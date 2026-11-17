@@ -1,0 +1,21 @@
+{
+  "name": "F-15EX Eagle II",
+  "mass": 20000,
+  "wingArea": 57.0,
+  "cd0": 0.022,
+  "kInduced": 0.09,
+  "maxThrust": 294000,
+  "militaryThrust": 170000,
+  "maxG": 9.0,
+  "maxSpeed": 850,
+  "stallSpeed": 150,
+  "fuelCapacity": 9000,
+  "fuelBurn": 2.2,
+  "fuelReserve": 800,
+  "maxAltitude": 20000,
+  "radarRange": 65000,
+  "visualRange": 6000,
+  "rcs": 0.8,
+  "jammerRange": 30000,
+  "hasDataLink": true
+}

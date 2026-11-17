@@ -1,0 +1,66 @@
+# AGENTS.md
+
+AirCombat is a **headless air-combat battle simulation** in plain .NET 10 (C# 14). A
+terminal app renders it as an isometric ASCII picture; the core is a deterministic,
+data-driven simulation with no game engine, no async, and no NuGet dependencies.
+
+See `STACK.md` for the full stack and `TODO.md` for the current task breakdown.
+
+## Commands
+
+```
+dotnet build            # build the whole solution (AirCombat.slnx)
+dotnet test             # run the xunit suite (tests/AirCombat.Core.Tests)
+dotnet run --project src/AirCombat.Terminal                 # play (interactive)
+dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000   # headless battle + summary
+```
+
+There is no git repo yet and no CI. `dotnet build` is the source of truth for "does it compile".
+
+## Solution layout
+
+| Project | Role |
+|---|---|
+| `src/AirCombat.Core` | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet deps.** |
+| `src/AirCombat.Terminal` | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
+| `tests/AirCombat.Core.Tests` | xunit tests: `GeoTransform`, the `IEntity` model per kind, and full-battle determinism/smoke. |
+| `data/aircraft/` | 8 aircraft model JSON files (F-35C, F-22, F-15EX, F-16, F/A-18F, Typhoon, Su-35, J-20). |
+
+## Core architecture
+
+- **`BattleSimulation`** is the authoritative state + fixed-timestep loop (0.1 s ticks,
+  seeded RNG → deterministic). Tick order matters: air sensors → ground sensors → data
+  link → EW → ground AI/movement → ships → pilots → physics → weapons (missiles + bullets).
+- **Data-driven, no per-type classes.** `AircraftModel`, `MissileType`, `MapFile`,
+  `Weather` are plain data. New aircraft/weapons/maps are added as data or JSON, not
+  subclasses. `Aircraft` is runtime state; `AircraftModel` is the static definition.
+- **Honest sensing.** Pilots act only on `Aircraft.Contacts` (own sensors + data-link
+  shares). RWR uses `OwnContacts`. No god view anywhere.
+- **Unified entity model.** Every dynamic object — aircraft, missiles, ground units
+  (stations + vehicles), ships, bullets — implements `IEntity`
+  (`src/AirCombat.Core/Entities/IEntity.cs`): id, name, faction, kind, position,
+  velocity, roll/pitch/yaw/heading, airspeed, g, angle of attack, fuel, radar state,
+  integrity, alive, and `ToGeo`. `BattleSimulation.AllEntities` is the combined view;
+  `GeoTransform` (on `BattleArea`) converts local meters ↔ WGS84.
+
+## Conventions & gotchas
+
+- **Namespaces** (renamed to avoid type/namespace collisions): `AirCombat.Core.Air`
+  (aircraft), `AirCombat.Core.Squadrons` (squadron), `AirCombat.Core.Vectors` (math).
+  `Faction` lives in `AirCombat.Core.Air`.
+- **`init`/`required` properties are assigned *after* the constructor body runs.** Never
+  read an `init` property inside a constructor — set the dependent value in the object
+  initializer instead (this bit us with `Aircraft.Fuel` and `GroundUnit.Fuel`).
+- **Heading convention:** 0 = north (+Y), increasing clockwise. `Vec3.FromHeading` /
+  `Vec3.HeadingOf` implement it. X = east, Y = north, Z = up.
+- Keep the sim core synchronous and dependency-free. The terminal and any future
+  frontend are the only things that may add dependencies.
+
+## Where things live
+
+- Flight physics: `FlightModel.cs` (energy model, sustained/instantaneous turn, excess-power climb, stall, fuel, terrain).
+- AI: `AI/Pilot.cs` (state machine: Inbound/Engage/Attack/Evade/Reform/Loiter/Escort/Rtb).
+- Sensors/EW: `Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs`.
+- Weapons: `Weapons/` (`WeaponsSystem`, `Missile`, `Bullet`).
+- Ground/naval: `Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs`.
+- Setup: `Scenario.cs` (`Scenario.Build`, `Scenarios.Skirmish`), `BattleArea.cs`, `MapLoader.cs`.

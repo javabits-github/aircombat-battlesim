@@ -1,0 +1,21 @@
+{
+  "name": "F-22 Raptor",
+  "mass": 26000,
+  "wingArea": 78.0,
+  "cd0": 0.018,
+  "kInduced": 0.11,
+  "maxThrust": 312000,
+  "militaryThrust": 190000,
+  "maxG": 9.0,
+  "maxSpeed": 760,
+  "stallSpeed": 130,
+  "fuelCapacity": 9000,
+  "fuelBurn": 2.4,
+  "fuelReserve": 800,
+  "maxAltitude": 19000,
+  "radarRange": 70000,
+  "visualRange": 6000,
+  "rcs": 0.01,
+  "jammerRange": 35000,
+  "hasDataLink": true
+}

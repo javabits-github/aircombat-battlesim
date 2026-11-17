@@ -1,0 +1,181 @@
+using AirCombat.Core;
+using AirCombat.Core.Air;
+using AirCombat.Core.Ground;
+using AirCombat.Core.Squadrons;
+using AirCombat.Core.Vectors;
+using AirCombat.Core.Weapons;
+
+namespace AirCombat.Terminal;
+
+/// <summary>
+/// Renders the battle as an isometric ASCII picture. The rectangular map is projected
+/// to a character grid with a 2:1 isometric transform (a diamond), auto-fitted to the
+/// map size so a WWII and a modern area both fill the same screen. Altitude lifts a
+/// symbol up the screen. Depth-sorted so nearer objects overdraw farther ones.
+/// </summary>
+public sealed class IsoRenderer
+{
+    private readonly BattleSimulation _sim;
+    private readonly int _cols;
+    private readonly int _mapRows;
+    private readonly double _scaleX, _scaleY;
+    private readonly int _originCol, _originRow;
+    private readonly bool _useColor;
+
+    // ANSI color indices.
+    private const int CDefault = 0, CBlue = 1, CRed = 2, CDim = 3, CGreen = 4, CYellow = 5;
+    private static readonly string[] Ansi =
+    {
+        "\x1b[0m", "\x1b[34m", "\x1b[31m", "\x1b[2m", "\x1b[32m", "\x1b[33m",
+    };
+
+    public IsoRenderer(BattleSimulation sim, int cols = 110, int mapRows = 24, bool useColor = true)
+    {
+        _sim = sim;
+        _cols = cols;
+        _mapRows = mapRows;
+        _useColor = useColor;
+
+        var w = sim.Area.Width;
+        var d = sim.Area.Depth;
+        const int margin = 2;
+        // iso: ix = x - y  (span -d..w),  iy = (x + y)/2  (span 0..(w+d)/2)
+        _scaleX = (cols - 2 * margin) / (w + d);
+        _scaleY = (mapRows - 2 * margin) / ((w + d) / 2);
+        _originCol = (int)(d * _scaleX) + margin;
+        _originRow = margin;
+    }
+
+    private (int col, int row) Project(Vec3 p)
+    {
+        var ix = p.X - p.Y;
+        var iy = (p.X + p.Y) * 0.5 - p.Z * 0.5; // altitude lifts up the screen
+        return ((int)(ix * _scaleX) + _originCol, (int)(iy * _scaleY) + _originRow);
+    }
+
+    private bool InBounds(int row, int col) => row >= 0 && row < _mapRows && col >= 0 && col < _cols;
+
+    /// <summary>Render just the isometric map area.</summary>
+    public string RenderMap()
+    {
+        var grid = new char[_mapRows, _cols];
+        var color = new int[_mapRows, _cols];
+        for (var r = 0; r < _mapRows; r++)
+            for (var c = 0; c < _cols; c++) grid[r, c] = ' ';
+
+        // Ground reference grid (sparse dots).
+        var step = Math.Max(1_000, Math.Min(_sim.Area.Width, _sim.Area.Depth) / 8);
+        for (var x = 0.0; x <= _sim.Area.Width; x += step)
+            for (var y = 0.0; y <= _sim.Area.Depth; y += step)
+            {
+                var (c, r) = Project(new Vec3(x, y, 0));
+                if (InBounds(r, c) && grid[r, c] == ' ') { grid[r, c] = '·'; color[r, c] = CDim; }
+            }
+
+        // SAM threat envelopes (dim circles in the site's faction color).
+        foreach (var g in _sim.GroundUnits)
+        {
+            if (g is not SamSite s || !s.Alive) continue;
+            var fc = s.Faction == Faction.Blue ? CBlue : CRed;
+            for (var i = 0; i < 72; i++)
+            {
+                var ang = i / 72.0 * 2 * Math.PI;
+                var p = s.Position + new Vec3(Math.Cos(ang) * s.Missile.LaunchRange, Math.Sin(ang) * s.Missile.LaunchRange, 0);
+                var (c, r) = Project(p);
+                if (InBounds(r, c) && grid[r, c] == ' ') { grid[r, c] = '·'; color[r, c] = fc; }
+            }
+        }
+
+        // Depth-sorted drawables (nearer = larger x+y, drawn last).
+        var items = new List<(Vec3 pos, char ch, int col)>();
+        items.Add((_sim.Area.BlueBase, 'B', CBlue));
+        items.Add((_sim.Area.RedBase, 'R', CRed));
+        foreach (var g in _sim.GroundUnits)
+        {
+            if (!g.Alive) continue;
+            var (ch, c) = g switch
+            {
+                GroundRadar => ('+', CGreen),
+                SamSite s => ('S', s.Faction == Faction.Blue ? CBlue : CRed),
+                // A mobile ground vehicle (MaxSpeed > 0) is drawn distinctly.
+                _ => ('v', g.Faction == Faction.Blue ? CBlue : CRed),
+            };
+            items.Add((g.Position, ch, c));
+        }
+        foreach (var s in _sim.Ships)
+            if (s.Alive) items.Add((s.Pos, 'W', s.Faction == Faction.Blue ? CBlue : CRed));
+        foreach (var m in _sim.Missiles)
+            if (m.State != MissileState.Dead) items.Add((m.Pos, '*', CDim));
+        foreach (var b in _sim.Bullets)
+            if (b.Alive) items.Add((b.Pos, ':', CDim));
+        foreach (var a in _sim.Aircraft)
+            if (a.Alive) items.Add((a.Pos, a.Faction == Faction.Blue ? 'b' : 'r', a.Faction == Faction.Blue ? CBlue : CRed));
+
+        items.Sort((p, q) => (p.pos.X + p.pos.Y + p.pos.Z * 0.1).CompareTo(q.pos.X + q.pos.Y + q.pos.Z * 0.1));
+        foreach (var (pos, ch, c) in items)
+        {
+            var (col, row) = Project(pos);
+            if (InBounds(row, col)) { grid[row, col] = ch; color[row, col] = c; }
+        }
+
+        var sb = new System.Text.StringBuilder(_mapRows * (_cols + 2));
+        for (var r = 0; r < _mapRows; r++)
+        {
+            var lastColor = -1;
+            for (var c = 0; c < _cols; c++)
+            {
+                if (_useColor && color[r, c] != lastColor)
+                {
+                    sb.Append(Ansi[color[r, c]]);
+                    lastColor = color[r, c];
+                }
+                sb.Append(grid[r, c]);
+            }
+            if (_useColor && lastColor != 0) sb.Append(Ansi[0]);
+            sb.Append('\n');
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>Render the full frame: header, map, squadron status, events, controls.</summary>
+    public string RenderFrame(int selectedSquadron)
+    {
+        var sb = new System.Text.StringBuilder();
+        var t = (int)_sim.Time;
+        var clock = $"{t / 3600:00}:{t / 60 % 60:00}:{t % 60:00}";
+
+        sb.Append($"AirCombat — {_sim.Area.Name}   T+{clock}   {_sim.Weather.Summary}\n");
+        sb.Append(RenderMap());
+
+        // Squadron status.
+        sb.Append("Squadrons:\n");
+        var i = 0;
+        foreach (var s in _sim.Squadrons)
+        {
+            i++;
+            var alive = s.Members.Count(m => m.Alive);
+            var total = s.Members.Count;
+            var leader = s.Leader;
+            var sel = i - 1 == selectedSquadron ? ">" : " ";
+            var stats = leader != null
+                ? $"spd {leader.Speed,4:F0}  alt {leader.Altitude,5:F0}  fuel {leader.Fuel,5:F0}  {leader.Loadout.IrMissiles}IR {leader.Loadout.GunAmmo}G"
+                : "— wiped out —";
+            sb.Append($"{sel}[{i}] {s.Name,-12} {s.Faction,-4} {alive}/{total}  {s.Order.Kind,-7} {stats}\n");
+        }
+
+        // Event log (most recent last).
+        sb.Append("Events:\n");
+        var events = _sim.Events;
+        var start = Math.Max(0, events.Count - 5);
+        for (var e = start; e < events.Count; e++)
+        {
+            var ev = events[e];
+            var et = (int)ev.Time;
+            sb.Append($"  {et / 3600:00}:{et / 60 % 60:00}:{et % 60:00}  {ev.Message}\n");
+        }
+        if (events.Count == 0) sb.Append("  (none)\n");
+
+        sb.Append("1-9 select  e engage  m move  h hold  r rtb  p pause  +/- speed  q quit\n");
+        return sb.ToString();
+    }
+}

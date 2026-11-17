@@ -1,0 +1,101 @@
+using AirCombat.Core.Air;
+using AirCombat.Core.Vectors;
+
+namespace AirCombat.Core.Tests;
+
+/// <summary>
+/// End-to-end integration tests over a full battle: determinism (same seed ⇒ identical
+/// outcome) and a smoke test that a Skirmish actually produces kills.
+/// </summary>
+public class BattleSmokeTests
+{
+    private const double Tick = 0.1; // sim seconds per tick, matches the terminal
+
+    /// <summary>Run a battle to completion (or a tick cap) and return the sim.</summary>
+    private static BattleSimulation Run(Scenario scenario, int maxTicks)
+    {
+        var sim = scenario.Build();
+        for (var i = 0; i < maxTicks && !sim.BattleOver; i++)
+            sim.Tick(Tick);
+        return sim;
+    }
+
+    [Fact]
+    public void Same_Seed_Produces_Identical_Aircraft_Positions()
+    {
+        const int seed = 42;
+        const int ticks = 2_000; // 200 s of sim time
+
+        var a = Run(Scenarios.Skirmish(seed), ticks);
+        var b = Run(Scenarios.Skirmish(seed), ticks);
+
+        Assert.Equal(a.Aircraft.Count, b.Aircraft.Count);
+        for (var i = 0; i < a.Aircraft.Count; i++)
+        {
+            var pa = a.Aircraft[i].Pos;
+            var pb = b.Aircraft[i].Pos;
+            Assert.Equal(pa.X, pb.X, 9);
+            Assert.Equal(pa.Y, pb.Y, 9);
+            Assert.Equal(pa.Z, pb.Z, 9);
+            Assert.Equal(a.Aircraft[i].Alive, b.Aircraft[i].Alive);
+        }
+    }
+
+    [Fact]
+    public void Different_Seed_Produces_Different_Outcome()
+    {
+        const int ticks = 2_000;
+        var a = Run(Scenarios.Skirmish(1), ticks);
+        var b = Run(Scenarios.Skirmish(2), ticks);
+
+        // With different seeds the RNG drives different aim/error, so at least one
+        // aircraft should end up in a different place.
+        var differs = false;
+        for (var i = 0; i < a.Aircraft.Count; i++)
+        {
+            var d = (a.Aircraft[i].Pos - b.Aircraft[i].Pos).Length;
+            if (d > 1.0) { differs = true; break; }
+        }
+        Assert.True(differs, "Expected different seeds to diverge");
+    }
+
+    // A full battle runs to a winner in ~15–36 min of sim time (≈9k–22k ticks at 0.1 s).
+    // The cap is a comfortable margin above that; the loop stops early once the battle
+    // is over, so the cap only bounds a pathological non-ending battle.
+    private const int FullBattleTicks = 60_000;
+
+    [Fact]
+    public void Full_Skirmish_Fights_To_A_Winner_With_Kills()
+    {
+        var sim = Run(Scenarios.Skirmish(), FullBattleTicks);
+
+        Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
+        Assert.NotNull(sim.Result);
+
+        var kills = sim.Events.Count(e => e.Type == SimEventType.Kill);
+        Assert.True(kills >= 1, $"Expected at least one kill, got {kills}");
+    }
+
+    [Fact]
+    public void AllEntities_Contains_The_Deployed_Population()
+    {
+        var sim = Scenarios.Skirmish().Build();
+        var entities = sim.AllEntities.ToList();
+
+        // 16 aircraft + 6 ground units + 2 ships, no missiles/bullets at t=0.
+        Assert.Equal(16, sim.Aircraft.Count);
+        Assert.Equal(6, sim.GroundUnits.Count);
+        Assert.Equal(2, sim.Ships.Count);
+        Assert.Equal(16 + 6 + 2, entities.Count);
+
+        // Every entity reports a valid geographic position through the shared transform.
+        var geo = sim.Area.Geo;
+        foreach (var e in entities)
+        {
+            var (lat, lon, alt) = e.ToGeo(geo);
+            Assert.False(double.IsNaN(lat));
+            Assert.False(double.IsNaN(lon));
+            Assert.False(double.IsNaN(alt));
+        }
+    }
+}

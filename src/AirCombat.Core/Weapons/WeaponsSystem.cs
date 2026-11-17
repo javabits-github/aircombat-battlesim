@@ -1,0 +1,287 @@
+using AirCombat.Core;
+using AirCombat.Core.Air;
+using AirCombat.Core.Ground;
+using AirCombat.Core.Vectors;
+
+namespace AirCombat.Core.Weapons;
+
+/// <summary>
+/// Handles live missiles (launch, guidance, countermeasures, proximity fuse) and gun
+/// attacks. Data-driven: behaviour comes from <see cref="MissileType"/>.
+/// </summary>
+public sealed class WeaponsSystem
+{
+    private readonly BattleSimulation _sim;
+    private int _nextId = 1;
+
+    /// <summary>Per-shooter fractional gun fire-rate accumulator (avoids rounding bias).</summary>
+    private readonly Dictionary<int, double> _gunAccum = new();
+
+    public WeaponsSystem(BattleSimulation sim) => _sim = sim;
+
+    /// <summary>Launch a missile if the target is in envelope and the weapon is available.</summary>
+    public bool TryLaunchMissile(Aircraft launcher, Aircraft target, WeaponKind kind)
+    {
+        if (!launcher.Alive || !target.Alive || target.Faction == launcher.Faction) return false;
+
+        var type = kind == WeaponKind.IrMissile ? MissileTypes.Ir : null;
+        if (type is null) return false;
+        if (kind == WeaponKind.IrMissile && launcher.Loadout.IrMissiles <= 0) return false;
+
+        var dist = launcher.DistanceTo(target);
+        if (dist > type.LaunchRange || dist < 100) return false;
+        if (Math.Abs(launcher.AspectTo(target)) > type.MaxAspect) return false;
+
+        launcher.Loadout.IrMissiles--;
+
+        var fwd = Vec3.FromHeading(launcher.Heading);
+        var m = new Missile(_nextId++)
+        {
+            Type = type,
+            LauncherId = launcher.Id,
+            Faction = launcher.Faction,
+            TargetId = target.Id,
+            Pos = launcher.Pos,
+            Vel = fwd * (type.Speed + launcher.Speed) + new Vec3(0, 0, launcher.ClimbRate),
+        };
+        _sim.Missiles.Add(m);
+        _sim.RaiseEvent(SimEventType.Launch, $"{launcher.Callsign} launches {type.Name} at {target.Callsign}");
+        return true;
+    }
+
+    /// <summary>Launch a SAM from a ground site at an aircraft, if in envelope and ammo remains.</summary>
+    public bool TryLaunchSam(Ground.SamSite site, Aircraft target)
+    {
+        if (!site.Alive || !target.Alive || target.Faction == site.Faction) return false;
+        if (site.Missiles <= 0) return false;
+
+        var type = site.Missile;
+        var dist = (target.Pos - site.Position).Length;
+        if (dist > type.LaunchRange || dist < 200) return false;
+        if (target.Altitude < 50 || target.Altitude > 25_000) return false;
+
+        var m = new Missile(_nextId++)
+        {
+            Type = type,
+            LauncherId = site.Id,
+            LauncherIsGround = true,
+            Faction = site.Faction,
+            TargetId = target.Id,
+            Pos = site.Position + new Vec3(0, 0, 10),
+            Vel = (target.Pos - site.Position).Normalized * type.Speed,
+        };
+        _sim.Missiles.Add(m);
+        _sim.RaiseEvent(SimEventType.Launch, $"{site.Name} launches {type.Name} at {target.Callsign}");
+        return true;
+    }
+
+    /// <summary>Display name of a missile's launcher (aircraft callsign or ground unit name).</summary>
+    public string LauncherName(Missile m) =>
+        m.LauncherIsGround
+            ? _sim.GetGroundUnit(m.LauncherId)?.Name ?? "ground"
+            : _sim.GetAircraft(m.LauncherId)?.Callsign ?? "?";
+
+    /// <summary>
+    /// Gun attack: if the target is in range and aspect, fire real projectile rounds
+    /// (each a <see cref="Bullet"/> dynamic object) at the weapon's fire rate. Skill
+    /// shapes the aim error; a round only scores if its flight path actually reaches the
+    /// target — a true projectile model, not instant hit.
+    /// </summary>
+    public void FireGuns(Aircraft shooter, Aircraft target, double dt)
+    {
+        if (!shooter.Alive || !target.Alive || shooter.Loadout.GunAmmo <= 0) return;
+
+        const double maxRange = 1_500;
+        const double maxAspect = 0.55; // ~31°
+
+        var dist = shooter.DistanceTo(target);
+        if (dist > maxRange || dist < 50) return;
+        var aspect = Math.Abs(shooter.AspectTo(target));
+        if (aspect > maxAspect) return;
+
+        var accuracy = shooter.Skill * (1.0 - aspect / maxAspect) * (1.0 - 0.4 * dist / maxRange);
+
+        // 1200 rpm = 20 rounds/s, accumulated so fractional rounds carry over.
+        var acc = (_gunAccum.TryGetValue(shooter.Id, out var a) ? a : 0.0) + 20.0 * dt;
+        var rounds = (int)acc;
+        _gunAccum[shooter.Id] = acc - rounds;
+        rounds = Math.Min(rounds, shooter.Loadout.GunAmmo);
+        if (rounds <= 0) return;
+
+        shooter.Loadout.GunAmmo -= rounds;
+        for (var i = 0; i < rounds; i++)
+            SpawnBullet(shooter, target, accuracy);
+    }
+
+    private void SpawnBullet(Aircraft shooter, Aircraft target, double accuracy)
+    {
+        const double bulletSpeed = 1_000; // m/s (30 mm cannon round)
+        var dist = shooter.DistanceTo(target);
+        var tGo = dist / bulletSpeed;
+
+        // Lead the target to where it will be when the round arrives.
+        var tv = Vec3.FromHeading(target.Heading) * target.Speed + new Vec3(0, 0, target.ClimbRate);
+        var aim = target.Pos + tv * tGo;
+
+        // Aim error: worse with distance and low skill.
+        var err = (1.0 - accuracy) * dist * 0.15;
+        aim += new Vec3(
+            (_sim.Rng.NextDouble() * 2 - 1) * err,
+            (_sim.Rng.NextDouble() * 2 - 1) * err,
+            (_sim.Rng.NextDouble() * 2 - 1) * err * 0.5);
+
+        var dir = (aim - shooter.Pos).Normalized;
+        _sim.Bullets.Add(new Bullet(_nextId++)
+        {
+            Faction = shooter.Faction,
+            LauncherId = shooter.Id,
+            TargetId = target.Id,
+            Pos = shooter.Pos + dir * 10, // muzzle
+            Vel = dir * bulletSpeed,
+            Lifetime = Math.Max(0.5, dist / bulletSpeed + 0.5),
+            Damage = 0.02,
+        });
+    }
+
+    /// <summary>Advance all live gun rounds: fly, expire, and resolve hits (swept).</summary>
+    public void StepBullets(double dt)
+    {
+        foreach (var b in _sim.Bullets)
+        {
+            if (!b.Alive) continue;
+            b.Age += dt;
+            var prev = b.Pos;
+            b.Pos = b.Pos + b.Vel * dt;
+
+            if (b.Age > b.Lifetime)
+            {
+                b.Alive = false;
+                continue;
+            }
+
+            var target = b.TargetId.HasValue ? _sim.GetAircraft(b.TargetId.Value) : null;
+            if (target is not { Alive: true }) continue;
+
+            // Swept proximity: the round's path segment this tick vs the target.
+            if (PointToSegment(target.Pos, prev, b.Pos) < 20)
+            {
+                b.Alive = false;
+                var source = _sim.GetAircraft(b.LauncherId)?.Callsign ?? "?";
+                ApplyDamage(target, b.Damage, source);
+            }
+        }
+
+        _sim.Bullets.RemoveAll(b => !b.Alive);
+    }
+
+    /// <summary>Distance from point <paramref name="p"/> to the segment a→b.</summary>
+    private static double PointToSegment(Vec3 p, Vec3 a, Vec3 b)
+    {
+        var ab = b - a;
+        var t = MathUtil.Clamp(Vec3.Dot(p - a, ab) / Math.Max(1e-9, Vec3.Dot(ab, ab)), 0, 1);
+        return (p - (a + ab * t)).Length;
+    }
+
+    /// <summary>Advance all live missiles and resolve hits, decoys and expiries.</summary>
+    public void StepMissiles(double dt)
+    {
+        foreach (var m in _sim.Missiles)
+        {
+            if (m.State == MissileState.Dead) continue;
+            m.Age += dt;
+
+            var target = m.TargetId.HasValue ? _sim.GetAircraft(m.TargetId.Value) : null;
+            var targetAlive = target is { Alive: true };
+
+            if (m.State == MissileState.Coast)
+            {
+                m.CoastTime -= dt;
+                if (m.CoastTime <= 0) m.State = MissileState.Seek;
+            }
+            else if (targetAlive)
+            {
+                Steer(m, target!, dt);
+            }
+
+            m.Pos = m.Pos + m.Vel * dt;
+            m.Travelled += m.Speed * dt;
+
+            if (m.Travelled > m.Type.MaxRange)
+            {
+                m.State = MissileState.Dead;
+                _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} from {LauncherName(m)} expired");
+                continue;
+            }
+
+            if (!targetAlive) continue; // coast until fuel runs out
+
+            var dist = (target!.Pos - m.Pos).Length;
+
+            // Proximity fuse. (Countermeasure deployment lives in the EW suite.)
+            if (dist < m.Type.Proximity)
+            {
+                m.State = MissileState.Dead;
+                var pk = m.Type.Pk * EvasionFactor(target, m) * _sim.Weather.MissileFactor;
+                if (_sim.Rng.NextDouble() < pk)
+                {
+                    ApplyDamage(target, 0.5 + _sim.Rng.NextDouble() * 0.4, LauncherName(m));
+                    _sim.RaiseEvent(SimEventType.Hit, $"{m.Type.Name} hit {target.Callsign}");
+                }
+                else
+                {
+                    _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} missed {target.Callsign}");
+                }
+            }
+        }
+
+        _sim.Missiles.RemoveAll(m => m.State == MissileState.Dead);
+    }
+
+    private void ApplyDamage(Aircraft target, double amount, string sourceName)
+    {
+        if (!target.Alive) return;
+        target.Integrity -= amount;
+        if (target.Integrity <= 0)
+        {
+            FlightModel.Destroy(target, sourceName);
+            _sim.RaiseEvent(SimEventType.Kill, $"{target.Callsign} destroyed by {sourceName}");
+        }
+    }
+
+    /// <summary>Proportional-navigation-ish guidance: steer velocity toward a lead point.</summary>
+    private static void Steer(Missile m, Aircraft target, double dt)
+    {
+        var toTarget = target.Pos - m.Pos;
+        var dist = Math.Max(1.0, toTarget.Length);
+        var tGo = dist / Math.Max(1.0, m.Speed);
+        var tv = Vec3.FromHeading(target.Heading) * target.Speed + new Vec3(0, 0, target.ClimbRate);
+        var predicted = target.Pos + tv * tGo;
+
+        var current = m.Vel.Normalized;
+        var wanted = (predicted - m.Pos).Normalized;
+        var cosA = MathUtil.Clamp(Vec3.Dot(current, wanted), -1, 1);
+        var angle = Math.Acos(cosA);
+        if (angle < 1e-6)
+        {
+            m.Vel = wanted * m.Type.Speed;
+            m.LoadFactor = 1.0; // flying straight
+            return;
+        }
+
+        var t = Math.Min(1.0, m.Type.TurnRate * dt / angle);
+        var sinA = Math.Sin(angle);
+        m.Vel = (current * (Math.Sin((1 - t) * angle) / sinA) + wanted * (Math.Sin(t * angle) / sinA)) * m.Type.Speed;
+
+        // The guidance load factor: how hard the missile is turning, in g.
+        m.LoadFactor = (t * angle / dt) * m.Speed / FlightModel.G;
+    }
+
+    /// <summary>Hard-evading targets are harder to hit with IR missiles.</summary>
+    private static double EvasionFactor(Aircraft target, Missile m)
+    {
+        if (m.Type.Kind != WeaponKind.IrMissile) return 1.0;
+        var evading = target.LoadFactor > 3.5 || Math.Abs(target.Bank) > 0.9;
+        if (!evading) return 1.0;
+        return Math.Max(0.3, 1.0 - 0.5 * Math.Min(1.0, m.Age / 3.0));
+    }
+}

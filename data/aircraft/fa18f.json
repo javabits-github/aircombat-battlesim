@@ -1,0 +1,21 @@
+{
+  "name": "F/A-18F Super Hornet",
+  "mass": 19000,
+  "wingArea": 52.0,
+  "cd0": 0.022,
+  "kInduced": 0.11,
+  "maxThrust": 280000,
+  "militaryThrust": 160000,
+  "maxG": 9.0,
+  "maxSpeed": 610,
+  "stallSpeed": 150,
+  "fuelCapacity": 9000,
+  "fuelBurn": 2.0,
+  "fuelReserve": 800,
+  "maxAltitude": 18000,
+  "radarRange": 60000,
+  "visualRange": 6000,
+  "rcs": 0.9,
+  "jammerRange": 30000,
+  "hasDataLink": true
+}

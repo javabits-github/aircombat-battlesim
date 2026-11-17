@@ -1,0 +1,21 @@
+{
+  "name": "F-16 Fighting Falcon",
+  "mass": 10000,
+  "wingArea": 28.0,
+  "cd0": 0.020,
+  "kInduced": 0.11,
+  "maxThrust": 147000,
+  "militaryThrust": 85000,
+  "maxG": 9.0,
+  "maxSpeed": 680,
+  "stallSpeed": 140,
+  "fuelCapacity": 3000,
+  "fuelBurn": 0.9,
+  "fuelReserve": 400,
+  "maxAltitude": 18000,
+  "radarRange": 55000,
+  "visualRange": 6000,
+  "rcs": 0.9,
+  "jammerRange": 25000,
+  "hasDataLink": true
+}

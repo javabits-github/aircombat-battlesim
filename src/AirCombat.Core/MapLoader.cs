@@ -1,0 +1,110 @@
+using System.Text.Json;
+using AirCombat.Core.Air;
+using AirCombat.Core.Geo;
+using AirCombat.Core.Vectors;
+
+namespace AirCombat.Core;
+
+/// <summary>
+/// JSON-serializable map definition. Load a map from a file with
+/// <see cref="MapLoader.Load"/>. Example:
+/// <code>
+/// {
+///   "name": "Coastal", "era": "Modern", "width": 40000, "depth": 40000,
+///   "blueBase": [4000, 4000, 0], "redBase": [36000, 36000, 0],
+///   "terrain": { "type": "flat" }
+/// }
+/// </code>
+/// </summary>
+public sealed class MapFile
+{
+    public string Name { get; set; } = "Map";
+    public Era Era { get; set; } = Era.Modern;
+    public double Width { get; set; } = 20_000;
+    public double Depth { get; set; } = 20_000;
+    public double[] BlueBase { get; set; } = { 2_000, 2_000, 0 };
+    public double[] RedBase { get; set; } = { 18_000, 18_000, 0 };
+    public TerrainFile? Terrain { get; set; }
+
+    /// <summary>WGS84 origin latitude (degrees) of the map's local (0,0) corner.</summary>
+    public double OriginLat { get; set; }
+
+    /// <summary>WGS84 origin longitude (degrees).</summary>
+    public double OriginLon { get; set; }
+
+    /// <summary>Origin altitude (meters) of the map's local Z=0 plane.</summary>
+    public double OriginAlt { get; set; }
+
+    public sealed class TerrainFile
+    {
+        /// <summary>"flat" or "heightmap".</summary>
+        public string Type { get; set; } = "flat";
+
+        /// <summary>For heightmap: row-major elevation grid (meters).</summary>
+        public double[][]? Grid { get; set; }
+
+        public double OriginX { get; set; }
+        public double OriginY { get; set; }
+        public double CellSize { get; set; } = 1_000;
+    }
+
+    public BattleArea ToBattleArea()
+    {
+        var terrain = Terrain?.Type switch
+        {
+            "heightmap" when Terrain.Grid is { Length: > 0 } => BuildHeightmap(Terrain),
+            _ => FlatTerrain.Instance,
+        };
+
+        return new BattleArea
+        {
+            Name = Name,
+            Era = Era,
+            Width = Width,
+            Depth = Depth,
+            BlueBase = new Vec3(BlueBase[0], BlueBase[1], BlueBase.Length > 2 ? BlueBase[2] : 0),
+            RedBase = new Vec3(RedBase[0], RedBase[1], RedBase.Length > 2 ? RedBase[2] : 0),
+            Terrain = terrain,
+            Geo = new GeoTransform(OriginLat, OriginLon, OriginAlt),
+        };
+    }
+
+    private static ITerrain BuildHeightmap(TerrainFile t)
+    {
+        var rows = t.Grid!.Length;
+        var cols = t.Grid[0].Length;
+        var heights = new double[rows, cols];
+        for (var r = 0; r < rows; r++)
+            for (var c = 0; c < cols; c++)
+                heights[r, c] = t.Grid[r][c];
+        return new HeightmapTerrain(heights, t.OriginX, t.OriginY, t.CellSize);
+    }
+}
+
+/// <summary>Loads and generates <see cref="BattleArea"/> maps.</summary>
+public static class MapLoader
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        PropertyNameCaseInsensitive = true,
+    };
+
+    /// <summary>Load a map from a JSON file.</summary>
+    public static BattleArea Load(string path)
+    {
+        var json = File.ReadAllText(path);
+        var map = JsonSerializer.Deserialize<MapFile>(json, JsonOptions)
+                  ?? throw new InvalidDataException($"Map file {path} is empty.");
+        return map.ToBattleArea();
+    }
+
+    /// <summary>Load a map from a JSON string.</summary>
+    public static BattleArea LoadJson(string json) =>
+        JsonSerializer.Deserialize<MapFile>(json, JsonOptions)?.ToBattleArea()
+        ?? throw new InvalidDataException("Map JSON is empty.");
+
+    /// <summary>Generate a default square map for an era.</summary>
+    public static BattleArea ForEra(Era era) => BattleArea.ForEra(era);
+}

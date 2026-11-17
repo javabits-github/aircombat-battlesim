@@ -1,0 +1,53 @@
+# .NET build artifacts
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]64/
+[Ll]og/
+[Ll]ogs/
+[Tt]est[Rr]esult*/
+[Bb]uild/
+build/
+out/
+publish/
+
+# Visual Studio / Rider
+.vs/
+.idea/
+*.iml
+.vscode/
+
+# NuGet
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+project.lock.json
+
+# Test coverage / tooling
+coverage*.xml
+coverage*.json
+*.coverage
+*.trx
+TestResults/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Generated telemetry / replay output (keep the data/ source files)
+*.log
+replay/

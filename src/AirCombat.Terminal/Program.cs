@@ -1,0 +1,173 @@
+using AirCombat.Core;
+using AirCombat.Core.Air;
+using AirCombat.Core.Entities;
+using AirCombat.Core.Weapons;
+
+namespace AirCombat.Terminal;
+
+/// <summary>
+/// Terminal front-end for the battle simulation: an isometric ASCII renderer, keyboard
+/// command input, and a fixed-timestep game loop. Run with <c>--non-interactive</c> to
+/// play out a battle headless and print a summary (for CI / verification).
+/// </summary>
+internal static class Program
+{
+    private const int FrameWidth = 110;
+    private const double Tick = 0.1; // sim seconds per tick
+
+    private static int Main(string[] args)
+    {
+        var nonInteractive = false;
+        int? maxTicks = null;
+        var seed = 20_261_116;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--non-interactive":
+                    nonInteractive = true;
+                    break;
+                case "--ticks" when i + 1 < args.Length:
+                    maxTicks = int.Parse(args[++i]);
+                    break;
+                case "--seed" when i + 1 < args.Length:
+                    seed = int.Parse(args[++i]);
+                    break;
+            }
+        }
+
+        var sim = Scenarios.Skirmish(seed).Build();
+
+        if (nonInteractive)
+        {
+            var ticks = 0;
+            while (!sim.BattleOver && (maxTicks == null || ticks < maxTicks))
+            {
+                sim.Tick(Tick);
+                ticks++;
+            }
+            PrintSummary(sim);
+            return 0;
+        }
+
+        return RunInteractive(sim);
+    }
+
+    private static int RunInteractive(BattleSimulation sim)
+    {
+        var useColor = !Console.IsOutputRedirected;
+        var renderer = new IsoRenderer(sim, cols: 110, mapRows: 20, useColor);
+        var commands = new CommandHandler();
+        var speed = 1.0;
+        var paused = false;
+        var lastFrame = Environment.TickCount64;
+
+        while (!sim.BattleOver && !commands.Quit)
+        {
+            commands.Process(sim);
+            if (commands.PauseToggled) { paused = !paused; commands.PauseToggled = false; }
+            if (commands.SpeedChange != 0)
+            {
+                speed = Math.Clamp(speed * (commands.SpeedChange > 0 ? 2 : 0.5), 0.1, 100);
+                commands.SpeedChange = 0;
+            }
+
+            if (!paused)
+            {
+                var now = Environment.TickCount64;
+                var elapsed = (now - lastFrame) / 1000.0;
+                var ticks = (int)(elapsed * speed / Tick);
+                ticks = Math.Clamp(ticks, 0, 2000); // cap: avoid a spiral of death
+                for (var i = 0; i < ticks && !sim.BattleOver; i++)
+                    sim.Tick(Tick);
+            }
+            lastFrame = Environment.TickCount64;
+
+            Console.SetCursorPosition(0, 0);
+            Console.Write(FormatFrame(renderer.RenderFrame(commands.SelectedSquadron)));
+            Thread.Sleep(50); // ~20 fps render
+        }
+
+        PrintSummary(sim);
+        return 0;
+    }
+
+    /// <summary>Pad/truncate each line to a fixed width so a full redraw leaves no residue.</summary>
+    private static string FormatFrame(string frame)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var raw in frame.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            sb.Append(line.Length >= FrameWidth ? line[..FrameWidth] : line.PadRight(FrameWidth));
+            sb.Append('\n');
+        }
+        return sb.ToString();
+    }
+
+    private static void PrintSummary(BattleSimulation sim)
+    {
+        var t = (int)sim.Time;
+        Console.WriteLine();
+        Console.WriteLine($"=== {sim.Area.Name} — {sim.Result ?? "in progress"} ===");
+        Console.WriteLine($"Time: {t / 3600:00}:{t / 60 % 60:00}:{t % 60:00}");
+        foreach (var faction in new[] { Faction.Blue, Faction.Red })
+        {
+            var alive = sim.Aircraft.Where(a => a.Alive && a.Faction == faction).ToList();
+            Console.WriteLine($"{faction}: {alive.Count} surviving");
+            foreach (var a in alive)
+            {
+                var hdg = a.Heading * 180 / Math.PI;
+                var state = sim.GetPilot(a.Id).State;
+                Console.WriteLine($"  {a.Callsign,-12} pos ({a.Pos.X,6:F0},{a.Pos.Y,6:F0}) hdg {hdg,6:F0}°  {state,-8} contacts {a.Contacts.Count}");
+            }
+        }
+        var kills = sim.Events.Count(e => e.Type == SimEventType.Kill);
+        var crashes = sim.Events.Count(e => e.Type == SimEventType.Crash);
+        Console.WriteLine($"Kills: {kills}  Crashes: {crashes}");
+
+        PrintEntityModel(sim);
+    }
+
+    /// <summary>
+    /// Demonstrate the unified dynamic-object (entity) model: the population by kind,
+    /// and a full attribute dump (geographic coordinates, attitude, performance/status
+    /// metrics) for a sample of each kind.
+    /// </summary>
+    private static void PrintEntityModel(BattleSimulation sim)
+    {
+        var geo = sim.Area.Geo;
+        var entities = sim.AllEntities.ToList();
+
+        Console.WriteLine();
+        Console.WriteLine($"Dynamic objects: {entities.Count} total");
+        foreach (var group in entities.GroupBy(e => e.Kind).OrderBy(g => g.Key.ToString()))
+            Console.WriteLine($"  {group.Key,-14} {group.Count()}");
+
+        Console.WriteLine();
+        Console.WriteLine("Sample entity attributes (id, name, WGS84, attitude, metrics):");
+        var samples = new (EntityKind Kind, IEntity? Entity)[]
+        {
+            (EntityKind.Aircraft, sim.Aircraft.FirstOrDefault(a => a.Alive)),
+            (EntityKind.Missile, sim.Missiles.FirstOrDefault(m => m.State != MissileState.Dead)),
+            (EntityKind.Ship, sim.Ships.FirstOrDefault(s => s.Alive)),
+            (EntityKind.GroundVehicle, sim.GroundUnits.FirstOrDefault(g => g.Alive && g.MaxSpeed > 0)),
+            (EntityKind.Bullet, sim.Bullets.FirstOrDefault(b => b.Alive)),
+        };
+        foreach (var (kind, e) in samples)
+        {
+            if (e == null)
+            {
+                Console.WriteLine($"  {kind,-14} (none live)");
+                continue;
+            }
+            var (lat, lon, alt) = e.ToGeo(geo);
+            Console.WriteLine(
+                $"  {kind,-14} #{e.Id,-5} {e.Name,-16} " +
+                $"lat {lat,9:F5}  lon {lon,9:F5}  alt {alt,7:F0} m | " +
+                $"roll {e.Roll * 180 / Math.PI,5:F1}°  pitch {e.Pitch * 180 / Math.PI,5:F1}°  hdg {e.Heading * 180 / Math.PI,5:F0}° | " +
+                $"spd {e.Airspeed,6:F0}  {e.LoadFactor,4:F1}g  AoA {e.AngleOfAttack * 180 / Math.PI,4:F1}°  " +
+                $"fuel {e.Fuel,8:F0}  radar {e.RadarState,-6}  hp {e.Integrity:F2}");
+        }
+    }
+}

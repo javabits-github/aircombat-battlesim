@@ -1,0 +1,546 @@
+using AirCombat.Core;
+using AirCombat.Core.Air;
+using AirCombat.Core.Ground;
+using AirCombat.Core.Vectors;
+using AirCombat.Core.Sensors;
+using AirCombat.Core.Squadrons;
+using AirCombat.Core.Weapons;
+
+namespace AirCombat.Core.AI;
+
+public enum PilotState
+{
+    Inbound,   // flying to the task point
+    Engage,    // searching for / intercepting targets
+    Attack,    // weapons free on a target
+    Evade,     // missile inbound, breaking hard
+    Reform,    // returning to the formation slot
+    Loiter,    // holding station / following the leader
+    Escort,    // protecting an escorted unit
+    Rtb,       // returning to base
+    Dead,
+}
+
+/// <summary>
+/// An AI pilot. Each aircraft has one. The pilot decides tactics (a state machine) and
+/// writes control commands that the flight model resolves against physical limits.
+///
+/// Crucially, the pilot only knows about the world through its <see cref="Aircraft.Contacts"/>
+/// (the sensor picture) — it has no god view. Skill (0..1) shapes reaction time, aim,
+/// evasion and countermeasure timing.
+/// </summary>
+public sealed class Pilot
+{
+    public required Aircraft Aircraft { get; init; }
+    public required Squadron Squadron { get; init; }
+
+    public PilotState State { get; private set; } = PilotState.Inbound;
+    public int? TargetId { get; private set; }
+    public Vec3 TaskPoint { get; set; }
+    public double StateTime { get; private set; }
+
+    // Control commands consumed by the flight model.
+    public double TurnCommand { get; private set; }
+    public double ClimbCommand { get; private set; }
+    private double _reaction;
+
+    private const double MaxTurn = 2.2; // rad/s of commanded yaw
+
+    /// <summary>React to a new squadron order by entering the appropriate state.</summary>
+    public void OnNewOrder(BattleSimulation sim)
+    {
+        var order = Squadron.Order;
+        State = order.Kind switch
+        {
+            OrderKind.Engage => EnterEngage(sim),
+            OrderKind.Move => PilotState.Inbound,
+            OrderKind.Escort => PilotState.Escort,
+            OrderKind.Hold => PilotState.Loiter,
+            OrderKind.Rtb => PilotState.Rtb,
+            _ => PilotState.Loiter,
+        };
+
+        if (order.Kind == OrderKind.Move) TaskPoint = order.Point ?? sim.Area.Center;
+        if (order.Kind == OrderKind.Engage) TaskPoint = order.Point ?? SearchPoint(sim);
+        if (order.Kind == OrderKind.Rtb) TaskPoint = sim.Area.BasePosition(Squadron.Faction);
+        StateTime = 0;
+    }
+
+    private PilotState EnterEngage(BattleSimulation sim)
+    {
+        // Wingmen prefer to follow the leader unless they already have a target in envelope.
+        if (Squadron.RoleOf(Aircraft) > 0)
+        {
+            var t = AcquireTarget(sim);
+            if (t != null)
+            {
+                var c = ContactFor(t.Id);
+                if (c != null && InWeaponEnvelope(c))
+                {
+                    TargetId = t.Id;
+                    return PilotState.Attack;
+                }
+            }
+            return PilotState.Loiter;
+        }
+        return PilotState.Engage;
+    }
+
+    private Vec3 SearchPoint(BattleSimulation sim) =>
+        Squadron.Order.Point ?? sim.Area.Center;
+
+    /// <summary>Advance the pilot by one tick.</summary>
+    public void Update(BattleSimulation sim, double dt)
+    {
+        var a = Aircraft;
+        if (!a.Alive)
+        {
+            State = PilotState.Dead;
+            return;
+        }
+
+        StateTime += dt;
+        if (_reaction > 0) _reaction -= dt;
+
+        var ew = sim.GetEwSuite(a.Id);
+
+        // 1. Missile inbound (missile-approach warning from the EW suite) overrides everything.
+        var threat = ew?.InboundMissile ?? sim.IncomingMissileOn(a.Id);
+        if (threat != null)
+        {
+            if (State != PilotState.Evade)
+            {
+                State = PilotState.Evade;
+                StateTime = 0;
+                sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} evades {threat.Type.Name}");
+            }
+            DoEvade(sim, threat, dt);
+            return;
+        }
+
+        // Exiting evade once the threat is gone.
+        if (State == PilotState.Evade)
+        {
+            a.Afterburner = false;
+            var stillThreat = TargetId is { } tid && sim.GetAircraft(tid) is { Alive: true };
+            State = Squadron.Order.Kind == OrderKind.Engage && stillThreat
+                ? PilotState.Engage
+                : PilotState.Reform;
+            StateTime = 0;
+        }
+
+        // Stall recovery: below stall speed the wing cannot hold the load factor and the
+        // aircraft dives. Near the ground, pull out of the dive and go full throttle to
+        // recover speed before impact. (At altitude the afterburner from other states
+        // usually recovers speed first, so this only fires low down.)
+        var stallSpeed = a.Model.StallSpeed * (1.0 + 0.3 * (1.0 - a.Integrity));
+        if (a.Airspeed < stallSpeed && a.Altitude < 1_500)
+        {
+            ClimbCommand = 120;   // pull up hard
+            TurnCommand = 0;      // wings level to maximise lift
+            a.Throttle = 1.0;
+            a.Afterburner = true;
+            return;
+        }
+
+        // 2. SAM-site avoidance: the RWR says an enemy ground radar is tracking us.
+        //    If we are inside that site's launch envelope, break away before it fires.
+        //    (The pilot takes the site's missile envelope from intel — a prototype
+        //    simplification of a real RWR's bearing + rough-range estimate.)
+        if (ew is { GroundRwrAlert: true, GroundRwrTrackerId: not null })
+        {
+            var site = sim.GetGroundUnit(ew.GroundRwrTrackerId.Value) as SamSite;
+            if (site is { Alive: true } && site.Faction != a.Faction)
+            {
+                var d = (a.Pos - site.Position).Length;
+                if (d < site.Missile.LaunchRange)
+                {
+                    var away = Vec3.HeadingOf(a.Pos - site.Position);
+                    var err = MathUtil.WrapAngle(away - a.Heading);
+                    TurnCommand = MathUtil.Clamp(err * 2.5, -MaxTurn, MaxTurn);
+                    ClimbCommand = a.Altitude > 12_000 ? -100 : 100; // pop out of the envelope
+                    a.Throttle = 1.0;
+                    a.Afterburner = true;
+                    return;
+                }
+            }
+        }
+
+        // 2. Fuel emergency.
+        if (a.Fuel < a.Model.FuelReserve && State != PilotState.Rtb)
+        {
+            State = PilotState.Rtb;
+            StateTime = 0;
+            TaskPoint = sim.Area.BasePosition(Squadron.Faction);
+            sim.RaiseEvent(SimEventType.Fuel, $"{a.Callsign} low fuel, returning to base");
+        }
+
+        switch (State)
+        {
+            case PilotState.Inbound:
+                NavigateTo(TaskPoint, dt);
+                if (CloseEnough(TaskPoint, 1_000)) OnNewOrder(sim);
+                break;
+
+            case PilotState.Engage:
+                DoEngage(sim, dt);
+                break;
+
+            case PilotState.Attack:
+                DoAttack(sim, dt);
+                break;
+
+            case PilotState.Reform:
+            {
+                var slot = Squadron.SlotPosition(Squadron.RoleOf(a), sim);
+                NavigateTo(slot, dt);
+                if (CloseEnough(slot, 400))
+                {
+                    // The leader resumes the squadron's task; wingmen hold station.
+                    State = (Squadron.RoleOf(a) == 0 && Squadron.Order.Kind == OrderKind.Engage)
+                        ? PilotState.Engage
+                        : PilotState.Loiter;
+                    StateTime = 0;
+                }
+                break;
+            }
+
+            case PilotState.Loiter:
+            {
+                // The leader never loiters under an Engage order: it resumes the
+                // search/intercept so the squadron keeps closing on the enemy.
+                if (Squadron.RoleOf(a) == 0 && Squadron.Order.Kind == OrderKind.Engage)
+                {
+                    State = PilotState.Engage;
+                    StateTime = 0;
+                    break;
+                }
+
+                var slot = Squadron.SlotPosition(Squadron.RoleOf(a), sim);
+                // On station: fly a circle around the slot (a jet cannot hover).
+                // Off station: fly to it.
+                if (CloseEnough(slot, 800)) LoiterCircle(sim, slot, dt);
+                else NavigateTo(slot, dt);
+                if (Squadron.Order.Kind == OrderKind.Engage)
+                {
+                    var t = AcquireTarget(sim);
+                    if (t != null)
+                    {
+                        var c = ContactFor(t.Id);
+                        if (c != null && InWeaponEnvelope(c))
+                        {
+                            TargetId = t.Id;
+                            State = PilotState.Attack;
+                            StateTime = 0;
+                        }
+                    }
+                }
+                break;
+            }
+
+            case PilotState.Escort:
+            {
+                var escort = Squadron.Order.EscortId.HasValue
+                    ? sim.GetAircraft(Squadron.Order.EscortId.Value) : null;
+                if (escort is { Alive: true })
+                {
+                    var offset = Vec3.FromHeading(escort.Heading) * -300 + new Vec3(0, 0, 100);
+                    NavigateTo(escort.Pos + offset, dt);
+                    var t = AcquireTarget(sim);
+                    if (t != null)
+                    {
+                        var c = ContactFor(t.Id);
+                        if (c != null && InWeaponEnvelope(c))
+                        {
+                            TargetId = t.Id;
+                            State = PilotState.Attack;
+                            StateTime = 0;
+                        }
+                    }
+                }
+                else
+                {
+                    State = PilotState.Loiter;
+                    StateTime = 0;
+                }
+                break;
+            }
+
+            case PilotState.Rtb:
+            {
+                NavigateTo(TaskPoint, dt);
+                if (CloseEnough(TaskPoint, 1_500))
+                {
+                    // Circle the base.
+                    NavigateTo(TaskPoint + Vec3.FromHeading(a.Heading + 0.3) * 800, dt);
+                }
+                break;
+            }
+        }
+
+        // 3. Map boundary: if we are near or over the edge, override the navigation
+        //    to steer back toward the area center so the aircraft stays in the map.
+        //    (Runs after the state logic so it takes priority when we are out of bounds.)
+        var margin = 2_000;
+        var nearEdge = a.Pos.X < margin || a.Pos.X > sim.Area.Width - margin ||
+                       a.Pos.Y < margin || a.Pos.Y > sim.Area.Depth - margin;
+        var outOfMap = a.Pos.X < 0 || a.Pos.X > sim.Area.Width ||
+                       a.Pos.Y < 0 || a.Pos.Y > sim.Area.Depth;
+        if (nearEdge)
+        {
+            var center = sim.Area.Center;
+            var toCenter = Vec3.HeadingOf(center - a.Pos);
+            var err = MathUtil.WrapAngle(toCenter - a.Heading);
+            TurnCommand = MathUtil.Clamp(err * 2.5, -MaxTurn, MaxTurn);
+            ClimbCommand = MathUtil.Clamp((center.Z + 8_000 - a.Altitude) * 0.05, -80, 80);
+            a.Throttle = 1.0;
+            a.Afterburner = a.Fuel > a.Model.FuelReserve * 2;
+            if (outOfMap)
+                sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} returning to the battle area");
+        }
+    }
+
+    private void DoEngage(BattleSimulation sim, double dt)
+    {
+        var a = Aircraft;
+        var target = TargetId.HasValue ? sim.GetAircraft(TargetId.Value) : null;
+        if (target is not { Alive: true })
+        {
+            TargetId = null;
+            target = AcquireTarget(sim);
+        }
+
+        if (target == null)
+        {
+            // On the task point with nothing to shoot: fly a search circle. A jet
+            // cannot hover, so "search the area" means turning, not sitting still.
+            if (CloseEnough(TaskPoint, 1_500)) LoiterCircle(sim, TaskPoint, dt);
+            else NavigateTo(TaskPoint, dt);
+            return;
+        }
+
+        var contact = ContactFor(target.Id);
+        if (contact == null)
+        {
+            TargetId = null; // track lost (out of sensor range / masked)
+            // Keep searching the task point rather than flying straight off into
+            // nothing; the target will be re-acquired next tick if it reappears.
+            if (CloseEnough(TaskPoint, 1_500)) LoiterCircle(sim, TaskPoint, dt);
+            else NavigateTo(TaskPoint, dt);
+            return;
+        }
+
+        if (InWeaponEnvelope(contact))
+        {
+            if (State != PilotState.Attack)
+            {
+                State = PilotState.Attack;
+                StateTime = 0;
+            }
+            DoAttack(sim, dt);
+        }
+        else
+        {
+            NavigateTo(InterceptPoint(sim, contact), dt);
+        }
+    }
+
+    private void DoAttack(BattleSimulation sim, double dt)
+    {
+        var a = Aircraft;
+        var target = TargetId.HasValue ? sim.GetAircraft(TargetId.Value) : null;
+        if (target is not { Alive: true })
+        {
+            TargetId = null;
+            State = PilotState.Reform;
+            StateTime = 0;
+            return;
+        }
+
+        var contact = ContactFor(target.Id);
+        if (contact == null)
+        {
+            TargetId = null; // lost the track
+            State = PilotState.Reform;
+            StateTime = 0;
+            return;
+        }
+
+        var dist = (contact.EstimatedPosition - a.Pos).Length;
+
+        // Fire a missile if in envelope (with a skill-scaled reaction delay).
+        var kind = ChooseWeaponKind(contact, dist);
+        if (kind.HasValue && _reaction <= 0)
+        {
+            if (sim.Weapons.TryLaunchMissile(a, target, kind.Value))
+                _reaction = Math.Max(0.5, 2.0 - a.Skill * 1.5);
+        }
+
+        // Guns at close range (visual lock).
+        sim.Weapons.FireGuns(a, target, dt);
+
+        // Disengage when it no longer makes sense.
+        var noWeapons = !a.Loadout.HasAirToAirWeapons;
+        var outOfEnvelope = !InWeaponEnvelope(contact);
+        if ((noWeapons && dist < 2_500) || (outOfEnvelope && dist < 1_500) || StateTime > 45)
+        {
+            State = PilotState.Reform;
+            StateTime = 0;
+            TargetId = null;
+            return;
+        }
+
+        NavigateTo(InterceptPoint(sim, contact), dt);
+    }
+
+    private void DoEvade(BattleSimulation sim, Missile threat, double dt)
+    {
+        var a = Aircraft;
+        var away = Vec3.HeadingOf(a.Pos - threat.Pos);
+        var err = MathUtil.WrapAngle(away - a.Heading);
+        TurnCommand = MathUtil.Clamp(err * 3.0, -MaxTurn, MaxTurn);
+        ClimbCommand = (a.Altitude > threat.Pos.Z ? -80 : 80) * (0.5 + a.Skill * 0.5);
+        a.Throttle = 1.0;
+        a.Afterburner = true;
+    }
+
+    /// <summary>The current sensor contact for a target id, or null if not detected.</summary>
+    private Contact? ContactFor(int targetId) =>
+        Aircraft.Contacts.FirstOrDefault(c => c.TargetId == targetId);
+
+    /// <summary>Pick the best available missile for a contact, or null.</summary>
+    private WeaponKind? ChooseWeaponKind(Contact c, double dist)
+    {
+        var a = Aircraft;
+        var aspect = AspectToContact(c);
+        if (a.Loadout.IrMissiles > 0 && dist < MissileTypes.Ir.LaunchRange && aspect < MissileTypes.Ir.MaxAspect)
+            return WeaponKind.IrMissile;
+        return null;
+    }
+
+    /// <summary>Whether a contact is inside any weapon envelope (using the sensor estimate).</summary>
+    private bool InWeaponEnvelope(Contact c)
+    {
+        var a = Aircraft;
+        var dist = (c.EstimatedPosition - a.Pos).Length;
+        var aspect = AspectToContact(c);
+        if (a.Loadout.IrMissiles > 0 && dist < MissileTypes.Ir.LaunchRange && aspect < MissileTypes.Ir.MaxAspect)
+            return true;
+        if (a.Loadout.GunAmmo > 0 && dist < 1_500 && aspect < 0.55)
+            return true;
+        return false;
+    }
+
+    private double AspectToContact(Contact c)
+    {
+        var a = Aircraft;
+        var toContact = Vec3.HeadingOf(c.EstimatedPosition - a.Pos);
+        return Math.Abs(MathUtil.WrapAngle(toContact - a.Heading));
+    }
+
+    /// <summary>
+    /// Acquire a target from the sensor picture: prefer the squadron leader's current
+    /// target if it is detected, otherwise the best (highest-quality) detected enemy.
+    /// Only enemies actually seen by the sensors are eligible — no god view.
+    /// </summary>
+    private Aircraft? AcquireTarget(BattleSimulation sim)
+    {
+        var a = Aircraft;
+
+        var leader = Squadron.Leader;
+        if (leader != null && leader.Id != a.Id)
+        {
+            var lp = sim.GetPilot(leader.Id);
+            if (lp.TargetId.HasValue)
+            {
+                var lt = sim.GetAircraft(lp.TargetId.Value);
+                if (lt is { Alive: true } && lt.Faction != a.Faction && ContactFor(lt.Id) != null)
+                    return lt;
+            }
+        }
+
+        Contact? best = null;
+        foreach (var c in a.Contacts)
+        {
+            var e = sim.GetAircraft(c.TargetId);
+            if (e is not { Alive: true } || e.Faction == a.Faction) continue;
+            if (best == null || c.Quality > best.Quality ||
+                (Math.Abs(c.Quality - best.Quality) < 0.05 && c.Range < best.Range))
+            {
+                best = c;
+            }
+        }
+
+        return best != null ? sim.GetAircraft(best.TargetId) : null;
+    }
+
+    /// <summary>Pure-pursuit navigation with a lead, writing the control commands.</summary>
+    private void NavigateTo(Vec3 dest, double dt)
+    {
+        var a = Aircraft;
+        var dx = dest.X - a.Pos.X;
+        var dy = dest.Y - a.Pos.Y;
+        var dist = Math.Sqrt(dx * dx + dy * dy);
+
+        // On top of the destination there is no bearing to steer to; hold heading
+        // (Atan2(0,0) would otherwise snap the nose to north).
+        var desired = dist > 1 ? Math.Atan2(dx, dy) : a.Heading;
+        var err = MathUtil.WrapAngle(desired - a.Heading);
+        TurnCommand = MathUtil.Clamp(err * 1.6, -MaxTurn, MaxTurn);
+        ClimbCommand = MathUtil.Clamp((dest.Z - a.Altitude) * 0.08, -120, 120);
+        a.Throttle = dist > 2_000 ? 1.0 : 0.6;
+        a.Afterburner = dist > 10_000 && a.Fuel > a.Model.FuelReserve * 3;
+    }
+
+    /// <summary>
+    /// Hold station by flying a circle around <paramref name="center"/>. A jet cannot
+    /// hover, so "loiter" / "search" means a steady turn, not sitting still. The turn
+    /// rate is derived from the desired circle radius so the bank (and G-load) stays
+    /// moderate. If the circle would carry us near the map edge, break out and head back
+    /// into the area instead.
+    /// </summary>
+    private void LoiterCircle(BattleSimulation sim, Vec3 center, double dt)
+    {
+        var a = Aircraft;
+
+        // Near/over the edge: abandon the circle and fly back into the map.
+        var margin = 2_000;
+        var nearEdge = a.Pos.X < margin || a.Pos.X > sim.Area.Width - margin ||
+                       a.Pos.Y < margin || a.Pos.Y > sim.Area.Depth - margin;
+        if (nearEdge)
+        {
+            NavigateTo(sim.Area.Center, dt);
+            return;
+        }
+
+        // Steady turn for a circle of the desired radius: ω = v / r.
+        const double circleRadius = 2_500; // m
+        var v = Math.Max(1.0, a.Airspeed);
+        TurnCommand = MathUtil.Clamp(v / circleRadius, -MaxTurn, MaxTurn);
+        ClimbCommand = MathUtil.Clamp((center.Z - a.Altitude) * 0.05, -60, 60);
+        a.Throttle = 0.6;
+        a.Afterburner = false;
+    }
+
+    /// <summary>Lead the (estimated) target to an intercept point.</summary>
+    private Vec3 InterceptPoint(BattleSimulation sim, Contact c)
+    {
+        var a = Aircraft;
+        var target = sim.GetAircraft(c.TargetId);
+        var dist = (c.EstimatedPosition - a.Pos).Length;
+        var closing = Math.Max(100, a.Speed + (target?.Speed ?? 300) * 0.5);
+        var tGo = dist / closing;
+        var tv = Vec3.FromHeading(target?.Heading ?? a.Heading) * (target?.Speed ?? 300)
+                 + new Vec3(0, 0, target?.ClimbRate ?? 0);
+        return c.EstimatedPosition + tv * tGo;
+    }
+
+    private bool CloseEnough(Vec3 p, double r)
+    {
+        var a = Aircraft;
+        var dx = p.X - a.Pos.X;
+        var dy = p.Y - a.Pos.Y;
+        var dh = p.Z - a.Altitude;
+        return Math.Sqrt(dx * dx + dy * dy + dh * dh) < r;
+    }
+}

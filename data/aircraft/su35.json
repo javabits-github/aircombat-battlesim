@@ -1,0 +1,21 @@
+{
+  "name": "Su-35S Flanker-E",
+  "mass": 24000,
+  "wingArea": 62.0,
+  "cd0": 0.022,
+  "kInduced": 0.11,
+  "maxThrust": 312000,
+  "militaryThrust": 190000,
+  "maxG": 9.0,
+  "maxSpeed": 760,
+  "stallSpeed": 150,
+  "fuelCapacity": 9000,
+  "fuelBurn": 2.4,
+  "fuelReserve": 800,
+  "maxAltitude": 19000,
+  "radarRange": 65000,
+  "visualRange": 6000,
+  "rcs": 0.9,
+  "jammerRange": 35000,
+  "hasDataLink": true
+}

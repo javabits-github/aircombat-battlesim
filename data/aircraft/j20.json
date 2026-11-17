@@ -1,0 +1,21 @@
+{
+  "name": "J-20 Mighty Dragon",
+  "mass": 26000,
+  "wingArea": 62.0,
+  "cd0": 0.020,
+  "kInduced": 0.11,
+  "maxThrust": 390000,
+  "militaryThrust": 250000,
+  "maxG": 8.0,
+  "maxSpeed": 680,
+  "stallSpeed": 150,
+  "fuelCapacity": 12000,
+  "fuelBurn": 3.0,
+  "fuelReserve": 1000,
+  "maxAltitude": 19000,
+  "radarRange": 65000,
+  "visualRange": 6000,
+  "rcs": 0.05,
+  "jammerRange": 35000,
+  "hasDataLink": true
+}

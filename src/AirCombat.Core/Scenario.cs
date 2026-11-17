@@ -1,0 +1,243 @@
+using AirCombat.Core.Air;
+using AirCombat.Core.Ground;
+using AirCombat.Core.Vectors;
+using AirCombat.Core.Squadrons;
+using AirCombat.Core.Weapons;
+
+namespace AirCombat.Core;
+
+/// <summary>Declarative description of a squadron to deploy.</summary>
+public sealed class SquadronSpec
+{
+    public required string Name { get; init; }
+    public required Faction Faction { get; init; }
+    public required AircraftModel Model { get; init; }
+    public required Loadout Loadout { get; init; }
+    public required Vec3 Start { get; init; }
+    public SquadronOrder Order { get; init; } = new();
+    public double Skill { get; init; } = 0.55;
+    public int Count { get; init; } = 4;
+}
+
+/// <summary>Kind of ground unit to deploy.</summary>
+public enum GroundUnitKind { Radar, SamSite }
+
+/// <summary>Declarative description of a ground unit to deploy.</summary>
+public sealed class GroundUnitSpec
+{
+    public required string Name { get; init; }
+    public required Faction Faction { get; init; }
+    public required Vec3 Position { get; init; }
+    public GroundUnitKind Kind { get; init; } = GroundUnitKind.SamSite;
+
+    /// <summary>Radar range in m (early-warning radar range, or SAM fire-control radar range).</summary>
+    public double RadarRange { get; init; } = 60_000;
+
+    /// <summary>Antenna elevation above ground in m (affects the radar horizon).</summary>
+    public double Height { get; init; } = 50;
+
+    /// <summary>Missiles per battery (SAM sites only).</summary>
+    public int Missiles { get; init; } = 8;
+
+    /// <summary>Seconds to reload one missile (SAM sites only).</summary>
+    public double ReloadTime { get; init; } = 90;
+
+    /// <summary>
+    /// Ground speed in m/s. 0 = fixed station (default); &gt;0 = a mobile ground vehicle
+    /// (e.g. a truck-mounted SAM or radar) that drives around the map.
+    /// </summary>
+    public double MaxSpeed { get; init; }
+}
+
+/// <summary>Declarative description of a surface ship to deploy.</summary>
+public sealed class ShipSpec
+{
+    public required string Name { get; init; }
+    public required Faction Faction { get; init; }
+    public required Vec3 Position { get; init; }
+
+    /// <summary>Heading (rad, 0 = north, clockwise).</summary>
+    public double Heading { get; init; }
+
+    /// <summary>Maximum speed in m/s.</summary>
+    public double MaxSpeed { get; init; } = 15.0;
+
+    /// <summary>Fuel capacity in kg.</summary>
+    public double FuelCapacity { get; init; } = 100_000;
+}
+
+/// <summary>
+/// A battle setup: a map (by era or explicit), weather, the squadrons and ground
+/// units to deploy. <see cref="Build"/> produces a runnable <see cref="BattleSimulation"/>.
+/// </summary>
+public sealed class Scenario
+{
+    public required string Name { get; init; }
+
+    /// <summary>Combat era — sets the default map size if no explicit area is given.</summary>
+    public Era Era { get; init; } = Era.Modern;
+
+    /// <summary>Optional explicit map (overrides the era default). Load one with MapLoader.</summary>
+    public BattleArea? Area { get; init; }
+
+    public Weather Weather { get; init; } = Weather.Clear();
+    public required List<SquadronSpec> Squadrons { get; init; }
+    public List<GroundUnitSpec> GroundUnits { get; init; } = new();
+    public List<ShipSpec> Ships { get; init; } = new();
+    public int Seed { get; init; } = 20_261_116;
+
+    public BattleSimulation Build()
+    {
+        var area = Area ?? MapLoader.ForEra(Era);
+        var sim = new BattleSimulation(Seed) { Area = area, Weather = Weather };
+
+        var enemyBase = area.BasePosition(Faction.Red);
+        var id = 1;
+        foreach (var spec in Squadrons)
+        {
+            var squadron = new Squadron { Name = spec.Name, Faction = spec.Faction };
+            var home = area.BasePosition(spec.Faction);
+            var towardEnemy = Vec3.HeadingOf(enemyBase - spec.Start);
+
+            for (var i = 0; i < spec.Count; i++)
+            {
+                var a = new Aircraft(id++)
+                {
+                    Callsign = $"{spec.Name} {i + 1}",
+                    Faction = spec.Faction,
+                    Model = spec.Model,
+                    Loadout = spec.Loadout.Clone(),
+                    Pos = spec.Start + new Vec3(i * 150, 0, 0),
+                    Heading = towardEnemy,
+                    Speed = 300,
+                    Skill = spec.Skill,
+                    Fuel = spec.Model.FuelCapacity,
+                };
+                sim.Aircraft.Add(a);
+                squadron.Members.Add(a);
+            }
+
+            sim.Squadrons.Add(squadron);
+            foreach (var m in squadron.Members)
+            {
+                var pilot = new AI.Pilot { Aircraft = m, Squadron = squadron };
+                sim.AddPilot(pilot);
+                sim.AddEwSuite(new EW.ElectronicWarfareSuite { Aircraft = m });
+            }
+            // Apply the scenario's initial order. This sets Squadron.Order (which
+            // defaults to Hold) and notifies each pilot, so the leader enters Engage
+            // and wingmen enter Loiter as intended.
+            squadron.SetOrder(sim, spec.Order);
+        }
+
+        var gid = 1;
+        foreach (var spec in GroundUnits)
+        {
+            var mobile = spec.MaxSpeed > 0;
+            GroundUnit g = spec.Kind == GroundUnitKind.Radar
+                ? new GroundRadar(gid++)
+                {
+                    Name = spec.Name, Faction = spec.Faction, Position = spec.Position,
+                    Range = spec.RadarRange, Height = spec.Height,
+                    MaxSpeed = spec.MaxSpeed, Fuel = mobile ? 800 : 0,
+                }
+                : new SamSite(gid++, MissileTypes.Sam, spec.Missiles)
+                {
+                    Name = spec.Name, Faction = spec.Faction, Position = spec.Position,
+                    RadarRange = spec.RadarRange, Height = spec.Height, ReloadTime = spec.ReloadTime,
+                    MaxSpeed = spec.MaxSpeed, Fuel = mobile ? 800 : 0,
+                };
+            sim.AddGroundUnit(g);
+        }
+
+        var sid = 1;
+        foreach (var spec in Ships)
+        {
+            sim.Ships.Add(new Ship(sid++)
+            {
+                Name = spec.Name, Faction = spec.Faction, Pos = spec.Position,
+                Heading = spec.Heading, MaxSpeed = spec.MaxSpeed,
+                FuelCapacity = spec.FuelCapacity, Fuel = spec.FuelCapacity,
+            });
+        }
+
+        sim.RaiseEvent(SimEventType.Info, $"Battle start: {Name} — {sim.Weather.Summary}");
+        return sim;
+    }
+}
+
+/// <summary>Built-in scenarios.</summary>
+public static class Scenarios
+{
+    /// <summary>
+    /// Default prototype battle: two Fencer squadrons per faction in a modern BVR area.
+    /// Blue advances on the center; Red meets them. One aircraft type, as per the prototype scope.
+    /// </summary>
+    public static Scenario Skirmish(int seed = 20_261_116)
+    {
+        var fencerLoadout = new Loadout(gunAmmo: 600, irMissiles: 4);
+        var c = new Vec3(20_000, 20_000, 0); // center of the 40×40 modern area
+
+        return new Scenario
+        {
+            Name = "Skirmish",
+            Era = Era.Modern,
+            Weather = Weather.Clear(),
+            Seed = seed,
+            Squadrons = new List<SquadronSpec>
+            {
+                new()
+                {
+                    Name = "Viper", Faction = Faction.Blue, Model = AircraftModels.Fencer,
+                    Loadout = fencerLoadout, Start = new Vec3(5_000, 5_000, 8_000),
+                    Order = new SquadronOrder { Kind = OrderKind.Engage, Point = c + new Vec3(0, 0, 9_000) },
+                    Skill = 0.6,
+                },
+                new()
+                {
+                    Name = "Hawkeye", Faction = Faction.Blue, Model = AircraftModels.Fencer,
+                    Loadout = fencerLoadout, Start = new Vec3(6_000, 7_000, 10_000),
+                    Order = new SquadronOrder { Kind = OrderKind.Hold },
+                    Skill = 0.55,
+                },
+                new()
+                {
+                    Name = "Raptor", Faction = Faction.Red, Model = AircraftModels.Fencer,
+                    Loadout = fencerLoadout, Start = new Vec3(35_000, 35_000, 8_000),
+                    Order = new SquadronOrder { Kind = OrderKind.Engage, Point = c + new Vec3(0, 0, 8_000) },
+                    Skill = 0.5,
+                },
+                new()
+                {
+                    Name = "Ghostrider", Faction = Faction.Red, Model = AircraftModels.Fencer,
+                    Loadout = fencerLoadout, Start = new Vec3(34_000, 33_000, 10_000),
+                    Order = new SquadronOrder { Kind = OrderKind.Engage, Point = c + new Vec3(0, 0, 10_000) },
+                    Skill = 0.5,
+                },
+            },
+            GroundUnits = new List<GroundUnitSpec>
+            {
+                new() { Name = "Blue Early Warning", Faction = Faction.Blue, Kind = GroundUnitKind.Radar,
+                        Position = new Vec3(4_000, 7_000, 0), RadarRange = 60_000, Height = 100 },
+                new() { Name = "Blue SAM Battery", Faction = Faction.Blue, Kind = GroundUnitKind.SamSite,
+                        Position = new Vec3(9_000, 9_000, 0), Missiles = 8 },
+                new() { Name = "Red Early Warning", Faction = Faction.Red, Kind = GroundUnitKind.Radar,
+                        Position = new Vec3(36_000, 33_000, 0), RadarRange = 60_000, Height = 100 },
+                new() { Name = "Red SAM Battery", Faction = Faction.Red, Kind = GroundUnitKind.SamSite,
+                        Position = new Vec3(31_000, 31_000, 0), Missiles = 8 },
+                // Mobile ground vehicles: truck-mounted SAMs that roam the map.
+                new() { Name = "Blue Mobile SAM", Faction = Faction.Blue, Kind = GroundUnitKind.SamSite,
+                        Position = new Vec3(12_000, 4_000, 0), Missiles = 4, MaxSpeed = 20 },
+                new() { Name = "Red Mobile SAM", Faction = Faction.Red, Kind = GroundUnitKind.SamSite,
+                        Position = new Vec3(28_000, 36_000, 0), Missiles = 4, MaxSpeed = 20 },
+            },
+            Ships = new List<ShipSpec>
+            {
+                new() { Name = "Blue Frigate", Faction = Faction.Blue,
+                        Position = new Vec3(2_000, 20_000, 0), Heading = 0, MaxSpeed = 15 },
+                new() { Name = "Red Corvette", Faction = Faction.Red,
+                        Position = new Vec3(38_000, 20_000, 0), Heading = Math.PI, MaxSpeed = 20 },
+            },
+        };
+    }
+}

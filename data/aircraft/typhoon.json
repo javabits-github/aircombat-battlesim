@@ -1,0 +1,21 @@
+{
+  "name": "Eurofighter Typhoon",
+  "mass": 16000,
+  "wingArea": 42.0,
+  "cd0": 0.020,
+  "kInduced": 0.11,
+  "maxThrust": 220000,
+  "militaryThrust": 130000,
+  "maxG": 9.0,
+  "maxSpeed": 680,
+  "stallSpeed": 140,
+  "fuelCapacity": 6000,
+  "fuelBurn": 1.6,
+  "fuelReserve": 600,
+  "maxAltitude": 18000,
+  "radarRange": 60000,
+  "visualRange": 6000,
+  "rcs": 0.9,
+  "jammerRange": 30000,
+  "hasDataLink": true
+}

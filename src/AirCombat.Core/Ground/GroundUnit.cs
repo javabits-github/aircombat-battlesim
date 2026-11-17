@@ -1,0 +1,199 @@
+using AirCombat.Core;
+using AirCombat.Core.Air;
+using AirCombat.Core.Entities;
+using AirCombat.Core.Vectors;
+using AirCombat.Core.Sensors;
+using AirCombat.Core.Weapons;
+
+namespace AirCombat.Core.Ground;
+
+/// <summary>
+/// A ground asset belonging to a faction. Implements <see cref="IEntity"/>. A unit with
+/// <see cref="MaxSpeed"/> &gt; 0 is a mobile <b>ground vehicle</b>; one with MaxSpeed 0
+/// is a fixed <b>ground station</b> (radar, SAM site).
+/// </summary>
+public abstract class GroundUnit : IEntity
+{
+    public int Id { get; }
+    public required string Name { get; init; }
+    public required Faction Faction { get; init; }
+    public Vec3 Position { get; set; }
+    public bool Alive { get; set; } = true;
+
+    /// <summary>Maximum ground speed in m/s. 0 = fixed station; &gt;0 = mobile vehicle.</summary>
+    public double MaxSpeed { get; init; }
+
+    /// <summary>Current ground speed in m/s.</summary>
+    public double Speed { get; set; }
+
+    /// <summary>Heading (rad, 0 = north, clockwise).</summary>
+    public double Heading { get; set; }
+
+    /// <summary>Structural integrity, 1 = pristine, 0 = destroyed.</summary>
+    public double Integrity { get; set; } = 1.0;
+
+    /// <summary>Fuel capacity in kg (for mobile units).</summary>
+    public double FuelCapacity { get; init; } = 800;
+
+    /// <summary>Remaining fuel in kg (for mobile units).</summary>
+    public double Fuel { get; set; }
+
+    /// <summary>Fuel burn in kg/s while moving.</summary>
+    public double FuelBurn { get; init; } = 0.5;
+
+    /// <summary>State of the unit's radar (radars / SAM fire-control).</summary>
+    public RadarState RadarState { get; set; } = RadarState.Off;
+
+    protected GroundUnit(int id) => Id = id;
+    // Note: Fuel is set in the object initializer (FuelCapacity is an init property,
+    // assigned after the ctor body runs, so it cannot be read here).
+
+    // --- IEntity: the unified dynamic-object view -------------------------------
+
+    public EntityKind Kind => MaxSpeed > 0 ? EntityKind.GroundVehicle : EntityKind.GroundStation;
+
+    public Vec3 Pos => Position;
+
+    public Vec3 Velocity => Vec3.FromHeading(Heading) * Speed;
+
+    public double Roll => 0.0;
+
+    public double Pitch => 0.0;
+
+    public double Yaw => Heading;
+
+    public double Airspeed => Speed;
+
+    public double LoadFactor => 1.0;
+
+    public double AngleOfAttack => 0.0;
+
+    /// <summary>
+    /// Advance the unit by one tick. Mobile units drive at their max speed in their
+    /// current heading and turn around at the map edge; fixed stations do nothing here
+    /// (their sensors/AI are driven by the ground sensor system and SAM logic).
+    /// </summary>
+    public virtual void Update(BattleSimulation sim, double dt)
+    {
+        if (!Alive || MaxSpeed <= 0) return;
+        if (Fuel <= 0) { Speed = 0; return; }
+
+        Speed = MaxSpeed;
+        var margin = 500.0;
+        var ahead = Position + Vec3.FromHeading(Heading) * (Speed * dt);
+        if (ahead.X < margin || ahead.X > sim.Area.Width - margin ||
+            ahead.Y < margin || ahead.Y > sim.Area.Depth - margin)
+        {
+            Heading = MathUtil.WrapAngle(Heading + Math.PI); // reverse at the edge
+        }
+        Position = Position + Vec3.FromHeading(Heading) * (Speed * dt);
+        Fuel = Math.Max(0, Fuel - FuelBurn * dt);
+    }
+}
+
+/// <summary>
+/// A ground early-warning radar. Detects enemy aircraft (range, radar horizon, terrain
+/// line-of-sight, stealth, weather, jamming) and feeds the faction's shared picture.
+/// </summary>
+public sealed class GroundRadar : GroundUnit
+{
+    /// <summary>Maximum detection range in m (for a conventional target).</summary>
+    public double Range { get; init; } = 80_000;
+
+    /// <summary>Antenna elevation above ground in m (affects the radar horizon).</summary>
+    public double Height { get; init; } = 100;
+
+    /// <summary>Current detections (populated by the ground sensor system).</summary>
+    public List<Contact> Contacts { get; } = new();
+
+    public GroundRadar(int id) : base(id) { }
+}
+
+/// <summary>
+/// A surface-to-air missile site: an integrated fire-control radar plus a missile
+/// battery with limited ammo and a reload time. Selects targets from the faction's
+/// shared ground picture and launches when a target enters the launch envelope.
+/// </summary>
+public sealed class SamSite : GroundUnit
+{
+    public MissileType Missile { get; }
+    public int MaxMissiles { get; }
+    public int Missiles { get; private set; }
+
+    /// <summary>Fire-control radar range in m.</summary>
+    public double RadarRange { get; init; } = 45_000;
+
+    /// <summary>Site elevation in m.</summary>
+    public double Height { get; init; } = 50;
+
+    /// <summary>Seconds to reload one missile.</summary>
+    public double ReloadTime { get; init; } = 90;
+
+    public double ReloadTimer { get; private set; }
+    public double Reaction { get; private set; }
+    public int? TargetId { get; private set; }
+
+    /// <summary>Fire-control radar contacts (populated by the ground sensor system).</summary>
+    public List<Contact> Contacts { get; } = new();
+
+    public SamSite(int id, MissileType missile, int maxMissiles) : base(id)
+    {
+        Missile = missile;
+        MaxMissiles = maxMissiles;
+        Missiles = maxMissiles;
+    }
+
+    /// <summary>Advance the SAM site by one tick: move (if mobile) + SAM AI.</summary>
+    public override void Update(BattleSimulation sim, double dt)
+    {
+        if (!Alive) return;
+        base.Update(sim, dt); // drives the launcher if it is a mobile vehicle
+
+        // Reload.
+        if (Missiles < MaxMissiles)
+        {
+            ReloadTimer += dt;
+            if (ReloadTimer >= ReloadTime)
+            {
+                ReloadTimer = 0;
+                Missiles++;
+            }
+        }
+
+        // Keep the current target if it is still valid, otherwise re-select.
+        var target = TargetId.HasValue ? sim.GetAircraft(TargetId.Value) : null;
+        if (target is not { Alive: true } || !InEnvelope(target))
+            TargetId = SelectTarget(sim.GroundPicture(Faction), sim);
+
+        // Launch.
+        if (Reaction > 0) Reaction -= dt;
+        if (TargetId.HasValue && Missiles > 0 && Reaction <= 0)
+        {
+            var t = sim.GetAircraft(TargetId.Value);
+            if (t is { Alive: true } && InEnvelope(t) && sim.Weapons.TryLaunchSam(this, t))
+            {
+                Missiles--;
+                Reaction = 3.0;
+            }
+        }
+    }
+
+    private bool InEnvelope(Aircraft t)
+    {
+        var dist = (t.Pos - Position).Length;
+        return dist < Missile.LaunchRange && t.Altitude > 50 && t.Altitude < 25_000;
+    }
+
+    private int? SelectTarget(List<Contact> picture, BattleSimulation sim)
+    {
+        Contact? best = null;
+        foreach (var c in picture)
+        {
+            var t = sim.GetAircraft(c.TargetId);
+            if (t is not { Alive: true } || t.Faction == Faction) continue;
+            if (!InEnvelope(t)) continue;
+            if (best == null || c.Range < best.Range) best = c;
+        }
+        return best?.TargetId;
+    }
+}
