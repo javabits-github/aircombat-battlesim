@@ -252,4 +252,45 @@ public class PilotTests
         Assert.NotNull(pilot.TargetId);
         Assert.Equal(b.Id, pilot.TargetId!.Value);
     }
+
+    // --- Honest aim (no god-view) ------------------------------------------------
+    // The pilot must steer toward the sensor *estimate*, not the target's true position.
+    // The contact above (and ContactOn) can carry an estimate in a different direction than
+    // the true target; this test pins that the navigation follows the estimate.
+
+    [Fact]
+    public void The_Pilot_Aims_At_The_Contact_Estimate_Not_The_True_Position()
+    {
+        var sim = NewSim();
+        // At the map center (away from the edge, so the boundary override does not fire),
+        // facing north.
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        sim.Aircraft.Add(a);
+        // The *true* target is due east (90° off the nose).
+        var b = NewAircraft(sim, Faction.Red, new Vec3(25_000, 20_000, 8_000));
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        // The sensor *estimate* is due north (straight ahead) — 5 km, in the IR envelope.
+        a.Contacts.Add(new Contact
+        {
+            TargetId = b.Id,
+            EstimatedPosition = new Vec3(20_000, 25_000, 8_000), // due north
+            EstimatedVelocity = Vec3.Zero,
+            Range = 5_000,
+            Quality = 1.0,
+            Source = SensorType.Radar,
+        });
+
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+        pilot.Update(sim, 0.1);
+
+        // The pilot must aim at the *estimate* (due north, straight ahead) → no turn. If it
+        // (wrongly) aimed at the *true* position (due east) it would turn hard right.
+        Assert.True(Math.Abs(pilot.TurnCommand) < 0.2,
+            $"Expected the pilot to aim at the contact estimate (straight ahead), got TurnCommand {pilot.TurnCommand:F2}");
+    }
 }

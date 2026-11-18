@@ -286,28 +286,6 @@ public sealed class BattleSimulation
         return null;
     }
 
-    /// <summary>The nearest live enemy SAM site whose launch envelope contains the aircraft.</summary>
-    public SamSite? ThreateningSam(int aircraftId)
-    {
-        var a = GetAircraft(aircraftId);
-        if (a is not { Alive: true }) return null;
-
-        SamSite? best = null;
-        var bestD = double.MaxValue;
-        foreach (var g in GroundUnits)
-        {
-            if (g is not SamSite s || !s.Alive || s.Faction == a.Faction) continue;
-            if (s.Missiles <= 0) continue;
-            var d = (a.Pos - s.Position).Length;
-            if (d < s.Missile.LaunchRange && d < bestD)
-            {
-                best = s;
-                bestD = d;
-            }
-        }
-        return best;
-    }
-
     /// <summary>
     /// The faction's combined ground radar picture (best contact per target), used by
     /// SAM sites for target selection and shared with friendly aircraft via data link.

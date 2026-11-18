@@ -15,7 +15,7 @@ dotnet run --project src/AirCombat.Terminal                 # play (interactive)
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000   # headless battle + summary
 ```
 
-There is no git repo yet and no CI. `dotnet build` is the source of truth for "does it compile".
+The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test` on every push to `main` and on PRs. `dotnet build` is the source of truth for "does it compile".
 
 ## Solution layout
 

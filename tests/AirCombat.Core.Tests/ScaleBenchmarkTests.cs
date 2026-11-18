@@ -104,5 +104,23 @@ public class ScaleBenchmarkTests
             Assert.Equal(pa.Z, pb.Z, 9);
             Assert.Equal(a.Aircraft[i].Alive, b.Aircraft[i].Alive);
         }
+
+        // Also compare the weapon path and event log at scale (no ground/ships in this
+        // scenario, so missiles + bullets + events are the non-trivial extra state).
+        Assert.Equal(a.Missiles.Count, b.Missiles.Count);
+        for (var i = 0; i < a.Missiles.Count; i++)
+        {
+            Assert.Equal(a.Missiles[i].Pos.X, b.Missiles[i].Pos.X, 9);
+            Assert.Equal(a.Missiles[i].State, b.Missiles[i].State);
+        }
+        Assert.Equal(a.Bullets.Count, b.Bullets.Count);
+        for (var i = 0; i < a.Bullets.Count; i++)
+            Assert.Equal(a.Bullets[i].Pos.X, b.Bullets[i].Pos.X, 9);
+        Assert.Equal(a.Events.Count, b.Events.Count);
+        for (var i = 0; i < a.Events.Count; i++)
+        {
+            Assert.Equal(a.Events[i].Type, b.Events[i].Type);
+            Assert.Equal(a.Events[i].Message, b.Events[i].Message);
+        }
     }
 }

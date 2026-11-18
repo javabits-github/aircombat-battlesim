@@ -192,17 +192,24 @@ public sealed class SamSite : GroundUnit
             }
         }
 
-        // Keep the current target if it is still valid, otherwise re-select.
+        var picture = sim.GroundPicture(Faction);
+
+        // Keep the current target if it is still valid, otherwise re-select. The envelope
+        // check uses the fire-control radar's *estimated* position (the contact), not the
+        // target's true state — the honest-sensing rule (the air path gates on
+        // Contact.EstimatedPosition too). A target whose track is lost (no contact) or that
+        // has left the envelope per the estimate is dropped and re-selected.
+        var current = TargetId.HasValue ? picture.FirstOrDefault(c => c.TargetId == TargetId.Value) : null;
         var target = TargetId.HasValue ? sim.GetAircraft(TargetId.Value) : null;
-        if (target is not { Alive: true } || !InEnvelope(target))
-            TargetId = SelectTarget(sim.GroundPicture(Faction), sim);
+        if (target is not { Alive: true } || current is null || !InEnvelope(current.EstimatedPosition))
+            TargetId = SelectTarget(picture, sim);
 
         // Launch.
         if (Reaction > 0) Reaction -= dt;
         if (TargetId.HasValue && Missiles > 0 && Reaction <= 0)
         {
-            var t = sim.GetAircraft(TargetId.Value);
-            if (t is { Alive: true } && InEnvelope(t) && sim.Weapons.TryLaunchSam(this, t))
+            var contact = picture.FirstOrDefault(c => c.TargetId == TargetId.Value);
+            if (contact is not null && InEnvelope(contact.EstimatedPosition) && sim.Weapons.TryLaunchSam(this, contact))
             {
                 Missiles--;
                 Reaction = 3.0;
@@ -210,10 +217,15 @@ public sealed class SamSite : GroundUnit
         }
     }
 
-    private bool InEnvelope(Aircraft t)
+    /// <summary>
+    /// Whether an *estimated* target position is inside the launch envelope. The SAM acts on
+    /// its fire-control radar's *estimated* position (range + altitude), not the target's true
+    /// state — the honest-sensing rule (the air path gates on <c>Contact.EstimatedPosition</c> too).
+    /// </summary>
+    private bool InEnvelope(Vec3 estPos)
     {
-        var dist = (t.Pos - Position).Length;
-        return dist < Missile.LaunchRange && t.Altitude > 50 && t.Altitude < 25_000;
+        var dist = (estPos - Position).Length;
+        return dist < Missile.LaunchRange && estPos.Z > 50 && estPos.Z < 25_000;
     }
 
     private int? SelectTarget(List<Contact> picture, BattleSimulation sim)
@@ -223,7 +235,7 @@ public sealed class SamSite : GroundUnit
         {
             var t = sim.GetAircraft(c.TargetId);
             if (t is not { Alive: true } || t.Faction == Faction) continue;
-            if (!InEnvelope(t)) continue;
+            if (!InEnvelope(c.EstimatedPosition)) continue; // gate on the radar estimate, not truth
             if (best == null || c.Range < best.Range) best = c;
         }
         return best?.TargetId;

@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+# One job at a time per branch/PR; cancel superseded runs.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build + test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: dotnet/setup-dotnet@v4
+        with:
+          # The projects target net10.0; use the .NET 10 SDK.
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build AirCombat.slnx -c Release
+
+      - name: Test
+        run: dotnet test AirCombat.slnx -c Release --no-build

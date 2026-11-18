@@ -64,16 +64,24 @@ public sealed class WeaponsSystem
         return true;
     }
 
-    /// <summary>Launch a SAM from a ground site at an aircraft, if in envelope and ammo remains.</summary>
-    public bool TryLaunchSam(Ground.SamSite site, Aircraft target)
+    /// <summary>
+    /// Launch a SAM from a ground site at a target, if in envelope and ammo remains. The fire
+    /// gate and the initial aim use the fire-control radar's *estimated* position (the contact),
+    /// not the target's true state — the honest-sensing rule (mirrors <see cref="TryLaunchMissile"/>).
+    /// </summary>
+    public bool TryLaunchSam(Ground.SamSite site, Contact targetContact)
     {
-        if (!site.Alive || !target.Alive || target.Faction == site.Faction) return false;
+        var target = _sim.GetAircraft(targetContact.TargetId);
+        if (target is not { Alive: true } || target.Faction == site.Faction) return false;
+        if (!site.Alive) return false;
         if (site.Missiles <= 0) return false;
 
         var type = site.Missile;
-        var dist = (target.Pos - site.Position).Length;
+        // Fire gate + initial aim on the radar estimate (honest), not the true position/altitude.
+        var est = targetContact.EstimatedPosition;
+        var dist = (est - site.Position).Length;
         if (dist > type.LaunchRange || dist < 200) return false;
-        if (target.Altitude < 50 || target.Altitude > 25_000) return false;
+        if (est.Z < 50 || est.Z > 25_000) return false;
 
         var m = new Missile(_sim.NextId())
         {
@@ -83,7 +91,7 @@ public sealed class WeaponsSystem
             Faction = site.Faction,
             TargetId = target.Id,
             Pos = site.Position + new Vec3(0, 0, 10),
-            Vel = (target.Pos - site.Position).Normalized * type.Speed,
+            Vel = (est - site.Position).Normalized * type.Speed,
         };
         _sim.Missiles.Add(m);
         _sim.RaiseEvent(SimEventType.Launch, $"{site.Name} launches {type.Name} at {target.Callsign}");

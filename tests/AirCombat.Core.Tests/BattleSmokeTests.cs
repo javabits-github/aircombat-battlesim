@@ -21,7 +21,7 @@ public class BattleSmokeTests
     }
 
     [Fact]
-    public void Same_Seed_Produces_Identical_Aircraft_Positions()
+    public void Same_Seed_Produces_Identical_Battle_State()
     {
         const int seed = 42;
         const int ticks = 2_000; // 200 s of sim time
@@ -29,6 +29,7 @@ public class BattleSmokeTests
         var a = Run(Scenarios.Skirmish(seed), ticks);
         var b = Run(Scenarios.Skirmish(seed), ticks);
 
+        // Aircraft (the original check).
         Assert.Equal(a.Aircraft.Count, b.Aircraft.Count);
         for (var i = 0; i < a.Aircraft.Count; i++)
         {
@@ -38,6 +39,57 @@ public class BattleSmokeTests
             Assert.Equal(pa.Y, pb.Y, 9);
             Assert.Equal(pa.Z, pb.Z, 9);
             Assert.Equal(a.Aircraft[i].Alive, b.Aircraft[i].Alive);
+        }
+
+        // Missiles: position, state, target and decoy — so non-determinism in the
+        // weapon/seeker path is caught, not just in the aircraft.
+        Assert.Equal(a.Missiles.Count, b.Missiles.Count);
+        for (var i = 0; i < a.Missiles.Count; i++)
+        {
+            var ma = a.Missiles[i];
+            var mb = b.Missiles[i];
+            Assert.Equal(ma.Pos.X, mb.Pos.X, 9);
+            Assert.Equal(ma.Pos.Y, mb.Pos.Y, 9);
+            Assert.Equal(ma.Pos.Z, mb.Pos.Z, 9);
+            Assert.Equal(ma.State, mb.State);
+            Assert.Equal(ma.TargetId, mb.TargetId);
+            Assert.Equal(ma.Decoyed, mb.Decoyed);
+        }
+
+        // Ground units: position + alive.
+        Assert.Equal(a.GroundUnits.Count, b.GroundUnits.Count);
+        for (var i = 0; i < a.GroundUnits.Count; i++)
+        {
+            Assert.Equal(a.GroundUnits[i].Position.X, b.GroundUnits[i].Position.X, 9);
+            Assert.Equal(a.GroundUnits[i].Position.Y, b.GroundUnits[i].Position.Y, 9);
+            Assert.Equal(a.GroundUnits[i].Alive, b.GroundUnits[i].Alive);
+        }
+
+        // Ships: position + alive.
+        Assert.Equal(a.Ships.Count, b.Ships.Count);
+        for (var i = 0; i < a.Ships.Count; i++)
+        {
+            Assert.Equal(a.Ships[i].Pos.X, b.Ships[i].Pos.X, 9);
+            Assert.Equal(a.Ships[i].Pos.Y, b.Ships[i].Pos.Y, 9);
+            Assert.Equal(a.Ships[i].Alive, b.Ships[i].Alive);
+        }
+
+        // Bullets: position + alive.
+        Assert.Equal(a.Bullets.Count, b.Bullets.Count);
+        for (var i = 0; i < a.Bullets.Count; i++)
+        {
+            Assert.Equal(a.Bullets[i].Pos.X, b.Bullets[i].Pos.X, 9);
+            Assert.Equal(a.Bullets[i].Pos.Y, b.Bullets[i].Pos.Y, 9);
+            Assert.Equal(a.Bullets[i].Alive, b.Bullets[i].Alive);
+        }
+
+        // Event log: the full sequence of battle events (type + message + time).
+        Assert.Equal(a.Events.Count, b.Events.Count);
+        for (var i = 0; i < a.Events.Count; i++)
+        {
+            Assert.Equal(a.Events[i].Type, b.Events[i].Type);
+            Assert.Equal(a.Events[i].Message, b.Events[i].Message);
+            Assert.Equal(a.Events[i].Time, b.Events[i].Time, 9);
         }
     }
 

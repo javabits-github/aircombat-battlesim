@@ -215,6 +215,44 @@ public class GroundTests
         Assert.Empty(sim.Missiles);
     }
 
+    // --- Honest fire gate (no god-view) ------------------------------------------
+    // The SAM fire gate must act on the fire-control radar's *estimated* position, not the
+    // target's true state. ContactOn sets EstimatedPosition = the true position, so it
+    // cannot distinguish the two; this test uses an *offset* estimate to pin the honest path.
+
+    [Fact]
+    public void Sam_Launch_Gates_On_The_Contact_Estimate_Not_The_True_Position()
+    {
+        var sim = NewSim();
+        var site = new SamSite(sim.NextId(), MissileTypes.Sam, 4)
+        {
+            Name = "SAM",
+            Faction = Faction.Red,
+            Position = new Vec3(0, 0, 0),
+        };
+        sim.AddGroundUnit(site);
+
+        // The *true* target is ~31 km away — outside the 25 km SAM launch range.
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(30_000, 0, 8_000));
+        sim.Aircraft.Add(a);
+
+        // But the fire-control radar *estimate* is ~13 km away — inside the envelope. An
+        // honest fire gate acts on the estimate (so it launches); a god-view gate would
+        // read the true 31 km and refuse.
+        var contact = new Contact
+        {
+            TargetId = a.Id,
+            EstimatedPosition = new Vec3(10_000, 0, 8_000), // in envelope
+            Range = 10_000,
+            Quality = 1.0,
+            Source = SensorType.Radar,
+        };
+
+        var launched = sim.Weapons.TryLaunchSam(site, contact);
+
+        Assert.True(launched, "The SAM fire gate must use the contact estimate, not the target's true position");
+    }
+
     [Fact]
     public void A_Sam_Site_Reloads_Missiles_Over_Time()
     {

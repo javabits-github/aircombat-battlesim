@@ -125,6 +125,63 @@ public class WeaponsSystemTests
         Assert.Empty(sim.Missiles);
     }
 
+    // --- Honest fire gate (no god-view) ------------------------------------------
+    // The fire gate must act on the sensor *estimate*, not the target's true state. The
+    // ContactOn helper above sets EstimatedPosition = the true position, so it cannot
+    // distinguish the two; these tests use an *offset* estimate to pin the honest path.
+
+    [Fact]
+    public void Missile_Launch_Gates_On_The_Contact_Estimate_Not_The_True_Position()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 4));
+        // The *true* target is 10 km ahead — outside the 8 km IR launch range.
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 10_000, 8_000));
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        // But the sensor *estimate* is 5 km ahead — inside the envelope. An honest fire
+        // gate acts on the estimate (so it launches); a god-view gate would read the true
+        // 10 km and refuse.
+        var contact = new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = new Vec3(0, 5_000, 8_000), // 5 km, in envelope
+            Range = 5_000,
+            Quality = 1.0,
+            Source = SensorType.Radar,
+        };
+
+        var launched = sim.Weapons.TryLaunchMissile(launcher, contact, WeaponKind.IrMissile);
+
+        Assert.True(launched, "The fire gate must use the contact estimate, not the target's true position");
+    }
+
+    [Fact]
+    public void Gun_Fire_Gates_On_The_Contact_Estimate_Not_The_True_Position()
+    {
+        var sim = NewSim();
+        var shooter = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(gunAmmo: 1_000));
+        // The *true* target is 2 km ahead — outside the 1.5 km gun range.
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 2_000, 8_000));
+        sim.Aircraft.Add(shooter); sim.Aircraft.Add(target);
+
+        // But the sensor *estimate* is 500 m ahead — inside the gun range.
+        var contact = new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = new Vec3(0, 500, 8_000), // 500 m, in range
+            Range = 500,
+            Quality = 1.0,
+            Source = SensorType.Visual,
+        };
+
+        var before = sim.Bullets.Count;
+        sim.Weapons.FireGuns(shooter, contact, 0.1);
+
+        Assert.True(sim.Bullets.Count > before,
+            "The gun gate must use the contact estimate, not the target's true position");
+    }
+
     // --- Guidance ----------------------------------------------------------------
 
     [Fact]
