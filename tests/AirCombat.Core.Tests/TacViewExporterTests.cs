@@ -1,0 +1,134 @@
+using System.Globalization;
+using System.IO;
+using AirCombat.Core.TacView;
+
+namespace AirCombat.Core.Tests;
+
+/// <summary>
+/// Tests the TacView (ACMI) exporter: that a short battle produces a well-formed file that
+/// parses back — a valid header, one frame per tick, and object records whose coordinates
+/// and attitude are sane (correct origin, degrees, six-component T).
+/// </summary>
+public class TacViewExporterTests
+{
+    private const double Tick = 0.1; // sim seconds per tick, matches the terminal
+
+    /// <summary>Run a battle for <paramref name="ticks"/> ticks, exporting to a string.</summary>
+    private static (BattleSimulation Sim, string Output) Run(Scenario scenario, int ticks)
+    {
+        var sim = scenario.Build();
+        var writer = new StringWriter();
+        var exporter = new TacViewExporter(sim, writer);
+        for (var i = 0; i < ticks && !sim.BattleOver; i++)
+        {
+            sim.Tick(Tick);
+            exporter.Update();
+        }
+        exporter.Close();
+        return (sim, writer.ToString());
+    }
+
+    private static string[] Lines(string output) =>
+        output.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+
+    [Fact]
+    public void Header_Is_Valid_Acml()
+    {
+        var (_, output) = Run(Scenarios.Skirmish(42), 10);
+        var lines = Lines(output);
+
+        Assert.Equal("FileType=text/acmi/tacview", lines[0]);
+        Assert.Equal("FileVersion=2.2", lines[1]);
+        Assert.Contains(lines, l => l.StartsWith("0,ReferenceTime="));
+        Assert.Contains(lines, l => l.StartsWith("0,Theater="));
+        Assert.Contains(lines, l => l.StartsWith("0,DataSource="));
+    }
+
+    [Fact]
+    public void One_Frame_Marker_Per_Tick()
+    {
+        const int ticks = 100;
+        var (_, output) = Run(Scenarios.Skirmish(42), ticks);
+
+        var frames = Lines(output).Count(l => l.StartsWith('#'));
+        // Close() writes one extra final frame, so expect ticks + 1.
+        Assert.Equal(ticks + 1, frames);
+    }
+
+    [Fact]
+    public void Aircraft_Records_Carry_Valid_Geo_And_Attitude()
+    {
+        // The Skirmish is a modern map anchored at (12°N, 115°E) — the South China Sea.
+        const double originLat = 12.0, originLon = 115.0;
+
+        var (sim, output) = Run(Scenarios.Skirmish(42), 200);
+        var aircraftLines = Lines(output).Where(l => l.Contains("Type=Air+FixedWing")).ToArray();
+        Assert.NotEmpty(aircraftLines);
+
+        foreach (var line in aircraftLines)
+        {
+            // <id>,T=lon|lat|alt|roll|pitch|yaw,Type=...
+            var t = line.Split(',')[1];
+            Assert.StartsWith("T=", t);
+            var parts = t[2..].Split('|');
+            Assert.Equal(6, parts.Length);
+
+            var lon = double.Parse(parts[0], CultureInfo.InvariantCulture);
+            var lat = double.Parse(parts[1], CultureInfo.InvariantCulture);
+            var alt = double.Parse(parts[2], CultureInfo.InvariantCulture);
+            var roll = double.Parse(parts[3], CultureInfo.InvariantCulture);
+            var pitch = double.Parse(parts[4], CultureInfo.InvariantCulture);
+            var yaw = double.Parse(parts[5], CultureInfo.InvariantCulture);
+
+            // All finite, and within a generous bound of the map origin (a broken geo
+            // transform — e.g. the old (0,0) default — would land far outside this).
+            Assert.All(new[] { lon, lat, alt, roll, pitch, yaw }, v => Assert.False(double.IsNaN(v) || double.IsInfinity(v)));
+            Assert.InRange(lat, originLat - 0.5, originLat + 0.5);
+            Assert.InRange(lon, originLon - 0.5, originLon + 0.5);
+
+            // Angles are in degrees (the sim's radians converted): bounded, not raw radians.
+            Assert.InRange(roll, -180, 180);
+            Assert.InRange(pitch, -90, 90);
+            Assert.InRange(yaw, -360, 360);
+        }
+
+        // Every deployed aircraft appears at least once.
+        var ids = aircraftLines.Select(l => l.Split(',')[0]).Distinct().Count();
+        Assert.Equal(sim.Aircraft.Count, ids);
+    }
+
+    [Fact]
+    public void Missile_And_Ground_Records_Are_Emitted()
+    {
+        // Run long enough that missiles are launched and ground units are present.
+        var (_, output) = Run(Scenarios.Skirmish(7), 2_000);
+        var lines = Lines(output);
+
+        Assert.Contains(lines, l => l.Contains("Type=Medium+Weapon+Missile"));
+        Assert.Contains(lines, l => l.Contains("Ground+"));
+        Assert.Contains(lines, l => l.Contains("Type=Heavy+Sea+Watercraft"));
+    }
+
+    [Fact]
+    public void Events_Are_Emitted_As_Messages()
+    {
+        var (sim, output) = Run(Scenarios.Skirmish(7), 2_000);
+        var lines = Lines(output);
+
+        // The battle raises events (at minimum the "Battle start" info); each becomes a
+        // Message event. The count must at least cover the sim's own event log.
+        var messageEvents = lines.Count(l => l.StartsWith("0,Event=Message|"));
+        Assert.True(messageEvents >= sim.Events.Count,
+            $"Expected >= {sim.Events.Count} Message events, got {messageEvents}");
+    }
+
+    [Fact]
+    public void Same_Seed_Produces_Byte_Identical_Output()
+    {
+        const int seed = 99;
+        const int ticks = 500;
+        var (_, a) = Run(Scenarios.Skirmish(seed), ticks);
+        var (_, b) = Run(Scenarios.Skirmish(seed), ticks);
+        Assert.Equal(a, b);
+    }
+}

@@ -1,6 +1,9 @@
+using System.IO;
+using System.Text;
 using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Entities;
+using AirCombat.Core.TacView;
 using AirCombat.Core.Weapons;
 
 namespace AirCombat.Terminal;
@@ -20,6 +23,7 @@ internal static class Program
         var nonInteractive = false;
         int? maxTicks = null;
         var seed = 20_261_116;
+        string? tacviewFile = null;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -39,10 +43,17 @@ internal static class Program
                         return Fail($"--seed expects an integer, got '{seedArg}'");
                     seed = seedValue;
                     break;
+                case "--tacview" when i + 1 < args.Length:
+                    tacviewFile = args[++i];
+                    break;
             }
         }
 
         var sim = Scenarios.Skirmish(seed).Build();
+
+        // Optional TacView (ACMI) export: an observer that records the battle to a file
+        // so it can be replayed in the free TacView 3D viewer.
+        var exporter = CreateExporter(sim, tacviewFile);
 
         if (nonInteractive)
         {
@@ -50,24 +61,39 @@ internal static class Program
             while (!sim.BattleOver && (maxTicks == null || ticks < maxTicks))
             {
                 sim.Tick(Tick);
+                exporter?.Update();
                 ticks++;
             }
-            PrintSummary(sim);
+            exporter?.Close();
+            PrintSummary(sim, tacviewFile);
             return 0;
         }
 
-        return RunInteractive(sim);
+        var code = RunInteractive(sim, exporter, tacviewFile);
+        exporter?.Close();
+        return code;
+    }
+
+    /// <summary>
+    /// Creates a TacView exporter for the given file path, or null if no path was given.
+    /// The exporter owns (and will dispose) its writer.
+    /// </summary>
+    private static TacViewExporter? CreateExporter(BattleSimulation sim, string? file)
+    {
+        if (file == null) return null;
+        var writer = new StreamWriter(file, append: false, Encoding.UTF8);
+        return new TacViewExporter(sim, writer, ownsWriter: true);
     }
 
     /// <summary>Print a usage error to stderr and return a non-zero exit code.</summary>
     private static int Fail(string message)
     {
         Console.Error.WriteLine($"error: {message}");
-        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>]");
+        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>]");
         return 1;
     }
 
-    private static int RunInteractive(BattleSimulation sim)
+    private static int RunInteractive(BattleSimulation sim, TacViewExporter? exporter, string? tacviewFile)
     {
         var redirected = Console.IsOutputRedirected;
         var useColor = !redirected;
@@ -94,7 +120,10 @@ internal static class Program
                 var ticks = (int)(elapsed * speed / Tick);
                 ticks = Math.Clamp(ticks, 0, 2000); // cap: avoid a spiral of death
                 for (var i = 0; i < ticks && !sim.BattleOver; i++)
+                {
                     sim.Tick(Tick);
+                    exporter?.Update();
+                }
             }
             lastFrame = Environment.TickCount64;
 
@@ -108,7 +137,7 @@ internal static class Program
             Thread.Sleep(50); // ~20 fps render
         }
 
-        PrintSummary(sim);
+        PrintSummary(sim, tacviewFile);
         return 0;
     }
 
@@ -125,12 +154,14 @@ internal static class Program
         return sb.ToString();
     }
 
-    private static void PrintSummary(BattleSimulation sim)
+    private static void PrintSummary(BattleSimulation sim, string? tacviewFile = null)
     {
         var t = (int)sim.Time;
         Console.WriteLine();
         Console.WriteLine($"=== {sim.Area.Name} — {sim.Result ?? "in progress"} ===");
         Console.WriteLine($"Time: {t / 3600:00}:{t / 60 % 60:00}:{t % 60:00}");
+        if (tacviewFile != null)
+            Console.WriteLine($"TacView: {tacviewFile} (open in TacView to replay)");
         foreach (var faction in new[] { Faction.Blue, Faction.Red })
         {
             var alive = sim.Aircraft.Where(a => a.Alive && a.Faction == faction).ToList();
