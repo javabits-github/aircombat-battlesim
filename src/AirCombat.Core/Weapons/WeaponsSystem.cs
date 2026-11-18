@@ -214,7 +214,24 @@ public sealed class WeaponsSystem
             }
             else if (targetAlive)
             {
-                Steer(m, target!, dt);
+                // Seeker guidance: the seeker can only track the target while it is within
+                // its acquisition range. Inside that range it folds a noisy measurement
+                // into its own track and steers on the estimate — honest, so sensor error
+                // propagates through the whole shot. Beyond it the missile coasts straight
+                // on its last velocity; it cannot re-converge on the target's true state.
+                var dist = (target!.Pos - m.Pos).Length;
+                if (dist <= m.Type.SeekerRange)
+                {
+                    if (m.SeekerTrack == null) m.SeekerTrack = new Track(velocityGain: 0.1);
+                    var err = m.Type.SeekerError + dist * 0.001;
+                    var measurement = target!.Pos + new Vec3(
+                        (_sim.Rng.NextDouble() * 2 - 1) * err,
+                        (_sim.Rng.NextDouble() * 2 - 1) * err,
+                        (_sim.Rng.NextDouble() * 2 - 1) * err * 0.5);
+                    m.SeekerTrack.Update(measurement, _sim.Time);
+                    Steer(m, m.SeekerTrack, dt);
+                }
+                // else: beyond seeker range — coast straight (Vel unchanged).
             }
 
             var prev = m.Pos;
@@ -263,14 +280,18 @@ public sealed class WeaponsSystem
         }
     }
 
-    /// <summary>Proportional-navigation-ish guidance: steer velocity toward a lead point.</summary>
-    private static void Steer(Missile m, Aircraft target, double dt)
+    /// <summary>
+    /// Proportional-navigation-ish guidance: steer the missile's velocity toward a lead
+    /// point computed from the seeker's <paramref name="track"/> (estimated position +
+    /// velocity), not the target's true state. This is what makes the honest launch aim
+    /// actually cause misses — the seeker steers on its own noisy estimate.
+    /// </summary>
+    private static void Steer(Missile m, Track track, double dt)
     {
-        var toTarget = target.Pos - m.Pos;
+        var toTarget = track.Position - m.Pos;
         var dist = Math.Max(1.0, toTarget.Length);
         var tGo = dist / Math.Max(1.0, m.Speed);
-        var tv = Vec3.FromHeading(target.Heading) * target.Speed + new Vec3(0, 0, target.ClimbRate);
-        var predicted = target.Pos + tv * tGo;
+        var predicted = track.Position + track.Velocity * tGo;
 
         var current = m.Vel.Normalized;
         var wanted = (predicted - m.Pos).Normalized;

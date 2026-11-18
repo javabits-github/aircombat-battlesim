@@ -91,7 +91,9 @@ public sealed class BattleSimulation
         return p;
     }
 
-    public Pilot GetPilot(int aircraftId) => _pilots[aircraftId];
+    /// <summary>The pilot for an aircraft, or null if it has none (a pilot-less aircraft).</summary>
+    public Pilot? GetPilot(int aircraftId) =>
+        _pilots.TryGetValue(aircraftId, out var p) ? p : null;
 
     public ElectronicWarfareSuite AddEwSuite(ElectronicWarfareSuite s)
     {
@@ -215,7 +217,9 @@ public sealed class BattleSimulation
             if (!a.Alive) continue;
             var wasAlive = a.Alive;
             var ground = Area.Terrain.HeightAt(a.Pos.X, a.Pos.Y);
-            FlightModel.Step(a, _pilots[a.Id].TurnCommand, _pilots[a.Id].ClimbCommand, dt, Weather, ground);
+            // A pilot-less aircraft (added without a pilot) flies wings-level, no climb.
+            var pilot = _pilots.TryGetValue(a.Id, out var p) ? p : null;
+            FlightModel.Step(a, pilot?.TurnCommand ?? 0.0, pilot?.ClimbCommand ?? 0.0, dt, Weather, ground);
             // The only way physics kills an aircraft is a terrain impact (missile
             // kills happen in the weapons step below), so a death here is a crash.
             if (wasAlive && !a.Alive)

@@ -38,10 +38,19 @@ public sealed class Contact
 /// </summary>
 public sealed class Track
 {
+    /// <summary>
+    /// How aggressively the track updates its velocity from position innovations (0..1).
+    /// Lower = steadier but slower to converge; higher = faster but noisier. Sensors use
+    /// the default 0.2; a missile seeker uses a lower value for a steadier lead point.
+    /// </summary>
+    private readonly double _velocityGain;
+
     public Vec3 Position;
     public Vec3 Velocity;
     public bool HasFix;
     public double LastTime;
+
+    public Track(double velocityGain = 0.2) => _velocityGain = velocityGain;
 
     /// <summary>Fold a new raw measurement into the track (predict, then smooth).</summary>
     public void Update(Vec3 measurement, double time)
@@ -61,7 +70,7 @@ public sealed class Track
         var predicted = Position + Velocity * gap;
         var innovation = measurement - predicted;
         Position = predicted + innovation * 0.5;
-        Velocity = Velocity + (innovation / gap) * 0.2;
+        Velocity = Velocity + (innovation / gap) * _velocityGain;
     }
 }
 
@@ -183,11 +192,14 @@ public sealed class SensorSystem
 
     private Contact MakeContact(Aircraft a, Aircraft e, double dist, double maxRange, SensorType source, double quality, double error)
     {
-        // Add sensor position error (random offset, scaled by range).
+        // Add sensor position error (random offset, scaled by range). The Z error is
+        // symmetric (not clamped to ≥ 0) so the altitude estimate has no one-sided bias:
+        // a clamped error would always over-estimate altitude, and the pilot intercepts
+        // toward the estimate.
         var errX = (_sim.Rng.NextDouble() * 2 - 1) * error;
         var errY = (_sim.Rng.NextDouble() * 2 - 1) * error;
         var errZ = (_sim.Rng.NextDouble() * 2 - 1) * error * 0.5;
-        var est = e.Pos + new Vec3(errX, errY, Math.Max(0, errZ));
+        var est = e.Pos + new Vec3(errX, errY, errZ);
         return new Contact
         {
             TargetId = e.Id,

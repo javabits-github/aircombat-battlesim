@@ -452,7 +452,7 @@ public sealed class Pilot
         if (leader != null && leader.Id != a.Id)
         {
             var lp = sim.GetPilot(leader.Id);
-            if (lp.TargetId.HasValue)
+            if (lp != null && lp.TargetId.HasValue)
             {
                 var lt = sim.GetAircraft(lp.TargetId.Value);
                 if (lt is { Alive: true } && lt.Faction != a.Faction && ContactFor(lt.Id) != null)

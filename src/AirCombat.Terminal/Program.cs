@@ -28,10 +28,16 @@ internal static class Program
                     nonInteractive = true;
                     break;
                 case "--ticks" when i + 1 < args.Length:
-                    maxTicks = int.Parse(args[++i]);
+                    var ticksArg = args[++i];
+                    if (!int.TryParse(ticksArg, out var ticksValue))
+                        return Fail($"--ticks expects an integer, got '{ticksArg}'");
+                    maxTicks = ticksValue;
                     break;
                 case "--seed" when i + 1 < args.Length:
-                    seed = int.Parse(args[++i]);
+                    var seedArg = args[++i];
+                    if (!int.TryParse(seedArg, out var seedValue))
+                        return Fail($"--seed expects an integer, got '{seedArg}'");
+                    seed = seedValue;
                     break;
             }
         }
@@ -53,9 +59,18 @@ internal static class Program
         return RunInteractive(sim);
     }
 
+    /// <summary>Print a usage error to stderr and return a non-zero exit code.</summary>
+    private static int Fail(string message)
+    {
+        Console.Error.WriteLine($"error: {message}");
+        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>]");
+        return 1;
+    }
+
     private static int RunInteractive(BattleSimulation sim)
     {
-        var useColor = !Console.IsOutputRedirected;
+        var redirected = Console.IsOutputRedirected;
+        var useColor = !redirected;
         var renderer = new IsoRenderer(sim, cols: 110, mapRows: 20, useColor);
         var commands = new CommandHandler();
         var speed = 1.0;
@@ -83,8 +98,13 @@ internal static class Program
             }
             lastFrame = Environment.TickCount64;
 
-            Console.SetCursorPosition(0, 0);
-            Console.Write(FormatFrame(renderer.RenderFrame(commands.SelectedSquadron)));
+            // Only do the full-screen redraw when writing to a real terminal; on
+            // redirected output (e.g. piped to a file) SetCursorPosition throws.
+            if (!redirected)
+            {
+                Console.SetCursorPosition(0, 0);
+                Console.Write(FormatFrame(renderer.RenderFrame(commands.SelectedSquadron)));
+            }
             Thread.Sleep(50); // ~20 fps render
         }
 
@@ -118,7 +138,7 @@ internal static class Program
             foreach (var a in alive)
             {
                 var hdg = a.Heading * 180 / Math.PI;
-                var state = sim.GetPilot(a.Id).State;
+                var state = sim.GetPilot(a.Id)?.State.ToString() ?? "none";
                 Console.WriteLine($"  {a.Callsign,-12} pos ({a.Pos.X,6:F0},{a.Pos.Y,6:F0}) hdg {hdg,6:F0}°  {state,-8} contacts {a.Contacts.Count}");
             }
         }

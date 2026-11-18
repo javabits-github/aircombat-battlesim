@@ -86,15 +86,27 @@ public sealed class GroundSensorSystem
                 var jammed = ew != null && ew.Jamming && dist < a.Model.JammerRange;
                 var quality = (0.7 + 0.3 * (1 - dist / baseRange)) * (jammed ? 0.35 : 1.0);
 
-                // Ground radars report a near-true position; smooth it into a track so
-                // the shared picture carries a stable position and a velocity estimate.
+                // Ground radars report a *coarse* position (range + bearing error scaled by
+                // range), not the true position. This picture flows into the data link, so a
+                // data-linked fighter must not receive the exact position of anything a ground
+                // radar sees. Smooth the noisy fix into a track so the shared picture carries
+                // a stable position.
+                var err = 120 + dist * 0.012;
+                var measurement = a.Pos + new Vec3(
+                    (_sim.Rng.NextDouble() * 2 - 1) * err,
+                    (_sim.Rng.NextDouble() * 2 - 1) * err,
+                    (_sim.Rng.NextDouble() * 2 - 1) * err * 0.5);
                 var track = GetTrack(g.Id, a.Id);
-                track.Update(a.Pos, _sim.Time);
+                track.Update(measurement, _sim.Time);
                 contacts.Add(new Contact
                 {
                     TargetId = a.Id,
                     EstimatedPosition = track.Position,
-                    EstimatedVelocity = track.Velocity,
+                    // Velocity comes from radar Doppler, which is accurate — not from the
+                    // noisy position track (differentiating a coarse position fix amplifies
+                    // its error into a wildly wrong velocity). The position stays the
+                    // smoothed track; the velocity is the honest Doppler measurement.
+                    EstimatedVelocity = a.Velocity,
                     Range = dist,
                     Quality = MathUtil.Clamp(quality, 0, 1),
                     Source = SensorType.Radar,

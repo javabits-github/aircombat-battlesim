@@ -112,7 +112,11 @@ public static class FlightModel
         }
 
         // --- Ground / terrain impact ---
-        if (a.Pos.Z <= groundHeight + 0.5 && (a.ClimbRate < -5 || a.Speed < 60))
+        // Kill on *any* terrain contact. A pilot never lands (RTB circles the base),
+        // so an aircraft that touches the ground has crashed — including the slow
+        // descent (-5 ≤ ClimbRate < 0) at Speed ≥ 60 that the old gate let slide along
+        // the terrain forever as a "zombie" (still alive, still counted in AliveCount).
+        if (a.Pos.Z <= groundHeight + 0.5)
         {
             Destroy(a, "crashed");
         }

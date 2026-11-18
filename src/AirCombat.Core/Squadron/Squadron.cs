@@ -49,7 +49,11 @@ public sealed class Squadron
     {
         Order = order;
         foreach (var m in Members)
-            if (m.Alive) sim.GetPilot(m.Id).OnNewOrder(sim);
+        {
+            if (!m.Alive) continue;
+            var pilot = sim.GetPilot(m.Id);
+            if (pilot != null) pilot.OnNewOrder(sim);
+        }
         sim.RaiseEvent(SimEventType.Order, $"{Name} ordered {order.Kind}");
     }
 

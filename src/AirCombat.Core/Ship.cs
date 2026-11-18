@@ -26,10 +26,15 @@ public sealed class Ship : IEntity
     /// <summary>Current speed in m/s.</summary>
     public double Speed { get; set; }
 
-    public bool Alive { get; set; } = true;
+    // Ships are invincible in the current model: both weapon resolvers only look up
+    // GetAircraft, so nothing can damage or sink a ship. Expose Alive/Integrity as
+    // constants rather than mutable state that implies a health bar that can never
+    // drop. (Resolving missiles/bullets against ships is a "Later" feature; until then
+    // the model must not over-promise.)
+    public bool Alive => true;
 
-    /// <summary>Hull integrity, 1 = pristine, 0 = sunk.</summary>
-    public double Integrity { get; set; } = 1.0;
+    /// <summary>Hull integrity — always 1 (ships are invincible; see <see cref="Alive"/>).</summary>
+    public double Integrity => 1.0;
 
     /// <summary>Fuel capacity in kg.</summary>
     public double FuelCapacity { get; init; } = 100_000;

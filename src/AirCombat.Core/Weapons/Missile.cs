@@ -1,5 +1,6 @@
 using AirCombat.Core.Air;
 using AirCombat.Core.Entities;
+using AirCombat.Core.Sensors;
 using AirCombat.Core.Vectors;
 
 namespace AirCombat.Core.Weapons;
@@ -21,6 +22,20 @@ public sealed class MissileType
     public required double TurnRate { get; init; }     // rad/s guidance authority
     public required double Pk { get; init; }           // base hit probability
     public required double Proximity { get; init; }    // m, proximity fuse
+
+    /// <summary>
+    /// Seeker acquisition range (m): the seeker can only track the target while it is
+    /// this close. Beyond it the missile coasts straight (no guidance) — this is what
+    /// makes the honest launch aim actually matter, since the seeker can't re-converge
+    /// on truth from far away.
+    /// </summary>
+    public required double SeekerRange { get; init; }
+
+    /// <summary>
+    /// Base seeker position error (m), scaled up by range in the weapons system. The
+    /// seeker is a dedicated, high-quality sensor, so this is smaller than an air radar's.
+    /// </summary>
+    public required double SeekerError { get; init; }
 }
 
 /// <summary>
@@ -42,6 +57,8 @@ public static class MissileTypes
         TurnRate = 22,
         Pk = 0.75,
         Proximity = 18,
+        SeekerRange = 4_000,   // IR seekers have a short acquisition range
+        SeekerError = 15,
     };
 
     /// <summary>
@@ -61,6 +78,8 @@ public static class MissileTypes
         TurnRate = 8,
         Pk = 0.6,
         Proximity = 30,
+        SeekerRange = 20_000,  // radar seekers track from much further out
+        SeekerError = 20,
     };
 }
 
@@ -85,6 +104,14 @@ public sealed class Missile : IEntity
     public MissileState State { get; set; } = MissileState.Coast;
     public double CoastTime { get; set; } = 1.2;
     public bool Decoyed { get; set; }
+
+    /// <summary>
+    /// The missile's own seeker track on the target: a constant-velocity tracker built
+    /// from the seeker's noisy measurements. The missile steers on this estimate (not the
+    /// target's true state), so sensor error propagates through the whole shot — the seeker
+    /// cannot re-converge on truth the way a god-view guidance would.
+    /// </summary>
+    public Track? SeekerTrack { get; set; }
 
     /// <summary>Current guidance load factor in g (set by the weapons system while steering).</summary>
     public double LoadFactor { get; set; } = 1.0;

@@ -78,6 +78,16 @@ public sealed class BattleArea
             BlueBase = new Vec3(w * 0.10, d * 0.10, 0),
             RedBase = new Vec3(w * 0.90, d * 0.90, 0),
             Terrain = FlatTerrain.Instance,
+            // A documented, plausible maritime origin per era so era maps (and any TacView
+            // export of them) are geographically meaningful rather than silently defaulting
+            // to the Gulf of Guinea (0,0). These are generic theaters, not specific real
+            // locations — a loaded map (MapLoader) carries its own explicit origin.
+            Geo = era switch
+            {
+                Era.WorldWarTwo => new GeoTransform(48.0, -30.0), // North Atlantic
+                Era.ColdWar => new GeoTransform(56.0, 8.0),       // North Sea
+                _ => new GeoTransform(12.0, 115.0),               // South China Sea (modern)
+            },
         };
     }
 }
