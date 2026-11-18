@@ -8,6 +8,7 @@ namespace AirCombat.Core.Air;
 /// <code>
 /// {
 ///   "name": "Fencer", "mass": 9500, "wingArea": 42, "cd0": 0.02, "kInduced": 0.10,
+///   "clAlpha": 6.0, "stallAoA": 0.35,
 ///   "maxThrust": 115000, "militaryThrust": 70000, "maxG": 8, "maxSpeed": 590,
 ///   "stallSpeed": 130, "fuelCapacity": 3200, "fuelBurn": 0.85, "fuelReserve": 400,
 ///   "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000,
@@ -22,6 +23,8 @@ public sealed class AircraftModelFile
     public double WingArea { get; set; }
     public double Cd0 { get; set; }
     public double KInduced { get; set; }
+    public double ClAlpha { get; set; } = 6.0;
+    public double StallAoA { get; set; } = 0.35;
     public double MaxThrust { get; set; }
     public double MilitaryThrust { get; set; }
     public double MaxG { get; set; }
@@ -44,6 +47,8 @@ public sealed class AircraftModelFile
         WingArea = WingArea,
         Cd0 = Cd0,
         KInduced = KInduced,
+        ClAlpha = ClAlpha,
+        StallAoA = StallAoA,
         MaxThrust = MaxThrust,
         MilitaryThrust = MilitaryThrust,
         MaxG = MaxG,

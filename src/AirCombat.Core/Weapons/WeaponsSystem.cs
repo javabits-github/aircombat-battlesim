@@ -17,6 +17,12 @@ public sealed class WeaponsSystem
     /// <summary>Per-shooter fractional gun fire-rate accumulator (avoids rounding bias).</summary>
     private readonly Dictionary<int, double> _gunAccum = new();
 
+    /// <summary>
+    /// How long (s) the seeker may lose the target before its track is considered stale
+    /// and re-acquired from scratch on re-entry (L15).
+    /// </summary>
+    private const double StaleTrackGap = 1.0;
+
     public WeaponsSystem(BattleSimulation sim) => _sim = sim;
 
     /// <summary>
@@ -223,6 +229,11 @@ public sealed class WeaponsSystem
                 if (dist <= m.Type.SeekerRange)
                 {
                     if (m.SeekerTrack == null) m.SeekerTrack = new Track(velocityGain: 0.1);
+                    else if (_sim.Time - m.SeekerTrack.LastTime > StaleTrackGap)
+                        // The target was out of range for a while; the track's last fix is
+                        // stale and predicting over the gap would cause a wild steer on
+                        // re-acquisition. Re-acquire from scratch (L15).
+                        m.SeekerTrack = new Track(velocityGain: 0.1);
                     var err = m.Type.SeekerError + dist * 0.001;
                     var measurement = target!.Pos + new Vec3(
                         (_sim.Rng.NextDouble() * 2 - 1) * err,
@@ -236,7 +247,12 @@ public sealed class WeaponsSystem
 
             var prev = m.Pos;
             m.Pos = m.Pos + m.Vel * dt;
-            m.Travelled += m.Speed * dt;
+            // The range budget is consumed at the *design* speed (L14): right after an
+            // air launch the missile's real speed is higher (it inherits the launcher's
+            // velocity) until Steer snaps it back, but the energy budget burns at the
+            // design rate, so the flight lasts the MaxRange/Speed the data implies
+            // instead of ending early.
+            m.Travelled += m.Type.Speed * dt;
 
             if (m.Travelled > m.Type.MaxRange)
             {
@@ -247,10 +263,20 @@ public sealed class WeaponsSystem
 
             if (!targetAlive) continue; // coast until fuel runs out
 
-            // Swept proximity fuse: test the missile's path segment this tick against
-            // the target, so a fast missile (a SAM moves ~140 m per 0.1 s tick against
-            // a 30 m fuse) cannot tunnel through the target between ticks.
-            if (PointToSegment(target!.Pos, prev, m.Pos) < m.Type.Proximity)
+            // Swept proximity fuse: test the missile's path segment this tick against the
+            // target's *swept path* (its start→end segment this tick), so a fast missile
+            // (a SAM moves ~140 m per 0.1 s tick against a 30 m fuse) cannot tunnel
+            // through the target between ticks, and a missile crossing the target's path
+            // (not just its endpoint) still scores (L16). The four endpoint-to-segment
+            // distances approximate the segment-segment distance well at these lengths.
+            var fuseDist = Math.Min(
+                Math.Min(
+                    PointToSegment(target!.PrevPos, prev, m.Pos),
+                    PointToSegment(target!.Pos, prev, m.Pos)),
+                Math.Min(
+                    PointToSegment(prev, target!.PrevPos, target!.Pos),
+                    PointToSegment(m.Pos, target!.PrevPos, target!.Pos)));
+            if (fuseDist < m.Type.Proximity)
             {
                 m.State = MissileState.Dead;
                 var pk = m.Type.Pk * EvasionFactor(target, m) * _sim.Weather.MissileFactor;
@@ -309,7 +335,9 @@ public sealed class WeaponsSystem
         m.Vel = (current * (Math.Sin((1 - t) * angle) / sinA) + wanted * (Math.Sin(t * angle) / sinA)) * m.Type.Speed;
 
         // The guidance load factor: how hard the missile is turning, in g.
-        m.LoadFactor = (t * angle / dt) * m.Speed / FlightModel.G;
+        // (Guarded: the turn rate is a per-second quantity, undefined at dt = 0.)
+        if (dt > 0)
+            m.LoadFactor = (t * angle / dt) * m.Speed / FlightModel.G;
     }
 
     /// <summary>Hard-evading targets are harder to hit with IR missiles.</summary>

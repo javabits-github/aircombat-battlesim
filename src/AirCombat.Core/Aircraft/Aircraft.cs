@@ -21,6 +21,8 @@ public sealed class Aircraft : IEntity
     public required Loadout Loadout { get; init; }
 
     public Vec3 Pos { get; set; }
+    /// <summary>Position at the start of the last physics step (for swept-path tests).</summary>
+    public Vec3 PrevPos { get; set; }
     public double Heading { get; set; }        // rad, 0 = north, clockwise
     public double Speed { get; set; }          // horizontal speed, m/s
     public double ClimbRate { get; set; }      // m/s (negative = descending)
@@ -59,7 +61,12 @@ public sealed class Aircraft : IEntity
     /// <summary>The callsign is the entity's name.</summary>
     public string Name => Callsign;
 
-    /// <summary>Velocity vector (m/s): horizontal from heading/speed + vertical from climb.</summary>
+    /// <summary>
+    /// Velocity vector (m/s): horizontal from heading/speed + vertical from climb.
+    /// This is <b>air-relative</b> (no wind): the flight model integrates wind into
+    /// <see cref="Pos"/> separately, so the ground-relative velocity is this plus the
+    /// wind vector. The TacView exporter reports this air-relative velocity (L19).
+    /// </summary>
     public Vec3 Velocity => Vec3.FromHeading(Heading) * Speed + new Vec3(0, 0, ClimbRate);
 
     /// <summary>Roll — the aircraft's bank angle (rad, + = right).</summary>

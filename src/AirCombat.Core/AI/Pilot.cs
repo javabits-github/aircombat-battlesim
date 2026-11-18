@@ -68,6 +68,22 @@ public sealed class Pilot
 
     private PilotState EnterEngage(BattleSimulation sim)
     {
+        // A player-issued "engage target X" names a specific target (L6): adopt it if we
+        // can see it (and it's an enemy), otherwise fall back to the usual acquisition.
+        if (Squadron.Order.TargetId is { } orderedId)
+        {
+            var ordered = sim.GetAircraft(orderedId);
+            if (ordered is { Alive: true } && ordered.Faction != Aircraft.Faction)
+            {
+                var c = ContactFor(orderedId);
+                if (c != null)
+                {
+                    TargetId = orderedId;
+                    return InWeaponEnvelope(c) ? PilotState.Attack : PilotState.Engage;
+                }
+            }
+        }
+
         // Wingmen prefer to follow the leader unless they already have a target in envelope.
         if (Squadron.RoleOf(Aircraft) > 0)
         {
@@ -129,14 +145,17 @@ public sealed class Pilot
             StateTime = 0;
         }
 
-        // Stall recovery: below stall speed the wing cannot hold the load factor and the
-        // aircraft dives. Near the ground, pull out of the dive and go full throttle to
-        // recover speed before impact. (At altitude the afterburner from other states
-        // usually recovers speed first, so this only fires low down.)
+        // Stall recovery: below stall speed the wing cannot hold the load factor, and the
+        // flight model forces a dive (ClimbRate ≤ -20) until speed recovers. The pilot
+        // can't cancel that dive directly — the pull-up command only takes effect through
+        // the climb smoothing once the stall clears — so it sets up the recovery instead:
+        // wings level to maximise lift, full throttle/afterburner to maximise thrust.
+        // (At altitude the afterburner from other states usually recovers speed first, so
+        // this only fires low down, where the forced dip must not reach the ground.)
         var stallSpeed = a.Model.StallSpeed * (1.0 + 0.3 * (1.0 - a.Integrity));
         if (a.Airspeed < stallSpeed && a.Altitude < 1_500)
         {
-            ClimbCommand = 120;   // pull up hard
+            ClimbCommand = 120;   // pull up once the stall clears (see above)
             TurnCommand = 0;      // wings level to maximise lift
             a.Throttle = 1.0;
             a.Afterburner = true;

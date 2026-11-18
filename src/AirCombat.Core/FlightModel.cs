@@ -30,6 +30,10 @@ public static class FlightModel
     {
         if (!a.Alive) return;
 
+        // Remember the pre-step position so swept-path tests (e.g. the missile
+        // proximity fuse) can use the aircraft's path this tick, not just its endpoint.
+        a.PrevPos = a.Pos;
+
         var m = a.Model;
         var v = Math.Max(1.0, a.Airspeed);
         var rho = AirDensity(a.Altitude, weather.SeaLevelDensity);
@@ -61,7 +65,11 @@ public static class FlightModel
         // Angle of attack: the required lift coefficient over the lift-curve slope
         // (linear region), capped at the stall angle where the curve saturates.
         a.AngleOfAttack = Math.Min(cl / m.ClAlpha, m.StallAoA);
-        var cd = m.Cd0 * (1.0 + 0.6 * (1.0 - a.Integrity)) + m.KInduced * cl * cl;
+        // Past stall the lift curve saturates at ClAlpha·StallAoA, so induced drag is
+        // computed from the *capped* lift coefficient (L11) — a deep stall doesn't keep
+        // growing drag the way the uncapped required-cl would imply.
+        var clDrag = Math.Min(cl, m.ClAlpha * m.StallAoA);
+        var cd = m.Cd0 * (1.0 + 0.6 * (1.0 - a.Integrity)) + m.KInduced * clDrag * clDrag;
         var drag = q * m.WingArea * cd;
         var thrust = a.EngineOn ? a.EffectiveThrust(a.Afterburner, densityRatio) : 0;
         var gamma = Math.Asin(MathUtil.Clamp(a.ClimbRate / v, -1, 1));
@@ -77,7 +85,9 @@ public static class FlightModel
             a.ClimbRate = Math.Min(a.ClimbRate, -20);
         }
 
-        newV = MathUtil.Clamp(newV, 40, m.MaxSpeed);
+        // The lower bound can't exceed MaxSpeed (L12): a model with MaxSpeed < 40 would
+        // otherwise get a degenerate clamp (min > max).
+        newV = MathUtil.Clamp(newV, Math.Min(40, m.MaxSpeed), m.MaxSpeed);
 
         // --- Climb: limited by excess power and the service ceiling ---
         // All (thrust - drag) power not needed to hold speed goes to climbing:

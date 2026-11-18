@@ -31,21 +31,26 @@ internal static class Program
                 case "--non-interactive":
                     nonInteractive = true;
                     break;
-                case "--ticks" when i + 1 < args.Length:
+                case "--ticks":
+                    if (i + 1 >= args.Length) return Fail("--ticks expects a value");
                     var ticksArg = args[++i];
                     if (!int.TryParse(ticksArg, out var ticksValue))
                         return Fail($"--ticks expects an integer, got '{ticksArg}'");
                     maxTicks = ticksValue;
                     break;
-                case "--seed" when i + 1 < args.Length:
+                case "--seed":
+                    if (i + 1 >= args.Length) return Fail("--seed expects a value");
                     var seedArg = args[++i];
                     if (!int.TryParse(seedArg, out var seedValue))
                         return Fail($"--seed expects an integer, got '{seedArg}'");
                     seed = seedValue;
                     break;
-                case "--tacview" when i + 1 < args.Length:
+                case "--tacview":
+                    if (i + 1 >= args.Length) return Fail("--tacview expects a file path");
                     tacviewFile = args[++i];
                     break;
+                default:
+                    return Fail($"unknown argument '{args[i]}'");
             }
         }
 
@@ -93,11 +98,26 @@ internal static class Program
         return 1;
     }
 
+    /// <summary>
+    /// The console window height, or a sensible default if it can't be read (e.g. output
+    /// is redirected, where <c>Console.WindowHeight</c> throws).
+    /// </summary>
+    private static int SafeWindowHeight()
+    {
+        try { return Console.WindowHeight; }
+        catch { return 24; }
+    }
+
     private static int RunInteractive(BattleSimulation sim, TacViewExporter? exporter, string? tacviewFile)
     {
         var redirected = Console.IsOutputRedirected;
         var useColor = !redirected;
-        var renderer = new IsoRenderer(sim, cols: 110, mapRows: 20, useColor);
+        // Fit the map to the terminal: the full frame is ~15 lines of chrome (header,
+        // squadron status, event log, controls) around the map, so size the map to what's
+        // left. A small console (25 rows) gets a small map instead of scrolling every frame.
+        var windowHeight = redirected ? 24 : SafeWindowHeight();
+        var mapRows = Math.Max(8, windowHeight - 15);
+        var renderer = new IsoRenderer(sim, cols: FrameWidth, mapRows: mapRows, useColor);
         var commands = new CommandHandler();
         var speed = 1.0;
         var paused = false;
@@ -109,7 +129,12 @@ internal static class Program
             if (commands.PauseToggled) { paused = !paused; commands.PauseToggled = false; }
             if (commands.SpeedChange != 0)
             {
-                speed = Math.Clamp(speed * (commands.SpeedChange > 0 ? 2 : 0.5), 0.1, 100);
+                // Apply the accumulated change (a held key queues several steps), capped so
+                // a long-held key can't jump the speed by orders of magnitude in one frame.
+                var steps = Math.Clamp(Math.Abs(commands.SpeedChange), 1, 5);
+                var factor = commands.SpeedChange > 0 ? 2 : 0.5;
+                for (var i = 0; i < steps; i++)
+                    speed = Math.Clamp(speed * factor, 0.1, 100);
                 commands.SpeedChange = 0;
             }
 

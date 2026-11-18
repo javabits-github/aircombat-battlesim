@@ -158,6 +158,9 @@ public sealed class Scenario
             });
         }
 
+        // Record the starting strength so a faction that deploys no aircraft can't be
+        // "wiped out" on tick one (L5).
+        sim.RecordStartingAircraft();
         sim.RaiseEvent(SimEventType.Info, $"Battle start: {Name} — {sim.Weather.Summary}");
         return sim;
     }

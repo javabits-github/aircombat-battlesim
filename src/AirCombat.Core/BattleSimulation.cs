@@ -48,11 +48,18 @@ public sealed class BattleSimulation
     {
         get
         {
-            foreach (var a in Aircraft) yield return a;
-            foreach (var m in Missiles) yield return m;
-            foreach (var g in GroundUnits) yield return g;
-            foreach (var s in Ships) yield return s;
-            foreach (var b in Bullets) yield return b;
+            // Materialized snapshot (not a lazy iterator): the underlying lists are mutable,
+            // so a lazy iterator would throw InvalidOperationException if they changed mid-
+            // enumeration (e.g. a missile spawned while a consumer is iterating). A fresh
+            // snapshot per access is safe and cheap at our entity counts.
+            var list = new List<IEntity>(
+                Aircraft.Count + Missiles.Count + GroundUnits.Count + Ships.Count + Bullets.Count);
+            foreach (var a in Aircraft) list.Add(a);
+            foreach (var m in Missiles) list.Add(m);
+            foreach (var g in GroundUnits) list.Add(g);
+            foreach (var s in Ships) list.Add(s);
+            foreach (var b in Bullets) list.Add(b);
+            return list;
         }
     }
 
@@ -63,6 +70,25 @@ public sealed class BattleSimulation
     public GroundSensorSystem GroundSensors { get; }
     public bool BattleOver { get; private set; }
     public string? Result { get; private set; }
+
+    // How many aircraft each faction had when the battle started (L5). -1 = unknown
+    // (a directly-constructed sim that never called RecordStartingAircraft), in which
+    // case the old "zero alive = wiped out" rule applies.
+    private int _blueStartingAircraft = -1;
+    private int _redStartingAircraft = -1;
+
+    /// <summary>
+    /// Records how many aircraft each faction currently has, as its starting strength.
+    /// Call once after all aircraft are added (<see cref="Scenario.Build"/> does this).
+    /// A faction that started with zero aircraft can never be "wiped out", so a
+    /// one-sided battle (e.g. air vs. ground defenses) ends only when the side that
+    /// actually had aircraft is destroyed — instead of ending on tick one.
+    /// </summary>
+    public void RecordStartingAircraft()
+    {
+        _blueStartingAircraft = AliveCount(Faction.Blue);
+        _redStartingAircraft = AliveCount(Faction.Red);
+    }
 
     private int _nextId = 1;
 
@@ -75,6 +101,11 @@ public sealed class BattleSimulation
 
     private readonly Dictionary<int, Pilot> _pilots = new();
     private readonly Dictionary<int, ElectronicWarfareSuite> _ewSuites = new();
+    // Insertion-ordered mirrors of the dictionaries above. Dictionary enumeration order is
+    // stable in practice (insertion order, no removals) but not spec-guaranteed across
+    // runtimes; the tick iterates these lists so determinism doesn't rest on it (L7).
+    private readonly List<Pilot> _pilotOrder = new();
+    private readonly List<ElectronicWarfareSuite> _ewOrder = new();
 
     public BattleSimulation(int seed)
     {
@@ -88,6 +119,7 @@ public sealed class BattleSimulation
     public Pilot AddPilot(Pilot p)
     {
         _pilots[p.Aircraft.Id] = p;
+        _pilotOrder.Add(p);
         return p;
     }
 
@@ -98,6 +130,7 @@ public sealed class BattleSimulation
     public ElectronicWarfareSuite AddEwSuite(ElectronicWarfareSuite s)
     {
         _ewSuites[s.Aircraft.Id] = s;
+        _ewOrder.Add(s);
         return s;
     }
 
@@ -198,7 +231,7 @@ public sealed class BattleSimulation
         DataLink.Update();
 
         // 4. EW / self-protection.
-        foreach (var ew in _ewSuites.Values) ew.Update(this);
+        foreach (var ew in _ewOrder) ew.Update(this);
 
         // 5. Ground AI + movement (mobile units drive; SAM sites run their fire control).
         foreach (var g in GroundUnits)
@@ -209,7 +242,7 @@ public sealed class BattleSimulation
             s.Update(this, dt);
 
         // 6. Pilots decide.
-        foreach (var p in _pilots.Values) p.Update(this, dt);
+        foreach (var p in _pilotOrder) p.Update(this, dt);
 
         // 7. Physics (weather + terrain).
         foreach (var a in Aircraft)
@@ -242,10 +275,14 @@ public sealed class BattleSimulation
 
         var blue = AliveCount(Faction.Blue);
         var red = AliveCount(Faction.Red);
-        if (blue == 0 || red == 0)
+        // A faction that started with zero aircraft can never be wiped out (L5): a
+        // one-sided battle ends only when the side that actually had aircraft is gone.
+        var blueWiped = blue == 0 && (_blueStartingAircraft < 0 || _blueStartingAircraft > 0);
+        var redWiped = red == 0 && (_redStartingAircraft < 0 || _redStartingAircraft > 0);
+        if (blueWiped || redWiped)
         {
             BattleOver = true;
-            Result = blue == 0 && red == 0 ? "Mutual destruction" : blue == 0 ? "Red wins" : "Blue wins";
+            Result = blueWiped && redWiped ? "Mutual destruction" : blueWiped ? "Red wins" : "Blue wins";
             RaiseEvent(SimEventType.Wipeout, $"Battle over: {Result}");
         }
     }

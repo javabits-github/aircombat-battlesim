@@ -79,14 +79,7 @@ public abstract class GroundUnit : IEntity
         if (Fuel <= 0) { Speed = 0; return; }
 
         Speed = MaxSpeed;
-        var margin = 500.0;
-        var ahead = Position + Vec3.FromHeading(Heading) * (Speed * dt);
-        if (ahead.X < margin || ahead.X > sim.Area.Width - margin ||
-            ahead.Y < margin || ahead.Y > sim.Area.Depth - margin)
-        {
-            Heading = MathUtil.WrapAngle(Heading + Math.PI); // reverse at the edge
-        }
-        Position = Position + Vec3.FromHeading(Heading) * (Speed * dt);
+        (Position, Heading) = Movement.StepWithEdgeReversal(Position, Heading, Speed, dt, sim.Area);
         Fuel = Math.Max(0, Fuel - FuelBurn * dt);
     }
 }

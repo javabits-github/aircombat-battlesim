@@ -15,7 +15,7 @@ public sealed class CommandHandler
     public int SelectedSquadron { get; private set; }
     public bool Quit { get; private set; }
     public bool PauseToggled { get; internal set; }
-    public int SpeedChange { get; internal set; } // +1 faster, -1 slower
+    public int SpeedChange { get; internal set; } // net speed steps this poll (+ = faster, - = slower); accumulated from held keys
 
     /// <summary>Consume all pending key input, applying it to the simulation.</summary>
     public void Process(BattleSimulation sim)
@@ -38,10 +38,10 @@ public sealed class CommandHandler
                 PauseToggled = true;
                 break;
             case '+' or '=':
-                SpeedChange = +1;
+                SpeedChange += 1; // accumulate: a held key queues several repeat events
                 break;
             case '-':
-                SpeedChange = -1;
+                SpeedChange -= 1;
                 break;
             case var k when k >= '1' && k <= '9':
                 var idx = k - '1';

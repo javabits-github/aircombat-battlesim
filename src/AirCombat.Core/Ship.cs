@@ -75,14 +75,7 @@ public sealed class Ship : IEntity
         if (Fuel <= 0) { Speed = 0; return; }
 
         Speed = MaxSpeed;
-        var margin = 500.0;
-        var ahead = Pos + Vec3.FromHeading(Heading) * (Speed * dt);
-        if (ahead.X < margin || ahead.X > sim.Area.Width - margin ||
-            ahead.Y < margin || ahead.Y > sim.Area.Depth - margin)
-        {
-            Heading = MathUtil.WrapAngle(Heading + Math.PI); // reverse at the edge
-        }
-        Pos = Pos + Vec3.FromHeading(Heading) * (Speed * dt);
+        (Pos, Heading) = Movement.StepWithEdgeReversal(Pos, Heading, Speed, dt, sim.Area);
         Fuel = Math.Max(0, Fuel - FuelBurn * dt);
     }
 }
