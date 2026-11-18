@@ -137,17 +137,130 @@ public sealed class BattleSimulation
     public ElectronicWarfareSuite? GetEwSuite(int aircraftId) =>
         _ewSuites.TryGetValue(aircraftId, out var s) ? s : null;
 
+    // --- RWR tracking pictures (D3) ---------------------------------------------
+    //
+    // The RWR asks "is any enemy radar tracking me?" The naive answer scans every
+    // enemy's contact list for my id — O(N²·C) per tick. Instead we invert it once per
+    // tick into two maps (tracked-aircraft-id → the first tracker), so each suite's RWR
+    // is an O(1) lookup. "First tracker" = earliest in the aircraft / ground-unit list,
+    // which is exactly what the old per-aircraft scan (break on first match) reported.
+    // A sensor only ever contacts enemies, so a recorded tracker is always hostile.
+
+    private readonly Dictionary<int, int> _airRwrTracker = new();
+    private readonly Dictionary<int, int> _groundRwrTracker = new();
+
+    // The sensor generation bumps whenever the air or ground sensors run. The RWR maps
+    // record the generation they were built for; an EW suite (or any reader) rebuilds
+    // them only when the sensors have run since the last build. This keeps the maps
+    // fresh whether the EW suite is driven by a full Tick or called directly (as the
+    // unit tests do), without rebuilding once per suite.
+    private int _sensorGen;
+    private int _rwrBuiltForGen = -1;
+
+    /// <summary>Increments each time the air or ground sensors produce a new picture.</summary>
+    public void BumpSensorGeneration() => _sensorGen++;
+
+    /// <summary>The sensor generation the RWR maps were last built for.</summary>
+    public int RwrBuiltForGen => _rwrBuiltForGen;
+
+    /// <summary>The current sensor generation.</summary>
+    public int SensorGen => _sensorGen;
+
+    /// <summary>
+    /// Rebuild the RWR tracking maps from the current sensor pictures. Call after the
+    /// air and ground sensors have run (the tick does this; an EW suite also calls it
+    /// lazily when the sensors have run since the last build).
+    /// </summary>
+    public void BuildRwrPictures()
+    {
+        _rwrBuiltForGen = _sensorGen;
+        _airRwrTracker.Clear();
+        foreach (var e in Aircraft)
+        {
+            if (!e.Alive) continue;
+            foreach (var c in e.OwnContacts)
+            {
+                if (c.Source != SensorType.Radar) continue;
+                // First tracker wins: the old scan broke on the earliest matching enemy.
+                if (!_airRwrTracker.ContainsKey(c.TargetId))
+                    _airRwrTracker[c.TargetId] = e.Id;
+            }
+        }
+
+        _groundRwrTracker.Clear();
+        foreach (var g in GroundUnits)
+        {
+            if (!g.Alive) continue;
+            var contacts = g switch
+            {
+                GroundRadar gr => gr.Contacts,
+                SamSite s => s.Contacts,
+                _ => null,
+            };
+            if (contacts == null) continue;
+            foreach (var c in contacts)
+                if (!_groundRwrTracker.ContainsKey(c.TargetId))
+                    _groundRwrTracker[c.TargetId] = g.Id;
+        }
+    }
+
+    /// <summary>The id of the (enemy) aircraft whose radar is tracking this one, or null.</summary>
+    public int? GetAirRwrTracker(int aircraftId) =>
+        _airRwrTracker.TryGetValue(aircraftId, out var id) ? id : null;
+
+    /// <summary>The id of the (enemy) ground unit whose radar is tracking this one, or null.</summary>
+    public int? GetGroundRwrTracker(int aircraftId) =>
+        _groundRwrTracker.TryGetValue(aircraftId, out var id) ? id : null;
+
     public GroundUnit AddGroundUnit(GroundUnit g)
     {
         GroundUnits.Add(g);
         return g;
     }
 
-    public Aircraft? GetAircraft(int id) => Aircraft.FirstOrDefault(a => a.Id == id);
+    // --- id indexes (D4) ---------------------------------------------------------
+    //
+    // GetAircraft/GetGroundUnit/GetShip are called O(N)× per tick (pilot target lookups,
+    // weapons target/launcher lookups, EW), so a linear FirstOrDefault scan is O(N²).
+    // These indexes make each lookup O(1). Aircraft/ground/ships are added once (in
+    // Scenario.Build) and never removed — they die (Alive=false) but stay in the lists —
+    // so the lists only grow during setup and are stable during the battle. The indexes
+    // are rebuilt lazily when the list count changes, which covers setup additions and any
+    // test that mutates the lists directly, at O(N) cost only when the population changes.
 
-    public GroundUnit? GetGroundUnit(int id) => GroundUnits.FirstOrDefault(g => g.Id == id);
+    private Dictionary<int, Aircraft>? _aircraftById;
+    private Dictionary<int, GroundUnit>? _groundUnitById;
+    private Dictionary<int, Ship>? _shipById;
 
-    public Ship? GetShip(int id) => Ships.FirstOrDefault(s => s.Id == id);
+    public Aircraft? GetAircraft(int id)
+    {
+        if (_aircraftById == null || _aircraftById.Count != Aircraft.Count)
+        {
+            _aircraftById = new Dictionary<int, Aircraft>(Aircraft.Count);
+            foreach (var a in Aircraft) _aircraftById[a.Id] = a;
+        }
+        return _aircraftById.TryGetValue(id, out var hit) ? hit : null;
+    }
+
+    public GroundUnit? GetGroundUnit(int id)
+    {
+        if (_groundUnitById == null || _groundUnitById.Count != GroundUnits.Count)
+        {
+            _groundUnitById = new Dictionary<int, GroundUnit>(GroundUnits.Count);
+            foreach (var g in GroundUnits) _groundUnitById[g.Id] = g;
+        }
+        return _groundUnitById.TryGetValue(id, out var hit) ? hit : null;
+    }
+
+    public Ship? GetShip(int id)
+    {
+        if (_shipById == null || _shipById.Count != Ships.Count)
+        {
+            _shipById = new Dictionary<int, Ship>(Ships.Count);
+            foreach (var s in Ships) _shipById[s.Id] = s;
+        }
+        return _shipById.TryGetValue(id, out var hit) ? hit : null;
+    }
 
     public void RaiseEvent(SimEventType type, string message) =>
         Events.Add(new SimEvent(Time, type, message));
@@ -229,6 +342,10 @@ public sealed class BattleSimulation
 
         // 3. Data link.
         DataLink.Update();
+
+        // 3b. RWR tracking pictures (inverted sensor scan, D3) — built after the sensors
+        //     so the EW suites below can read "who is tracking me" in O(1).
+        BuildRwrPictures();
 
         // 4. EW / self-protection.
         foreach (var ew in _ewOrder) ew.Update(this);

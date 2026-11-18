@@ -86,6 +86,14 @@ public sealed class Track
 /// </summary>
 public sealed class SensorSystem
 {
+    /// <summary>
+    /// Upper bound on the terrain ray-march samples for a single line-of-sight test (D2).
+    /// At the base 500 m step this caps the march at ~64 km of range; beyond that the
+    /// step grows with distance so a far pair never forces an unbounded number of samples.
+    /// (A no-op on the 40 km modern map, where in-range pairs stay well under the cap.)
+    /// </summary>
+    private const int MaxLosSteps = 128;
+
     private readonly BattleSimulation _sim;
 
     public SensorSystem(BattleSimulation sim) => _sim = sim;
@@ -166,6 +174,9 @@ public sealed class SensorSystem
                 ? RadarState.Track
                 : RadarState.Search;
         }
+
+        // A new sensor picture is available; invalidate any cached RWR tracking maps.
+        _sim.BumpSensorGeneration();
     }
 
     /// <summary>The higher-quality contact (the existing one wins ties).</summary>
@@ -213,6 +224,16 @@ public sealed class SensorSystem
     /// <summary>
     /// Line-of-sight test between two points, ray-marched over the terrain. Radar and
     /// visual sensors are blocked by ground in the way.
+    ///
+    /// Two performance guards (D2) keep this O(1) in the common case instead of
+    /// O(range/500m) per pair, which is what made the per-tick O(N²) sensor pass the
+    /// dominant cost at 100+ aircraft:
+    ///  - A <see cref="FlatTerrain"/> map has no ground to block anything, and both
+    ///    endpoints are airborne (a live aircraft is above the ground), so the line is
+    ///    never occluded — return true without marching. This is exact, not an
+    ///    approximation: on flat ground every interpolated point is above the terrain.
+    ///  - On real (heightmap) terrain the march step is capped so a very distant pair
+    ///    can't force hundreds of samples; the step grows with range to bound the work.
     /// </summary>
     private bool HasLineOfSight(Aircraft a, Aircraft e)
     {
@@ -221,8 +242,11 @@ public sealed class SensorSystem
         var dist = (to - from).Length;
         if (dist < 1) return true;
 
-        var steps = (int)(dist / 500.0) + 1;
         var terrain = _sim.Area.Terrain;
+        if (terrain is FlatTerrain) return true; // flat ground: unobstructed (see above)
+
+        var steps = (int)(dist / 500.0) + 1;
+        steps = Math.Min(steps, MaxLosSteps); // bound the sample count for distant pairs
         for (var i = 1; i < steps; i++)
         {
             var t = i / (double)steps;

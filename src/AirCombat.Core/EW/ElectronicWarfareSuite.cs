@@ -1,6 +1,4 @@
 using AirCombat.Core.Air;
-using AirCombat.Core.Ground;
-using AirCombat.Core.Sensors;
 using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core.EW;
@@ -55,41 +53,24 @@ public sealed class ElectronicWarfareSuite
         // MAW: any live, non-decoyed missile inbound on us.
         InboundMissile = sim.IncomingMissileOn(a.Id);
 
+        // Make sure the shared RWR tracking maps reflect the latest sensor pictures.
+        // Built once per sensor generation (shared by every suite), so this is a cheap
+        // check here and an O(1) lookup below instead of scanning every enemy's contact
+        // list (D3). It also covers direct Update() calls (as in the unit tests), where
+        // the tick's explicit build does not run.
+        if (sim.RwrBuiltForGen != sim.SensorGen)
+            sim.BuildRwrPictures();
+
         // RWR: are we present in any enemy's *own* radar picture? (The RWR hears the
         // enemy's radar emissions, not their data link — so it uses OwnContacts.)
-        RwrAlert = false;
-        RwrTrackerId = null;
-        foreach (var e in sim.Aircraft)
-        {
-            if (!e.Alive || e.Faction == a.Faction) continue;
-            if (e.OwnContacts.Any(c => c.TargetId == a.Id && c.Source == SensorType.Radar))
-            {
-                RwrAlert = true;
-                RwrTrackerId = e.Id;
-                break;
-            }
-        }
+        var airTracker = sim.GetAirRwrTracker(a.Id);
+        RwrAlert = airTracker != null;
+        RwrTrackerId = airTracker;
 
         // RWR: enemy *ground* radars (early warning + SAM fire control) tracking us.
-        GroundRwrAlert = false;
-        GroundRwrTrackerId = null;
-        foreach (var g in sim.GroundUnits)
-        {
-            if (!g.Alive || g.Faction == a.Faction) continue;
-            var contacts = g switch
-            {
-                GroundRadar gr => gr.Contacts,
-                SamSite s => s.Contacts,
-                _ => null,
-            };
-            if (contacts == null) continue;
-            if (contacts.Any(c => c.TargetId == a.Id))
-            {
-                GroundRwrAlert = true;
-                GroundRwrTrackerId = g.Id;
-                break;
-            }
-        }
+        var groundTracker = sim.GetGroundRwrTracker(a.Id);
+        GroundRwrAlert = groundTracker != null;
+        GroundRwrTrackerId = groundTracker;
 
         // Jammer: transmit while there is a radar threat (tracked or missile inbound).
         Jamming = a.Model.JammerRange > 0 && (RwrAlert || GroundRwrAlert || InboundMissile != null);

@@ -128,6 +128,9 @@ public sealed class GroundSensorSystem
             // The unit's radar is tracking if it holds any contact, else searching.
             g.RadarState = contacts.Count > 0 ? RadarState.Track : RadarState.Search;
         }
+
+        // A new sensor picture is available; invalidate any cached RWR tracking maps.
+        _sim.BumpSensorGeneration();
     }
 
     /// <summary>
@@ -137,13 +140,21 @@ public sealed class GroundSensorSystem
     public static double RadarHorizon(double radarHeight, double targetAltitude) =>
         4124.0 * (Math.Sqrt(Math.Max(0, radarHeight)) + Math.Sqrt(Math.Max(0, targetAltitude)));
 
+    /// <summary>
+    /// Line-of-sight test, ray-marched over the terrain. Same performance guards as the
+    /// air sensor (D2): a flat map is unobstructed (both endpoints above ground), and the
+    /// march step is capped so a distant pair can't force an unbounded number of samples.
+    /// </summary>
     private bool HasLineOfSight(Vec3 from, Vec3 to)
     {
         var dist = (to - from).Length;
         if (dist < 1) return true;
 
-        var steps = (int)(dist / 500.0) + 1;
         var terrain = _sim.Area.Terrain;
+        if (terrain is FlatTerrain) return true; // flat ground: unobstructed
+
+        var steps = (int)(dist / 500.0) + 1;
+        steps = Math.Min(steps, 128); // bound the sample count for distant pairs
         for (var i = 1; i < steps; i++)
         {
             var t = i / (double)steps;

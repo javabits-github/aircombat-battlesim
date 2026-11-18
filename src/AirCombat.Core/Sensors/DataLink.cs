@@ -17,6 +17,15 @@ public sealed class DataLink
 
     public void Update()
     {
+        // Precompute each faction's shared picture once per tick instead of re-merging it
+        // for every data-linked airframe: that turns the O(N²·C) per-airframe ally scan
+        // into O(N·C) (D3/D4 scale pass). The merge is an associative "best quality, first
+        // wins ties" reduction, and the contact key order (own, then allied, then ground)
+        // is preserved, so each airframe's resulting Contacts list is identical to the
+        // old inline merge — same contacts, same order, same determinism.
+        var blueShared = BuildFactionPicture(Faction.Blue);
+        var redShared = BuildFactionPicture(Faction.Red);
+
         foreach (var a in _sim.Aircraft)
         {
             if (!a.Alive)
@@ -31,21 +40,35 @@ public sealed class DataLink
 
             if (a.Model.HasDataLink)
             {
-                // Allied air sensors.
-                foreach (var ally in _sim.Aircraft)
-                {
-                    if (!ally.Alive || ally.Faction != a.Faction) continue;
-                    foreach (var c in ally.OwnContacts)
-                        merged[c.TargetId] = Better(merged.GetValueOrDefault(c.TargetId), c);
-                }
-
-                // Allied ground radars (the faction's long-range eye).
-                foreach (var c in _sim.GroundPicture(a.Faction))
+                var shared = a.Faction == Faction.Blue ? blueShared : redShared;
+                foreach (var c in shared)
                     merged[c.TargetId] = Better(merged.GetValueOrDefault(c.TargetId), c);
             }
 
             a.Contacts = merged.Values.ToList();
         }
+    }
+
+    /// <summary>
+    /// A faction's combined shared picture: every allied airframe's own sensor contacts
+    /// plus the faction's ground-radar picture, best contact per target. Built once per
+    /// tick and reused by all of the faction's data-linked airframes.
+    /// </summary>
+    private List<Contact> BuildFactionPicture(Faction faction)
+    {
+        var dict = new Dictionary<int, Contact>();
+        foreach (var ally in _sim.Aircraft)
+        {
+            if (!ally.Alive || ally.Faction != faction) continue;
+            foreach (var c in ally.OwnContacts)
+                dict[c.TargetId] = Better(dict.GetValueOrDefault(c.TargetId), c);
+        }
+
+        // Allied ground radars (the faction's long-range eye).
+        foreach (var c in _sim.GroundPicture(faction))
+            dict[c.TargetId] = Better(dict.GetValueOrDefault(c.TargetId), c);
+
+        return dict.Values.ToList();
     }
 
     private static Contact Better(Contact? existing, Contact candidate) =>
