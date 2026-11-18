@@ -135,6 +135,33 @@ public class JsonLoadingTests
         }
     }
 
+    [Fact]
+    public void LoadDirectory_Loads_Every_Shipped_Aircraft_Keyed_By_Name()
+    {
+        var dir = AircraftDataDir();
+
+        var roster = AircraftModelLoader.LoadDirectory(dir);
+
+        // The repo ships eight aircraft; pin the exact set (by the name each file
+        // declares) so a dropped or renamed file is caught here.
+        var expected = new[]
+        {
+            "F-35C Lightning II", "F-22 Raptor", "F-15EX Eagle II", "F-16 Fighting Falcon",
+            "F/A-18F Super Hornet", "Eurofighter Typhoon", "Su-35S Flanker-E", "J-20 Mighty Dragon",
+        };
+        Assert.Equal(8, roster.Count);
+        foreach (var name in expected)
+            Assert.True(roster.ContainsKey(name), $"roster is missing '{name}'");
+
+        // Each entry is a real, non-empty model (not a silent zero from a bad file).
+        foreach (var (name, m) in roster)
+        {
+            Assert.Equal(name, m.Name);
+            Assert.True(m.Mass > 0, $"{name}: mass must be positive");
+            Assert.True(m.MaxThrust > 0, $"{name}: max thrust must be positive");
+        }
+    }
+
     // --- MapLoader: string round-trip -------------------------------------------
 
     [Fact]

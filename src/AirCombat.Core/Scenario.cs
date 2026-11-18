@@ -215,29 +215,99 @@ public static class Scenarios
                     Skill = 0.5,
                 },
             },
-            GroundUnits = new List<GroundUnitSpec>
-            {
-                new() { Name = "Blue Early Warning", Faction = Faction.Blue, Kind = GroundUnitKind.Radar,
-                        Position = new Vec3(4_000, 7_000, 0), RadarRange = 60_000, Height = 100 },
-                new() { Name = "Blue SAM Battery", Faction = Faction.Blue, Kind = GroundUnitKind.SamSite,
-                        Position = new Vec3(9_000, 9_000, 0), Missiles = 8 },
-                new() { Name = "Red Early Warning", Faction = Faction.Red, Kind = GroundUnitKind.Radar,
-                        Position = new Vec3(36_000, 33_000, 0), RadarRange = 60_000, Height = 100 },
-                new() { Name = "Red SAM Battery", Faction = Faction.Red, Kind = GroundUnitKind.SamSite,
-                        Position = new Vec3(31_000, 31_000, 0), Missiles = 8 },
-                // Mobile ground vehicles: truck-mounted SAMs that roam the map.
-                new() { Name = "Blue Mobile SAM", Faction = Faction.Blue, Kind = GroundUnitKind.SamSite,
-                        Position = new Vec3(12_000, 4_000, 0), Missiles = 4, MaxSpeed = 20 },
-                new() { Name = "Red Mobile SAM", Faction = Faction.Red, Kind = GroundUnitKind.SamSite,
-                        Position = new Vec3(28_000, 36_000, 0), Missiles = 4, MaxSpeed = 20 },
-            },
-            Ships = new List<ShipSpec>
-            {
-                new() { Name = "Blue Frigate", Faction = Faction.Blue,
-                        Position = new Vec3(2_000, 20_000, 0), Heading = 0, MaxSpeed = 15 },
-                new() { Name = "Red Corvette", Faction = Faction.Red,
-                        Position = new Vec3(38_000, 20_000, 0), Heading = Math.PI, MaxSpeed = 20 },
-            },
+            GroundUnits = StandardGroundUnits(),
+            Ships = StandardShips(),
         };
     }
+
+    /// <summary>
+    /// A modern, multi-type air battle: fields all eight data-driven aircraft (loaded from
+    /// the JSON roster) in a balanced Blue/Red split. Era-appropriate (Modern) — the eight
+    /// airframes are all modern jets. Demonstrates the data-driven breadth: new types are
+    /// added as JSON and fielded here without any per-type code.
+    /// </summary>
+    public static Scenario ModernBattle(IReadOnlyDictionary<string, AircraftModel> roster, int seed = 20_261_116)
+    {
+        var loadout = new Loadout(gunAmmo: 600, irMissiles: 4);
+        var c = new Vec3(20_000, 20_000, 9_000); // center of the 40×40 modern area, at altitude
+
+        // A balanced split of the eight types: NATO air-superiority/multirole on Blue, a
+        // mix on Red. Any type missing from the roster is simply not fielded.
+        var blue = new[] { "F-22 Raptor", "F-35C Lightning II", "F-15EX Eagle II", "F-16 Fighting Falcon" };
+        var red = new[] { "Su-35S Flanker-E", "J-20 Mighty Dragon", "F/A-18F Super Hornet", "Eurofighter Typhoon" };
+
+        var squadrons = new List<SquadronSpec>();
+        AddTypeSquadrons(squadrons, roster, blue, Faction.Blue, loadout, c);
+        AddTypeSquadrons(squadrons, roster, red, Faction.Red, loadout, c);
+
+        return new Scenario
+        {
+            Name = "Modern Multi-Type",
+            Era = Era.Modern,
+            Weather = Weather.Clear(),
+            Seed = seed,
+            Squadrons = squadrons,
+            GroundUnits = StandardGroundUnits(),
+            Ships = StandardShips(),
+        };
+    }
+
+    /// <summary>
+    /// Add a squadron for each named type (skipping any missing from the roster), spread
+    /// along a diagonal from the faction's corner toward the center.
+    /// </summary>
+    private static void AddTypeSquadrons(List<SquadronSpec> squadrons,
+        IReadOnlyDictionary<string, AircraftModel> roster, string[] typeNames, Faction faction,
+        Loadout loadout, Vec3 center)
+    {
+        var slot = 0;
+        foreach (var name in typeNames)
+        {
+            if (!roster.TryGetValue(name, out var model)) continue; // skip types not in the roster
+            var x = faction == Faction.Blue ? 5_000 + slot * 1_500 : 35_000 - slot * 1_500;
+            var y = faction == Faction.Blue ? 5_000 + slot * 1_500 : 35_000 - slot * 1_500;
+            squadrons.Add(new SquadronSpec
+            {
+                Name = name.Split(' ')[0], // "F-35C Lightning II" -> "F-35C"
+                Faction = faction,
+                Model = model,
+                Loadout = loadout,
+                Start = new Vec3(x, y, 8_000 + (slot % 2) * 2_000),
+                Order = new SquadronOrder { Kind = OrderKind.Engage, Point = center },
+                Skill = 0.55,
+                Count = 2,
+            });
+            slot++;
+        }
+    }
+
+    /// <summary>
+    /// The standard ground-defense deployment (two early-warning radars, two SAM batteries,
+    /// two mobile truck-mounted SAMs) shared by the built-in scenarios.
+    /// </summary>
+    private static List<GroundUnitSpec> StandardGroundUnits() => new()
+    {
+        new() { Name = "Blue Early Warning", Faction = Faction.Blue, Kind = GroundUnitKind.Radar,
+                Position = new Vec3(4_000, 7_000, 0), RadarRange = 60_000, Height = 100 },
+        new() { Name = "Blue SAM Battery", Faction = Faction.Blue, Kind = GroundUnitKind.SamSite,
+                Position = new Vec3(9_000, 9_000, 0), Missiles = 8 },
+        new() { Name = "Red Early Warning", Faction = Faction.Red, Kind = GroundUnitKind.Radar,
+                Position = new Vec3(36_000, 33_000, 0), RadarRange = 60_000, Height = 100 },
+        new() { Name = "Red SAM Battery", Faction = Faction.Red, Kind = GroundUnitKind.SamSite,
+                Position = new Vec3(31_000, 31_000, 0), Missiles = 8 },
+        // Mobile ground vehicles: truck-mounted SAMs that roam the map.
+        new() { Name = "Blue Mobile SAM", Faction = Faction.Blue, Kind = GroundUnitKind.SamSite,
+                Position = new Vec3(12_000, 4_000, 0), Missiles = 4, MaxSpeed = 20 },
+        new() { Name = "Red Mobile SAM", Faction = Faction.Red, Kind = GroundUnitKind.SamSite,
+                Position = new Vec3(28_000, 36_000, 0), Missiles = 4, MaxSpeed = 20 },
+    };
+
+    /// <summary>The standard surface-ship deployment shared by the built-in scenarios.</summary>
+    private static List<ShipSpec> StandardShips() => new()
+    {
+        new() { Name = "Blue Frigate", Faction = Faction.Blue,
+                Position = new Vec3(2_000, 20_000, 0), Heading = 0, MaxSpeed = 15 },
+        new() { Name = "Red Corvette", Faction = Faction.Red,
+                Position = new Vec3(38_000, 20_000, 0), Heading = Math.PI, MaxSpeed = 20 },
+    };
 }

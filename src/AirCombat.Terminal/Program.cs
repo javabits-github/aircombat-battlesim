@@ -24,6 +24,7 @@ internal static class Program
         int? maxTicks = null;
         var seed = 20_261_116;
         string? tacviewFile = null;
+        var scenarioName = "skirmish";
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -49,12 +50,17 @@ internal static class Program
                     if (i + 1 >= args.Length) return Fail("--tacview expects a file path");
                     tacviewFile = args[++i];
                     break;
+                case "--scenario":
+                    if (i + 1 >= args.Length) return Fail("--scenario expects a value");
+                    scenarioName = args[++i];
+                    break;
                 default:
                     return Fail($"unknown argument '{args[i]}'");
             }
         }
 
-        var sim = Scenarios.Skirmish(seed).Build();
+        var sim = CreateSim(scenarioName, seed, out var scenarioError);
+        if (scenarioError != null) return Fail(scenarioError);
 
         // Optional TacView (ACMI) export: an observer that records the battle to a file
         // so it can be replayed in the free TacView 3D viewer.
@@ -90,11 +96,58 @@ internal static class Program
         return new TacViewExporter(sim, writer, ownsWriter: true);
     }
 
+    /// <summary>
+    /// Build the simulation for the requested scenario. <c>skirmish</c> is the built-in
+    /// two-squadron dogfight; <c>modern</c> loads the eight data-driven aircraft from
+    /// <c>data/aircraft</c> and fields them all in a multi-type battle.
+    /// </summary>
+    private static BattleSimulation CreateSim(string scenarioName, int seed, out string? error)
+    {
+        switch (scenarioName)
+        {
+            case "skirmish":
+                error = null;
+                return Scenarios.Skirmish(seed).Build();
+            case "modern":
+                try
+                {
+                    var roster = AircraftModelLoader.LoadDirectory(LocateAircraftDataDir());
+                    error = null;
+                    return Scenarios.ModernBattle(roster, seed).Build();
+                }
+                catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
+                {
+                    error = $"could not load the aircraft data directory: {ex.Message}";
+                    return null!;
+                }
+            default:
+                error = $"unknown scenario '{scenarioName}' (expected 'skirmish' or 'modern')";
+                return null!;
+        }
+    }
+
+    /// <summary>
+    /// Locate the repo's <c>data/aircraft</c> directory by walking up from the app's base
+    /// directory (the build output). Robust to the build configuration and output depth,
+    /// unlike a hardcoded relative path.
+    /// </summary>
+    private static string LocateAircraftDataDir()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null)
+        {
+            var candidate = Path.Combine(dir.FullName, "data", "aircraft");
+            if (Directory.Exists(candidate)) return candidate;
+            dir = dir.Parent;
+        }
+        throw new DirectoryNotFoundException("data/aircraft not found above " + AppContext.BaseDirectory);
+    }
+
     /// <summary>Print a usage error to stderr and return a non-zero exit code.</summary>
     private static int Fail(string message)
     {
         Console.Error.WriteLine($"error: {message}");
-        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>]");
+        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--scenario <name>]");
         return 1;
     }
 

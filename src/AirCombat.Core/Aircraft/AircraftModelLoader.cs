@@ -95,4 +95,21 @@ public static class AircraftModelLoader
         foreach (var f in files) dict[f.Name] = f.ToModel();
         return dict;
     }
+
+    /// <summary>
+    /// Load every <c>*.json</c> aircraft file in a directory, keyed by the model's name.
+    /// The eight shipped aircraft are single-object files (not one array), so this is the
+    /// way to build a roster from the <c>data/aircraft</c> directory (see
+    /// <see cref="Scenarios.ModernBattle"/>).
+    /// </summary>
+    public static IReadOnlyDictionary<string, AircraftModel> LoadDirectory(string directory)
+    {
+        var roster = new Dictionary<string, AircraftModel>();
+        foreach (var path in Directory.GetFiles(directory, "*.json"))
+        {
+            var model = Load(path);
+            roster[model.Name] = model;
+        }
+        return roster;
+    }
 }

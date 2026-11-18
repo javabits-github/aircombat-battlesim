@@ -84,6 +84,24 @@ public class BattleSmokeTests
     }
 
     [Fact]
+    public void Full_ModernBattle_Fights_To_A_Winner_With_Casualties()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(AircraftDataDir());
+        var sim = Run(Scenarios.ModernBattle(roster), FullBattleTicks);
+
+        Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
+        Assert.NotNull(sim.Result);
+
+        // Same robustness rationale as the Skirmish canary: assert on the total
+        // casualties (kills + crashes), not the split, since the exact split is
+        // RNG-sensitive across the eight mixed airframes.
+        var kills = sim.Events.Count(e => e.Type == SimEventType.Kill);
+        var crashes = sim.Events.Count(e => e.Type == SimEventType.Crash);
+        Assert.True(kills + crashes >= 1,
+            $"Expected at least one casualty (kill or crash), got {kills} kills / {crashes} crashes");
+    }
+
+    [Fact]
     public void AllEntities_Contains_The_Deployed_Population()
     {
         var sim = Scenarios.Skirmish().Build();
@@ -104,6 +122,43 @@ public class BattleSmokeTests
             Assert.False(double.IsNaN(lon));
             Assert.False(double.IsNaN(alt));
         }
+    }
+
+    /// <summary>
+    /// Locate the repo's <c>data/aircraft</c> directory by walking up from the test
+    /// output directory (mirrors <see cref="JsonLoadingTests"/>).
+    /// </summary>
+    private static string AircraftDataDir()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = new DirectoryInfo(Path.Combine(dir.FullName, "data", "aircraft"));
+            if (candidate.Exists) return candidate.FullName;
+        }
+        throw new DirectoryNotFoundException($"Could not locate data/aircraft from {AppContext.BaseDirectory}");
+    }
+
+    [Fact]
+    public void ModernBattle_Fields_All_Eight_Types_In_A_Balanced_Split()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(AircraftDataDir());
+        var sim = Scenarios.ModernBattle(roster).Build();
+
+        // Eight types, two aircraft each = 16 total, split 8/8 across the factions.
+        Assert.Equal(16, sim.Aircraft.Count);
+        Assert.Equal(8, sim.Aircraft.Count(a => a.Faction == Faction.Blue));
+        Assert.Equal(8, sim.Aircraft.Count(a => a.Faction == Faction.Red));
+
+        // Every one of the eight data-driven types is actually in the fight, and each
+        // aircraft carries the model it was fielded with (not a silent fallback).
+        var fielded = sim.Aircraft.Select(a => a.Model.Name).Distinct().OrderBy(n => n).ToList();
+        Assert.Equal(8, fielded.Count);
+        foreach (var name in fielded)
+            Assert.Contains(name, roster.Keys);
+
+        // The standard ground/ship deployment comes along too.
+        Assert.Equal(6, sim.GroundUnits.Count);
+        Assert.Equal(2, sim.Ships.Count);
     }
 
     [Fact]

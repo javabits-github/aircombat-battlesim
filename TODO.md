@@ -6,7 +6,7 @@ The whole-project review (2026-11-17) recommended **tests before TacView**: the 
 - [x] **Phase 1 — subsystem unit tests** (the real risk reducer; see "Recommended plan"). Order: flight model → sensors + DataLink + EW → weapons → pilot/squadron/ground → JSON loading (kills the dead-data note) → `Vec3`/`MathUtil`. **Done 2026-11-17:** 12 files / 120 tests, all green; surfaced + fixed P1 (pilot `DoEngage`) and P2 (`MapLoader` enum); documented P3 (IR seeker convergence).
 - [x] **Phase 2 — TacView export** (see "Later"). **Done 2026-11-18:** `TacViewExporter` (ACMI `text/acmi/tacview` v2.2) in Core as a pure observer + `--tacview <file>` in the terminal + 6 parse tests. Emits frames, aircraft/missile/ground/ship/bullet records (WGS84 + attitude in degrees + fuel/radar/throttle), `Destroyed`/`Message` events, weather, and the map (`Theater`). See "Done (this session)".
 - [x] **Phase 3 — batch the Low items (L1–L19).** **Done 2026-11-18:** all 18 remaining (L1–L17, L19; L18 was already done in Phase 1) — see each item and "Done (this session)".
-- [ ] **Phase 4 — data-driven breadth** (wire the 8 aircraft JSONs into a multi-type / era-appropriate scenario).
+- [x] **Phase 4 — data-driven breadth** (wire the 8 aircraft JSONs into a multi-type / era-appropriate scenario). **Done 2026-11-18:** `AircraftModelLoader.LoadDirectory` + `Scenarios.ModernBattle` (all 8 types, balanced 8/8) + `--scenario <name>` in the terminal + 3 tests. See "Done (this session)".
 - [ ] **Phase 5 — scale pass** (D2 + D3 + D4 + L7 together, with a 100-aircraft benchmark test).
 - [ ] **Phase 6 — terrain** (X1–X4 + sample heightmap maps, together).
 
@@ -130,6 +130,10 @@ The whole-project review (2026-11-17) recommended **tests before TacView**: the 
 ---
 
 ## Done (this session)
+- [x] **Phase 4 — data-driven breadth.** Wired the eight `data/aircraft/*.json` files into a runnable multi-type, era-appropriate (Modern) battle:
+  - **Core:** `AircraftModelLoader.LoadDirectory(dir)` loads every `*.json` in a directory keyed by model name (the eight shipped files are single objects, so this is the roster path — `LoadRoster` stays for a future array-format file). `Scenarios.ModernBattle(roster, seed)` fields all eight types in a balanced split (Blue: F-22 / F-35C / F-15EX / F-16; Red: Su-35 / J-20 / F/A-18F / Typhoon), two aircraft each = 16 total, spread along a diagonal toward the center, all `Engage`. Types missing from the roster are simply not fielded. The Skirmish's ground/ship setup was extracted into shared `StandardGroundUnits()`/`StandardShips()` helpers used by both scenarios (Skirmish behavior unchanged).
+  - **Terminal:** `--scenario <name>` flag (`skirmish` default / `modern`); `modern` locates `data/aircraft` by walking up from the app base directory and builds `ModernBattle`.
+  - **Tests (3 new, suite now 129):** `LoadDirectory` returns all eight with the exact JSON names; `ModernBattle` fields 8 types / 16 aircraft / 8 per faction with the correct models; a full `ModernBattle` smoke test (60k-tick cap) fights to a winner with casualties. The Skirmish canary stays green.
 - [x] **Phase 3 — batch the Low items (L1–L19).** All 18 remaining (L18 was already done in Phase 1), in five groups, each verified with a full `dotnet build` + `dotnet test` (126 green throughout):
   - **Terminal/CLI (L1–L4):** dangling `--ticks`/`--seed`/`--tacview` now fail loudly + unknown args fail (L1); renderer `cols` = `FrameWidth` (L2); `mapRows` derived from `Console.WindowHeight` via `SafeWindowHeight` (L3); `SpeedChange` accumulates from held keys and is applied as capped ×2/×0.5 steps (L4).
   - **Battle core (L5, L7, L8):** `RecordStartingAircraft()` + a wipeout condition that ignores factions that started with zero aircraft (L5); insertion-ordered `_pilotOrder`/`_ewOrder` lists the tick iterates (L7); `AllEntities` returns a materialized snapshot (L8).
