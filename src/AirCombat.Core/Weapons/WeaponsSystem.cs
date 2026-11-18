@@ -245,18 +245,25 @@ public sealed class WeaponsSystem
                 var dist = (target!.Pos - m.Pos).Length;
                 if (dist <= m.Type.SeekerRange)
                 {
-                    if (m.SeekerTrack == null) m.SeekerTrack = new Track(velocityGain: 0.1);
-                    else if (_sim.Time - m.SeekerTrack.LastTime > StaleTrackGap)
+                    var err = m.Type.SeekerError + dist * 0.001;
+                    if (m.SeekerTrack == null) m.SeekerTrack = new KalmanTrack(err);
+                    else if (m.Age - m.SeekerTrack.LastTime > StaleTrackGap)
                         // The target was out of range for a while; the track's last fix is
                         // stale and predicting over the gap would cause a wild steer on
                         // re-acquisition. Re-acquire from scratch (L15).
-                        m.SeekerTrack = new Track(velocityGain: 0.1);
-                    var err = m.Type.SeekerError + dist * 0.001;
+                        m.SeekerTrack = new KalmanTrack(err);
+                    // The seeker's position error scales with range; keep the filter's
+                    // measurement noise current so its gain tracks the true sensor quality.
+                    m.SeekerTrack.MeasSigma = err;
                     var measurement = target!.Pos + new Vec3(
                         (_sim.Rng.NextDouble() * 2 - 1) * err,
                         (_sim.Rng.NextDouble() * 2 - 1) * err,
                         (_sim.Rng.NextDouble() * 2 - 1) * err * 0.5);
-                    m.SeekerTrack.Update(measurement, _sim.Time);
+                    // The seeker's time base is the missile's own age, not the global battle
+                    // clock: the filter only ever uses the *delta* between fixes, and the age
+                    // advances in StepMissiles whether the sim is driven by Tick or stepped
+                    // directly, so the velocity estimate stays well-defined in both (P3).
+                    m.SeekerTrack.Update(measurement, m.Age);
                     Steer(m, m.SeekerTrack, dt);
                 }
                 // else: beyond seeker range — coast straight (Vel unchanged).
@@ -345,15 +352,17 @@ public sealed class WeaponsSystem
     /// <summary>
     /// Proportional-navigation-ish guidance: steer the missile's velocity toward a lead
     /// point computed from the seeker's <paramref name="track"/> (estimated position +
-    /// velocity), not the target's true state. This is what makes the honest launch aim
-    /// actually cause misses — the seeker steers on its own noisy estimate.
+    /// velocity + acceleration), not the target's true state. This is what makes the honest
+    /// launch aim actually cause misses — the seeker steers on its own noisy estimate. The
+    /// lead point uses the full constant-acceleration prediction, so it accounts for the
+    /// target's turn over the time-to-go (the CA model's whole purpose, P3).
     /// </summary>
-    private static void Steer(Missile m, Track track, double dt)
+    private static void Steer(Missile m, KalmanTrack track, double dt)
     {
         var toTarget = track.Position - m.Pos;
         var dist = Math.Max(1.0, toTarget.Length);
         var tGo = dist / Math.Max(1.0, m.Speed);
-        var predicted = track.Position + track.Velocity * tGo;
+        var predicted = track.Position + track.Velocity * tGo + track.Acceleration * (tGo * tGo * 0.5);
 
         var current = m.Vel.Normalized;
         var wanted = (predicted - m.Pos).Normalized;

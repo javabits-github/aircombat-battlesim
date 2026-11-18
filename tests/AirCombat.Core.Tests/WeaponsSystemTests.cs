@@ -210,6 +210,49 @@ public class WeaponsSystemTests
             $"Expected the missile to turn east toward the target (Vx {xBefore:F1} -> {m.Vel.X:F1})");
     }
 
+    // --- P3: the seeker keeps up with a turning (evading) target ------------------
+    // The whole point of the maneuvering-aware Kalman seeker: against a target that is
+    // turning, the missile must still close in and reach the proximity fuse. A
+    // constant-velocity seeker lags the turn and misses by ~300 m; the CA Kalman filter
+    // tracks the turn, so the closest approach is small.
+
+    [Fact]
+    public void Ir_Missile_Closes_On_A_Turning_Target()
+    {
+        var sim = NewSim();
+        var center = new Vec3(20_000, 20_000, 8_000);
+        const double R = 1_000, V = 300, omega = V / R; // a hard ~3 g evading turn
+
+        // Target flying a circle (continuously turning).
+        var target = NewAircraft(sim, Faction.Red, center + new Vec3(R, 0, 0));
+        target.Bank = 1.0; // hard turn → counts as evading
+        sim.Aircraft.Add(target);
+
+        // Launcher 3 km west, facing east toward the target.
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(17_000, 20_000, 8_000), new Loadout(irMissiles: 4));
+        launcher.Heading = Math.PI / 2; // east
+        sim.Aircraft.Add(launcher);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile));
+        var m = Assert.Single(sim.Missiles);
+
+        // Fly the target in a circle, step the missile, and track the closest approach.
+        var t = 0.0;
+        var minDist = double.MaxValue;
+        for (var i = 0; i < 300 && m.State != MissileState.Dead; i++)
+        {
+            t += 0.1;
+            var prev = target.Pos;
+            target.Pos = center + new Vec3(R * Math.Cos(omega * t), R * Math.Sin(omega * t), 0);
+            target.PrevPos = prev;
+            sim.Weapons.StepMissiles(0.1);
+            minDist = Math.Min(minDist, (m.Pos - target.Pos).Length);
+        }
+
+        Assert.True(minDist < 100,
+            $"The IR missile should close on the turning target (closest approach {minDist:F0} m)");
+    }
+
     // --- Proximity fuse (swept) --------------------------------------------------
 
     [Fact]

@@ -83,7 +83,7 @@ public class EntityModelTests
             Type = MissileTypes.Ir,
             LauncherId = 1,
             Faction = Faction.Blue,
-            Travelled = 4_500, // half of the 9 km max range
+            Travelled = 14_000, // half of the 28 km max range
         };
         var e = (IEntity)m;
         Assert.Equal(0.5, e.Fuel, 6);

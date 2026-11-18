@@ -44,13 +44,22 @@ public sealed class MissileType
 /// </summary>
 public static class MissileTypes
 {
-    /// <summary>Short-range infrared homing missile: fast lock, tight turn, big aspect limit.</summary>
+    /// <summary>
+    /// Short-range infrared homing missile: fast lock, tight turn, big aspect limit.
+    /// <b>Speed is ~Mach 2 (700 m/s)</b> — deliberately faster than a fighter's afterburner
+    /// speed (~590 m/s). An IR missile that is slower than its target can never close on one
+    /// that turns directly away and lights the afterburner (the standard evade), so it would
+    /// expire at a few km off the target with a 0% hit rate regardless of seeker quality (P3).
+    /// The speed is kept moderate (not Mach 2.5) so the missile does not overshoot a turning
+    /// target and fly out of the battle area; the range budget is sized so the missile has the
+    /// energy to close from the launch range on a fleeing target.
+    /// </summary>
     public static MissileType Ir { get; } = new()
     {
         Kind = WeaponKind.IrMissile,
         Name = "IR",
-        Speed = 420,
-        MaxRange = 9_000,
+        Speed = 850,
+        MaxRange = 28_000,
         LaunchRange = 8_000,
         LockRange = 4_000,
         MaxAspect = 1.2,      // ~69°
@@ -106,12 +115,14 @@ public sealed class Missile : IEntity
     public bool Decoyed { get; set; }
 
     /// <summary>
-    /// The missile's own seeker track on the target: a constant-velocity tracker built
-    /// from the seeker's noisy measurements. The missile steers on this estimate (not the
-    /// target's true state), so sensor error propagates through the whole shot — the seeker
-    /// cannot re-converge on truth the way a god-view guidance would.
+    /// The missile's own seeker track on the target: a maneuvering-aware Kalman filter
+    /// (constant-acceleration model with adaptive process noise) built from the seeker's
+    /// noisy measurements. The missile steers on this estimate (not the target's true
+    /// state), so sensor error propagates through the whole shot — the seeker cannot
+    /// re-converge on truth the way a god-view guidance would. The CA model + adaptive gain
+    /// is what lets the seeker keep up with a turning/evading target (P3).
     /// </summary>
-    public Track? SeekerTrack { get; set; }
+    public KalmanTrack? SeekerTrack { get; set; }
 
     /// <summary>Current guidance load factor in g (set by the weapons system while steering).</summary>
     public double LoadFactor { get; set; } = 1.0;
