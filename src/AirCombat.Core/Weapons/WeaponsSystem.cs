@@ -173,6 +173,15 @@ public sealed class WeaponsSystem
             var prev = b.Pos;
             b.Pos = b.Pos + b.Vel * dt;
 
+            // X13: a round that strikes the ground or leaves the battle area is gone
+            // (projectiles previously ignored terrain and map bounds).
+            if (b.Pos.Z <= _sim.Area.Terrain.HeightAt(b.Pos.X, b.Pos.Y) ||
+                b.Pos.X < 0 || b.Pos.X > _sim.Area.Width || b.Pos.Y < 0 || b.Pos.Y > _sim.Area.Depth)
+            {
+                b.Alive = false;
+                continue;
+            }
+
             if (b.Age > b.Lifetime)
             {
                 b.Alive = false;
@@ -253,6 +262,25 @@ public sealed class WeaponsSystem
             // design rate, so the flight lasts the MaxRange/Speed the data implies
             // instead of ending early.
             m.Travelled += m.Type.Speed * dt;
+
+            // X13: a missile that strikes the ground is destroyed (it can't fly through a
+            // mountain). Aircraft get this terrain check in the flight model; projectiles
+            // previously ignored it and flew through terrain until their fuel ran out.
+            if (m.Pos.Z <= _sim.Area.Terrain.HeightAt(m.Pos.X, m.Pos.Y))
+            {
+                m.State = MissileState.Dead;
+                _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} from {LauncherName(m)} hit the ground");
+                continue;
+            }
+
+            // X13: a missile that leaves the battle area is out of the battle — destroy it
+            // rather than letting it fly outside the map until its fuel runs out.
+            if (m.Pos.X < 0 || m.Pos.X > _sim.Area.Width || m.Pos.Y < 0 || m.Pos.Y > _sim.Area.Depth)
+            {
+                m.State = MissileState.Dead;
+                _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} from {LauncherName(m)} left the battle area");
+                continue;
+            }
 
             if (m.Travelled > m.Type.MaxRange)
             {

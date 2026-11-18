@@ -130,7 +130,12 @@ public sealed class Pilot
                 StateTime = 0;
                 sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} evades {threat.Type.Name}");
             }
-            DoEvade(sim, threat, dt);
+            // X10: evade on the MAW's *estimated* position (bearing + rough range), not the
+            // missile's true position — a passive MAW cannot know the missile exactly. (The
+            // fallback to the true position only applies to a pilot-less-of-EW-suite aircraft,
+            // which the built-in scenarios never create.)
+            var estimate = ew?.InboundMissileEstimate ?? threat.Pos;
+            DoEvade(sim, estimate, dt);
             return;
         }
 
@@ -164,17 +169,20 @@ public sealed class Pilot
 
         // 2. SAM-site avoidance: the RWR says an enemy ground radar is tracking us.
         //    If we are inside that site's launch envelope, break away before it fires.
-        //    (The pilot takes the site's missile envelope from intel — a prototype
-        //    simplification of a real RWR's bearing + rough-range estimate.)
-        if (ew is { GroundRwrAlert: true, GroundRwrTrackerId: not null })
+        //    X10: the pilot uses the RWR's *estimated* emitter position (a bearing + rough
+        //    range, not the site's true position) for the break-away direction and the
+        //    envelope check. Only the missile's launch range comes from intel (a known
+        //    weapon spec) — the position is the RWR's own coarse measurement.
+        if (ew is { GroundRwrAlert: true, GroundRwrTrackerId: not null, GroundRwrEstimate: not null })
         {
             var site = sim.GetGroundUnit(ew.GroundRwrTrackerId.Value) as SamSite;
             if (site is { Alive: true } && site.Faction != a.Faction)
             {
-                var d = (a.Pos - site.Position).Length;
+                var est = ew.GroundRwrEstimate.Value;
+                var d = (a.Pos - est).Length;
                 if (d < site.Missile.LaunchRange)
                 {
-                    var away = Vec3.HeadingOf(a.Pos - site.Position);
+                    var away = Vec3.HeadingOf(a.Pos - est);
                     var err = MathUtil.WrapAngle(away - a.Heading);
                     TurnCommand = MathUtil.Clamp(err * 2.5, -MaxTurn, MaxTurn);
                     ClimbCommand = a.Altitude > 12_000 ? -100 : 100; // pop out of the envelope
@@ -416,13 +424,18 @@ public sealed class Pilot
         NavigateTo(InterceptPoint(contact), dt);
     }
 
-    private void DoEvade(BattleSimulation sim, Missile threat, double dt)
+    /// <summary>
+    /// Break hard away from an inbound missile. <paramref name="threatPos"/> is the MAW's
+    /// *estimated* missile position (X10) — a bearing + rough range, not the missile's true
+    /// position — so the evasion is honest and carries the MAW's error.
+    /// </summary>
+    private void DoEvade(BattleSimulation sim, Vec3 threatPos, double dt)
     {
         var a = Aircraft;
-        var away = Vec3.HeadingOf(a.Pos - threat.Pos);
+        var away = Vec3.HeadingOf(a.Pos - threatPos);
         var err = MathUtil.WrapAngle(away - a.Heading);
         TurnCommand = MathUtil.Clamp(err * 3.0, -MaxTurn, MaxTurn);
-        ClimbCommand = (a.Altitude > threat.Pos.Z ? -80 : 80) * (0.5 + a.Skill * 0.5);
+        ClimbCommand = (a.Altitude > threatPos.Z ? -80 : 80) * (0.5 + a.Skill * 0.5);
         a.Throttle = 1.0;
         a.Afterburner = true;
     }

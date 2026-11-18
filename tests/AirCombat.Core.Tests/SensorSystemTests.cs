@@ -244,4 +244,55 @@ public class SensorSystemTests
         sim2.Sensors.UpdateContacts();             // now jammed → range halved → target lost
         Assert.DoesNotContain(obs2.OwnContacts, c => c.TargetId == tgt2.Id);
     }
+
+    // --- Track persistence / coasting (X11) --------------------------------------
+
+    [Fact]
+    public void Masked_Target_Coasts_Then_Drops()
+    {
+        var sim = NewSim();
+        // Both fly north at the same speed, so their east-west separation (and hence the
+        // range) is stable: the target sits 10 km east, inside the 20 km radar range.
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 20_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), ConvModel());
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+
+        // Detect the target for a few ticks so its track has a velocity to coast on.
+        for (var i = 0; i < 5; i++) sim.Tick(0.1);
+        Assert.Contains(observer.OwnContacts, c => c.TargetId == target.Id);
+
+        // Mask the target: teleport it to 30 km east, outside the 20 km radar range.
+        target.Pos = new Vec3(30_000, target.Pos.Y, 8_000);
+
+        // Within the coast window the masked target still appears (coasted on its last
+        // velocity) instead of flickering out of the picture.
+        for (var i = 0; i < 5; i++) sim.Tick(0.1);
+        Assert.True(observer.OwnContacts.Any(c => c.TargetId == target.Id),
+            "A temporarily-masked target should coast in the contact list");
+
+        // Past the coast window the stale track is dropped.
+        for (var i = 0; i < 40; i++) sim.Tick(0.1);
+        Assert.False(observer.OwnContacts.Any(c => c.TargetId == target.Id),
+            "A target masked past the coast window should be dropped");
+    }
+
+    [Fact]
+    public void Destroyed_Target_Drops_Immediately_No_Ghost()
+    {
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 20_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), ConvModel());
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+
+        // Build a track on the (live) target.
+        for (var i = 0; i < 5; i++) sim.Tick(0.1);
+        Assert.Contains(observer.OwnContacts, c => c.TargetId == target.Id);
+
+        // Kill the target. Its track must be dropped immediately — coasting a destroyed
+        // target would leave a ghost contact the pilot could waste a missile on.
+        target.Alive = false;
+        sim.Tick(0.1);
+        Assert.False(observer.OwnContacts.Any(c => c.TargetId == target.Id),
+            "A destroyed target's track should not coast as a ghost");
+    }
 }

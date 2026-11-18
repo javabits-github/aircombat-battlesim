@@ -38,6 +38,65 @@ public sealed class GroundSensorSystem
         return track;
     }
 
+    /// <summary>
+    /// How long (s) a track coasts after its last fix before it is dropped (X11). A
+    /// temporarily-masked target stays in the radar's picture for this window, predicted
+    /// forward on its last velocity, so the shared (data-link) picture does not flicker.
+    /// </summary>
+    private const double CoastWindow = 3.0;
+
+    /// <summary>
+    /// X11: emit coasted contacts for this radar's tracks that were *not* updated this
+    /// tick (the target is temporarily masked), and drop tracks that have coasted past the
+    /// window or whose target is gone. Detected targets are already in <paramref name="contacts"/>
+    /// (their track was updated this tick, so <c>LastTime == time</c>) and are skipped.
+    /// Coasting is pure prediction (no RNG), so it keeps the sim deterministic.
+    /// </summary>
+    private void CoastTracks(GroundUnit g, List<Contact> contacts, double time)
+    {
+        if (!_tracks.TryGetValue(g.Id, out var byTarget) || byTarget.Count == 0) return;
+
+        var toRemove = new List<int>();
+        foreach (var (targetId, track) in byTarget)
+        {
+            // Updated this tick → already in the contact list; do not duplicate it.
+            if (track.LastTime >= time) continue;
+
+            // A destroyed (or vanished) target's track is dropped immediately: coasting it
+            // would leave a ghost contact in the shared picture.
+            var target = _sim.GetAircraft(targetId);
+            if (target == null || !target.Alive)
+            {
+                toRemove.Add(targetId);
+                continue;
+            }
+
+            var gap = time - track.LastTime;
+            if (gap > CoastWindow)
+            {
+                toRemove.Add(targetId); // coasted too long; the track is stale
+                continue;
+            }
+
+            // Coast: predict the position forward on the last velocity. While masked the
+            // radar's Doppler is lost too, so the (noisier) track velocity is the best
+            // honest estimate. The quality decays with the coast's age so a stale track
+            // loses any data-link tie to a fresher allied contact.
+            var coasted = track.Position + track.Velocity * gap;
+            contacts.Add(new Contact
+            {
+                TargetId = targetId,
+                EstimatedPosition = coasted,
+                EstimatedVelocity = track.Velocity,
+                Range = (coasted - g.Position).Length,
+                Quality = 0.3 * (1.0 - gap / CoastWindow),
+                Source = SensorType.Radar,
+            });
+        }
+
+        foreach (var id in toRemove) byTarget.Remove(id);
+    }
+
     /// <summary>Rebuild the contact picture for every operational ground radar.</summary>
     public void Update()
     {
@@ -91,7 +150,9 @@ public sealed class GroundSensorSystem
                 // Terrain line-of-sight.
                 if (!HasLineOfSight(g.Position, a.Pos)) continue;
 
-                // Jamming degrades ground radars strongly.
+                // Jamming degrades ground radars strongly. (X12: this reads the *previous*
+                // tick's jammer state — the EW suites that set it run later in the tick —
+                // a deliberate one-tick lag, not a bug to "fix" by reordering.)
                 var ew = _sim.GetEwSuite(a.Id);
                 var jammed = ew != null && ew.Jamming && dist < a.Model.JammerRange;
                 var quality = (0.7 + 0.3 * (1 - dist / baseRange)) * (jammed ? 0.35 : 1.0);
@@ -108,6 +169,7 @@ public sealed class GroundSensorSystem
                     (_sim.Rng.NextDouble() * 2 - 1) * err * 0.5);
                 var track = GetTrack(g.Id, a.Id);
                 track.Update(measurement, _sim.Time);
+                track.Source = SensorType.Radar; // X11: ground radars only produce radar fixes
                 contacts.Add(new Contact
                 {
                     TargetId = a.Id,
@@ -122,6 +184,10 @@ public sealed class GroundSensorSystem
                     Source = SensorType.Radar,
                 });
             }
+
+            // X11: coast tracks that were not updated this tick, so a temporarily-masked
+            // target stays in the shared picture for a short window instead of flickering.
+            CoastTracks(g, contacts, _sim.Time);
 
             switch (g)
             {

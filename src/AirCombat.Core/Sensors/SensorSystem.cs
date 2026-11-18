@@ -50,6 +50,14 @@ public sealed class Track
     public bool HasFix;
     public double LastTime;
 
+    /// <summary>
+    /// The sensor type that last updated this track (X11). A coasted contact (emitted
+    /// while the target is temporarily masked) is labelled with this source. Defaults to
+    /// radar; the air sensor sets it to whichever sensor last produced the best fix. The
+    /// missile seeker also uses this type but never emits contacts, so it leaves it unset.
+    /// </summary>
+    public SensorType Source = SensorType.Radar;
+
     public Track(double velocityGain = 0.2) => _velocityGain = velocityGain;
 
     /// <summary>Fold a new raw measurement into the track (predict, then smooth).</summary>
@@ -131,7 +139,9 @@ public sealed class SensorSystem
                 var stealthFactor = Math.Pow(Math.Max(0, e.Model.Rcs), 0.25);
                 var effectiveRadarRange = radarRange * stealthFactor;
 
-                // A jamming target degrades our radar.
+                // A jamming target degrades our radar. (X12: this reads the *previous*
+                // tick's jammer state — the EW suites that set it run later in the tick —
+                // a deliberate one-tick lag, not a bug to "fix" by reordering.)
                 var ew = _sim.GetEwSuite(e.Id);
                 var jammed = ew != null && ew.Jamming && dist < e.Model.JammerRange;
                 if (jammed) effectiveRadarRange *= 0.5;
@@ -163,10 +173,15 @@ public sealed class SensorSystem
                 // stable (a radar tracks; it does not re-noise the same target every tick).
                 var track = GetTrack(a.Id, e.Id);
                 track.Update(best.EstimatedPosition, time);
+                track.Source = best.Source; // X11: remember the source for coasting
                 best.EstimatedPosition = track.Position;
                 best.EstimatedVelocity = track.Velocity;
                 contacts.Add(best);
             }
+
+            // X11: coast tracks that were not updated this tick, so a temporarily-masked
+            // target stays in the picture for a short window instead of flickering out.
+            CoastTracks(a, contacts, time);
 
             a.OwnContacts = contacts;
 
@@ -200,6 +215,66 @@ public sealed class SensorSystem
             byTarget[targetId] = track;
         }
         return track;
+    }
+
+    /// <summary>
+    /// How long (s) a track coasts after its last fix before it is dropped (X11). A
+    /// temporarily-masked target (behind terrain, briefly out of range) stays in the
+    /// contact list for this window, predicted forward on its last velocity, so the
+    /// picture does not flicker. Long enough to bridge a brief mask, short enough that a
+    /// truly-gone target does not linger as a ghost.
+    /// </summary>
+    private const double CoastWindow = 3.0;
+
+    /// <summary>
+    /// X11: emit coasted contacts for this observer's tracks that were *not* updated this
+    /// tick (the target is temporarily masked), and drop tracks that have coasted past the
+    /// window or whose target is gone. Detected targets are already in <paramref name="contacts"/>
+    /// (their track was updated this tick, so <c>LastTime == time</c>) and are skipped.
+    /// Coasting is pure prediction (no RNG), so it keeps the sim deterministic.
+    /// </summary>
+    private void CoastTracks(Aircraft a, List<Contact> contacts, double time)
+    {
+        if (!_tracks.TryGetValue(a.Id, out var byTarget) || byTarget.Count == 0) return;
+
+        var toRemove = new List<int>();
+        foreach (var (targetId, track) in byTarget)
+        {
+            // Updated this tick → already in the contact list; do not duplicate it.
+            if (track.LastTime >= time) continue;
+
+            // A destroyed (or vanished) target's track is dropped immediately: coasting it
+            // would leave a ghost contact the pilot could waste a missile on.
+            var target = _sim.GetAircraft(targetId);
+            if (target == null || !target.Alive)
+            {
+                toRemove.Add(targetId);
+                continue;
+            }
+
+            var gap = time - track.LastTime;
+            if (gap > CoastWindow)
+            {
+                toRemove.Add(targetId); // coasted too long; the track is stale
+                continue;
+            }
+
+            // Coast: predict the position forward on the last velocity. The quality decays
+            // with the coast's age so a stale track is clearly less trustworthy than a live
+            // fix (and loses any data-link tie to a fresher allied contact).
+            var coasted = track.Position + track.Velocity * gap;
+            contacts.Add(new Contact
+            {
+                TargetId = targetId,
+                EstimatedPosition = coasted,
+                EstimatedVelocity = track.Velocity,
+                Range = (coasted - a.Pos).Length,
+                Quality = 0.3 * (1.0 - gap / CoastWindow),
+                Source = track.Source,
+            });
+        }
+
+        foreach (var id in toRemove) byTarget.Remove(id);
     }
 
     private Contact MakeContact(Aircraft a, Aircraft e, double dist, double maxRange, SensorType source, double quality, double error)

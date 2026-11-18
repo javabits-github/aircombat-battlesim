@@ -131,8 +131,12 @@ public class WeaponsSystemTests
     public void Missile_Guidance_Turns_Toward_The_Target()
     {
         var sim = NewSim();
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 4));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 3_000, 8_000));
+        // Launch from the map *center* (not a corner): the seeker's small position error
+        // makes the missile drift a metre or two, and a corner launch would push it
+        // outside the battle area, where X13's bounds check destroys it before it can
+        // turn. The geometry (target 3 km north, then 2 km east) is unchanged.
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 23_000, 8_000));
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
         Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile));
@@ -140,7 +144,7 @@ public class WeaponsSystemTests
 
         // Coast out, then move the target to the side so the seeker must turn.
         for (var i = 0; i < 15; i++) sim.Weapons.StepMissiles(0.1); // 1.5 s > 1.2 s coast
-        target.Pos = new Vec3(2_000, m.Pos.Y, 8_000); // now due east of the missile
+        target.Pos = new Vec3(22_000, m.Pos.Y, 8_000); // now due east of the missile
 
         var xBefore = m.Vel.X;
         for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1);
