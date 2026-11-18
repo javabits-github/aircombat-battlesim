@@ -24,6 +24,7 @@ internal static class Program
         int? maxTicks = null;
         var seed = 20_261_116;
         string? tacviewFile = null;
+        string? mapPath = null;
         var scenarioName = "skirmish";
         for (var i = 0; i < args.Length; i++)
         {
@@ -50,6 +51,10 @@ internal static class Program
                     if (i + 1 >= args.Length) return Fail("--tacview expects a file path");
                     tacviewFile = args[++i];
                     break;
+                case "--map":
+                    if (i + 1 >= args.Length) return Fail("--map expects a file path");
+                    mapPath = args[++i];
+                    break;
                 case "--scenario":
                     if (i + 1 >= args.Length) return Fail("--scenario expects a value");
                     scenarioName = args[++i];
@@ -59,7 +64,7 @@ internal static class Program
             }
         }
 
-        var sim = CreateSim(scenarioName, seed, out var scenarioError);
+        var sim = CreateSim(scenarioName, seed, mapPath, out var scenarioError);
         if (scenarioError != null) return Fail(scenarioError);
 
         // Optional TacView (ACMI) export: an observer that records the battle to a file
@@ -99,30 +104,85 @@ internal static class Program
     /// <summary>
     /// Build the simulation for the requested scenario. <c>skirmish</c> is the built-in
     /// two-squadron dogfight; <c>modern</c> loads the eight data-driven aircraft from
-    /// <c>data/aircraft</c> and fields them all in a multi-type battle.
+    /// <c>data/aircraft</c> and fields them all in a multi-type battle. An optional
+    /// <c>mapPath</c> (a <c>--map</c> file) overrides the scenario's map — e.g. a
+    /// heightmap from <c>data/maps</c> — so the battle runs over real terrain.
     /// </summary>
-    private static BattleSimulation CreateSim(string scenarioName, int seed, out string? error)
+    private static BattleSimulation CreateSim(string scenarioName, int seed, string? mapPath, out string? error)
     {
+        Scenario? scenario;
         switch (scenarioName)
         {
             case "skirmish":
+                scenario = Scenarios.Skirmish(seed);
                 error = null;
-                return Scenarios.Skirmish(seed).Build();
+                break;
             case "modern":
-                try
-                {
-                    var roster = AircraftModelLoader.LoadDirectory(LocateAircraftDataDir());
-                    error = null;
-                    return Scenarios.ModernBattle(roster, seed).Build();
-                }
-                catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
-                {
-                    error = $"could not load the aircraft data directory: {ex.Message}";
-                    return null!;
-                }
+                scenario = CreateModernScenario(seed, out error);
+                break;
             default:
+                scenario = null;
                 error = $"unknown scenario '{scenarioName}' (expected 'skirmish' or 'modern')";
+                break;
+        }
+
+        if (scenario == null)
+            return null!;
+
+        // Optional map override: load a map file and use it as the battle area. The
+        // scenario's unit placements are unchanged, so the map should match the
+        // scenario's expected size (a 40×40 modern map for the built-in scenarios).
+        if (mapPath != null)
+        {
+            try
+            {
+                scenario = scenario.WithArea(MapLoader.Load(ResolveMapPath(mapPath)));
+            }
+            catch (Exception ex) when (ex is InvalidDataException or FileNotFoundException)
+            {
+                error = $"could not load map '{mapPath}': {ex.Message}";
                 return null!;
+            }
+        }
+
+        error = null;
+        return scenario.Build();
+    }
+
+    /// <summary>
+    /// Resolve a <c>--map</c> argument to a file path. A bare name (no path separator,
+    /// no <c>.json</c> extension) is resolved to <c>data/maps/&lt;name&gt;.json</c> by
+    /// walking up from the app base directory (so <c>--map ridge</c> works); anything
+    /// else is used as-is.
+    /// </summary>
+    private static string ResolveMapPath(string arg)
+    {
+        var isBareName = !arg.Contains(Path.DirectorySeparatorChar)
+                         && !arg.Contains(Path.AltDirectorySeparatorChar)
+                         && !arg.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+        if (!isBareName) return arg;
+
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "data", "maps", arg + ".json");
+            if (File.Exists(candidate)) return candidate;
+        }
+        return arg; // let MapLoader.Load report the missing file
+    }
+
+    /// <summary>Build the multi-type modern scenario, loading the aircraft roster.</summary>
+    private static Scenario? CreateModernScenario(int seed, out string? error)
+    {
+        try
+        {
+            var roster = AircraftModelLoader.LoadDirectory(LocateAircraftDataDir());
+            error = null;
+            return Scenarios.ModernBattle(roster, seed);
+        }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
+        {
+            error = $"could not load the aircraft data directory: {ex.Message}";
+            return null;
         }
     }
 
@@ -147,7 +207,7 @@ internal static class Program
     private static int Fail(string message)
     {
         Console.Error.WriteLine($"error: {message}");
-        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--scenario <name>]");
+        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--map <file>] [--scenario <name>]");
         return 1;
     }
 

@@ -54,8 +54,17 @@ public sealed class Weather
     /// Temperature-scaled sea-level air density (kg/m³). Colder air is denser and
     /// gives better thrust/lift; hotter air the opposite.
     /// </summary>
-    public double SeaLevelDensity =>
-        FlightModel.SeaLevelDensity * (273.15 / (273.15 + Temperature));
+    public double SeaLevelDensity
+    {
+        get
+        {
+            // X5: at −273.15 °C (absolute zero) the ideal-gas denominator is zero and the
+            // ratio would be Infinity. Clamp it to a tiny positive kelvin so a degenerate
+            // temperature yields a large but finite density instead of NaN/Infinity.
+            var kelvin = Math.Max(1e-6, 273.15 + Temperature);
+            return FlightModel.SeaLevelDensity * (273.15 / kelvin);
+        }
+    }
 
     /// <summary>Combined sensor degradation 0..1 from clouds, rain and low visibility.</summary>
     public double SensorFactor =>

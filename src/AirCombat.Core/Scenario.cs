@@ -80,6 +80,23 @@ public sealed class Scenario
     /// <summary>Optional explicit map (overrides the era default). Load one with MapLoader.</summary>
     public BattleArea? Area { get; init; }
 
+    /// <summary>
+    /// Return a copy of this scenario that uses the given map (e.g. a loaded heightmap
+    /// map). The scenario's unit placements are unchanged, so the map should match the
+    /// scenario's expected size (a 40×40 modern map for the built-in scenarios).
+    /// </summary>
+    public Scenario WithArea(BattleArea area) => new()
+    {
+        Name = Name,
+        Era = Era,
+        Area = area,
+        Weather = Weather,
+        Squadrons = Squadrons,
+        GroundUnits = GroundUnits,
+        Ships = Ships,
+        Seed = Seed,
+    };
+
     public Weather Weather { get; init; } = Weather.Clear();
     public required List<SquadronSpec> Squadrons { get; init; }
     public List<GroundUnitSpec> GroundUnits { get; init; } = new();
@@ -146,6 +163,9 @@ public sealed class Scenario
                     MaxSpeed = spec.MaxSpeed, Fuel = mobile ? 800 : 0,
                 };
             sim.AddGroundUnit(g);
+            // X2: place the unit on the terrain (Z = ground + antenna) from the first
+            // tick, so the ground sensors see the correct elevation immediately.
+            g.SyncToTerrain(sim);
         }
 
         foreach (var spec in Ships)

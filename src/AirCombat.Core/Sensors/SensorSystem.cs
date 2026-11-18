@@ -126,8 +126,9 @@ public sealed class SensorSystem
                 if (dist > radarRange && dist > visualRange && dist > irLockRange) continue;
                 if (!HasLineOfSight(a, e)) continue;
 
-                // Stealth shrinks the range at which radar sees the target.
-                var stealthFactor = Math.Pow(e.Model.Rcs, 0.25);
+                // Stealth shrinks the range at which radar sees the target. X7: clamp Rcs
+                // to ≥ 0 so a negative (invalid) value can't make Math.Pow return NaN.
+                var stealthFactor = Math.Pow(Math.Max(0, e.Model.Rcs), 0.25);
                 var effectiveRadarRange = radarRange * stealthFactor;
 
                 // A jamming target degrades our radar.

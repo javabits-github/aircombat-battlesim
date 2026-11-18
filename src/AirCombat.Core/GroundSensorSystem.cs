@@ -68,15 +68,25 @@ public sealed class GroundSensorSystem
                 var dist = (a.Pos - g.Position).Length;
                 if (dist > baseRange) continue;
 
-                // Stealth shrinks radar range (¼ power law).
-                var stealthFactor = Math.Pow(a.Model.Rcs, 0.25);
+                // Stealth shrinks radar range (¼ power law). X7: clamp Rcs to ≥ 0 so a
+                // negative (invalid) value can't make Math.Pow return NaN.
+                var stealthFactor = Math.Pow(Math.Max(0, a.Model.Rcs), 0.25);
                 if (dist > baseRange * stealthFactor) continue;
 
-                // Radar horizon (Earth curvature).
-                if (dist > RadarHorizon(height, a.Altitude)) continue;
+                // Radar horizon (Earth curvature). The horizon is a *horizontal* distance,
+                // so compare it against the horizontal (X-Y) range, not the 3-D slant (X4):
+                // a high target's slant range is longer than its horizontal range, so the
+                // slant comparison was slightly conservative.
+                var dx = a.Pos.X - g.Position.X;
+                var dy = a.Pos.Y - g.Position.Y;
+                var horiz = Math.Sqrt(dx * dx + dy * dy);
+                if (horiz > RadarHorizon(height, a.Altitude)) continue;
 
-                // Low-altitude clutter.
-                if (a.Altitude < 30) continue;
+                // Low-altitude clutter (X3): a target close to the *ground* (low AGL) is
+                // masked by ground clutter, regardless of its MSL altitude. Compare against
+                // the terrain height at the target, not sea level.
+                var agl = a.Altitude - _sim.Area.Terrain.HeightAt(a.Pos.X, a.Pos.Y);
+                if (agl < 30) continue;
 
                 // Terrain line-of-sight.
                 if (!HasLineOfSight(g.Position, a.Pos)) continue;
@@ -135,7 +145,8 @@ public sealed class GroundSensorSystem
 
     /// <summary>
     /// Radar horizon distance (meters) between a sensor at <paramref name="radarHeight"/>
-    /// and a target at <paramref name="targetAltitude"/>, from Earth curvature.
+    /// and a target at <paramref name="targetAltitude"/>, from Earth curvature. This is a
+    /// <b>horizontal</b> distance (X4): compare it against the X-Y range, not the 3-D slant.
     /// </summary>
     public static double RadarHorizon(double radarHeight, double targetAltitude) =>
         4124.0 * (Math.Sqrt(Math.Max(0, radarHeight)) + Math.Sqrt(Math.Max(0, targetAltitude)));

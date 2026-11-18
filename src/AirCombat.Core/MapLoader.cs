@@ -41,7 +41,11 @@ public sealed class MapFile
         /// <summary>"flat" or "heightmap".</summary>
         public string Type { get; set; } = "flat";
 
-        /// <summary>For heightmap: row-major elevation grid (meters).</summary>
+        /// <summary>
+        /// For heightmap: the elevation grid in meters, <c>[y][x]</c> — each outer array
+        /// is a row (a y-slice) and each inner array runs along x. All rows must have the
+        /// same length. (X1: <see cref="HeightmapTerrain"/> samples this as [y][x].)
+        /// </summary>
         public double[][]? Grid { get; set; }
 
         public double OriginX { get; set; }
@@ -51,6 +55,13 @@ public sealed class MapFile
 
     public BattleArea ToBattleArea()
     {
+        // X9: validate the base coordinates so a short array fails with a descriptive
+        // error instead of an IndexOutOfRangeException deep in ToBattleArea.
+        if (BlueBase is null || BlueBase.Length < 2)
+            throw new InvalidDataException($"Map '{Name}': blueBase must have at least 2 elements (x, y).");
+        if (RedBase is null || RedBase.Length < 2)
+            throw new InvalidDataException($"Map '{Name}': redBase must have at least 2 elements (x, y).");
+
         var terrain = Terrain?.Type switch
         {
             "heightmap" when Terrain.Grid is { Length: > 0 } => BuildHeightmap(Terrain),
@@ -74,6 +85,15 @@ public sealed class MapFile
     {
         var rows = t.Grid!.Length;
         var cols = t.Grid[0].Length;
+        if (cols == 0)
+            throw new InvalidDataException("Map heightmap grid has zero columns.");
+        // X9: a ragged grid (rows of differing length) would otherwise throw a cryptic
+        // IndexOutOfRangeException; fail with a descriptive error that names the row.
+        for (var r = 0; r < rows; r++)
+            if (t.Grid[r].Length != cols)
+                throw new InvalidDataException(
+                    $"Map heightmap row {r} has {t.Grid[r].Length} columns, expected {cols}.");
+
         var heights = new double[rows, cols];
         for (var r = 0; r < rows; r++)
             for (var c = 0; c < cols; c++)

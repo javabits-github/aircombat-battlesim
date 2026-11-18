@@ -44,6 +44,13 @@ public abstract class GroundUnit : IEntity
     /// <summary>State of the unit's radar (radars / SAM fire-control).</summary>
     public RadarState RadarState { get; set; } = RadarState.Off;
 
+    /// <summary>
+    /// Height of the unit's sensor/launcher above the ground in meters (X2). A plain
+    /// vehicle has none (0); a radar or SAM site lifts its dish/launcher this far above
+    /// the surface. The unit's <see cref="Position"/> Z is kept at terrain + this height.
+    /// </summary>
+    public virtual double AntennaHeight => 0.0;
+
     protected GroundUnit(int id) => Id = id;
     // Note: Fuel is set in the object initializer (FuelCapacity is an init property,
     // assigned after the ctor body runs, so it cannot be read here).
@@ -70,17 +77,43 @@ public abstract class GroundUnit : IEntity
 
     /// <summary>
     /// Advance the unit by one tick. Mobile units drive at their max speed in their
-    /// current heading and turn around at the map edge; fixed stations do nothing here
-    /// (their sensors/AI are driven by the ground sensor system and SAM logic).
+    /// current heading and turn around at the map edge; fixed stations do not move.
+    /// Every live unit (mobile or fixed) snaps its Z to the terrain each tick (X2).
     /// </summary>
     public virtual void Update(BattleSimulation sim, double dt)
     {
-        if (!Alive || MaxSpeed <= 0) return;
-        if (Fuel <= 0) { Speed = 0; return; }
+        if (!Alive) return;
 
-        Speed = MaxSpeed;
-        (Position, Heading) = Movement.StepWithEdgeReversal(Position, Heading, Speed, dt, sim.Area);
-        Fuel = Math.Max(0, Fuel - FuelBurn * dt);
+        if (MaxSpeed > 0)
+        {
+            if (Fuel <= 0)
+            {
+                Speed = 0;
+            }
+            else
+            {
+                Speed = MaxSpeed;
+                (Position, Heading) = Movement.StepWithEdgeReversal(Position, Heading, Speed, dt, sim.Area);
+                Fuel = Math.Max(0, Fuel - FuelBurn * dt);
+            }
+        }
+
+        // X2: keep the unit on the ground — snap Z to the terrain surface + antenna
+        // height. Without this a unit placed at Z=0 stays at sea level over a mountain,
+        // so the ground-sensor LOS starts inside the ground and the radar sees nothing.
+        SyncToTerrain(sim);
+    }
+
+    /// <summary>
+    /// Snap the unit's Z to the terrain surface plus its <see cref="AntennaHeight"/> (X2).
+    /// A ground unit sits on the ground, so its elevation follows the terrain; the antenna
+    /// height lifts the sensor (radar dish / missile launcher) above the surface. Called
+    /// each tick and at setup so the Z is correct from the first sensor pass.
+    /// </summary>
+    public void SyncToTerrain(BattleSimulation sim)
+    {
+        Position = new Vec3(Position.X, Position.Y,
+            sim.Area.Terrain.HeightAt(Position.X, Position.Y) + AntennaHeight);
     }
 }
 
@@ -95,6 +128,9 @@ public sealed class GroundRadar : GroundUnit
 
     /// <summary>Antenna elevation above ground in m (affects the radar horizon).</summary>
     public double Height { get; init; } = 100;
+
+    /// <summary>The radar dish is the sensor, lifted <see cref="Height"/> above the ground.</summary>
+    public override double AntennaHeight => Height;
 
     /// <summary>Current detections (populated by the ground sensor system).</summary>
     public List<Contact> Contacts { get; } = new();
@@ -118,6 +154,9 @@ public sealed class SamSite : GroundUnit
 
     /// <summary>Site elevation in m.</summary>
     public double Height { get; init; } = 50;
+
+    /// <summary>The fire-control radar / launcher is the sensor, lifted <see cref="Height"/> above the ground.</summary>
+    public override double AntennaHeight => Height;
 
     /// <summary>Seconds to reload one missile.</summary>
     public double ReloadTime { get; init; } = 90;

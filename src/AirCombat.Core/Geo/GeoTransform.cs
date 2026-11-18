@@ -30,6 +30,12 @@ public sealed class GeoTransform
 
     public GeoTransform(double originLat, double originLon, double originAlt = 0.0)
     {
+        // X8: at latitude ±90° the equirectangular projection divides by cos(lat) = 0 and
+        // produces ±Infinity/NaN. Validate in the ctor so a bad map origin fails fast at
+        // load time instead of silently corrupting every ToGeo/ToLocal result.
+        if (Math.Abs(originLat) >= 90.0)
+            throw new ArgumentException($"originLat must be within ±90°, got {originLat}", nameof(originLat));
+
         OriginLat = originLat;
         OriginLon = originLon;
         OriginAlt = originAlt;
