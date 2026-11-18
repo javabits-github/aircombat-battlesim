@@ -98,4 +98,18 @@ public class BattleSmokeTests
             Assert.False(double.IsNaN(alt));
         }
     }
+
+    [Fact]
+    public void Entity_Ids_Are_Unique_Across_Kinds()
+    {
+        // Run long enough that missiles and gun rounds are spawned (and some are live),
+        // so the check covers every entity kind, not just the initial population.
+        var sim = Run(Scenarios.Skirmish(7), 2_000);
+
+        var ids = sim.AllEntities.Select(e => e.Id).ToList();
+        var distinct = ids.Distinct().Count();
+        Assert.True(ids.Count > 24, $"Expected live projectiles, got {ids.Count} entities");
+        Assert.True(distinct == ids.Count,
+            $"Entity ids must be unique across all kinds: {ids.Count} total, {distinct} distinct");
+    }
 }

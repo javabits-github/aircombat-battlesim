@@ -1,6 +1,7 @@
 using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Ground;
+using AirCombat.Core.Sensors;
 using AirCombat.Core.Vectors;
 
 namespace AirCombat.Core.Weapons;
@@ -12,30 +13,38 @@ namespace AirCombat.Core.Weapons;
 public sealed class WeaponsSystem
 {
     private readonly BattleSimulation _sim;
-    private int _nextId = 1;
 
     /// <summary>Per-shooter fractional gun fire-rate accumulator (avoids rounding bias).</summary>
     private readonly Dictionary<int, double> _gunAccum = new();
 
     public WeaponsSystem(BattleSimulation sim) => _sim = sim;
 
-    /// <summary>Launch a missile if the target is in envelope and the weapon is available.</summary>
-    public bool TryLaunchMissile(Aircraft launcher, Aircraft target, WeaponKind kind)
+    /// <summary>
+    /// Launch a missile if the target is in envelope and the weapon is available. The
+    /// fire gate uses the sensor <paramref name="targetContact"/> (estimated position /
+    /// aspect) so the decision and the gate agree and neither reads the true state.
+    /// </summary>
+    public bool TryLaunchMissile(Aircraft launcher, Contact targetContact, WeaponKind kind)
     {
-        if (!launcher.Alive || !target.Alive || target.Faction == launcher.Faction) return false;
+        var target = _sim.GetAircraft(targetContact.TargetId);
+        if (target is not { Alive: true } || target.Faction == launcher.Faction) return false;
+        if (!launcher.Alive) return false;
 
         var type = kind == WeaponKind.IrMissile ? MissileTypes.Ir : null;
         if (type is null) return false;
         if (kind == WeaponKind.IrMissile && launcher.Loadout.IrMissiles <= 0) return false;
 
-        var dist = launcher.DistanceTo(target);
+        // Fire gate on the sensor estimate (honest), not the true position/aspect.
+        var estPos = targetContact.EstimatedPosition;
+        var dist = (estPos - launcher.Pos).Length;
         if (dist > type.LaunchRange || dist < 100) return false;
-        if (Math.Abs(launcher.AspectTo(target)) > type.MaxAspect) return false;
+        var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(estPos - launcher.Pos) - launcher.Heading));
+        if (aspect > type.MaxAspect) return false;
 
         launcher.Loadout.IrMissiles--;
 
         var fwd = Vec3.FromHeading(launcher.Heading);
-        var m = new Missile(_nextId++)
+        var m = new Missile(_sim.NextId())
         {
             Type = type,
             LauncherId = launcher.Id,
@@ -60,7 +69,7 @@ public sealed class WeaponsSystem
         if (dist > type.LaunchRange || dist < 200) return false;
         if (target.Altitude < 50 || target.Altitude > 25_000) return false;
 
-        var m = new Missile(_nextId++)
+        var m = new Missile(_sim.NextId())
         {
             Type = type,
             LauncherId = site.Id,
@@ -87,16 +96,21 @@ public sealed class WeaponsSystem
     /// shapes the aim error; a round only scores if its flight path actually reaches the
     /// target — a true projectile model, not instant hit.
     /// </summary>
-    public void FireGuns(Aircraft shooter, Aircraft target, double dt)
+    public void FireGuns(Aircraft shooter, Contact targetContact, double dt)
     {
-        if (!shooter.Alive || !target.Alive || shooter.Loadout.GunAmmo <= 0) return;
+        var target = _sim.GetAircraft(targetContact.TargetId);
+        if (target is not { Alive: true }) return;
+        if (!shooter.Alive || shooter.Loadout.GunAmmo <= 0) return;
+        if (shooter.Faction == target.Faction) return; // no friendly fire
 
         const double maxRange = 1_500;
         const double maxAspect = 0.55; // ~31°
 
-        var dist = shooter.DistanceTo(target);
+        // Envelope on the sensor estimate (honest), not the true position/aspect.
+        var estPos = targetContact.EstimatedPosition;
+        var dist = (estPos - shooter.Pos).Length;
         if (dist > maxRange || dist < 50) return;
-        var aspect = Math.Abs(shooter.AspectTo(target));
+        var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(estPos - shooter.Pos) - shooter.Heading));
         if (aspect > maxAspect) return;
 
         var accuracy = shooter.Skill * (1.0 - aspect / maxAspect) * (1.0 - 0.4 * dist / maxRange);
@@ -110,18 +124,18 @@ public sealed class WeaponsSystem
 
         shooter.Loadout.GunAmmo -= rounds;
         for (var i = 0; i < rounds; i++)
-            SpawnBullet(shooter, target, accuracy);
+            SpawnBullet(shooter, target, targetContact, accuracy);
     }
 
-    private void SpawnBullet(Aircraft shooter, Aircraft target, double accuracy)
+    private void SpawnBullet(Aircraft shooter, Aircraft target, Contact targetContact, double accuracy)
     {
         const double bulletSpeed = 1_000; // m/s (30 mm cannon round)
-        var dist = shooter.DistanceTo(target);
+        var estPos = targetContact.EstimatedPosition;
+        var dist = (estPos - shooter.Pos).Length;
         var tGo = dist / bulletSpeed;
 
-        // Lead the target to where it will be when the round arrives.
-        var tv = Vec3.FromHeading(target.Heading) * target.Speed + new Vec3(0, 0, target.ClimbRate);
-        var aim = target.Pos + tv * tGo;
+        // Lead the (estimated) target to where it will be when the round arrives.
+        var aim = estPos + targetContact.EstimatedVelocity * tGo;
 
         // Aim error: worse with distance and low skill.
         var err = (1.0 - accuracy) * dist * 0.15;
@@ -131,7 +145,7 @@ public sealed class WeaponsSystem
             (_sim.Rng.NextDouble() * 2 - 1) * err * 0.5);
 
         var dir = (aim - shooter.Pos).Normalized;
-        _sim.Bullets.Add(new Bullet(_nextId++)
+        _sim.Bullets.Add(new Bullet(_sim.NextId())
         {
             Faction = shooter.Faction,
             LauncherId = shooter.Id,
@@ -203,6 +217,7 @@ public sealed class WeaponsSystem
                 Steer(m, target!, dt);
             }
 
+            var prev = m.Pos;
             m.Pos = m.Pos + m.Vel * dt;
             m.Travelled += m.Speed * dt;
 
@@ -215,10 +230,10 @@ public sealed class WeaponsSystem
 
             if (!targetAlive) continue; // coast until fuel runs out
 
-            var dist = (target!.Pos - m.Pos).Length;
-
-            // Proximity fuse. (Countermeasure deployment lives in the EW suite.)
-            if (dist < m.Type.Proximity)
+            // Swept proximity fuse: test the missile's path segment this tick against
+            // the target, so a fast missile (a SAM moves ~140 m per 0.1 s tick against
+            // a 30 m fuse) cannot tunnel through the target between ticks.
+            if (PointToSegment(target!.Pos, prev, m.Pos) < m.Type.Proximity)
             {
                 m.State = MissileState.Dead;
                 var pk = m.Type.Pk * EvasionFactor(target, m) * _sim.Weather.MissileFactor;

@@ -17,10 +17,52 @@ public enum SensorType { Radar, Visual, Infrared }
 public sealed class Contact
 {
     public required int TargetId { get; init; }
-    public required Vec3 EstimatedPosition { get; init; }
+    public required Vec3 EstimatedPosition { get; set; }
     public required double Range { get; init; }
     public required double Quality { get; init; }   // 0..1, confidence in the track
     public required SensorType Source { get; init; }
+
+    /// <summary>
+    /// Estimated target velocity (m/s) derived from the track — the honest stand-in for
+    /// a radar's Doppler / track-velocity. Zero until the track has a second fix.
+    /// </summary>
+    public Vec3 EstimatedVelocity { get; set; }
+}
+
+/// <summary>
+/// A per-observer, per-target track: the smoothed position and velocity estimate a
+/// sensor reports. A real radar tracks a target over time rather than re-noising it
+/// independently every tick; this lightweight constant-velocity tracker (a first-order
+/// approximation of a Kalman filter) yields a stable position and a usable velocity
+/// estimate.
+/// </summary>
+public sealed class Track
+{
+    public Vec3 Position;
+    public Vec3 Velocity;
+    public bool HasFix;
+    public double LastTime;
+
+    /// <summary>Fold a new raw measurement into the track (predict, then smooth).</summary>
+    public void Update(Vec3 measurement, double time)
+    {
+        if (!HasFix)
+        {
+            Position = measurement;
+            Velocity = Vec3.Zero;
+            HasFix = true;
+            LastTime = time;
+            return;
+        }
+
+        var gap = Math.Max(1e-6, time - LastTime);
+        LastTime = time;
+
+        var predicted = Position + Velocity * gap;
+        var innovation = measurement - predicted;
+        Position = predicted + innovation * 0.5;
+        Velocity = Velocity + (innovation / gap) * 0.2;
+    }
 }
 
 /// <summary>
@@ -42,6 +84,7 @@ public sealed class SensorSystem
     /// <summary>Rebuild the own-sensor contact picture for every surviving aircraft.</summary>
     public void UpdateContacts()
     {
+        var time = _sim.Time;
         foreach (var a in _sim.Aircraft)
         {
             if (!a.Alive)
@@ -75,42 +118,67 @@ public sealed class SensorSystem
                 var jammed = ew != null && ew.Jamming && dist < e.Model.JammerRange;
                 if (jammed) effectiveRadarRange *= 0.5;
 
+                // Keep the best (highest quality) sensor contact for this target.
+                Contact? best = null;
+
                 // Radar contact (long range, coarser).
                 if (dist < effectiveRadarRange)
-                {
-                    contacts.Add(MakeContact(a, e, dist, effectiveRadarRange, SensorType.Radar,
+                    best = Better(best, MakeContact(a, e, dist, effectiveRadarRange, SensorType.Radar,
                         quality: (0.6 + 0.4 * (1 - dist / effectiveRadarRange)) * (jammed ? 0.5 : 1.0),
                         error: 120 + dist * 0.012));
-                }
 
                 // Visual contact (short range, sharp; stealth coatings barely matter).
                 if (dist < visualRange)
-                {
-                    contacts.Add(MakeContact(a, e, dist, visualRange, SensorType.Visual,
+                    best = Better(best, MakeContact(a, e, dist, visualRange, SensorType.Visual,
                         quality: 0.85 + 0.15 * (1 - dist / visualRange),
                         error: 40 + dist * 0.004));
-                }
 
                 // IR lock (aspect-limited, for the IR missile).
                 if (dist < irLockRange && Math.Abs(a.AspectTo(e)) < MissileTypes.Ir.MaxAspect)
-                {
-                    contacts.Add(MakeContact(a, e, dist, irLockRange, SensorType.Infrared,
+                    best = Better(best, MakeContact(a, e, dist, irLockRange, SensorType.Infrared,
                         quality: 0.7 + 0.3 * (1 - dist / irLockRange),
                         error: 60 + dist * 0.006));
-                }
+
+                if (best == null) continue;
+
+                // Smooth the track so the reported position and the derived velocity are
+                // stable (a radar tracks; it does not re-noise the same target every tick).
+                var track = GetTrack(a.Id, e.Id);
+                track.Update(best.EstimatedPosition, time);
+                best.EstimatedPosition = track.Position;
+                best.EstimatedVelocity = track.Velocity;
+                contacts.Add(best);
             }
 
-            // Keep the best (highest quality) contact per target.
-            a.OwnContacts = contacts
-                .GroupBy(c => c.TargetId)
-                .Select(g => g.OrderByDescending(c => c.Quality).First())
-                .ToList();
+            a.OwnContacts = contacts;
 
             // The aircraft's own radar is searching, or tracking if it holds a radar track.
             a.RadarState = a.OwnContacts.Any(c => c.Source == SensorType.Radar)
                 ? RadarState.Track
                 : RadarState.Search;
         }
+    }
+
+    /// <summary>The higher-quality contact (the existing one wins ties).</summary>
+    private static Contact? Better(Contact? existing, Contact candidate) =>
+        existing == null || candidate.Quality > existing.Quality ? candidate : existing;
+
+    /// <summary>Per-observer, per-target tracks (observer id → target id → track).</summary>
+    private readonly Dictionary<int, Dictionary<int, Track>> _tracks = new();
+
+    private Track GetTrack(int observerId, int targetId)
+    {
+        if (!_tracks.TryGetValue(observerId, out var byTarget))
+        {
+            byTarget = new Dictionary<int, Track>();
+            _tracks[observerId] = byTarget;
+        }
+        if (!byTarget.TryGetValue(targetId, out var track))
+        {
+            track = new Track();
+            byTarget[targetId] = track;
+        }
+        return track;
     }
 
     private Contact MakeContact(Aircraft a, Aircraft e, double dist, double maxRange, SensorType source, double quality, double error)

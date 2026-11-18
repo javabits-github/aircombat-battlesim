@@ -341,7 +341,7 @@ public sealed class Pilot
         }
         else
         {
-            NavigateTo(InterceptPoint(sim, contact), dt);
+            NavigateTo(InterceptPoint(contact), dt);
         }
     }
 
@@ -368,16 +368,17 @@ public sealed class Pilot
 
         var dist = (contact.EstimatedPosition - a.Pos).Length;
 
-        // Fire a missile if in envelope (with a skill-scaled reaction delay).
+        // Fire a missile if in envelope (with a skill-scaled reaction delay). The
+        // weapons aim on the sensor contact (estimated position/velocity), not truth.
         var kind = ChooseWeaponKind(contact, dist);
         if (kind.HasValue && _reaction <= 0)
         {
-            if (sim.Weapons.TryLaunchMissile(a, target, kind.Value))
+            if (sim.Weapons.TryLaunchMissile(a, contact, kind.Value))
                 _reaction = Math.Max(0.5, 2.0 - a.Skill * 1.5);
         }
 
         // Guns at close range (visual lock).
-        sim.Weapons.FireGuns(a, target, dt);
+        sim.Weapons.FireGuns(a, contact, dt);
 
         // Disengage when it no longer makes sense.
         var noWeapons = !a.Loadout.HasAirToAirWeapons;
@@ -390,7 +391,7 @@ public sealed class Pilot
             return;
         }
 
-        NavigateTo(InterceptPoint(sim, contact), dt);
+        NavigateTo(InterceptPoint(contact), dt);
     }
 
     private void DoEvade(BattleSimulation sim, Missile threat, double dt)
@@ -522,17 +523,17 @@ public sealed class Pilot
         a.Afterburner = false;
     }
 
-    /// <summary>Lead the (estimated) target to an intercept point.</summary>
-    private Vec3 InterceptPoint(BattleSimulation sim, Contact c)
+    /// <summary>
+    /// Lead the (estimated) target to an intercept point. Uses only the sensor contact
+    /// (estimated position + velocity) — no god view of the target's true state.
+    /// </summary>
+    private Vec3 InterceptPoint(Contact c)
     {
         var a = Aircraft;
-        var target = sim.GetAircraft(c.TargetId);
         var dist = (c.EstimatedPosition - a.Pos).Length;
-        var closing = Math.Max(100, a.Speed + (target?.Speed ?? 300) * 0.5);
+        var closing = Math.Max(100, a.Speed + c.EstimatedVelocity.Length * 0.5);
         var tGo = dist / closing;
-        var tv = Vec3.FromHeading(target?.Heading ?? a.Heading) * (target?.Speed ?? 300)
-                 + new Vec3(0, 0, target?.ClimbRate ?? 0);
-        return c.EstimatedPosition + tv * tGo;
+        return c.EstimatedPosition + c.EstimatedVelocity * tGo;
     }
 
     private bool CloseEnough(Vec3 p, double r)

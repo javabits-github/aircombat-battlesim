@@ -64,6 +64,15 @@ public sealed class BattleSimulation
     public bool BattleOver { get; private set; }
     public string? Result { get; private set; }
 
+    private int _nextId = 1;
+
+    /// <summary>
+    /// The next battle-wide unique entity id. Every dynamic object (aircraft, ground
+    /// units, ships, missiles, bullets) draws its <see cref="IEntity.Id"/> from this
+    /// single counter so ids never collide across kinds.
+    /// </summary>
+    public int NextId() => _nextId++;
+
     private readonly Dictionary<int, Pilot> _pilots = new();
     private readonly Dictionary<int, ElectronicWarfareSuite> _ewSuites = new();
 

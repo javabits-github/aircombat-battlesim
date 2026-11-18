@@ -92,7 +92,6 @@ public sealed class Scenario
         var sim = new BattleSimulation(Seed) { Area = area, Weather = Weather };
 
         var enemyBase = area.BasePosition(Faction.Red);
-        var id = 1;
         foreach (var spec in Squadrons)
         {
             var squadron = new Squadron { Name = spec.Name, Faction = spec.Faction };
@@ -101,7 +100,7 @@ public sealed class Scenario
 
             for (var i = 0; i < spec.Count; i++)
             {
-                var a = new Aircraft(id++)
+                var a = new Aircraft(sim.NextId())
                 {
                     Callsign = $"{spec.Name} {i + 1}",
                     Faction = spec.Faction,
@@ -130,18 +129,17 @@ public sealed class Scenario
             squadron.SetOrder(sim, spec.Order);
         }
 
-        var gid = 1;
         foreach (var spec in GroundUnits)
         {
             var mobile = spec.MaxSpeed > 0;
             GroundUnit g = spec.Kind == GroundUnitKind.Radar
-                ? new GroundRadar(gid++)
+                ? new GroundRadar(sim.NextId())
                 {
                     Name = spec.Name, Faction = spec.Faction, Position = spec.Position,
                     Range = spec.RadarRange, Height = spec.Height,
                     MaxSpeed = spec.MaxSpeed, Fuel = mobile ? 800 : 0,
                 }
-                : new SamSite(gid++, MissileTypes.Sam, spec.Missiles)
+                : new SamSite(sim.NextId(), MissileTypes.Sam, spec.Missiles)
                 {
                     Name = spec.Name, Faction = spec.Faction, Position = spec.Position,
                     RadarRange = spec.RadarRange, Height = spec.Height, ReloadTime = spec.ReloadTime,
@@ -150,10 +148,9 @@ public sealed class Scenario
             sim.AddGroundUnit(g);
         }
 
-        var sid = 1;
         foreach (var spec in Ships)
         {
-            sim.Ships.Add(new Ship(sid++)
+            sim.Ships.Add(new Ship(sim.NextId())
             {
                 Name = spec.Name, Faction = spec.Faction, Pos = spec.Position,
                 Heading = spec.Heading, MaxSpeed = spec.MaxSpeed,

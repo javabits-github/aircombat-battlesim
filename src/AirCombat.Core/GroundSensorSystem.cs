@@ -18,7 +18,25 @@ public sealed class GroundSensorSystem
 {
     private readonly BattleSimulation _sim;
 
+    /// <summary>Per-radar, per-target tracks (radar id → target id → track).</summary>
+    private readonly Dictionary<int, Dictionary<int, Sensors.Track>> _tracks = new();
+
     public GroundSensorSystem(BattleSimulation sim) => _sim = sim;
+
+    private Sensors.Track GetTrack(int radarId, int targetId)
+    {
+        if (!_tracks.TryGetValue(radarId, out var byTarget))
+        {
+            byTarget = new Dictionary<int, Sensors.Track>();
+            _tracks[radarId] = byTarget;
+        }
+        if (!byTarget.TryGetValue(targetId, out var track))
+        {
+            track = new Sensors.Track();
+            byTarget[targetId] = track;
+        }
+        return track;
+    }
 
     /// <summary>Rebuild the contact picture for every operational ground radar.</summary>
     public void Update()
@@ -68,10 +86,15 @@ public sealed class GroundSensorSystem
                 var jammed = ew != null && ew.Jamming && dist < a.Model.JammerRange;
                 var quality = (0.7 + 0.3 * (1 - dist / baseRange)) * (jammed ? 0.35 : 1.0);
 
+                // Ground radars report a near-true position; smooth it into a track so
+                // the shared picture carries a stable position and a velocity estimate.
+                var track = GetTrack(g.Id, a.Id);
+                track.Update(a.Pos, _sim.Time);
                 contacts.Add(new Contact
                 {
                     TargetId = a.Id,
-                    EstimatedPosition = a.Pos, // ground radars report near-true position
+                    EstimatedPosition = track.Position,
+                    EstimatedVelocity = track.Velocity,
                     Range = dist,
                     Quality = MathUtil.Clamp(quality, 0, 1),
                     Source = SensorType.Radar,
