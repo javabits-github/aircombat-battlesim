@@ -332,6 +332,9 @@ public sealed class Pilot
 
         if (InWeaponEnvelope(contact))
         {
+            // Keep TargetId in sync with the (possibly just-acquired) target so DoAttack
+            // reads a live target instead of reverting to Reform. Matches Loiter/Escort.
+            TargetId = target.Id;
             if (State != PilotState.Attack)
             {
                 State = PilotState.Attack;

@@ -1,0 +1,243 @@
+using AirCombat.Core.Air;
+using AirCombat.Core.Vectors;
+
+namespace AirCombat.Core.Tests;
+
+/// <summary>
+/// Behaviour tests for the energy-based flight model (<see cref="FlightModel"/>). These
+/// pin the *intended* physics — turns bleed energy, stall forces a dive, fuel burns,
+/// climb is excess-power-limited, the service ceiling is a hard cap, terrain contact
+/// crashes, and wind drifts the airframe — so a regression in any of them is caught
+/// directly rather than only as a weak signal in the full-battle smoke test.
+///
+/// Assertions are directional (or bounded), not exact-value, so they are robust to the
+/// lumped coefficients while still catching a broken model.
+/// </summary>
+public class FlightModelTests
+{
+    private const double Tick = 0.1;
+
+    /// <summary>A Fencer in a clean, controllable state. All params overridable per test.</summary>
+    private static Aircraft NewAircraft(double speed = 300, double climb = 0, double alt = 5_000,
+        double throttle = 1.0, bool ab = false, double fuel = 3_000, double integrity = 1.0,
+        double heading = 0.0, double bank = 0.0) => new(1)
+    {
+        Callsign = "Test",
+        Faction = Faction.Blue,
+        Model = AircraftModels.Fencer,
+        Loadout = new Loadout(),
+        Pos = new Vec3(0, 0, alt),
+        Heading = heading,
+        Speed = speed,
+        ClimbRate = climb,
+        Bank = bank,
+        Throttle = throttle,
+        Afterburner = ab,
+        Fuel = fuel,
+        Integrity = integrity,
+        EngineOn = true,
+    };
+
+    /// <summary>Step the flight model <paramref name="ticks"/> times with fixed commands.</summary>
+    private static void Step(Aircraft a, int ticks, double turn = 0, double climb = 0,
+        Weather? weather = null, double ground = 0)
+    {
+        var w = weather ?? Weather.Clear();
+        for (var i = 0; i < ticks; i++)
+            FlightModel.Step(a, turn, climb, Tick, w, ground);
+    }
+
+    // --- Speed equilibrium (thrust vs drag) -------------------------------------
+
+    [Fact]
+    public void Full_Throttle_From_Below_Equilibrium_Gains_Speed()
+    {
+        var a = NewAircraft(speed: 200);
+        Step(a, 20);
+        Assert.True(a.Speed > 200, $"Expected speed to rise from 200, got {a.Speed:F1}");
+    }
+
+    [Fact]
+    public void Full_Throttle_From_Above_Equilibrium_Loses_Speed()
+    {
+        var a = NewAircraft(speed: 550);
+        Step(a, 20);
+        Assert.True(a.Speed < 550, $"Expected speed to fall from 550, got {a.Speed:F1}");
+    }
+
+    // --- Turn energy model -------------------------------------------------------
+
+    [Fact]
+    public void Sustained_Turn_Bleeds_More_Speed_Than_Wings_Level()
+    {
+        // Two identical aircraft: one wings-level, one in a hard (sustained) turn. The
+        // induced-drag term (∝ n²) makes the turning one lose more speed — the energy
+        // cost of a turn. (Speed 300 < 0.6·MaxSpeed so the turn is sustained, not an
+        // instantaneous energy burn.)
+        var level = NewAircraft(speed: 300);
+        var turning = NewAircraft(speed: 300);
+        Step(level, 30, turn: 0);
+        Step(turning, 30, turn: 2.0);
+        Assert.True(turning.Speed < level.Speed,
+            $"Turning aircraft should bleed more speed: turning {turning.Speed:F1} vs level {level.Speed:F1}");
+    }
+
+    [Fact]
+    public void Turn_Without_Excess_Energy_Is_Capped_At_Sustained_Bank()
+    {
+        var sustainedMaxBank = Math.Acos(1.0 / Math.Max(1.01, AircraftModels.Fencer.MaxG));
+        var a = NewAircraft(speed: 300); // no AB, climb 0, v < 0.6·MaxSpeed → no excess energy
+        Step(a, 5, turn: 2.0);
+        Assert.True(Math.Abs(a.Bank) <= sustainedMaxBank + 1e-6,
+            $"Expected bank {a.Bank:F3} capped at the sustained limit {sustainedMaxBank:F3}");
+    }
+
+    [Fact]
+    public void Turn_With_Excess_Energy_Exceeds_Sustained_Bank()
+    {
+        var sustainedMaxBank = Math.Acos(1.0 / Math.Max(1.01, AircraftModels.Fencer.MaxG));
+        var a = NewAircraft(speed: 300, ab: true); // afterburner = excess energy
+        Step(a, 5, turn: 2.0);
+        Assert.True(a.Bank > sustainedMaxBank,
+            $"Expected an instantaneous bank {a.Bank:F3} beyond the sustained limit {sustainedMaxBank:F3}");
+    }
+
+    [Fact]
+    public void Instantaneous_Turn_Rate_Exceeds_Sustained()
+    {
+        var a = NewAircraft(speed: 300);
+        Assert.True(a.InstantaneousTurnRate > a.SustainedTurnRate,
+            $"Instantaneous {a.InstantaneousTurnRate:F3} rad/s should exceed sustained {a.SustainedTurnRate:F3}");
+    }
+
+    // --- Stall -------------------------------------------------------------------
+
+    [Fact]
+    public void Below_Stall_Speed_Dives_And_Floors_Speed()
+    {
+        var a = NewAircraft(speed: 100); // below the Fencer's 130 m/s stall speed
+        Step(a, 1);
+        Assert.True(a.ClimbRate < 0, $"Expected a dive after a stall, got climb {a.ClimbRate:F1} m/s");
+        Assert.True(a.Airspeed > 100, $"Expected speed floored near stall, got {a.Airspeed:F1} m/s");
+    }
+
+    // --- Fuel --------------------------------------------------------------------
+
+    [Fact]
+    public void Fuel_Burns_With_Throttle()
+    {
+        var a = NewAircraft(fuel: 1_000);
+        var before = a.Fuel;
+        Step(a, 10);
+        Assert.True(a.Fuel < before, $"Expected fuel to decrease, {before} -> {a.Fuel:F1}");
+    }
+
+    [Fact]
+    public void Afterburner_Burns_Faster_Than_Military()
+    {
+        var military = NewAircraft(fuel: 1_000, ab: false);
+        var ab = NewAircraft(fuel: 1_000, ab: true);
+        Step(military, 10);
+        Step(ab, 10);
+        Assert.True(ab.Fuel < military.Fuel,
+            $"Afterburner should burn more fuel: AB {ab.Fuel:F1} vs military {military.Fuel:F1}");
+    }
+
+    [Fact]
+    public void Engine_Turns_Off_When_Fuel_Empty()
+    {
+        var a = NewAircraft(fuel: 0.05); // runs out within the first tick
+        Step(a, 10);
+        Assert.False(a.EngineOn, "Expected the engine to shut down once fuel is exhausted");
+        Assert.Equal(0, a.Throttle);
+    }
+
+    // --- Climb / excess power / ceiling ------------------------------------------
+
+    [Fact]
+    public void Climb_Is_Limited_By_Excess_Power()
+    {
+        // At a speed with positive excess power, commanding max climb is capped below
+        // the commanded rate by the excess-power limit — you cannot climb faster than
+        // your surplus power allows.
+        var a = NewAircraft(speed: 300);
+        Step(a, 30, climb: 200);
+        Assert.True(a.ClimbRate < 200, $"Climb should be capped by excess power, got {a.ClimbRate:F1} m/s");
+        Assert.True(a.ClimbRate > 0, $"Expected a positive climb with excess power, got {a.ClimbRate:F1} m/s");
+    }
+
+    [Fact]
+    public void Cannot_Sustain_A_Climb_Without_Excess_Power()
+    {
+        // At a high speed where drag exceeds thrust there is no surplus power to climb
+        // with, so a commanded climb collapses to (near) zero.
+        var a = NewAircraft(speed: 550);
+        Step(a, 30, climb: 200);
+        Assert.True(a.ClimbRate <= 5, $"Expected no sustained climb without excess power, got {a.ClimbRate:F1} m/s");
+    }
+
+    [Fact]
+    public void Cannot_Climb_Above_The_Service_Ceiling()
+    {
+        var a = NewAircraft(alt: AircraftModels.Fencer.MaxAltitude);
+        var before = a.Altitude;
+        Step(a, 10, climb: 200);
+        Assert.True(a.Altitude <= before + 1,
+            $"Altitude should not rise above the service ceiling, {before:F0} -> {a.Altitude:F0}");
+    }
+
+    // --- Terrain -----------------------------------------------------------------
+
+    [Fact]
+    public void Terrain_Impact_Destroys_The_Aircraft()
+    {
+        var a = NewAircraft(alt: 10, climb: -50); // descending toward the ground
+        Step(a, 5, ground: 0);
+        Assert.False(a.Alive, "Expected the aircraft to crash on terrain contact");
+    }
+
+    [Fact]
+    public void No_Crash_When_Well_Above_Terrain()
+    {
+        var a = NewAircraft(alt: 8_000);
+        Step(a, 10, ground: 0);
+        Assert.True(a.Alive, "Expected the aircraft to survive well above the terrain");
+    }
+
+    // --- Wind --------------------------------------------------------------------
+
+    [Fact]
+    public void Wind_Drifts_The_Aircraft()
+    {
+        var clear = NewAircraft(heading: 0);
+        var windy = NewAircraft(heading: 0);
+        var clearWeather = Weather.Clear();
+        var windyWeather = Weather.Clear();
+        windyWeather.WindSpeed = 10;
+        windyWeather.WindHeading = Math.PI / 2; // blowing east
+
+        for (var i = 0; i < 100; i++) // 10 s
+        {
+            FlightModel.Step(clear, 0, 0, Tick, clearWeather, 0);
+            FlightModel.Step(windy, 0, 0, Tick, windyWeather, 0);
+        }
+
+        // Identical own motion; the only difference is the wind, so the eastward
+        // separation should be ≈ wind speed × time = 10 m/s × 10 s = 100 m.
+        var dx = windy.Pos.X - clear.Pos.X;
+        Assert.InRange(dx, 80, 120);
+    }
+
+    // --- Helpers -----------------------------------------------------------------
+
+    [Fact]
+    public void AirDensity_Falls_With_Altitude()
+    {
+        Assert.Equal(FlightModel.SeaLevelDensity, FlightModel.AirDensity(0), 6);
+        Assert.True(FlightModel.AirDensity(8_500) < FlightModel.AirDensity(0),
+            "Density should fall with altitude");
+        // At one scale height (8.5 km) the density is e^-1 of sea level.
+        var expected = FlightModel.SeaLevelDensity / Math.E;
+        Assert.Equal(expected, FlightModel.AirDensity(8_500), 3);
+    }
+}

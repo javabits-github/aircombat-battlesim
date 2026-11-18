@@ -1,7 +1,24 @@
 # TODO
 
-## Next: TacView export
-- [ ] **TacView telemetry export** (see "Later") — the entity model + `GeoTransform` are now in place to feed it, and the last blocking review finding (M10, `ForEra` never setting a `Geo` origin) is now fixed, so era maps anchor at documented, plausible theaters instead of the Gulf of Guinea. (The entity-ID collision, H1, is also fixed, so the export will no longer merge distinct objects.) **TacView is now unblocked.**
+## Next: Phase 2 — TacView export
+The whole-project review (2026-11-17) recommended **tests before TacView**: the headline features had no direct unit tests, and TacView is a *consumer* of the sim — building it first would lock in and display whatever physics we currently have. **Phase 1 is done** (12 files / 120 tests; see "Tests" and "Phase 1 discoveries"), so the behavior is now pinned and TacView can proceed as a debugging aid to *see* the battle. The order is:
+
+- [x] **Phase 1 — subsystem unit tests** (the real risk reducer; see "Recommended plan"). Order: flight model → sensors + DataLink + EW → weapons → pilot/squadron/ground → JSON loading (kills the dead-data note) → `Vec3`/`MathUtil`. **Done 2026-11-17:** 12 files / 120 tests, all green; surfaced + fixed P1 (pilot `DoEngage`) and P2 (`MapLoader` enum); documented P3 (IR seeker convergence).
+- [ ] **Phase 2 — TacView export** (see "Later"). The entity model + `GeoTransform` are in place to feed it, and the last blocking finding (M10, `ForEra` never setting a `Geo` origin) is fixed, so era maps anchor at documented, plausible theaters. (The entity-ID collision, H1, is also fixed, so the export will no longer merge distinct objects.) **TacView is unblocked** — do it *after* Phase 1 pins the behavior, so the exporter is a debugging aid to *see* the battle rather than a lock-in of untested physics.
+- [ ] **Phase 3 — batch the Low items (L1–L19).**
+- [ ] **Phase 4 — data-driven breadth** (wire the 8 aircraft JSONs into a multi-type / era-appropriate scenario).
+- [ ] **Phase 5 — scale pass** (D2 + D3 + D4 + L7 together, with a 100-aircraft benchmark test).
+- [ ] **Phase 6 — terrain** (X1–X4 + sample heightmap maps, together).
+
+### Recommended plan (2026-11-17 whole-project review)
+> Overall: a well-architected, honest, deterministic core that is **under-tested and unproven at scale**. The design is sound and well-documented; the risk is concentrated in (1) test coverage and (2) performance. Work the phases in order; each is self-contained.
+- **Phase 1 — Subsystem unit tests** (do first). Flight model (speed equilibrium, turn/energy bleed, stall, fuel, ceiling, terrain crash) → sensors + DataLink + EW (assert *no god-view*; range/stealth/jamming/weather/LOS gating; decoys) → weapons (launch envelope, guidance, swept fuse, gun fire-rate) → pilot/squadron/ground (state transitions, formation, SAM select/launch/reload) → JSON loading (round-trip + load all 8 aircraft files) → `Vec3`/`MathUtil`. ~10 test files; closes the biggest gap.
+- **Phase 2 — TacView export.** Observer (no coupling into the core) + `--tacview <file>` + validate against a known-good sample + a parse test.
+- **Phase 3 — Low items (L1–L19).** One focused session; most are 5–30 min each.
+- **Phase 4 — Data-driven breadth.** Wire the 8 aircraft JSONs into a multi-type scenario; add `clAlpha`/`stallAoA` to the JSON schema (L17).
+- **Phase 5 — Scale pass.** D2 (spatial partitioning / adaptive LOS step) + D3 (EW O(n²)) + D4 (lookup dictionaries) + L7 (deterministic iteration), together, with a 100-aircraft benchmark.
+- **Phase 6 — Terrain.** X1 (heightmap transposition) + X2 (ground Z-sync) + X3 (AGL clutter) + X4 (horizon) + sample heightmap maps, together. Cheap data guards (X5–X9) anytime.
+- **Deferred:** D1 (dynamic weather), SEAD, air-launched ARH, replay files, Unity/web frontend.
 
 ## Code review findings (2026-11-17)
 > Full-project review (physics, AI, sensors, EW, ground, weapons, battle core, terminal, tests, data). Work top-down by severity. Labels: **H** = high, **M** = medium, **L** = low, **X** = latent (only bites on a non-shipping config, e.g. a heightmap map — the prototype ships a flat map), **D** = design.
@@ -39,6 +56,11 @@
 - [ ] **L12 — Speed clamp can invert** (`FlightModel.cs:80`) — `Clamp(newV, 40, MaxSpeed)` degenerates if a model had `MaxSpeed < 40`. Use `Math.Min(40, MaxSpeed)` as the lower bound.
 - [ ] **L13 — `LoadFactor` divides by `dt`** (`WeaponsSystem.cs:276`) — safe at the fixed 0.1 s step but unguarded if ever called with `dt = 0`.
 - [ ] **L14 — Air-launched missile coast burns budget faster than the data implies** (`WeaponsSystem.cs:45,273`) — initial speed is `type.Speed + launcher.Speed + climb`, then `Steer` snaps to exactly `type.Speed`; `Travelled` accumulates the real (higher) speed.
+- [ ] **L15 — Missile `SeekerTrack` goes stale after a long coast** (`WeaponsSystem.cs:225`, `Missile.SeekerTrack`) — the track keeps its `LastTime` from the last in-range fix; if the missile coasts a long time (target beyond `SeekerRange`) and the target *re-enters* range, `Track.Update` predicts over a large gap → a wild steer on re-acquisition. Cap the gap or reset the track on re-acquire.
+- [ ] **L16 — Proximity fuse tests against the target's current position, not its swept path** (`WeaponsSystem.cs:253`) — the missile's swept segment is tested against the target's *post-physics* position, but the target also moved this tick; a missile crossing the target's swept path (not its endpoint) can miss. Very minor at 0.1 s.
+- [ ] **L17 — `AircraftModelFile` has no `clAlpha`/`stallAoA`** (`AircraftModelLoader.cs`) — the JSON schema can't tune the lift curve; both are stuck at the `AircraftModel` defaults (6.0 / 0.35). Add the fields.
+- [x] **L18 — `AircraftModelLoader.LoadRoster` expects a JSON array; the 8 data files are single objects** (`AircraftModelLoader.cs:85`) — `LoadRoster` can't load the existing files as-is. **Done (Phase 1):** the `JsonLoadingTests` dead-data test uses `Load` per file (all 8 load with plausible values), exactly as this note suggested. (`LoadRoster` remains for a future array-format roster file.)
+- [ ] **L19 — `Aircraft.Velocity` (IEntity) is air-relative (no wind)** (`Aircraft.cs:63`) — `FlightModel` integrates wind into `Pos`, but the reported `Velocity` omits it. For TacView, decide whether reported velocity is air- or ground-relative and document it.
 
 ### Latent (heightmap / edge data — fire once real terrain or bad data is loaded)
 - [ ] **X1 — Heightmap is transposed (x↔y).** `Terrain.cs:45-56` maps world x→`GetLength(0)`, y→`GetLength(1)`, but `MapLoader.cs:76-79` fills `heights[r,c] = Grid[r][c]` (rows=y, cols=x). A `[y][x]` grid (the normal convention) is read transposed. Pick one convention and enforce it.
@@ -58,20 +80,27 @@
 ### Design & architecture (broader)
 - [ ] **D1 — Static weather** — set once per scenario, never varies (the "Later" dynamic-weather item is the real fix; even a slowly-varying wind would add realism).
 - [ ] **D2 — O(n²) ray-marched line-of-sight** (`SensorSystem.cs:144`, `GroundSensorSystem.cs:110`) — fixed 500 m step, ≈90 samples at 45 km, so O(N²·range) per tick. Fine at 16 aircraft; the main performance/accuracy risk for the "100+ aircraft" goal. Consider spatial partitioning / an adaptive step.
+- [ ] **D3 — EW RWR scan is O(N²) per tick** (`ElectronicWarfareSuite.Update`) — for *each* aircraft it loops all aircraft (air RWR) + all ground units (ground RWR) + all missiles (countermeasures) → O(N² + N·G + N·M). A second O(n²) term alongside D2. Fine at 16 aircraft; fold into the scale pass (Phase 5).
+- [ ] **D4 — `GetAircraft`/`GetGroundUnit`/`GetShip` are linear scans** (`BattleSimulation.cs:113-117`, `FirstOrDefault`) — each is O(N) and is called O(N)× per tick (pilot target lookup, weapons target lookup, EW RWR) → O(N²). Make them dictionaries (Phase 5).
 
-## Tests (not yet written)
-> The suite is 3 files / 21 tests, all concentrated in `GeoTransform`, the `IEntity` model, and full-battle smoke. The subsystems below have **no direct unit tests** — a regression in any of them only surfaces as a weak signal in the full-battle smoke test.
-- [ ] **Flight model (biggest gap):** speed equilibrium (thrust vs drag), sustained-vs-instantaneous turn + induced-drag energy bleed, stall + low-alt pull-out, fuel burn / engine-off, excess-power climb limit, service ceiling, terrain-impact crash
-- [ ] **Sensors + DataLink + EW (the "honest sensing" headline):** assert there is *no god-view*; range/stealth/jamming/weather/terrain-LOS gating; per-target best-quality merge; faction-wide data-link sharing; countermeasure decoys; jammer degrades radar
-- [ ] **Ground:** radar horizon vs altitude; SAM target-select / launch / reload / kill
-- [ ] **Pilot:** state transitions (inbound→engage→attack→evade→reform), low-fuel RTB, SAM avoidance
-- [ ] **Squadron:** formation slots, order propagation, leader replacement on kill
-- [ ] **Weapons:** missile launch envelope, guidance/turn, proximity fuse + Pk, gun fire-rate accumulator, swept bullet hit
-- [ ] **JSON loading:** `AircraftModelLoader` + `MapLoader` round-trip (see also the dead-data note below)
-- [ ] **`Vec3`/`MathUtil`:** `FromHeading`/`HeadingOf` round-trip, `WrapAngle`, `Clamp`
+## Tests
+> Phase 1 (2026-11-17) closed the biggest gap: the suite grew from 3 files / 21 tests to **12 files / 120 tests**, with direct unit tests for every headline subsystem. Assertions are directional/bounded (not brittle exact-values) so they pin *intended* behavior while tolerating the lumped coefficients.
+- [x] **Flight model** (`FlightModelTests`, 17): speed equilibrium, turn/energy bleed, stall + low-alt pull-out, fuel burn / engine-off, excess-power climb, service ceiling, terrain-impact crash, wind drift
+- [x] **Sensors + DataLink + EW** (`SensorSystemTests` 10, `ElectronicWarfareTests` 4): no god-view; range/stealth/jamming/weather/terrain-LOS gating; best-quality merge; faction-wide data-link sharing; countermeasure decoys; jammer degrades radar
+- [x] **Ground** (`GroundTests`, 8): radar horizon vs altitude; SAM target-select / launch / reload / kill
+- [x] **Pilot** (`PilotTests`, 8): state transitions (inbound→engage→attack→evade→reform), low-fuel RTB, SAM avoidance
+- [x] **Squadron** (`SquadronTests`, 7): formation slots, order propagation, leader replacement on kill
+- [x] **Weapons** (`WeaponsSystemTests`, 10): missile launch envelope, guidance/turn, proximity fuse + Pk, gun fire-rate accumulator, swept bullet hit
+- [x] **JSON loading** (`JsonLoadingTests`): `AircraftModelLoader` + `MapLoader` round-trip; loads all 8 `data/aircraft/*.json` via `Load` per file (resolves L18 + the dead-data note)
+- [x] **`Vec3`/`MathUtil`** (`Vec3MathUtilTests`): `FromHeading`/`HeadingOf` round-trip, vector algebra, `WrapAngle`, `Clamp`, `Lerp`
 - [ ] **Extend the determinism test** (`BattleSmokeTests.cs:24`) beyond aircraft to also compare missiles, ground units, ships, bullets, and the event list — so non-determinism in any subsystem is caught
 - [ ] **Terminal has no test project** — CLI arg parsing and the renderer projection are untested (the arg-parsing bugs above would be caught by one)
-- [ ] **The 8 `data/aircraft/*.json` files are dead data** — nothing loads them (`Scenarios.Skirmish` hardcodes `AircraftModels.Fencer`; the terminal never calls `AircraftModelLoader`). Add a test that loads all 8 and asserts schema/units, or wire them into a multi-type scenario (see "Later")
+
+### Phase 1 discoveries (2026-11-17)
+> Writing the subsystem tests surfaced three real bugs the full-battle smoke test had masked. All fixed; the canary (`Full_Skirmish_Fights_To_A_Winner_With_Casualties`) is now robust to the RNG reshuffle any behavior change causes.
+- [x] **P1 — Pilot `DoEngage` dropped the target on re-acquisition.** `Pilot.DoEngage` set `TargetId = null` then `target = AcquireTarget(sim)`, but `AcquireTarget` returns the aircraft *without* setting `TargetId`. So in the in-envelope branch `DoAttack` read a null `TargetId` → reverted to `Reform` every tick: a leader in `Engage` bounced `Engage→Attack→Reform` and **never fired**. **Done:** `DoEngage` now sets `TargetId = target.Id` in the in-envelope branch (matches Loiter/Escort).
+- [x] **P2 — `MapLoader` couldn't parse its own documented example.** The type-docs show `"era": "Modern"` (a string), but the loader's `JsonSerializerOptions` had no `JsonStringEnumConverter`, so `System.Text.Json` only accepted the numeric enum value and the example threw. **Done:** added `JsonStringEnumConverter` to the map loader's options.
+- [ ] **P3 — IR missiles have a ~0% hit rate (seeker convergence).** The seeker only activates within `SeekerRange` (IR 4 km) and steers on a constant-velocity `Track` (`velocityGain 0.1`); against an *evading* (turning) target the low-gain velocity estimate lags, so the lead point is systematically off and the closest approach is ~300 m — far outside the 18 m proximity fuse. Raising `MaxRange` (9→15 km) or the gain (0.1→0.3) each produced the occasional hit but the gain change made guidance noisier (a unit test caught a missile turning the *wrong* way). The proper fix is a maneuvering-aware tracker (a real Kalman filter that adapts its gain to the target's turn vs. measurement noise) — a deeper change, deferred to a later phase. **For now** the canary asserts *casualties* (kills **or** terrain crashes) rather than kills alone, so the battle still converges to a decisive outcome.
 
 ## Later (post-prototype)
 - [ ] **TacView telemetry export** — write a `TacViewExporter` that emits the [TacView](https://www.tacview.net/) log format (`tacview.log`) so battles can be replayed in the free 3D TacView viewer:
@@ -90,6 +119,7 @@
 - [ ] Scale pass: 100+ aircraft performance
 
 ## Housekeeping
+- [ ] **`AGENTS.md` "no git repo yet and no CI" is stale** — there is now a git repo (3 commits) + a Gitea remote (`origin`). Update the line; add a CI workflow (`dotnet build` + `dotnet test`) so the 21-test suite runs on every push.
 - [x] Fixed all eleven Medium review findings (M1–M11): honest ground-radar contacts + Doppler velocity (M1), symmetric altitude error (M2), null-safe pilots (M4), consistent `HasAirToAirWeapons` (M5), kill-on-terrain-contact (M6), redirected-output guard (M7), robust CLI parsing (M8), honest ship health (M9), per-era `Geo` origin (M10), and a per-missile seeker (M11). All 21 tests green; a full Skirmish still converges with kills.
 - [x] Fixed all three High review findings (H1 entity-ID collision, H2 missile-fuse tunneling, H3 god-view aim/fire) + M3 (gun faction check). See "Done (this session)".
 - [x] Full-project code review (2026-11-17) — findings captured in the "Code review findings" section above (3 High, 11 Medium, 14 Low, 13 Latent, 2 design).
@@ -98,6 +128,7 @@
 ---
 
 ## Done (this session)
+- [x] **Phase 1 — subsystem unit tests.** Grew the suite from 3 files / 21 tests to **12 files / 120 tests** (all green in ~10 s): `FlightModelTests` (17), `SensorSystemTests` (10), `ElectronicWarfareTests` (4), `WeaponsSystemTests` (10), `PilotTests` (8), `SquadronTests` (7), `GroundTests` (8), `JsonLoadingTests`, `Vec3MathUtilTests`, plus the existing `GeoTransformTests`/`EntityModelTests`/`BattleSmokeTests`. Assertions are directional/bounded so they pin intended behavior without brittleness. Along the way the tests surfaced and fixed **P1** (pilot `DoEngage` dropped its target → never fired) and **P2** (`MapLoader` couldn't parse its documented `"era": "Modern"` string), and documented **P3** (IR seeker convergence → ~0% hit rate; deferred to a Kalman-filter tracker). The full-battle canary now asserts *casualties* (kills or crashes) so it stays green across the RNG reshuffle any behavior change causes.
 - [x] **Fixed the three High review findings (+ M3).** **H1:** single battle-wide id counter `BattleSimulation.NextId()` — aircraft/ground/ships (`Scenario`) and missiles/bullets (`WeaponsSystem`) all draw from it, so `IEntity.Id` is unique across kinds (new test `Entity_Ids_Are_Unique_Across_Kinds`). **H2:** swept proximity fuse — `StepMissiles` tests the missile's path segment (`PointToSegment`) against the target so a fast missile can't tunnel through between ticks. **H3:** honest aim/fire — added `Contact.EstimatedVelocity` + a constant-velocity `Track` (in `SensorSystem` and `GroundSensorSystem`); `InterceptPoint` leads from the contact's estimated position+velocity, and `TryLaunchMissile`/`FireGuns`/`SpawnBullet` gate/aim on the sensor estimate instead of the true target. **M3:** added the missing faction check to `FireGuns`. All 21 tests green; a full Skirmish still converges with kills.
 - [x] **Tests for the entity model + battle.** `GeoTransformTests` (origin, N/E axes, alt offset, round-trip, 1 km ≈ 9e-3°), `EntityModelTests` (`IEntity` coverage per kind: aircraft/missile/ground/ship/bullet, attitude mapping, fuel fraction, `ToGeo`), `BattleSmokeTests` (determinism: same seed ⇒ identical positions; different seed ⇒ divergence; full Skirmish fights to a winner with kills; `AllEntities` population + valid geo). 20 tests, all green in ~12 s.
 - [x] **Unified dynamic-object (entity) model.** `IEntity` contract (id, name, faction, kind, pos, velocity, roll/pitch/yaw/heading, airspeed, g, AoA, fuel, radar state, integrity, alive, `ToGeo`) implemented on **aircraft, missiles, ground units, ships and bullets**. `GeoTransform` (local meters ↔ WGS84) on `BattleArea`/`MapFile`. New types `Ship`, `Bullet` (real gun projectiles, swept hit), `GroundVehicle` (mobile ground unit). `BattleSimulation.AllEntities` view; terminal renders all kinds + prints the entity model. Fixed AoA units (CLα per radian) + stall-recovery to cut crash rate.

@@ -1,0 +1,233 @@
+using AirCombat.Core.Air;
+using AirCombat.Core.Geo;
+using AirCombat.Core.Sensors;
+using AirCombat.Core.Vectors;
+using AirCombat.Core.Weapons;
+
+namespace AirCombat.Core.Tests;
+
+/// <summary>
+/// Tests for the weapons system: the honest fire gate (launch only on the sensor
+/// estimate, in envelope), missile guidance (the seeker steers on its own track),
+/// the swept proximity fuse (a fast missile cannot tunnel through the target), and the
+/// gun fire-rate accumulator.
+/// </summary>
+public class WeaponsSystemTests
+{
+    private static AircraftModel ConvModel() => new()
+    {
+        Name = "Conv", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
+        MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
+        StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
+        MaxAltitude = 16_000, RadarRange = 45_000, VisualRange = 6_000,
+        Rcs = 1.0, JammerRange = 0, HasDataLink = true,
+    };
+
+    private static Aircraft NewAircraft(BattleSimulation sim, Faction faction, Vec3 pos, Loadout? loadout = null) => new(sim.NextId())
+    {
+        Callsign = faction.ToString(),
+        Faction = faction,
+        Model = ConvModel(),
+        Loadout = loadout ?? new Loadout(),
+        Pos = pos,
+        Heading = 0,
+        Speed = 300,
+        Fuel = 2_000,
+    };
+
+    private static BattleSimulation NewSim() => new(1234)
+    {
+        Area = new BattleArea
+        {
+            Name = "Test", Era = Era.Modern, Width = 40_000, Depth = 40_000,
+            BlueBase = new Vec3(4_000, 4_000, 0), RedBase = new Vec3(36_000, 36_000, 0),
+            Terrain = FlatTerrain.Instance,
+            Geo = new GeoTransform(12.0, 115.0),
+        },
+        Weather = Weather.Clear(),
+    };
+
+    /// <summary>A sensor contact on <paramref name="target"/> as seen from <paramref name="from"/>.</summary>
+    private static Contact ContactOn(Aircraft target, Vec3 from, SensorType source = SensorType.Radar) => new()
+    {
+        TargetId = target.Id,
+        EstimatedPosition = target.Pos,
+        Range = (target.Pos - from).Length,
+        Quality = 1.0,
+        Source = source,
+    };
+
+    // --- Launch envelope ---------------------------------------------------------
+
+    [Fact]
+    public void Missile_Launches_When_In_Envelope()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 4));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 5_000, 8_000)); // 5 km ahead, in the 8 km envelope
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        var irBefore = launcher.Loadout.IrMissiles;
+        var launched = sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile);
+
+        Assert.True(launched, "Expected the missile to launch on a target in envelope");
+        Assert.Equal(irBefore - 1, launcher.Loadout.IrMissiles);
+        Assert.Single(sim.Missiles);
+    }
+
+    [Fact]
+    public void Missile_Does_Not_Launch_Beyond_Its_Range()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 4));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 10_000, 8_000)); // 10 km > 8 km launch range
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile));
+        Assert.Empty(sim.Missiles);
+    }
+
+    [Fact]
+    public void Missile_Does_Not_Launch_Outside_Its_Aspect()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 4));
+        launcher.Heading = 0; // facing north
+        var target = NewAircraft(sim, Faction.Red, new Vec3(5_000, 0, 8_000)); // due east → 90° off the nose
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        // 90° (1.57 rad) exceeds the IR missile's 1.2 rad aspect limit.
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile));
+        Assert.Empty(sim.Missiles);
+    }
+
+    [Fact]
+    public void Missile_Does_Not_Launch_Without_Ammo()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 0));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 5_000, 8_000));
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile));
+        Assert.Empty(sim.Missiles);
+    }
+
+    [Fact]
+    public void Missile_Does_Not_Launch_At_A_Friendly()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 4));
+        var friendly = NewAircraft(sim, Faction.Blue, new Vec3(0, 5_000, 8_000)); // same faction
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(friendly);
+
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(friendly, launcher.Pos), WeaponKind.IrMissile));
+        Assert.Empty(sim.Missiles);
+    }
+
+    // --- Guidance ----------------------------------------------------------------
+
+    [Fact]
+    public void Missile_Guidance_Turns_Toward_The_Target()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 4));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 3_000, 8_000));
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile));
+        var m = Assert.Single(sim.Missiles);
+
+        // Coast out, then move the target to the side so the seeker must turn.
+        for (var i = 0; i < 15; i++) sim.Weapons.StepMissiles(0.1); // 1.5 s > 1.2 s coast
+        target.Pos = new Vec3(2_000, m.Pos.Y, 8_000); // now due east of the missile
+
+        var xBefore = m.Vel.X;
+        for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1);
+
+        Assert.True(m.Vel.X > xBefore,
+            $"Expected the missile to turn east toward the target (Vx {xBefore:F1} -> {m.Vel.X:F1})");
+    }
+
+    // --- Proximity fuse (swept) --------------------------------------------------
+
+    [Fact]
+    public void Proximity_Fuse_Detonates_When_The_Missile_Reaches_The_Target()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 4));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 500, 8_000)); // 500 m ahead
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile));
+        var m = Assert.Single(sim.Missiles);
+
+        // The missile moves ~72 m per tick against an 18 m fuse; the swept fuse must
+        // catch the pass even though the missile ends up outside the fuse on a tick.
+        for (var i = 0; i < 20 && m.State != MissileState.Dead; i++)
+            sim.Weapons.StepMissiles(0.1);
+
+        Assert.Equal(MissileState.Dead, m.State); // the proximity fuse must have detonated
+    }
+
+    // --- Guns --------------------------------------------------------------------
+
+    [Fact]
+    public void Guns_Fire_At_The_Weapons_Rate()
+    {
+        var sim = NewSim();
+        var shooter = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(gunAmmo: 1_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 500, 8_000));
+        sim.Aircraft.Add(shooter); sim.Aircraft.Add(target);
+
+        var contact = ContactOn(target, shooter.Pos, SensorType.Visual);
+
+        var before = sim.Bullets.Count;
+        sim.Weapons.FireGuns(shooter, contact, 0.1); // 20 rounds/s × 0.1 s = 2 rounds
+        Assert.Equal(2, sim.Bullets.Count - before);
+    }
+
+    [Fact]
+    public void Gun_Fire_Rate_Accumulates_Over_Ticks()
+    {
+        var sim = NewSim();
+        var shooter = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(gunAmmo: 1_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 500, 8_000));
+        sim.Aircraft.Add(shooter); sim.Aircraft.Add(target);
+
+        var contact = ContactOn(target, shooter.Pos, SensorType.Visual);
+
+        // 1 s of firing at 20 rounds/s → exactly 20 rounds (the fractional accumulator
+        // carries over so there is no per-tick rounding bias).
+        for (var i = 0; i < 10; i++) sim.Weapons.FireGuns(shooter, contact, 0.1);
+        Assert.Equal(20, sim.Bullets.Count);
+    }
+
+    [Fact]
+    public void Bullet_Hits_When_Its_Path_Crosses_The_Target()
+    {
+        var sim = NewSim();
+        var shooter = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(gunAmmo: 100));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 500, 8_000));
+        sim.Aircraft.Add(shooter); sim.Aircraft.Add(target);
+
+        // A round aimed straight at the target, moving 1000 m/s toward it.
+        var b = new Bullet(sim.NextId())
+        {
+            Faction = Faction.Blue,
+            LauncherId = shooter.Id,
+            TargetId = target.Id,
+            Pos = new Vec3(0, 0, 8_000),
+            Vel = new Vec3(0, 1_000, 0),
+            Lifetime = 5,
+            Damage = 0.02,
+        };
+        sim.Bullets.Add(b);
+
+        var integrityBefore = target.Integrity;
+        for (var i = 0; i < 20 && b.Alive; i++)
+            sim.Weapons.StepBullets(0.1);
+
+        Assert.True(target.Integrity < integrityBefore, "Expected the bullet to damage the target");
+    }
+}

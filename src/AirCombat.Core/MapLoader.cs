@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using AirCombat.Core.Air;
 using AirCombat.Core.Geo;
 using AirCombat.Core.Vectors;
@@ -89,6 +90,10 @@ public static class MapLoader
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
         PropertyNameCaseInsensitive = true,
+        // The documented map format spells the era as a string ("Modern"); without this
+        // converter System.Text.Json only accepts the numeric enum value and the example
+        // in the type docs would fail to load.
+        Converters = { new JsonStringEnumConverter() },
     };
 
     /// <summary>Load a map from a JSON file.</summary>
