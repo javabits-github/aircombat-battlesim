@@ -1,5 +1,6 @@
 using AirCombat.Core.AI;
 using AirCombat.Core.Vectors;
+using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core.Tests;
 
@@ -31,6 +32,25 @@ public class RadioTests
     public void Phrase_Falls_Back_To_A_Generic_Missile_When_The_Name_Is_Missing()
     {
         Assert.Equal("missile inbound", Radio.Phrase(RadioCallKind.MissileInbound));
+    }
+
+    [Fact]
+    public void Phrase_Substitutes_The_Fox_Placeholder()
+    {
+        Assert.Equal("Fox 1", Radio.Phrase(RadioCallKind.Fox, fox: 1));
+        Assert.Equal("Fox 2", Radio.Phrase(RadioCallKind.Fox, fox: 2));
+        Assert.Equal("Fox 3", Radio.Phrase(RadioCallKind.Fox, fox: 3));
+    }
+
+    [Theory]
+    [InlineData(WeaponKind.IrMissile, 1)]
+    [InlineData(WeaponKind.SarhMissile, 2)]
+    [InlineData(WeaponKind.ArhMissile, 3)]
+    [InlineData(WeaponKind.Gun, 0)]
+    [InlineData(WeaponKind.SamMissile, 0)]
+    public void FoxNumber_Maps_The_Guidance_Type_To_The_Fox_Call(WeaponKind kind, int expected)
+    {
+        Assert.Equal(expected, kind.FoxNumber());
     }
 
     [Theory]

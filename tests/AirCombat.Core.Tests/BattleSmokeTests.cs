@@ -154,6 +154,29 @@ public class BattleSmokeTests
     }
 
     [Fact]
+    public void Full_ModernBattle_Makes_All_Three_Fox_Calls()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+        var sim = Run(Scenarios.ModernBattle(roster), FullBattleTicks);
+
+        Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
+
+        // Every aircraft fields IR + SARH + ARH, and the pilot prefers the longest-range
+        // weapon in envelope (ARH → SARH → IR as it closes), so a full battle exercises
+        // all three guidance types. The battle is seeded (deterministic), so if each Fox
+        // number is called here it is called every run — pinning the headline feature.
+        var foxCalls = sim.Events
+            .Where(e => e.Type == SimEventType.Radio && e.Message.Contains("Fox"))
+            .Select(e => e.Message)
+            .ToList();
+
+        Assert.True(foxCalls.Count > 0, "Expected at least one Fox launch call in the battle");
+        foreach (var fox in new[] { "Fox 1", "Fox 2", "Fox 3" })
+            Assert.True(foxCalls.Any(m => m.Contains(fox)),
+                $"Expected a \"{fox}\" call; got {foxCalls.Count} Fox calls");
+    }
+
+    [Fact]
     public void AllEntities_Contains_The_Deployed_Population()
     {
         var sim = Scenarios.Skirmish(TestData.Fencer()).Build();

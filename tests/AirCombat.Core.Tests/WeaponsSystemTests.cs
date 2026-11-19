@@ -1,4 +1,5 @@
 using AirCombat.Core.Air;
+using AirCombat.Core.Entities;
 using AirCombat.Core.Geo;
 using AirCombat.Core.Sensors;
 using AirCombat.Core.Vectors;
@@ -123,6 +124,54 @@ public class WeaponsSystemTests
 
         Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(friendly, launcher.Pos), WeaponKind.IrMissile));
         Assert.Empty(sim.Missiles);
+    }
+
+    [Fact]
+    public void Sarh_Missile_Launches_When_In_Envelope()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(sarhMissiles: 2));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 5_000, 8_000)); // 5 km ahead, in the 12 km envelope
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        var launched = sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.SarhMissile);
+
+        Assert.True(launched, "Expected the SARH missile to launch on a target in envelope");
+        Assert.Equal(1, launcher.Loadout.SarhMissiles);
+        Assert.Equal(MissileTypes.Sarh, Assert.Single(sim.Missiles).Type);
+    }
+
+    [Fact]
+    public void Arh_Missile_Launches_When_In_Envelope()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(arhMissiles: 2));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 10_000, 8_000)); // 10 km ahead, in the 18 km envelope
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        var launched = sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.ArhMissile);
+
+        Assert.True(launched, "Expected the ARH missile to launch on a target in envelope");
+        Assert.Equal(1, launcher.Loadout.ArhMissiles);
+        Assert.Equal(MissileTypes.Arh, Assert.Single(sim.Missiles).Type);
+    }
+
+    [Fact]
+    public void Radar_Guided_Missiles_Report_Tracking_While_Seeking()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(sarhMissiles: 2));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 23_000, 8_000)); // 3 km ahead
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.SarhMissile));
+        var m = Assert.Single(sim.Missiles);
+
+        Assert.Equal(RadarState.Off, m.RadarState); // coasting: the seeker radar is off
+        for (var i = 0; i < 20 && m.State == MissileState.Coast; i++)
+            sim.Weapons.StepMissiles(0.1);
+        Assert.Equal(MissileState.Seek, m.State);
+        Assert.Equal(RadarState.Track, m.RadarState); // seeking: the radar is on
     }
 
     // --- Honest fire gate (no god-view) ------------------------------------------

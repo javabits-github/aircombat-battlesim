@@ -16,6 +16,8 @@ public enum RadioCallKind
     Contact,
     /// <summary>A missile is inbound on us (missile-approach warning).</summary>
     MissileInbound,
+    /// <summary>We have just launched a missile ("Fox 1/2/3" by guidance type).</summary>
+    Fox,
     /// <summary>We are breaking away from a threat.</summary>
     Break,
     /// <summary>We are attacking a target.</summary>
@@ -47,6 +49,7 @@ public static class Radio
         [RadioCallKind.Bandit] = "Bandit bandit",
         [RadioCallKind.Contact] = "Contact at {clock} o'clock",
         [RadioCallKind.MissileInbound] = "{missile} inbound",
+        [RadioCallKind.Fox] = "Fox {fox}",
         [RadioCallKind.Break] = "Break break break",
         [RadioCallKind.WeaponsFree] = "Weapons free",
         [RadioCallKind.WeaponsHeld] = "Weapons held",
@@ -57,13 +60,15 @@ public static class Radio
     /// <summary>
     /// The phrase for a call kind, with placeholders substituted.
     /// <paramref name="clock"/> is the contact's clock position (12 = dead ahead);
-    /// <paramref name="missile"/> is the inbound missile's type name.
+    /// <paramref name="missile"/> is the inbound missile's type name;
+    /// <paramref name="fox"/> is the Fox number (1 = IR, 2 = SARH, 3 = ARH).
     /// </summary>
-    public static string Phrase(RadioCallKind kind, int clock = 12, string? missile = null)
+    public static string Phrase(RadioCallKind kind, int clock = 12, string? missile = null, int fox = 1)
     {
         var phrase = Phrases[kind];
         if (phrase.Contains("{clock}")) phrase = phrase.Replace("{clock}", clock.ToString());
         if (phrase.Contains("{missile}")) phrase = phrase.Replace("{missile}", missile ?? "missile");
+        if (phrase.Contains("{fox}")) phrase = phrase.Replace("{fox}", fox.ToString());
         return phrase;
     }
 

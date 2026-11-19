@@ -10,10 +10,67 @@ public enum WeaponKind
 {
     /// <summary>Cannon (guns).</summary>
     Gun,
-    /// <summary>Infrared (heat-seeking) air-to-air missile.</summary>
+    /// <summary>Infrared (heat-seeking) air-to-air missile — Fox 1.</summary>
     IrMissile,
-    /// <summary>Anti-radiation (ARH) missile — targets radars.</summary>
+    /// <summary>Semi-active radar homing air-to-air missile — Fox 2.</summary>
+    SarhMissile,
+    /// <summary>Active radar homing air-to-air missile — Fox 3.</summary>
     ArhMissile,
+    /// <summary>Surface-to-air missile (ground-launched, radar-guided; no Fox call).</summary>
+    SamMissile,
+}
+
+/// <summary>
+/// Guidance-category helpers for <see cref="WeaponKind"/>. Plain data-driven helpers (a
+/// static class, not a per-type class) so the radar-vs-IR and Fox-number logic lives in one
+/// place instead of being scattered across the weapons, EW, and radio code.
+/// </summary>
+public static class WeaponKinds
+{
+    /// <summary>Whether this is a radar-guided missile (SARH, ARH, or SAM).</summary>
+    public static bool IsRadarGuided(this WeaponKind kind) =>
+        kind is WeaponKind.SarhMissile or WeaponKind.ArhMissile or WeaponKind.SamMissile;
+
+    /// <summary>
+    /// The Fox number for this weapon (1 = IR, 2 = SARH, 3 = ARH), or 0 if it is not a Fox
+    /// call (guns and the ground-launched SAM).
+    /// </summary>
+    public static int FoxNumber(this WeaponKind kind) => kind switch
+    {
+        WeaponKind.IrMissile => 1,
+        WeaponKind.SarhMissile => 2,
+        WeaponKind.ArhMissile => 3,
+        _ => 0,
+    };
+
+    /// <summary>The static definition for an air-to-air weapon kind, or null (guns/SAM are not air-launched AAMs).</summary>
+    public static MissileType? MissileTypeFor(this WeaponKind kind) => kind switch
+    {
+        WeaponKind.IrMissile => MissileTypes.Ir,
+        WeaponKind.SarhMissile => MissileTypes.Sarh,
+        WeaponKind.ArhMissile => MissileTypes.Arh,
+        _ => null,
+    };
+
+    /// <summary>The number of missiles of the given kind in a loadout (0 for guns/SAM).</summary>
+    public static int MissileCount(this Loadout loadout, WeaponKind kind) => kind switch
+    {
+        WeaponKind.IrMissile => loadout.IrMissiles,
+        WeaponKind.SarhMissile => loadout.SarhMissiles,
+        WeaponKind.ArhMissile => loadout.ArhMissiles,
+        _ => 0,
+    };
+
+    /// <summary>Consume one missile of the given kind from a loadout (no-op for guns/SAM).</summary>
+    public static void ConsumeMissile(this Loadout loadout, WeaponKind kind)
+    {
+        switch (kind)
+        {
+            case WeaponKind.IrMissile: loadout.IrMissiles--; break;
+            case WeaponKind.SarhMissile: loadout.SarhMissiles--; break;
+            case WeaponKind.ArhMissile: loadout.ArhMissiles--; break;
+        }
+    }
 }
 
 /// <summary>The flight phase of a live missile.</summary>
@@ -99,13 +156,56 @@ public static class MissileTypes
     };
 
     /// <summary>
+    /// Medium-range semi-active radar homing (SARH) air-to-air missile — Fox 2. The
+    /// launcher's radar illuminates the target: longer reach than IR but less agile, and
+    /// countered by chaff (not flares) plus maneuvers. Radar seekers track from further out
+    /// than IR but with more error.
+    /// </summary>
+    public static MissileType Sarh { get; } = new()
+    {
+        Kind = WeaponKind.SarhMissile,
+        Name = "SARH",
+        Speed = 1_200,
+        MaxRange = 24_000,
+        LaunchRange = 12_000,
+        LockRange = 10_000,
+        MaxAspect = 0.9,
+        TurnRate = 14,
+        Pk = 0.6,
+        Proximity = 20,
+        SeekerRange = 15_000,
+        SeekerError = 25,
+    };
+
+    /// <summary>
+    /// Long-range active radar homing (ARH) air-to-air missile — Fox 3. Fire-and-forget
+    /// beyond visual range: the missile carries its own radar. The longest reach of the AAMs
+    /// and the least agile; countered by chaff and jamming rather than hard maneuvers.
+    /// </summary>
+    public static MissileType Arh { get; } = new()
+    {
+        Kind = WeaponKind.ArhMissile,
+        Name = "ARH",
+        Speed = 1_500,
+        MaxRange = 30_000,
+        LaunchRange = 18_000,
+        LockRange = 18_000,
+        MaxAspect = 1.0,
+        TurnRate = 11,
+        Pk = 0.55,
+        Proximity = 25,
+        SeekerRange = 20_000,
+        SeekerError = 30,
+    };
+
+    /// <summary>
     /// Surface-to-air missile (radar-guided): fast, launched from a SAM site. Hard to
     /// evade with maneuvers — chaff is the countermeasure. Short/medium range so the
     /// site's envelope is a zone to avoid rather than the whole map.
     /// </summary>
     public static MissileType Sam { get; } = new()
     {
-        Kind = WeaponKind.ArhMissile,
+        Kind = WeaponKind.SamMissile,
         Name = "SAM",
         Speed = 1_400,
         MaxRange = 30_000,
@@ -216,7 +316,7 @@ public sealed class Missile : IEntity
 
     /// <summary>A radar-guided missile in its seek phase is tracking; otherwise no radar.</summary>
     public RadarState RadarState =>
-        State == MissileState.Seek && Type.Kind == WeaponKind.ArhMissile
+        State == MissileState.Seek && Type.Kind.IsRadarGuided()
             ? RadarState.Track
             : RadarState.Off;
 }

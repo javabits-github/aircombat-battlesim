@@ -680,6 +680,66 @@ public class PilotTests
         Assert.Contains(RadioCalls(sim), m => m.Contains("Weapons free"));
     }
 
+    [Theory]
+    [InlineData(WeaponKind.IrMissile, 1)]
+    [InlineData(WeaponKind.SarhMissile, 2)]
+    [InlineData(WeaponKind.ArhMissile, 3)]
+    public void Launching_A_Missile_Triggers_The_Matching_Fox_Call(WeaponKind kind, int fox)
+    {
+        var sim = NewSim();
+        var loadout = kind switch
+        {
+            WeaponKind.IrMissile => new Loadout(irMissiles: 4),
+            WeaponKind.SarhMissile => new Loadout(sarhMissiles: 2),
+            WeaponKind.ArhMissile => new Loadout(arhMissiles: 2),
+            _ => throw new InvalidOperationException(),
+        };
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), loadout, heading: 0);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 25_000, 8_000)); // 5 km ahead, in every AAM envelope
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1); // in envelope → Attack; the reaction starts at 0 → launch
+
+        Assert.Contains(RadioCalls(sim), m => m.Contains($"Fox {fox}"));
+    }
+
+    [Fact]
+    public void A_Fox_Call_Is_Made_In_Addition_To_The_Tactical_Call()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead, out of envelope
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        var contact = ContactOn(b, a.Pos); // 10 km ahead
+        a.Contacts.Add(contact);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1); // b is new → "Bandit bandit"; out of envelope → stays Engage
+
+        // The contact closes into the IR envelope → the pilot transitions to Attack and
+        // launches on the same tick.
+        contact.EstimatedPosition = new Vec3(20_000, 25_000, 8_000); // 5 km ahead, in envelope
+        pilot.Update(sim, 0.1);
+
+        // Both the "Weapons free" transition call and the "Fox 1" launch call are made —
+        // the launch must not preempt the tactical call.
+        var calls = RadioCalls(sim);
+        Assert.Contains(calls, m => m.Contains("Weapons free"));
+        Assert.Contains(calls, m => m.Contains("Fox 1"));
+    }
+
     [Fact]
     public void Leaving_Attack_Triggers_A_WeaponsHeld_Call()
     {

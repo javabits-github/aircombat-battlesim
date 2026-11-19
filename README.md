@@ -20,8 +20,9 @@ same core runs headless in CI, in the terminal, and (later) behind any other fro
   only on their own contact picture; there is no god view anywhere.
 - **Electronic warfare** — RWR, missile approach warning, countermeasures (flares), and
   jamming that degrades enemy radar.
-- **Weapons** — IR missiles with a maneuvering-aware Kalman-guided seeker, guns, and
-  ground SAMs, all with swept proximity fuses.
+- **Weapons** — three air-to-air missile guidance types (IR, semi-active radar, active
+  radar) with a maneuvering-aware Kalman-guided seeker, guns, and ground SAMs, all with
+  swept proximity fuses.
 - **Ground defenses** — early-warning radars, SAM batteries, and mobile truck-mounted SAMs.
 - **Ships, squadrons, terrain, weather** — surface ships, formation flying with orders and
   leader replacement, flat or heightmap terrain, and a weather model.
@@ -99,7 +100,7 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 |---|---|---|
 | `src/AirCombat.Core` | classlib | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet dependencies.** |
 | `src/AirCombat.Terminal` | console | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
-| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (217). |
+| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (255). |
 | `tests/AirCombat.Terminal.Tests` | xunit | CLI arg parsing + renderer projection tests (24). |
 
 Key design choices (see [`STACK.md`](STACK.md) for the full stack):
@@ -121,11 +122,12 @@ Key design choices (see [`STACK.md`](STACK.md) for the full stack):
 dotnet test
 ```
 
-The suite (264 tests) covers the flight model (including the roll channel), sensors +
-data link + EW, weapons, the Kalman seeker, pilot/squadron/ground AI, the combat-maneuver
-library, the radio phrase system, JSON loading, terrain, the unified entity model, the
-TacView exporter, and full-battle determinism — plus the terminal's CLI parsing and
-isometric projection. CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test`
+The suite (279 tests) covers the flight model (including the roll channel), sensors +
+data link + EW, weapons (all three AAM guidance types), the Kalman seeker,
+pilot/squadron/ground AI, the combat-maneuver library, the radio phrase system (including
+the Fox launch calls), JSON loading, terrain, the unified entity model, the TacView
+exporter, and full-battle determinism — plus the terminal's CLI parsing and isometric
+projection. CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test`
 on every push to `main` and on PRs.
 
 ## Repository layout

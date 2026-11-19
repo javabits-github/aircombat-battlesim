@@ -37,9 +37,9 @@ public sealed class WeaponsSystem
         if (target is not { Alive: true } || target.Faction == launcher.Faction) return false;
         if (!launcher.Alive) return false;
 
-        var type = kind == WeaponKind.IrMissile ? MissileTypes.Ir : null;
+        var type = kind.MissileTypeFor();
         if (type is null) return false;
-        if (kind == WeaponKind.IrMissile && launcher.Loadout.IrMissiles <= 0) return false;
+        if (launcher.Loadout.MissileCount(kind) <= 0) return false;
 
         // Fire gate on the sensor estimate (honest), not the true position/aspect.
         var estPos = targetContact.EstimatedPosition;
@@ -48,7 +48,7 @@ public sealed class WeaponsSystem
         var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(estPos - launcher.Pos) - launcher.Heading));
         if (aspect > type.MaxAspect) return false;
 
-        launcher.Loadout.IrMissiles--;
+        launcher.Loadout.ConsumeMissile(kind);
 
         var fwd = Vec3.FromHeading(launcher.Heading);
         var m = new Missile(_sim.NextId())

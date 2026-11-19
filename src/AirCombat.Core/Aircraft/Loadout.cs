@@ -5,9 +5,11 @@ public sealed class Loadout
 {
     /// <summary>Gun rounds remaining.</summary>
     public int GunAmmo { get; set; }
-    /// <summary>Infrared (heat-seeking) air-to-air missiles remaining.</summary>
+    /// <summary>Infrared (heat-seeking) air-to-air missiles remaining (Fox 1).</summary>
     public int IrMissiles { get; set; }
-    /// <summary>Anti-radiation (ARH) missiles remaining — target radars, not aircraft.</summary>
+    /// <summary>Semi-active radar homing air-to-air missiles remaining (Fox 2).</summary>
+    public int SarhMissiles { get; set; }
+    /// <summary>Active radar homing air-to-air missiles remaining (Fox 3).</summary>
     public int ArhMissiles { get; set; }
     /// <summary>Flares remaining (counter IR missiles).</summary>
     public int Flares { get; set; }
@@ -17,25 +19,22 @@ public sealed class Loadout
     /// <summary>
     /// Build a loadout. Guns and missiles default to 0; countermeasures default to 200 each.
     /// </summary>
-    public Loadout(int gunAmmo = 0, int irMissiles = 0, int arhMissiles = 0, int flares = 200, int chaff = 200)
+    public Loadout(int gunAmmo = 0, int irMissiles = 0, int sarhMissiles = 0, int arhMissiles = 0, int flares = 200, int chaff = 200)
     {
         GunAmmo = gunAmmo;
         IrMissiles = irMissiles;
+        SarhMissiles = sarhMissiles;
         ArhMissiles = arhMissiles;
         Flares = flares;
         Chaff = chaff;
     }
 
     /// <summary>Copy this loadout (countermeasures are consumed in place, so pilots clone before spending).</summary>
-    public Loadout Clone() => new(GunAmmo, IrMissiles, ArhMissiles, Flares, Chaff);
+    public Loadout Clone() => new(gunAmmo: GunAmmo, irMissiles: IrMissiles, sarhMissiles: SarhMissiles, arhMissiles: ArhMissiles, flares: Flares, chaff: Chaff);
 
     /// <summary>
-    /// Whether the aircraft can fight air-to-air: guns or IR missiles. ARH (anti-radiation)
-    /// missiles target radars, not aircraft, and the air weapon path (Pilot.ChooseWeaponKind /
-    /// InWeaponEnvelope, WeaponsSystem.TryLaunchMissile) only ever fires IR missiles — so an
-    /// ARH-only loadout must NOT report "has air-to-air weapons", or the pilot would chase a
-    /// target it can never shoot until the 45 s timeout. (An air-launched AARAM is a "Later"
-    /// feature; until then ARH is dead weight on the air path.)
+    /// Whether the aircraft can fight air-to-air: guns or any of the three AAM kinds (IR,
+    /// SARH, ARH). All three are air-to-air weapons the pilot can fire on an aircraft.
     /// </summary>
-    public bool HasAirToAirWeapons => GunAmmo > 0 || IrMissiles > 0;
+    public bool HasAirToAirWeapons => GunAmmo > 0 || IrMissiles > 0 || SarhMissiles > 0 || ArhMissiles > 0;
 }

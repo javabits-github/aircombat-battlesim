@@ -88,6 +88,10 @@ public sealed class Pilot
     // sensor's coasting window keeps a temporarily-masked target in the picture, so a
     // contact does not flicker in and out and re-trigger the call.)
     private readonly HashSet<int> _reportedContacts = new();
+    // The weapon kind launched this tick (set in DoAttack, read by RadioCall, cleared each
+    // tick in Update). Drives the "Fox N" launch call. Not squadron-deduped: each pilot
+    // calls its own launch.
+    private WeaponKind? _launchedThisTick;
 
     private const double MaxTurn = 2.2; // rad/s of commanded yaw
 
@@ -162,6 +166,7 @@ public sealed class Pilot
         }
 
         var prevState = State;
+        _launchedThisTick = null; // reset; DoAttack sets it if a missile launches this tick
         UpdateBody(sim, dt);
         RadioCall(sim, prevState);
     }
@@ -409,15 +414,19 @@ public sealed class Pilot
 
     /// <summary>
     /// Make a radio call for this tick, if the situation warrants one. Runs after the
-    /// state settles (see <see cref="Update"/>). At most one call per tick, by priority:
-    /// missile inbound &gt; new contact &gt; state transition.
+    /// state settles (see <see cref="Update"/>). The tactical call is at most one per
+    /// tick, by priority: missile inbound &gt; new contact &gt; state transition. A Fox
+    /// launch call is made <b>in addition to</b> the tactical call — a launch must not
+    /// preempt "Weapons free" or a contact call-out, and the contact picture is always
+    /// refreshed first so a Fox tick never leaves it stale.
     ///
     /// <para><b>Squadron dedup.</b> Contact call-outs are deduped at the squadron level
     /// (<see cref="Squadron.ReportedContacts"/>): the first pilot to detect a contact makes
     /// the call and the rest of the squadron (who see the same contact via the data link)
     /// stay silent, so a contact is called out once, not once per pilot. The first contact
     /// the squadron reports gets the classic "bandit bandit" alert; later new contacts get
-    /// a bearing report ("contact at X o'clock").</para>
+    /// a bearing report ("contact at X o'clock"). Fox calls are not deduped: each pilot
+    /// calls its own launch.</para>
     /// </summary>
     private void RadioCall(BattleSimulation sim, PilotState prevState)
     {
@@ -425,30 +434,38 @@ public sealed class Pilot
         var ew = sim.GetEwSuite(a.Id);
         var threat = ew?.InboundMissile ?? sim.IncomingMissileOn(a.Id);
 
-        // 1. Missile inbound / break: on the transition into Evade (safety-critical).
+        // Always refresh the contact picture first, so the calls below (and the squadron
+        // dedup set) reflect the current sensors even on a tick that ends in a Fox call.
+        var newContact = UpdateReportedContacts(sim);
+
+        // Tactical call (at most one): missile inbound > new contact > state transition.
         if (State == PilotState.Evade && prevState != PilotState.Evade)
         {
+            // Missile inbound / break: on the transition into Evade (safety-critical).
             RaiseRadio(sim, threat != null ? RadioCallKind.MissileInbound : RadioCallKind.Break,
                 missile: threat?.Type.Name);
-            return;
         }
-
-        // 2. New enemy contact: "bandit" for the first one the squadron reports, a bearing
-        //    report ("contact at X o'clock") for each later new contact.
-        var newContact = UpdateReportedContacts(sim);
-        if (newContact != null)
+        else if (newContact != null)
         {
+            // New enemy contact: "bandit" for the first one the squadron reports, a
+            // bearing report ("contact at X o'clock") for each later new contact.
             var clock = Radio.ClockPosition(a.Heading, a.Pos, newContact.EstimatedPosition);
             var kind = Squadron.ReportedContacts.Count == 0 ? RadioCallKind.Bandit : RadioCallKind.Contact;
             RaiseRadio(sim, kind, clock: clock);
             Squadron.ReportedContacts.Add(newContact.TargetId);
-            return;
+        }
+        else
+        {
+            // State transition calls (weapons free/held, RTB, merging).
+            var call = DecideTransitionCall(prevState, State);
+            if (call != null)
+                RaiseRadio(sim, call.Value);
         }
 
-        // 3. State transition calls (weapons free/held, RTB, merging).
-        var call = DecideTransitionCall(prevState, State);
-        if (call != null)
-            RaiseRadio(sim, call.Value);
+        // Fox: a missile was launched this tick (DoAttack set _launchedThisTick). Made in
+        // addition to the tactical call above; each pilot calls its own launch.
+        if (_launchedThisTick is { } launched)
+            RaiseRadio(sim, RadioCallKind.Fox, fox: launched.FoxNumber());
     }
 
     /// <summary>
@@ -497,9 +514,9 @@ public sealed class Pilot
     }
 
     /// <summary>Raise a radio event: the callsign followed by the phrase (e.g. "Hawkeye 1: Bandit bandit").</summary>
-    private void RaiseRadio(BattleSimulation sim, RadioCallKind kind, int clock = 12, string? missile = null)
+    private void RaiseRadio(BattleSimulation sim, RadioCallKind kind, int clock = 12, string? missile = null, int fox = 1)
     {
-        sim.RaiseEvent(SimEventType.Radio, $"{Aircraft.Callsign}: {Radio.Phrase(kind, clock, missile)}");
+        sim.RaiseEvent(SimEventType.Radio, $"{Aircraft.Callsign}: {Radio.Phrase(kind, clock, missile, fox)}");
     }
 
     private void DoEngage(BattleSimulation sim, double dt)
@@ -592,6 +609,7 @@ public sealed class Pilot
             if (sim.Weapons.TryLaunchMissile(a, contact, kind.Value))
             {
                 _reaction = Math.Max(0.5, 2.0 - a.Skill * 1.5);
+                _launchedThisTick = kind.Value; // RadioCall turns this into a "Fox N" call
                 // After a launch, spread away to dodge the counter-attack.
                 StartManeuver(ManeuverKind.CombatSpread, contact.EstimatedPosition);
             }
@@ -781,13 +799,29 @@ public sealed class Pilot
     private Contact? ContactFor(int targetId) =>
         Aircraft.Contacts.FirstOrDefault(c => c.TargetId == targetId);
 
-    /// <summary>Pick the best available missile for a contact, or null.</summary>
+    /// <summary>
+    /// Whether a contact is inside the envelope of a specific missile kind (using the sensor
+    /// estimate): the pilot must carry it and the contact must be within its launch range and
+    /// aspect. Data-driven via <see cref="WeaponKinds"/>.
+    /// </summary>
+    private bool InEnvelope(WeaponKind kind, double dist, double aspect)
+    {
+        var type = kind.MissileTypeFor();
+        if (type is null) return false;
+        if (Aircraft.Loadout.MissileCount(kind) <= 0) return false;
+        return dist < type.LaunchRange && aspect < type.MaxAspect;
+    }
+
+    /// <summary>
+    /// Pick the best available missile for a contact, or null. Prefers the longest-range
+    /// weapon in envelope (beyond-visual-range ARH first), then medium (SARH), then short (IR).
+    /// </summary>
     private WeaponKind? ChooseWeaponKind(Contact c, double dist)
     {
-        var a = Aircraft;
         var aspect = AspectToContact(c);
-        if (a.Loadout.IrMissiles > 0 && dist < MissileTypes.Ir.LaunchRange && aspect < MissileTypes.Ir.MaxAspect)
-            return WeaponKind.IrMissile;
+        if (InEnvelope(WeaponKind.ArhMissile, dist, aspect)) return WeaponKind.ArhMissile;
+        if (InEnvelope(WeaponKind.SarhMissile, dist, aspect)) return WeaponKind.SarhMissile;
+        if (InEnvelope(WeaponKind.IrMissile, dist, aspect)) return WeaponKind.IrMissile;
         return null;
     }
 
@@ -797,11 +831,10 @@ public sealed class Pilot
         var a = Aircraft;
         var dist = (c.EstimatedPosition - a.Pos).Length;
         var aspect = AspectToContact(c);
-        if (a.Loadout.IrMissiles > 0 && dist < MissileTypes.Ir.LaunchRange && aspect < MissileTypes.Ir.MaxAspect)
-            return true;
-        if (a.Loadout.GunAmmo > 0 && dist < 1_500 && aspect < 0.55)
-            return true;
-        return false;
+        return InEnvelope(WeaponKind.ArhMissile, dist, aspect)
+            || InEnvelope(WeaponKind.SarhMissile, dist, aspect)
+            || InEnvelope(WeaponKind.IrMissile, dist, aspect)
+            || (a.Loadout.GunAmmo > 0 && dist < 1_500 && aspect < 0.55);
     }
 
     private double AspectToContact(Contact c)

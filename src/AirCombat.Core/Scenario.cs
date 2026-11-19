@@ -226,7 +226,8 @@ public static class Scenarios
     /// </summary>
     public static Scenario Skirmish(AircraftModel fencer, int seed = 20_261_116)
     {
-        var fencerLoadout = new Loadout(gunAmmo: 600, irMissiles: 4);
+        // A modern mix: short-range IR (Fox 1), medium-range SARH (Fox 2), long-range ARH (Fox 3).
+        var fencerLoadout = new Loadout(gunAmmo: 600, irMissiles: 4, sarhMissiles: 2, arhMissiles: 2);
         var c = new Vec3(20_000, 20_000, 0); // center of the 40×40 modern area
 
         return new Scenario
@@ -280,7 +281,8 @@ public static class Scenarios
     /// </summary>
     public static Scenario ModernBattle(IReadOnlyDictionary<string, AircraftModel> roster, int seed = 20_261_116)
     {
-        var loadout = new Loadout(gunAmmo: 600, irMissiles: 4);
+        // A modern mix: short-range IR (Fox 1), medium-range SARH (Fox 2), long-range ARH (Fox 3).
+        var loadout = new Loadout(gunAmmo: 600, irMissiles: 4, sarhMissiles: 2, arhMissiles: 2);
         var c = new Vec3(20_000, 20_000, 9_000); // center of the 40×40 modern area, at altitude
 
         // A balanced split of the twelve types: NATO air-superiority/multirole on Blue, a
