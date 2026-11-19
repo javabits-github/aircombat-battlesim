@@ -40,11 +40,11 @@ public class FlightModelTests
 
     /// <summary>Step the flight model <paramref name="ticks"/> times with fixed commands.</summary>
     private static void Step(Aircraft a, int ticks, double turn = 0, double climb = 0,
-        Weather? weather = null, double ground = 0)
+        double roll = 0, Weather? weather = null, double ground = 0)
     {
         var w = weather ?? Weather.Clear();
         for (var i = 0; i < ticks; i++)
-            FlightModel.Step(a, turn, climb, Tick, w, ground);
+            FlightModel.Step(a, turn, climb, roll, Tick, w, ground);
     }
 
     // --- Speed equilibrium (thrust vs drag) -------------------------------------
@@ -218,14 +218,64 @@ public class FlightModelTests
 
         for (var i = 0; i < 100; i++) // 10 s
         {
-            FlightModel.Step(clear, 0, 0, Tick, clearWeather, 0);
-            FlightModel.Step(windy, 0, 0, Tick, windyWeather, 0);
+            FlightModel.Step(clear, 0, 0, 0, Tick, clearWeather, 0);
+            FlightModel.Step(windy, 0, 0, 0, Tick, windyWeather, 0);
         }
 
         // Identical own motion; the only difference is the wind, so the eastward
         // separation should be ≈ wind speed × time = 10 m/s × 10 s = 100 m.
         var dx = windy.Pos.X - clear.Pos.X;
         Assert.InRange(dx, 80, 120);
+    }
+
+    // --- Roll channel --------------------------------------------------------------
+
+    [Fact]
+    public void RollCommand_Integrates_Into_The_Roll_Attitude()
+    {
+        var a = NewAircraft();
+        Step(a, 10, roll: 2.0); // 1 s of rolling at 2 rad/s (under the rate limit)
+        Assert.InRange(a.RollAttitude, 1.8, 2.2);
+        // Roll = bank + attitude; with no turn the bank is ~0, so Roll tracks the attitude.
+        Assert.InRange(a.Roll, 1.8, 2.2);
+    }
+
+    [Fact]
+    public void Roll_Rate_Is_Limited_By_Speed()
+    {
+        var fast = NewAircraft(speed: 300);
+        var slow = NewAircraft(speed: 200);
+        Step(fast, 5, roll: 5.0); // 0.5 s, command beyond the limit; the model clamps it
+        Step(slow, 5, roll: 5.0);
+        // maxRollRate = min(5, 1 + v/100): 4.0 rad/s at 300 m/s vs 3.0 at 200 m/s, so in
+        // 0.5 s the faster airframe rolls ~2 rad vs ~1.5 rad (both under π, no wrap).
+        Assert.True(fast.RollAttitude > slow.RollAttitude,
+            $"Expected the faster airframe to roll further ({fast.RollAttitude:F2} vs {slow.RollAttitude:F2})");
+    }
+
+    [Fact]
+    public void RollAttitude_Self_Rights_When_The_Pilot_Stops_Rolling()
+    {
+        var a = NewAircraft();
+        Step(a, 10, roll: 2.0); // roll to ~2 rad
+        Assert.True(a.RollAttitude > 1.5, $"Expected the aircraft to have rolled, got {a.RollAttitude:F2}");
+        Step(a, 50, roll: 0);   // 5 s with no roll command
+        Assert.True(Math.Abs(a.RollAttitude) < 0.1,
+            $"Expected the stability augmentation to right the airframe, got {a.RollAttitude:F2}");
+    }
+
+    [Fact]
+    public void Inverted_Flight_Flips_The_Climb_Authority()
+    {
+        var upright = NewAircraft(alt: 8_000);
+        var inverted = NewAircraft(alt: 8_000);
+        inverted.RollAttitude = Math.PI; // wings inverted: lift points down
+        Step(upright, 1, climb: 100);
+        Step(inverted, 1, climb: 100);
+        Assert.True(upright.ClimbRate > 0,
+            $"Expected the upright aircraft to climb, got {upright.ClimbRate:F1} m/s");
+        Assert.True(inverted.ClimbRate < 0,
+            $"Expected the inverted aircraft to descend on a climb command, got {inverted.ClimbRate:F1} m/s");
     }
 
     // --- Helpers -----------------------------------------------------------------

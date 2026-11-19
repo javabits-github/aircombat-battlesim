@@ -26,7 +26,15 @@ public sealed class Aircraft : IEntity
     public double Heading { get; set; }        // rad, 0 = north, clockwise
     public double Speed { get; set; }          // horizontal speed, m/s
     public double ClimbRate { get; set; }      // m/s (negative = descending)
-    public double Bank { get; set; }           // rad, + = right
+    public double Bank { get; set; }           // rad, + = right (the coordinated-turn bank)
+    /// <summary>
+    /// The maneuver roll attitude (rad, 0 = wings level, ±π = inverted), integrated by the
+    /// flight model from the pilot's <c>RollCommand</c>. This is the rotation around the
+    /// longitudinal axis used by roll-based combat maneuvers (barrel rolls, splits,
+    /// immelmanns); it is distinct from <see cref="Bank"/> (the sustained coordinated-turn
+    /// bank that drives the yaw). See <see cref="FlightModel.Step"/>.
+    /// </summary>
+    public double RollAttitude { get; set; }
     public double Throttle { get; set; } = 0.8;
     public bool Afterburner { get; set; }
     public double Fuel { get; set; }
@@ -69,8 +77,12 @@ public sealed class Aircraft : IEntity
     /// </summary>
     public Vec3 Velocity => Vec3.FromHeading(Heading) * Speed + new Vec3(0, 0, ClimbRate);
 
-    /// <summary>Roll — the aircraft's bank angle (rad, + = right).</summary>
-    public double Roll => Bank;
+    /// <summary>
+    /// Roll — the total roll attitude (rad, + = right wing down): the coordinated-turn
+    /// <see cref="Bank"/> plus the maneuver <see cref="RollAttitude"/>, wrapped to (-π, π].
+    /// With no maneuver roll (the common case) this is just the bank, as before.
+    /// </summary>
+    public double Roll => MathUtil.WrapAngle(Bank + RollAttitude);
 
     /// <summary>Pitch (rad, + = nose up), derived from the flight-path angle.</summary>
     public double Pitch => Math.Atan2(ClimbRate, Math.Max(1.0, Speed));

@@ -188,6 +188,67 @@ public class PilotTests
         Assert.True(a.Afterburner, "Expected the pilot to light afterburners while evading");
     }
 
+    // --- Combat-maneuver execution ---------------------------------------------------
+
+    [Fact]
+    public void Evading_A_Missile_Behind_Runs_A_Lag_Displacement_Roll()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // A live enemy missile inbound from behind (due south) → aspect ≈ π.
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(20_000, 19_000, 8_000), // 1 km behind
+            Vel = new Vec3(0, 100, 0),
+        };
+        sim.Missiles.Add(m);
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Evade, pilot.State);
+        // The missile is behind → a lag-displacement roll: a hard roll, no turn, afterburners.
+        Assert.True(Math.Abs(pilot.RollCommand) > 1.0,
+            $"Expected a lag-displacement roll, got RollCommand {pilot.RollCommand:F2}");
+        Assert.Equal(0.0, pilot.TurnCommand, 9);
+        Assert.True(a.Afterburner, "Expected afterburners while rolling");
+    }
+
+    [Fact]
+    public void At_Guns_Range_The_Pilot_Runs_A_Guns_Attack_Maneuver()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(gunAmmo: 300));
+        sim.Aircraft.Add(a);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_000)); // 1 km ahead
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Attack, pilot.State);
+        // Same altitude as the target → a barrel-roll attack: a roll + afterburners.
+        Assert.True(Math.Abs(pilot.RollCommand) > 1.0,
+            $"Expected a barrel-roll attack, got RollCommand {pilot.RollCommand:F2}");
+        Assert.True(a.Afterburner, "Expected afterburners during the guns attack");
+    }
+
     // --- SAM-site avoidance ------------------------------------------------------
 
     [Fact]
@@ -254,9 +315,9 @@ public class PilotTests
     }
 
     // --- Honest aim (no god-view) ------------------------------------------------
-    // The pilot must steer toward the sensor *estimate*, not the target's true position.
-    // The contact above (and ContactOn) can carry an estimate in a different direction than
-    // the true target; this test pins that the navigation follows the estimate.
+    // The pilot must steer using the sensor *estimate*, not the target's true position.
+    // The contact below carries an estimate in a different direction than the true
+    // target; this test pins that the pilot's reaction follows the estimate.
 
     [Fact]
     public void The_Pilot_Aims_At_The_Contact_Estimate_Not_The_True_Position()
@@ -266,8 +327,8 @@ public class PilotTests
         // facing north.
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
         sim.Aircraft.Add(a);
-        // The *true* target is due east (90° off the nose).
-        var b = NewAircraft(sim, Faction.Red, new Vec3(25_000, 20_000, 8_000));
+        // The *true* target is due west (90° off the nose, to the left).
+        var b = NewAircraft(sim, Faction.Red, new Vec3(15_000, 20_000, 8_000));
         sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
@@ -288,9 +349,10 @@ public class PilotTests
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
         pilot.Update(sim, 0.1);
 
-        // The pilot must aim at the *estimate* (due north, straight ahead) → no turn. If it
-        // (wrongly) aimed at the *true* position (due east) it would turn hard right.
-        Assert.True(Math.Abs(pilot.TurnCommand) < 0.2,
-            $"Expected the pilot to aim at the contact estimate (straight ahead), got TurnCommand {pilot.TurnCommand:F2}");
+        // The contact is in the IR envelope, so the pilot fires and then starts a combat
+        // spread: it turns *away* from the contact estimate (left, negative). If it
+        // (wrongly) used the *true* position (due west) the spread would turn right.
+        Assert.True(pilot.TurnCommand < -0.1,
+            $"Expected the pilot to spread away from the contact estimate (left), got TurnCommand {pilot.TurnCommand:F2}");
     }
 }

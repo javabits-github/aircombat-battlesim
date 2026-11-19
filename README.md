@@ -13,7 +13,9 @@ same core runs headless in CI, in the terminal, and (later) behind any other fro
 - **Flight physics** — an energy model: speed equilibrium, turn/energy bleed, stall, fuel
   burn, service ceiling, and terrain impact.
 - **AI pilots** — a state machine (inbound → engage → attack → evade → reform, plus
-  loiter / escort / RTB) that flies the squadron and fights.
+  loiter / escort / RTB) that flies the squadron and fights, executing 21 named combat
+  flight maneuvers (combat spread, break, scissors, yo-yos, immelmann, split S, lag
+  displacement roll, and the rest) as data-driven timed profiles.
 - **Honest sensing** — radar, IR and visual sensors plus a faction data link. Pilots act
   only on their own contact picture; there is no god view anywhere.
 - **Electronic warfare** — RWR, missile approach warning, countermeasures (flares), and
@@ -118,10 +120,10 @@ Key design choices (see [`STACK.md`](STACK.md) for the full stack):
 dotnet test
 ```
 
-The suite (174 tests) covers the flight model, sensors + data link + EW, weapons, the
-Kalman seeker, pilot/squadron/ground AI, JSON loading, terrain, the unified entity model,
-the TacView exporter, and full-battle determinism — plus the terminal's CLI parsing and
-isometric projection. CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test`
+The suite (221 tests) covers the flight model (including the roll channel), sensors +
+data link + EW, weapons, the Kalman seeker, pilot/squadron/ground AI, the combat-maneuver
+library, JSON loading, terrain, the unified entity model, the TacView exporter, and
+full-battle determinism — plus the terminal's CLI parsing and isometric projection. CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test`
 on every push to `main` and on PRs.
 
 ## Repository layout
@@ -137,7 +139,7 @@ on every push to `main` and on PRs.
 │   └── maps/            # heightmap map JSON files
 ├── src/
 │   ├── AirCombat.Core/  # the simulation (zero NuGet deps)
-│   │   ├── AI/          # Pilot (AI state machine)
+│   │   ├── AI/          # Pilot (AI state machine), Maneuvers (combat-maneuver library)
 │   │   ├── Aircraft/    # Aircraft, AircraftModel, Loadout, JSON loader
 │   │   ├── EW/          # ElectronicWarfareSuite (RWR, MAW, countermeasures, jammer)
 │   │   ├── Entities/    # IEntity (the unified entity model)

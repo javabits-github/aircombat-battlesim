@@ -34,6 +34,8 @@ The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet
 - **Data-driven, no per-type classes.** `AircraftModel`, `MissileType`, `MapFile`,
   `Weather` are plain data. New aircraft/weapons/maps are added as data or JSON, not
   subclasses. `Aircraft` is runtime state; `AircraftModel` is the static definition.
+  Combat maneuvers are the same: `ManeuverKind` + `Maneuvers` profiles, not per-maneuver
+  classes.
 - **Honest sensing.** Pilots act only on `Aircraft.Contacts` (own sensors + data-link
   shares). RWR uses `OwnContacts`. No god view anywhere.
 - **Unified entity model.** Every dynamic object — aircraft, missiles, ground units
@@ -53,13 +55,18 @@ The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet
   initializer instead (this bit us with `Aircraft.Fuel` and `GroundUnit.Fuel`).
 - **Heading convention:** 0 = north (+Y), increasing clockwise. `Vec3.FromHeading` /
   `Vec3.HeadingOf` implement it. X = east, Y = north, Z = up.
+- **Roll is two things:** `Aircraft.Bank` is the coordinated-turn bank; `RollAttitude`
+  is a separate roll axis integrated from `Pilot.RollCommand` (used by the roll-based
+  combat maneuvers). `IEntity.Roll` is `WrapAngle(Bank + RollAttitude)`. The flight
+  model self-rights `RollAttitude` when the pilot stops rolling, and scales climb
+  authority by `cos(RollAttitude)` (inverted flight flips the climb command).
 - Keep the sim core synchronous and dependency-free. The terminal and any future
   frontend are the only things that may add dependencies.
 
 ## Where things live
 
-- Flight physics: `FlightModel.cs` (energy model, sustained/instantaneous turn, excess-power climb, stall, fuel, terrain).
-- AI: `AI/Pilot.cs` (state machine: Inbound/Engage/Attack/Evade/Reform/Loiter/Escort/Rtb).
+- Flight physics: `FlightModel.cs` (energy model, sustained/instantaneous turn, excess-power climb, roll channel, stall, fuel, terrain).
+- AI: `AI/Pilot.cs` (state machine: Inbound/Engage/Attack/Evade/Reform/Loiter/Escort/Rtb), `AI/Maneuvers.cs` (21 data-driven combat-maneuver profiles: combat spread, break, scissors, yo-yos, immelmann, split S, lag displacement roll, …).
 - Sensors/EW: `Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs`.
 - Weapons: `Weapons/` (`WeaponsSystem`, `Missile`, `Bullet`).
 - Ground/naval: `Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs`.

@@ -42,7 +42,21 @@ public sealed class Pilot
     // Control commands consumed by the flight model.
     public double TurnCommand { get; private set; }
     public double ClimbCommand { get; private set; }
+    /// <summary>
+    /// Desired roll rate (rad/s, + = right wing down) for roll-based combat maneuvers
+    /// (barrel rolls, splits, immelmanns, lag-displacement rolls). The flight model
+    /// integrates this into the aircraft's roll attitude. Zero outside a roll maneuver.
+    /// </summary>
+    public double RollCommand { get; private set; }
     private double _reaction;
+
+    // Active combat-maneuver execution state (see <see cref="Maneuvers"/>). The pilot
+    // selects a maneuver for the current tactical situation, runs it for its duration,
+    // then returns to the normal state logic.
+    private ManeuverKind _maneuver = ManeuverKind.None;
+    private Vec3? _maneuverRef;
+    private int _maneuverSide;
+    private double _maneuverTime;
 
     private const double MaxTurn = 2.2; // rad/s of commanded yaw
 
@@ -64,6 +78,7 @@ public sealed class Pilot
         if (order.Kind == OrderKind.Engage) TaskPoint = order.Point ?? SearchPoint(sim);
         if (order.Kind == OrderKind.Rtb) TaskPoint = sim.Area.BasePosition(Squadron.Faction);
         StateTime = 0;
+        ClearManeuver(); // a new order supersedes any in-flight maneuver
     }
 
     private PilotState EnterEngage(BattleSimulation sim)
@@ -117,6 +132,8 @@ public sealed class Pilot
 
         StateTime += dt;
         if (_reaction > 0) _reaction -= dt;
+        // Reset the roll each tick; only an active roll-based maneuver re-sets it.
+        RollCommand = 0;
 
         var ew = sim.GetEwSuite(a.Id);
 
@@ -128,6 +145,7 @@ public sealed class Pilot
             {
                 State = PilotState.Evade;
                 StateTime = 0;
+                ClearManeuver(); // an inbound missile supersedes any attack maneuver
                 sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} evades {threat.Type.Name}");
             }
             // X10: evade on the MAW's *estimated* position (bearing + rough range), not the
@@ -148,6 +166,7 @@ public sealed class Pilot
                 ? PilotState.Engage
                 : PilotState.Reform;
             StateTime = 0;
+            ClearManeuver(); // the evasion maneuver is over; right the aircraft
         }
 
         // Stall recovery: below stall speed the wing cannot hold the load factor, and the
@@ -384,6 +403,7 @@ public sealed class Pilot
             TargetId = null;
             State = PilotState.Reform;
             StateTime = 0;
+            ClearManeuver();
             return;
         }
 
@@ -393,6 +413,7 @@ public sealed class Pilot
             TargetId = null; // lost the track
             State = PilotState.Reform;
             StateTime = 0;
+            ClearManeuver();
             return;
         }
 
@@ -404,7 +425,11 @@ public sealed class Pilot
         if (kind.HasValue && _reaction <= 0)
         {
             if (sim.Weapons.TryLaunchMissile(a, contact, kind.Value))
+            {
                 _reaction = Math.Max(0.5, 2.0 - a.Skill * 1.5);
+                // After a launch, spread away to dodge the counter-attack.
+                StartManeuver(ManeuverKind.CombatSpread, contact.EstimatedPosition);
+            }
         }
 
         // Guns at close range (visual lock).
@@ -418,26 +443,120 @@ public sealed class Pilot
             State = PilotState.Reform;
             StateTime = 0;
             TargetId = null;
+            ClearManeuver();
             return;
         }
+
+        // Offensive maneuver: at guns range, run a guns attack (high-side pass or
+        // barrel roll) instead of plain pursuit.
+        if (_maneuver == ManeuverKind.None && dist < 1_500)
+            SelectAttackManeuver(contact);
+        if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, dt))
+            return;
 
         NavigateTo(InterceptPoint(contact), dt);
     }
 
     /// <summary>
-    /// Break hard away from an inbound missile. <paramref name="threatPos"/> is the MAW's
-    /// *estimated* missile position (X10) — a bearing + rough range, not the missile's true
-    /// position — so the evasion is honest and carries the MAW's error.
+    /// Evade an inbound missile with a combat maneuver. <paramref name="threatPos"/> is the
+    /// MAW's *estimated* missile position (X10) — a bearing + rough range, not the missile's
+    /// true position — so the evasion is honest and carries the MAW's error. The pilot picks
+    /// a defensive maneuver for the situation (see <see cref="SelectEvadeManeuver"/>) and
+    /// runs it; if none is active it falls back to the classic hard break.
     /// </summary>
     private void DoEvade(BattleSimulation sim, Vec3 threatPos, double dt)
     {
         var a = Aircraft;
+        if (_maneuver == ManeuverKind.None)
+            SelectEvadeManeuver(threatPos);
+        if (_maneuver != ManeuverKind.None && StepManeuver(threatPos, dt))
+            return;
+        // Fallback: the classic hard break away from the threat.
         var away = Vec3.HeadingOf(a.Pos - threatPos);
         var err = MathUtil.WrapAngle(away - a.Heading);
         TurnCommand = MathUtil.Clamp(err * 3.0, -MaxTurn, MaxTurn);
         ClimbCommand = (a.Altitude > threatPos.Z ? -80 : 80) * (0.5 + a.Skill * 0.5);
         a.Throttle = 1.0;
         a.Afterburner = true;
+    }
+
+    // --- Combat-maneuver execution ------------------------------------------------
+
+    /// <summary>Begin running <paramref name="kind"/> (resetting its phase timer).</summary>
+    private void StartManeuver(ManeuverKind kind, Vec3? reference, int side = 0)
+    {
+        _maneuver = kind;
+        _maneuverRef = reference;
+        _maneuverSide = side;
+        _maneuverTime = 0;
+    }
+
+    /// <summary>Clear any active maneuver and right the aircraft.</summary>
+    private void ClearManeuver()
+    {
+        _maneuver = ManeuverKind.None;
+        _maneuverTime = 0;
+        _maneuverRef = null;
+        _maneuverSide = 0;
+        RollCommand = 0;
+    }
+
+    /// <summary>
+    /// Advance the active maneuver by one tick, writing its commands to the control outputs.
+    /// Returns true if the maneuver is still active after this tick, false if it just
+    /// completed (and was cleared).
+    /// </summary>
+    private bool StepManeuver(Vec3? reference, double dt)
+    {
+        if (_maneuver == ManeuverKind.None) return false;
+        _maneuverTime += dt;
+        var duration = Maneuvers.Duration(_maneuver);
+        var phase = MathUtil.Clamp(_maneuverTime / Math.Max(0.1, duration), 0, 1);
+        var cmds = Maneuvers.Commands(_maneuver, Aircraft, phase, reference, _maneuverSide);
+        TurnCommand = cmds.Turn;
+        ClimbCommand = cmds.Climb;
+        RollCommand = cmds.Roll;
+        Aircraft.Throttle = cmds.Throttle;
+        Aircraft.Afterburner = cmds.Afterburner;
+        if (_maneuverTime >= duration)
+        {
+            ClearManeuver();
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Pick a defensive maneuver for the current evasion: a lag-displacement roll if the
+    /// missile is behind, a high yo-yo if we are fast, a low yo-yo if we are slow, a hard
+    /// break if it is close, else a defensive spiral to bleed energy.
+    /// </summary>
+    private void SelectEvadeManeuver(Vec3 threatPos)
+    {
+        var a = Aircraft;
+        var dist = (a.Pos - threatPos).Length;
+        var toThreat = Vec3.HeadingOf(threatPos - a.Pos);
+        var aspect = Math.Abs(MathUtil.WrapAngle(toThreat - a.Heading));
+
+        var maneuver =
+            aspect > Math.PI * 0.6 ? ManeuverKind.LagDisplacementRoll :
+            a.Airspeed > a.Model.MaxSpeed * 0.7 ? ManeuverKind.HighYoYoDefense :
+            a.Airspeed < a.Model.StallSpeed * 1.5 ? ManeuverKind.LowYoYo :
+            dist < 2_000 ? ManeuverKind.Break :
+            ManeuverKind.DefensiveSpiral;
+        StartManeuver(maneuver, threatPos);
+    }
+
+    /// <summary>
+    /// Pick an offensive maneuver for a guns-range attack: a high-side guns pass if we are
+    /// above the target, else a barrel-roll attack.
+    /// </summary>
+    private void SelectAttackManeuver(Contact contact)
+    {
+        var a = Aircraft;
+        var highSide = contact.EstimatedPosition.Z > a.Altitude;
+        StartManeuver(highSide ? ManeuverKind.HighSideGunsPass : ManeuverKind.BarrelRollAttack,
+            contact.EstimatedPosition);
     }
 
     /// <summary>The current sensor contact for a target id, or null if not detected.</summary>

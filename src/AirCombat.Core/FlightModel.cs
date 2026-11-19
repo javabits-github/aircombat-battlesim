@@ -23,9 +23,10 @@ public static class FlightModel
     /// <summary>
     /// Integrate one physics step.
     /// turnCommand: desired yaw rate rad/s (+ right). climbCommand: desired climb rate m/s.
+    /// rollCommand: desired roll rate rad/s (+ right wing down) for roll-based maneuvers.
     /// groundHeight: terrain elevation under the aircraft (meters).
     /// </summary>
-    public static void Step(Aircraft a, double turnCommand, double climbCommand, double dt,
+    public static void Step(Aircraft a, double turnCommand, double climbCommand, double rollCommand, double dt,
         Weather weather, double groundHeight)
     {
         if (!a.Alive) return;
@@ -38,6 +39,29 @@ public static class FlightModel
         var v = Math.Max(1.0, a.Airspeed);
         var rho = AirDensity(a.Altitude, weather.SeaLevelDensity);
         var densityRatio = rho / SeaLevelDensity;
+
+        // --- Roll: integrate the maneuver roll attitude ---
+        // The roll rate is limited by a speed-scaled maximum (a faster airframe can roll
+        // faster, up to a hard cap). The attitude is what roll-based maneuvers (barrel
+        // rolls, splits, immelmanns) build up; it modulates the climb authority below.
+        // When the pilot is not actively rolling, a stability augmentation rights the
+        // airframe back to wings level, so a maneuver that ends inverted (a split S) does
+        // not leave normal navigation permanently flipped.
+        var maxRollRate = Math.Min(5.0, 1.0 + v / 100.0); // rad/s, ~230°/s at 300 m/s
+        if (Math.Abs(rollCommand) < 0.05)
+        {
+            a.RollAttitude = MathUtil.WrapAngle(a.RollAttitude * Math.Exp(-dt * 1.5));
+        }
+        else
+        {
+            var rollRate = MathUtil.Clamp(rollCommand, -maxRollRate, maxRollRate);
+            a.RollAttitude = MathUtil.WrapAngle(a.RollAttitude + rollRate * dt);
+        }
+        // When the wings are inverted the lift vector points down, so the commanded climb
+        // authority flips sign through the roll: cos is 1 at wings level, 0 at 90° (lift
+        // sideways, no vertical authority), -1 at inverted. At RollAttitude = 0 (the
+        // common case) this is exactly 1, so existing behaviour is unchanged.
+        var rollFactor = Math.Cos(a.RollAttitude);
 
         // --- Turn: resolve the requested yaw rate against the G limit ---
         // Sustained turn: the G-limited bank. Holding it bleeds energy via induced drag.
@@ -94,7 +118,13 @@ public static class FlightModel
         // maxClimb = (T - D)·v / (m·g). A hard turn (high induced drag) or thin upper
         // air shrinks this, so turns and climbs compete for the same energy.
         var maxClimb = Math.Max(0.0, (thrust - drag) * v / (m.Mass * G));
-        var targetClimb = MathUtil.Clamp(climbCommand, -200, Math.Min(200, maxClimb));
+        // The commanded climb is in the aircraft frame; the roll factor converts it to the
+        // world frame (inverted → a "climb" command descends). The positive bound is the
+        // excess-power limit; when inverted the aircraft cannot climb at all, so the
+        // positive bound collapses to 0 (it can still dive at the full -200).
+        var effectiveClimbCommand = climbCommand * rollFactor;
+        var maxPosClimb = rollFactor < 0 ? 0.0 : Math.Min(200, maxClimb);
+        var targetClimb = MathUtil.Clamp(effectiveClimbCommand, -200, maxPosClimb);
         if (a.Altitude >= m.MaxAltitude) targetClimb = Math.Min(targetClimb, 0);
         a.ClimbRate += (targetClimb - a.ClimbRate) * Math.Min(1.0, dt * 1.5);
 

@@ -353,9 +353,11 @@ public sealed class BattleSimulation
             if (!a.Alive) continue;
             var wasAlive = a.Alive;
             var ground = Area.Terrain.HeightAt(a.Pos.X, a.Pos.Y);
-            // A pilot-less aircraft (added without a pilot) flies wings-level, no climb.
+            // A pilot-less aircraft (added without a pilot) flies wings-level, no climb,
+            // no roll.
             var pilot = _pilots.TryGetValue(a.Id, out var p) ? p : null;
-            FlightModel.Step(a, pilot?.TurnCommand ?? 0.0, pilot?.ClimbCommand ?? 0.0, dt, Weather, ground);
+            FlightModel.Step(a, pilot?.TurnCommand ?? 0.0, pilot?.ClimbCommand ?? 0.0,
+                pilot?.RollCommand ?? 0.0, dt, Weather, ground);
             // The only way physics kills an aircraft is a terrain impact (missile
             // kills happen in the weapons step below), so a death here is a crash.
             if (wasAlive && !a.Alive)
