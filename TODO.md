@@ -125,6 +125,7 @@ The whole-project review (2026-11-17) recommended **tests before TacView**: the 
 - [ ] SEAD: attack SAM sites/radars (anti-radiation missiles, bombs)
 - [ ] Radar sweeps/flicker and track quality over time
 - [ ] Dynamic weather (moving fronts, wind shear)
+- [ ] Pilot chatter / communications — radio calls between pilots (e.g. "bandit bandit", "Maverick inbound", "break break break", "contact at 6 o'clock") emitted as sim events. Data-driven call phrases keyed to pilot state / maneuver / contact picture (honest sensing: a pilot only reports what its own sensors + data link show); surfaced in the terminal HUD and as TacView `Message` events.
 - [x] Sample heightmap terrain maps — **done 2026-11-18** (Phase 6): `data/maps/ridge.json` (a north-south ridge, 10×10 grid @ 4 km cells, peak 1500 m) and `data/maps/hills.json` (an asymmetric hill, peak 1000 m); both load via `MapLoader` and are selectable with the terminal's `--map <name|path>` flag.
 - [ ] Replay files (seed + input log)
 - [ ] Unity / web frontend consuming AirCombat.Core
