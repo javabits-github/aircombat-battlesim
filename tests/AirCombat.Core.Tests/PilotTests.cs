@@ -532,4 +532,226 @@ public class PilotTests
         Assert.True(pilot.TurnCommand < -0.1,
             $"Expected the pilot to spread away from the contact estimate (left), got TurnCommand {pilot.TurnCommand:F2}");
     }
+
+    // --- Radio / communications --------------------------------------------------
+    // The pilot talks over the tactical net. Honest sensing: every call describes only
+    // what the pilot's own sensors + data link show (its contact picture) and its own
+    // state. These pin that the right call is raised for the right situation, that the
+    // bearing report follows the sensor *estimate* (not truth), and that a steady state
+    // is silent.
+
+    /// <summary>The radio calls (message text) in the battle log, in order.</summary>
+    private static List<string> RadioCalls(BattleSimulation sim) =>
+        sim.Events.Where(e => e.Type == SimEventType.Radio).Select(e => e.Message).ToList();
+
+    [Fact]
+    public void A_New_Contact_Triggers_A_Bandit_Call()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead, out of envelope
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1);
+
+        var calls = RadioCalls(sim);
+        Assert.Single(calls);
+        Assert.Contains("Bandit", calls[0]);
+    }
+
+    [Fact]
+    public void A_Second_New_Contact_Triggers_A_Contact_Call_With_Clock()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead
+        var c = NewAircraft(sim, Faction.Red, new Vec3(30_000, 20_000, 8_000)); // 10 km to the right (3 o'clock)
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b); sim.Aircraft.Add(c);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos)); // only b initially
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1); // b is the first contact → "Bandit bandit"
+        Assert.Contains("Bandit", RadioCalls(sim)[^1]);
+
+        // A second, distinct contact appears to the pilot's right.
+        a.Contacts.Add(ContactOn(c, a.Pos));
+        pilot.Update(sim, 0.1); // c is a later new contact → "Contact at 3 o'clock"
+
+        Assert.Contains(RadioCalls(sim), m => m.Contains("Contact at 3 o'clock"));
+    }
+
+    [Fact]
+    public void An_Inbound_Missile_Triggers_A_MissileInbound_Call()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // A live enemy missile inbound, within the 7 km missile-approach band.
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(21_000, 20_000, 8_000), // 1 km ahead
+            Vel = new Vec3(-100, 0, 0),
+        };
+        sim.Missiles.Add(m);
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Contains(RadioCalls(sim), m => m.Contains("inbound"));
+    }
+
+    [Fact]
+    public void Entering_Attack_Triggers_A_WeaponsFree_Call()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead, out of envelope
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        var contact = ContactOn(b, a.Pos); // 10 km ahead
+        a.Contacts.Add(contact);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1); // b is new → "Bandit bandit"; out of envelope → stays Engage
+        Assert.Contains("Bandit", RadioCalls(sim)[^1]);
+
+        // The contact closes into the IR envelope → the pilot transitions to Attack.
+        contact.EstimatedPosition = new Vec3(20_000, 25_000, 8_000); // 5 km ahead, in envelope
+        pilot.Update(sim, 0.1);
+
+        Assert.Contains(RadioCalls(sim), m => m.Contains("Weapons free"));
+    }
+
+    [Fact]
+    public void Leaving_Attack_Triggers_A_WeaponsHeld_Call()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_000)); // 1 km ahead, in envelope
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1); // contact in envelope → Attack; b is new → "Bandit bandit"
+        Assert.Equal(PilotState.Attack, pilot.State);
+
+        // The pilot loses the track → Reform → "Weapons held".
+        a.Contacts.Clear();
+        pilot.Update(sim, 0.1);
+        Assert.Equal(PilotState.Reform, pilot.State);
+
+        Assert.Contains(RadioCalls(sim), m => m.Contains("Weapons held"));
+    }
+
+    [Fact]
+    public void Low_Fuel_Triggers_A_Rtb_Call()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), fuel: 100); // < 400 reserve
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1); // low fuel → Rtb
+
+        Assert.Equal(PilotState.Rtb, pilot.State);
+        Assert.Contains(RadioCalls(sim), m => m.Contains("RTB"));
+    }
+
+    [Fact]
+    public void The_Radio_Call_Uses_The_Contact_Estimate_Not_The_True_Position()
+    {
+        var sim = NewSim();
+        // Facing north (heading 0), at the map center.
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        sim.Aircraft.Add(a);
+        // First contact: due north (12 o'clock) — just to mark that the pilot has seen a bandit.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 25_000, 8_000)); // 5 km ahead
+        sim.Aircraft.Add(b);
+        // Second contact: its *true* position is due west (9 o'clock), but the sensor
+        // *estimate* is due east (3 o'clock) — the opposite of truth.
+        var c = NewAircraft(sim, Faction.Red, new Vec3(15_000, 20_000, 8_000));
+        sim.Aircraft.Add(c);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos)); // first contact, due north
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1); // b is the first contact → "Bandit bandit"
+
+        a.Contacts.Add(new Contact
+        {
+            TargetId = c.Id,
+            EstimatedPosition = new Vec3(25_000, 20_000, 8_000), // due east (3 o'clock)
+            EstimatedVelocity = Vec3.Zero,
+            Range = 5_000,
+            Quality = 1.0,
+            Source = SensorType.Radar,
+        });
+        pilot.Update(sim, 0.1); // c is a later new contact → "Contact at 3 o'clock" (the estimate)
+
+        // The bearing report must follow the *estimate* (3 o'clock), not the true position (9 o'clock).
+        var calls = RadioCalls(sim);
+        Assert.Contains(calls, m => m.Contains("3 o'clock"));
+        Assert.DoesNotContain(calls, m => m.Contains("9 o'clock"));
+    }
+
+    [Fact]
+    public void No_Radio_Call_When_Nothing_Changes()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead, out of envelope
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1); // b is new → "Bandit bandit"
+        Assert.Single(RadioCalls(sim));
+
+        // The contact is already reported and the state is unchanged → no new call.
+        pilot.Update(sim, 0.1);
+        Assert.Single(RadioCalls(sim));
+    }
 }

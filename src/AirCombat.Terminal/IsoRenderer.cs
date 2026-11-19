@@ -23,10 +23,10 @@ public sealed class IsoRenderer
     private readonly bool _useColor;
 
     // ANSI color indices.
-    private const int CDefault = 0, CBlue = 1, CRed = 2, CDim = 3, CGreen = 4, CYellow = 5;
+    private const int CDefault = 0, CBlue = 1, CRed = 2, CDim = 3, CGreen = 4, CYellow = 5, CCyan = 6;
     private static readonly string[] Ansi =
     {
-        "\x1b[0m", "\x1b[34m", "\x1b[31m", "\x1b[2m", "\x1b[32m", "\x1b[33m",
+        "\x1b[0m", "\x1b[34m", "\x1b[31m", "\x1b[2m", "\x1b[32m", "\x1b[33m", "\x1b[36m",
     };
 
     /// <summary>
@@ -174,7 +174,7 @@ public sealed class IsoRenderer
             sb.Append($"{sel}[{i}] {s.Name,-12} {s.Faction,-4} {alive}/{total}  {s.Order.Kind,-7} {stats}\n");
         }
 
-        // Event log (most recent last).
+        // Event log (most recent last). Radio calls are highlighted in cyan.
         sb.Append("Events:\n");
         var events = _sim.Events;
         var start = Math.Max(0, events.Count - 5);
@@ -182,7 +182,12 @@ public sealed class IsoRenderer
         {
             var ev = events[e];
             var et = (int)ev.Time;
-            sb.Append($"  {et / 3600:00}:{et / 60 % 60:00}:{et % 60:00}  {ev.Message}\n");
+            var stamp = $"  {et / 3600:00}:{et / 60 % 60:00}:{et % 60:00}  ";
+            if (_useColor && ev.Type == SimEventType.Radio)
+                sb.Append(Ansi[CCyan]).Append(stamp).Append(ev.Message).Append(Ansi[CDefault]);
+            else
+                sb.Append(stamp).Append(ev.Message);
+            sb.Append('\n');
         }
         if (events.Count == 0) sb.Append("  (none)\n");
 

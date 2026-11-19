@@ -78,6 +78,20 @@ public sealed class Pilot
     private int _maneuverSide;
     private double _maneuverTime;
 
+    // Radio / communications state (see <see cref="Radio"/>). The pilot reports only what
+    // its own sensors + data link show (honest sensing): new contacts from its picture,
+    // the MAW's missile type, and its own state transitions. No RNG is used, so the calls
+    // are a pure function of the (deterministic) state and never shift the sim's RNG
+    // sequence (the battle dynamics are unchanged).
+    // The enemy contacts this pilot has already reported. A contact is reported once per
+    // appearance: it is "new" while it is in the picture but not yet in this set. (The
+    // sensor's coasting window keeps a temporarily-masked target in the picture, so a
+    // contact does not flicker in and out and re-trigger the call.)
+    private readonly HashSet<int> _reportedContacts = new();
+    // Whether the pilot has ever reported a contact: the first gets the classic "bandit
+    // bandit" alert, later new contacts get a bearing report ("contact at X o'clock").
+    private bool _hasHadContact;
+
     private const double MaxTurn = 2.2; // rad/s of commanded yaw
 
     /// <summary>React to a new squadron order by entering the appropriate state.</summary>
@@ -149,6 +163,20 @@ public sealed class Pilot
             State = PilotState.Dead;
             return;
         }
+
+        var prevState = State;
+        UpdateBody(sim, dt);
+        RadioCall(sim, prevState);
+    }
+
+    /// <summary>
+    /// The tactical decision logic for one tick (state machine + maneuvers + navigation).
+    /// Split from <see cref="Update"/> so the radio step runs after the state settles, even
+    /// on the early returns (missile inbound, stall recovery, SAM avoidance).
+    /// </summary>
+    private void UpdateBody(BattleSimulation sim, double dt)
+    {
+        var a = Aircraft;
 
         StateTime += dt;
         if (_reaction > 0) _reaction -= dt;
@@ -373,6 +401,96 @@ public sealed class Pilot
             if (outOfMap)
                 sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} returning to the battle area");
         }
+    }
+
+    // --- Radio / communications ---------------------------------------------------
+    //
+    // The pilot talks over the tactical net. Honest sensing: every call describes only
+    // what the pilot's own sensors + data link show (its contact picture) and its own
+    // state — never the target's true state. No RNG is used, so the calls are a pure
+    // function of the (deterministic) state and never shift the sim's RNG sequence.
+
+    /// <summary>
+    /// Make a radio call for this tick, if the situation warrants one. Runs after the
+    /// state settles (see <see cref="Update"/>). At most one call per tick, by priority:
+    /// missile inbound &gt; new contact &gt; state transition.
+    /// </summary>
+    private void RadioCall(BattleSimulation sim, PilotState prevState)
+    {
+        var a = Aircraft;
+        var ew = sim.GetEwSuite(a.Id);
+        var threat = ew?.InboundMissile ?? sim.IncomingMissileOn(a.Id);
+
+        // 1. Missile inbound / break: on the transition into Evade (safety-critical).
+        if (State == PilotState.Evade && prevState != PilotState.Evade)
+        {
+            RaiseRadio(sim, threat != null ? RadioCallKind.MissileInbound : RadioCallKind.Break,
+                missile: threat?.Type.Name);
+            return;
+        }
+
+        // 2. New enemy contact: "bandit" for the first one the pilot ever sees, a bearing
+        //    report ("contact at X o'clock") for each later new contact.
+        var newContact = UpdateReportedContacts(sim);
+        if (newContact != null)
+        {
+            var clock = Radio.ClockPosition(a.Heading, a.Pos, newContact.EstimatedPosition);
+            RaiseRadio(sim, _hasHadContact ? RadioCallKind.Contact : RadioCallKind.Bandit, clock: clock);
+            _hasHadContact = true;
+            return;
+        }
+
+        // 3. State transition calls (weapons free/held, RTB, merging).
+        var call = DecideTransitionCall(prevState, State);
+        if (call != null)
+            RaiseRadio(sim, call.Value);
+    }
+
+    /// <summary>
+    /// Refresh <see cref="_reportedContacts"/> to match the current contact picture and
+    /// return the first enemy contact the pilot has not yet reported (or null). Honest:
+    /// iterates the pilot's own <see cref="Aircraft.Contacts"/> (sensors + data link), not
+    /// truth. A contact that disappears and reappears is reported again.
+    /// </summary>
+    private Contact? UpdateReportedContacts(BattleSimulation sim)
+    {
+        var a = Aircraft;
+        var current = new HashSet<int>(a.Contacts.Count);
+        Contact? newContact = null;
+        foreach (var c in a.Contacts)
+        {
+            var target = sim.GetAircraft(c.TargetId);
+            if (target is not { Alive: true } || target.Faction == a.Faction) continue;
+            current.Add(c.TargetId);
+            if (newContact == null && !_reportedContacts.Contains(c.TargetId))
+                newContact = c;
+        }
+        _reportedContacts.Clear();
+        foreach (var id in current) _reportedContacts.Add(id);
+        return newContact;
+    }
+
+    /// <summary>
+    /// The radio call for a state transition, or null if none. Entering Evade is handled
+    /// separately (missile inbound / break); leaving Attack to Reform is "weapons held".
+    /// </summary>
+    private static RadioCallKind? DecideTransitionCall(PilotState prev, PilotState now)
+    {
+        if (prev == now) return null;
+        if (now == PilotState.Reform)
+            return prev == PilotState.Attack ? RadioCallKind.WeaponsHeld : RadioCallKind.Reform;
+        return now switch
+        {
+            PilotState.Attack => RadioCallKind.WeaponsFree,
+            PilotState.Rtb => RadioCallKind.Rtb,
+            _ => null,
+        };
+    }
+
+    /// <summary>Raise a radio event: the callsign followed by the phrase (e.g. "Hawkeye 1: Bandit bandit").</summary>
+    private void RaiseRadio(BattleSimulation sim, RadioCallKind kind, int clock = 12, string? missile = null)
+    {
+        sim.RaiseEvent(SimEventType.Radio, $"{Aircraft.Callsign}: {Radio.Phrase(kind, clock, missile)}");
     }
 
     private void DoEngage(BattleSimulation sim, double dt)

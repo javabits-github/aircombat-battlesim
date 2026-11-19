@@ -26,6 +26,8 @@ public enum SimEventType
     Fuel,
     /// <summary>A squadron was wiped out.</summary>
     Wipeout,
+    /// <summary>A pilot radio call over the tactical net (e.g. "bandit bandit").</summary>
+    Radio,
 }
 
 /// <summary>A timestamped battle event, used for the log and for tests.</summary>
