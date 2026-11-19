@@ -237,8 +237,8 @@ internal static class Program
                 // backlog is capped to avoid a spiral of death at high speeds.
                 tickAccumulator += elapsed * speed;
                 tickAccumulator = Math.Min(tickAccumulator, 2000 * Tick);
-                var ticks = (int)tickAccumulator;
-                tickAccumulator -= ticks;
+                var ticks = (int)(tickAccumulator / Tick);
+                tickAccumulator -= ticks * Tick;
                 for (var i = 0; i < ticks && !sim.BattleOver; i++)
                 {
                     sim.Tick(Tick);
