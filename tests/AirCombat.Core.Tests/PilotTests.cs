@@ -741,6 +741,31 @@ public class PilotTests
     }
 
     [Fact]
+    public void A_Guns_Call_Is_Made_Once_Per_Gun_Attack_Not_Every_Tick()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(gunAmmo: 600), heading: 0);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_000)); // 1 km ahead, in gun range
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos)); // 1 km dead ahead, in the gun envelope
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // Drive the pilot directly (no physics step, so the geometry is fixed): the cannon
+        // fires every tick, but "Guns guns guns" must be called only on the first.
+        for (var i = 0; i < 10; i++)
+            pilot.Update(sim, 0.1);
+
+        var gunsCalls = RadioCalls(sim).Where(m => m.Contains("Guns")).ToList();
+        Assert.True(gunsCalls.Count == 1,
+            $"Expected exactly one 'Guns guns guns' call (one per gun-attack episode), but found {gunsCalls.Count}");
+    }
+
+    [Fact]
     public void Leaving_Attack_Triggers_A_WeaponsHeld_Call()
     {
         var sim = NewSim();

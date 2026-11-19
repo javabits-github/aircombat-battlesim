@@ -177,6 +177,23 @@ public class BattleSmokeTests
     }
 
     [Fact]
+    public void Full_ModernBattle_Makes_Guns_Calls()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+        var sim = Run(Scenarios.ModernBattle(roster), FullBattleTicks);
+
+        Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
+
+        // Pilots fire guns at close range (and the modern battle has close fights), so at
+        // least one "Guns guns guns" call should appear. Seeded ⇒ stable.
+        var gunsCalls = sim.Events
+            .Where(e => e.Type == SimEventType.Radio && e.Message.Contains("Guns"))
+            .Select(e => e.Message)
+            .ToList();
+        Assert.True(gunsCalls.Count > 0, "Expected at least one 'Guns guns guns' call in the battle");
+    }
+
+    [Fact]
     public void AllEntities_Contains_The_Deployed_Population()
     {
         var sim = Scenarios.Skirmish(TestData.Fencer()).Build();

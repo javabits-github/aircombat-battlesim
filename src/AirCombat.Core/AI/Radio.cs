@@ -18,6 +18,8 @@ public enum RadioCallKind
     MissileInbound,
     /// <summary>We have just launched a missile ("Fox 1/2/3" by guidance type).</summary>
     Fox,
+    /// <summary>We are firing our cannon at a target ("guns guns guns").</summary>
+    Guns,
     /// <summary>We are breaking away from a threat.</summary>
     Break,
     /// <summary>We are attacking a target.</summary>
@@ -50,6 +52,7 @@ public static class Radio
         [RadioCallKind.Contact] = "Contact at {clock} o'clock",
         [RadioCallKind.MissileInbound] = "{missile} inbound",
         [RadioCallKind.Fox] = "Fox {fox}",
+        [RadioCallKind.Guns] = "Guns guns guns",
         [RadioCallKind.Break] = "Break break break",
         [RadioCallKind.WeaponsFree] = "Weapons free",
         [RadioCallKind.WeaponsHeld] = "Weapons held",

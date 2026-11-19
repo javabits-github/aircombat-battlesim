@@ -60,6 +60,7 @@ public class RadioTests
     [InlineData(RadioCallKind.WeaponsHeld, "Weapons held")]
     [InlineData(RadioCallKind.Rtb, "RTB, RTB")]
     [InlineData(RadioCallKind.Reform, "Merging, merging")]
+    [InlineData(RadioCallKind.Guns, "Guns guns guns")]
     public void Phrase_Returns_The_Static_Phrase_For_Kinds_Without_Placeholders(RadioCallKind kind, string expected)
     {
         Assert.Equal(expected, Radio.Phrase(kind));

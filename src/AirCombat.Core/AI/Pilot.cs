@@ -92,6 +92,12 @@ public sealed class Pilot
     // tick in Update). Drives the "Fox N" launch call. Not squadron-deduped: each pilot
     // calls its own launch.
     private WeaponKind? _launchedThisTick;
+    // Whether the cannon fired this tick (set in DoAttack from FireGuns, cleared each tick
+    // in Update) and whether it fired last tick. The "Guns guns guns" call is made on the
+    // transition into gun fire (firing this tick but not last) — the cannon fires
+    // continuously, so it must not be repeated every tick. Not squadron-deduped.
+    private bool _firingGuns;
+    private bool _firingGunsLastTick;
 
     private const double MaxTurn = 2.2; // rad/s of commanded yaw
 
@@ -167,8 +173,10 @@ public sealed class Pilot
 
         var prevState = State;
         _launchedThisTick = null; // reset; DoAttack sets it if a missile launches this tick
+        _firingGuns = false;      // reset; DoAttack sets it if the cannon fires this tick
         UpdateBody(sim, dt);
         RadioCall(sim, prevState);
+        _firingGunsLastTick = _firingGuns; // remember for next tick's gun-fire transition
     }
 
     /// <summary>
@@ -416,17 +424,19 @@ public sealed class Pilot
     /// Make a radio call for this tick, if the situation warrants one. Runs after the
     /// state settles (see <see cref="Update"/>). The tactical call is at most one per
     /// tick, by priority: missile inbound &gt; new contact &gt; state transition. A Fox
-    /// launch call is made <b>in addition to</b> the tactical call — a launch must not
-    /// preempt "Weapons free" or a contact call-out, and the contact picture is always
-    /// refreshed first so a Fox tick never leaves it stale.
+    /// launch call and a "Guns guns guns" call are made <b>in addition to</b> the tactical
+    /// call — a launch or a gun attack must not preempt "Weapons free" or a contact
+    /// call-out, and the contact picture is always refreshed first so an action tick never
+    /// leaves it stale. The Guns call fires once on the transition into gun fire (the
+    /// cannon fires continuously, so it is not repeated every tick).
     ///
     /// <para><b>Squadron dedup.</b> Contact call-outs are deduped at the squadron level
     /// (<see cref="Squadron.ReportedContacts"/>): the first pilot to detect a contact makes
     /// the call and the rest of the squadron (who see the same contact via the data link)
     /// stay silent, so a contact is called out once, not once per pilot. The first contact
     /// the squadron reports gets the classic "bandit bandit" alert; later new contacts get
-    /// a bearing report ("contact at X o'clock"). Fox calls are not deduped: each pilot
-    /// calls its own launch.</para>
+    /// a bearing report ("contact at X o'clock"). Fox and Guns calls are not deduped: each
+    /// pilot calls its own launch / gun attack.</para>
     /// </summary>
     private void RadioCall(BattleSimulation sim, PilotState prevState)
     {
@@ -466,6 +476,11 @@ public sealed class Pilot
         // addition to the tactical call above; each pilot calls its own launch.
         if (_launchedThisTick is { } launched)
             RaiseRadio(sim, RadioCallKind.Fox, fox: launched.FoxNumber());
+
+        // Guns: the cannon started firing this tick (firing now, not last tick). Made in
+        // addition to the tactical call; called once per gun attack, not every tick.
+        if (_firingGuns && !_firingGunsLastTick)
+            RaiseRadio(sim, RadioCallKind.Guns);
     }
 
     /// <summary>
@@ -615,8 +630,9 @@ public sealed class Pilot
             }
         }
 
-        // Guns at close range (visual lock).
-        sim.Weapons.FireGuns(a, contact, dt);
+        // Guns at close range (visual lock). FireGuns reports whether rounds actually went
+        // out; RadioCall turns the *start* of a gun attack into a "Guns guns guns" call.
+        _firingGuns = sim.Weapons.FireGuns(a, contact, dt);
 
         // Disengage when it no longer makes sense.
         var noWeapons = !a.Loadout.HasAirToAirWeapons;

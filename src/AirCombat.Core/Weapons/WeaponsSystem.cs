@@ -109,14 +109,15 @@ public sealed class WeaponsSystem
     /// Gun attack: if the target is in range and aspect, fire real projectile rounds
     /// (each a <see cref="Bullet"/> dynamic object) at the weapon's fire rate. Skill
     /// shapes the aim error; a round only scores if its flight path actually reaches the
-    /// target — a true projectile model, not instant hit.
+    /// target — a true projectile model, not instant hit. Returns whether any rounds were
+    /// actually fired this call (so the pilot can announce the start of a gun attack).
     /// </summary>
-    public void FireGuns(Aircraft shooter, Contact targetContact, double dt)
+    public bool FireGuns(Aircraft shooter, Contact targetContact, double dt)
     {
         var target = _sim.GetAircraft(targetContact.TargetId);
-        if (target is not { Alive: true }) return;
-        if (!shooter.Alive || shooter.Loadout.GunAmmo <= 0) return;
-        if (shooter.Faction == target.Faction) return; // no friendly fire
+        if (target is not { Alive: true }) return false;
+        if (!shooter.Alive || shooter.Loadout.GunAmmo <= 0) return false;
+        if (shooter.Faction == target.Faction) return false; // no friendly fire
 
         const double maxRange = 1_500;
         const double maxAspect = 0.55; // ~31°
@@ -124,9 +125,9 @@ public sealed class WeaponsSystem
         // Envelope on the sensor estimate (honest), not the true position/aspect.
         var estPos = targetContact.EstimatedPosition;
         var dist = (estPos - shooter.Pos).Length;
-        if (dist > maxRange || dist < 50) return;
+        if (dist > maxRange || dist < 50) return false;
         var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(estPos - shooter.Pos) - shooter.Heading));
-        if (aspect > maxAspect) return;
+        if (aspect > maxAspect) return false;
 
         var accuracy = shooter.Skill * (1.0 - aspect / maxAspect) * (1.0 - 0.4 * dist / maxRange);
 
@@ -135,11 +136,12 @@ public sealed class WeaponsSystem
         var rounds = (int)acc;
         _gunAccum[shooter.Id] = acc - rounds;
         rounds = Math.Min(rounds, shooter.Loadout.GunAmmo);
-        if (rounds <= 0) return;
+        if (rounds <= 0) return false;
 
         shooter.Loadout.GunAmmo -= rounds;
         for (var i = 0; i < rounds; i++)
             SpawnBullet(shooter, target, targetContact, accuracy);
+        return true;
     }
 
     private void SpawnBullet(Aircraft shooter, Aircraft target, Contact targetContact, double accuracy)

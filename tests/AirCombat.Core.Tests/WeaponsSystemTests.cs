@@ -341,6 +341,23 @@ public class WeaponsSystemTests
     }
 
     [Fact]
+    public void FireGuns_Reports_Whether_Rounds_Were_Fired()
+    {
+        var sim = NewSim();
+        var shooter = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(gunAmmo: 1_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 500, 8_000)); // 500 m ahead, in range
+        sim.Aircraft.Add(shooter); sim.Aircraft.Add(target);
+
+        Assert.True(sim.Weapons.FireGuns(shooter, ContactOn(target, shooter.Pos, SensorType.Visual), 0.1),
+            "Expected rounds to fire on a target in range");
+
+        var far = NewAircraft(sim, Faction.Red, new Vec3(0, 5_000, 8_000)); // 5 km ahead, out of range
+        sim.Aircraft.Add(far);
+        Assert.False(sim.Weapons.FireGuns(shooter, ContactOn(far, shooter.Pos, SensorType.Visual), 0.1),
+            "Expected no rounds on a target out of range");
+    }
+
+    [Fact]
     public void Gun_Fire_Rate_Accumulates_Over_Ticks()
     {
         var sim = NewSim();
