@@ -26,8 +26,8 @@ public class BattleSmokeTests
         const int seed = 42;
         const int ticks = 2_000; // 200 s of sim time
 
-        var a = Run(Scenarios.Skirmish(seed), ticks);
-        var b = Run(Scenarios.Skirmish(seed), ticks);
+        var a = Run(Scenarios.Skirmish(TestData.Fencer(), seed), ticks);
+        var b = Run(Scenarios.Skirmish(TestData.Fencer(), seed), ticks);
 
         // Aircraft (the original check).
         Assert.Equal(a.Aircraft.Count, b.Aircraft.Count);
@@ -97,8 +97,8 @@ public class BattleSmokeTests
     public void Different_Seed_Produces_Different_Outcome()
     {
         const int ticks = 2_000;
-        var a = Run(Scenarios.Skirmish(1), ticks);
-        var b = Run(Scenarios.Skirmish(2), ticks);
+        var a = Run(Scenarios.Skirmish(TestData.Fencer(), 1), ticks);
+        var b = Run(Scenarios.Skirmish(TestData.Fencer(), 2), ticks);
 
         // With different seeds the RNG drives different aim/error, so at least one
         // aircraft should end up in a different place.
@@ -119,7 +119,7 @@ public class BattleSmokeTests
     [Fact]
     public void Full_Skirmish_Fights_To_A_Winner_With_Casualties()
     {
-        var sim = Run(Scenarios.Skirmish(), FullBattleTicks);
+        var sim = Run(Scenarios.Skirmish(TestData.Fencer()), FullBattleTicks);
 
         Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
         Assert.NotNull(sim.Result);
@@ -138,7 +138,7 @@ public class BattleSmokeTests
     [Fact]
     public void Full_ModernBattle_Fights_To_A_Winner_With_Casualties()
     {
-        var roster = AircraftModelLoader.LoadDirectory(AircraftDataDir());
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         var sim = Run(Scenarios.ModernBattle(roster), FullBattleTicks);
 
         Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
@@ -156,7 +156,7 @@ public class BattleSmokeTests
     [Fact]
     public void AllEntities_Contains_The_Deployed_Population()
     {
-        var sim = Scenarios.Skirmish().Build();
+        var sim = Scenarios.Skirmish(TestData.Fencer()).Build();
         var entities = sim.AllEntities.ToList();
 
         // 16 aircraft + 6 ground units + 2 ships, no missiles/bullets at t=0.
@@ -176,24 +176,10 @@ public class BattleSmokeTests
         }
     }
 
-    /// <summary>
-    /// Locate the repo's <c>data/aircraft</c> directory by walking up from the test
-    /// output directory (mirrors <see cref="JsonLoadingTests"/>).
-    /// </summary>
-    private static string AircraftDataDir()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            var candidate = new DirectoryInfo(Path.Combine(dir.FullName, "data", "aircraft"));
-            if (candidate.Exists) return candidate.FullName;
-        }
-        throw new DirectoryNotFoundException($"Could not locate data/aircraft from {AppContext.BaseDirectory}");
-    }
-
     [Fact]
     public void ModernBattle_Fields_All_Twelve_Types_In_A_Balanced_Split()
     {
-        var roster = AircraftModelLoader.LoadDirectory(AircraftDataDir());
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         var sim = Scenarios.ModernBattle(roster).Build();
 
         // Twelve types, two aircraft each = 24 total, split 12/12 across the factions.
@@ -218,7 +204,7 @@ public class BattleSmokeTests
     {
         // Run long enough that missiles and gun rounds are spawned (and some are live),
         // so the check covers every entity kind, not just the initial population.
-        var sim = Run(Scenarios.Skirmish(7), 2_000);
+        var sim = Run(Scenarios.Skirmish(TestData.Fencer(), 7), 2_000);
 
         var ids = sim.AllEntities.Select(e => e.Id).ToList();
         var distinct = ids.Distinct().Count();

@@ -62,10 +62,11 @@ internal static class Program
 
     /// <summary>
     /// Build the simulation for the requested scenario. <c>skirmish</c> is the built-in
-    /// two-squadron dogfight; <c>modern</c> loads the twelve data-driven aircraft from
-    /// <c>data/aircraft</c> and fields them all in a multi-type battle. An optional
-    /// <c>mapPath</c> (a <c>--map</c> file) overrides the scenario's map — e.g. a
-    /// heightmap from <c>data/maps</c> — so the battle runs over real terrain.
+    /// two-squadron dogfight (the Fencer, loaded from <c>data/aircraft</c>); <c>modern</c>
+    /// loads the data-driven roster from <c>data/aircraft</c> and fields twelve of them in
+    /// a multi-type battle. An optional <c>mapPath</c> (a <c>--map</c> file) overrides the
+    /// scenario's map — e.g. a heightmap from <c>data/maps</c> — so the battle runs over
+    /// real terrain.
     /// </summary>
     private static BattleSimulation CreateSim(string scenarioName, int seed, string? mapPath, out string? error)
     {
@@ -73,8 +74,7 @@ internal static class Program
         switch (scenarioName)
         {
             case "skirmish":
-                scenario = Scenarios.Skirmish(seed);
-                error = null;
+                scenario = CreateSkirmishScenario(seed, out error);
                 break;
             case "modern":
                 scenario = CreateModernScenario(seed, out error);
@@ -127,6 +127,22 @@ internal static class Program
             if (File.Exists(candidate)) return candidate;
         }
         return arg; // let MapLoader.Load report the missing file
+    }
+
+    /// <summary>Build the skirmish scenario, loading the Fencer model from the data directory.</summary>
+    private static Scenario? CreateSkirmishScenario(int seed, out string? error)
+    {
+        try
+        {
+            var fencer = AircraftModelLoader.Load(Path.Combine(LocateAircraftDataDir(), "fencer.json"));
+            error = null;
+            return Scenarios.Skirmish(fencer, seed);
+        }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
+        {
+            error = $"could not load the Fencer aircraft model: {ex.Message}";
+            return null;
+        }
     }
 
     /// <summary>Build the multi-type modern scenario, loading the aircraft roster.</summary>

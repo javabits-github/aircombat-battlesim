@@ -24,7 +24,7 @@ public class FlightModelTests
     {
         Callsign = "Test",
         Faction = Faction.Blue,
-        Model = AircraftModels.Fencer,
+        Model = TestData.Fencer(),
         Loadout = new Loadout(),
         Pos = new Vec3(0, 0, alt),
         Heading = heading,
@@ -85,7 +85,7 @@ public class FlightModelTests
     [Fact]
     public void Turn_Without_Excess_Energy_Is_Capped_At_Sustained_Bank()
     {
-        var sustainedMaxBank = Math.Acos(1.0 / Math.Max(1.01, AircraftModels.Fencer.MaxG));
+        var sustainedMaxBank = Math.Acos(1.0 / Math.Max(1.01, TestData.Fencer().MaxG));
         var a = NewAircraft(speed: 300); // no AB, climb 0, v < 0.6·MaxSpeed → no excess energy
         Step(a, 5, turn: 2.0);
         Assert.True(Math.Abs(a.Bank) <= sustainedMaxBank + 1e-6,
@@ -95,7 +95,7 @@ public class FlightModelTests
     [Fact]
     public void Turn_With_Excess_Energy_Exceeds_Sustained_Bank()
     {
-        var sustainedMaxBank = Math.Acos(1.0 / Math.Max(1.01, AircraftModels.Fencer.MaxG));
+        var sustainedMaxBank = Math.Acos(1.0 / Math.Max(1.01, TestData.Fencer().MaxG));
         var a = NewAircraft(speed: 300, ab: true); // afterburner = excess energy
         Step(a, 5, turn: 2.0);
         Assert.True(a.Bank > sustainedMaxBank,
@@ -179,7 +179,7 @@ public class FlightModelTests
     [Fact]
     public void Cannot_Climb_Above_The_Service_Ceiling()
     {
-        var a = NewAircraft(alt: AircraftModels.Fencer.MaxAltitude);
+        var a = NewAircraft(alt: TestData.Fencer().MaxAltitude);
         var before = a.Altitude;
         Step(a, 10, climb: 200);
         Assert.True(a.Altitude <= before + 1,

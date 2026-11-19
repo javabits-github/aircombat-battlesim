@@ -236,7 +236,7 @@ public class TerrainTests
     public void Skirmish_On_A_Heightmap_Map_Runs()
     {
         var map = MapLoader.Load(Path.Combine(MapsDataDir(), "ridge.json"));
-        var sim = Scenarios.Skirmish(42).WithArea(map).Build();
+        var sim = Scenarios.Skirmish(TestData.Fencer(), 42).WithArea(map).Build();
 
         for (var i = 0; i < 2_000 && !sim.BattleOver; i++)
             sim.Tick(0.1);

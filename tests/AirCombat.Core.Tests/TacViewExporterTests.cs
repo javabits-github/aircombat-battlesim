@@ -34,7 +34,7 @@ public class TacViewExporterTests
     [Fact]
     public void Header_Is_Valid_Acml()
     {
-        var (_, output) = Run(Scenarios.Skirmish(42), 10);
+        var (_, output) = Run(Scenarios.Skirmish(TestData.Fencer(), 42), 10);
         var lines = Lines(output);
 
         Assert.Equal("FileType=text/acmi/tacview", lines[0]);
@@ -48,7 +48,7 @@ public class TacViewExporterTests
     public void One_Frame_Marker_Per_Tick()
     {
         const int ticks = 100;
-        var (_, output) = Run(Scenarios.Skirmish(42), ticks);
+        var (_, output) = Run(Scenarios.Skirmish(TestData.Fencer(), 42), ticks);
 
         var frames = Lines(output).Count(l => l.StartsWith('#'));
         // Close() writes one extra final frame, so expect ticks + 1.
@@ -61,7 +61,7 @@ public class TacViewExporterTests
         // The Skirmish is a modern map anchored at (12°N, 115°E) — the South China Sea.
         const double originLat = 12.0, originLon = 115.0;
 
-        var (sim, output) = Run(Scenarios.Skirmish(42), 200);
+        var (sim, output) = Run(Scenarios.Skirmish(TestData.Fencer(), 42), 200);
         var aircraftLines = Lines(output).Where(l => l.Contains("Type=Air+FixedWing")).ToArray();
         Assert.NotEmpty(aircraftLines);
 
@@ -101,7 +101,7 @@ public class TacViewExporterTests
     public void Missile_And_Ground_Records_Are_Emitted()
     {
         // Run long enough that missiles are launched and ground units are present.
-        var (_, output) = Run(Scenarios.Skirmish(7), 2_000);
+        var (_, output) = Run(Scenarios.Skirmish(TestData.Fencer(), 7), 2_000);
         var lines = Lines(output);
 
         Assert.Contains(lines, l => l.Contains("Type=Medium+Weapon+Missile"));
@@ -112,7 +112,7 @@ public class TacViewExporterTests
     [Fact]
     public void Events_Are_Emitted_As_Messages()
     {
-        var (sim, output) = Run(Scenarios.Skirmish(7), 2_000);
+        var (sim, output) = Run(Scenarios.Skirmish(TestData.Fencer(), 7), 2_000);
         var lines = Lines(output);
 
         // The battle raises events (at minimum the "Battle start" info); each becomes a
@@ -127,8 +127,8 @@ public class TacViewExporterTests
     {
         const int seed = 99;
         const int ticks = 500;
-        var (_, a) = Run(Scenarios.Skirmish(seed), ticks);
-        var (_, b) = Run(Scenarios.Skirmish(seed), ticks);
+        var (_, a) = Run(Scenarios.Skirmish(TestData.Fencer(), seed), ticks);
+        var (_, b) = Run(Scenarios.Skirmish(TestData.Fencer(), seed), ticks);
         Assert.Equal(a, b);
     }
 }

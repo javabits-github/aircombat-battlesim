@@ -16,21 +16,6 @@ namespace AirCombat.Core.Tests;
 /// </summary>
 public class JsonLoadingTests
 {
-    /// <summary>
-    /// Locate the repo's <c>data/aircraft</c> directory by walking up from the test
-    /// output directory. Robust to the build configuration (Debug/Release) and to the
-    /// output depth, unlike a hardcoded relative path.
-    /// </summary>
-    private static string AircraftDataDir()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            var candidate = new DirectoryInfo(Path.Combine(dir.FullName, "data", "aircraft"));
-            if (candidate.Exists) return candidate.FullName;
-        }
-        throw new DirectoryNotFoundException($"Could not locate data/aircraft from {AppContext.BaseDirectory}");
-    }
-
     // --- AircraftModelLoader: string round-trip ---------------------------------
 
     [Fact]
@@ -105,10 +90,10 @@ public class JsonLoadingTests
     [Fact]
     public void Every_Shipped_Aircraft_File_Loads_With_Plausible_Values()
     {
-        var dir = AircraftDataDir();
+        var dir = TestData.AircraftDataDir();
         var files = Directory.GetFiles(dir, "*.json");
-        // The repo ships twelve aircraft models; pin the set so a dropped file is caught.
-        Assert.True(files.Length == 12, $"Expected the twelve documented aircraft data files, found {files.Length}");
+        // The repo ships thirteen aircraft models; pin the set so a dropped file is caught.
+        Assert.True(files.Length == 13, $"Expected the thirteen documented aircraft data files, found {files.Length}");
 
         foreach (var path in files)
         {
@@ -138,19 +123,20 @@ public class JsonLoadingTests
     [Fact]
     public void LoadDirectory_Loads_Every_Shipped_Aircraft_Keyed_By_Name()
     {
-        var dir = AircraftDataDir();
+        var dir = TestData.AircraftDataDir();
 
         var roster = AircraftModelLoader.LoadDirectory(dir);
 
-        // The repo ships twelve aircraft; pin the exact set (by the name each file
+        // The repo ships thirteen aircraft; pin the exact set (by the name each file
         // declares) so a dropped or renamed file is caught here.
         var expected = new[]
         {
+            "Fencer",
             "F-35C Lightning II", "F-22 Raptor", "F-15EX Eagle II", "F-16 Fighting Falcon",
             "F/A-18F Super Hornet", "Eurofighter Typhoon", "Su-35S Flanker-E", "J-20 Mighty Dragon",
             "Rafale C", "Gripen E", "MiG-29 Fulcrum", "J-10C Vigorous Dragon",
         };
-        Assert.Equal(12, roster.Count);
+        Assert.Equal(13, roster.Count);
         foreach (var name in expected)
             Assert.True(roster.ContainsKey(name), $"roster is missing '{name}'");
 

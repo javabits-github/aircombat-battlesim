@@ -1,0 +1,21 @@
+{
+  "name": "Fencer",
+  "mass": 9500,
+  "wingArea": 42,
+  "cd0": 0.020,
+  "kInduced": 0.10,
+  "maxThrust": 115000,
+  "militaryThrust": 70000,
+  "maxG": 8.0,
+  "maxSpeed": 590,
+  "stallSpeed": 130,
+  "fuelCapacity": 3200,
+  "fuelBurn": 0.85,
+  "fuelReserve": 400,
+  "maxAltitude": 16000,
+  "radarRange": 45000,
+  "visualRange": 6000,
+  "rcs": 0.05,
+  "jammerRange": 35000,
+  "hasDataLink": true
+}

@@ -35,7 +35,7 @@ public class ScaleBenchmarkTests
             {
                 Name = $"{(blue ? "B" : "R")}{i}",
                 Faction = faction,
-                Model = AircraftModels.Fencer,
+                Model = TestData.Fencer(),
                 Loadout = new Loadout(gunAmmo: 600, irMissiles: 4),
                 Start = new Vec3(x, y, 8_000 + (i % 3) * 1_000),
                 Order = new SquadronOrder { Kind = OrderKind.Engage, Point = center },

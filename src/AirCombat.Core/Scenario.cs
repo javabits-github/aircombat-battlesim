@@ -192,8 +192,11 @@ public static class Scenarios
     /// <summary>
     /// Default prototype battle: two Fencer squadrons per faction in a modern BVR area.
     /// Blue advances on the center; Red meets them. One aircraft type, as per the prototype scope.
+    /// The Fencer model is passed in (the core library is location-agnostic and does not
+    /// resolve <c>data/aircraft</c> itself); callers load it from
+    /// <c>data/aircraft/fencer.json</c>.
     /// </summary>
-    public static Scenario Skirmish(int seed = 20_261_116)
+    public static Scenario Skirmish(AircraftModel fencer, int seed = 20_261_116)
     {
         var fencerLoadout = new Loadout(gunAmmo: 600, irMissiles: 4);
         var c = new Vec3(20_000, 20_000, 0); // center of the 40×40 modern area
@@ -208,28 +211,28 @@ public static class Scenarios
             {
                 new()
                 {
-                    Name = "Viper", Faction = Faction.Blue, Model = AircraftModels.Fencer,
+                    Name = "Viper", Faction = Faction.Blue, Model = fencer,
                     Loadout = fencerLoadout, Start = new Vec3(5_000, 5_000, 8_000),
                     Order = new SquadronOrder { Kind = OrderKind.Engage, Point = c + new Vec3(0, 0, 9_000) },
                     Skill = 0.6,
                 },
                 new()
                 {
-                    Name = "Hawkeye", Faction = Faction.Blue, Model = AircraftModels.Fencer,
+                    Name = "Hawkeye", Faction = Faction.Blue, Model = fencer,
                     Loadout = fencerLoadout, Start = new Vec3(6_000, 7_000, 10_000),
                     Order = new SquadronOrder { Kind = OrderKind.Hold },
                     Skill = 0.55,
                 },
                 new()
                 {
-                    Name = "Raptor", Faction = Faction.Red, Model = AircraftModels.Fencer,
+                    Name = "Raptor", Faction = Faction.Red, Model = fencer,
                     Loadout = fencerLoadout, Start = new Vec3(35_000, 35_000, 8_000),
                     Order = new SquadronOrder { Kind = OrderKind.Engage, Point = c + new Vec3(0, 0, 8_000) },
                     Skill = 0.5,
                 },
                 new()
                 {
-                    Name = "Ghostrider", Faction = Faction.Red, Model = AircraftModels.Fencer,
+                    Name = "Ghostrider", Faction = Faction.Red, Model = fencer,
                     Loadout = fencerLoadout, Start = new Vec3(34_000, 33_000, 10_000),
                     Order = new SquadronOrder { Kind = OrderKind.Engage, Point = c + new Vec3(0, 0, 10_000) },
                     Skill = 0.5,
@@ -241,10 +244,11 @@ public static class Scenarios
     }
 
     /// <summary>
-    /// A modern, multi-type air battle: fields all twelve data-driven aircraft (loaded from
-    /// the JSON roster) in a balanced Blue/Red split. Era-appropriate (Modern) — the twelve
-    /// airframes are all modern jets. Demonstrates the data-driven breadth: new types are
-    /// added as JSON and fielded here without any per-type code.
+    /// A modern, multi-type air battle: fields twelve of the data-driven aircraft in the
+    /// JSON roster in a balanced Blue/Red split (the Fencer is the skirmish default and is
+    /// not fielded here). Era-appropriate (Modern) — the twelve airframes are all modern
+    /// jets. Demonstrates the data-driven breadth: new types are added as JSON and fielded
+    /// here without any per-type code.
     /// </summary>
     public static Scenario ModernBattle(IReadOnlyDictionary<string, AircraftModel> roster, int seed = 20_261_116)
     {

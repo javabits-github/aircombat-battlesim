@@ -82,34 +82,3 @@ public sealed class AircraftModel
     /// </summary>
     public bool HasDataLink { get; init; } = false;
 }
-
-/// <summary>
-/// Built-in aircraft types. The prototype ships a single type (Fencer); adding a new
-/// type is just adding another data instance here — no code changes required.
-/// </summary>
-public static class AircraftModels
-{
-    /// <summary>Agile air-superiority fighter: guns + IR missiles, high G, good turn.</summary>
-    public static AircraftModel Fencer { get; } = new()
-    {
-        Name = "Fencer",
-        Mass = 9500,
-        WingArea = 42,
-        Cd0 = 0.020,
-        KInduced = 0.10,
-        MaxThrust = 115_000,
-        MilitaryThrust = 70_000,
-        MaxG = 8.0,
-        MaxSpeed = 590,
-        StallSpeed = 130,
-        FuelCapacity = 3200,
-        FuelBurn = 0.85,
-        FuelReserve = 400,
-        MaxAltitude = 16_000,
-        RadarRange = 45_000,
-        VisualRange = 6_000,
-        Rcs = 0.05,        // stealth airframe: detected at ~half the conventional range
-        JammerRange = 35_000,
-        HasDataLink = true,
-    };
-}

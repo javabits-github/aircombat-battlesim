@@ -13,7 +13,7 @@ public class EntityModelTests
     {
         Callsign = "Test 1",
         Faction = Faction.Blue,
-        Model = AircraftModels.Fencer,
+        Model = TestData.Fencer(),
         Loadout = new Loadout(),
         Pos = new Vec3(1_000, 2_000, 8_000),
         Heading = 0.5,
