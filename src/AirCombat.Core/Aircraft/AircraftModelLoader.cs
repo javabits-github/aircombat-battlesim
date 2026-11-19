@@ -12,7 +12,8 @@ namespace AirCombat.Core.Air;
 ///   "maxThrust": 115000, "militaryThrust": 70000, "maxG": 8, "maxSpeed": 590,
 ///   "stallSpeed": 130, "fuelCapacity": 3200, "fuelBurn": 0.85, "fuelReserve": 400,
 ///   "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000,
-///   "rcs": 0.05, "jammerRange": 35000, "hasDataLink": true
+///   "rcs": 0.05, "jammerRange": 35000, "hasDataLink": true,
+///   "gunAmmo": 600, "irMissiles": 4, "sarhMissiles": 2, "arhMissiles": 2
 /// }
 /// </code>
 /// </summary>
@@ -60,6 +61,18 @@ public sealed class AircraftModelFile
     public double JammerRange { get; set; }
     /// <summary>Whether this airframe has a tactical data link.</summary>
     public bool HasDataLink { get; set; }
+    /// <summary>Default gun rounds carried.</summary>
+    public int GunAmmo { get; set; }
+    /// <summary>Default IR (Fox 1) air-to-air missiles carried.</summary>
+    public int IrMissiles { get; set; }
+    /// <summary>Default SARH (Fox 2) air-to-air missiles carried.</summary>
+    public int SarhMissiles { get; set; }
+    /// <summary>Default ARH (Fox 3) air-to-air missiles carried.</summary>
+    public int ArhMissiles { get; set; }
+    /// <summary>Default flares carried (counter IR missiles).</summary>
+    public int Flares { get; set; } = 200;
+    /// <summary>Default chaff carried (counter radar missiles).</summary>
+    public int Chaff { get; set; } = 200;
 
     /// <summary>Convert this JSON file into a runtime <see cref="AircraftModel"/>.</summary>
     public AircraftModel ToModel() => new()
@@ -85,6 +98,12 @@ public sealed class AircraftModelFile
         Rcs = Rcs,
         JammerRange = JammerRange,
         HasDataLink = HasDataLink,
+        GunAmmo = GunAmmo,
+        IrMissiles = IrMissiles,
+        SarhMissiles = SarhMissiles,
+        ArhMissiles = ArhMissiles,
+        Flares = Flares,
+        Chaff = Chaff,
     };
 }
 

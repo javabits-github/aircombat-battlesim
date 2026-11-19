@@ -161,10 +161,12 @@ public class BattleSmokeTests
 
         Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
 
-        // Every aircraft fields IR + SARH + ARH, and the pilot prefers the longest-range
-        // weapon in envelope (ARH → SARH → IR as it closes), so a full battle exercises
-        // all three guidance types. The battle is seeded (deterministic), so if each Fox
-        // number is called here it is called every run — pinning the headline feature.
+        // The roster collectively fields all three guidance types (each airframe carries
+        // its own mix — e.g. the F-35 has IR + ARH but no SARH, the F-15 has SARH + ARH
+        // but no IR), and the pilot prefers the longest-range weapon in envelope (ARH →
+        // SARH → IR as it closes), so a full battle exercises all three. The battle is
+        // seeded (deterministic), so if each Fox number is called here it is called every
+        // run — pinning the headline feature.
         var foxCalls = sim.Events
             .Where(e => e.Type == SimEventType.Radio && e.Message.Contains("Fox"))
             .Select(e => e.Message)

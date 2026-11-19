@@ -82,4 +82,36 @@ public sealed class AircraftModel
     /// the whole faction). Modern networked fighters do; older types do not.
     /// </summary>
     public bool HasDataLink { get; init; } = false;
+
+    // --- Default weapons (the airframe's standard load) -------------------------
+    //
+    // These are the weapons an aircraft of this type fields by default. A scenario may
+    // override them per squadron (SquadronSpec.Loadout), but when it doesn't, each
+    // aircraft carries its airframe's profile — so an F-35 (IR + ARH, no SARH) fights
+    // differently from an F-15 (ARH + SARH, no IR). Guns/missiles default to 0 (a
+    // weaponless airframe); countermeasures default to 200 each, matching Loadout.
+
+    /// <summary>Default gun rounds carried (the airframe's standard cannon load).</summary>
+    public int GunAmmo { get; init; }
+
+    /// <summary>Default infrared (Fox 1) air-to-air missiles carried.</summary>
+    public int IrMissiles { get; init; }
+
+    /// <summary>Default semi-active radar homing (Fox 2) air-to-air missiles carried.</summary>
+    public int SarhMissiles { get; init; }
+
+    /// <summary>Default active radar homing (Fox 3) air-to-air missiles carried.</summary>
+    public int ArhMissiles { get; init; }
+
+    /// <summary>Default flares carried (counter IR missiles).</summary>
+    public int Flares { get; init; } = 200;
+
+    /// <summary>Default chaff carried (counter radar missiles).</summary>
+    public int Chaff { get; init; } = 200;
+
+    /// <summary>
+    /// Build a fresh <see cref="Loadout"/> from this airframe's default weapons, so each
+    /// type fields its own realistic load instead of every aircraft sharing one.
+    /// </summary>
+    public Loadout CreateLoadout() => new(GunAmmo, IrMissiles, SarhMissiles, ArhMissiles, Flares, Chaff);
 }

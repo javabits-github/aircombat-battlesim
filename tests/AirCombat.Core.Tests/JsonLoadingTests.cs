@@ -27,7 +27,9 @@ public class JsonLoadingTests
           "maxThrust": 115000, "militaryThrust": 70000, "maxG": 8, "maxSpeed": 590,
           "stallSpeed": 130, "fuelCapacity": 3200, "fuelBurn": 0.85, "fuelReserve": 400,
           "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000,
-          "rcs": 0.05, "jammerRange": 35000, "hasDataLink": true
+          "rcs": 0.05, "jammerRange": 35000, "hasDataLink": true,
+          "gunAmmo": 600, "irMissiles": 4, "sarhMissiles": 2, "arhMissiles": 2,
+          "flares": 150, "chaff": 150
         }
         """;
 
@@ -52,6 +54,13 @@ public class JsonLoadingTests
         Assert.Equal(0.05, m.Rcs, 9);
         Assert.Equal(35_000, m.JammerRange, 6);
         Assert.True(m.HasDataLink);
+        // Default weapons (the airframe's standard load).
+        Assert.Equal(600, m.GunAmmo);
+        Assert.Equal(4, m.IrMissiles);
+        Assert.Equal(2, m.SarhMissiles);
+        Assert.Equal(2, m.ArhMissiles);
+        Assert.Equal(150, m.Flares);
+        Assert.Equal(150, m.Chaff);
     }
 
     [Fact]
@@ -70,6 +79,14 @@ public class JsonLoadingTests
         Assert.Equal(1.0, m.Rcs, 9);       // conventional, not stealth
         Assert.Equal(0, m.JammerRange, 9); // no jammer fitted
         Assert.False(m.HasDataLink);
+        // Omitted weapons default to a weaponless airframe (0 each); countermeasures
+        // default to 200 each, matching Loadout — not a misleading "fully loaded".
+        Assert.Equal(0, m.GunAmmo);
+        Assert.Equal(0, m.IrMissiles);
+        Assert.Equal(0, m.SarhMissiles);
+        Assert.Equal(0, m.ArhMissiles);
+        Assert.Equal(200, m.Flares);
+        Assert.Equal(200, m.Chaff);
     }
 
     [Fact]
@@ -117,6 +134,13 @@ public class JsonLoadingTests
             CheckRange(m.MaxAltitude, 8_000, 20_000, $"{label} ceiling (m)");
             CheckRange(m.RadarRange, 20_000, 80_000, $"{label} radar range (m)");
             CheckRange(m.VisualRange, 1_000, 10_000, $"{label} visual range (m)");
+
+            // Every shipped fighter carries at least a cannon and at least one air-to-air
+            // missile — a silent zero (a schema drift dropping the weapon fields) would
+            // otherwise field a weaponless airframe that can't fight.
+            Assert.True(m.GunAmmo > 0, $"{label}: must carry gun rounds");
+            Assert.True(m.IrMissiles + m.SarhMissiles + m.ArhMissiles > 0,
+                $"{label}: must carry at least one air-to-air missile");
         }
     }
 

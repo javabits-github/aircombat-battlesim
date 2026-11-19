@@ -17,5 +17,9 @@
   "visualRange": 6000,
   "rcs": 0.03,
   "jammerRange": 35000,
-  "hasDataLink": true
+  "hasDataLink": true,
+  "gunAmmo": 600,
+  "irMissiles": 6,
+  "sarhMissiles": 0,
+  "arhMissiles": 4
 }

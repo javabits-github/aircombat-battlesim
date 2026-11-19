@@ -100,7 +100,7 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 |---|---|---|
 | `src/AirCombat.Core` | classlib | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet dependencies.** |
 | `src/AirCombat.Terminal` | console | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
-| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (259). |
+| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (263). |
 | `tests/AirCombat.Terminal.Tests` | xunit | CLI arg parsing + renderer projection tests (24). |
 
 Key design choices (see [`STACK.md`](STACK.md) for the full stack):
@@ -108,7 +108,9 @@ Key design choices (see [`STACK.md`](STACK.md) for the full stack):
 - **Deterministic fixed-timestep simulation** — seeded RNG and 0.1 s ticks make battles
   replayable and unit-testable.
 - **Data-driven, no per-type classes** — `AircraftModel`, `MissileType`, `Map` and
-  `Weather` are plain data; new types are added as data or JSON, not subclasses.
+  `Weather` are plain data; new types are added as data or JSON, not subclasses. Each
+  airframe also carries its own default weapons (gun rounds + IR/SARH/ARH missiles) in its
+  JSON, so the twelve modern types fight with distinct, realistic loads.
 - **Honest sensing** — pilots act only on their sensor picture (own sensors + data-link
   shares). No god view.
 - **Unified entity model** — every dynamic object (aircraft, missiles, ground units,
@@ -122,12 +124,12 @@ Key design choices (see [`STACK.md`](STACK.md) for the full stack):
 dotnet test
 ```
 
-The suite (283 tests) covers the flight model (including the roll channel), sensors +
+The suite (287 tests) covers the flight model (including the roll channel), sensors +
 data link + EW, weapons (all three AAM guidance types), the Kalman seeker,
 pilot/squadron/ground AI, the combat-maneuver library, the radio phrase system (including
-the Fox launch and Guns calls), JSON loading, terrain, the unified entity model, the TacView
-exporter, and full-battle determinism — plus the terminal's CLI parsing and isometric
-projection. CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test`
+the Fox launch and Guns calls), per-airframe weapons, JSON loading, terrain, the unified
+entity model, the TacView exporter, and full-battle determinism — plus the terminal's CLI
+parsing and isometric projection. CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test`
 on every push to `main` and on PRs.
 
 ## Repository layout

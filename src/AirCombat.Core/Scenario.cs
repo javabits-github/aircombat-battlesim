@@ -15,8 +15,13 @@ public sealed class SquadronSpec
     public required Faction Faction { get; init; }
     /// <summary>The airframe type to field.</summary>
     public required AircraftModel Model { get; init; }
-    /// <summary>The weapons/countermeasure loadout for each aircraft.</summary>
-    public required Loadout Loadout { get; init; }
+    /// <summary>
+    /// The weapons/countermeasure loadout for each aircraft. Optional: when null, each
+    /// aircraft carries its airframe's default weapons (<see cref="AircraftModel.CreateLoadout"/>),
+    /// so each type fields its own realistic load. Set it to override (e.g. a special
+    /// mission loadout for one squadron).
+    /// </summary>
+    public Loadout? Loadout { get; init; }
     /// <summary>Where the squadron starts (meters).</summary>
     public required Vec3 Start { get; init; }
     /// <summary>The initial order (defaults to Hold).</summary>
@@ -150,7 +155,9 @@ public sealed class Scenario
                     Callsign = $"{spec.Name} {i + 1}",
                     Faction = spec.Faction,
                     Model = spec.Model,
-                    Loadout = spec.Loadout.Clone(),
+                    // An explicit loadout overrides; otherwise the aircraft carries its
+                    // airframe's default weapons (a fresh copy per aircraft).
+                    Loadout = spec.Loadout?.Clone() ?? spec.Model.CreateLoadout(),
                     Pos = spec.Start + new Vec3(i * 150, 0, 0),
                     Heading = towardEnemy,
                     Speed = 300,
@@ -226,9 +233,9 @@ public static class Scenarios
     /// </summary>
     public static Scenario Skirmish(AircraftModel fencer, int seed = 20_261_116)
     {
-        // A modern mix: short-range IR (Fox 1), medium-range SARH (Fox 2), long-range ARH (Fox 3).
-        var fencerLoadout = new Loadout(gunAmmo: 600, irMissiles: 4, sarhMissiles: 2, arhMissiles: 2);
         var c = new Vec3(20_000, 20_000, 0); // center of the 40×40 modern area
+        // No explicit loadout: each Fencer carries its airframe's default weapons
+        // (from fencer.json), so the prototype battle uses the data-driven load.
 
         return new Scenario
         {
@@ -241,28 +248,28 @@ public static class Scenarios
                 new()
                 {
                     Name = "Viper", Faction = Faction.Blue, Model = fencer,
-                    Loadout = fencerLoadout, Start = new Vec3(5_000, 5_000, 8_000),
+                    Start = new Vec3(5_000, 5_000, 8_000),
                     Order = new SquadronOrder { Kind = OrderKind.Engage, Point = c + new Vec3(0, 0, 9_000) },
                     Skill = 0.6,
                 },
                 new()
                 {
                     Name = "Hawkeye", Faction = Faction.Blue, Model = fencer,
-                    Loadout = fencerLoadout, Start = new Vec3(6_000, 7_000, 10_000),
+                    Start = new Vec3(6_000, 7_000, 10_000),
                     Order = new SquadronOrder { Kind = OrderKind.Hold },
                     Skill = 0.55,
                 },
                 new()
                 {
                     Name = "Raptor", Faction = Faction.Red, Model = fencer,
-                    Loadout = fencerLoadout, Start = new Vec3(35_000, 35_000, 8_000),
+                    Start = new Vec3(35_000, 35_000, 8_000),
                     Order = new SquadronOrder { Kind = OrderKind.Engage, Point = c + new Vec3(0, 0, 8_000) },
                     Skill = 0.5,
                 },
                 new()
                 {
                     Name = "Ghostrider", Faction = Faction.Red, Model = fencer,
-                    Loadout = fencerLoadout, Start = new Vec3(34_000, 33_000, 10_000),
+                    Start = new Vec3(34_000, 33_000, 10_000),
                     Order = new SquadronOrder { Kind = OrderKind.Engage, Point = c + new Vec3(0, 0, 10_000) },
                     Skill = 0.5,
                 },
@@ -281,9 +288,9 @@ public static class Scenarios
     /// </summary>
     public static Scenario ModernBattle(IReadOnlyDictionary<string, AircraftModel> roster, int seed = 20_261_116)
     {
-        // A modern mix: short-range IR (Fox 1), medium-range SARH (Fox 2), long-range ARH (Fox 3).
-        var loadout = new Loadout(gunAmmo: 600, irMissiles: 4, sarhMissiles: 2, arhMissiles: 2);
         var c = new Vec3(20_000, 20_000, 9_000); // center of the 40×40 modern area, at altitude
+        // No shared loadout: each type carries its own airframe's default weapons (from
+        // its JSON), so the twelve airframes fight with distinct, realistic loads.
 
         // A balanced split of the twelve types: NATO air-superiority/multirole on Blue, a
         // mix on Red. Any type missing from the roster is simply not fielded.
@@ -291,8 +298,8 @@ public static class Scenarios
         var red = new[] { "Su-35S Flanker-E", "J-20 Mighty Dragon", "F/A-18F Super Hornet", "Eurofighter Typhoon", "MiG-29 Fulcrum", "J-10C Vigorous Dragon" };
 
         var squadrons = new List<SquadronSpec>();
-        AddTypeSquadrons(squadrons, roster, blue, Faction.Blue, loadout, c);
-        AddTypeSquadrons(squadrons, roster, red, Faction.Red, loadout, c);
+        AddTypeSquadrons(squadrons, roster, blue, Faction.Blue, c);
+        AddTypeSquadrons(squadrons, roster, red, Faction.Red, c);
 
         return new Scenario
         {
@@ -312,7 +319,7 @@ public static class Scenarios
     /// </summary>
     private static void AddTypeSquadrons(List<SquadronSpec> squadrons,
         IReadOnlyDictionary<string, AircraftModel> roster, string[] typeNames, Faction faction,
-        Loadout loadout, Vec3 center)
+        Vec3 center)
     {
         var slot = 0;
         foreach (var name in typeNames)
@@ -325,7 +332,7 @@ public static class Scenarios
                 Name = name.Split(' ')[0], // "F-35C Lightning II" -> "F-35C"
                 Faction = faction,
                 Model = model,
-                Loadout = loadout,
+                // No explicit loadout: each aircraft carries its airframe's default weapons.
                 Start = new Vec3(x, y, 8_000 + (slot % 2) * 2_000),
                 Order = new SquadronOrder { Kind = OrderKind.Engage, Point = center },
                 Skill = 0.55,
