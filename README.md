@@ -1,0 +1,162 @@
+# AirCombat
+
+A **headless, deterministic air-combat battle simulation** in plain .NET 10 (C# 14). The
+simulation core has no game engine, no async, and no NuGet dependencies; a terminal app
+renders the battle as an **isometric ASCII picture** and lets you command squadrons from
+the keyboard.
+
+Battles are **replayable** (seeded RNG, fixed 0.1 s timestep) and **unit-testable** — the
+same core runs headless in CI, in the terminal, and (later) behind any other front-end.
+
+## What it simulates
+
+- **Flight physics** — an energy model: speed equilibrium, turn/energy bleed, stall, fuel
+  burn, service ceiling, and terrain impact.
+- **AI pilots** — a state machine (inbound → engage → attack → evade → reform, plus
+  loiter / escort / RTB) that flies the squadron and fights.
+- **Honest sensing** — radar, IR and visual sensors plus a faction data link. Pilots act
+  only on their own contact picture; there is no god view anywhere.
+- **Electronic warfare** — RWR, missile approach warning, countermeasures (flares), and
+  jamming that degrades enemy radar.
+- **Weapons** — IR missiles with a maneuvering-aware Kalman-guided seeker, guns, and
+  ground SAMs, all with swept proximity fuses.
+- **Ground defenses** — early-warning radars, SAM batteries, and mobile truck-mounted SAMs.
+- **Ships, squadrons, terrain, weather** — surface ships, formation flying with orders and
+  leader replacement, flat or heightmap terrain, and a weather model.
+
+## Quick start
+
+Prerequisite: the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+```bash
+git clone https://gitea.javabits.dedyn.io/javabits/aircombat-battlesim.git
+cd aircombat-battlesim
+
+dotnet build
+dotnet run --project src/AirCombat.Terminal
+```
+
+That launches the interactive battle: an isometric map with your squadrons, the enemy,
+ground defenses and ships, plus a squadron status panel and an event log.
+
+### Playing
+
+You are a general: pick a squadron and issue a general order; the AI pilots execute it.
+
+| Key | Action |
+|---|---|
+| `1`–`9` | Select a squadron |
+| `e` | Engage (attack the nearest detected contact) |
+| `m` | Move (to the area center) |
+| `h` | Hold position |
+| `r` | Return to base |
+| `p` | Pause / resume |
+| `+` / `-` | Speed up / slow down the sim |
+| `q` | Quit |
+
+### Command-line options
+
+```
+AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>]
+                   [--tacview <file>] [--map <file>] [--scenario <name>]
+```
+
+| Option | Meaning |
+|---|---|
+| `--non-interactive` | Play the battle out headless and print a summary (for CI / verification). |
+| `--ticks <n>` | Cap on the number of ticks in non-interactive mode. |
+| `--seed <n>` | The battle seed (determinism). Default `20261116`. |
+| `--tacview <file>` | Export the battle to a [TacView](https://www.tacview.net/) ACMI file for 3D replay. |
+| `--map <file>` | Use a map file — a bare name (`ridge`) or a path. |
+| `--scenario <name>` | `skirmish` (default) or `modern`. |
+
+A quick headless battle with a summary:
+
+```bash
+dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
+```
+
+### Scenarios
+
+- **`skirmish`** (default) — two squadrons per faction of the built-in *Fencer* type in a
+  modern BVR area, with ground defenses and ships.
+- **`modern`** — all eight data-driven aircraft (loaded from `data/aircraft/*.json`) in a
+  balanced Blue/Red split. New types are added as JSON and fielded here with no per-type code.
+
+## Data files
+
+- `data/aircraft/*.json` — eight aircraft models: F-35C, F-22, F-15EX, F-16, F/A-18F,
+  Eurofighter Typhoon, Su-35S, J-20.
+- `data/maps/*.json` — heightmap maps (`ridge`, `hills`) with bases and a WGS84 origin.
+
+## Architecture
+
+| Project | Type | Role |
+|---|---|---|
+| `src/AirCombat.Core` | classlib | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet dependencies.** |
+| `src/AirCombat.Terminal` | console | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
+| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (150). |
+| `tests/AirCombat.Terminal.Tests` | xunit | CLI arg parsing + renderer projection tests (24). |
+
+Key design choices (see [`STACK.md`](STACK.md) for the full stack):
+
+- **Deterministic fixed-timestep simulation** — seeded RNG and 0.1 s ticks make battles
+  replayable and unit-testable.
+- **Data-driven, no per-type classes** — `AircraftModel`, `MissileType`, `Map` and
+  `Weather` are plain data; new types are added as data or JSON, not subclasses.
+- **Honest sensing** — pilots act only on their sensor picture (own sensors + data-link
+  shares). No god view.
+- **Unified entity model** — every dynamic object (aircraft, missiles, ground units,
+  ships, bullets) implements `IEntity`, giving one combined view for the HUD, the TacView
+  exporter and any future front-end.
+- **No async, no game engine, no DI container** in the sim core.
+
+## Testing
+
+```bash
+dotnet test
+```
+
+The suite (174 tests) covers the flight model, sensors + data link + EW, weapons, the
+Kalman seeker, pilot/squadron/ground AI, JSON loading, terrain, the unified entity model,
+the TacView exporter, and full-battle determinism — plus the terminal's CLI parsing and
+isometric projection. CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test`
+on every push to `main` and on PRs.
+
+## Repository layout
+
+```
+.
+├── AirCombat.slnx
+├── AGENTS.md            # contributor guide (commands, conventions, gotchas)
+├── STACK.md             # the full stack and key technical choices
+├── TODO.md             # current task breakdown and review findings
+├── data/
+│   ├── aircraft/        # 8 aircraft model JSON files
+│   └── maps/            # heightmap map JSON files
+├── src/
+│   ├── AirCombat.Core/  # the simulation (zero NuGet deps)
+│   │   ├── AI/          # Pilot (AI state machine)
+│   │   ├── Aircraft/    # Aircraft, AircraftModel, Loadout, JSON loader
+│   │   ├── EW/          # ElectronicWarfareSuite (RWR, MAW, countermeasures, jammer)
+│   │   ├── Entities/    # IEntity (the unified entity model)
+│   │   ├── Geo/         # GeoTransform (local meters ↔ WGS84)
+│   │   ├── Ground/      # GroundUnit, GroundRadar, SamSite, GroundVehicle
+│   │   ├── Sensors/     # SensorSystem, DataLink, KalmanTrack
+│   │   ├── Squadrons/   # Squadron, SquadronOrder
+│   │   ├── TacView/     # TacViewExporter (ACMI)
+│   │   ├── Vectors/     # Vec3, MathUtil
+│   │   ├── Weapons/     # WeaponsSystem, Missile, Bullet
+│   │   └── …            # BattleSimulation, FlightModel, Scenario, MapLoader, …
+│   └── AirCombat.Terminal/  # isometric ASCII renderer + game loop
+│       ├── Cli.cs       # command-line parsing
+│       ├── CommandHandler.cs  # keyboard input → squadron orders
+│       ├── IsoRenderer.cs     # the isometric projection + frame
+│       └── Program.cs   # the game loop
+└── tests/
+    ├── AirCombat.Core.Tests/
+    └── AirCombat.Terminal.Tests/
+```
+
+See [`AGENTS.md`](AGENTS.md) for the contributor guide and [`TODO.md`](TODO.md) for the
+current task breakdown.
