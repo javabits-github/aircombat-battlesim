@@ -47,6 +47,13 @@ public sealed class Squadron
     public SquadronOrder Order { get; private set; } = new();
     /// <summary>Whether the wipeout has already been reported (so it is reported once).</summary>
     public bool WipeoutReported { get; set; }
+    /// <summary>
+    /// The enemy contacts this squadron has already called out (by any member). A contact
+    /// is called out once per battle: the first pilot to detect it makes the call, and the
+    /// rest of the squadron (who see the same contact via the data link) stay silent.
+    /// Grow-only, so a contact that leaves the picture and reappears is not re-called-out.
+    /// </summary>
+    public HashSet<int> ReportedContacts { get; } = new();
 
     /// <summary>The current leader (first surviving member).</summary>
     public Aircraft? Leader => Members.FirstOrDefault(m => m.Alive);

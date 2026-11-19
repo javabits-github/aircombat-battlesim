@@ -88,9 +88,6 @@ public sealed class Pilot
     // sensor's coasting window keeps a temporarily-masked target in the picture, so a
     // contact does not flicker in and out and re-trigger the call.)
     private readonly HashSet<int> _reportedContacts = new();
-    // Whether the pilot has ever reported a contact: the first gets the classic "bandit
-    // bandit" alert, later new contacts get a bearing report ("contact at X o'clock").
-    private bool _hasHadContact;
 
     private const double MaxTurn = 2.2; // rad/s of commanded yaw
 
@@ -414,6 +411,13 @@ public sealed class Pilot
     /// Make a radio call for this tick, if the situation warrants one. Runs after the
     /// state settles (see <see cref="Update"/>). At most one call per tick, by priority:
     /// missile inbound &gt; new contact &gt; state transition.
+    ///
+    /// <para><b>Squadron dedup.</b> Contact call-outs are deduped at the squadron level
+    /// (<see cref="Squadron.ReportedContacts"/>): the first pilot to detect a contact makes
+    /// the call and the rest of the squadron (who see the same contact via the data link)
+    /// stay silent, so a contact is called out once, not once per pilot. The first contact
+    /// the squadron reports gets the classic "bandit bandit" alert; later new contacts get
+    /// a bearing report ("contact at X o'clock").</para>
     /// </summary>
     private void RadioCall(BattleSimulation sim, PilotState prevState)
     {
@@ -429,14 +433,15 @@ public sealed class Pilot
             return;
         }
 
-        // 2. New enemy contact: "bandit" for the first one the pilot ever sees, a bearing
+        // 2. New enemy contact: "bandit" for the first one the squadron reports, a bearing
         //    report ("contact at X o'clock") for each later new contact.
         var newContact = UpdateReportedContacts(sim);
         if (newContact != null)
         {
             var clock = Radio.ClockPosition(a.Heading, a.Pos, newContact.EstimatedPosition);
-            RaiseRadio(sim, _hasHadContact ? RadioCallKind.Contact : RadioCallKind.Bandit, clock: clock);
-            _hasHadContact = true;
+            var kind = Squadron.ReportedContacts.Count == 0 ? RadioCallKind.Bandit : RadioCallKind.Contact;
+            RaiseRadio(sim, kind, clock: clock);
+            Squadron.ReportedContacts.Add(newContact.TargetId);
             return;
         }
 
@@ -448,9 +453,11 @@ public sealed class Pilot
 
     /// <summary>
     /// Refresh <see cref="_reportedContacts"/> to match the current contact picture and
-    /// return the first enemy contact the pilot has not yet reported (or null). Honest:
-    /// iterates the pilot's own <see cref="Aircraft.Contacts"/> (sensors + data link), not
-    /// truth. A contact that disappears and reappears is reported again.
+    /// return the first enemy contact worth calling out (or null). Honest: iterates the
+    /// pilot's own <see cref="Aircraft.Contacts"/> (sensors + data link), not truth. A
+    /// contact is worth calling out only if it is new to this pilot *and* not already in
+    /// <see cref="Squadron.ReportedContacts"/> — i.e. no one in the squadron has called it
+    /// out yet (squadron dedup: one pilot per contact, no repeats).
     /// </summary>
     private Contact? UpdateReportedContacts(BattleSimulation sim)
     {
@@ -462,7 +469,9 @@ public sealed class Pilot
             var target = sim.GetAircraft(c.TargetId);
             if (target is not { Alive: true } || target.Faction == a.Faction) continue;
             current.Add(c.TargetId);
-            if (newContact == null && !_reportedContacts.Contains(c.TargetId))
+            if (newContact == null
+                && !_reportedContacts.Contains(c.TargetId)
+                && !Squadron.ReportedContacts.Contains(c.TargetId))
                 newContact = c;
         }
         _reportedContacts.Clear();

@@ -593,6 +593,39 @@ public class PilotTests
     }
 
     [Fact]
+    public void Only_One_Pilot_In_The_Squadron_Calls_Out_A_Shared_Contact()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var b = NewAircraft(sim, Faction.Blue, new Vec3(20_200, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0); // wingman
+        var c = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead, out of envelope
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b); sim.Aircraft.Add(c);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a); sq.Members.Add(b);
+        var pilotA = new Pilot { Aircraft = a, Squadron = sq };
+        var pilotB = new Pilot { Aircraft = b, Squadron = sq };
+        sim.AddPilot(pilotA); sim.AddPilot(pilotB);
+
+        // Both pilots see the same contact c (as if shared via the data link).
+        a.Contacts.Add(ContactOn(c, a.Pos));
+        b.Contacts.Add(ContactOn(c, b.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilotA.Update(sim, 0.1);
+        pilotB.Update(sim, 0.1);
+
+        // Only one pilot calls out the contact (squadron dedup), not both.
+        var calls = RadioCalls(sim);
+        Assert.Single(calls);
+        Assert.Contains("Bandit", calls[0]);
+
+        // The contact is not repeated on the next tick (it is already in the squadron's set).
+        pilotA.Update(sim, 0.1);
+        pilotB.Update(sim, 0.1);
+        Assert.Single(RadioCalls(sim));
+    }
+
+    [Fact]
     public void An_Inbound_Missile_Triggers_A_MissileInbound_Call()
     {
         var sim = NewSim();
