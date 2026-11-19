@@ -107,8 +107,8 @@ public class JsonLoadingTests
     {
         var dir = AircraftDataDir();
         var files = Directory.GetFiles(dir, "*.json");
-        // The repo ships eight aircraft models; pin the set so a dropped file is caught.
-        Assert.True(files.Length == 8, $"Expected the eight documented aircraft data files, found {files.Length}");
+        // The repo ships twelve aircraft models; pin the set so a dropped file is caught.
+        Assert.True(files.Length == 12, $"Expected the twelve documented aircraft data files, found {files.Length}");
 
         foreach (var path in files)
         {
@@ -142,14 +142,15 @@ public class JsonLoadingTests
 
         var roster = AircraftModelLoader.LoadDirectory(dir);
 
-        // The repo ships eight aircraft; pin the exact set (by the name each file
+        // The repo ships twelve aircraft; pin the exact set (by the name each file
         // declares) so a dropped or renamed file is caught here.
         var expected = new[]
         {
             "F-35C Lightning II", "F-22 Raptor", "F-15EX Eagle II", "F-16 Fighting Falcon",
             "F/A-18F Super Hornet", "Eurofighter Typhoon", "Su-35S Flanker-E", "J-20 Mighty Dragon",
+            "Rafale C", "Gripen E", "MiG-29 Fulcrum", "J-10C Vigorous Dragon",
         };
-        Assert.Equal(8, roster.Count);
+        Assert.Equal(12, roster.Count);
         foreach (var name in expected)
             Assert.True(roster.ContainsKey(name), $"roster is missing '{name}'");
 

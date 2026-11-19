@@ -1,0 +1,21 @@
+{
+  "name": "Gripen E",
+  "mass": 8000,
+  "wingArea": 30.0,
+  "cd0": 0.021,
+  "kInduced": 0.12,
+  "maxThrust": 120000,
+  "militaryThrust": 75000,
+  "maxG": 9.0,
+  "maxSpeed": 540,
+  "stallSpeed": 125,
+  "fuelCapacity": 3000,
+  "fuelBurn": 1.0,
+  "fuelReserve": 400,
+  "maxAltitude": 15000,
+  "radarRange": 50000,
+  "visualRange": 6000,
+  "rcs": 0.5,
+  "jammerRange": 25000,
+  "hasDataLink": true
+}

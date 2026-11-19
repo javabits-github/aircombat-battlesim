@@ -1,0 +1,21 @@
+{
+  "name": "J-10C Vigorous Dragon",
+  "mass": 10000,
+  "wingArea": 35.0,
+  "cd0": 0.021,
+  "kInduced": 0.11,
+  "maxThrust": 130000,
+  "militaryThrust": 90000,
+  "maxG": 9.0,
+  "maxSpeed": 620,
+  "stallSpeed": 135,
+  "fuelCapacity": 4000,
+  "fuelBurn": 1.4,
+  "fuelReserve": 500,
+  "maxAltitude": 17000,
+  "radarRange": 60000,
+  "visualRange": 6000,
+  "rcs": 0.5,
+  "jammerRange": 30000,
+  "hasDataLink": true
+}

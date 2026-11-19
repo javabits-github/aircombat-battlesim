@@ -62,7 +62,7 @@ internal static class Program
 
     /// <summary>
     /// Build the simulation for the requested scenario. <c>skirmish</c> is the built-in
-    /// two-squadron dogfight; <c>modern</c> loads the eight data-driven aircraft from
+    /// two-squadron dogfight; <c>modern</c> loads the twelve data-driven aircraft from
     /// <c>data/aircraft</c> and fields them all in a multi-type battle. An optional
     /// <c>mapPath</c> (a <c>--map</c> file) overrides the scenario's map — e.g. a
     /// heightmap from <c>data/maps</c> — so the battle runs over real terrain.

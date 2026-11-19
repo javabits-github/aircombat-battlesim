@@ -1,0 +1,21 @@
+{
+  "name": "MiG-29 Fulcrum",
+  "mass": 12000,
+  "wingArea": 33.0,
+  "cd0": 0.023,
+  "kInduced": 0.11,
+  "maxThrust": 175000,
+  "militaryThrust": 120000,
+  "maxG": 9.0,
+  "maxSpeed": 700,
+  "stallSpeed": 145,
+  "fuelCapacity": 5000,
+  "fuelBurn": 1.8,
+  "fuelReserve": 600,
+  "maxAltitude": 17000,
+  "radarRange": 60000,
+  "visualRange": 6000,
+  "rcs": 1.0,
+  "jammerRange": 30000,
+  "hasDataLink": true
+}

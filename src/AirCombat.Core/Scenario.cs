@@ -241,8 +241,8 @@ public static class Scenarios
     }
 
     /// <summary>
-    /// A modern, multi-type air battle: fields all eight data-driven aircraft (loaded from
-    /// the JSON roster) in a balanced Blue/Red split. Era-appropriate (Modern) — the eight
+    /// A modern, multi-type air battle: fields all twelve data-driven aircraft (loaded from
+    /// the JSON roster) in a balanced Blue/Red split. Era-appropriate (Modern) — the twelve
     /// airframes are all modern jets. Demonstrates the data-driven breadth: new types are
     /// added as JSON and fielded here without any per-type code.
     /// </summary>
@@ -251,10 +251,10 @@ public static class Scenarios
         var loadout = new Loadout(gunAmmo: 600, irMissiles: 4);
         var c = new Vec3(20_000, 20_000, 9_000); // center of the 40×40 modern area, at altitude
 
-        // A balanced split of the eight types: NATO air-superiority/multirole on Blue, a
+        // A balanced split of the twelve types: NATO air-superiority/multirole on Blue, a
         // mix on Red. Any type missing from the roster is simply not fielded.
-        var blue = new[] { "F-22 Raptor", "F-35C Lightning II", "F-15EX Eagle II", "F-16 Fighting Falcon" };
-        var red = new[] { "Su-35S Flanker-E", "J-20 Mighty Dragon", "F/A-18F Super Hornet", "Eurofighter Typhoon" };
+        var blue = new[] { "F-22 Raptor", "F-35C Lightning II", "F-15EX Eagle II", "F-16 Fighting Falcon", "Rafale C", "Gripen E" };
+        var red = new[] { "Su-35S Flanker-E", "J-20 Mighty Dragon", "F/A-18F Super Hornet", "Eurofighter Typhoon", "MiG-29 Fulcrum", "J-10C Vigorous Dragon" };
 
         var squadrons = new List<SquadronSpec>();
         AddTypeSquadrons(squadrons, roster, blue, Faction.Blue, loadout, c);

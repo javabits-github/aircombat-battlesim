@@ -98,8 +98,8 @@ public static class AircraftModelLoader
 
     /// <summary>
     /// Load every <c>*.json</c> aircraft file in a directory, keyed by the model's name.
-    /// The eight shipped aircraft are single-object files (not one array), so this is the
-    /// way to build a roster from the <c>data/aircraft</c> directory (see
+    /// The shipped aircraft are single-object files (not one array), so this is the way to
+    /// build a roster from the <c>data/aircraft</c> directory (see
     /// <see cref="Scenarios.ModernBattle"/>).
     /// </summary>
     public static IReadOnlyDictionary<string, AircraftModel> LoadDirectory(string directory)

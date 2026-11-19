@@ -80,13 +80,13 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 
 - **`skirmish`** (default) — two squadrons per faction of the built-in *Fencer* type in a
   modern BVR area, with ground defenses and ships.
-- **`modern`** — all eight data-driven aircraft (loaded from `data/aircraft/*.json`) in a
+- **`modern`** — all twelve data-driven aircraft (loaded from `data/aircraft/*.json`) in a
   balanced Blue/Red split. New types are added as JSON and fielded here with no per-type code.
 
 ## Data files
 
-- `data/aircraft/*.json` — eight aircraft models: F-35C, F-22, F-15EX, F-16, F/A-18F,
-  Eurofighter Typhoon, Su-35S, J-20.
+- `data/aircraft/*.json` — twelve aircraft models: F-35C, F-22, F-15EX, F-16, F/A-18F,
+  Eurofighter Typhoon, Su-35S, J-20, Rafale, Gripen, MiG-29, J-10C.
 - `data/maps/*.json` — heightmap maps (`ridge`, `hills`) with bases and a WGS84 origin.
 
 ## Architecture
@@ -132,7 +132,7 @@ on every push to `main` and on PRs.
 ├── STACK.md             # the full stack and key technical choices
 ├── TODO.md             # current task breakdown and review findings
 ├── data/
-│   ├── aircraft/        # 8 aircraft model JSON files
+│   ├── aircraft/        # 12 aircraft model JSON files
 │   └── maps/            # heightmap map JSON files
 ├── src/
 │   ├── AirCombat.Core/  # the simulation (zero NuGet deps)

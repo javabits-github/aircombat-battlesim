@@ -146,7 +146,7 @@ public class BattleSmokeTests
 
         // Same robustness rationale as the Skirmish canary: assert on the total
         // casualties (kills + crashes), not the split, since the exact split is
-        // RNG-sensitive across the eight mixed airframes.
+        // RNG-sensitive across the twelve mixed airframes.
         var kills = sim.Events.Count(e => e.Type == SimEventType.Kill);
         var crashes = sim.Events.Count(e => e.Type == SimEventType.Crash);
         Assert.True(kills + crashes >= 1,
@@ -191,20 +191,20 @@ public class BattleSmokeTests
     }
 
     [Fact]
-    public void ModernBattle_Fields_All_Eight_Types_In_A_Balanced_Split()
+    public void ModernBattle_Fields_All_Twelve_Types_In_A_Balanced_Split()
     {
         var roster = AircraftModelLoader.LoadDirectory(AircraftDataDir());
         var sim = Scenarios.ModernBattle(roster).Build();
 
-        // Eight types, two aircraft each = 16 total, split 8/8 across the factions.
-        Assert.Equal(16, sim.Aircraft.Count);
-        Assert.Equal(8, sim.Aircraft.Count(a => a.Faction == Faction.Blue));
-        Assert.Equal(8, sim.Aircraft.Count(a => a.Faction == Faction.Red));
+        // Twelve types, two aircraft each = 24 total, split 12/12 across the factions.
+        Assert.Equal(24, sim.Aircraft.Count);
+        Assert.Equal(12, sim.Aircraft.Count(a => a.Faction == Faction.Blue));
+        Assert.Equal(12, sim.Aircraft.Count(a => a.Faction == Faction.Red));
 
-        // Every one of the eight data-driven types is actually in the fight, and each
+        // Every one of the twelve data-driven types is actually in the fight, and each
         // aircraft carries the model it was fielded with (not a silent fallback).
         var fielded = sim.Aircraft.Select(a => a.Model.Name).Distinct().OrderBy(n => n).ToList();
-        Assert.Equal(8, fielded.Count);
+        Assert.Equal(12, fielded.Count);
         foreach (var name in fielded)
             Assert.Contains(name, roster.Keys);
 

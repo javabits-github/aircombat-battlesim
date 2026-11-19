@@ -1,0 +1,21 @@
+{
+  "name": "Rafale C",
+  "mass": 13000,
+  "wingArea": 42.7,
+  "cd0": 0.020,
+  "kInduced": 0.11,
+  "maxThrust": 250000,
+  "militaryThrust": 155000,
+  "maxG": 9.0,
+  "maxSpeed": 610,
+  "stallSpeed": 135,
+  "fuelCapacity": 5000,
+  "fuelBurn": 1.8,
+  "fuelReserve": 600,
+  "maxAltitude": 15000,
+  "radarRange": 60000,
+  "visualRange": 6000,
+  "rcs": 0.15,
+  "jammerRange": 30000,
+  "hasDataLink": true
+}
