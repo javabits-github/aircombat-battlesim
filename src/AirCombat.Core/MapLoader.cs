@@ -19,12 +19,19 @@ namespace AirCombat.Core;
 /// </summary>
 public sealed class MapFile
 {
+    /// <summary>Display name of the map.</summary>
     public string Name { get; set; } = "Map";
+    /// <summary>The combat era this map is sized for.</summary>
     public Era Era { get; set; } = Era.Modern;
+    /// <summary>Map width along X (meters).</summary>
     public double Width { get; set; } = 20_000;
+    /// <summary>Map depth along Y (meters).</summary>
     public double Depth { get; set; } = 20_000;
+    /// <summary>Blue airfield position [x, y, z] (meters).</summary>
     public double[] BlueBase { get; set; } = { 2_000, 2_000, 0 };
+    /// <summary>Red airfield position [x, y, z] (meters).</summary>
     public double[] RedBase { get; set; } = { 18_000, 18_000, 0 };
+    /// <summary>Optional terrain description (flat or heightmap).</summary>
     public TerrainFile? Terrain { get; set; }
 
     /// <summary>WGS84 origin latitude (degrees) of the map's local (0,0) corner.</summary>
@@ -36,6 +43,7 @@ public sealed class MapFile
     /// <summary>Origin altitude (meters) of the map's local Z=0 plane.</summary>
     public double OriginAlt { get; set; }
 
+    /// <summary>JSON-serializable terrain description (flat or heightmap).</summary>
     public sealed class TerrainFile
     {
         /// <summary>"flat" or "heightmap".</summary>
@@ -48,11 +56,15 @@ public sealed class MapFile
         /// </summary>
         public double[][]? Grid { get; set; }
 
+        /// <summary>World X of grid cell (0,0) (meters).</summary>
         public double OriginX { get; set; }
+        /// <summary>World Y of grid cell (0,0) (meters).</summary>
         public double OriginY { get; set; }
+        /// <summary>Cell size in meters (square cells).</summary>
         public double CellSize { get; set; } = 1_000;
     }
 
+    /// <summary>Convert this JSON file into a runtime <see cref="BattleArea"/>.</summary>
     public BattleArea ToBattleArea()
     {
         // X9: validate the base coordinates so a short array fails with a descriptive

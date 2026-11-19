@@ -137,6 +137,7 @@ public sealed class TacViewExporter : IDisposable
         if (_ownsWriter) _writer.Dispose();
     }
 
+    /// <summary>Close the export (writes the final frame, flushes, and disposes the writer if owned).</summary>
     public void Dispose() => Close();
 
     // --- record writers ---------------------------------------------------------

@@ -28,6 +28,11 @@ public sealed class GeoTransform
     private readonly double _originLatRad;
     private readonly double _cosOriginLat;
 
+    /// <summary>
+    /// Create a transform anchored at the given WGS84 origin (degrees lat/lon + meters
+    /// altitude). The origin must be within ±90° latitude (the poles are singular for the
+    /// equirectangular projection).
+    /// </summary>
     public GeoTransform(double originLat, double originLon, double originAlt = 0.0)
     {
         // X8: at latitude ±90° the equirectangular projection divides by cos(lat) = 0 and

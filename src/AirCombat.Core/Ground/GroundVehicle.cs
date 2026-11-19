@@ -10,5 +10,6 @@ namespace AirCombat.Core.Ground;
 /// </summary>
 public sealed class GroundVehicle : GroundUnit
 {
+    /// <summary>Create a ground vehicle with the given id. The <c>required</c> properties are set in the object initializer.</summary>
     public GroundVehicle(int id) : base(id) { }
 }

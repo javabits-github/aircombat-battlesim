@@ -5,7 +5,14 @@ using AirCombat.Core.Sensors;
 
 namespace AirCombat.Core.Air;
 
-public enum Faction { Blue, Red }
+/// <summary>The two opposing sides. A pilot only ever sees and fights the other faction.</summary>
+public enum Faction
+{
+    /// <summary>The blue side (the player's / first faction).</summary>
+    Blue,
+    /// <summary>The red side (the adversary).</summary>
+    Red,
+}
 
 /// <summary>
 /// A single aircraft: kinematic state + performance + damage.
@@ -14,19 +21,29 @@ public enum Faction { Blue, Red }
 /// </summary>
 public sealed class Aircraft : IEntity
 {
+    /// <summary>Unique entity id (assigned by the simulation).</summary>
     public int Id { get; }
+    /// <summary>Radio callsign — the aircraft's display name.</summary>
     public required string Callsign { get; init; }
+    /// <summary>Which side this aircraft fights for.</summary>
     public required Faction Faction { get; init; }
+    /// <summary>The static performance definition of this airframe.</summary>
     public required AircraftModel Model { get; init; }
+    /// <summary>The current weapons/countermeasure inventory (mutated as it is spent).</summary>
     public required Loadout Loadout { get; init; }
 
+    /// <summary>World position (meters; Z = altitude).</summary>
     public Vec3 Pos { get; set; }
     /// <summary>Position at the start of the last physics step (for swept-path tests).</summary>
     public Vec3 PrevPos { get; set; }
-    public double Heading { get; set; }        // rad, 0 = north, clockwise
-    public double Speed { get; set; }          // horizontal speed, m/s
-    public double ClimbRate { get; set; }      // m/s (negative = descending)
-    public double Bank { get; set; }           // rad, + = right (the coordinated-turn bank)
+    /// <summary>Heading (rad, 0 = north, increasing clockwise).</summary>
+    public double Heading { get; set; }
+    /// <summary>Horizontal speed (m/s).</summary>
+    public double Speed { get; set; }
+    /// <summary>Climb rate (m/s; negative = descending).</summary>
+    public double ClimbRate { get; set; }
+    /// <summary>Coordinated-turn bank (rad, + = right wing down); drives the yaw.</summary>
+    public double Bank { get; set; }
     /// <summary>
     /// The maneuver roll attitude (rad, 0 = wings level, ±π = inverted), integrated by the
     /// flight model from the pilot's <c>RollCommand</c>. This is the rotation around the
@@ -35,11 +52,17 @@ public sealed class Aircraft : IEntity
     /// bank that drives the yaw). See <see cref="FlightModel.Step"/>.
     /// </summary>
     public double RollAttitude { get; set; }
+    /// <summary>Throttle setting 0..1 (set by the pilot each tick).</summary>
     public double Throttle { get; set; } = 0.8;
+    /// <summary>Whether the afterburner is lit (set by the pilot each tick).</summary>
     public bool Afterburner { get; set; }
+    /// <summary>Fuel remaining (kg).</summary>
     public double Fuel { get; set; }
-    public double Integrity { get; set; } = 1.0;   // 1 = pristine, 0 = destroyed
+    /// <summary>Structural integrity 1..0 (1 = pristine, 0 = destroyed).</summary>
+    public double Integrity { get; set; } = 1.0;
+    /// <summary>Whether the aircraft is still flying (false once destroyed or crashed).</summary>
     public bool Alive { get; set; } = true;
+    /// <summary>Whether the engine is running (cut when fuel is exhausted).</summary>
     public bool EngineOn { get; set; } = true;
 
     /// <summary>Pilot skill 0..1: affects reaction time, aim accuracy, evasion, countermeasures.</summary>
@@ -54,6 +77,7 @@ public sealed class Aircraft : IEntity
     /// </summary>
     public List<Sensors.Contact> Contacts { get; set; } = new();
 
+    /// <summary>Altitude above the origin (meters) — the Z component of <see cref="Pos"/>.</summary>
     public double Altitude => Pos.Z;
 
     /// <summary>Total airspeed (horizontal + vertical), m/s.</summary>
@@ -64,6 +88,7 @@ public sealed class Aircraft : IEntity
 
     // --- IEntity: the unified dynamic-object view -------------------------------
 
+    /// <summary>Always <see cref="EntityKind.Aircraft"/>.</summary>
     public EntityKind Kind => EntityKind.Aircraft;
 
     /// <summary>The callsign is the entity's name.</summary>
@@ -96,6 +121,7 @@ public sealed class Aircraft : IEntity
     /// <summary>State of the aircraft's own radar; updated by the sensor system.</summary>
     public RadarState RadarState { get; set; } = RadarState.Search;
 
+    /// <summary>Create an aircraft with the given id. The <c>required</c> properties are set in the object initializer.</summary>
     public Aircraft(int id) => Id = id;
     // Note: Fuel is set in the object initializer (Model is a required init property,
     // assigned after the ctor body runs, so it cannot be read here).
@@ -169,8 +195,10 @@ public sealed class Aircraft : IEntity
         return baseThrust * Throttle * densityFactor * damageFactor;
     }
 
+    /// <summary>3D distance (meters) from this aircraft to a world point.</summary>
     public double DistanceTo(Vec3 other) => (Pos - other).Length;
 
+    /// <summary>3D distance (meters) from this aircraft to another aircraft.</summary>
     public double DistanceTo(Aircraft other) => DistanceTo(other.Pos);
 
     /// <summary>

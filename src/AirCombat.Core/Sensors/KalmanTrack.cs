@@ -44,10 +44,15 @@ public sealed class KalmanTrack
     private bool _hasFix;
     private double _lastTime;
 
+    /// <summary>Estimated target position (meters).</summary>
     public Vec3 Position => new(_x[0], _x[1], _x[2]);
+    /// <summary>Estimated target velocity (m/s).</summary>
     public Vec3 Velocity => new(_x[3], _x[4], _x[5]);
+    /// <summary>Estimated target acceleration (m/s²).</summary>
     public Vec3 Acceleration => new(_x[6], _x[7], _x[8]);
+    /// <summary>Whether the filter has received at least one measurement.</summary>
     public bool HasFix => _hasFix;
+    /// <summary>Sim time (s) of the most recent measurement.</summary>
     public double LastTime => _lastTime;
 
     /// <param name="measSigma">Seeker position-error sigma in meters.</param>

@@ -18,6 +18,7 @@ namespace AirCombat.Core.EW;
 /// </summary>
 public sealed class ElectronicWarfareSuite
 {
+    /// <summary>The aircraft this suite is fitted to.</summary>
     public required Aircraft Aircraft { get; init; }
 
     /// <summary>RWR: we are currently being tracked by an enemy *air* radar.</summary>

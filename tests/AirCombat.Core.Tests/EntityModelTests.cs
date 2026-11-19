@@ -7,6 +7,7 @@ using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core.Tests;
 
+/// <summary>Tests the unified <see cref="IEntity"/> model across every entity kind.</summary>
 public class EntityModelTests
 {
     private static Aircraft TestAircraft(int id = 1) => new(id)

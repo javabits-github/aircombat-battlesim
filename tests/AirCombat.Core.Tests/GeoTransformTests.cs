@@ -3,6 +3,7 @@ using AirCombat.Core.Vectors;
 
 namespace AirCombat.Core.Tests;
 
+/// <summary>Tests <see cref="GeoTransform"/>: local meters ↔ WGS84 conversion.</summary>
 public class GeoTransformTests
 {
     [Fact]

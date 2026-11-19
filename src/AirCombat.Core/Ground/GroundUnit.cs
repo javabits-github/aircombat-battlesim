@@ -14,10 +14,15 @@ namespace AirCombat.Core.Ground;
 /// </summary>
 public abstract class GroundUnit : IEntity
 {
+    /// <summary>Unique entity id (assigned by the simulation).</summary>
     public int Id { get; }
+    /// <summary>Unit name (e.g. "Blue Mobile SAM").</summary>
     public required string Name { get; init; }
+    /// <summary>Which side this unit belongs to.</summary>
     public required Faction Faction { get; init; }
+    /// <summary>World position (meters; Z is kept on the terrain surface).</summary>
     public Vec3 Position { get; set; }
+    /// <summary>Whether the unit is still operational.</summary>
     public bool Alive { get; set; } = true;
 
     /// <summary>Maximum ground speed in m/s. 0 = fixed station; &gt;0 = mobile vehicle.</summary>
@@ -51,28 +56,38 @@ public abstract class GroundUnit : IEntity
     /// </summary>
     public virtual double AntennaHeight => 0.0;
 
+    /// <summary>Create a ground unit with the given id. The <c>required</c> properties are set in the object initializer.</summary>
     protected GroundUnit(int id) => Id = id;
     // Note: Fuel is set in the object initializer (FuelCapacity is an init property,
     // assigned after the ctor body runs, so it cannot be read here).
 
     // --- IEntity: the unified dynamic-object view -------------------------------
 
+    /// <summary>A mobile unit (<see cref="MaxSpeed"/> &gt; 0) is a vehicle; otherwise a fixed station.</summary>
     public EntityKind Kind => MaxSpeed > 0 ? EntityKind.GroundVehicle : EntityKind.GroundStation;
 
+    /// <summary>World position (an alias for <see cref="Position"/>).</summary>
     public Vec3 Pos => Position;
 
+    /// <summary>Velocity vector (m/s) in the current heading.</summary>
     public Vec3 Velocity => Vec3.FromHeading(Heading) * Speed;
 
+    /// <summary>Always 0 — a ground unit stays level.</summary>
     public double Roll => 0.0;
 
+    /// <summary>Always 0 — a ground unit stays level.</summary>
     public double Pitch => 0.0;
 
+    /// <summary>The unit's heading (rad, 0 = north, clockwise).</summary>
     public double Yaw => Heading;
 
+    /// <summary>Ground speed (m/s).</summary>
     public double Airspeed => Speed;
 
+    /// <summary>Always 1 g — a ground unit does not pull G.</summary>
     public double LoadFactor => 1.0;
 
+    /// <summary>Always 0 — a ground unit has no angle of attack.</summary>
     public double AngleOfAttack => 0.0;
 
     /// <summary>
@@ -135,6 +150,7 @@ public sealed class GroundRadar : GroundUnit
     /// <summary>Current detections (populated by the ground sensor system).</summary>
     public List<Contact> Contacts { get; } = new();
 
+    /// <summary>Create a ground radar with the given id. The <c>required</c> properties are set in the object initializer.</summary>
     public GroundRadar(int id) : base(id) { }
 }
 
@@ -145,8 +161,11 @@ public sealed class GroundRadar : GroundUnit
 /// </summary>
 public sealed class SamSite : GroundUnit
 {
+    /// <summary>The type of SAM this site fires.</summary>
     public MissileType Missile { get; }
+    /// <summary>How many missiles the battery holds (its full load).</summary>
     public int MaxMissiles { get; }
+    /// <summary>Missiles currently loaded (decrements on launch, reloads over time).</summary>
     public int Missiles { get; private set; }
 
     /// <summary>Fire-control radar range in m.</summary>
@@ -161,13 +180,17 @@ public sealed class SamSite : GroundUnit
     /// <summary>Seconds to reload one missile.</summary>
     public double ReloadTime { get; init; } = 90;
 
+    /// <summary>Seconds accumulated toward reloading the next missile.</summary>
     public double ReloadTimer { get; private set; }
+    /// <summary>Reaction cooldown (s) after a launch before the site can fire again.</summary>
     public double Reaction { get; private set; }
+    /// <summary>The id of the aircraft currently targeted, or null.</summary>
     public int? TargetId { get; private set; }
 
     /// <summary>Fire-control radar contacts (populated by the ground sensor system).</summary>
     public List<Contact> Contacts { get; } = new();
 
+    /// <summary>Create a SAM site with the given id, missile type, and battery size (starts fully loaded).</summary>
     public SamSite(int id, MissileType missile, int maxMissiles) : base(id)
     {
         Missile = missile;

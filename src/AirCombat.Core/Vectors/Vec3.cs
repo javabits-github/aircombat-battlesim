@@ -6,20 +6,33 @@ namespace AirCombat.Core.Vectors;
 /// </summary>
 public readonly struct Vec3
 {
+    /// <summary>Components: X = east, Y = north, Z = up (all meters).</summary>
     public readonly double X, Y, Z;
 
+    /// <summary>Build a vector from its east, north, and up components.</summary>
     public Vec3(double x, double y, double z) { X = x; Y = y; Z = z; }
 
+    /// <summary>The zero vector.</summary>
     public static Vec3 Zero => new(0, 0, 0);
 
+    /// <summary>Component-wise addition.</summary>
     public static Vec3 operator +(Vec3 a, Vec3 b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
+    /// <summary>Component-wise subtraction.</summary>
     public static Vec3 operator -(Vec3 a, Vec3 b) => new(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
+    /// <summary>Scale a vector by a scalar.</summary>
     public static Vec3 operator *(Vec3 v, double s) => new(v.X * s, v.Y * s, v.Z * s);
+    /// <summary>Scale a vector by a scalar.</summary>
     public static Vec3 operator *(double s, Vec3 v) => v * s;
+    /// <summary>Divide a vector by a scalar.</summary>
     public static Vec3 operator /(Vec3 v, double s) => new(v.X / s, v.Y / s, v.Z / s);
 
+    /// <summary>Euclidean length (magnitude) of the vector.</summary>
     public double Length => Math.Sqrt(X * X + Y * Y + Z * Z);
 
+    /// <summary>
+    /// A unit vector in the same direction. Returns <see cref="Zero"/> for a (near-)zero
+    /// vector so callers can divide without a guard.
+    /// </summary>
     public Vec3 Normalized
     {
         get
@@ -29,6 +42,7 @@ public readonly struct Vec3
         }
     }
 
+    /// <summary>Dot product of two vectors.</summary>
     public static double Dot(Vec3 a, Vec3 b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
 
     /// <summary>Horizontal unit vector for a heading (0 = north, clockwise positive).</summary>
@@ -37,5 +51,6 @@ public readonly struct Vec3
     /// <summary>Heading (radians) of a horizontal displacement, 0 = north, clockwise positive.</summary>
     public static double HeadingOf(Vec3 v) => Math.Atan2(v.X, v.Y);
 
+    /// <summary>Fixed-point "(x,y,z)" string for logs and the HUD.</summary>
     public override string ToString() => $"({X:F0},{Y:F0},{Z:F0})";
 }

@@ -9,25 +9,43 @@ namespace AirCombat.Core;
 /// <summary>Declarative description of a squadron to deploy.</summary>
 public sealed class SquadronSpec
 {
+    /// <summary>Squadron name (used to derive the aircraft callsigns).</summary>
     public required string Name { get; init; }
+    /// <summary>Which side the squadron fights for.</summary>
     public required Faction Faction { get; init; }
+    /// <summary>The airframe type to field.</summary>
     public required AircraftModel Model { get; init; }
+    /// <summary>The weapons/countermeasure loadout for each aircraft.</summary>
     public required Loadout Loadout { get; init; }
+    /// <summary>Where the squadron starts (meters).</summary>
     public required Vec3 Start { get; init; }
+    /// <summary>The initial order (defaults to Hold).</summary>
     public SquadronOrder Order { get; init; } = new();
+    /// <summary>Pilot skill 0..1 for the squadron's aircraft.</summary>
     public double Skill { get; init; } = 0.55;
+    /// <summary>How many aircraft to field.</summary>
     public int Count { get; init; } = 4;
 }
 
 /// <summary>Kind of ground unit to deploy.</summary>
-public enum GroundUnitKind { Radar, SamSite }
+public enum GroundUnitKind
+{
+    /// <summary>A fixed early-warning radar.</summary>
+    Radar,
+    /// <summary>A surface-to-air missile site.</summary>
+    SamSite,
+}
 
 /// <summary>Declarative description of a ground unit to deploy.</summary>
 public sealed class GroundUnitSpec
 {
+    /// <summary>Unit name.</summary>
     public required string Name { get; init; }
+    /// <summary>Which side the unit belongs to.</summary>
     public required Faction Faction { get; init; }
+    /// <summary>Where to place the unit (meters).</summary>
     public required Vec3 Position { get; init; }
+    /// <summary>Whether to deploy a radar or a SAM site (defaults to SamSite).</summary>
     public GroundUnitKind Kind { get; init; } = GroundUnitKind.SamSite;
 
     /// <summary>Radar range in m (early-warning radar range, or SAM fire-control radar range).</summary>
@@ -52,8 +70,11 @@ public sealed class GroundUnitSpec
 /// <summary>Declarative description of a surface ship to deploy.</summary>
 public sealed class ShipSpec
 {
+    /// <summary>Ship name.</summary>
     public required string Name { get; init; }
+    /// <summary>Which side the ship belongs to.</summary>
     public required Faction Faction { get; init; }
+    /// <summary>Where to place the ship (meters).</summary>
     public required Vec3 Position { get; init; }
 
     /// <summary>Heading (rad, 0 = north, clockwise).</summary>
@@ -72,6 +93,7 @@ public sealed class ShipSpec
 /// </summary>
 public sealed class Scenario
 {
+    /// <summary>Display name of the scenario.</summary>
     public required string Name { get; init; }
 
     /// <summary>Combat era — sets the default map size if no explicit area is given.</summary>
@@ -97,12 +119,18 @@ public sealed class Scenario
         Seed = Seed,
     };
 
+    /// <summary>The weather for the battle (defaults to clear).</summary>
     public Weather Weather { get; init; } = Weather.Clear();
+    /// <summary>The squadrons to deploy.</summary>
     public required List<SquadronSpec> Squadrons { get; init; }
+    /// <summary>The ground units to deploy (defaults to none).</summary>
     public List<GroundUnitSpec> GroundUnits { get; init; } = new();
+    /// <summary>The ships to deploy (defaults to none).</summary>
     public List<ShipSpec> Ships { get; init; } = new();
+    /// <summary>The RNG seed (determinism — the same seed reproduces the same battle).</summary>
     public int Seed { get; init; } = 20_261_116;
 
+    /// <summary>Build a runnable <see cref="BattleSimulation"/> from this scenario.</summary>
     public BattleSimulation Build()
     {
         var area = Area ?? MapLoader.ForEra(Era);

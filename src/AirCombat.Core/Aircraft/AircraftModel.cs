@@ -6,6 +6,7 @@ namespace AirCombat.Core.Air;
 /// </summary>
 public sealed class AircraftModel
 {
+    /// <summary>Display name of the airframe (e.g. "F-35C").</summary>
     public required string Name { get; init; }
 
     /// <summary>Empty-ish mass in kg (airframe + crew + average fuel).</summary>

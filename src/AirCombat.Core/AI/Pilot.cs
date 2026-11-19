@@ -8,16 +8,26 @@ using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core.AI;
 
+/// <summary>The tactical states of the pilot's state machine.</summary>
 public enum PilotState
 {
-    Inbound,   // flying to the task point
-    Engage,    // searching for / intercepting targets
-    Attack,    // weapons free on a target
-    Evade,     // missile inbound, breaking hard
-    Reform,    // returning to the formation slot
-    Loiter,    // holding station / following the leader
-    Escort,    // protecting an escorted unit
-    Rtb,       // returning to base
+    /// <summary>Flying to the task point.</summary>
+    Inbound,
+    /// <summary>Searching for / intercepting targets.</summary>
+    Engage,
+    /// <summary>Weapons free on a target.</summary>
+    Attack,
+    /// <summary>Missile inbound, breaking hard.</summary>
+    Evade,
+    /// <summary>Returning to the formation slot.</summary>
+    Reform,
+    /// <summary>Holding station / following the leader.</summary>
+    Loiter,
+    /// <summary>Protecting an escorted unit.</summary>
+    Escort,
+    /// <summary>Returning to base.</summary>
+    Rtb,
+    /// <summary>The aircraft is destroyed.</summary>
     Dead,
 }
 
@@ -31,18 +41,26 @@ public enum PilotState
 /// </summary>
 public sealed class Pilot
 {
+    /// <summary>The aircraft this pilot flies.</summary>
     public required Aircraft Aircraft { get; init; }
+    /// <summary>The squadron this pilot belongs to.</summary>
     public required Squadron Squadron { get; init; }
 
+    /// <summary>The current tactical state (defaults to Inbound).</summary>
     public PilotState State { get; private set; } = PilotState.Inbound;
+    /// <summary>The id of the current target, or null if none.</summary>
     public int? TargetId { get; private set; }
+    /// <summary>The point the pilot is flying to (task point, formation slot, or base).</summary>
     public Vec3 TaskPoint { get; set; }
+    /// <summary>Time spent in the current state (seconds).</summary>
     public double StateTime { get; private set; }
     /// <summary>The combat maneuver currently being executed (None if none active).</summary>
     public ManeuverKind ActiveManeuver => _maneuver;
 
     // Control commands consumed by the flight model.
+    /// <summary>Desired yaw rate (rad/s, + = right) for this tick.</summary>
     public double TurnCommand { get; private set; }
+    /// <summary>Desired climb rate (m/s, + = up) for this tick.</summary>
     public double ClimbCommand { get; private set; }
     /// <summary>
     /// Desired roll rate (rad/s, + = right wing down) for roll-based combat maneuvers

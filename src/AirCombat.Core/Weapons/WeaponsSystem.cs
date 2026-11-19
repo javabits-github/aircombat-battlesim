@@ -23,6 +23,7 @@ public sealed class WeaponsSystem
     /// </summary>
     private const double StaleTrackGap = 1.0;
 
+    /// <summary>Create the weapons system for a battle.</summary>
     public WeaponsSystem(BattleSimulation sim) => _sim = sim;
 
     /// <summary>

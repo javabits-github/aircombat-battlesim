@@ -7,10 +7,15 @@ namespace AirCombat.Core.Entities;
 /// <summary>The kind of dynamic object an <see cref="IEntity"/> represents.</summary>
 public enum EntityKind
 {
+    /// <summary>A fixed-wing aircraft.</summary>
     Aircraft,
+    /// <summary>A mobile ground vehicle (e.g. a mobile SAM launcher).</summary>
     GroundVehicle,
+    /// <summary>A surface ship.</summary>
     Ship,
+    /// <summary>A missile in flight.</summary>
     Missile,
+    /// <summary>A gun bullet in flight.</summary>
     Bullet,
 
     /// <summary>A fixed (non-mobile) ground asset such as a radar or SAM site.</summary>
@@ -26,8 +31,11 @@ public enum EntityKind
 /// </summary>
 public enum RadarState
 {
+    /// <summary>Not transmitting (no radar, or shut down).</summary>
     Off,
+    /// <summary>Sweeping for contacts.</summary>
     Search,
+    /// <summary>Has a track on a target.</summary>
     Track,
 }
 
@@ -48,8 +56,10 @@ public interface IEntity
     /// <summary>Callsign / pilot name / unit name.</summary>
     string Name { get; }
 
+    /// <summary>Which side this object belongs to.</summary>
     Faction Faction { get; }
 
+    /// <summary>What kind of object this is.</summary>
     EntityKind Kind { get; }
 
     /// <summary>Position in the local world frame (meters; +Y = north, +Z = up).</summary>

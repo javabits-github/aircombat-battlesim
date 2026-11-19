@@ -13,7 +13,9 @@ namespace AirCombat.Core;
 /// </summary>
 public static class FlightModel
 {
+    /// <summary>Standard gravity (m/s²).</summary>
     public const double G = 9.81;
+    /// <summary>Standard sea-level air density (kg/m³).</summary>
     public const double SeaLevelDensity = 1.225;
 
     /// <summary>ISA-ish exponential density falloff, scale height 8.5 km.</summary>
@@ -162,6 +164,7 @@ public static class FlightModel
         }
     }
 
+    /// <summary>Mark an aircraft destroyed (no longer flying, zero integrity).</summary>
     public static void Destroy(Aircraft a, string cause)
     {
         if (!a.Alive) return;

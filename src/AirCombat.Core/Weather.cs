@@ -27,8 +27,10 @@ public sealed class Weather
     /// <summary>Temperature in °C (affects air density and thus performance).</summary>
     public double Temperature { get; set; } = 15;
 
+    /// <summary>Clear skies: no wind, full visibility, no cloud or precipitation.</summary>
     public static Weather Clear() => new();
 
+    /// <summary>Overcast: heavy cloud, reduced visibility, light wind.</summary>
     public static Weather Overcast() => new Weather
     {
         CloudCover = 0.8,
@@ -37,6 +39,7 @@ public sealed class Weather
         WindHeading = Math.PI / 2,
     };
 
+    /// <summary>Storm: strong wind, poor visibility, full cloud, heavy precipitation.</summary>
     public static Weather Storm() => new Weather
     {
         WindSpeed = 28,
@@ -74,6 +77,7 @@ public sealed class Weather
     public double MissileFactor =>
         MathUtil.Clamp(1.0 - 0.4 * Precipitation - 0.2 * CloudCover, 0.2, 1.0);
 
+    /// <summary>A one-line human-readable description of the conditions (for the HUD/log).</summary>
     public string Summary =>
         $"wind {WindSpeed:F0}m/s, vis {Visibility:P0}, cloud {CloudCover:P0}, precip {Precipitation:P0}, {Temperature:F0}°C";
 }

@@ -3,14 +3,31 @@ using AirCombat.Core.Vectors;
 
 namespace AirCombat.Core.Squadrons;
 
-public enum OrderKind { Engage, Move, Escort, Hold, Rtb }
+/// <summary>The kinds of general orders a player can issue to a squadron.</summary>
+public enum OrderKind
+{
+    /// <summary>Engage the target (air-to-air combat).</summary>
+    Engage,
+    /// <summary>Move to a point.</summary>
+    Move,
+    /// <summary>Escort another aircraft.</summary>
+    Escort,
+    /// <summary>Hold position (the default).</summary>
+    Hold,
+    /// <summary>Return to base.</summary>
+    Rtb,
+}
 
 /// <summary>A general command issued to a squadron by the player.</summary>
 public sealed class SquadronOrder
 {
+    /// <summary>What the order is (defaults to Hold).</summary>
     public OrderKind Kind { get; set; } = OrderKind.Hold;
+    /// <summary>The id of the target aircraft (for Engage), or null.</summary>
     public int? TargetId { get; set; }
+    /// <summary>The id of the aircraft to escort (for Escort), or null.</summary>
     public int? EscortId { get; set; }
+    /// <summary>The destination point (for Move), or null.</summary>
     public Vec3? Point { get; set; }
 }
 
@@ -20,15 +37,21 @@ public sealed class SquadronOrder
 /// </summary>
 public sealed class Squadron
 {
+    /// <summary>Squadron name (used to derive the aircraft callsigns).</summary>
     public required string Name { get; init; }
+    /// <summary>Which side the squadron fights for.</summary>
     public required Faction Faction { get; init; }
+    /// <summary>The squadron's aircraft (leader first).</summary>
     public List<Aircraft> Members { get; } = new();
+    /// <summary>The current order (defaults to Hold).</summary>
     public SquadronOrder Order { get; private set; } = new();
+    /// <summary>Whether the wipeout has already been reported (so it is reported once).</summary>
     public bool WipeoutReported { get; set; }
 
     /// <summary>The current leader (first surviving member).</summary>
     public Aircraft? Leader => Members.FirstOrDefault(m => m.Alive);
 
+    /// <summary>Whether every member is destroyed.</summary>
     public bool IsWipedOut => !Members.Any(m => m.Alive);
 
     /// <summary>Formation slot index of an aircraft among the survivors (0 = leader).</summary>

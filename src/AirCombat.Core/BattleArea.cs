@@ -27,8 +27,10 @@ public enum Era
 /// </summary>
 public sealed class BattleArea
 {
+    /// <summary>Display name of the map.</summary>
     public string Name { get; init; } = "Map";
 
+    /// <summary>The combat era this map is sized for.</summary>
     public Era Era { get; init; } = Era.Modern;
 
     /// <summary>Width along X (meters).</summary>
@@ -37,7 +39,9 @@ public sealed class BattleArea
     /// <summary>Depth along Y (meters).</summary>
     public required double Depth { get; init; }
 
+    /// <summary>Position of the blue airfield (meters).</summary>
     public required Vec3 BlueBase { get; init; }
+    /// <summary>Position of the red airfield (meters).</summary>
     public required Vec3 RedBase { get; init; }
 
     /// <summary>Ground elevation model (flat by default).</summary>
@@ -49,10 +53,13 @@ public sealed class BattleArea
     /// </summary>
     public GeoTransform Geo { get; init; } = new(0.0, 0.0, 0.0);
 
+    /// <summary>The airfield position for a faction.</summary>
     public Vec3 BasePosition(Faction faction) => faction == Faction.Blue ? BlueBase : RedBase;
 
+    /// <summary>The center of the map (meters; Z = 0).</summary>
     public Vec3 Center => new(Width / 2, Depth / 2, 0);
 
+    /// <summary>Whether a point lies within the map's horizontal bounds.</summary>
     public bool Contains(Vec3 p) =>
         p.X >= 0 && p.X <= Width && p.Y >= 0 && p.Y <= Depth;
 

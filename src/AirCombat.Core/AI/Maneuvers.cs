@@ -12,36 +12,58 @@ namespace AirCombat.Core.AI;
 /// </summary>
 public enum ManeuverKind
 {
+    /// <summary>No maneuver (wings level, part throttle).</summary>
     None,
 
     // --- Offensive (attack) ---
-    CombatSpread,       // after a missile launch, spread away to dodge the counter-attack
-    BarrelRollAttack,   // a rolling guns/missile attack that changes aspect
-    HighSideGunsPass,   // a guns pass on the high side of the target
-    Sandwich,           // two attackers converge from opposite sides (squadron-level)
+    /// <summary>After a missile launch, spread away to dodge the counter-attack.</summary>
+    CombatSpread,
+    /// <summary>A rolling guns/missile attack that changes aspect.</summary>
+    BarrelRollAttack,
+    /// <summary>A guns pass on the high side of the target.</summary>
+    HighSideGunsPass,
+    /// <summary>Two attackers converge from opposite sides (squadron-level).</summary>
+    Sandwich,
 
     // --- Defensive (evasion) ---
-    DefensiveSplit,     // split away from the attacker to break the guns envelope
-    Break,              // a hard break away from the threat
-    Pitchback,          // a hard pull-up to bleed speed
-    GunsDefense,        // break away from a guns attacker
-    DefensiveSpiral,    // a sustained spiral to bleed energy
-    Scissors,           // repeated hard turns to bleed speed
-    FlatScissors,       // wings-level turns to bleed speed
-    RollingScissors,    // turns with a roll to bleed speed
-    LagDisplacementRoll,// a roll to make an inbound missile overshoot
+    /// <summary>Split away from the attacker to break the guns envelope.</summary>
+    DefensiveSplit,
+    /// <summary>A hard break away from the threat.</summary>
+    Break,
+    /// <summary>A hard pull-up to bleed speed.</summary>
+    Pitchback,
+    /// <summary>Break away from a guns attacker.</summary>
+    GunsDefense,
+    /// <summary>A sustained spiral to bleed energy.</summary>
+    DefensiveSpiral,
+    /// <summary>Repeated hard turns to bleed speed.</summary>
+    Scissors,
+    /// <summary>Wings-level turns to bleed speed.</summary>
+    FlatScissors,
+    /// <summary>Turns with a roll to bleed speed.</summary>
+    RollingScissors,
+    /// <summary>A roll to make an inbound missile overshoot.</summary>
+    LagDisplacementRoll,
 
     // --- Energy management ---
-    LowYoYo,            // dive to convert altitude into speed
-    HighYoYo,           // climb to convert speed into altitude
-    HighYoYoDefense,    // a high yo-yo used to shed speed against a threat
-    UnloadedExtension,  // a wings-level dive to extend (gain speed)
+    /// <summary>Dive to convert altitude into speed.</summary>
+    LowYoYo,
+    /// <summary>Climb to convert speed into altitude.</summary>
+    HighYoYo,
+    /// <summary>A high yo-yo used to shed speed against a threat.</summary>
+    HighYoYoDefense,
+    /// <summary>A wings-level dive to extend (gain speed).</summary>
+    UnloadedExtension,
 
     // --- Repositioning ---
-    Immelmann,          // a half loop + half roll: 180° turn while gaining altitude
-    SplitS,             // a half loop down + half roll: 180° turn while diving
-    Wingover,           // a full loop + roll: 180° turn while holding altitude
-    HighGBarrelRoll,    // a high-G 360° roll
+    /// <summary>A half loop + half roll: 180° turn while gaining altitude.</summary>
+    Immelmann,
+    /// <summary>A half loop down + half roll: 180° turn while diving.</summary>
+    SplitS,
+    /// <summary>A full loop + roll: 180° turn while holding altitude.</summary>
+    Wingover,
+    /// <summary>A high-G 360° roll.</summary>
+    HighGBarrelRoll,
 }
 
 /// <summary>
@@ -51,10 +73,15 @@ public enum ManeuverKind
 /// </summary>
 public readonly struct ControlCommands
 {
-    public double Turn { get; init; }       // rad/s, + = right
-    public double Climb { get; init; }      // m/s, + = up
-    public double Roll { get; init; }       // rad/s, + = right wing down
-    public double Throttle { get; init; }   // 0..1
+    /// <summary>Desired yaw rate (rad/s, + = right).</summary>
+    public double Turn { get; init; }
+    /// <summary>Desired climb rate (m/s, + = up).</summary>
+    public double Climb { get; init; }
+    /// <summary>Desired roll rate (rad/s, + = right wing down).</summary>
+    public double Roll { get; init; }
+    /// <summary>Desired throttle setting (0..1).</summary>
+    public double Throttle { get; init; }
+    /// <summary>Whether the afterburner should be lit.</summary>
     public bool Afterburner { get; init; }
 
     /// <summary>No maneuver: wings level, no climb/roll, part throttle.</summary>

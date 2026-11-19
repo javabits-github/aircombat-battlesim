@@ -12,10 +12,14 @@ namespace AirCombat.Terminal;
 /// </summary>
 public sealed class CommandHandler
 {
+    /// <summary>The index of the squadron currently selected for orders.</summary>
     public int SelectedSquadron { get; private set; }
+    /// <summary>Set when the player quits (ends the game loop).</summary>
     public bool Quit { get; private set; }
+    /// <summary>Set when the player toggles pause this poll.</summary>
     public bool PauseToggled { get; internal set; }
-    public int SpeedChange { get; internal set; } // net speed steps this poll (+ = faster, - = slower); accumulated from held keys
+    /// <summary>Net speed steps this poll (+ = faster, - = slower); accumulated from held keys.</summary>
+    public int SpeedChange { get; internal set; }
 
     /// <summary>Consume all pending key input, applying it to the simulation.</summary>
     public void Process(BattleSimulation sim)

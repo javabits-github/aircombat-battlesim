@@ -29,6 +29,12 @@ public sealed class IsoRenderer
         "\x1b[0m", "\x1b[34m", "\x1b[31m", "\x1b[2m", "\x1b[32m", "\x1b[33m",
     };
 
+    /// <summary>
+    /// Create a renderer for a battle, auto-fitted to the map size.
+    /// <paramref name="cols"/> is the terminal width in characters, <paramref name="mapRows"/>
+    /// the number of rows the map diamond occupies, and <paramref name="useColor"/> toggles
+    /// ANSI color (disable for terminals without color support).
+    /// </summary>
     public IsoRenderer(BattleSimulation sim, int cols = 110, int mapRows = 24, bool useColor = true)
     {
         _sim = sim;

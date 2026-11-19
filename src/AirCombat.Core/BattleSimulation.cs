@@ -35,16 +35,26 @@ namespace AirCombat.Core;
 /// </summary>
 public sealed class BattleSimulation
 {
+    /// <summary>Elapsed battle time (seconds).</summary>
     public double Time { get; private set; }
+    /// <summary>The battle space (map) this battle is fought in.</summary>
     public required BattleArea Area { get; init; }
+    /// <summary>Current weather (affects sensors and the flight model).</summary>
     public Weather Weather { get; set; } = Weather.Clear();
 
+    /// <summary>All aircraft in the battle (both factions).</summary>
     public List<Aircraft> Aircraft { get; } = new();
+    /// <summary>All missiles in flight.</summary>
     public List<Missile> Missiles { get; } = new();
+    /// <summary>All squadrons.</summary>
     public List<Squadron> Squadrons { get; } = new();
+    /// <summary>All ground units (radars, SAM sites, mobile vehicles).</summary>
     public List<GroundUnit> GroundUnits { get; } = new();
+    /// <summary>All ships.</summary>
     public List<Ship> Ships { get; } = new();
+    /// <summary>All gun bullets in flight.</summary>
     public List<Bullet> Bullets { get; } = new();
+    /// <summary>The running log of battle events.</summary>
     public List<SimEvent> Events { get; } = new();
 
     /// <summary>
@@ -71,12 +81,19 @@ public sealed class BattleSimulation
         }
     }
 
+    /// <summary>The seeded RNG — the single source of all randomness (determinism).</summary>
     public Random Rng { get; }
+    /// <summary>The weapons system (missile launch, guidance, guns).</summary>
     public WeaponsSystem Weapons { get; }
+    /// <summary>The air sensor system (radar / IR / visual).</summary>
     public SensorSystem Sensors { get; }
+    /// <summary>The faction data link (shares contacts between allies).</summary>
     public DataLink DataLink { get; }
+    /// <summary>The ground sensor system (ground radars).</summary>
     public GroundSensorSystem GroundSensors { get; }
+    /// <summary>Whether the battle has reached a decisive outcome.</summary>
     public bool BattleOver { get; private set; }
+    /// <summary>A human-readable result string once the battle is over (e.g. "Blue wins").</summary>
     public string? Result { get; private set; }
 
     // How many aircraft each faction had when the battle started (L5). -1 = unknown
@@ -115,6 +132,7 @@ public sealed class BattleSimulation
     private readonly List<Pilot> _pilotOrder = new();
     private readonly List<ElectronicWarfareSuite> _ewOrder = new();
 
+    /// <summary>Create a simulation with a seeded RNG and its subsystems. The <c>Area</c> is set in the object initializer.</summary>
     public BattleSimulation(int seed)
     {
         Rng = new Random(seed);
@@ -124,6 +142,7 @@ public sealed class BattleSimulation
         GroundSensors = new GroundSensorSystem(this);
     }
 
+    /// <summary>Register a pilot (keyed by its aircraft's id) and return it.</summary>
     public Pilot AddPilot(Pilot p)
     {
         _pilots[p.Aircraft.Id] = p;
@@ -135,6 +154,7 @@ public sealed class BattleSimulation
     public Pilot? GetPilot(int aircraftId) =>
         _pilots.TryGetValue(aircraftId, out var p) ? p : null;
 
+    /// <summary>Register an EW suite (keyed by its aircraft's id) and return it.</summary>
     public ElectronicWarfareSuite AddEwSuite(ElectronicWarfareSuite s)
     {
         _ewSuites[s.Aircraft.Id] = s;
@@ -142,6 +162,7 @@ public sealed class BattleSimulation
         return s;
     }
 
+    /// <summary>The EW suite for an aircraft, or null if it has none.</summary>
     public ElectronicWarfareSuite? GetEwSuite(int aircraftId) =>
         _ewSuites.TryGetValue(aircraftId, out var s) ? s : null;
 
@@ -220,6 +241,7 @@ public sealed class BattleSimulation
     public int? GetGroundRwrTracker(int aircraftId) =>
         _groundRwrTracker.TryGetValue(aircraftId, out var id) ? id : null;
 
+    /// <summary>Add a ground unit (radar, SAM site, or mobile vehicle) and return it.</summary>
     public GroundUnit AddGroundUnit(GroundUnit g)
     {
         GroundUnits.Add(g);
@@ -240,6 +262,7 @@ public sealed class BattleSimulation
     private Dictionary<int, GroundUnit>? _groundUnitById;
     private Dictionary<int, Ship>? _shipById;
 
+    /// <summary>The aircraft with the given id, or null if there is none.</summary>
     public Aircraft? GetAircraft(int id)
     {
         if (_aircraftById == null || _aircraftById.Count != Aircraft.Count)
@@ -250,6 +273,7 @@ public sealed class BattleSimulation
         return _aircraftById.TryGetValue(id, out var hit) ? hit : null;
     }
 
+    /// <summary>The ground unit with the given id, or null if there is none.</summary>
     public GroundUnit? GetGroundUnit(int id)
     {
         if (_groundUnitById == null || _groundUnitById.Count != GroundUnits.Count)
@@ -260,6 +284,7 @@ public sealed class BattleSimulation
         return _groundUnitById.TryGetValue(id, out var hit) ? hit : null;
     }
 
+    /// <summary>The ship with the given id, or null if there is none.</summary>
     public Ship? GetShip(int id)
     {
         if (_shipById == null || _shipById.Count != Ships.Count)
@@ -270,6 +295,7 @@ public sealed class BattleSimulation
         return _shipById.TryGetValue(id, out var hit) ? hit : null;
     }
 
+    /// <summary>Append a timestamped event to the battle log.</summary>
     public void RaiseEvent(SimEventType type, string message) =>
         Events.Add(new SimEvent(Time, type, message));
 
@@ -312,6 +338,7 @@ public sealed class BattleSimulation
         return dict.Values.ToList();
     }
 
+    /// <summary>How many of a faction's aircraft are still flying.</summary>
     public int AliveCount(Faction faction) => Aircraft.Count(a => a.Alive && a.Faction == faction);
 
     /// <summary>Advance the battle by one fixed step.</summary>

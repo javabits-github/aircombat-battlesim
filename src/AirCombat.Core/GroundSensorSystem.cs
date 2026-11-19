@@ -21,6 +21,7 @@ public sealed class GroundSensorSystem
     /// <summary>Per-radar, per-target tracks (radar id → target id → track).</summary>
     private readonly Dictionary<int, Dictionary<int, Sensors.Track>> _tracks = new();
 
+    /// <summary>Create the ground sensor system for a battle.</summary>
     public GroundSensorSystem(BattleSimulation sim) => _sim = sim;
 
     private Sensors.Track GetTrack(int radarId, int targetId)

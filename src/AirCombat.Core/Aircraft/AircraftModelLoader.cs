@@ -18,28 +18,50 @@ namespace AirCombat.Core.Air;
 /// </summary>
 public sealed class AircraftModelFile
 {
+    /// <summary>Display name of the airframe.</summary>
     public string Name { get; set; } = "Aircraft";
+    /// <summary>Mass in kg (airframe + crew + average fuel).</summary>
     public double Mass { get; set; }
+    /// <summary>Wing reference area in m².</summary>
     public double WingArea { get; set; }
+    /// <summary>Parasitic drag coefficient (Cd0).</summary>
     public double Cd0 { get; set; }
+    /// <summary>Induced drag factor (k). Drag = q·S·(Cd0 + k·n²).</summary>
     public double KInduced { get; set; }
+    /// <summary>Lift-curve slope per radian in the linear region.</summary>
     public double ClAlpha { get; set; } = 6.0;
+    /// <summary>Stall angle of attack (rad).</summary>
     public double StallAoA { get; set; } = 0.35;
+    /// <summary>Max thrust in N (afterburner, sea level).</summary>
     public double MaxThrust { get; set; }
+    /// <summary>Military (dry) thrust in N, sea level.</summary>
     public double MilitaryThrust { get; set; }
+    /// <summary>Sustained max load factor (g).</summary>
     public double MaxG { get; set; }
+    /// <summary>Max airspeed in m/s (drag-divergence cap).</summary>
     public double MaxSpeed { get; set; }
+    /// <summary>Stall speed in m/s.</summary>
     public double StallSpeed { get; set; }
+    /// <summary>Fuel capacity in kg.</summary>
     public double FuelCapacity { get; set; }
+    /// <summary>Fuel burn in kg/s at full throttle, sea level.</summary>
     public double FuelBurn { get; set; }
+    /// <summary>Below this fuel (kg) the pilot declares emergency and heads home.</summary>
     public double FuelReserve { get; set; }
+    /// <summary>Max service ceiling in m.</summary>
     public double MaxAltitude { get; set; }
+    /// <summary>Radar detection range in m (for a conventional, non-stealth target).</summary>
     public double RadarRange { get; set; }
+    /// <summary>Visual detection range in m.</summary>
     public double VisualRange { get; set; }
+    /// <summary>Relative radar cross-section (1.0 = conventional).</summary>
     public double Rcs { get; set; } = 1.0;
+    /// <summary>Effective range of the ECM jammer in m (0 = no jammer).</summary>
     public double JammerRange { get; set; }
+    /// <summary>Whether this airframe has a tactical data link.</summary>
     public bool HasDataLink { get; set; }
 
+    /// <summary>Convert this JSON file into a runtime <see cref="AircraftModel"/>.</summary>
     public AircraftModel ToModel() => new()
     {
         Name = Name,

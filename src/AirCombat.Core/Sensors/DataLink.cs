@@ -13,8 +13,10 @@ public sealed class DataLink
 {
     private readonly BattleSimulation _sim;
 
+    /// <summary>Create the data link for a battle.</summary>
     public DataLink(BattleSimulation sim) => _sim = sim;
 
+    /// <summary>Rebuild every aircraft's full sensor picture (own contacts + faction-shared).</summary>
     public void Update()
     {
         // Precompute each faction's shared picture once per tick instead of re-merging it

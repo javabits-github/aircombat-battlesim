@@ -5,23 +5,51 @@ using AirCombat.Core.Vectors;
 
 namespace AirCombat.Core.Weapons;
 
-public enum WeaponKind { Gun, IrMissile, ArhMissile }
+/// <summary>The kinds of weapons an aircraft or ground unit can carry.</summary>
+public enum WeaponKind
+{
+    /// <summary>Cannon (guns).</summary>
+    Gun,
+    /// <summary>Infrared (heat-seeking) air-to-air missile.</summary>
+    IrMissile,
+    /// <summary>Anti-radiation (ARH) missile — targets radars.</summary>
+    ArhMissile,
+}
 
-public enum MissileState { Coast, Seek, Dead }
+/// <summary>The flight phase of a live missile.</summary>
+public enum MissileState
+{
+    /// <summary>Coasting straight on the launch aim (seeker not yet active).</summary>
+    Coast,
+    /// <summary>Seeking the target (guided).</summary>
+    Seek,
+    /// <summary>Expired, hit, or decoyed — no longer live.</summary>
+    Dead,
+}
 
 /// <summary>Static definition of a missile type.</summary>
 public sealed class MissileType
 {
+    /// <summary>What kind of weapon this is.</summary>
     public required WeaponKind Kind { get; init; }
+    /// <summary>Display name (e.g. "IR", "SAM").</summary>
     public required string Name { get; init; }
-    public required double Speed { get; init; }        // m/s
-    public required double MaxRange { get; init; }     // m (energy-limited)
-    public required double LaunchRange { get; init; }  // m
-    public required double LockRange { get; init; }    // m
-    public required double MaxAspect { get; init; }    // rad, tail-chase limit for lock
-    public required double TurnRate { get; init; }     // rad/s guidance authority
-    public required double Pk { get; init; }           // base hit probability
-    public required double Proximity { get; init; }    // m, proximity fuse
+    /// <summary>Flight speed (m/s).</summary>
+    public required double Speed { get; init; }
+    /// <summary>Maximum range (m, energy-limited).</summary>
+    public required double MaxRange { get; init; }
+    /// <summary>Maximum launch range (m).</summary>
+    public required double LaunchRange { get; init; }
+    /// <summary>Maximum lock range (m).</summary>
+    public required double LockRange { get; init; }
+    /// <summary>Maximum aspect for lock (rad, tail-chase limit).</summary>
+    public required double MaxAspect { get; init; }
+    /// <summary>Guidance authority (rad/s turn rate).</summary>
+    public required double TurnRate { get; init; }
+    /// <summary>Base hit probability (0..1).</summary>
+    public required double Pk { get; init; }
+    /// <summary>Proximity fuse radius (m).</summary>
+    public required double Proximity { get; init; }
 
     /// <summary>
     /// Seeker acquisition range (m): the seeker can only track the target while it is
@@ -95,8 +123,11 @@ public static class MissileTypes
 /// <summary>A live missile in the world. Implements <see cref="IEntity"/>.</summary>
 public sealed class Missile : IEntity
 {
+    /// <summary>Unique entity id (assigned by the simulation).</summary>
     public int Id { get; }
+    /// <summary>The static definition of this missile type.</summary>
     public required MissileType Type { get; init; }
+    /// <summary>The id of the unit (aircraft or ground unit) that launched it.</summary>
     public required int LauncherId { get; init; }
 
     /// <summary>The launching faction (set at launch).</summary>
@@ -105,13 +136,21 @@ public sealed class Missile : IEntity
     /// <summary>True if launched from a ground unit (SAM); false if from an aircraft.</summary>
     public bool LauncherIsGround { get; init; }
 
+    /// <summary>The id of the target, or null if the track was lost.</summary>
     public int? TargetId { get; set; }
+    /// <summary>World position (meters).</summary>
     public Vec3 Pos { get; set; }
+    /// <summary>Velocity vector (m/s).</summary>
     public Vec3 Vel { get; set; }
+    /// <summary>Distance travelled since launch (meters).</summary>
     public double Travelled { get; set; }
+    /// <summary>Time since launch (seconds).</summary>
     public double Age { get; set; }
+    /// <summary>The current flight phase (defaults to Coast).</summary>
     public MissileState State { get; set; } = MissileState.Coast;
+    /// <summary>Seconds of coasting before the seeker activates.</summary>
     public double CoastTime { get; set; } = 1.2;
+    /// <summary>Whether a countermeasure decoyed this missile.</summary>
     public bool Decoyed { get; set; }
 
     /// <summary>
@@ -127,8 +166,10 @@ public sealed class Missile : IEntity
     /// <summary>Current guidance load factor in g (set by the weapons system while steering).</summary>
     public double LoadFactor { get; set; } = 1.0;
 
+    /// <summary>Create a missile with the given id. The <c>required</c> properties are set in the object initializer.</summary>
     public Missile(int id) { Id = id; }
 
+    /// <summary>Speed (m/s).</summary>
     public double Speed => Vel.Length;
 
     // --- IEntity: the unified dynamic-object view -------------------------------
@@ -136,10 +177,13 @@ public sealed class Missile : IEntity
     /// <summary>A generated name, e.g. "IR-0007" or "SAM-0012".</summary>
     public string Name => $"{Type.Name}-{Id:D4}";
 
+    /// <summary>Always <see cref="EntityKind.Missile"/>.</summary>
     public EntityKind Kind => EntityKind.Missile;
 
+    /// <summary>Velocity vector (m/s).</summary>
     public Vec3 Velocity => Vel;
 
+    /// <summary>Always 0 — a missile does not roll.</summary>
     public double Roll => 0.0;
 
     /// <summary>Pitch (rad, + nose up), derived from the velocity vector.</summary>
@@ -155,12 +199,16 @@ public sealed class Missile : IEntity
     /// <summary>Yaw (rad, 0 = north, clockwise), derived from the velocity vector.</summary>
     public double Yaw => Vec3.HeadingOf(Vel);
 
+    /// <summary>Whether the missile is still live (false once it hits, expires, or is decoyed).</summary>
     public bool Alive => State != MissileState.Dead;
 
+    /// <summary>1 while live, 0 once dead.</summary>
     public double Integrity => Alive ? 1.0 : 0.0;
 
+    /// <summary>Speed (m/s).</summary>
     public double Airspeed => Vel.Length;
 
+    /// <summary>Always 0 — a missile has no angle of attack.</summary>
     public double AngleOfAttack => 0.0;
 
     /// <summary>Remaining propellant as a 0..1 fraction of the missile's energy budget.</summary>

@@ -7,7 +7,16 @@ using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core.Sensors;
 
-public enum SensorType { Radar, Visual, Infrared }
+/// <summary>The kinds of onboard sensor an aircraft can use to detect targets.</summary>
+public enum SensorType
+{
+    /// <summary>Active/passive radar — long range, affected by stealth and jamming.</summary>
+    Radar,
+    /// <summary>Visual (pilot's eyes) — short range, affected by weather.</summary>
+    Visual,
+    /// <summary>Infrared (heat-seeking) — detects engine heat, unaffected by stealth.</summary>
+    Infrared,
+}
 
 /// <summary>
 /// A detected enemy as seen through one sensor. The position is an *estimate* (with
@@ -16,10 +25,15 @@ public enum SensorType { Radar, Visual, Infrared }
 /// </summary>
 public sealed class Contact
 {
+    /// <summary>The id of the target this contact is on.</summary>
     public required int TargetId { get; init; }
+    /// <summary>The sensor's *estimated* position of the target (with error), not the truth.</summary>
     public required Vec3 EstimatedPosition { get; set; }
+    /// <summary>Estimated range to the target (meters).</summary>
     public required double Range { get; init; }
-    public required double Quality { get; init; }   // 0..1, confidence in the track
+    /// <summary>Confidence in the track, 0..1 (higher = more reliable).</summary>
+    public required double Quality { get; init; }
+    /// <summary>Which sensor produced this contact.</summary>
     public required SensorType Source { get; init; }
 
     /// <summary>
@@ -45,9 +59,13 @@ public sealed class Track
     /// </summary>
     private readonly double _velocityGain;
 
+    /// <summary>Smoothed estimated target position (meters).</summary>
     public Vec3 Position;
+    /// <summary>Smoothed estimated target velocity (m/s).</summary>
     public Vec3 Velocity;
+    /// <summary>Whether the track has received at least one fix.</summary>
     public bool HasFix;
+    /// <summary>Sim time (s) of the most recent fix.</summary>
     public double LastTime;
 
     /// <summary>
@@ -58,6 +76,7 @@ public sealed class Track
     /// </summary>
     public SensorType Source = SensorType.Radar;
 
+    /// <summary>Create a track with the given velocity smoothing gain (0..1).</summary>
     public Track(double velocityGain = 0.2) => _velocityGain = velocityGain;
 
     /// <summary>Fold a new raw measurement into the track (predict, then smooth).</summary>
@@ -104,6 +123,7 @@ public sealed class SensorSystem
 
     private readonly BattleSimulation _sim;
 
+    /// <summary>Create the air sensor system for a battle.</summary>
     public SensorSystem(BattleSimulation sim) => _sim = sim;
 
     /// <summary>Rebuild the own-sensor contact picture for every surviving aircraft.</summary>

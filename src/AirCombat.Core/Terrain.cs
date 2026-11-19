@@ -15,7 +15,9 @@ public interface ITerrain
 /// <summary>Flat ground at sea level.</summary>
 public sealed class FlatTerrain : ITerrain
 {
+    /// <summary>Shared singleton — flat terrain is stateless.</summary>
     public static readonly FlatTerrain Instance = new();
+    /// <summary>Always 0 (sea level).</summary>
     public double HeightAt(double x, double y) => 0;
 }
 
@@ -50,6 +52,7 @@ public sealed class HeightmapTerrain : ITerrain
         _cellSize = cellSize;
     }
 
+    /// <summary>Ground height (meters) at a world position, bilinearly sampled from the grid.</summary>
     public double HeightAt(double x, double y)
     {
         var gx = (x - _originX) / _cellSize - 0.5;
