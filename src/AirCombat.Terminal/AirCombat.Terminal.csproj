@@ -4,6 +4,11 @@
     <ProjectReference Include="..\AirCombat.Core\AirCombat.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Lets the terminal test project reach internal members (e.g. IsoRenderer.Project). -->
+    <InternalsVisibleTo Include="AirCombat.Terminal.Tests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>

@@ -5,5 +5,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AirCombat.Core.Tests/AirCombat.Core.Tests.csproj" />
+    <Project Path="tests/AirCombat.Terminal.Tests/AirCombat.Terminal.Tests.csproj" />
   </Folder>
 </Solution>

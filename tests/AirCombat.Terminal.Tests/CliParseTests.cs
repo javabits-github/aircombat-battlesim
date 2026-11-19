@@ -1,0 +1,182 @@
+using AirCombat.Terminal;
+
+namespace AirCombat.Terminal.Tests;
+
+/// <summary>
+/// Tests for the terminal app's command-line parsing (<see cref="Cli.Parse"/>). These pin the
+/// arg-parsing behavior that the review found was untested (the L1/M8 bugs — dangling flags
+/// and non-integer values — would be caught here).
+/// </summary>
+public class CliParseTests
+{
+    [Fact]
+    public void No_Args_Gives_Defaults()
+    {
+        var (options, error) = Cli.Parse(Array.Empty<string>());
+
+        Assert.Null(error);
+        Assert.NotNull(options);
+        Assert.False(options.NonInteractive);
+        Assert.Null(options.MaxTicks);
+        Assert.Equal(Cli.DefaultSeed, options.Seed);
+        Assert.Null(options.TacviewFile);
+        Assert.Null(options.MapPath);
+        Assert.Equal(Cli.DefaultScenario, options.ScenarioName);
+    }
+
+    [Fact]
+    public void NonInteractive_Flag_Is_Set()
+    {
+        var (options, error) = Cli.Parse(new[] { "--non-interactive" });
+
+        Assert.Null(error);
+        Assert.True(options!.NonInteractive);
+    }
+
+    [Fact]
+    public void Ticks_Value_Is_Parsed()
+    {
+        var (options, error) = Cli.Parse(new[] { "--ticks", "1000" });
+
+        Assert.Null(error);
+        Assert.Equal(1000, options!.MaxTicks);
+    }
+
+    [Fact]
+    public void Ticks_With_Missing_Value_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--ticks" });
+
+        Assert.Null(options);
+        Assert.Contains("expects a value", error);
+    }
+
+    [Fact]
+    public void Ticks_With_NonInteger_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--ticks", "abc" });
+
+        Assert.Null(options);
+        Assert.Contains("integer", error);
+    }
+
+    [Fact]
+    public void Seed_Value_Is_Parsed()
+    {
+        var (options, error) = Cli.Parse(new[] { "--seed", "42" });
+
+        Assert.Null(error);
+        Assert.Equal(42, options!.Seed);
+    }
+
+    [Fact]
+    public void Seed_With_Missing_Value_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--seed" });
+
+        Assert.Null(options);
+        Assert.Contains("expects a value", error);
+    }
+
+    [Fact]
+    public void Seed_With_NonInteger_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--seed", "xyz" });
+
+        Assert.Null(options);
+        Assert.Contains("integer", error);
+    }
+
+    [Fact]
+    public void Tacview_Value_Is_Parsed()
+    {
+        var (options, error) = Cli.Parse(new[] { "--tacview", "battle.acmi" });
+
+        Assert.Null(error);
+        Assert.Equal("battle.acmi", options!.TacviewFile);
+    }
+
+    [Fact]
+    public void Tacview_With_Missing_Value_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--tacview" });
+
+        Assert.Null(options);
+        Assert.Contains("expects a file path", error);
+    }
+
+    [Fact]
+    public void Map_Value_Is_Parsed()
+    {
+        var (options, error) = Cli.Parse(new[] { "--map", "ridge" });
+
+        Assert.Null(error);
+        Assert.Equal("ridge", options!.MapPath);
+    }
+
+    [Fact]
+    public void Map_With_Missing_Value_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--map" });
+
+        Assert.Null(options);
+        Assert.Contains("expects a file path", error);
+    }
+
+    [Fact]
+    public void Scenario_Value_Is_Parsed()
+    {
+        var (options, error) = Cli.Parse(new[] { "--scenario", "modern" });
+
+        Assert.Null(error);
+        Assert.Equal("modern", options!.ScenarioName);
+    }
+
+    [Fact]
+    public void Scenario_With_Missing_Value_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--scenario" });
+
+        Assert.Null(options);
+        Assert.Contains("expects a value", error);
+    }
+
+    [Fact]
+    public void Unknown_Argument_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--bogus" });
+
+        Assert.Null(options);
+        Assert.Contains("unknown argument", error);
+        Assert.Contains("--bogus", error);
+    }
+
+    [Fact]
+    public void A_Flag_Following_A_Bad_Value_Fails_On_The_Bad_Value()
+    {
+        // A dangling/invalid value must fail even when more flags follow it.
+        var (options, error) = Cli.Parse(new[] { "--ticks", "abc", "--seed", "7" });
+
+        Assert.Null(options);
+        Assert.Contains("integer", error);
+    }
+
+    [Fact]
+    public void Combined_Args_Are_All_Parsed()
+    {
+        var (options, error) = Cli.Parse(new[]
+        {
+            "--non-interactive", "--ticks", "500", "--seed", "7",
+            "--scenario", "modern", "--map", "ridge", "--tacview", "out.acmi",
+        });
+
+        Assert.Null(error);
+        Assert.NotNull(options);
+        Assert.True(options.NonInteractive);
+        Assert.Equal(500, options.MaxTicks);
+        Assert.Equal(7, options.Seed);
+        Assert.Equal("modern", options.ScenarioName);
+        Assert.Equal("ridge", options.MapPath);
+        Assert.Equal("out.acmi", options.TacviewFile);
+    }
+}

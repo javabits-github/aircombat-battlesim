@@ -46,7 +46,12 @@ public sealed class IsoRenderer
         _originRow = margin;
     }
 
-    private (int col, int row) Project(Vec3 p)
+    /// <summary>
+    /// Project a world position (meters, X=east Y=north Z=up) to a character cell on the
+    /// isometric grid: a 2:1 diamond (ix = x−y, iy = (x+y)/2) with altitude lifting the
+    /// symbol up the screen. Exposed (internal) so the projection is unit-testable.
+    /// </summary>
+    internal (int col, int row) Project(Vec3 p)
     {
         var ix = p.X - p.Y;
         var iy = (p.X + p.Y) * 0.5 - p.Z * 0.5; // altitude lifts up the screen

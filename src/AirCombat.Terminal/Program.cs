@@ -20,72 +20,31 @@ internal static class Program
 
     private static int Main(string[] args)
     {
-        var nonInteractive = false;
-        int? maxTicks = null;
-        var seed = 20_261_116;
-        string? tacviewFile = null;
-        string? mapPath = null;
-        var scenarioName = "skirmish";
-        for (var i = 0; i < args.Length; i++)
-        {
-            switch (args[i])
-            {
-                case "--non-interactive":
-                    nonInteractive = true;
-                    break;
-                case "--ticks":
-                    if (i + 1 >= args.Length) return Fail("--ticks expects a value");
-                    var ticksArg = args[++i];
-                    if (!int.TryParse(ticksArg, out var ticksValue))
-                        return Fail($"--ticks expects an integer, got '{ticksArg}'");
-                    maxTicks = ticksValue;
-                    break;
-                case "--seed":
-                    if (i + 1 >= args.Length) return Fail("--seed expects a value");
-                    var seedArg = args[++i];
-                    if (!int.TryParse(seedArg, out var seedValue))
-                        return Fail($"--seed expects an integer, got '{seedArg}'");
-                    seed = seedValue;
-                    break;
-                case "--tacview":
-                    if (i + 1 >= args.Length) return Fail("--tacview expects a file path");
-                    tacviewFile = args[++i];
-                    break;
-                case "--map":
-                    if (i + 1 >= args.Length) return Fail("--map expects a file path");
-                    mapPath = args[++i];
-                    break;
-                case "--scenario":
-                    if (i + 1 >= args.Length) return Fail("--scenario expects a value");
-                    scenarioName = args[++i];
-                    break;
-                default:
-                    return Fail($"unknown argument '{args[i]}'");
-            }
-        }
+        var (options, parseError) = Cli.Parse(args);
+        if (options is null) return Fail(parseError ?? "invalid arguments");
 
-        var sim = CreateSim(scenarioName, seed, mapPath, out var scenarioError);
+        var sim = CreateSim(options.ScenarioName, options.Seed, options.MapPath, out var scenarioError);
         if (scenarioError != null) return Fail(scenarioError);
 
         // Optional TacView (ACMI) export: an observer that records the battle to a file
         // so it can be replayed in the free TacView 3D viewer.
-        var exporter = CreateExporter(sim, tacviewFile);
+        var exporter = CreateExporter(sim, options.TacviewFile);
 
-        if (nonInteractive)
+        if (options.NonInteractive)
         {
             var ticks = 0;
-            while (!sim.BattleOver && (maxTicks == null || ticks < maxTicks))
+            while (!sim.BattleOver && (options.MaxTicks == null || ticks < options.MaxTicks))
             {
                 sim.Tick(Tick);
                 exporter?.Update();
                 ticks++;
             }
             exporter?.Close();
-            PrintSummary(sim, tacviewFile);
+            PrintSummary(sim, options.TacviewFile);
             return 0;
         }
 
-        var code = RunInteractive(sim, exporter, tacviewFile);
+        var code = RunInteractive(sim, exporter, options.TacviewFile);
         exporter?.Close();
         return code;
     }
