@@ -38,6 +38,8 @@ public sealed class Pilot
     public int? TargetId { get; private set; }
     public Vec3 TaskPoint { get; set; }
     public double StateTime { get; private set; }
+    /// <summary>The combat maneuver currently being executed (None if none active).</summary>
+    public ManeuverKind ActiveManeuver => _maneuver;
 
     // Control commands consumed by the flight model.
     public double TurnCommand { get; private set; }
@@ -239,7 +241,6 @@ public sealed class Pilot
             case PilotState.Reform:
             {
                 var slot = Squadron.SlotPosition(Squadron.RoleOf(a), sim);
-                NavigateTo(slot, dt);
                 if (CloseEnough(slot, 400))
                 {
                     // The leader resumes the squadron's task; wingmen hold station.
@@ -247,7 +248,17 @@ public sealed class Pilot
                         ? PilotState.Engage
                         : PilotState.Loiter;
                     StateTime = 0;
+                    ClearManeuver();
+                    break;
                 }
+                // If the slot is behind us, run a 180° repositioning maneuver (a split S
+                // from high, an immelmann from low, a wingover at mid altitude) instead
+                // of a plain turn; otherwise fly straight to the slot.
+                if (_maneuver == ManeuverKind.None)
+                    SelectReformManeuver(slot);
+                if (_maneuver != ManeuverKind.None && StepManeuver(slot, dt))
+                    return;
+                NavigateTo(slot, dt);
                 break;
             }
 
@@ -390,6 +401,15 @@ public sealed class Pilot
         }
         else
         {
+            // Closing but not yet in envelope: if we have excess energy well outside the
+            // envelope, shed it with a high yo-yo (climb to convert speed into altitude)
+            // rather than bleeding it in the intercept turn.
+            var dist = (contact.EstimatedPosition - a.Pos).Length;
+            if (_maneuver == ManeuverKind.None && dist > 8_000 &&
+                a.Airspeed > a.Model.MaxSpeed * 0.8)
+                StartManeuver(ManeuverKind.HighYoYo, null);
+            if (_maneuver != ManeuverKind.None && StepManeuver(null, dt))
+                return;
             NavigateTo(InterceptPoint(contact), dt);
         }
     }
@@ -447,10 +467,10 @@ public sealed class Pilot
             return;
         }
 
-        // Offensive maneuver: at guns range, run a guns attack (high-side pass or
-        // barrel roll) instead of plain pursuit.
+        // Offensive maneuver: at guns range, run a guns attack (sandwich, high-side
+        // guns pass, or barrel roll) instead of plain pursuit.
         if (_maneuver == ManeuverKind.None && dist < 1_500)
-            SelectAttackManeuver(contact);
+            SelectAttackManeuver(sim, contact);
         if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, dt))
             return;
 
@@ -527,9 +547,13 @@ public sealed class Pilot
     }
 
     /// <summary>
-    /// Pick a defensive maneuver for the current evasion: a lag-displacement roll if the
-    /// missile is behind, a high yo-yo if we are fast, a low yo-yo if we are slow, a hard
-    /// break if it is close, else a defensive spiral to bleed energy.
+    /// Pick a defensive maneuver for the current evasion. The choice depends on the
+    /// missile's aspect (behind / side / ahead), its range, and our speed and altitude:
+    /// a lag-displacement roll if it is behind, a hard break if it is very close (a
+    /// guns defense — break away and climb out — when we are low), a speed-bleed (high
+    /// yo-yo, pitchback, or scissors) if we are fast, a speed-gain (low yo-yo or
+    /// unloaded extension) if we are slow (a wings-level turn when too low to dive),
+    /// a split or scissors at mid range, else a defensive spiral to bleed energy.
     /// </summary>
     private void SelectEvadeManeuver(Vec3 threatPos)
     {
@@ -537,26 +561,75 @@ public sealed class Pilot
         var dist = (a.Pos - threatPos).Length;
         var toThreat = Vec3.HeadingOf(threatPos - a.Pos);
         var aspect = Math.Abs(MathUtil.WrapAngle(toThreat - a.Heading));
+        var onSide = aspect > Math.PI * 0.3; // the missile is on our side, not ahead
+
+        var fast = a.Airspeed > a.Model.MaxSpeed * 0.7;
+        var slow = a.Airspeed < a.Model.StallSpeed * 1.5;
 
         var maneuver =
-            aspect > Math.PI * 0.6 ? ManeuverKind.LagDisplacementRoll :
-            a.Airspeed > a.Model.MaxSpeed * 0.7 ? ManeuverKind.HighYoYoDefense :
-            a.Airspeed < a.Model.StallSpeed * 1.5 ? ManeuverKind.LowYoYo :
-            dist < 2_000 ? ManeuverKind.Break :
-            ManeuverKind.DefensiveSpiral;
+            aspect > Math.PI * 0.6 ? ManeuverKind.LagDisplacementRoll :  // behind: roll to make it overshoot
+            dist < 2_000 ? (a.Altitude < 3_000 ? ManeuverKind.GunsDefense : // very close + low: break away and climb out
+                             ManeuverKind.Break) :                          // very close + high: hard break
+            fast ? (a.Altitude > 8_000 ? ManeuverKind.HighYoYoDefense :   // fast + high: climb to shed speed
+                    a.Altitude < 3_000 ? ManeuverKind.FlatScissors :      // fast + low: wings-level turns
+                    (onSide ? ManeuverKind.RollingScissors : ManeuverKind.Pitchback)) :
+            slow ? (a.Altitude < 3_000 ? ManeuverKind.FlatScissors :      // slow + low: turn, don't dive into the ground
+                    (dist < 5_000 ? ManeuverKind.LowYoYo :                // slow + close: dive, then pull up
+                    ManeuverKind.UnloadedExtension)) :                     // slow + far: pure dive to gain speed
+            dist < 5_000 ? (onSide ? ManeuverKind.Scissors : ManeuverKind.DefensiveSplit) :
+            ManeuverKind.DefensiveSpiral;                                 // far: bleed energy
         StartManeuver(maneuver, threatPos);
     }
 
     /// <summary>
-    /// Pick an offensive maneuver for a guns-range attack: a high-side guns pass if we are
-    /// above the target, else a barrel-roll attack.
+    /// Pick an offensive maneuver for a guns-range attack. If a wingman is attacking the
+    /// same target, the two run a sandwich (converging from opposite sides, leader high,
+    /// wingman low) so the defender cannot cover both. Otherwise: if the target is above
+    /// us, a high-side guns pass (drive at it while climbing); if it is level or below,
+    /// a rolling attack — a high-G barrel roll when we have the energy, a plain barrel
+    /// roll when we don't.
     /// </summary>
-    private void SelectAttackManeuver(Contact contact)
+    private void SelectAttackManeuver(BattleSimulation sim, Contact contact)
     {
         var a = Aircraft;
-        var highSide = contact.EstimatedPosition.Z > a.Altitude;
-        StartManeuver(highSide ? ManeuverKind.HighSideGunsPass : ManeuverKind.BarrelRollAttack,
-            contact.EstimatedPosition);
+        var targetAbove = contact.EstimatedPosition.Z > a.Altitude;
+
+        // A sandwich: a live wingman attacking the same target converges with us from the
+        // opposite side (leader high, wingman low) so the defender cannot cover both.
+        var mateAttacking = Squadron.Members.Any(m => m.Alive && m.Id != a.Id &&
+            sim.GetPilot(m.Id) is { TargetId: { } tid } && tid == TargetId);
+        if (mateAttacking)
+        {
+            StartManeuver(ManeuverKind.Sandwich, contact.EstimatedPosition,
+                Squadron.RoleOf(a) == 0 ? 1 : -1);
+            return;
+        }
+
+        var maneuver = targetAbove
+            ? ManeuverKind.HighSideGunsPass
+            : (a.Airspeed > a.Model.MaxSpeed * 0.7 ? ManeuverKind.HighGBarrelRoll
+                                                   : ManeuverKind.BarrelRollAttack);
+        StartManeuver(maneuver, contact.EstimatedPosition);
+    }
+
+    /// <summary>
+    /// Pick a repositioning maneuver for reforming when the formation slot is behind us:
+    /// a 180° turn is needed, so run a split S from high (dive back), an immelmann from
+    /// low (climb back), or a wingover at mid altitude (hold altitude). If the slot is not
+    /// behind, no maneuver — plain navigation is the shorter way.
+    /// </summary>
+    private void SelectReformManeuver(Vec3 slot)
+    {
+        var a = Aircraft;
+        var toSlot = Vec3.HeadingOf(slot - a.Pos);
+        var aspect = Math.Abs(MathUtil.WrapAngle(toSlot - a.Heading));
+        if (aspect < Math.PI * 0.6) return; // the slot is not behind; just fly to it
+
+        var maneuver =
+            a.Altitude > 8_000 ? ManeuverKind.SplitS :      // high: dive back (180° + dive)
+            a.Altitude < 3_000 ? ManeuverKind.Immelmann :   // low: climb back (180° + climb)
+            ManeuverKind.Wingover;                          // mid: hold altitude (180°)
+        StartManeuver(maneuver, slot);
     }
 
     /// <summary>The current sensor contact for a target id, or null if not detected.</summary>

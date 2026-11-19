@@ -249,6 +249,183 @@ public class PilotTests
         Assert.True(a.Afterburner, "Expected afterburners during the guns attack");
     }
 
+    // --- Combat-maneuver selection (every maneuver reachable) ---------------------
+
+    /// <summary>
+    /// Set up a pilot evading a missile at the given bearing (from the aircraft) and
+    /// range, with the given speed and altitude, and return the pilot after one update
+    /// tick. Only the pilot is updated (not the flight model), so the geometry is stable.
+    /// </summary>
+    private Pilot EvadeSetup(double speed, double alt, double bearing, double range)
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, alt));
+        a.Speed = speed;
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = a.Pos + Vec3.FromHeading(bearing) * range,
+            Vel = Vec3.FromHeading(bearing + Math.PI) * 300, // closing in
+        };
+        sim.Missiles.Add(m);
+
+        pilot.Update(sim, 0.1);
+        return pilot;
+    }
+
+    [Theory]
+    [InlineData(ManeuverKind.LagDisplacementRoll, 300, 5_000, Math.PI, 3_000)]    // behind
+    [InlineData(ManeuverKind.Break, 300, 5_000, 0, 1_000)]                        // very close, high
+    [InlineData(ManeuverKind.GunsDefense, 300, 1_000, 0, 1_000)]                   // very close, low
+    [InlineData(ManeuverKind.HighYoYoDefense, 500, 10_000, 0, 3_000)]              // fast, high
+    [InlineData(ManeuverKind.FlatScissors, 500, 1_000, Math.PI / 2, 3_000)]        // fast, low
+    [InlineData(ManeuverKind.RollingScissors, 500, 5_000, Math.PI / 2, 3_000)]     // fast, mid, on side
+    [InlineData(ManeuverKind.Pitchback, 500, 5_000, 0, 3_000)]                     // fast, mid, ahead
+    [InlineData(ManeuverKind.LowYoYo, 150, 5_000, 0, 3_000)]                       // slow, close
+    [InlineData(ManeuverKind.UnloadedExtension, 150, 5_000, 0, 6_000)]             // slow, far
+    [InlineData(ManeuverKind.Scissors, 300, 5_000, Math.PI / 2, 3_000)]            // moderate, mid, on side
+    [InlineData(ManeuverKind.DefensiveSplit, 300, 5_000, 0, 3_000)]                // moderate, mid, ahead
+    [InlineData(ManeuverKind.DefensiveSpiral, 300, 5_000, 0, 6_000)]               // moderate, far
+    public void Evade_Selection_Matches_The_Tactical_Situation(
+        ManeuverKind expected, double speed, double alt, double bearing, double range)
+    {
+        var pilot = EvadeSetup(speed, alt, bearing, range);
+        Assert.Equal(PilotState.Evade, pilot.State);
+        Assert.Equal(expected, pilot.ActiveManeuver);
+    }
+
+    /// <summary>
+    /// Set up a pilot attacking a target 1 km ahead (guns range) at the given altitude
+    /// and speed, with the given loadout, and return the pilot after one update tick.
+    /// </summary>
+    private Pilot AttackSetup(double speed, double alt, double targetAlt, Loadout? loadout = null)
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, alt), loadout);
+        a.Speed = speed;
+        sim.Aircraft.Add(a);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, targetAlt));
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1);
+        return pilot;
+    }
+
+    [Theory]
+    [InlineData(ManeuverKind.HighSideGunsPass, 300, 8_000, 8_500)]   // target above
+    [InlineData(ManeuverKind.BarrelRollAttack, 300, 8_000, 8_000)]   // level, slow
+    [InlineData(ManeuverKind.HighGBarrelRoll, 500, 8_000, 7_500)]    // below, fast
+    public void Attack_Selection_Matches_The_Tactical_Situation(
+        ManeuverKind expected, double speed, double alt, double targetAlt)
+    {
+        var pilot = AttackSetup(speed, alt, targetAlt, new Loadout(gunAmmo: 300));
+        Assert.Equal(PilotState.Attack, pilot.State);
+        Assert.Equal(expected, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void Two_Mates_On_The_Same_Target_Run_A_Sandwich()
+    {
+        var sim = NewSim();
+        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(gunAmmo: 300));
+        var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 7_900), new Loadout(gunAmmo: 300));
+        sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_000)); // 1 km ahead of the leader
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(leader); sq.Members.Add(wingman);
+        var lpilot = new Pilot { Aircraft = leader, Squadron = sq };
+        var wpilot = new Pilot { Aircraft = wingman, Squadron = sq };
+        sim.AddPilot(lpilot); sim.AddPilot(wpilot);
+
+        leader.Contacts.Add(ContactOn(b, leader.Pos));
+        wingman.Contacts.Add(ContactOn(b, wingman.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        lpilot.Update(sim, 0.1); // leader acquires the target → sandwich, high side
+        wpilot.Update(sim, 0.1); // wingman is on the same target → sandwich, low side
+
+        Assert.Equal(ManeuverKind.Sandwich, lpilot.ActiveManeuver);
+        Assert.Equal(ManeuverKind.Sandwich, wpilot.ActiveManeuver);
+        Assert.True(lpilot.ClimbCommand > 0, "the leader should take the high side");
+        Assert.True(wpilot.ClimbCommand < 0, "the wingman should take the low side");
+    }
+
+    [Theory]
+    [InlineData(ManeuverKind.SplitS, 10_000)]     // high: dive back
+    [InlineData(ManeuverKind.Immelmann, 1_000)]   // low: climb back
+    [InlineData(ManeuverKind.Wingover, 5_000)]    // mid: hold altitude
+    public void Reforming_With_The_Slot_Behind_Runs_A_Repositioning_Maneuver(ManeuverKind expected, double alt)
+    {
+        var sim = NewSim();
+        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_220, 20_500, alt),
+            new Loadout(irMissiles: 4), heading: 0);
+        sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_220, 25_000, alt)); // 4.5 km ahead, in the IR envelope
+        sim.Aircraft.Add(target);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(leader); sq.Members.Add(wingman);
+        var wpilot = new Pilot { Aircraft = wingman, Squadron = sq };
+        var lpilot = new Pilot { Aircraft = leader, Squadron = sq };
+        sim.AddPilot(wpilot); sim.AddPilot(lpilot);
+
+        // The wingman sees the target (in the IR envelope) → enters Attack.
+        wingman.Contacts.Add(ContactOn(target, wingman.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+        wpilot.Update(sim, 0.1);
+        Assert.Equal(PilotState.Attack, wpilot.State);
+
+        // The wingman loses the track → Reform. Its slot (abreast-and-behind the leader)
+        // is behind it, so a 180° repositioning maneuver should start.
+        wingman.Contacts.Clear();
+        wpilot.Update(sim, 0.1);
+        Assert.Equal(PilotState.Reform, wpilot.State);
+
+        wpilot.Update(sim, 0.1);
+        Assert.Equal(expected, wpilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void Closing_With_Excess_Energy_Runs_A_High_YoYo()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4));
+        a.Speed = 500; // > 0.8 * MaxSpeed (472)
+        sim.Aircraft.Add(a);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead, outside the envelope
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Engage, pilot.State);
+        Assert.Equal(ManeuverKind.HighYoYo, pilot.ActiveManeuver);
+    }
+
     // --- SAM-site avoidance ------------------------------------------------------
 
     [Fact]

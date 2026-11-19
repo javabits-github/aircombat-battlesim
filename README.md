@@ -98,7 +98,7 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 |---|---|---|
 | `src/AirCombat.Core` | classlib | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet dependencies.** |
 | `src/AirCombat.Terminal` | console | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
-| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (150). |
+| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (217). |
 | `tests/AirCombat.Terminal.Tests` | xunit | CLI arg parsing + renderer projection tests (24). |
 
 Key design choices (see [`STACK.md`](STACK.md) for the full stack):
@@ -120,7 +120,7 @@ Key design choices (see [`STACK.md`](STACK.md) for the full stack):
 dotnet test
 ```
 
-The suite (221 tests) covers the flight model (including the roll channel), sensors +
+The suite (241 tests) covers the flight model (including the roll channel), sensors +
 data link + EW, weapons, the Kalman seeker, pilot/squadron/ground AI, the combat-maneuver
 library, JSON loading, terrain, the unified entity model, the TacView exporter, and
 full-battle determinism — plus the terminal's CLI parsing and isometric projection. CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test`

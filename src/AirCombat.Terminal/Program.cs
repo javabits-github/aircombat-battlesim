@@ -210,6 +210,7 @@ internal static class Program
         var speed = 1.0;
         var paused = false;
         var lastFrame = Environment.TickCount64;
+        var tickAccumulator = 0.0; // fractional sim-seconds carried between frames
 
         while (!sim.BattleOver && !commands.Quit)
         {
@@ -230,8 +231,14 @@ internal static class Program
             {
                 var now = Environment.TickCount64;
                 var elapsed = (now - lastFrame) / 1000.0;
-                var ticks = (int)(elapsed * speed / Tick);
-                ticks = Math.Clamp(ticks, 0, 2000); // cap: avoid a spiral of death
+                // Fractional tick accumulator: a 50 ms frame at 1× speed is only half a
+                // tick, so the remainder carries over to the next frame instead of being
+                // truncated (truncation made 1× speed run at roughly half rate). The
+                // backlog is capped to avoid a spiral of death at high speeds.
+                tickAccumulator += elapsed * speed;
+                tickAccumulator = Math.Min(tickAccumulator, 2000 * Tick);
+                var ticks = (int)tickAccumulator;
+                tickAccumulator -= ticks;
                 for (var i = 0; i < ticks && !sim.BattleOver; i++)
                 {
                     sim.Tick(Tick);
