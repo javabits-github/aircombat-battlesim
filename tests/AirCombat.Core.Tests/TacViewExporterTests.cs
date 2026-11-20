@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using AirCombat.Core.Air;
 using AirCombat.Core.TacView;
 
 namespace AirCombat.Core.Tests;
@@ -130,5 +131,46 @@ public class TacViewExporterTests
         var (_, a) = Run(Scenarios.Skirmish(TestData.Fencer(), seed), ticks);
         var (_, b) = Run(Scenarios.Skirmish(TestData.Fencer(), seed), ticks);
         Assert.Equal(a, b);
+    }
+
+    [Fact]
+    public void Projectiles_Get_LeftArea_And_Platforms_Get_Destroyed()
+    {
+        // Run the modern battle (twelve mixed airframes) long enough that missiles/bullets
+        // die (expire, hit, or leave the area) and that some aircraft are lost. The
+        // end-of-life event must be chosen by object kind: projectiles get LeftArea (cleanly
+        // removed — a Destroyed missile would hang frozen in the air, since Tacview has no
+        // wreck model for it); platforms get Destroyed (wreck).
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+        // 3000 ticks (300 s): the first aircraft losses in this battle occur around 260 s,
+        // so this reliably includes both projectile ends and platform deaths.
+        var (_, output) = Run(Scenarios.ModernBattle(roster), 3_000);
+        var lines = Lines(output);
+
+        // Collect each object id by type, from its position records.
+        var projectile = new HashSet<string>();
+        var platform = new HashSet<string>();
+        foreach (var l in lines)
+        {
+            if (l.StartsWith("0,") || !l.Contains(",T=") || !l.Contains(",Type=")) continue;
+            var id = l.Split(',')[0];
+            if (l.Contains("Type=Medium+Weapon+Missile") || l.Contains("Type=Light+Weapon+Projectile"))
+                projectile.Add(id);
+            else
+                platform.Add(id);
+        }
+
+        var leftArea = lines.Where(l => l.StartsWith("0,Event=LeftArea|"))
+            .Select(l => l.Split('|')[1].TrimEnd('|')).ToArray();
+        var destroyed = lines.Where(l => l.StartsWith("0,Event=Destroyed|"))
+            .Select(l => l.Split('|')[1].TrimEnd('|')).ToArray();
+
+        // The battle must have ended some of each kind for this to be meaningful.
+        Assert.True(leftArea.Length > 0, "expected some projectiles to end (LeftArea)");
+        Assert.True(destroyed.Length > 0, "expected some platforms to be destroyed");
+
+        // Every LeftArea id is a projectile; every Destroyed id is a platform.
+        Assert.All(leftArea, id => Assert.Contains(id, projectile));
+        Assert.All(destroyed, id => Assert.Contains(id, platform));
     }
 }

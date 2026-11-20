@@ -44,7 +44,9 @@ public sealed class TacViewExporter : IDisposable
     private readonly GeoTransform _geo;
     private readonly DateTime _referenceTime;
 
-    private HashSet<int> _lastAlive = new();
+    // id → kind of each object alive last frame. The kind is needed to pick the right
+    // end-of-life event (LeftArea for projectiles, Destroyed for platforms — see Update).
+    private Dictionary<int, EntityKind> _lastAlive = new();
     private int _lastEventIndex;
     private bool _weatherWritten;
     private bool _closed;
@@ -83,8 +85,14 @@ public sealed class TacViewExporter : IDisposable
 
     /// <summary>
     /// Writes one frame: a <c>#time</c> marker, a position record for every live entity
-    /// (plus the final position of anything that just died), a <c>Destroyed</c> event for
-    /// each object that died this frame, and any new sim events as <c>Message</c> events.
+    /// (plus the final position of anything that just died), an end-of-life event for each
+    /// object that died this frame, and any new sim events as <c>Message</c> events.
+    ///
+    /// <para>The end-of-life event is chosen by object kind. Projectiles (missiles, bullets)
+    /// get <c>LeftArea</c> — cleanly removed, because a <c>Destroyed</c> missile would just
+    /// hang frozen in the air (Tacview has no wreck model for it, so "destroyed" renders as a
+    /// stationary object). Platforms (aircraft, ground, ships) get <c>Destroyed</c>, which
+    /// Tacview shows as a wreck — the right visual for a killed or crashed platform.</para>
     /// </summary>
     public void Update()
     {
@@ -95,22 +103,26 @@ public sealed class TacViewExporter : IDisposable
         // Materialize once: AllEntities is a lazy iterator over the sim's mutable lists.
         var entities = _sim.AllEntities.ToList();
 
-        var aliveNow = new HashSet<int>(entities.Count);
+        var aliveNow = new Dictionary<int, EntityKind>(entities.Count);
         foreach (var e in entities)
-            if (e.Alive) aliveNow.Add(e.Id);
+            if (e.Alive) aliveNow[e.Id] = e.Kind;
 
         // Position records: every live entity, plus the final position of anything that
         // was alive last frame but is now dead (so Tacview sees where it ended).
         foreach (var e in entities)
         {
-            if (!e.Alive && !_lastAlive.Contains(e.Id)) continue;
+            if (!e.Alive && !_lastAlive.ContainsKey(e.Id)) continue;
             WriteEntity(e);
         }
 
-        // Destroyed events for objects that died this frame.
-        foreach (var id in _lastAlive)
-            if (!aliveNow.Contains(id))
-                _writer.WriteLine($"0,Event=Destroyed|{ToHex(id)}|");
+        // End-of-life events for objects that died this frame (alive last frame, gone now).
+        // LeftArea for projectiles (they vanish), Destroyed for platforms (they wreck).
+        foreach (var (id, kind) in _lastAlive)
+            if (!aliveNow.ContainsKey(id))
+            {
+                var evt = kind is EntityKind.Missile or EntityKind.Bullet ? "LeftArea" : "Destroyed";
+                _writer.WriteLine($"0,Event={evt}|{ToHex(id)}|");
+            }
 
         // New sim events as Message events.
         for (var i = _lastEventIndex; i < _sim.Events.Count; i++)
