@@ -80,15 +80,29 @@ public static class FlightModel
             ? Math.Acos(1.0 / Math.Max(1.01, hardG))
             : maxBank;
         var targetBank = MathUtil.Clamp(requestedBank, -bankLimit, bankLimit);
-        // A real airframe cannot flip its bank in a single tick: the actual bank eases
-        // toward the requested bank at the airframe's roll rate (the same authority that
-        // drives the maneuver roll attitude above). Without this, a pilot who reverses a
-        // hard turn would snap the wings from +80° to -80° in 0.1 s (a ~160° roll in one
-        // tick) — the source of the "wing wag" in the TacView replay. Easing it keeps the
-        // exported roll smooth. The yaw rate and load factor below use the *actual* (eased)
-        // bank so the turn, drag and lift all respond to the wings as they really are.
+        // A real airframe cannot flip its bank in a single tick, so the actual bank eases
+        // toward the requested bank. Two limits shape the easing:
+        //  (1) A first-order lag (time constant bankLagTau): the bank closes a fixed
+        //      fraction of the *remaining* error each tick. As a low-pass filter it
+        //      attenuates the small high-frequency "wag" (a ~1-3° roll that oscillates
+        //      back and forth for a stretch) that a bare slew-rate clamp would ring on.
+        //  (2) The airframe's roll rate (maxRollRate): a hard cap so a *large* bank change
+        //      (reversing a hard turn) still eases at a physical rate instead of snapping
+        //      the wings from +80° to -80° in one tick (the original "wing wag").
+        // For small bank changes the lag binds (smooth + damped); for large changes the
+        // roll-rate cap binds (physical). The yaw rate and load factor below use the
+        // *actual* (eased) bank so the turn, drag and lift all respond to the wings as
+        // they really are.
+        //
+        // bankLagTau is a compromise: long enough to damp the wag, short enough that the
+        // intentional maneuvers (which share a timescale with it) are barely slowed, so
+        // the battle outcome is preserved. (An amplitude-dependent tau was tried and
+        // rejected — it damped the fine maneuver adjustments as well as the wag and
+        // shifted the outcome far more.)
+        const double bankLagTau = 0.15; // s
         var maxBankStep = maxRollRate * dt;
-        a.Bank = a.Bank + MathUtil.Clamp(targetBank - a.Bank, -maxBankStep, maxBankStep);
+        var bankStep = (targetBank - a.Bank) * (1.0 - Math.Exp(-dt / bankLagTau));
+        a.Bank = a.Bank + MathUtil.Clamp(bankStep, -maxBankStep, maxBankStep);
         var bank = a.Bank;
         var yawRate = G * Math.Tan(bank) / v;
         a.Heading = MathUtil.WrapAngle(a.Heading + yawRate * dt);

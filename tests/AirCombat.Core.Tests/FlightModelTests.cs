@@ -97,7 +97,9 @@ public class FlightModelTests
     {
         var sustainedMaxBank = Math.Acos(1.0 / Math.Max(1.01, TestData.Fencer().MaxG));
         var a = NewAircraft(speed: 300, ab: true); // afterburner = excess energy
-        Step(a, 5, turn: 2.0);
+        // The bank eases toward the requested bank (a first-order lag), so give it enough
+        // ticks to converge to the instantaneous bank before asserting on it.
+        Step(a, 15, turn: 2.0);
         Assert.True(a.Bank > sustainedMaxBank,
             $"Expected an instantaneous bank {a.Bank:F3} beyond the sustained limit {sustainedMaxBank:F3}");
     }

@@ -112,9 +112,11 @@ public class BattleSmokeTests
     }
 
     // A full battle runs to a winner in ~15–36 min of sim time (≈9k–22k ticks at 0.1 s).
-    // The cap is a comfortable margin above that; the loop stops early once the battle
-    // is over, so the cap only bounds a pathological non-ending battle.
-    private const int FullBattleTicks = 60_000;
+    // The bank-easing lag (see FlightModel) slows turn response, so a battle can take
+    // longer to resolve than the no-lag baseline; the cap is a comfortable margin above
+    // the slowest observed full battle. The loop stops early once the battle is over, so
+    // the cap only bounds a pathological non-ending battle.
+    private const int FullBattleTicks = 80_000;
 
     [Fact]
     public void Full_Skirmish_Fights_To_A_Winner_With_Casualties()
