@@ -235,6 +235,45 @@ internal static class Program
     }
 
     /// <summary>
+    /// Read a console property, returning -1 if it throws (e.g. on redirected output, where
+    /// <c>Console.WindowHeight</c> and friends throw). Used by the diagnostics log.
+    /// </summary>
+    private static int SafeInt(Func<int> read)
+    {
+        try { return read(); }
+        catch { return -1; }
+    }
+
+    /// <summary>
+    /// Open a diagnostics log if the <c>AIRCOMBAT_DIAG</c> environment variable is set (its
+    /// value is the output path; <c>1</c>/<c>true</c> default to <c>aircombat-diag.txt</c>).
+    /// Returns null otherwise. This is a debugging aid for the full-screen redraw: it records
+    /// the console geometry (window vs buffer size, cursor position) and the rendered frame
+    /// height each frame, so a display misalignment can be diagnosed against the real numbers
+    /// rather than guessed at. It only reads console state and writes to a file, so it never
+    /// affects the simulation. Best-effort: any failure just disables the log.
+    /// </summary>
+    private static StreamWriter? OpenDiagnostics()
+    {
+        var path = Environment.GetEnvironmentVariable("AIRCOMBAT_DIAG");
+        if (string.IsNullOrEmpty(path)) return null;
+        if (path is "1" or "true") path = "aircombat-diag.txt";
+        try
+        {
+            var writer = new StreamWriter(path, append: false) { AutoFlush = true };
+            writer.WriteLine($"=== AirCombat diagnostics {DateTime.Now:O} ===");
+            writer.WriteLine($"redirected={Console.IsOutputRedirected}");
+            writer.WriteLine($"window={SafeInt(() => Console.WindowWidth)}x{SafeInt(() => Console.WindowHeight)}");
+            writer.WriteLine($"buffer={SafeInt(() => Console.BufferWidth)}x{SafeInt(() => Console.BufferHeight)}");
+            return writer;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Size the frame to the console window. The frame is: header + map + "Squadrons:" +
     /// one line per squadron + "Events:" + event lines + controls. The map gets whatever
     /// rows are left after the chrome (which grows with the squadron count) and a 2-line
@@ -277,6 +316,13 @@ internal static class Program
         var lastFrame = Environment.TickCount64;
         var tickAccumulator = 0.0; // fractional sim-seconds carried between frames
 
+        // Optional diagnostics log (AIRCOMBAT_DIAG env var): records the real console geometry
+        // and frame height each frame so a display misalignment can be diagnosed against the
+        // numbers. Only active on a real terminal (the issue never occurs on redirected output).
+        var diag = !redirected ? OpenDiagnostics() : null;
+        if (diag != null)
+            diag.WriteLine($"config: cols={cols} mapRows={mapRows} eventLines={eventLines} squadrons={sim.Squadrons.Count}");
+
         // Enter the alternate screen buffer: a clean, window-sized screen with no scrollback,
         // so SetCursorPosition(0,0) is always the visible top of the screen. Console.Clear()
         // alone does NOT remove pre-existing scrollback — per the .NET docs it only resizes
@@ -292,6 +338,8 @@ internal static class Program
             Console.Write("\x1b[?1049h"); // switch to the alternate screen buffer
             Console.Clear();
         }
+        if (diag != null)
+            diag.WriteLine($"after alt+clear: cursor={SafeInt(() => Console.CursorLeft)},{SafeInt(() => Console.CursorTop)} buffer={SafeInt(() => Console.BufferWidth)}x{SafeInt(() => Console.BufferHeight)}");
 
         try
         {
@@ -349,7 +397,18 @@ internal static class Program
                         Console.Clear();
                     }
                     Console.SetCursorPosition(0, 0);
-                    Console.Write(FormatFrame(renderer.RenderFrame(commands.SelectedSquadron), cols));
+                    var frame = FormatFrame(renderer.RenderFrame(commands.SelectedSquadron), cols);
+                    Console.Write(frame);
+                    if (diag != null)
+                    {
+                        var t = (int)sim.Time;
+                        // frameH = rendered line count (the frame ends in a newline, so the
+                        // split has one trailing empty element). cur = cursor after the write.
+                        diag.WriteLine($"t={t / 3600:00}:{t / 60 % 60:00}:{t % 60:00} frameH={frame.Split('\n').Length - 1} " +
+                                       $"win={SafeInt(() => Console.WindowWidth)}x{SafeInt(() => Console.WindowHeight)} " +
+                                       $"buf={SafeInt(() => Console.BufferWidth)}x{SafeInt(() => Console.BufferHeight)} " +
+                                       $"cur={SafeInt(() => Console.CursorLeft)},{SafeInt(() => Console.CursorTop)} events={sim.Events.Count}");
+                    }
                 }
                 Thread.Sleep(50); // ~20 fps render
             }
@@ -361,6 +420,7 @@ internal static class Program
             // restored shell.
             if (!redirected)
                 Console.Write("\x1b[?1049l");
+            diag?.Dispose();
         }
 
         PrintSummary(sim, tacviewFile);
