@@ -79,8 +79,17 @@ public static class FlightModel
         var bankLimit = (Math.Abs(requestedBank) > maxBank && hasExcessEnergy)
             ? Math.Acos(1.0 / Math.Max(1.01, hardG))
             : maxBank;
-        var bank = MathUtil.Clamp(requestedBank, -bankLimit, bankLimit);
-        a.Bank = bank;
+        var targetBank = MathUtil.Clamp(requestedBank, -bankLimit, bankLimit);
+        // A real airframe cannot flip its bank in a single tick: the actual bank eases
+        // toward the requested bank at the airframe's roll rate (the same authority that
+        // drives the maneuver roll attitude above). Without this, a pilot who reverses a
+        // hard turn would snap the wings from +80° to -80° in 0.1 s (a ~160° roll in one
+        // tick) — the source of the "wing wag" in the TacView replay. Easing it keeps the
+        // exported roll smooth. The yaw rate and load factor below use the *actual* (eased)
+        // bank so the turn, drag and lift all respond to the wings as they really are.
+        var maxBankStep = maxRollRate * dt;
+        a.Bank = a.Bank + MathUtil.Clamp(targetBank - a.Bank, -maxBankStep, maxBankStep);
+        var bank = a.Bank;
         var yawRate = G * Math.Tan(bank) / v;
         a.Heading = MathUtil.WrapAngle(a.Heading + yawRate * dt);
 
