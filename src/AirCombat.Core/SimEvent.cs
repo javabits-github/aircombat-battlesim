@@ -28,6 +28,8 @@ public enum SimEventType
     Wipeout,
     /// <summary>A pilot radio call over the tactical net (e.g. "bandit bandit").</summary>
     Radio,
+    /// <summary>A pilot began a combat flight maneuver (e.g. a break, scissors, yo-yo).</summary>
+    Maneuver,
 }
 
 /// <summary>A timestamped battle event, used for the log and for tests.</summary>

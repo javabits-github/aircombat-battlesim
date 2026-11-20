@@ -98,6 +98,11 @@ public sealed class Pilot
     // continuously, so it must not be repeated every tick. Not squadron-deduped.
     private bool _firingGuns;
     private bool _firingGunsLastTick;
+    // The maneuver that began this tick (set in StartManeuver on the rising edge — the
+    // maneuver was None before — and cleared each tick in Update). Drives the Maneuver
+    // event so a maneuver is logged once when it starts, not every tick it runs. No RNG,
+    // so it never shifts the sim's RNG sequence (the battle dynamics are unchanged).
+    private ManeuverKind? _maneuverStartedThisTick;
 
     private const double MaxTurn = 2.2; // rad/s of commanded yaw
 
@@ -174,8 +179,12 @@ public sealed class Pilot
         var prevState = State;
         _launchedThisTick = null; // reset; DoAttack sets it if a missile launches this tick
         _firingGuns = false;      // reset; DoAttack sets it if the cannon fires this tick
+        _maneuverStartedThisTick = null; // reset; StartManeuver sets it if a maneuver begins
         UpdateBody(sim, dt);
         RadioCall(sim, prevState);
+        // Maneuver: a maneuver began this tick (rising edge) → log it once.
+        if (_maneuverStartedThisTick is { } m)
+            sim.RaiseEvent(SimEventType.Maneuver, $"{a.Callsign} begins {m}");
         _firingGunsLastTick = _firingGuns; // remember for next tick's gun-fire transition
     }
 
@@ -684,10 +693,17 @@ public sealed class Pilot
     /// <summary>Begin running <paramref name="kind"/> (resetting its phase timer).</summary>
     private void StartManeuver(ManeuverKind kind, Vec3? reference, int side = 0)
     {
+        var wasNone = _maneuver == ManeuverKind.None;
         _maneuver = kind;
         _maneuverRef = reference;
         _maneuverSide = side;
         _maneuverTime = 0;
+        // Rising edge: a maneuver that was not running now is. Record it so Update logs a
+        // single Maneuver event for the start (not one per tick while it runs). Re-starting
+        // an already-active maneuver (e.g. a launch superseding a guns attack) is not a new
+        // start, so it is not re-logged.
+        if (wasNone && kind != ManeuverKind.None)
+            _maneuverStartedThisTick = kind;
     }
 
     /// <summary>Clear any active maneuver and right the aircraft.</summary>

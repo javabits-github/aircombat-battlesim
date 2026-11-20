@@ -249,6 +249,43 @@ public class PilotTests
         Assert.True(a.Afterburner, "Expected afterburners during the guns attack");
     }
 
+    [Fact]
+    public void Beginning_A_Maneuver_Raises_A_Maneuver_Event_Once_Not_Every_Tick()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // A live enemy missile inbound from behind → the pilot evades with a
+        // lag-displacement roll (3 s = 30 ticks, so it does not complete in the window below).
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(20_000, 19_000, 8_000), // 1 km behind
+            Vel = new Vec3(0, 100, 0),
+        };
+        sim.Missiles.Add(m);
+
+        // Drive the pilot directly (no physics step, so the missile stays inbound and the
+        // pilot keeps evading): the maneuver runs every tick, but the Maneuver event must be
+        // raised only on the start (the rising edge), not once per tick.
+        for (var i = 0; i < 10; i++)
+            pilot.Update(sim, 0.1);
+
+        var maneuverEvents = sim.Events.Where(e => e.Type == SimEventType.Maneuver).ToList();
+        Assert.True(maneuverEvents.Count == 1,
+            $"Expected exactly one Maneuver event (one per maneuver start), but found {maneuverEvents.Count}");
+        Assert.Contains("LagDisplacementRoll", maneuverEvents[0].Message);
+    }
+
     // --- Combat-maneuver selection (every maneuver reachable) ---------------------
 
     /// <summary>
