@@ -105,7 +105,7 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 | `src/AirCombat.Core` | classlib | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet dependencies.** |
 | `src/AirCombat.Terminal` | console | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
 | `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (265). |
-| `tests/AirCombat.Terminal.Tests` | xunit | CLI arg parsing, renderer projection, frame-fitting, and command-handling tests (40). |
+| `tests/AirCombat.Terminal.Tests` | xunit | CLI arg parsing, renderer projection, frame-fitting, and command-handling tests (41). |
 
 Key design choices (see [`STACK.md`](STACK.md) for the full stack):
 
@@ -129,7 +129,7 @@ Key design choices (see [`STACK.md`](STACK.md) for the full stack):
 dotnet test
 ```
 
-The suite (305 tests) covers the flight model (including the roll channel), sensors +
+The suite (306 tests) covers the flight model (including the roll channel), sensors +
 data link + EW, weapons (all three AAM guidance types), the Kalman seeker,
 pilot/squadron/ground AI, the combat-maneuver library, the radio phrase system (including
 the Fox launch and Guns calls), per-airframe weapons, JSON loading, terrain, the unified

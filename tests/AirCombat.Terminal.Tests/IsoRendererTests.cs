@@ -200,4 +200,31 @@ public class IsoRendererTests
         Assert.Contains("Events:", frame);
         Assert.Contains("q quit", frame);         // the controls line
     }
+
+    [Fact]
+    public void RenderFrame_Aligns_Squadron_Columns_For_Double_Digit_Indices()
+    {
+        var sim = NewSim(40_000, 40_000);
+        // The modern scenario's twelve type names (longest: "Eurofighter", 11 chars).
+        var names = new[] { "F-22", "F-35C", "F-15EX", "F-16", "Rafale", "Gripen", "Su-35S", "J-20", "F/A-18F", "Eurofighter", "MiG-29", "J-10C" };
+        for (var i = 0; i < names.Length; i++)
+        {
+            var faction = i % 2 == 0 ? Faction.Blue : Faction.Red;
+            var leader = NewAircraft(sim, faction, new Vec3(10_000, 20_000, 5_000));
+            var squadron = new Squadron { Name = names[i], Faction = faction };
+            squadron.Members.Add(leader);
+            sim.Squadrons.Add(squadron);
+        }
+        var r = NewRenderer(sim);
+        var lines = r.RenderFrame(selectedSquadron: 0).Split('\n');
+
+        var start = Array.IndexOf(lines, "Squadrons:") + 1;
+        for (var i = 0; i < names.Length; i++)
+        {
+            var line = lines[start + i];
+            // The name column starts after the sel marker (1) + index field "[ 1]".."[12]" (4)
+            // + a space (1) = column 6, for every row regardless of index digit count.
+            Assert.True(line.IndexOf(names[i]) == 6, $"name column shifted on line: {line}");
+        }
+    }
 }

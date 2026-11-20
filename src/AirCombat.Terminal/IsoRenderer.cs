@@ -174,7 +174,9 @@ public sealed class IsoRenderer
             var stats = leader != null
                 ? $"spd {leader.Speed,4:F0}  alt {leader.Altitude,5:F0}  fuel {leader.Fuel,5:F0}  {string.Join(" ", leader.Loadout.Missiles.Select(ml => $"{ml.Count}{ml.Type.Name}"))} {leader.Loadout.GunAmmo}G"
                 : "— wiped out —";
-            sb.Append($"{sel}[{i}] {s.Name,-12} {s.Faction,-4} {alive}/{total}  {s.Order.Kind,-7} {stats}\n");
+            // The index is a fixed-width field ({i,2} → "[ 1]" … "[12]") so single- and
+            // double-digit squadron numbers keep every following column aligned.
+            sb.Append($"{sel}[{i,2}] {s.Name,-12} {s.Faction,-4} {alive}/{total}  {s.Order.Kind,-7} {stats}\n");
         }
 
         // Event log (most recent last). Radio calls are highlighted in cyan.
