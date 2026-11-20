@@ -118,7 +118,7 @@ public class FitFrameTests
 
         // The controls line is the last line of the frame, right after the event log
         // (the frame ends with a newline, so the split has a trailing empty element).
-        Assert.Equal("1-9 select  e engage  m move  h hold  r rtb  p pause  +/- speed  q quit", lines[^2]);
+        Assert.Equal("1-99 select  e engage  m move  h hold  r rtb  p pause  +/- speed  q quit", lines[^2]);
         Assert.Contains("event 5", lines[^3]);
     }
 }

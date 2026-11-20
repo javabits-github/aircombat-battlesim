@@ -194,7 +194,7 @@ public sealed class IsoRenderer
         }
         if (events.Count == 0) sb.Append("  (none)\n");
 
-        sb.Append("1-9 select  e engage  m move  h hold  r rtb  p pause  +/- speed  q quit\n");
+        sb.Append("1-99 select  e engage  m move  h hold  r rtb  p pause  +/- speed  q quit\n");
         return sb.ToString();
     }
 }
