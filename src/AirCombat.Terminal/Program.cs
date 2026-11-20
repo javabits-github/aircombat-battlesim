@@ -263,6 +263,13 @@ internal static class Program
         var lastFrame = Environment.TickCount64;
         var tickAccumulator = 0.0; // fractional sim-seconds carried between frames
 
+        // Erase whatever was already on the screen (shell history, a previous run) before
+        // the first frame: the full-screen redraw only overwrites the frame area, so any
+        // residue below it would otherwise stay visible. (Clear is a no-op on redirected
+        // output, but guard it anyway, consistent with the redraw guard below.)
+        if (!redirected)
+            Console.Clear();
+
         while (!sim.BattleOver && !commands.Quit)
         {
             commands.Process(sim);

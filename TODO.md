@@ -142,6 +142,8 @@ The whole-project review (2026-11-17) recommended **tests before TacView**: the 
 ---
 
 ## Done (this session)
+- [x] **Clear the screen at interactive start** (2026-11-19). The full-screen redraw (`SetCursorPosition(0,0)` + write) only overwrites the frame area, so anything already in the console buffer (shell history, a previous run) below the frame stayed visible as residue. `RunInteractive` now calls `Console.Clear()` once before the first frame (guarded by `!redirected`, consistent with the redraw guard — `Clear` is a no-op on redirected output anyway).
+  - **Verification:** terminal-only change; the sim core is untouched, so the canaries are unchanged; the full 306-test suite is green with 0 warnings.
 - [x] **Squadron status columns align for double-digit indices** (2026-11-19). The squadron status line printed the index as `[{i}]`, so `[1]`–`[9]` were 3 chars but `[10]` was 4 — every column after the index (name, faction, strength, order, stats) shifted one to the right on the 10–12 lines of the modern scenario.
   - **`IsoRenderer`**: the index is now a fixed-width field (`[{i,2}]` → `[ 1]` … `[12]`), so all columns line up regardless of index digit count.
   - **Tests (1 new, terminal 40 → 41, suite 305 → 306):** `IsoRendererTests.RenderFrame_Aligns_Squadron_Columns_For_Double_Digit_Indices` — twelve squadrons (the modern roster's names) all start their name column at the same position.
