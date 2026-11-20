@@ -66,10 +66,15 @@ public class TacViewExporterTests
         var aircraftLines = Lines(output).Where(l => l.Contains("Type=Air+FixedWing")).ToArray();
         Assert.NotEmpty(aircraftLines);
 
+        // id → its T samples in file order (= time order). The exporter writes each live
+        // object once per frame, so an object's lines are chronological.
+        var byId = new Dictionary<string, List<string>>();
+
         foreach (var line in aircraftLines)
         {
             // <id>,T=lon|lat|alt|roll|pitch|yaw,Type=...
-            var t = line.Split(',')[1];
+            var fields = line.Split(',');
+            var t = fields[1];
             Assert.StartsWith("T=", t);
             var parts = t[2..].Split('|');
             Assert.Equal(6, parts.Length);
@@ -87,15 +92,38 @@ public class TacViewExporterTests
             Assert.InRange(lat, originLat - 0.5, originLat + 0.5);
             Assert.InRange(lon, originLon - 0.5, originLon + 0.5);
 
-            // Angles are in degrees (the sim's radians converted): bounded, not raw radians.
-            Assert.InRange(roll, -180, 180);
+            // Angles are in degrees (the sim's radians converted). Pitch is derived from
+            // the flight-path angle and can't accumulate, so it stays in (-90, 90). Roll
+            // and yaw are unwrapped (continuous), so they may grow past ±180° as an
+            // object turns; cap them generously to catch gross errors without forbidding
+            // accumulation.
             Assert.InRange(pitch, -90, 90);
-            Assert.InRange(yaw, -360, 360);
+            Assert.InRange(roll, -3600, 3600);
+            Assert.InRange(yaw, -3600, 3600);
+
+            if (!byId.TryGetValue(fields[0], out var list))
+                byId[fields[0]] = list = new List<string>();
+            list.Add(t[2..]);
         }
 
         // Every deployed aircraft appears at least once.
-        var ids = aircraftLines.Select(l => l.Split(',')[0]).Distinct().Count();
-        Assert.Equal(sim.Aircraft.Count, ids);
+        Assert.Equal(sim.Aircraft.Count, byId.Count);
+
+        // The exported attitude must be continuous: the exporter unwraps the sim's wrapped
+        // angles, so consecutive samples of the same object must never jump by 360° (which
+        // is what made Tacview spin the object — the "wobble and sudden movement"). A real
+        // per-tick turn is far below 180° (the fastest is ~126°), so a step over 181°
+        // (the +1 absorbs F2 quantization) can only be an un-unwrapped 360° wrap.
+        foreach (var (id, samples) in byId)
+            for (var i = 1; i < samples.Count; i++)
+            {
+                var prev = samples[i - 1].Split('|');
+                var cur = samples[i].Split('|');
+                var dRoll = Math.Abs(double.Parse(cur[3], CultureInfo.InvariantCulture) - double.Parse(prev[3], CultureInfo.InvariantCulture));
+                var dYaw = Math.Abs(double.Parse(cur[5], CultureInfo.InvariantCulture) - double.Parse(prev[5], CultureInfo.InvariantCulture));
+                Assert.True(dRoll < 181, $"roll jumped {dRoll:F1}° between samples for {id}");
+                Assert.True(dYaw < 181, $"yaw jumped {dYaw:F1}° between samples for {id}");
+            }
     }
 
     [Fact]
@@ -134,13 +162,15 @@ public class TacViewExporterTests
     }
 
     [Fact]
-    public void Projectiles_Get_LeftArea_And_Platforms_Get_Destroyed()
+    public void Projectiles_Are_Removed_And_Platforms_Get_Destroyed()
     {
         // Run the modern battle (twelve mixed airframes) long enough that missiles/bullets
         // die (expire, hit, or leave the area) and that some aircraft are lost. The
-        // end-of-life event must be chosen by object kind: projectiles get LeftArea (cleanly
-        // removed — a Destroyed missile would hang frozen in the air, since Tacview has no
-        // wreck model for it); platforms get Destroyed (wreck).
+        // end-of-life handling must be chosen by object kind: projectiles get a LeftArea
+        // event plus a `-<id>` removal line (the line is what actually makes Tacview drop
+        // the object from the 3D view — without it a missile hangs frozen where it expired,
+        // since Tacview has no wreck model for a Destroyed missile); platforms get
+        // Destroyed (wreck).
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         // 3000 ticks (300 s): the first aircraft losses in this battle occur around 260 s,
         // so this reliably includes both projectile ends and platform deaths.
@@ -164,6 +194,8 @@ public class TacViewExporterTests
             .Select(l => l.Split('|')[1].TrimEnd('|')).ToArray();
         var destroyed = lines.Where(l => l.StartsWith("0,Event=Destroyed|"))
             .Select(l => l.Split('|')[1].TrimEnd('|')).ToArray();
+        var removed = lines.Where(l => l.StartsWith("-"))
+            .Select(l => l[1..]).ToArray();
 
         // The battle must have ended some of each kind for this to be meaningful.
         Assert.True(leftArea.Length > 0, "expected some projectiles to end (LeftArea)");
@@ -172,5 +204,10 @@ public class TacViewExporterTests
         // Every LeftArea id is a projectile; every Destroyed id is a platform.
         Assert.All(leftArea, id => Assert.Contains(id, projectile));
         Assert.All(destroyed, id => Assert.Contains(id, platform));
+
+        // Every projectile that ended gets a removal line, and no platform does.
+        Assert.Equal(leftArea.Length, removed.Length);
+        Assert.Equal(leftArea.ToHashSet(), removed.ToHashSet());
+        Assert.All(removed, id => Assert.DoesNotContain(id, platform));
     }
 }
