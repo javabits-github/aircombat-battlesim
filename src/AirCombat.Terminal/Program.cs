@@ -303,8 +303,8 @@ internal static class Program
         // the usual 110-col look) but never wider than the window — a wider frame wraps every
         // line and misaligns the full-screen redraw. Height: the map gets whatever rows are
         // left after the chrome (which grows with the squadron count — 12 in the modern
-        // scenario), and the event log shrinks if the window is too short; a taller frame
-        // scrolls the console every frame and misaligns the redraw too.
+        // scenario), and the event log shrinks if the window is too short; the rendered frame
+        // is additionally capped to the window height (see FormatFrame) so it never scrolls.
         var windowWidth = redirected ? FrameWidth : SafeWindowWidth();
         var windowHeight = redirected ? 24 : SafeWindowHeight();
         var cols = Math.Min(FrameWidth, windowWidth);
@@ -384,10 +384,12 @@ internal static class Program
                 {
                     // Re-fit if the window was resized: a frame that no longer fits wraps
                     // (wider) or scrolls (taller), misaligning the full-screen redraw. Only
-                    // re-fit when the computed frame config actually changes, so a width-only
-                    // resize that stays above the cap doesn't flicker.
-                    var newCols = Math.Min(FrameWidth, SafeWindowWidth());
-                    var (newMapRows, newEventLines) = FitFrame(SafeWindowHeight(), sim.Squadrons.Count);
+                    // re-fit when the computed frame config actually changes, so a resize that
+                    // leaves the config unchanged doesn't flicker.
+                    var winW = SafeWindowWidth();
+                    var winH = SafeWindowHeight();
+                    var newCols = Math.Min(FrameWidth, winW);
+                    var (newMapRows, newEventLines) = FitFrame(winH, sim.Squadrons.Count);
                     if (newCols != cols || newMapRows != mapRows || newEventLines != eventLines)
                     {
                         cols = newCols;
@@ -397,14 +399,16 @@ internal static class Program
                         Console.Clear();
                     }
                     Console.SetCursorPosition(0, 0);
-                    var frame = FormatFrame(renderer.RenderFrame(commands.SelectedSquadron), cols);
+                    var frame = FormatFrame(renderer.RenderFrame(commands.SelectedSquadron), cols, winH);
                     Console.Write(frame);
                     if (diag != null)
                     {
                         var t = (int)sim.Time;
-                        // frameH = rendered line count (the frame ends in a newline, so the
-                        // split has one trailing empty element). cur = cursor after the write.
-                        diag.WriteLine($"t={t / 3600:00}:{t / 60 % 60:00}:{t % 60:00} frameH={frame.Split('\n').Length - 1} " +
+                        // frameH = rendered line count. The frame has no trailing newline, so
+                        // the split is exactly the line count (the -1 guard is a no-op now but
+                        // keeps the count correct if a trailing newline ever returns).
+                        // cur = cursor after the write.
+                        diag.WriteLine($"t={t / 3600:00}:{t / 60 % 60:00}:{t % 60:00} frameH={frame.Split('\n').Length - (frame.EndsWith('\n') ? 1 : 0)} " +
                                        $"win={SafeInt(() => Console.WindowWidth)}x{SafeInt(() => Console.WindowHeight)} " +
                                        $"buf={SafeInt(() => Console.BufferWidth)}x{SafeInt(() => Console.BufferHeight)} " +
                                        $"cur={SafeInt(() => Console.CursorLeft)},{SafeInt(() => Console.CursorTop)} events={sim.Events.Count}");
@@ -428,17 +432,30 @@ internal static class Program
     }
 
     /// <summary>
-    /// Pad/truncate each line to the frame width so a full redraw leaves no residue and no
-    /// line wraps. Exposed (internal) so the width invariant is unit-testable.
+    /// Pad/truncate each line to the frame width and cap the line count to the frame height,
+    /// so a full redraw overwrites every cell of the window and no line wraps. The result has
+    /// NO trailing newline: the cursor ends on the last row without a newline, so the terminal
+    /// never scrolls. (A trailing newline that lands the cursor on the window's bottom row makes
+    /// Windows Terminal nudge its viewport down one row per frame — the accumulating drift that
+    /// ghosted the squadron block. Writing the last row's cells, with no newline after it, does
+    /// not scroll.) Exposed (internal) so the width/height invariants are unit-testable.
     /// </summary>
-    internal static string FormatFrame(string frame, int width)
+    internal static string FormatFrame(string frame, int width, int height)
     {
-        var sb = new System.Text.StringBuilder();
-        foreach (var raw in frame.Split('\n'))
+        var raw = frame.Split('\n');
+        // RenderFrame ends with a trailing newline, which Split turns into a final empty
+        // element; drop it so the frame is exactly its content rows (not content + 1).
+        if (frame.EndsWith('\n'))
+            raw = raw[..^1];
+
+        var count = Math.Min(raw.Length, height);
+        var sb = new System.Text.StringBuilder(count * (width + 1));
+        for (var i = 0; i < count; i++)
         {
-            var line = raw.TrimEnd('\r');
+            var line = raw[i].TrimEnd('\r');
             sb.Append(line.Length >= width ? line[..width] : line.PadRight(width));
-            sb.Append('\n');
+            if (i < count - 1)
+                sb.Append('\n');
         }
         return sb.ToString();
     }
