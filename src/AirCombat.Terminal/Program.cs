@@ -225,6 +225,16 @@ internal static class Program
     }
 
     /// <summary>
+    /// The console window width, or a sensible default if it can't be read (e.g. output is
+    /// redirected, where <c>Console.WindowWidth</c> throws).
+    /// </summary>
+    private static int SafeWindowWidth()
+    {
+        try { return Console.WindowWidth; }
+        catch { return FrameWidth; }
+    }
+
+    /// <summary>
     /// Size the frame to the console window. The frame is: header + map + "Squadrons:" +
     /// one line per squadron + "Events:" + event lines + controls. The map gets whatever
     /// rows are left after the chrome (which grows with the squadron count) and a 2-line
@@ -250,13 +260,17 @@ internal static class Program
     {
         var redirected = Console.IsOutputRedirected;
         var useColor = !redirected;
-        // Fit the frame to the terminal: the map gets whatever rows are left after the
-        // chrome (which grows with the squadron count — 12 in the modern scenario), and
-        // the event log shrinks if the window is too short. A frame taller than the
-        // window scrolls the console every frame and misaligns the full-screen redraw.
+        // Fit the frame to the terminal. Width: capped at FrameWidth (so a wide window keeps
+        // the usual 110-col look) but never wider than the window — a wider frame wraps every
+        // line and misaligns the full-screen redraw. Height: the map gets whatever rows are
+        // left after the chrome (which grows with the squadron count — 12 in the modern
+        // scenario), and the event log shrinks if the window is too short; a taller frame
+        // scrolls the console every frame and misaligns the redraw too.
+        var windowWidth = redirected ? FrameWidth : SafeWindowWidth();
         var windowHeight = redirected ? 24 : SafeWindowHeight();
+        var cols = Math.Min(FrameWidth, windowWidth);
         var (mapRows, eventLines) = FitFrame(windowHeight, sim.Squadrons.Count);
-        var renderer = new IsoRenderer(sim, cols: FrameWidth, mapRows: mapRows, maxEvents: eventLines, useColor: useColor);
+        var renderer = new IsoRenderer(sim, cols: cols, mapRows: mapRows, maxEvents: eventLines, useColor: useColor);
         var commands = new CommandHandler();
         var speed = 1.0;
         var paused = false;
@@ -309,8 +323,22 @@ internal static class Program
             // redirected output (e.g. piped to a file) SetCursorPosition throws.
             if (!redirected)
             {
+                // Re-fit if the window was resized: a frame that no longer fits wraps
+                // (wider) or scrolls (taller), misaligning the full-screen redraw. Only
+                // re-fit when the computed frame config actually changes, so a width-only
+                // resize that stays above the cap doesn't flicker.
+                var newCols = Math.Min(FrameWidth, SafeWindowWidth());
+                var (newMapRows, newEventLines) = FitFrame(SafeWindowHeight(), sim.Squadrons.Count);
+                if (newCols != cols || newMapRows != mapRows || newEventLines != eventLines)
+                {
+                    cols = newCols;
+                    mapRows = newMapRows;
+                    eventLines = newEventLines;
+                    renderer = new IsoRenderer(sim, cols: cols, mapRows: mapRows, maxEvents: eventLines, useColor: useColor);
+                    Console.Clear();
+                }
                 Console.SetCursorPosition(0, 0);
-                Console.Write(FormatFrame(renderer.RenderFrame(commands.SelectedSquadron)));
+                Console.Write(FormatFrame(renderer.RenderFrame(commands.SelectedSquadron), cols));
             }
             Thread.Sleep(50); // ~20 fps render
         }
@@ -319,14 +347,17 @@ internal static class Program
         return 0;
     }
 
-    /// <summary>Pad/truncate each line to a fixed width so a full redraw leaves no residue.</summary>
-    private static string FormatFrame(string frame)
+    /// <summary>
+    /// Pad/truncate each line to the frame width so a full redraw leaves no residue and no
+    /// line wraps. Exposed (internal) so the width invariant is unit-testable.
+    /// </summary>
+    internal static string FormatFrame(string frame, int width)
     {
         var sb = new System.Text.StringBuilder();
         foreach (var raw in frame.Split('\n'))
         {
             var line = raw.TrimEnd('\r');
-            sb.Append(line.Length >= FrameWidth ? line[..FrameWidth] : line.PadRight(FrameWidth));
+            sb.Append(line.Length >= width ? line[..width] : line.PadRight(width));
             sb.Append('\n');
         }
         return sb.ToString();
