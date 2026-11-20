@@ -22,7 +22,9 @@ namespace AirCombat.Core.TacView;
 ///
 /// <para><b>Format mapping.</b> The TODO's conceptual records map onto ACMI constructs:
 /// <c>frame</c> → a <c>#time</c> marker; <c>aircraft</c>/<c>missile</c>/<c>ground</c>/
-/// <c>ship</c> → object records (hex id + <c>T</c> + <c>Type</c> + properties);
+/// <c>ship</c> → object records (hex id + <c>T</c> + <c>Type</c> + properties; aircraft
+/// carry <c>Name</c> = airframe + <c>CallSign</c> = radio callsign, so both show in
+/// TacView's object list);
 /// <c>event</c> → <c>0,Event=…</c>; a dead projectile → a <c>-&lt;id&gt;</c> removal line;
 /// <c>weather</c> → a <c>Message</c> event; <c>map</c> → <c>0,Theater=…</c>. ACMI is the
 /// only format TacView reads for replay, so this is what actually opens in the viewer.</para>
@@ -233,6 +235,7 @@ public sealed class TacViewExporter : IDisposable
                 var a = (Aircraft)e;
                 sb.Append(",Type=Air+FixedWing");
                 sb.Append(",Name=").Append(Escape(a.Name));
+                sb.Append(",CallSign=").Append(Escape(a.Callsign));
                 sb.Append(",Color=").Append(color);
                 sb.Append(",Coalition=").Append(coalition);
                 sb.Append(",Throttle=").Append(a.Throttle.ToString("F2", Inv));

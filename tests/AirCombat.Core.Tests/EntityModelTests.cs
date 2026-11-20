@@ -29,7 +29,7 @@ public class EntityModelTests
     {
         var e = (IEntity)TestAircraft();
         Assert.Equal(EntityKind.Aircraft, e.Kind);
-        Assert.Equal("Test 1", e.Name);
+        Assert.Equal("Fencer", e.Name); // the airframe name (the callsign is a separate property)
         Assert.Equal(Faction.Blue, e.Faction);
         Assert.Equal(1, e.Id);
         Assert.True(e.Alive);

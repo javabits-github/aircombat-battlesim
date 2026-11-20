@@ -127,6 +127,32 @@ public class TacViewExporterTests
     }
 
     [Fact]
+    public void Aircraft_Records_Carry_Airframe_Name_And_Callsign()
+    {
+        var (sim, output) = Run(Scenarios.Skirmish(TestData.Fencer(), 42), 10);
+        var aircraftLines = Lines(output).Where(l => l.Contains("Type=Air+FixedWing")).ToArray();
+        Assert.NotEmpty(aircraftLines);
+
+        // Every aircraft record carries both Name (the airframe) and CallSign (the radio
+        // callsign) — the two are distinct, so both show in TacView's object list.
+        Assert.All(aircraftLines, l =>
+        {
+            Assert.Contains(",Name=", l);
+            Assert.Contains(",CallSign=", l);
+        });
+
+        // The exported callsigns are exactly the sim's callsigns (e.g. "Viper 1").
+        var exported = aircraftLines
+            .Select(l => l.Split(',').Single(f => f.StartsWith("CallSign="))["CallSign=".Length..])
+            .Distinct()
+            .ToHashSet();
+        Assert.Equal(sim.Aircraft.Select(a => a.Callsign).ToHashSet(), exported);
+
+        // And the Name is the airframe, not the callsign.
+        Assert.All(aircraftLines, l => Assert.Contains(",Name=Fencer", l));
+    }
+
+    [Fact]
     public void Missile_And_Ground_Records_Are_Emitted()
     {
         // Run long enough that missiles are launched and ground units are present.

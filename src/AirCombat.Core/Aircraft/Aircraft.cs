@@ -91,8 +91,8 @@ public sealed class Aircraft : IEntity
     /// <summary>Always <see cref="EntityKind.Aircraft"/>.</summary>
     public EntityKind Kind => EntityKind.Aircraft;
 
-    /// <summary>The callsign is the entity's name.</summary>
-    public string Name => Callsign;
+    /// <summary>The airframe name (e.g. "Fencer") is the entity's name; the radio callsign is <see cref="Callsign"/>.</summary>
+    public string Name => Model.Name;
 
     /// <summary>
     /// Velocity vector (m/s): horizontal from heading/speed + vertical from climb.

@@ -53,7 +53,11 @@ public interface IEntity
     /// <summary>Unique object id within the battle.</summary>
     int Id { get; }
 
-    /// <summary>Callsign / pilot name / unit name.</summary>
+    /// <summary>
+    /// Display name: the airframe name for aircraft, the unit name for ground units and
+    /// ships, the type name for missiles and bullets. (An aircraft's radio callsign is a
+    /// separate property on <see cref="Aircraft"/>, not this.)
+    /// </summary>
     string Name { get; }
 
     /// <summary>Which side this object belongs to.</summary>
