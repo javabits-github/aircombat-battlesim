@@ -377,7 +377,7 @@ public class PilotTests
         var sim = NewSim();
         var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
         var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_220, 20_500, alt),
-            new Loadout(irMissiles: 4), heading: 0);
+            new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0);
         sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
         var target = NewAircraft(sim, Faction.Red, new Vec3(20_220, 25_000, alt)); // 4.5 km ahead, in the IR envelope
         sim.Aircraft.Add(target);
@@ -407,7 +407,7 @@ public class PilotTests
     public void Closing_With_Excess_Energy_Runs_A_High_YoYo()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4));
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
         a.Speed = 500; // > 0.8 * MaxSpeed (472)
         sim.Aircraft.Add(a);
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead, outside the envelope
@@ -468,7 +468,7 @@ public class PilotTests
     public void The_Pilot_Only_Acquires_Targets_In_Its_Sensor_Picture()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4));
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 25_000, 8_000)); // 5 km ahead, in envelope
         var c = NewAircraft(sim, Faction.Red, new Vec3(30_000, 30_000, 8_000)); // NOT in A's picture
         sim.Aircraft.Add(a); sim.Aircraft.Add(b); sim.Aircraft.Add(c);
@@ -502,7 +502,7 @@ public class PilotTests
         var sim = NewSim();
         // At the map center (away from the edge, so the boundary override does not fire),
         // facing north.
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0);
         sim.Aircraft.Add(a);
         // The *true* target is due west (90° off the nose, to the left).
         var b = NewAircraft(sim, Faction.Red, new Vec3(15_000, 20_000, 8_000));
@@ -548,7 +548,7 @@ public class PilotTests
     public void A_New_Contact_Triggers_A_Bandit_Call()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0);
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead, out of envelope
         sim.Aircraft.Add(a); sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -570,7 +570,7 @@ public class PilotTests
     public void A_Second_New_Contact_Triggers_A_Contact_Call_With_Clock()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0);
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead
         var c = NewAircraft(sim, Faction.Red, new Vec3(30_000, 20_000, 8_000)); // 10 km to the right (3 o'clock)
         sim.Aircraft.Add(a); sim.Aircraft.Add(b); sim.Aircraft.Add(c);
@@ -596,8 +596,8 @@ public class PilotTests
     public void Only_One_Pilot_In_The_Squadron_Calls_Out_A_Shared_Contact()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
-        var b = NewAircraft(sim, Faction.Blue, new Vec3(20_200, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0); // wingman
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0);
+        var b = NewAircraft(sim, Faction.Blue, new Vec3(20_200, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0); // wingman
         var c = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead, out of envelope
         sim.Aircraft.Add(a); sim.Aircraft.Add(b); sim.Aircraft.Add(c);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -658,7 +658,7 @@ public class PilotTests
     public void Entering_Attack_Triggers_A_WeaponsFree_Call()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0);
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead, out of envelope
         sim.Aircraft.Add(a); sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -680,20 +680,19 @@ public class PilotTests
         Assert.Contains(RadioCalls(sim), m => m.Contains("Weapons free"));
     }
 
+    public static TheoryData<MissileType, int> FoxCalls => new()
+    {
+        { MissileTypes.Ir, 1 },
+        { MissileTypes.Sarh, 2 },
+        { MissileTypes.Arh, 3 },
+    };
+
     [Theory]
-    [InlineData(WeaponKind.IrMissile, 1)]
-    [InlineData(WeaponKind.SarhMissile, 2)]
-    [InlineData(WeaponKind.ArhMissile, 3)]
-    public void Launching_A_Missile_Triggers_The_Matching_Fox_Call(WeaponKind kind, int fox)
+    [MemberData(nameof(FoxCalls))]
+    public void Launching_A_Missile_Triggers_The_Matching_Fox_Call(MissileType type, int fox)
     {
         var sim = NewSim();
-        var loadout = kind switch
-        {
-            WeaponKind.IrMissile => new Loadout(irMissiles: 4),
-            WeaponKind.SarhMissile => new Loadout(sarhMissiles: 2),
-            WeaponKind.ArhMissile => new Loadout(arhMissiles: 2),
-            _ => throw new InvalidOperationException(),
-        };
+        var loadout = new Loadout().WithMissile(type, 4);
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), loadout, heading: 0);
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 25_000, 8_000)); // 5 km ahead, in every AAM envelope
         sim.Aircraft.Add(a); sim.Aircraft.Add(b);
@@ -714,7 +713,7 @@ public class PilotTests
     public void A_Fox_Call_Is_Made_In_Addition_To_The_Tactical_Call()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0);
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead, out of envelope
         sim.Aircraft.Add(a); sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -769,7 +768,7 @@ public class PilotTests
     public void Leaving_Attack_Triggers_A_WeaponsHeld_Call()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0);
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_000)); // 1 km ahead, in envelope
         sim.Aircraft.Add(a); sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -814,7 +813,7 @@ public class PilotTests
     {
         var sim = NewSim();
         // Facing north (heading 0), at the map center.
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0);
         sim.Aircraft.Add(a);
         // First contact: due north (12 o'clock) — just to mark that the pilot has seen a bandit.
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 25_000, 8_000)); // 5 km ahead
@@ -854,7 +853,7 @@ public class PilotTests
     public void No_Radio_Call_When_Nothing_Changes()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4), heading: 0);
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0);
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead, out of envelope
         sim.Aircraft.Add(a); sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };

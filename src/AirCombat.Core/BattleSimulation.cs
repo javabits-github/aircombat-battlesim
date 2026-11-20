@@ -83,6 +83,13 @@ public sealed class BattleSimulation
 
     /// <summary>The seeded RNG — the single source of all randomness (determinism).</summary>
     public Random Rng { get; }
+    /// <summary>
+    /// The missile types available in this battle (defaults to the four built-ins). This is
+    /// the injection point for data-driven weapons: a scenario (or the terminal, from
+    /// <c>data/missiles</c>) supplies a catalog, and the sensors, SAM sites, and airframes'
+    /// default loadouts resolve their missiles against it.
+    /// </summary>
+    public MissileCatalog MissileCatalog { get; init; } = MissileCatalog.Default;
     /// <summary>The weapons system (missile launch, guidance, guns).</summary>
     public WeaponsSystem Weapons { get; }
     /// <summary>The air sensor system (radar / IR / visual).</summary>

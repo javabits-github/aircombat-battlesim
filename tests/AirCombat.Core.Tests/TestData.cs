@@ -31,4 +31,18 @@ public static class TestData
     /// <summary>The Fencer model from <c>data/aircraft/fencer.json</c> (loaded once, cached).</summary>
     public static AircraftModel Fencer() =>
         _fencer ??= AircraftModelLoader.Load(Path.Combine(AircraftDataDir(), "fencer.json"));
+
+    /// <summary>
+    /// Locate the repo's <c>data/missiles</c> directory by walking up from the test
+    /// output directory (same walk as <see cref="AircraftDataDir"/>).
+    /// </summary>
+    public static string MissilesDataDir()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = new DirectoryInfo(Path.Combine(dir.FullName, "data", "missiles"));
+            if (candidate.Exists) return candidate.FullName;
+        }
+        throw new DirectoryNotFoundException($"Could not locate data/missiles from {AppContext.BaseDirectory}");
+    }
 }

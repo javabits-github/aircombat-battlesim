@@ -144,7 +144,8 @@ public sealed class SensorSystem
 
             var radarRange = a.Model.RadarRange * w.SensorFactor;
             var visualRange = a.Model.VisualRange * w.Visibility * (1.0 - 0.5 * w.Precipitation);
-            var irLockRange = MissileTypes.Ir.LockRange * w.MissileFactor;
+            var ir = _sim.MissileCatalog.FindIr();
+            var irLockRange = ir != null ? ir.LockRange * w.MissileFactor : 0;
 
             foreach (var e in _sim.Aircraft)
             {
@@ -182,7 +183,7 @@ public sealed class SensorSystem
                         error: 40 + dist * 0.004));
 
                 // IR lock (aspect-limited, for the IR missile).
-                if (dist < irLockRange && Math.Abs(a.AspectTo(e)) < MissileTypes.Ir.MaxAspect)
+                if (ir != null && dist < irLockRange && Math.Abs(a.AspectTo(e)) < ir.MaxAspect)
                     best = Better(best, MakeContact(a, e, dist, irLockRange, SensorType.Infrared,
                         quality: 0.7 + 0.3 * (1 - dist / irLockRange),
                         error: 60 + dist * 0.006));

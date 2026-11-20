@@ -64,15 +64,15 @@ public class WeaponsSystemTests
     public void Missile_Launches_When_In_Envelope()
     {
         var sim = NewSim();
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 4));
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
         var target = NewAircraft(sim, Faction.Red, new Vec3(0, 5_000, 8_000)); // 5 km ahead, in the 8 km envelope
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
-        var irBefore = launcher.Loadout.IrMissiles;
-        var launched = sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile);
+        var irBefore = launcher.Loadout.Count(MissileTypes.Ir);
+        var launched = sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir);
 
         Assert.True(launched, "Expected the missile to launch on a target in envelope");
-        Assert.Equal(irBefore - 1, launcher.Loadout.IrMissiles);
+        Assert.Equal(irBefore - 1, launcher.Loadout.Count(MissileTypes.Ir));
         Assert.Single(sim.Missiles);
     }
 
@@ -80,11 +80,11 @@ public class WeaponsSystemTests
     public void Missile_Does_Not_Launch_Beyond_Its_Range()
     {
         var sim = NewSim();
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 4));
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
         var target = NewAircraft(sim, Faction.Red, new Vec3(0, 10_000, 8_000)); // 10 km > 8 km launch range
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
-        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile));
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
         Assert.Empty(sim.Missiles);
     }
 
@@ -92,13 +92,13 @@ public class WeaponsSystemTests
     public void Missile_Does_Not_Launch_Outside_Its_Aspect()
     {
         var sim = NewSim();
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 4));
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
         launcher.Heading = 0; // facing north
         var target = NewAircraft(sim, Faction.Red, new Vec3(5_000, 0, 8_000)); // due east → 90° off the nose
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
         // 90° (1.57 rad) exceeds the IR missile's 1.2 rad aspect limit.
-        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile));
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
         Assert.Empty(sim.Missiles);
     }
 
@@ -106,11 +106,11 @@ public class WeaponsSystemTests
     public void Missile_Does_Not_Launch_Without_Ammo()
     {
         var sim = NewSim();
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 0));
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout());
         var target = NewAircraft(sim, Faction.Red, new Vec3(0, 5_000, 8_000));
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
-        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile));
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
         Assert.Empty(sim.Missiles);
     }
 
@@ -118,11 +118,11 @@ public class WeaponsSystemTests
     public void Missile_Does_Not_Launch_At_A_Friendly()
     {
         var sim = NewSim();
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 4));
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
         var friendly = NewAircraft(sim, Faction.Blue, new Vec3(0, 5_000, 8_000)); // same faction
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(friendly);
 
-        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(friendly, launcher.Pos), WeaponKind.IrMissile));
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(friendly, launcher.Pos), MissileTypes.Ir));
         Assert.Empty(sim.Missiles);
     }
 
@@ -130,14 +130,14 @@ public class WeaponsSystemTests
     public void Sarh_Missile_Launches_When_In_Envelope()
     {
         var sim = NewSim();
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(sarhMissiles: 2));
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Sarh, 2));
         var target = NewAircraft(sim, Faction.Red, new Vec3(0, 5_000, 8_000)); // 5 km ahead, in the 12 km envelope
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
-        var launched = sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.SarhMissile);
+        var launched = sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Sarh);
 
         Assert.True(launched, "Expected the SARH missile to launch on a target in envelope");
-        Assert.Equal(1, launcher.Loadout.SarhMissiles);
+        Assert.Equal(1, launcher.Loadout.Count(MissileTypes.Sarh));
         Assert.Equal(MissileTypes.Sarh, Assert.Single(sim.Missiles).Type);
     }
 
@@ -145,14 +145,14 @@ public class WeaponsSystemTests
     public void Arh_Missile_Launches_When_In_Envelope()
     {
         var sim = NewSim();
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(arhMissiles: 2));
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Arh, 2));
         var target = NewAircraft(sim, Faction.Red, new Vec3(0, 10_000, 8_000)); // 10 km ahead, in the 18 km envelope
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
-        var launched = sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.ArhMissile);
+        var launched = sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Arh);
 
         Assert.True(launched, "Expected the ARH missile to launch on a target in envelope");
-        Assert.Equal(1, launcher.Loadout.ArhMissiles);
+        Assert.Equal(1, launcher.Loadout.Count(MissileTypes.Arh));
         Assert.Equal(MissileTypes.Arh, Assert.Single(sim.Missiles).Type);
     }
 
@@ -160,11 +160,11 @@ public class WeaponsSystemTests
     public void Radar_Guided_Missiles_Report_Tracking_While_Seeking()
     {
         var sim = NewSim();
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(sarhMissiles: 2));
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Sarh, 2));
         var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 23_000, 8_000)); // 3 km ahead
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
-        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.SarhMissile));
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Sarh));
         var m = Assert.Single(sim.Missiles);
 
         Assert.Equal(RadarState.Off, m.RadarState); // coasting: the seeker radar is off
@@ -183,7 +183,7 @@ public class WeaponsSystemTests
     public void Missile_Launch_Gates_On_The_Contact_Estimate_Not_The_True_Position()
     {
         var sim = NewSim();
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 4));
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
         // The *true* target is 10 km ahead — outside the 8 km IR launch range.
         var target = NewAircraft(sim, Faction.Red, new Vec3(0, 10_000, 8_000));
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
@@ -200,7 +200,7 @@ public class WeaponsSystemTests
             Source = SensorType.Radar,
         };
 
-        var launched = sim.Weapons.TryLaunchMissile(launcher, contact, WeaponKind.IrMissile);
+        var launched = sim.Weapons.TryLaunchMissile(launcher, contact, MissileTypes.Ir);
 
         Assert.True(launched, "The fire gate must use the contact estimate, not the target's true position");
     }
@@ -241,11 +241,11 @@ public class WeaponsSystemTests
         // makes the missile drift a metre or two, and a corner launch would push it
         // outside the battle area, where X13's bounds check destroys it before it can
         // turn. The geometry (target 3 km north, then 2 km east) is unchanged.
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(irMissiles: 4));
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
         var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 23_000, 8_000));
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
-        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile));
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
         var m = Assert.Single(sim.Missiles);
 
         // Coast out, then move the target to the side so the seeker must turn.
@@ -278,11 +278,11 @@ public class WeaponsSystemTests
         sim.Aircraft.Add(target);
 
         // Launcher 3 km west, facing east toward the target.
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(17_000, 20_000, 8_000), new Loadout(irMissiles: 4));
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(17_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
         launcher.Heading = Math.PI / 2; // east
         sim.Aircraft.Add(launcher);
 
-        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile));
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
         var m = Assert.Single(sim.Missiles);
 
         // Fly the target in a circle, step the missile, and track the closest approach.
@@ -308,11 +308,11 @@ public class WeaponsSystemTests
     public void Proximity_Fuse_Detonates_When_The_Missile_Reaches_The_Target()
     {
         var sim = NewSim();
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout(irMissiles: 4));
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
         var target = NewAircraft(sim, Faction.Red, new Vec3(0, 500, 8_000)); // 500 m ahead
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
-        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), WeaponKind.IrMissile));
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
         var m = Assert.Single(sim.Missiles);
 
         // The missile moves ~72 m per tick against an 18 m fuse; the swept fuse must

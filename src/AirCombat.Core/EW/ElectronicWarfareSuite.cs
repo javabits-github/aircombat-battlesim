@@ -156,7 +156,7 @@ public sealed class ElectronicWarfareSuite
             if (m.State == MissileState.Dead || m.Decoyed || m.TargetId != a.Id) continue;
             if ((m.Pos - a.Pos).Length > 1_000) continue;
 
-            var isIr = m.Type.Kind == WeaponKind.IrMissile;
+            var isIr = !m.Type.IsRadarGuided;
             var cm = isIr ? a.Loadout.Flares : a.Loadout.Chaff;
             if (cm <= 0) continue;
 

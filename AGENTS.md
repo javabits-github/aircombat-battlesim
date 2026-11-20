@@ -24,7 +24,8 @@ The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet
 | `src/AirCombat.Core` | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet deps.** |
 | `src/AirCombat.Terminal` | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
 | `tests/AirCombat.Core.Tests` | xunit tests: `GeoTransform`, the `IEntity` model per kind, and full-battle determinism/smoke. |
-| `data/aircraft/` | 13 aircraft model JSON files (Fencer, F-35C, F-22, F-15EX, F-16, F/A-18F, Typhoon, Su-35, J-20, Rafale, Gripen, MiG-29, J-10C). |
+| `data/aircraft/` | 13 aircraft model JSON files (Fencer, F-35C, F-22, F-15EX, F-16, F/A-18F, Typhoon, Su-35, J-20, Rafale, Gripen, MiG-29, J-10C). Each names its default missiles. |
+| `data/missiles/` | 4 missile type JSON files (IR, SARH, ARH, SAM). A new missile is a new file here. |
 
 ## Core architecture
 
@@ -35,7 +36,10 @@ The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet
   `Weather` are plain data. New aircraft/weapons/maps are added as data or JSON, not
   subclasses. `Aircraft` is runtime state; `AircraftModel` is the static definition.
   Combat maneuvers are the same: `ManeuverKind` + `Maneuvers` profiles, not per-maneuver
-  classes.
+  classes. Missiles are self-describing (their own Fox number + radar-vs-IR flag) and
+  live in a `MissileCatalog` held by the battle (`BattleSimulation.MissileCatalog`,
+  defaulting to the four built-ins); airframes *name* their missiles in JSON, resolved
+  against the catalog at load time.
 - **Honest sensing.** Pilots act only on `Aircraft.Contacts` (own sensors + data-link
   shares). RWR uses `OwnContacts`. No god view anywhere.
 - **Unified entity model.** Every dynamic object — aircraft, missiles, ground units
@@ -68,6 +72,6 @@ The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet
 - Flight physics: `FlightModel.cs` (energy model, sustained/instantaneous turn, excess-power climb, roll channel, stall, fuel, terrain).
 - AI: `AI/Pilot.cs` (state machine: Inbound/Engage/Attack/Evade/Reform/Loiter/Escort/Rtb), `AI/Maneuvers.cs` (21 data-driven combat-maneuver profiles: combat spread, break, scissors, yo-yos, immelmann, split S, lag displacement roll, …).
 - Sensors/EW: `Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs`.
-- Weapons: `Weapons/` (`WeaponsSystem`, `Missile`, `Bullet`).
+- Weapons: `Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`).
 - Ground/naval: `Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs`.
 - Setup: `Scenario.cs` (`Scenario.Build`, `Scenarios.Skirmish`), `BattleArea.cs`, `MapLoader.cs`.

@@ -19,7 +19,9 @@
   "jammerRange": 35000,
   "hasDataLink": true,
   "gunAmmo": 600,
-  "irMissiles": 4,
-  "sarhMissiles": 2,
-  "arhMissiles": 2
+  "missiles": [
+    { "name": "IR", "count": 4 },
+    { "name": "SARH", "count": 2 },
+    { "name": "ARH", "count": 2 }
+  ]
 }

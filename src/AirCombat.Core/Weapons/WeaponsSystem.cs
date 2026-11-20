@@ -31,15 +31,12 @@ public sealed class WeaponsSystem
     /// fire gate uses the sensor <paramref name="targetContact"/> (estimated position /
     /// aspect) so the decision and the gate agree and neither reads the true state.
     /// </summary>
-    public bool TryLaunchMissile(Aircraft launcher, Contact targetContact, WeaponKind kind)
+    public bool TryLaunchMissile(Aircraft launcher, Contact targetContact, MissileType type)
     {
         var target = _sim.GetAircraft(targetContact.TargetId);
         if (target is not { Alive: true } || target.Faction == launcher.Faction) return false;
         if (!launcher.Alive) return false;
-
-        var type = kind.MissileTypeFor();
-        if (type is null) return false;
-        if (launcher.Loadout.MissileCount(kind) <= 0) return false;
+        if (launcher.Loadout.Count(type) <= 0) return false;
 
         // Fire gate on the sensor estimate (honest), not the true position/aspect.
         var estPos = targetContact.EstimatedPosition;
@@ -48,7 +45,7 @@ public sealed class WeaponsSystem
         var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(estPos - launcher.Pos) - launcher.Heading));
         if (aspect > type.MaxAspect) return false;
 
-        launcher.Loadout.ConsumeMissile(kind);
+        launcher.Loadout.Consume(type);
 
         var fwd = Vec3.FromHeading(launcher.Heading);
         var m = new Missile(_sim.NextId())
@@ -391,7 +388,7 @@ public sealed class WeaponsSystem
     /// <summary>Hard-evading targets are harder to hit with IR missiles.</summary>
     private static double EvasionFactor(Aircraft target, Missile m)
     {
-        if (m.Type.Kind != WeaponKind.IrMissile) return 1.0;
+        if (m.Type.IsRadarGuided) return 1.0;
         var evading = target.LoadFactor > 3.5 || Math.Abs(target.Bank) > 0.9;
         if (!evading) return 1.0;
         return Math.Max(0.3, 1.0 - 0.5 * Math.Min(1.0, m.Age / 3.0));

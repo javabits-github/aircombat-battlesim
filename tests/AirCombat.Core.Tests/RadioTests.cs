@@ -42,15 +42,19 @@ public class RadioTests
         Assert.Equal("Fox 3", Radio.Phrase(RadioCallKind.Fox, fox: 3));
     }
 
-    [Theory]
-    [InlineData(WeaponKind.IrMissile, 1)]
-    [InlineData(WeaponKind.SarhMissile, 2)]
-    [InlineData(WeaponKind.ArhMissile, 3)]
-    [InlineData(WeaponKind.Gun, 0)]
-    [InlineData(WeaponKind.SamMissile, 0)]
-    public void FoxNumber_Maps_The_Guidance_Type_To_The_Fox_Call(WeaponKind kind, int expected)
+    public static TheoryData<MissileType, int> FoxNumbers => new()
     {
-        Assert.Equal(expected, kind.FoxNumber());
+        { MissileTypes.Ir, 1 },
+        { MissileTypes.Sarh, 2 },
+        { MissileTypes.Arh, 3 },
+        { MissileTypes.Sam, 0 },
+    };
+
+    [Theory]
+    [MemberData(nameof(FoxNumbers))]
+    public void FoxNumber_Maps_The_Guidance_Type_To_The_Fox_Call(MissileType type, int expected)
+    {
+        Assert.Equal(expected, type.FoxNumber);
     }
 
     [Theory]

@@ -1,0 +1,15 @@
+{
+  "name": "SAM",
+  "foxNumber": 0,
+  "isRadarGuided": true,
+  "speed": 1400,
+  "maxRange": 30000,
+  "launchRange": 25000,
+  "lockRange": 20000,
+  "maxAspect": 1.5,
+  "turnRate": 8,
+  "pk": 0.6,
+  "proximity": 30,
+  "seekerRange": 20000,
+  "seekerError": 20
+}

@@ -169,7 +169,7 @@ public sealed class IsoRenderer
             var leader = s.Leader;
             var sel = i - 1 == selectedSquadron ? ">" : " ";
             var stats = leader != null
-                ? $"spd {leader.Speed,4:F0}  alt {leader.Altitude,5:F0}  fuel {leader.Fuel,5:F0}  {leader.Loadout.IrMissiles}IR {leader.Loadout.SarhMissiles}SAR {leader.Loadout.ArhMissiles}ARH {leader.Loadout.GunAmmo}G"
+                ? $"spd {leader.Speed,4:F0}  alt {leader.Altitude,5:F0}  fuel {leader.Fuel,5:F0}  {string.Join(" ", leader.Loadout.Missiles.Select(ml => $"{ml.Count}{ml.Type.Name}"))} {leader.Loadout.GunAmmo}G"
                 : "— wiped out —";
             sb.Append($"{sel}[{i}] {s.Name,-12} {s.Faction,-4} {alive}/{total}  {s.Order.Kind,-7} {stats}\n");
         }

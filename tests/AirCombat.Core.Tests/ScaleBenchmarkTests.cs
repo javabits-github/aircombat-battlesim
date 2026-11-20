@@ -2,6 +2,7 @@ using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Squadrons;
 using AirCombat.Core.Vectors;
+using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core.Tests;
 
@@ -36,7 +37,7 @@ public class ScaleBenchmarkTests
                 Name = $"{(blue ? "B" : "R")}{i}",
                 Faction = faction,
                 Model = TestData.Fencer(),
-                Loadout = new Loadout(gunAmmo: 600, irMissiles: 4),
+                Loadout = new Loadout(gunAmmo: 600).WithMissile(MissileTypes.Ir, 4),
                 Start = new Vec3(x, y, 8_000 + (i % 3) * 1_000),
                 Order = new SquadronOrder { Kind = OrderKind.Engage, Point = center },
                 Skill = 0.55,

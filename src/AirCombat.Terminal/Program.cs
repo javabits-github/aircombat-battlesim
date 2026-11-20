@@ -88,6 +88,17 @@ internal static class Program
         if (scenario == null)
             return null!;
 
+        // Load the missile catalog from data/missiles (data-driven weapons). If the
+        // directory is missing, fall back to the built-in catalog so the sim still runs.
+        try
+        {
+            scenario = scenario.WithMissileCatalog(MissileTypeLoader.LoadDirectory(LocateMissilesDataDir()));
+        }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
+        {
+            Console.Error.WriteLine($"warning: could not load the missile data directory ({ex.Message}); using built-in missiles");
+        }
+
         // Optional map override: load a map file and use it as the battle area. The
         // scenario's unit placements are unchanged, so the map should match the
         // scenario's expected size (a 40×40 modern map for the built-in scenarios).
@@ -176,6 +187,23 @@ internal static class Program
             dir = dir.Parent;
         }
         throw new DirectoryNotFoundException("data/aircraft not found above " + AppContext.BaseDirectory);
+    }
+
+    /// <summary>
+    /// Locate the repo's <c>data/missiles</c> directory by walking up from the app's base
+    /// directory (the build output). Robust to the build configuration and output depth,
+    /// unlike a hardcoded relative path.
+    /// </summary>
+    private static string LocateMissilesDataDir()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null)
+        {
+            var candidate = Path.Combine(dir.FullName, "data", "missiles");
+            if (Directory.Exists(candidate)) return candidate;
+            dir = dir.Parent;
+        }
+        throw new DirectoryNotFoundException("data/missiles not found above " + AppContext.BaseDirectory);
     }
 
     /// <summary>Print a usage error to stderr and return a non-zero exit code.</summary>

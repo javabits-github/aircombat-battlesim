@@ -2,17 +2,18 @@ using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Geo;
 using AirCombat.Core.Vectors;
+using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// Tests for the JSON data loaders (<see cref="AircraftModelLoader"/> and
-/// <see cref="MapLoader"/>). These pin the data-driven contract: new aircraft and maps
-/// are added as JSON, not code. The tests verify that (a) a JSON string round-trips into
-/// a well-formed model/area, and (b) every aircraft data file that ships with the repo
-/// actually loads and carries plausible values — so a malformed file or a schema drift
-/// (a renamed/added field) is caught here rather than surfacing as a silent zero in a
-/// full battle.
+/// Tests for the JSON data loaders (<see cref="AircraftModelLoader"/>,
+/// <see cref="MissileTypeLoader"/>, and <see cref="MapLoader"/>). These pin the
+/// data-driven contract: new aircraft, missiles, and maps are added as JSON, not code.
+/// The tests verify that (a) a JSON string round-trips into a well-formed model/area,
+/// and (b) every data file that ships with the repo actually loads and carries plausible
+/// values — so a malformed file or a schema drift (a renamed/added field) is caught here
+/// rather than surfacing as a silent zero in a full battle.
 /// </summary>
 public class JsonLoadingTests
 {
@@ -28,7 +29,8 @@ public class JsonLoadingTests
           "stallSpeed": 130, "fuelCapacity": 3200, "fuelBurn": 0.85, "fuelReserve": 400,
           "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000,
           "rcs": 0.05, "jammerRange": 35000, "hasDataLink": true,
-          "gunAmmo": 600, "irMissiles": 4, "sarhMissiles": 2, "arhMissiles": 2,
+          "gunAmmo": 600,
+          "missiles": [ { "name": "IR", "count": 4 }, { "name": "SARH", "count": 2 }, { "name": "ARH", "count": 2 } ],
           "flares": 150, "chaff": 150
         }
         """;
@@ -56,9 +58,9 @@ public class JsonLoadingTests
         Assert.True(m.HasDataLink);
         // Default weapons (the airframe's standard load).
         Assert.Equal(600, m.GunAmmo);
-        Assert.Equal(4, m.IrMissiles);
-        Assert.Equal(2, m.SarhMissiles);
-        Assert.Equal(2, m.ArhMissiles);
+        Assert.Equal(4, m.Missiles.Single(s => s.Name == "IR").Count);
+        Assert.Equal(2, m.Missiles.Single(s => s.Name == "SARH").Count);
+        Assert.Equal(2, m.Missiles.Single(s => s.Name == "ARH").Count);
         Assert.Equal(150, m.Flares);
         Assert.Equal(150, m.Chaff);
     }
@@ -79,12 +81,10 @@ public class JsonLoadingTests
         Assert.Equal(1.0, m.Rcs, 9);       // conventional, not stealth
         Assert.Equal(0, m.JammerRange, 9); // no jammer fitted
         Assert.False(m.HasDataLink);
-        // Omitted weapons default to a weaponless airframe (0 each); countermeasures
+        // Omitted weapons default to a weaponless airframe (no missiles); countermeasures
         // default to 200 each, matching Loadout — not a misleading "fully loaded".
         Assert.Equal(0, m.GunAmmo);
-        Assert.Equal(0, m.IrMissiles);
-        Assert.Equal(0, m.SarhMissiles);
-        Assert.Equal(0, m.ArhMissiles);
+        Assert.Empty(m.Missiles);
         Assert.Equal(200, m.Flares);
         Assert.Equal(200, m.Chaff);
     }
@@ -139,7 +139,7 @@ public class JsonLoadingTests
             // missile — a silent zero (a schema drift dropping the weapon fields) would
             // otherwise field a weaponless airframe that can't fight.
             Assert.True(m.GunAmmo > 0, $"{label}: must carry gun rounds");
-            Assert.True(m.IrMissiles + m.SarhMissiles + m.ArhMissiles > 0,
+            Assert.True(m.Missiles.Sum(s => s.Count) > 0,
                 $"{label}: must carry at least one air-to-air missile");
         }
     }
@@ -171,6 +171,75 @@ public class JsonLoadingTests
             Assert.True(m.Mass > 0, $"{name}: mass must be positive");
             Assert.True(m.MaxThrust > 0, $"{name}: max thrust must be positive");
         }
+    }
+
+    // --- MissileTypeLoader -------------------------------------------------------
+
+    [Fact]
+    public void MissileTypeLoader_Parses_All_Fields()
+    {
+        const string json = """
+        {
+          "name": "IR", "foxNumber": 1, "isRadarGuided": false,
+          "speed": 850, "maxRange": 28000, "launchRange": 8000, "lockRange": 4000,
+          "maxAspect": 1.2, "turnRate": 22, "pk": 0.75, "proximity": 18,
+          "seekerRange": 4000, "seekerError": 15
+        }
+        """;
+
+        var m = MissileTypeLoader.LoadJson(json);
+
+        Assert.Equal("IR", m.Name);
+        Assert.Equal(1, m.FoxNumber);
+        Assert.False(m.IsRadarGuided);
+        Assert.Equal(850, m.Speed, 6);
+        Assert.Equal(28_000, m.MaxRange, 6);
+        Assert.Equal(8_000, m.LaunchRange, 6);
+        Assert.Equal(4_000, m.LockRange, 6);
+        Assert.Equal(1.2, m.MaxAspect, 9);
+        Assert.Equal(22, m.TurnRate, 6);
+        Assert.Equal(0.75, m.Pk, 9);
+        Assert.Equal(18, m.Proximity, 6);
+        Assert.Equal(4_000, m.SeekerRange, 6);
+        Assert.Equal(15, m.SeekerError, 6);
+    }
+
+    [Fact]
+    public void MissileTypeLoader_Empty_Throws()
+    {
+        Assert.Throws<InvalidDataException>(() => MissileTypeLoader.LoadJson("null"));
+    }
+
+    [Fact]
+    public void Every_Shipped_Missile_File_Loads_With_Plausible_Values()
+    {
+        var dir = TestData.MissilesDataDir();
+        var files = Directory.GetFiles(dir, "*.json");
+        // The repo ships four missile types; pin the set so a dropped file is caught.
+        Assert.True(files.Length == 4, $"Expected the four documented missile data files, found {files.Length}");
+
+        var catalog = MissileTypeLoader.LoadDirectory(dir);
+        Assert.Equal(4, catalog.Missiles.Count);
+
+        foreach (var m in catalog.Missiles)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(m.Name), "missile name is empty");
+            CheckRange(m.Speed, 100, 3_000, $"{m.Name} speed (m/s)");
+            CheckRange(m.MaxRange, 1_000, 100_000, $"{m.Name} max range (m)");
+            CheckRange(m.LaunchRange, 1_000, 100_000, $"{m.Name} launch range (m)");
+            Assert.True(m.LaunchRange <= m.MaxRange, $"{m.Name}: launch range must not exceed max range");
+            CheckRange(m.LockRange, 100, 100_000, $"{m.Name} lock range (m)");
+            CheckRange(m.MaxAspect, 0.1, Math.PI, $"{m.Name} max aspect (rad)");
+            CheckRange(m.TurnRate, 1, 50, $"{m.Name} turn rate (rad/s)");
+            CheckRange(m.Pk, 0.05, 1.0, $"{m.Name} pk");
+            CheckRange(m.Proximity, 5, 100, $"{m.Name} proximity fuse (m)");
+            CheckRange(m.SeekerRange, 100, 100_000, $"{m.Name} seeker range (m)");
+            CheckRange(m.SeekerError, 1, 100, $"{m.Name} seeker error (m)");
+        }
+
+        // The catalog must resolve by name (case-insensitive) and find an IR missile.
+        Assert.Same(catalog.Missiles[0], catalog.Find(catalog.Missiles[0].Name));
+        Assert.NotNull(catalog.FindIr());
     }
 
     // --- MapLoader: string round-trip -------------------------------------------

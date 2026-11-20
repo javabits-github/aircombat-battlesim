@@ -5,92 +5,31 @@ using AirCombat.Core.Vectors;
 
 namespace AirCombat.Core.Weapons;
 
-/// <summary>The kinds of weapons an aircraft or ground unit can carry.</summary>
-public enum WeaponKind
-{
-    /// <summary>Cannon (guns).</summary>
-    Gun,
-    /// <summary>Infrared (heat-seeking) air-to-air missile — Fox 1.</summary>
-    IrMissile,
-    /// <summary>Semi-active radar homing air-to-air missile — Fox 2.</summary>
-    SarhMissile,
-    /// <summary>Active radar homing air-to-air missile — Fox 3.</summary>
-    ArhMissile,
-    /// <summary>Surface-to-air missile (ground-launched, radar-guided; no Fox call).</summary>
-    SamMissile,
-}
-
 /// <summary>
-/// Guidance-category helpers for <see cref="WeaponKind"/>. Plain data-driven helpers (a
-/// static class, not a per-type class) so the radar-vs-IR and Fox-number logic lives in one
-/// place instead of being scattered across the weapons, EW, and radio code.
+/// Static definition of a missile type. Fully self-describing: the guidance category
+/// (radar vs IR) and the Fox call number are data on the type, so a new missile — even a
+/// new guidance category — is a new data instance (or a JSON file in <c>data/missiles</c>),
+/// not a new enum value or a new class. The weapons, EW, radio, and sensor code all read
+/// these two flags instead of switching on a fixed kind.
 /// </summary>
-public static class WeaponKinds
-{
-    /// <summary>Whether this is a radar-guided missile (SARH, ARH, or SAM).</summary>
-    public static bool IsRadarGuided(this WeaponKind kind) =>
-        kind is WeaponKind.SarhMissile or WeaponKind.ArhMissile or WeaponKind.SamMissile;
-
-    /// <summary>
-    /// The Fox number for this weapon (1 = IR, 2 = SARH, 3 = ARH), or 0 if it is not a Fox
-    /// call (guns and the ground-launched SAM).
-    /// </summary>
-    public static int FoxNumber(this WeaponKind kind) => kind switch
-    {
-        WeaponKind.IrMissile => 1,
-        WeaponKind.SarhMissile => 2,
-        WeaponKind.ArhMissile => 3,
-        _ => 0,
-    };
-
-    /// <summary>The static definition for an air-to-air weapon kind, or null (guns/SAM are not air-launched AAMs).</summary>
-    public static MissileType? MissileTypeFor(this WeaponKind kind) => kind switch
-    {
-        WeaponKind.IrMissile => MissileTypes.Ir,
-        WeaponKind.SarhMissile => MissileTypes.Sarh,
-        WeaponKind.ArhMissile => MissileTypes.Arh,
-        _ => null,
-    };
-
-    /// <summary>The number of missiles of the given kind in a loadout (0 for guns/SAM).</summary>
-    public static int MissileCount(this Loadout loadout, WeaponKind kind) => kind switch
-    {
-        WeaponKind.IrMissile => loadout.IrMissiles,
-        WeaponKind.SarhMissile => loadout.SarhMissiles,
-        WeaponKind.ArhMissile => loadout.ArhMissiles,
-        _ => 0,
-    };
-
-    /// <summary>Consume one missile of the given kind from a loadout (no-op for guns/SAM).</summary>
-    public static void ConsumeMissile(this Loadout loadout, WeaponKind kind)
-    {
-        switch (kind)
-        {
-            case WeaponKind.IrMissile: loadout.IrMissiles--; break;
-            case WeaponKind.SarhMissile: loadout.SarhMissiles--; break;
-            case WeaponKind.ArhMissile: loadout.ArhMissiles--; break;
-        }
-    }
-}
-
-/// <summary>The flight phase of a live missile.</summary>
-public enum MissileState
-{
-    /// <summary>Coasting straight on the launch aim (seeker not yet active).</summary>
-    Coast,
-    /// <summary>Seeking the target (guided).</summary>
-    Seek,
-    /// <summary>Expired, hit, or decoyed — no longer live.</summary>
-    Dead,
-}
-
-/// <summary>Static definition of a missile type.</summary>
 public sealed class MissileType
 {
-    /// <summary>What kind of weapon this is.</summary>
-    public required WeaponKind Kind { get; init; }
-    /// <summary>Display name (e.g. "IR", "SAM").</summary>
+    /// <summary>Display name (e.g. "IR", "SARH", "SAM").</summary>
     public required string Name { get; init; }
+
+    /// <summary>
+    /// The Fox call number for this missile (1 = IR, 2 = SARH, 3 = ARH), or 0 if it makes
+    /// no Fox call (a ground-launched SAM). Data-driven: each missile declares its own.
+    /// </summary>
+    public int FoxNumber { get; init; }
+
+    /// <summary>
+    /// Whether this missile is radar-guided (SARH, ARH, or SAM). Drives the EW
+    /// countermeasure choice (chaff vs flares), the evasion model, and the seeker's radar
+    /// state. An IR (heat-seeking) missile is not radar-guided.
+    /// </summary>
+    public bool IsRadarGuided { get; init; }
+
     /// <summary>Flight speed (m/s).</summary>
     public required double Speed { get; init; }
     /// <summary>Maximum range (m, energy-limited).</summary>
@@ -124,8 +63,9 @@ public sealed class MissileType
 }
 
 /// <summary>
-/// Built-in missile types. The prototype ships one (IR); adding a new weapon system is
-/// just adding another data instance here — the weapons system is data-driven.
+/// Built-in missile types. The prototype ships four (IR, SARH, ARH, SAM); adding a new
+/// weapon system is just adding another data instance here (or a JSON file in
+/// <c>data/missiles</c>) — the weapons system is data-driven.
 /// </summary>
 public static class MissileTypes
 {
@@ -141,8 +81,9 @@ public static class MissileTypes
     /// </summary>
     public static MissileType Ir { get; } = new()
     {
-        Kind = WeaponKind.IrMissile,
         Name = "IR",
+        FoxNumber = 1,
+        IsRadarGuided = false,
         Speed = 850,
         MaxRange = 28_000,
         LaunchRange = 8_000,
@@ -163,8 +104,9 @@ public static class MissileTypes
     /// </summary>
     public static MissileType Sarh { get; } = new()
     {
-        Kind = WeaponKind.SarhMissile,
         Name = "SARH",
+        FoxNumber = 2,
+        IsRadarGuided = true,
         Speed = 1_200,
         MaxRange = 24_000,
         LaunchRange = 12_000,
@@ -184,8 +126,9 @@ public static class MissileTypes
     /// </summary>
     public static MissileType Arh { get; } = new()
     {
-        Kind = WeaponKind.ArhMissile,
         Name = "ARH",
+        FoxNumber = 3,
+        IsRadarGuided = true,
         Speed = 1_500,
         MaxRange = 30_000,
         LaunchRange = 18_000,
@@ -205,8 +148,9 @@ public static class MissileTypes
     /// </summary>
     public static MissileType Sam { get; } = new()
     {
-        Kind = WeaponKind.SamMissile,
         Name = "SAM",
+        FoxNumber = 0,
+        IsRadarGuided = true,
         Speed = 1_400,
         MaxRange = 30_000,
         LaunchRange = 25_000,
@@ -218,6 +162,82 @@ public static class MissileTypes
         SeekerRange = 20_000,  // radar seekers track from much further out
         SeekerError = 20,
     };
+
+    /// <summary>All built-in missile types (the default <see cref="MissileCatalog"/>).</summary>
+    public static IReadOnlyList<MissileType> All { get; } = new[] { Ir, Sarh, Arh, Sam };
+}
+
+/// <summary>
+/// A missile's place in a loadout: the type it is and how many are carried. The type is a
+/// reference to a shared <see cref="MissileType"/> (from the battle's catalog), so the
+/// loadout, the pilot, and the weapons system all agree on the same definition.
+/// </summary>
+public sealed class MissileLoad
+{
+    /// <summary>The missile type carried.</summary>
+    public required MissileType Type { get; init; }
+    /// <summary>How many are carried (decrements as they are spent).</summary>
+    public int Count { get; set; }
+}
+
+/// <summary>
+/// A missile reference in an airframe's default weapons: the missile's name (resolved
+/// against the battle's <see cref="MissileCatalog"/> at load time) and how many are
+/// carried. This is what lets an aircraft's JSON name its missiles without the core
+/// knowing the specific types — a new missile is a JSON file, and an airframe that wants
+/// it just names it.
+/// </summary>
+public sealed class MissileLoadSpec
+{
+    /// <summary>The missile's name (matched against the catalog, case-insensitive).</summary>
+    public string Name { get; set; } = "";
+    /// <summary>How many are carried.</summary>
+    public int Count { get; set; }
+}
+
+/// <summary>
+/// The set of missile types available in a battle. Held by the <see cref="BattleSimulation"/>
+/// (defaulting to the four built-ins) and overridable by a catalog loaded from
+/// <c>data/missiles</c>. This is the injection point that makes missiles data-driven: a new
+/// missile type (even a new guidance category) is a JSON file, not code.
+/// </summary>
+public sealed class MissileCatalog
+{
+    /// <summary>All missile types in the catalog.</summary>
+    public IReadOnlyList<MissileType> Missiles { get; }
+
+    private readonly Dictionary<string, MissileType> _byName;
+
+    /// <summary>Create a catalog from the given missile types (indexed by name).</summary>
+    public MissileCatalog(IEnumerable<MissileType> missiles)
+    {
+        var list = missiles.ToList();
+        Missiles = list;
+        _byName = new Dictionary<string, MissileType>(StringComparer.OrdinalIgnoreCase);
+        foreach (var m in list)
+            _byName[m.Name] = m;
+    }
+
+    /// <summary>The built-in catalog (the four prototype missiles).</summary>
+    public static MissileCatalog Default { get; } = new(MissileTypes.All);
+
+    /// <summary>Find a missile type by name (case-insensitive), or null if absent.</summary>
+    public MissileType? Find(string name) =>
+        _byName.TryGetValue(name, out var m) ? m : null;
+
+    /// <summary>The first non-radar-guided (IR) missile, or null if the catalog has none.</summary>
+    public MissileType? FindIr() => Missiles.FirstOrDefault(m => !m.IsRadarGuided);
+}
+
+/// <summary>The flight phase of a live missile.</summary>
+public enum MissileState
+{
+    /// <summary>Coasting straight on the launch aim (seeker not yet active).</summary>
+    Coast,
+    /// <summary>Seeking the target (guided).</summary>
+    Seek,
+    /// <summary>Expired, hit, or decoyed — no longer live.</summary>
+    Dead,
 }
 
 /// <summary>A live missile in the world. Implements <see cref="IEntity"/>.</summary>
@@ -316,7 +336,7 @@ public sealed class Missile : IEntity
 
     /// <summary>A radar-guided missile in its seek phase is tracking; otherwise no radar.</summary>
     public RadarState RadarState =>
-        State == MissileState.Seek && Type.Kind.IsRadarGuided()
+        State == MissileState.Seek && Type.IsRadarGuided
             ? RadarState.Track
             : RadarState.Off;
 }

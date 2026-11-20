@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core.Air;
 
@@ -13,7 +14,8 @@ namespace AirCombat.Core.Air;
 ///   "stallSpeed": 130, "fuelCapacity": 3200, "fuelBurn": 0.85, "fuelReserve": 400,
 ///   "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000,
 ///   "rcs": 0.05, "jammerRange": 35000, "hasDataLink": true,
-///   "gunAmmo": 600, "irMissiles": 4, "sarhMissiles": 2, "arhMissiles": 2
+///   "gunAmmo": 600,
+///   "missiles": [ { "name": "IR", "count": 4 }, { "name": "SARH", "count": 2 }, { "name": "ARH", "count": 2 } ]
 /// }
 /// </code>
 /// </summary>
@@ -63,12 +65,8 @@ public sealed class AircraftModelFile
     public bool HasDataLink { get; set; }
     /// <summary>Default gun rounds carried.</summary>
     public int GunAmmo { get; set; }
-    /// <summary>Default IR (Fox 1) air-to-air missiles carried.</summary>
-    public int IrMissiles { get; set; }
-    /// <summary>Default SARH (Fox 2) air-to-air missiles carried.</summary>
-    public int SarhMissiles { get; set; }
-    /// <summary>Default ARH (Fox 3) air-to-air missiles carried.</summary>
-    public int ArhMissiles { get; set; }
+    /// <summary>The missiles carried by default (name references, resolved against the battle's catalog).</summary>
+    public List<MissileLoadSpec> Missiles { get; set; } = new();
     /// <summary>Default flares carried (counter IR missiles).</summary>
     public int Flares { get; set; } = 200;
     /// <summary>Default chaff carried (counter radar missiles).</summary>
@@ -99,9 +97,7 @@ public sealed class AircraftModelFile
         JammerRange = JammerRange,
         HasDataLink = HasDataLink,
         GunAmmo = GunAmmo,
-        IrMissiles = IrMissiles,
-        SarhMissiles = SarhMissiles,
-        ArhMissiles = ArhMissiles,
+        Missiles = new List<MissileLoadSpec>(Missiles),
         Flares = Flares,
         Chaff = Chaff,
     };

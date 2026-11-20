@@ -1,40 +1,65 @@
+using AirCombat.Core.Weapons;
+
 namespace AirCombat.Core.Air;
 
-/// <summary>Mutable weapons/countermeasure inventory carried by an aircraft.</summary>
+/// <summary>
+/// Mutable weapons/countermeasure inventory carried by an aircraft. The missiles are a
+/// list of <see cref="MissileLoad"/> (type + count) rather than fixed IR/SARH/ARH fields,
+/// so a new missile type is carried by adding a load entry — the loadout does not know
+/// about specific guidance categories. Guns and countermeasures stay as simple counts.
+/// </summary>
 public sealed class Loadout
 {
     /// <summary>Gun rounds remaining.</summary>
     public int GunAmmo { get; set; }
-    /// <summary>Infrared (heat-seeking) air-to-air missiles remaining (Fox 1).</summary>
-    public int IrMissiles { get; set; }
-    /// <summary>Semi-active radar homing air-to-air missiles remaining (Fox 2).</summary>
-    public int SarhMissiles { get; set; }
-    /// <summary>Active radar homing air-to-air missiles remaining (Fox 3).</summary>
-    public int ArhMissiles { get; set; }
     /// <summary>Flares remaining (counter IR missiles).</summary>
     public int Flares { get; set; }
     /// <summary>Chaff remaining (counter radar missiles).</summary>
     public int Chaff { get; set; }
+    /// <summary>The missiles carried (one entry per type, with its remaining count).</summary>
+    public List<MissileLoad> Missiles { get; } = new();
 
     /// <summary>
-    /// Build a loadout. Guns and missiles default to 0; countermeasures default to 200 each.
+    /// Build a loadout. Guns default to 0; countermeasures default to 200 each. Missiles
+    /// start empty — add them with <see cref="WithMissile"/> (or resolve an airframe's
+    /// default weapons via <see cref="AircraftModel.CreateLoadout"/>).
     /// </summary>
-    public Loadout(int gunAmmo = 0, int irMissiles = 0, int sarhMissiles = 0, int arhMissiles = 0, int flares = 200, int chaff = 200)
+    public Loadout(int gunAmmo = 0, int flares = 200, int chaff = 200)
     {
         GunAmmo = gunAmmo;
-        IrMissiles = irMissiles;
-        SarhMissiles = sarhMissiles;
-        ArhMissiles = arhMissiles;
         Flares = flares;
         Chaff = chaff;
     }
 
-    /// <summary>Copy this loadout (countermeasures are consumed in place, so pilots clone before spending).</summary>
-    public Loadout Clone() => new(gunAmmo: GunAmmo, irMissiles: IrMissiles, sarhMissiles: SarhMissiles, arhMissiles: ArhMissiles, flares: Flares, chaff: Chaff);
+    /// <summary>Add a missile type to the loadout (with the given count) and return this loadout (fluent).</summary>
+    public Loadout WithMissile(MissileType type, int count)
+    {
+        Missiles.Add(new MissileLoad { Type = type, Count = count });
+        return this;
+    }
+
+    /// <summary>The number of missiles of the given type remaining (0 if not carried).</summary>
+    public int Count(MissileType type) =>
+        Missiles.FirstOrDefault(ml => ml.Type == type)?.Count ?? 0;
+
+    /// <summary>Consume one missile of the given type (no-op if not carried or already spent).</summary>
+    public void Consume(MissileType type)
+    {
+        var ml = Missiles.FirstOrDefault(x => x.Type == type);
+        if (ml is { Count: > 0 }) ml.Count--;
+    }
 
     /// <summary>
-    /// Whether the aircraft can fight air-to-air: guns or any of the three AAM kinds (IR,
-    /// SARH, ARH). All three are air-to-air weapons the pilot can fire on an aircraft.
+    /// Whether the aircraft can fight air-to-air: guns or any missile with rounds left.
     /// </summary>
-    public bool HasAirToAirWeapons => GunAmmo > 0 || IrMissiles > 0 || SarhMissiles > 0 || ArhMissiles > 0;
+    public bool HasAirToAirWeapons => GunAmmo > 0 || Missiles.Any(ml => ml.Count > 0);
+
+    /// <summary>Copy this loadout (countermeasures and missile counts are consumed in place, so pilots clone before spending).</summary>
+    public Loadout Clone()
+    {
+        var clone = new Loadout(GunAmmo, Flares, Chaff);
+        foreach (var ml in Missiles)
+            clone.Missiles.Add(new MissileLoad { Type = ml.Type, Count = ml.Count });
+        return clone;
+    }
 }

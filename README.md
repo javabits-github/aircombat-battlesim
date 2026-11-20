@@ -20,9 +20,10 @@ same core runs headless in CI, in the terminal, and (later) behind any other fro
   only on their own contact picture; there is no god view anywhere.
 - **Electronic warfare** — RWR, missile approach warning, countermeasures (flares), and
   jamming that degrades enemy radar.
-- **Weapons** — three air-to-air missile guidance types (IR, semi-active radar, active
-  radar) with a maneuvering-aware Kalman-guided seeker, guns, and ground SAMs, all with
-  swept proximity fuses.
+- **Weapons** — fully data-driven missiles (IR, semi-active radar, active radar, and
+  ground SAMs are JSON files in `data/missiles/`) with a maneuvering-aware
+  Kalman-guided seeker, guns, and swept proximity fuses. A new missile — even a new
+  guidance category — is a JSON file, not code.
 - **Ground defenses** — early-warning radars, SAM batteries, and mobile truck-mounted SAMs.
 - **Ships, squadrons, terrain, weather** — surface ships, formation flying with orders and
   leader replacement, flat or heightmap terrain, and a weather model.
@@ -91,7 +92,10 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 ## Data files
 
 - `data/aircraft/*.json` — thirteen aircraft models: Fencer, F-35C, F-22, F-15EX, F-16,
-  F/A-18F, Eurofighter Typhoon, Su-35S, J-20, Rafale, Gripen, MiG-29, J-10C.
+  F/A-18F, Eurofighter Typhoon, Su-35S, J-20, Rafale, Gripen, MiG-29, J-10C. Each names
+  its default missiles (resolved against the missile catalog).
+- `data/missiles/*.json` — the four built-in missiles (IR, SARH, ARH, SAM): name, Fox
+  number, radar-vs-IR guidance, and tuning. A new missile is a new file here.
 - `data/maps/*.json` — heightmap maps (`ridge`, `hills`) with bases and a WGS84 origin.
 
 ## Architecture
@@ -100,7 +104,7 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 |---|---|---|
 | `src/AirCombat.Core` | classlib | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet dependencies.** |
 | `src/AirCombat.Terminal` | console | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
-| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (263). |
+| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (265). |
 | `tests/AirCombat.Terminal.Tests` | xunit | CLI arg parsing + renderer projection tests (24). |
 
 Key design choices (see [`STACK.md`](STACK.md) for the full stack):
@@ -108,9 +112,10 @@ Key design choices (see [`STACK.md`](STACK.md) for the full stack):
 - **Deterministic fixed-timestep simulation** — seeded RNG and 0.1 s ticks make battles
   replayable and unit-testable.
 - **Data-driven, no per-type classes** — `AircraftModel`, `MissileType`, `Map` and
-  `Weather` are plain data; new types are added as data or JSON, not subclasses. Each
-  airframe also carries its own default weapons (gun rounds + IR/SARH/ARH missiles) in its
-  JSON, so the twelve modern types fight with distinct, realistic loads.
+  `Weather` are plain data; new types are added as data or JSON, not subclasses. Missiles
+  are self-describing (their own Fox number and radar-vs-IR flag) and live in a
+  `MissileCatalog` the battle holds; each airframe names its default missiles in its JSON,
+  so the twelve modern types fight with distinct, realistic loads.
 - **Honest sensing** — pilots act only on their sensor picture (own sensors + data-link
   shares). No god view.
 - **Unified entity model** — every dynamic object (aircraft, missiles, ground units,
@@ -124,7 +129,7 @@ Key design choices (see [`STACK.md`](STACK.md) for the full stack):
 dotnet test
 ```
 
-The suite (287 tests) covers the flight model (including the roll channel), sensors +
+The suite (289 tests) covers the flight model (including the roll channel), sensors +
 data link + EW, weapons (all three AAM guidance types), the Kalman seeker,
 pilot/squadron/ground AI, the combat-maneuver library, the radio phrase system (including
 the Fox launch and Guns calls), per-airframe weapons, JSON loading, terrain, the unified
@@ -142,6 +147,7 @@ on every push to `main` and on PRs.
 ├── TODO.md             # current task breakdown and review findings
 ├── data/
 │   ├── aircraft/        # 13 aircraft model JSON files
+│   ├── missiles/        # 4 missile type JSON files
 │   └── maps/            # heightmap map JSON files
 ├── src/
 │   ├── AirCombat.Core/  # the simulation (zero NuGet deps)
@@ -155,7 +161,7 @@ on every push to `main` and on PRs.
 │   │   ├── Squadrons/   # Squadron, SquadronOrder
 │   │   ├── TacView/     # TacViewExporter (ACMI)
 │   │   ├── Vectors/     # Vec3, MathUtil
-│   │   ├── Weapons/     # WeaponsSystem, Missile, Bullet
+│   │   ├── Weapons/     # WeaponsSystem, Missile, MissileTypeLoader, Bullet
 │   │   └── …            # BattleSimulation, FlightModel, Scenario, MapLoader, …
 │   └── AirCombat.Terminal/  # isometric ASCII renderer + game loop
 │       ├── Cli.cs       # command-line parsing

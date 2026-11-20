@@ -2,6 +2,7 @@ using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Squadrons;
 using AirCombat.Core.Vectors;
+using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core.Tests;
 
@@ -21,7 +22,13 @@ public class ScenarioTests
         MaxThrust = 100_000, MilitaryThrust = 60_000, MaxG = 8, MaxSpeed = 500,
         StallSpeed = 120, FuelCapacity = 3_000, FuelBurn = 1.0, FuelReserve = 400,
         MaxAltitude = 15_000, RadarRange = 40_000, VisualRange = 5_000,
-        GunAmmo = gunAmmo, IrMissiles = ir, SarhMissiles = sarh, ArhMissiles = arh,
+        GunAmmo = gunAmmo,
+        Missiles = new List<MissileLoadSpec>
+        {
+            new() { Name = "IR", Count = ir },
+            new() { Name = "SARH", Count = sarh },
+            new() { Name = "ARH", Count = arh },
+        },
     };
 
     [Fact]
@@ -29,12 +36,12 @@ public class ScenarioTests
     {
         var model = ModelWithWeapons(gunAmmo: 500, ir: 3, sarh: 1, arh: 2);
 
-        var loadout = model.CreateLoadout();
+        var loadout = model.CreateLoadout(MissileCatalog.Default);
 
         Assert.Equal(500, loadout.GunAmmo);
-        Assert.Equal(3, loadout.IrMissiles);
-        Assert.Equal(1, loadout.SarhMissiles);
-        Assert.Equal(2, loadout.ArhMissiles);
+        Assert.Equal(3, loadout.Count(MissileTypes.Ir));
+        Assert.Equal(1, loadout.Count(MissileTypes.Sarh));
+        Assert.Equal(2, loadout.Count(MissileTypes.Arh));
         Assert.Equal(200, loadout.Flares); // countermeasures default to 200 each
         Assert.Equal(200, loadout.Chaff);
     }
@@ -61,9 +68,9 @@ public class ScenarioTests
         var a = scenario.Build().Aircraft[0];
 
         Assert.Equal(500, a.Loadout.GunAmmo);
-        Assert.Equal(3, a.Loadout.IrMissiles);
-        Assert.Equal(1, a.Loadout.SarhMissiles);
-        Assert.Equal(2, a.Loadout.ArhMissiles);
+        Assert.Equal(3, a.Loadout.Count(MissileTypes.Ir));
+        Assert.Equal(1, a.Loadout.Count(MissileTypes.Sarh));
+        Assert.Equal(2, a.Loadout.Count(MissileTypes.Arh));
     }
 
     [Fact]
@@ -80,7 +87,7 @@ public class ScenarioTests
                 new()
                 {
                     Name = "Viper", Faction = Faction.Blue, Model = model,
-                    Loadout = new Loadout(gunAmmo: 100, irMissiles: 1),
+                    Loadout = new Loadout(gunAmmo: 100).WithMissile(MissileTypes.Ir, 1),
                     Start = new Vec3(5_000, 5_000, 8_000),
                     Count = 1,
                 },
@@ -90,9 +97,9 @@ public class ScenarioTests
         var a = scenario.Build().Aircraft[0];
 
         Assert.Equal(100, a.Loadout.GunAmmo); // the override, not the model's 500
-        Assert.Equal(1, a.Loadout.IrMissiles);
-        Assert.Equal(0, a.Loadout.SarhMissiles);
-        Assert.Equal(0, a.Loadout.ArhMissiles);
+        Assert.Equal(1, a.Loadout.Count(MissileTypes.Ir));
+        Assert.Equal(0, a.Loadout.Count(MissileTypes.Sarh));
+        Assert.Equal(0, a.Loadout.Count(MissileTypes.Arh));
     }
 
     [Fact]
@@ -107,12 +114,12 @@ public class ScenarioTests
         var f35 = sim.Aircraft.First(a => a.Model.Name == "F-35C Lightning II").Loadout;
         var f15 = sim.Aircraft.First(a => a.Model.Name == "F-15EX Eagle II").Loadout;
 
-        Assert.Equal(6, f35.IrMissiles);
-        Assert.Equal(0, f35.SarhMissiles);
-        Assert.Equal(4, f35.ArhMissiles);
+        Assert.Equal(6, f35.Count(MissileTypes.Ir));
+        Assert.Equal(0, f35.Count(MissileTypes.Sarh));
+        Assert.Equal(4, f35.Count(MissileTypes.Arh));
 
-        Assert.Equal(0, f15.IrMissiles);
-        Assert.Equal(4, f15.SarhMissiles);
-        Assert.Equal(8, f15.ArhMissiles);
+        Assert.Equal(0, f15.Count(MissileTypes.Ir));
+        Assert.Equal(4, f15.Count(MissileTypes.Sarh));
+        Assert.Equal(8, f15.Count(MissileTypes.Arh));
     }
 }

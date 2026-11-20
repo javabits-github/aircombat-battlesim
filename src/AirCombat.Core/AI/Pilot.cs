@@ -88,10 +88,10 @@ public sealed class Pilot
     // sensor's coasting window keeps a temporarily-masked target in the picture, so a
     // contact does not flicker in and out and re-trigger the call.)
     private readonly HashSet<int> _reportedContacts = new();
-    // The weapon kind launched this tick (set in DoAttack, read by RadioCall, cleared each
-    // tick in Update). Drives the "Fox N" launch call. Not squadron-deduped: each pilot
-    // calls its own launch.
-    private WeaponKind? _launchedThisTick;
+    // The missile type launched this tick (set in DoAttack, read by RadioCall, cleared each
+    // tick in Update). Drives the "Fox N" launch call (via the type's FoxNumber). Not
+    // squadron-deduped: each pilot calls its own launch.
+    private MissileType? _launchedThisTick;
     // Whether the cannon fired this tick (set in DoAttack from FireGuns, cleared each tick
     // in Update) and whether it fired last tick. The "Guns guns guns" call is made on the
     // transition into gun fire (firing this tick but not last) — the cannon fires
@@ -475,7 +475,7 @@ public sealed class Pilot
         // Fox: a missile was launched this tick (DoAttack set _launchedThisTick). Made in
         // addition to the tactical call above; each pilot calls its own launch.
         if (_launchedThisTick is { } launched)
-            RaiseRadio(sim, RadioCallKind.Fox, fox: launched.FoxNumber());
+            RaiseRadio(sim, RadioCallKind.Fox, fox: launched.FoxNumber);
 
         // Guns: the cannon started firing this tick (firing now, not last tick). Made in
         // addition to the tactical call; called once per gun attack, not every tick.
@@ -618,13 +618,13 @@ public sealed class Pilot
 
         // Fire a missile if in envelope (with a skill-scaled reaction delay). The
         // weapons aim on the sensor contact (estimated position/velocity), not truth.
-        var kind = ChooseWeaponKind(contact, dist);
-        if (kind.HasValue && _reaction <= 0)
+        var type = ChooseWeapon(contact, dist);
+        if (type != null && _reaction <= 0)
         {
-            if (sim.Weapons.TryLaunchMissile(a, contact, kind.Value))
+            if (sim.Weapons.TryLaunchMissile(a, contact, type))
             {
                 _reaction = Math.Max(0.5, 2.0 - a.Skill * 1.5);
-                _launchedThisTick = kind.Value; // RadioCall turns this into a "Fox N" call
+                _launchedThisTick = type; // RadioCall turns this into a "Fox N" call
                 // After a launch, spread away to dodge the counter-attack.
                 StartManeuver(ManeuverKind.CombatSpread, contact.EstimatedPosition);
             }
@@ -816,29 +816,29 @@ public sealed class Pilot
         Aircraft.Contacts.FirstOrDefault(c => c.TargetId == targetId);
 
     /// <summary>
-    /// Whether a contact is inside the envelope of a specific missile kind (using the sensor
+    /// Whether a contact is inside the envelope of a specific missile (using the sensor
     /// estimate): the pilot must carry it and the contact must be within its launch range and
-    /// aspect. Data-driven via <see cref="WeaponKinds"/>.
+    /// aspect. Data-driven via the missile's own <see cref="MissileType"/>.
     /// </summary>
-    private bool InEnvelope(WeaponKind kind, double dist, double aspect)
+    private bool InEnvelope(MissileType type, double dist, double aspect)
     {
-        var type = kind.MissileTypeFor();
-        if (type is null) return false;
-        if (Aircraft.Loadout.MissileCount(kind) <= 0) return false;
+        if (Aircraft.Loadout.Count(type) <= 0) return false;
         return dist < type.LaunchRange && aspect < type.MaxAspect;
     }
 
     /// <summary>
     /// Pick the best available missile for a contact, or null. Prefers the longest-range
-    /// weapon in envelope (beyond-visual-range ARH first), then medium (SARH), then short (IR).
+    /// weapon in envelope (beyond-visual-range ARH first), then medium (SARH), then short (IR)
+    /// — the loadout's carried missiles sorted by launch range, first one in envelope.
     /// </summary>
-    private WeaponKind? ChooseWeaponKind(Contact c, double dist)
+    private MissileType? ChooseWeapon(Contact c, double dist)
     {
         var aspect = AspectToContact(c);
-        if (InEnvelope(WeaponKind.ArhMissile, dist, aspect)) return WeaponKind.ArhMissile;
-        if (InEnvelope(WeaponKind.SarhMissile, dist, aspect)) return WeaponKind.SarhMissile;
-        if (InEnvelope(WeaponKind.IrMissile, dist, aspect)) return WeaponKind.IrMissile;
-        return null;
+        return Aircraft.Loadout.Missiles
+            .Where(ml => InEnvelope(ml.Type, dist, aspect))
+            .OrderByDescending(ml => ml.Type.LaunchRange)
+            .Select(ml => ml.Type)
+            .FirstOrDefault();
     }
 
     /// <summary>Whether a contact is inside any weapon envelope (using the sensor estimate).</summary>
@@ -847,9 +847,7 @@ public sealed class Pilot
         var a = Aircraft;
         var dist = (c.EstimatedPosition - a.Pos).Length;
         var aspect = AspectToContact(c);
-        return InEnvelope(WeaponKind.ArhMissile, dist, aspect)
-            || InEnvelope(WeaponKind.SarhMissile, dist, aspect)
-            || InEnvelope(WeaponKind.IrMissile, dist, aspect)
+        return a.Loadout.Missiles.Any(ml => InEnvelope(ml.Type, dist, aspect))
             || (a.Loadout.GunAmmo > 0 && dist < 1_500 && aspect < 0.55);
     }
 

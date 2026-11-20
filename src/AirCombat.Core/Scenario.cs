@@ -108,6 +108,13 @@ public sealed class Scenario
     public BattleArea? Area { get; init; }
 
     /// <summary>
+    /// The missile types available in the battle (defaults to the four built-ins). Supply
+    /// a catalog loaded from <c>data/missiles</c> to make the weapons data-driven; the
+    /// airframes' default loadouts and the SAM sites resolve their missiles against it.
+    /// </summary>
+    public MissileCatalog MissileCatalog { get; init; } = MissileCatalog.Default;
+
+    /// <summary>
     /// Return a copy of this scenario that uses the given map (e.g. a loaded heightmap
     /// map). The scenario's unit placements are unchanged, so the map should match the
     /// scenario's expected size (a 40×40 modern map for the built-in scenarios).
@@ -122,6 +129,21 @@ public sealed class Scenario
         GroundUnits = GroundUnits,
         Ships = Ships,
         Seed = Seed,
+        MissileCatalog = MissileCatalog,
+    };
+
+    /// <summary>Return a copy of this scenario that uses the given missile catalog.</summary>
+    public Scenario WithMissileCatalog(MissileCatalog catalog) => new()
+    {
+        Name = Name,
+        Era = Era,
+        Area = Area,
+        Weather = Weather,
+        Squadrons = Squadrons,
+        GroundUnits = GroundUnits,
+        Ships = Ships,
+        Seed = Seed,
+        MissileCatalog = catalog,
     };
 
     /// <summary>The weather for the battle (defaults to clear).</summary>
@@ -139,7 +161,7 @@ public sealed class Scenario
     public BattleSimulation Build()
     {
         var area = Area ?? MapLoader.ForEra(Era);
-        var sim = new BattleSimulation(Seed) { Area = area, Weather = Weather };
+        var sim = new BattleSimulation(Seed) { Area = area, Weather = Weather, MissileCatalog = MissileCatalog };
 
         var enemyBase = area.BasePosition(Faction.Red);
         foreach (var spec in Squadrons)
@@ -156,8 +178,9 @@ public sealed class Scenario
                     Faction = spec.Faction,
                     Model = spec.Model,
                     // An explicit loadout overrides; otherwise the aircraft carries its
-                    // airframe's default weapons (a fresh copy per aircraft).
-                    Loadout = spec.Loadout?.Clone() ?? spec.Model.CreateLoadout(),
+                    // airframe's default weapons (a fresh copy per aircraft, its named
+                    // missiles resolved against the battle's catalog).
+                    Loadout = spec.Loadout?.Clone() ?? spec.Model.CreateLoadout(MissileCatalog),
                     Pos = spec.Start + new Vec3(i * 150, 0, 0),
                     Heading = towardEnemy,
                     Speed = 300,
@@ -191,7 +214,7 @@ public sealed class Scenario
                     Range = spec.RadarRange, Height = spec.Height,
                     MaxSpeed = spec.MaxSpeed, Fuel = mobile ? 800 : 0,
                 }
-                : new SamSite(sim.NextId(), MissileTypes.Sam, spec.Missiles)
+                : new SamSite(sim.NextId(), MissileCatalog.Find("SAM") ?? MissileTypes.Sam, spec.Missiles)
                 {
                     Name = spec.Name, Faction = spec.Faction, Position = spec.Position,
                     RadarRange = spec.RadarRange, Height = spec.Height, ReloadTime = spec.ReloadTime,

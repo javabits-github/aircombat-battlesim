@@ -1,3 +1,5 @@
+using AirCombat.Core.Weapons;
+
 namespace AirCombat.Core.Air;
 
 /// <summary>
@@ -88,20 +90,19 @@ public sealed class AircraftModel
     // These are the weapons an aircraft of this type fields by default. A scenario may
     // override them per squadron (SquadronSpec.Loadout), but when it doesn't, each
     // aircraft carries its airframe's profile — so an F-35 (IR + ARH, no SARH) fights
-    // differently from an F-15 (ARH + SARH, no IR). Guns/missiles default to 0 (a
-    // weaponless airframe); countermeasures default to 200 each, matching Loadout.
+    // differently from an F-15 (ARH + SARH, no IR). Guns default to 0 (a weaponless
+    // airframe); countermeasures default to 200 each, matching Loadout. The missiles are
+    // named (not typed) so the airframe's JSON can reference any missile in the battle's
+    // catalog — a new missile is a JSON file, and an airframe that wants it just names it.
 
     /// <summary>Default gun rounds carried (the airframe's standard cannon load).</summary>
     public int GunAmmo { get; init; }
 
-    /// <summary>Default infrared (Fox 1) air-to-air missiles carried.</summary>
-    public int IrMissiles { get; init; }
-
-    /// <summary>Default semi-active radar homing (Fox 2) air-to-air missiles carried.</summary>
-    public int SarhMissiles { get; init; }
-
-    /// <summary>Default active radar homing (Fox 3) air-to-air missiles carried.</summary>
-    public int ArhMissiles { get; init; }
+    /// <summary>
+    /// The missiles this airframe carries by default, as name references (resolved against
+    /// the battle's <see cref="MissileCatalog"/> by <see cref="CreateLoadout"/>).
+    /// </summary>
+    public List<MissileLoadSpec> Missiles { get; init; } = new();
 
     /// <summary>Default flares carried (counter IR missiles).</summary>
     public int Flares { get; init; } = 200;
@@ -110,8 +111,20 @@ public sealed class AircraftModel
     public int Chaff { get; init; } = 200;
 
     /// <summary>
-    /// Build a fresh <see cref="Loadout"/> from this airframe's default weapons, so each
-    /// type fields its own realistic load instead of every aircraft sharing one.
+    /// Build a fresh <see cref="Loadout"/> from this airframe's default weapons, resolving
+    /// each named missile against <paramref name="catalog"/>. A name that is not in the
+    /// catalog is skipped (the airframe simply does not carry that missile). This is what
+    /// lets each type field its own realistic load instead of every aircraft sharing one.
     /// </summary>
-    public Loadout CreateLoadout() => new(GunAmmo, IrMissiles, SarhMissiles, ArhMissiles, Flares, Chaff);
+    public Loadout CreateLoadout(MissileCatalog catalog)
+    {
+        var loadout = new Loadout(GunAmmo, Flares, Chaff);
+        foreach (var spec in Missiles)
+        {
+            var type = catalog.Find(spec.Name);
+            if (type != null)
+                loadout.Missiles.Add(new MissileLoad { Type = type, Count = spec.Count });
+        }
+        return loadout;
+    }
 }
