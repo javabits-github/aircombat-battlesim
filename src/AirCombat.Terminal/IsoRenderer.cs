@@ -20,6 +20,7 @@ public sealed class IsoRenderer
     private readonly int _mapRows;
     private readonly double _scaleX, _scaleY;
     private readonly int _originCol, _originRow;
+    private readonly int _maxEvents;
     private readonly bool _useColor;
 
     // ANSI color indices.
@@ -32,14 +33,16 @@ public sealed class IsoRenderer
     /// <summary>
     /// Create a renderer for a battle, auto-fitted to the map size.
     /// <paramref name="cols"/> is the terminal width in characters, <paramref name="mapRows"/>
-    /// the number of rows the map diamond occupies, and <paramref name="useColor"/> toggles
+    /// the number of rows the map diamond occupies, <paramref name="maxEvents"/> the number
+    /// of event-log lines shown (the most recent), and <paramref name="useColor"/> toggles
     /// ANSI color (disable for terminals without color support).
     /// </summary>
-    public IsoRenderer(BattleSimulation sim, int cols = 110, int mapRows = 24, bool useColor = true)
+    public IsoRenderer(BattleSimulation sim, int cols = 110, int mapRows = 24, int maxEvents = 5, bool useColor = true)
     {
         _sim = sim;
         _cols = cols;
         _mapRows = mapRows;
+        _maxEvents = maxEvents;
         _useColor = useColor;
 
         var w = sim.Area.Width;
@@ -177,7 +180,7 @@ public sealed class IsoRenderer
         // Event log (most recent last). Radio calls are highlighted in cyan.
         sb.Append("Events:\n");
         var events = _sim.Events;
-        var start = Math.Max(0, events.Count - 5);
+        var start = Math.Max(0, events.Count - _maxEvents);
         for (var e = start; e < events.Count; e++)
         {
             var ev = events[e];

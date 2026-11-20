@@ -224,16 +224,39 @@ internal static class Program
         catch { return 24; }
     }
 
+    /// <summary>
+    /// Size the frame to the console window. The frame is: header + map + "Squadrons:" +
+    /// one line per squadron + "Events:" + event lines + controls. The map gets whatever
+    /// rows are left after the chrome (which grows with the squadron count) and a 2-line
+    /// margin; the event log shrinks if the window is too short for the map's floor. This
+    /// must keep the frame within the window — a taller frame scrolls the console every
+    /// frame and misaligns the full-screen redraw (this is what broke the 12-squadron
+    /// modern scenario, whose chrome is 21 lines, not the ~15 the old constant assumed).
+    /// </summary>
+    internal static (int mapRows, int eventLines) FitFrame(int windowHeight, int squadronCount)
+    {
+        const int fixedChrome = 4; // header, "Squadrons:", "Events:", controls
+        const int maxEvents = 5;
+        const int minMapRows = 4;
+        const int margin = 2;
+
+        var budget = windowHeight - fixedChrome - squadronCount - margin; // rows for map + events
+        var mapRows = Math.Max(minMapRows, budget - maxEvents);
+        var eventLines = Math.Clamp(budget - mapRows, 1, maxEvents);
+        return (mapRows, eventLines);
+    }
+
     private static int RunInteractive(BattleSimulation sim, TacViewExporter? exporter, string? tacviewFile)
     {
         var redirected = Console.IsOutputRedirected;
         var useColor = !redirected;
-        // Fit the map to the terminal: the full frame is ~15 lines of chrome (header,
-        // squadron status, event log, controls) around the map, so size the map to what's
-        // left. A small console (25 rows) gets a small map instead of scrolling every frame.
+        // Fit the frame to the terminal: the map gets whatever rows are left after the
+        // chrome (which grows with the squadron count — 12 in the modern scenario), and
+        // the event log shrinks if the window is too short. A frame taller than the
+        // window scrolls the console every frame and misaligns the full-screen redraw.
         var windowHeight = redirected ? 24 : SafeWindowHeight();
-        var mapRows = Math.Max(8, windowHeight - 15);
-        var renderer = new IsoRenderer(sim, cols: FrameWidth, mapRows: mapRows, useColor);
+        var (mapRows, eventLines) = FitFrame(windowHeight, sim.Squadrons.Count);
+        var renderer = new IsoRenderer(sim, cols: FrameWidth, mapRows: mapRows, maxEvents: eventLines, useColor: useColor);
         var commands = new CommandHandler();
         var speed = 1.0;
         var paused = false;
