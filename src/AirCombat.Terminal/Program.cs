@@ -277,70 +277,90 @@ internal static class Program
         var lastFrame = Environment.TickCount64;
         var tickAccumulator = 0.0; // fractional sim-seconds carried between frames
 
-        // Erase whatever was already on the screen (shell history, a previous run) before
-        // the first frame: the full-screen redraw only overwrites the frame area, so any
-        // residue below it would otherwise stay visible. (Clear is a no-op on redirected
-        // output, but guard it anyway, consistent with the redraw guard below.)
+        // Enter the alternate screen buffer: a clean, window-sized screen with no scrollback,
+        // so SetCursorPosition(0,0) is always the visible top of the screen. Console.Clear()
+        // alone does NOT remove pre-existing scrollback — per the .NET docs it only resizes
+        // the buffer to the window if the window size changed since app start — so with a
+        // buffer taller than the visible window (shell history, a previous run) the (0,0)
+        // redraw landed above the visible area and the frame drifted: the "rows update near
+        // the top, mid sim" symptom. The alternate screen is the standard TUI mechanism
+        // (vim/htop use it) and is restored on exit so the shell is intact. Gated on
+        // !redirected: on piped output we skip the full-screen redraw entirely and don't
+        // want escape sequences written to the file.
         if (!redirected)
-            Console.Clear();
-
-        while (!sim.BattleOver && !commands.Quit)
         {
-            commands.Process(sim);
-            if (commands.PauseToggled) { paused = !paused; commands.PauseToggled = false; }
-            if (commands.SpeedChange != 0)
-            {
-                // Apply the accumulated change (a held key queues several steps), capped so
-                // a long-held key can't jump the speed by orders of magnitude in one frame.
-                var steps = Math.Clamp(Math.Abs(commands.SpeedChange), 1, 5);
-                var factor = commands.SpeedChange > 0 ? 2 : 0.5;
-                for (var i = 0; i < steps; i++)
-                    speed = Math.Clamp(speed * factor, 0.1, 100);
-                commands.SpeedChange = 0;
-            }
+            Console.Write("\x1b[?1049h"); // switch to the alternate screen buffer
+            Console.Clear();
+        }
 
-            if (!paused)
+        try
+        {
+            while (!sim.BattleOver && !commands.Quit)
             {
-                var now = Environment.TickCount64;
-                var elapsed = (now - lastFrame) / 1000.0;
-                // Fractional tick accumulator: a 50 ms frame at 1× speed is only half a
-                // tick, so the remainder carries over to the next frame instead of being
-                // truncated (truncation made 1× speed run at roughly half rate). The
-                // backlog is capped to avoid a spiral of death at high speeds.
-                tickAccumulator += elapsed * speed;
-                tickAccumulator = Math.Min(tickAccumulator, 2000 * Tick);
-                var ticks = (int)(tickAccumulator / Tick);
-                tickAccumulator -= ticks * Tick;
-                for (var i = 0; i < ticks && !sim.BattleOver; i++)
+                commands.Process(sim);
+                if (commands.PauseToggled) { paused = !paused; commands.PauseToggled = false; }
+                if (commands.SpeedChange != 0)
                 {
-                    sim.Tick(Tick);
-                    exporter?.Update();
+                    // Apply the accumulated change (a held key queues several steps), capped so
+                    // a long-held key can't jump the speed by orders of magnitude in one frame.
+                    var steps = Math.Clamp(Math.Abs(commands.SpeedChange), 1, 5);
+                    var factor = commands.SpeedChange > 0 ? 2 : 0.5;
+                    for (var i = 0; i < steps; i++)
+                        speed = Math.Clamp(speed * factor, 0.1, 100);
+                    commands.SpeedChange = 0;
                 }
-            }
-            lastFrame = Environment.TickCount64;
 
-            // Only do the full-screen redraw when writing to a real terminal; on
-            // redirected output (e.g. piped to a file) SetCursorPosition throws.
+                if (!paused)
+                {
+                    var now = Environment.TickCount64;
+                    var elapsed = (now - lastFrame) / 1000.0;
+                    // Fractional tick accumulator: a 50 ms frame at 1× speed is only half a
+                    // tick, so the remainder carries over to the next frame instead of being
+                    // truncated (truncation made 1× speed run at roughly half rate). The
+                    // backlog is capped to avoid a spiral of death at high speeds.
+                    tickAccumulator += elapsed * speed;
+                    tickAccumulator = Math.Min(tickAccumulator, 2000 * Tick);
+                    var ticks = (int)(tickAccumulator / Tick);
+                    tickAccumulator -= ticks * Tick;
+                    for (var i = 0; i < ticks && !sim.BattleOver; i++)
+                    {
+                        sim.Tick(Tick);
+                        exporter?.Update();
+                    }
+                }
+                lastFrame = Environment.TickCount64;
+
+                // Only do the full-screen redraw when writing to a real terminal; on
+                // redirected output (e.g. piped to a file) SetCursorPosition throws.
+                if (!redirected)
+                {
+                    // Re-fit if the window was resized: a frame that no longer fits wraps
+                    // (wider) or scrolls (taller), misaligning the full-screen redraw. Only
+                    // re-fit when the computed frame config actually changes, so a width-only
+                    // resize that stays above the cap doesn't flicker.
+                    var newCols = Math.Min(FrameWidth, SafeWindowWidth());
+                    var (newMapRows, newEventLines) = FitFrame(SafeWindowHeight(), sim.Squadrons.Count);
+                    if (newCols != cols || newMapRows != mapRows || newEventLines != eventLines)
+                    {
+                        cols = newCols;
+                        mapRows = newMapRows;
+                        eventLines = newEventLines;
+                        renderer = new IsoRenderer(sim, cols: cols, mapRows: mapRows, maxEvents: eventLines, useColor: useColor);
+                        Console.Clear();
+                    }
+                    Console.SetCursorPosition(0, 0);
+                    Console.Write(FormatFrame(renderer.RenderFrame(commands.SelectedSquadron), cols));
+                }
+                Thread.Sleep(50); // ~20 fps render
+            }
+        }
+        finally
+        {
+            // Restore the primary screen (the shell) even on an unexpected exception, so the
+            // user isn't left on a blank alternate screen. The summary then prints to the
+            // restored shell.
             if (!redirected)
-            {
-                // Re-fit if the window was resized: a frame that no longer fits wraps
-                // (wider) or scrolls (taller), misaligning the full-screen redraw. Only
-                // re-fit when the computed frame config actually changes, so a width-only
-                // resize that stays above the cap doesn't flicker.
-                var newCols = Math.Min(FrameWidth, SafeWindowWidth());
-                var (newMapRows, newEventLines) = FitFrame(SafeWindowHeight(), sim.Squadrons.Count);
-                if (newCols != cols || newMapRows != mapRows || newEventLines != eventLines)
-                {
-                    cols = newCols;
-                    mapRows = newMapRows;
-                    eventLines = newEventLines;
-                    renderer = new IsoRenderer(sim, cols: cols, mapRows: mapRows, maxEvents: eventLines, useColor: useColor);
-                    Console.Clear();
-                }
-                Console.SetCursorPosition(0, 0);
-                Console.Write(FormatFrame(renderer.RenderFrame(commands.SelectedSquadron), cols));
-            }
-            Thread.Sleep(50); // ~20 fps render
+                Console.Write("\x1b[?1049l");
         }
 
         PrintSummary(sim, tacviewFile);
