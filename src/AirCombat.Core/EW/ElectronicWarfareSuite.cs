@@ -60,6 +60,20 @@ public sealed class ElectronicWarfareSuite
     private Sensors.Track? _mawTrack;
     private Sensors.Track? _rwrTrack;
 
+    /// <summary>
+    /// Countermeasures per burst. A real dispenser pops a small burst of flares/chaff, not
+    /// a single round, so a burst is a few countermeasures.
+    /// </summary>
+    private const int BurstSize = 3;
+
+    // Missile ids this aircraft has already bursted at. A missile is bursted at most once:
+    // the old model rolled a decoy every tick a missile sat inside the 1 km shell, which at
+    // a ~55% per-tick rate made a successful decoy nearly certain. A single burst per
+    // missile keeps the decoy probability realistic, and (crucially) prevents an endless
+    // decoy → re-acquire → re-decoy loop once seekers can re-acquire their target. Missile
+    // ids are never reused, so the set is bounded by the number of missiles in the battle.
+    private readonly HashSet<int> _bursted = new();
+
     /// <summary>Update warnings and run active defenses for one tick.</summary>
     public void Update(BattleSimulation sim)
     {
@@ -75,6 +89,7 @@ public sealed class ElectronicWarfareSuite
             GroundRwrEstimate = null;
             _mawTrack = null;
             _rwrTrack = null;
+            _bursted.Clear();
             Jamming = false;
             return;
         }
@@ -156,15 +171,24 @@ public sealed class ElectronicWarfareSuite
             if (m.State == MissileState.Dead || m.Decoyed || m.TargetId != a.Id) continue;
             if ((m.Pos - a.Pos).Length > 1_000) continue;
 
+            // One burst per missile (see _bursted). The first time a missile enters the
+            // 1 km shell we pop a burst; we do not re-burst it on later ticks (or after it
+            // re-acquires its target), which is what made the old per-tick model decoy
+            // almost every inbound missile.
+            if (!_bursted.Add(m.Id)) continue;
+
             var isIr = !m.Type.IsRadarGuided;
             var cm = isIr ? a.Loadout.Flares : a.Loadout.Chaff;
             if (cm <= 0) continue;
 
-            if (isIr) a.Loadout.Flares--; else a.Loadout.Chaff--;
+            // Pop a burst of up to BurstSize countermeasures; one success roll for the burst.
+            var count = Math.Min(BurstSize, cm);
+            if (isIr) a.Loadout.Flares -= count; else a.Loadout.Chaff -= count;
             if (sim.Rng.NextDouble() < 0.30 + 0.45 * a.Skill)
             {
                 m.Decoyed = true;
                 m.TargetId = null;
+                m.DecoyAge = m.Age;
                 sim.RaiseEvent(SimEventType.Decoy, $"{a.Callsign} decoys {m.Type.Name} with {(isIr ? "flares" : "chaff")}");
             }
         }

@@ -1051,13 +1051,25 @@ public sealed class Pilot
 
     /// <summary>
     /// Whether a contact is inside the envelope of a specific missile (using the sensor
-    /// estimate): the pilot must carry it and the contact must be within its launch range and
-    /// aspect. Data-driven via the missile's own <see cref="MissileType"/>.
+    /// estimate): the pilot must carry it, the contact must be within its launch range and
+    /// aspect, and — for a missile that must close on a moving target — within its
+    /// <b>no-escape zone</b>. Data-driven via the missile's own <see cref="MissileType"/>.
     /// </summary>
-    private bool InEnvelope(MissileType type, double dist, double aspect)
+    private bool InEnvelope(MissileType type, Contact c, double dist, double aspect)
     {
         if (Aircraft.Loadout.Count(type) <= 0) return false;
-        return dist < type.LaunchRange && aspect < type.MaxAspect;
+        if (aspect > type.MaxAspect) return false;
+        // The no-escape zone: the range within which the missile can close on a fleeing
+        // target before it runs out of energy. Beyond it the missile expires short of the
+        // target (it can't catch one that is moving away), so the launch is a waste of a
+        // missile. The pilot only launches inside it, using the target's estimated radial
+        // velocity (honest sensing). A target that is not fleeing (radial ≤ 0) imposes no
+        // extra constraint — the full launch range applies.
+        var toTarget = c.EstimatedPosition - Aircraft.Pos;
+        var fleeing = Math.Max(0.0, Vec3.Dot(c.EstimatedVelocity, toTarget.Normalized));
+        var noEscape = type.MaxRange * (1.0 - fleeing / Math.Max(1.0, type.Speed));
+        var maxLaunch = Math.Min(type.LaunchRange, Math.Max(0.0, noEscape));
+        return dist < maxLaunch;
     }
 
     /// <summary>
@@ -1069,7 +1081,7 @@ public sealed class Pilot
     {
         var aspect = AspectToContact(c);
         return Aircraft.Loadout.Missiles
-            .Where(ml => InEnvelope(ml.Type, dist, aspect))
+            .Where(ml => InEnvelope(ml.Type, c, dist, aspect))
             .OrderByDescending(ml => ml.Type.LaunchRange)
             .Select(ml => ml.Type)
             .FirstOrDefault();
@@ -1081,7 +1093,7 @@ public sealed class Pilot
         var a = Aircraft;
         var dist = (c.EstimatedPosition - a.Pos).Length;
         var aspect = AspectToContact(c);
-        return a.Loadout.Missiles.Any(ml => InEnvelope(ml.Type, dist, aspect))
+        return a.Loadout.Missiles.Any(ml => InEnvelope(ml.Type, c, dist, aspect))
             || (a.Loadout.GunAmmo > 0 && dist < 1_500 && aspect < 0.55);
     }
 

@@ -54,6 +54,7 @@ public sealed class WeaponsSystem
             LauncherId = launcher.Id,
             Faction = launcher.Faction,
             TargetId = target.Id,
+            OriginalTargetId = target.Id,
             Pos = launcher.Pos,
             Vel = fwd * (type.Speed + launcher.Speed) + new Vec3(0, 0, launcher.ClimbRate),
         };
@@ -88,6 +89,7 @@ public sealed class WeaponsSystem
             LauncherIsGround = true,
             Faction = site.Faction,
             TargetId = target.Id,
+            OriginalTargetId = target.Id,
             Pos = site.Position + new Vec3(0, 0, 10),
             Vel = (est - site.Position).Normalized * type.Speed,
         };
@@ -101,6 +103,29 @@ public sealed class WeaponsSystem
         m.LauncherIsGround
             ? _sim.GetGroundUnit(m.LauncherId)?.Name ?? "ground"
             : _sim.GetAircraft(m.LauncherId)?.Callsign ?? "?";
+
+    /// <summary>
+    /// The launcher's current radar contact on the missile's target, for midcourse
+    /// guidance — or null if the missile can no longer be guided: it is not radar-guided
+    /// (IR is fire-and-forget), its target was lost, the launcher is dead, or the
+    /// launcher's radar no longer holds a contact on the target (out of range, jammed, or
+    /// terrain-masked). The contact is an *estimate* (honest sensing): the missile steers
+    /// on the launcher's picture, never on truth.
+    /// </summary>
+    private Contact? MidcourseContact(Missile m)
+    {
+        if (!m.Type.IsRadarGuided || m.TargetId is not { } targetId) return null;
+        if (m.LauncherIsGround)
+        {
+            var site = _sim.GetGroundUnit(m.LauncherId);
+            if (site is SamSite { Alive: true } s)
+                return s.Contacts.FirstOrDefault(c => c.TargetId == targetId);
+            return null;
+        }
+        var launcher = _sim.GetAircraft(m.LauncherId);
+        if (launcher is not { Alive: true }) return null;
+        return launcher.Contacts.FirstOrDefault(c => c.TargetId == targetId);
+    }
 
     /// <summary>
     /// Gun attack: if the target is in range and aspect, fire real projectile rounds
@@ -235,6 +260,26 @@ public sealed class WeaponsSystem
                 m.CoastTime -= dt;
                 if (m.CoastTime <= 0) m.State = MissileState.Seek;
             }
+            else if (m.Decoyed)
+            {
+                // Decoyed: coasting straight (no guidance). After the type's
+                // ReacquireDelay the decoy has burned out; a seeker that can
+                // re-acquire (ReacquireDelay > 0) re-locks the true target if it is
+                // still alive and within seeker range. A type with ReacquireDelay == 0
+                // cannot re-acquire and stays decoyed (coasts off) — matching the older
+                // and semi-active seekers that lock onto the decoy and are lost.
+                if (m.Type.ReacquireDelay > 0 && m.Age - m.DecoyAge >= m.Type.ReacquireDelay)
+                {
+                    var orig = m.OriginalTargetId.HasValue ? _sim.GetAircraft(m.OriginalTargetId.Value) : null;
+                    if (orig is { Alive: true } && (orig.Pos - m.Pos).Length <= m.Type.SeekerRange)
+                    {
+                        m.Decoyed = false;
+                        m.TargetId = orig.Id;
+                        m.SeekerTrack = null; // re-acquire from a fresh track, not the stale one
+                        _sim.RaiseEvent(SimEventType.Info, $"{m.Type.Name} re-acquires its target");
+                    }
+                }
+            }
             else if (targetAlive)
             {
                 // Seeker guidance: the seeker can only track the target while it is within
@@ -272,9 +317,22 @@ public sealed class WeaponsSystem
                     // advances in StepMissiles whether the sim is driven by Tick or stepped
                     // directly, so the velocity estimate stays well-defined in both (P3).
                     m.SeekerTrack.Update(measurement, m.Age);
-                    Steer(m, m.SeekerTrack, dt);
+                    Steer(m, m.SeekerTrack.Position, m.SeekerTrack.Velocity, m.SeekerTrack.Acceleration, dt);
                 }
-                // else: beyond seeker range — coast straight (Vel unchanged).
+                else
+                {
+                    // Midcourse guidance: a radar-guided missile is steered by the
+                    // launcher's radar via datalink until its own seeker activates. The
+                    // launcher's contact is an *estimate* (honest sensing — the missile
+                    // never sees the target's true state), so the midcourse updates carry
+                    // the same sensor error as the launcher's radar. If the launcher dies
+                    // or loses the contact (out of range, jammed, or terrain-masked), the
+                    // missile falls back to inertial coasting until the seeker activates.
+                    var contact = MidcourseContact(m);
+                    if (contact is not null)
+                        Steer(m, contact.EstimatedPosition, contact.EstimatedVelocity, Vec3.Zero, dt);
+                    // else: no midcourse updates — coast straight (Vel unchanged).
+                }
             }
 
             var prev = m.Pos;
@@ -359,18 +417,20 @@ public sealed class WeaponsSystem
 
     /// <summary>
     /// Proportional-navigation-ish guidance: steer the missile's velocity toward a lead
-    /// point computed from the seeker's <paramref name="track"/> (estimated position +
-    /// velocity + acceleration), not the target's true state. This is what makes the honest
-    /// launch aim actually cause misses — the seeker steers on its own noisy estimate. The
-    /// lead point uses the full constant-acceleration prediction, so it accounts for the
-    /// target's turn over the time-to-go (the CA model's whole purpose, P3).
+    /// point computed from the guidance estimate (<paramref name="estPos"/> +
+    /// <paramref name="estVel"/> + <paramref name="estAcc"/>), not the target's true state.
+    /// This is what makes the honest launch aim actually cause misses — the missile steers on
+    /// its own (noisy) estimate. The lead point uses the full constant-acceleration
+    /// prediction, so it accounts for the target's turn over the time-to-go (the CA model's
+    /// whole purpose, P3). Shared by the terminal seeker (the Kalman track) and midcourse
+    /// guidance (the launcher's radar contact, which has no acceleration estimate).
     /// </summary>
-    private static void Steer(Missile m, KalmanTrack track, double dt)
+    private static void Steer(Missile m, Vec3 estPos, Vec3 estVel, Vec3 estAcc, double dt)
     {
-        var toTarget = track.Position - m.Pos;
+        var toTarget = estPos - m.Pos;
         var dist = Math.Max(1.0, toTarget.Length);
         var tGo = dist / Math.Max(1.0, m.Speed);
-        var predicted = track.Position + track.Velocity * tGo + track.Acceleration * (tGo * tGo * 0.5);
+        var predicted = estPos + estVel * tGo + estAcc * (tGo * tGo * 0.5);
 
         var current = m.Vel.Normalized;
         var wanted = (predicted - m.Pos).Normalized;

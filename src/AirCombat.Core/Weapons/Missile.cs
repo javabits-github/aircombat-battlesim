@@ -49,9 +49,9 @@ public sealed class MissileType
 
     /// <summary>
     /// Seeker acquisition range (m): the seeker can only track the target while it is
-    /// this close. Beyond it the missile coasts straight (no guidance) — this is what
-    /// makes the honest launch aim actually matter, since the seeker can't re-converge
-    /// on truth from far away.
+    /// this close. Beyond it the missile is on midcourse guidance (radar-guided: the
+    /// launcher's radar via datalink; IR: inertial coast) — the seeker itself can't
+    /// re-converge on truth from far away.
     /// </summary>
     public required double SeekerRange { get; init; }
 
@@ -60,6 +60,15 @@ public sealed class MissileType
     /// seeker is a dedicated, high-quality sensor, so this is smaller than an air radar's.
     /// </summary>
     public required double SeekerError { get; init; }
+
+    /// <summary>
+    /// Seconds after a successful decoy before the seeker re-acquires the true target;
+    /// 0 means the missile cannot re-acquire (a decoy is permanent — it coasts off).
+    /// Real seekers vary: modern IRSTs (AIM-9X, IRIS-T) and active-radar seekers can
+    /// re-lock once the decoy burns out, while older/semi-active seekers lock onto the
+    /// decoy and are lost. Data-driven so each missile declares its own capability.
+    /// </summary>
+    public double ReacquireDelay { get; init; }
 }
 
 /// <summary>
@@ -139,6 +148,7 @@ public static class MissileTypes
         Proximity = 25,
         SeekerRange = 20_000,
         SeekerError = 30,
+        ReacquireDelay = 3.0,   // modern ARH seekers re-lock once the chaff burns out
     };
 
     /// <summary>
@@ -272,6 +282,19 @@ public sealed class Missile : IEntity
     public double CoastTime { get; set; } = 1.2;
     /// <summary>Whether a countermeasure decoyed this missile.</summary>
     public bool Decoyed { get; set; }
+
+    /// <summary>
+    /// The target this missile was launched at. Unlike <see cref="TargetId"/> (which a
+    /// successful decoy nulls), this is fixed at launch so a seeker that can re-acquire
+    /// knows which target to re-lock onto once the decoy burns out.
+    /// </summary>
+    public int? OriginalTargetId { get; set; }
+
+    /// <summary>
+    /// The missile's <see cref="Age"/> at the moment it was decoyed, so the weapons
+    /// system knows when the <see cref="MissileType.ReacquireDelay"/> has elapsed.
+    /// </summary>
+    public double DecoyAge { get; set; }
 
     /// <summary>
     /// The missile's own seeker track on the target: a maneuvering-aware Kalman filter

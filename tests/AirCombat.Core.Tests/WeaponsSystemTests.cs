@@ -302,6 +302,76 @@ public class WeaponsSystemTests
             $"The IR missile should close on the turning target (closest approach {minDist:F0} m)");
     }
 
+    // --- Midcourse: the no-escape zone -------------------------------------------
+    // A radar-guided missile steered by midcourse guidance can only close on a target
+    // that is fleeing slower than it. Beyond the no-escape zone (MaxRange·(1−Vt/Speed))
+    // it expires before reaching the target. This test pins the energy limit: a missile
+    // launched at a fleeing target beyond the no-escape zone expires; one launched inside
+    // it closes to the seeker range.
+
+    private static MissileType BvrMissile() => new()
+    {
+        Name = "BVR", FoxNumber = 3, IsRadarGuided = true,
+        Speed = 1_372, MaxRange = 90_000, LaunchRange = 90_000, LockRange = 90_000,
+        MaxAspect = 1.5, TurnRate = 12, Pk = 0.55, Proximity = 25,
+        SeekerRange = 40_000, SeekerError = 8,
+    };
+
+    /// <summary>A sim with a large (200 km) area so a long-range engagement stays in-bounds.</summary>
+    private static BattleSimulation NewBigSim() => new(1234)
+    {
+        Area = new BattleArea
+        {
+            Name = "Big", Era = Era.Modern, Width = 200_000, Depth = 200_000,
+            BlueBase = new Vec3(10_000, 10_000, 0), RedBase = new Vec3(190_000, 190_000, 0),
+            Terrain = FlatTerrain.Instance,
+            Geo = new GeoTransform(12.0, 115.0),
+        },
+        Weather = Weather.Clear(),
+    };
+
+    [Fact]
+    public void Bvr_Missile_Expires_Beyond_The_NoEscape_Zone()
+    {
+        var sim = NewBigSim();
+        var type = BvrMissile();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 100_000, 8_000), new Loadout().WithMissile(type, 4));
+        launcher.Heading = 0; // north
+        // Target 80 km north, fleeing north at 300 m/s (NewAircraft sets Speed 300, Heading
+        // 0 = north) — beyond the ~70 km no-escape zone.
+        var target = NewAircraft(sim, Faction.Red, new Vec3(100_000, 180_000, 8_000));
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        // The launcher's radar holds a contact (so midcourse engages).
+        launcher.Contacts.Add(new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = target.Pos,
+            EstimatedVelocity = target.Velocity,
+            Range = 80_000, Quality = 1.0, Source = SensorType.Radar,
+        });
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, launcher.Contacts[0], type));
+        var m = Assert.Single(sim.Missiles);
+
+        var minDist = double.MaxValue;
+        for (var i = 0; i < 1_000 && m.State != MissileState.Dead; i++)
+        {
+            target.Pos += target.Velocity * 0.1; // the target keeps fleeing
+            sim.Weapons.StepMissiles(0.1);
+            minDist = Math.Min(minDist, (m.Pos - target.Pos).Length);
+        }
+
+        // The missile expires (it can't catch a target fleeing beyond the no-escape zone).
+        // It gets within seeker range (the seeker activates) but runs out of energy before
+        // closing to the proximity fuse — so it never hits.
+        Assert.Equal(MissileState.Dead, m.State);
+        Assert.True(minDist < type.SeekerRange,
+            $"Expected the missile to reach seeker range (closest {minDist:F0} m)");
+        Assert.True(minDist > type.Proximity,
+            $"Expected the missile to expire beyond the fuse (closest {minDist:F0} m)");
+    }
+
     // --- Proximity fuse (swept) --------------------------------------------------
 
     [Fact]

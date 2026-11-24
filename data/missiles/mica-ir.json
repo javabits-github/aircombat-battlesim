@@ -11,5 +11,6 @@
   "pk": 0.75,
   "proximity": 18,
   "seekerRange": 6000,
-  "seekerError": 6
+  "seekerError": 6,
+  "reacquireDelay": 2.0
 }

@@ -42,6 +42,11 @@ public sealed class MissileTypeFile
     public double SeekerRange { get; set; }
     /// <summary>Base seeker position error (m).</summary>
     public double SeekerError { get; set; }
+    /// <summary>
+    /// Seconds after a decoy before the seeker re-acquires the true target; 0 = cannot
+    /// re-acquire (a decoy is permanent). Optional — defaults to 0.
+    /// </summary>
+    public double ReacquireDelay { get; set; }
 
     /// <summary>Convert this JSON file into a runtime <see cref="MissileType"/>.</summary>
     public MissileType ToType() => new()
@@ -59,6 +64,7 @@ public sealed class MissileTypeFile
         Proximity = Proximity,
         SeekerRange = SeekerRange,
         SeekerError = SeekerError,
+        ReacquireDelay = ReacquireDelay,
     };
 }
 
