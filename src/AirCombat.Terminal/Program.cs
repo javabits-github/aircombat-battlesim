@@ -23,7 +23,7 @@ internal static class Program
         var (options, parseError) = Cli.Parse(args);
         if (options is null) return Fail(parseError ?? "invalid arguments");
 
-        var sim = CreateSim(options.ScenarioName, options.Seed, options.MapPath, out var scenarioError);
+        var sim = CreateSim(options.ScenarioName, options.Seed, options.MapPath, options.Scale, out var scenarioError);
         if (scenarioError != null) return Fail(scenarioError);
 
         // Optional TacView (ACMI) export: an observer that records the battle to a file
@@ -68,7 +68,7 @@ internal static class Program
     /// scenario's map — e.g. a heightmap from <c>data/maps</c> — so the battle runs over
     /// real terrain.
     /// </summary>
-    private static BattleSimulation CreateSim(string scenarioName, int seed, string? mapPath, out string? error)
+    private static BattleSimulation CreateSim(string scenarioName, int seed, string? mapPath, double scale, out string? error)
     {
         Scenario? scenario;
         switch (scenarioName)
@@ -77,7 +77,7 @@ internal static class Program
                 scenario = CreateSkirmishScenario(seed, out error);
                 break;
             case "modern":
-                scenario = CreateModernScenario(seed, out error);
+                scenario = CreateModernScenario(seed, scale, out error);
                 break;
             default:
                 scenario = null;
@@ -157,13 +157,13 @@ internal static class Program
     }
 
     /// <summary>Build the multi-type modern scenario, loading the aircraft roster.</summary>
-    private static Scenario? CreateModernScenario(int seed, out string? error)
+    private static Scenario? CreateModernScenario(int seed, double scale, out string? error)
     {
         try
         {
             var roster = AircraftModelLoader.LoadDirectory(LocateAircraftDataDir());
             error = null;
-            return Scenarios.ModernBattle(roster, seed);
+            return Scenarios.ModernBattle(roster, seed, scale);
         }
         catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
         {
@@ -210,7 +210,7 @@ internal static class Program
     private static int Fail(string message)
     {
         Console.Error.WriteLine($"error: {message}");
-        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--map <file>] [--scenario <name>]");
+        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--map <file>] [--scenario <name>] [--scale <n>]");
         return 1;
     }
 

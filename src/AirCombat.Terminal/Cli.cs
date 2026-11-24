@@ -20,6 +20,12 @@ public sealed record CliOptions
 
     /// <summary>The scenario to run (<c>skirmish</c> or <c>modern</c>).</summary>
     public string ScenarioName { get; init; } = Cli.DefaultScenario;
+
+    /// <summary>
+    /// Area scale factor for the <c>modern</c> scenario (×1 = the 40×40 km era default;
+    /// ×10 = a 400×400 km box). Unit placements scale with it. Ignored by <c>skirmish</c>.
+    /// </summary>
+    public double Scale { get; init; } = 1.0;
 }
 
 /// <summary>
@@ -47,6 +53,7 @@ public static class Cli
         string? tacviewFile = null;
         string? mapPath = null;
         var scenarioName = DefaultScenario;
+        var scale = 1.0;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -80,6 +87,13 @@ public static class Cli
                     if (i + 1 >= args.Length) return (null, "--scenario expects a value");
                     scenarioName = args[++i];
                     break;
+                case "--scale":
+                    if (i + 1 >= args.Length) return (null, "--scale expects a value");
+                    var scaleArg = args[++i];
+                    if (!double.TryParse(scaleArg, out var scaleValue) || scaleValue <= 0)
+                        return (null, $"--scale expects a positive number, got '{scaleArg}'");
+                    scale = scaleValue;
+                    break;
                 default:
                     return (null, $"unknown argument '{args[i]}'");
             }
@@ -93,6 +107,7 @@ public static class Cli
             TacviewFile = tacviewFile,
             MapPath = mapPath,
             ScenarioName = scenarioName,
+            Scale = scale,
         }, null);
     }
 }
