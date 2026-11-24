@@ -56,6 +56,12 @@ public sealed class Pilot
     public double StateTime { get; private set; }
     /// <summary>The combat maneuver currently being executed (None if none active).</summary>
     public ManeuverKind ActiveManeuver => _maneuver;
+    /// <summary>
+    /// The reference point (target/threat position) of the active maneuver, or null. Exposed
+    /// so a mate can join an element tactic on the same reference (e.g. a free wingman
+    /// joining the leader's combat spread or offensive split).
+    /// </summary>
+    public Vec3? ManeuverReference => _maneuverRef;
 
     // Control commands consumed by the flight model.
     /// <summary>Desired yaw rate (rad/s, + = right) for this tick.</summary>
@@ -305,6 +311,12 @@ public sealed class Pilot
 
             case PilotState.Reform:
             {
+                // A free wingman joins a mate's combat spread / offensive split so the
+                // element breaks in opposite directions instead of reforming into the
+                // counter-attack.
+                if (JoinMateElementTactic(sim, dt))
+                    break;
+
                 var slot = Squadron.SlotPosition(Squadron.RoleOf(a), sim);
                 if (CloseEnough(slot, 400))
                 {
@@ -337,6 +349,11 @@ public sealed class Pilot
                     StateTime = 0;
                     break;
                 }
+
+                // A free wingman joins a mate's combat spread / offensive split so the
+                // element breaks in opposite directions instead of holding station.
+                if (JoinMateElementTactic(sim, dt))
+                    break;
 
                 var slot = Squadron.SlotPosition(Squadron.RoleOf(a), sim);
                 // On station: fly a circle around the slot (a jet cannot hover).
@@ -397,6 +414,23 @@ public sealed class Pilot
                     NavigateTo(TaskPoint + Vec3.FromHeading(a.Heading + 0.3) * 800, dt);
                 }
                 break;
+            }
+        }
+
+        // Head-on aircraft (not our current target): a collision course is a serious
+        // threat. With a live mate, run a Thach weave (one breaks, the other flies on,
+        // then attacks from behind). This runs after the state logic so a target we are
+        // already engaging (now in TargetId) is not mistaken for a head-on threat; the
+        // weave supersedes any other active maneuver and is stepped for its duration.
+        if (HasLiveMate() && State != PilotState.Evade)
+        {
+            var headOn = HeadOnAircraft(sim);
+            if (headOn != null)
+            {
+                if (_maneuver != ManeuverKind.ThachWeave)
+                    ClearManeuver(); // the head-on threat supersedes any other maneuver
+                DoThachWeave(sim, headOn, dt);
+                return;
             }
         }
 
@@ -634,8 +668,12 @@ public sealed class Pilot
             {
                 _reaction = Math.Max(0.5, 2.0 - a.Skill * 1.5);
                 _launchedThisTick = type; // RadioCall turns this into a "Fox N" call
-                // After a launch, spread away to dodge the counter-attack.
-                StartManeuver(ManeuverKind.CombatSpread, contact.EstimatedPosition);
+                // After a launch, spread away to dodge the counter-attack. With a live mate
+                // the break is role-based (leader one way, wingman the other) so the element
+                // separates; a lone aircraft breaks away from the contact as before. Free
+                // mates in Loiter/Reform join it (see JoinMateElementTactic).
+                StartManeuver(ManeuverKind.CombatSpread, contact.EstimatedPosition,
+                    HasLiveMate() ? RoleSide() : 0);
             }
         }
 
@@ -676,7 +714,17 @@ public sealed class Pilot
     {
         var a = Aircraft;
         if (_maneuver == ManeuverKind.None)
-            SelectEvadeManeuver(threatPos);
+        {
+            // If a live mate is also evading, the element splits in opposite directions
+            // (coordinated defensive split) so the missile cannot cover both; otherwise
+            // pick the usual solo defensive maneuver for the situation.
+            var mateEvading = Squadron.Members.Any(m => m.Alive && m.Id != a.Id &&
+                sim.GetPilot(m.Id) is { State: PilotState.Evade });
+            if (mateEvading)
+                StartManeuver(ManeuverKind.DefensiveSplit, threatPos, RoleSide());
+            else
+                SelectEvadeManeuver(threatPos);
+        }
         if (_maneuver != ManeuverKind.None && StepManeuver(threatPos, dt))
             return;
         // Fallback: the classic hard break away from the threat.
@@ -686,6 +734,59 @@ public sealed class Pilot
         ClimbCommand = (a.Altitude > threatPos.Z ? -80 : 80) * (0.5 + a.Skill * 0.5);
         a.Throttle = 1.0;
         a.Afterburner = true;
+    }
+
+    /// <summary>
+    /// The first enemy contact on a head-on collision course that is a *genuine* threat, or
+    /// null. A contact qualifies if it is not our current target, is inside our guns
+    /// envelope (&lt; 1500 m — close enough to actually guns-attack us, matching
+    /// <see cref="InWeaponEnvelope"/>), is ahead of us (aspect &lt; 0.35 rad), and is closing
+    /// fast (&gt; 200 m/s). Honest: uses the sensor contact (estimated position/velocity),
+    /// not truth.
+    ///
+    /// <para>The guns-envelope range is deliberate: a Thach weave is a defense against a
+    /// head-on *attack*, so it must only fire when the aircraft is an *imminent* guns threat,
+    /// not one merely approaching at long range. (Firing at 2500 m made it trigger on every
+    /// converging aircraft in a dense battle — 55% of all maneuvers — crowding out the
+    /// offensive maneuvers and stalling the battle.)</para>
+    /// </summary>
+    private Contact? HeadOnAircraft(BattleSimulation sim)
+    {
+        var a = Aircraft;
+        foreach (var c in a.Contacts)
+        {
+            if (c.TargetId == TargetId) continue; // not our current target
+            var e = sim.GetAircraft(c.TargetId);
+            if (e is not { Alive: true } || e.Faction == a.Faction) continue;
+            var toContact = c.EstimatedPosition - a.Pos;
+            var dist = toContact.Length;
+            if (dist >= 1_500) continue; // not in the guns envelope — not an imminent threat
+            var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(toContact) - a.Heading));
+            if (aspect >= 0.35) continue; // not head-on
+            var closing = -Vec3.Dot(toContact.Normalized, c.EstimatedVelocity - a.Velocity);
+            if (closing <= 200) continue; // not closing fast
+            return c;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Run a Thach weave against a head-on aircraft: the leader (side +1) breaks hard away
+    /// and climbs while the wingman (side -1) flies on to draw the attacker, then the
+    /// element attacks from behind. Started once; stepped for its duration.
+    /// </summary>
+    private void DoThachWeave(BattleSimulation sim, Contact contact, double dt)
+    {
+        var a = Aircraft;
+        if (_maneuver == ManeuverKind.None)
+        {
+            StartManeuver(ManeuverKind.ThachWeave, contact.EstimatedPosition,
+                Squadron.RoleOf(a) == 0 ? 1 : -1);
+            sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} runs a Thach weave");
+        }
+        if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, dt))
+            return;
+        // The weave just completed; the caller returns, so no further action this tick.
     }
 
     // --- Combat-maneuver execution ------------------------------------------------
@@ -742,6 +843,39 @@ public sealed class Pilot
     }
 
     /// <summary>
+    /// This aircraft's side in a coordinated (element) maneuver: +1 for even roles (the
+    /// leader, and the 3rd of a 4-ship), -1 for odd roles (the wingman, and the 4th). A
+    /// pair thus splits 1+1 and a 4-ship fans out 2+2, so the element breaks in opposite
+    /// directions and acts as one.
+    /// </summary>
+    private int RoleSide() => Squadron.RoleOf(Aircraft) % 2 == 0 ? 1 : -1;
+
+    /// <summary>Whether any other aircraft in the squadron is alive (a mate to coordinate with).</summary>
+    private bool HasLiveMate() => Squadron.Members.Any(m => m.Alive && m.Id != Aircraft.Id);
+
+    /// <summary>
+    /// If a live mate is running an element attack tactic (a combat spread after its launch,
+    /// or an offensive split), join it: run the same tactic on the mate's reference with our
+    /// own side, so the element acts as one. Returns true if we joined and the maneuver is
+    /// still active (the caller should skip its normal navigation), false otherwise.
+    /// </summary>
+    private bool JoinMateElementTactic(BattleSimulation sim, double dt)
+    {
+        var a = Aircraft;
+        foreach (var m in Squadron.Members)
+        {
+            if (!m.Alive || m.Id == a.Id) continue;
+            var matePilot = sim.GetPilot(m.Id);
+            if (matePilot is null || matePilot.ManeuverReference is null) continue;
+            if (matePilot.ActiveManeuver != ManeuverKind.CombatSpread &&
+                matePilot.ActiveManeuver != ManeuverKind.OffensiveSplit) continue;
+            StartManeuver(matePilot.ActiveManeuver, matePilot.ManeuverReference, RoleSide());
+            return StepManeuver(matePilot.ManeuverReference, dt);
+        }
+        return false;
+    }
+
+    /// <summary>
     /// Pick a defensive maneuver for the current evasion. The choice depends on the
     /// missile's aspect (behind / side / ahead), its range, and our speed and altitude:
     /// a lag-displacement roll if it is behind, a hard break if it is very close (a
@@ -777,26 +911,43 @@ public sealed class Pilot
     }
 
     /// <summary>
-    /// Pick an offensive maneuver for a guns-range attack. If a wingman is attacking the
-    /// same target, the two run a sandwich (converging from opposite sides, leader high,
-    /// wingman low) so the defender cannot cover both. Otherwise: if the target is above
-    /// us, a high-side guns pass (drive at it while climbing); if it is level or below,
-    /// a rolling attack — a high-G barrel roll when we have the energy, a plain barrel
-    /// roll when we don't.
+    /// Pick an offensive maneuver for a guns-range attack. If a live wingman is attacking
+    /// the same target, the two converge on it: a sandwich (one high, one low) when the
+    /// target is above or below, a pincer (converging from opposite flanks) when it is
+    /// level — either way the defender cannot cover both. Otherwise, if a free wingman is
+    /// nearby, the element runs an offensive split (each attacks from a different
+    /// direction). Otherwise a solo attack: a high-side guns pass if the target is above,
+    /// else a rolling attack (a high-G barrel roll when we have the energy, a plain barrel
+    /// roll when we don't).
     /// </summary>
     private void SelectAttackManeuver(BattleSimulation sim, Contact contact)
     {
         var a = Aircraft;
-        var targetAbove = contact.EstimatedPosition.Z > a.Altitude;
+        var targetAlt = contact.EstimatedPosition.Z;
+        var targetAbove = targetAlt > a.Altitude;
+        var targetLevel = Math.Abs(targetAlt - a.Altitude) < 500;
 
-        // A sandwich: a live wingman attacking the same target converges with us from the
-        // opposite side (leader high, wingman low) so the defender cannot cover both.
+        // A live wingman attacking the same target converges with us on it.
         var mateAttacking = Squadron.Members.Any(m => m.Alive && m.Id != a.Id &&
             sim.GetPilot(m.Id) is { TargetId: { } tid } && tid == TargetId);
         if (mateAttacking)
         {
-            StartManeuver(ManeuverKind.Sandwich, contact.EstimatedPosition,
+            // Above/below: a sandwich (leader high, wingman low). Level: a pincer
+            // (converging from opposite flanks) — the defender cannot cover both.
+            var kind = targetLevel ? ManeuverKind.Pincer : ManeuverKind.Sandwich;
+            StartManeuver(kind, contact.EstimatedPosition,
                 Squadron.RoleOf(a) == 0 ? 1 : -1);
+            return;
+        }
+
+        // A free wingman nearby (holding station, not attacking): the element splits and
+        // each attacks from a different direction (offensive split).
+        var mateFree = Squadron.Members.Any(m => m.Alive && m.Id != a.Id &&
+            sim.GetPilot(m.Id) is { State: PilotState.Loiter or PilotState.Reform } &&
+            (m.Pos - a.Pos).Length < 3_000);
+        if (mateFree)
+        {
+            StartManeuver(ManeuverKind.OffensiveSplit, contact.EstimatedPosition, RoleSide());
             return;
         }
 

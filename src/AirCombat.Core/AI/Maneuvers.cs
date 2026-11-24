@@ -24,10 +24,16 @@ public enum ManeuverKind
     HighSideGunsPass,
     /// <summary>Two attackers converge from opposite sides (squadron-level).</summary>
     Sandwich,
+    /// <summary>The element splits; each aircraft attacks from a different direction.</summary>
+    OffensiveSplit,
+    /// <summary>Two attackers converge on the target from opposite flanks.</summary>
+    Pincer,
 
     // --- Defensive (evasion) ---
     /// <summary>Split away from the attacker to break the guns envelope.</summary>
     DefensiveSplit,
+    /// <summary>A head-on defense: one breaks, the other flies on, then attacks from behind.</summary>
+    ThachWeave,
     /// <summary>A hard break away from the threat.</summary>
     Break,
     /// <summary>A hard pull-up to bleed speed.</summary>
@@ -64,6 +70,41 @@ public enum ManeuverKind
     Wingover,
     /// <summary>A high-G 360° roll.</summary>
     HighGBarrelRoll,
+}
+
+/// <summary>
+/// How many aircraft a tactic involves. <see cref="Solo"/> tactics are flown by one
+/// aircraft with no coordination; <see cref="Element"/> tactics are flown by two or more
+/// aircraft of the element, each taking a role (a <c>side</c>), so the element acts as one.
+/// The selection logic only offers an <see cref="Element"/> tactic when a live mate is in
+/// the right context to fly it.
+/// </summary>
+public enum ManeuverScope
+{
+    /// <summary>A single aircraft; no coordination required.</summary>
+    Solo,
+    /// <summary>Two or more aircraft of the element; coordinated, each takes a role.</summary>
+    Element,
+}
+
+/// <summary>
+/// What a tactic is for. <see cref="Offensive"/> tactics attack; <see cref="Defensive"/>
+/// tactics evade; <see cref="Energy"/> tactics manage energy; <see cref="Repositioning"/>
+/// tactics reposition a single aircraft; <see cref="Formation"/> tactics shape the element
+/// (dig/pinch, cross turn, pump, hook turn).
+/// </summary>
+public enum ManeuverPurpose
+{
+    /// <summary>An attack (offense).</summary>
+    Offensive,
+    /// <summary>An evasion (defense).</summary>
+    Defensive,
+    /// <summary>Energy management (yo-yos, extension).</summary>
+    Energy,
+    /// <summary>Repositioning a single aircraft (180° turns, rolls).</summary>
+    Repositioning,
+    /// <summary>Shaping the element (formation maneuvers).</summary>
+    Formation,
 }
 
 /// <summary>
@@ -112,7 +153,10 @@ public static class Maneuvers
         ManeuverKind.BarrelRollAttack => 4.0,
         ManeuverKind.HighSideGunsPass => 4.0,
         ManeuverKind.Sandwich => 6.0,
+        ManeuverKind.OffensiveSplit => 6.0,
+        ManeuverKind.Pincer => 6.0,
         ManeuverKind.DefensiveSplit => 4.0,
+        ManeuverKind.ThachWeave => 6.0,
         ManeuverKind.Break => 3.0,
         ManeuverKind.Pitchback => 3.0,
         ManeuverKind.GunsDefense => 3.0,
@@ -133,20 +177,77 @@ public static class Maneuvers
     };
 
     /// <summary>
+    /// How many aircraft <paramref name="kind"/> involves. The <see cref="ManeuverScope.Element"/>
+    /// tactics (combat spread, sandwich, offensive split, pincer, defensive split, Thach weave)
+    /// are flown by two or more aircraft of the element, each taking a role (a <c>side</c>); the
+    /// selection logic only offers them when a live mate is in the right context to fly one.
+    /// </summary>
+    public static ManeuverScope Scope(ManeuverKind kind) => kind switch
+    {
+        ManeuverKind.CombatSpread => ManeuverScope.Element,
+        ManeuverKind.Sandwich => ManeuverScope.Element,
+        ManeuverKind.OffensiveSplit => ManeuverScope.Element,
+        ManeuverKind.Pincer => ManeuverScope.Element,
+        ManeuverKind.DefensiveSplit => ManeuverScope.Element,
+        ManeuverKind.ThachWeave => ManeuverScope.Element,
+        _ => ManeuverScope.Solo,
+    };
+
+    /// <summary>
+    /// What <paramref name="kind"/> is for: <see cref="ManeuverPurpose.Offensive"/> (attack),
+    /// <see cref="ManeuverPurpose.Defensive"/> (evasion), <see cref="ManeuverPurpose.Energy"/>
+    /// (yo-yos/extension), or <see cref="ManeuverPurpose.Repositioning"/> (180° turns/rolls).
+    /// </summary>
+    public static ManeuverPurpose Purpose(ManeuverKind kind) => kind switch
+    {
+        ManeuverKind.CombatSpread => ManeuverPurpose.Offensive,
+        ManeuverKind.BarrelRollAttack => ManeuverPurpose.Offensive,
+        ManeuverKind.HighSideGunsPass => ManeuverPurpose.Offensive,
+        ManeuverKind.Sandwich => ManeuverPurpose.Offensive,
+        ManeuverKind.OffensiveSplit => ManeuverPurpose.Offensive,
+        ManeuverKind.Pincer => ManeuverPurpose.Offensive,
+        ManeuverKind.DefensiveSplit => ManeuverPurpose.Defensive,
+        ManeuverKind.ThachWeave => ManeuverPurpose.Defensive,
+        ManeuverKind.Break => ManeuverPurpose.Defensive,
+        ManeuverKind.Pitchback => ManeuverPurpose.Defensive,
+        ManeuverKind.GunsDefense => ManeuverPurpose.Defensive,
+        ManeuverKind.DefensiveSpiral => ManeuverPurpose.Defensive,
+        ManeuverKind.Scissors => ManeuverPurpose.Defensive,
+        ManeuverKind.FlatScissors => ManeuverPurpose.Defensive,
+        ManeuverKind.RollingScissors => ManeuverPurpose.Defensive,
+        ManeuverKind.LagDisplacementRoll => ManeuverPurpose.Defensive,
+        ManeuverKind.LowYoYo => ManeuverPurpose.Energy,
+        ManeuverKind.HighYoYo => ManeuverPurpose.Energy,
+        ManeuverKind.HighYoYoDefense => ManeuverPurpose.Energy,
+        ManeuverKind.UnloadedExtension => ManeuverPurpose.Energy,
+        ManeuverKind.Immelmann => ManeuverPurpose.Repositioning,
+        ManeuverKind.SplitS => ManeuverPurpose.Repositioning,
+        ManeuverKind.Wingover => ManeuverPurpose.Repositioning,
+        ManeuverKind.HighGBarrelRoll => ManeuverPurpose.Repositioning,
+        _ => ManeuverPurpose.Repositioning,
+    };
+
+    /// <summary>
     /// Compute the control commands for <paramref name="kind"/> at the given
     /// <paramref name="phase"/> (0..1) through its duration.
     /// <paramref name="reference"/> is the target (offensive) or threat (defensive)
     /// position, used to aim the turn; pass null for self-contained maneuvers.
-    /// <paramref name="side"/> (+1 high / -1 low) selects the sandwich's attack side.
+    /// <paramref name="side"/> selects the role in an element tactic: sandwich +1 high /
+    /// -1 low; combat spread / defensive split +1 / -1 break direction; Thach weave +1
+    /// breaker / -1 straight; pincer +1 right flank / -1 left flank; offensive split +1
+    /// front / -1 flank. 0 means no role (the maneuver flies its solo shape).
     /// </summary>
     public static ControlCommands Commands(ManeuverKind kind, Aircraft a, double phase, Vec3? reference, int side = 0)
         => kind switch
         {
-            ManeuverKind.CombatSpread => CombatSpread(a, phase, reference),
+            ManeuverKind.CombatSpread => CombatSpread(a, phase, reference, side),
             ManeuverKind.BarrelRollAttack => BarrelRollAttack(a, phase, reference),
             ManeuverKind.HighSideGunsPass => HighSideGunsPass(a, phase, reference),
             ManeuverKind.Sandwich => Sandwich(a, phase, reference, side),
-            ManeuverKind.DefensiveSplit => DefensiveSplit(a, phase, reference),
+            ManeuverKind.OffensiveSplit => OffensiveSplit(a, phase, reference, side),
+            ManeuverKind.Pincer => Pincer(a, phase, reference, side),
+            ManeuverKind.DefensiveSplit => DefensiveSplit(a, phase, reference, side),
+            ManeuverKind.ThachWeave => ThachWeave(a, phase, reference, side),
             ManeuverKind.Break => Break(a, phase, reference),
             ManeuverKind.Pitchback => Pitchback(a, phase),
             ManeuverKind.GunsDefense => GunsDefense(a, phase, reference),
@@ -168,11 +269,17 @@ public static class Maneuvers
 
     // --- Offensive ---------------------------------------------------------------
 
-    /// <summary>After a launch, spread away from the target to dodge its counter-attack.</summary>
-    private static ControlCommands CombatSpread(Aircraft a, double phase, Vec3? reference)
+    /// <summary>
+    /// After a launch, spread away from the target to dodge its counter-attack. With a
+    /// <paramref name="side"/> the element breaks in opposite directions (leader +1 right,
+    /// wingman -1 left) so the mates separate instead of presenting one combined track;
+    /// with no side a lone aircraft breaks away from the target as before.
+    /// </summary>
+    private static ControlCommands CombatSpread(Aircraft a, double phase, Vec3? reference, int side)
     {
         var t = Duration(ManeuverKind.CombatSpread);
-        var turn = TurnDir(a, reference, toward: false) * TurnRateFor(Math.PI * 0.5, t);
+        var dir = side == 0 ? TurnDir(a, reference, toward: false) : (double)side;
+        var turn = dir * TurnRateFor(Math.PI * 0.5, t);
         return new() { Turn = turn, Climb = 50, Throttle = 1.0, Afterburner = true };
     }
 
@@ -206,14 +313,75 @@ public static class Maneuvers
         return new() { Turn = turn, Climb = climb, Throttle = 1.0, Afterburner = true };
     }
 
+    /// <summary>
+    /// An offensive split: the element splits and each aircraft attacks from a different
+    /// direction. Phase 1: the front (side +1) drives at the target while the flank
+    /// (side -1) swings wide; phase 2: both converge on the target from their different
+    /// approaches, so the defender cannot cover both.
+    /// </summary>
+    private static ControlCommands OffensiveSplit(Aircraft a, double phase, Vec3? reference, int side)
+    {
+        var t = Duration(ManeuverKind.OffensiveSplit);
+        // The flank swings wide only in the first half; then both drive at the target.
+        var toward = !(phase < 0.5 && side < 0);
+        var turn = TurnDir(a, reference, toward) * TurnRateFor(Math.PI * 0.5, t);
+        return new() { Turn = turn, Climb = 50, Throttle = 1.0, Afterburner = true };
+    }
+
+    /// <summary>
+    /// A pincer: two attackers converge on the target from opposite flanks. Phase 1: each
+    /// swings out to its own flank (side +1 right, side -1 left); phase 2: both converge
+    /// on the target, trapping it between them.
+    /// </summary>
+    private static ControlCommands Pincer(Aircraft a, double phase, Vec3? reference, int side)
+    {
+        var t = Duration(ManeuverKind.Pincer);
+        // Phase 1: swing out to this aircraft's flank (right for +1, left for -1);
+        // phase 2: converge on the target from the flanks.
+        var turn = phase < 0.5
+            ? (side >= 0 ? 1.0 : -1.0) * MaxTurn
+            : TurnDir(a, reference, toward: true) * TurnRateFor(Math.PI * 0.5, t);
+        return new() { Turn = turn, Climb = 0, Throttle = 1.0, Afterburner = true };
+    }
+
     // --- Defensive ---------------------------------------------------------------
 
-    /// <summary>Split away from the attacker to break its guns envelope.</summary>
-    private static ControlCommands DefensiveSplit(Aircraft a, double phase, Vec3? reference)
+    /// <summary>
+    /// Split away from the attacker to break its guns envelope. With a
+    /// <paramref name="side"/> the element splits in opposite directions (one +1, one -1)
+    /// so the two aircraft separate and the attacker cannot cover both; with no side a lone
+    /// aircraft splits away from the attacker as before.
+    /// </summary>
+    private static ControlCommands DefensiveSplit(Aircraft a, double phase, Vec3? reference, int side)
     {
         var t = Duration(ManeuverKind.DefensiveSplit);
-        var turn = TurnDir(a, reference, toward: false) * TurnRateFor(Math.PI * 0.7, t);
+        var dir = side == 0 ? TurnDir(a, reference, toward: false) : (double)side;
+        var turn = dir * TurnRateFor(Math.PI * 0.7, t);
         return new() { Turn = turn, Climb = -100, Throttle = 1.0, Afterburner = true };
+    }
+
+    /// <summary>
+    /// A Thach weave: a head-on defense flown by two aircraft. Phase 1: the breaker
+    /// (side +1) breaks hard away from the attacker and climbs while the straight
+    /// (side -1) flies on to draw the attacker's pursuit. Phase 2: the straight turns and
+    /// attacks the attacker from behind while the breaker levels out to rejoin.
+    /// </summary>
+    private static ControlCommands ThachWeave(Aircraft a, double phase, Vec3? reference, int side)
+    {
+        var isBreaker = side > 0;
+        var phase1 = phase < 0.5;
+        // Phase 1: the breaker (side +1) breaks hard away and climbs; the straight
+        // (side -1) flies on at full power to draw the attacker. Phase 2: the straight
+        // turns and attacks from behind; the breaker levels out (part power) to rejoin.
+        var breaking = phase1 && isBreaker;
+        var attacking = !phase1 && !isBreaker;
+        var levelingOut = !phase1 && isBreaker;
+        var turn = breaking ? TurnDir(a, reference, toward: false) * MaxTurn
+                   : attacking ? TurnDir(a, reference, toward: true) * MaxTurn
+                   : 0;
+        var climb = breaking ? 100 : 0;
+        var afterburner = !levelingOut;
+        return new() { Turn = turn, Climb = climb, Throttle = afterburner ? 1.0 : 0.6, Afterburner = afterburner };
     }
 
     /// <summary>A hard break away from the threat.</summary>

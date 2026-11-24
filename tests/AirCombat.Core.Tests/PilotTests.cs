@@ -384,7 +384,9 @@ public class PilotTests
         var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(gunAmmo: 300));
         var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 7_900), new Loadout(gunAmmo: 300));
         sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
-        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_000)); // 1 km ahead of the leader
+        // The target is above both mates (not level), so the pair runs a sandwich
+        // (converging from opposite sides, leader high, wingman low) rather than a pincer.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_600)); // ~1 km ahead, above
         sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(leader); sq.Members.Add(wingman);
@@ -403,6 +405,132 @@ public class PilotTests
         Assert.Equal(ManeuverKind.Sandwich, wpilot.ActiveManeuver);
         Assert.True(lpilot.ClimbCommand > 0, "the leader should take the high side");
         Assert.True(wpilot.ClimbCommand < 0, "the wingman should take the low side");
+    }
+
+    [Fact]
+    public void Two_Mates_On_A_Level_Target_Run_A_Pincer()
+    {
+        var sim = NewSim();
+        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(gunAmmo: 300));
+        var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 7_900), new Loadout(gunAmmo: 300));
+        sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
+        // The target is level with the leader (same altitude), so the pair runs a pincer
+        // (converging from opposite flanks) rather than a sandwich.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_000)); // 1 km ahead, level
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(leader); sq.Members.Add(wingman);
+        var lpilot = new Pilot { Aircraft = leader, Squadron = sq };
+        var wpilot = new Pilot { Aircraft = wingman, Squadron = sq };
+        sim.AddPilot(lpilot); sim.AddPilot(wpilot);
+
+        leader.Contacts.Add(ContactOn(b, leader.Pos));
+        wingman.Contacts.Add(ContactOn(b, wingman.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        lpilot.Update(sim, 0.1); // leader acquires the target → pincer
+        wpilot.Update(sim, 0.1); // wingman is on the same target → pincer
+
+        Assert.Equal(ManeuverKind.Pincer, lpilot.ActiveManeuver);
+        Assert.Equal(ManeuverKind.Pincer, wpilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_Free_Mate_Nearby_Triggers_An_OffensiveSplit()
+    {
+        var sim = NewSim();
+        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(gunAmmo: 300));
+        var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 7_900), new Loadout(gunAmmo: 300));
+        sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_600)); // above, not level
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(leader); sq.Members.Add(wingman);
+        var lpilot = new Pilot { Aircraft = leader, Squadron = sq };
+        var wpilot = new Pilot { Aircraft = wingman, Squadron = sq };
+        sim.AddPilot(lpilot); sim.AddPilot(wpilot);
+
+        // The leader sees the target (in envelope) → attacks. The wingman sees nothing
+        // (no contact) → loiters (free) and is nearby, so the leader runs an offensive split.
+        leader.Contacts.Add(ContactOn(b, leader.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        lpilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Attack, lpilot.State);
+        Assert.Equal(ManeuverKind.OffensiveSplit, lpilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_HeadOn_Aircraft_With_A_Mate_Triggers_A_ThachWeave()
+    {
+        var sim = NewSim();
+        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(gunAmmo: 300), heading: 0);
+        leader.Speed = 300;
+        var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 7_900), new Loadout(gunAmmo: 300), heading: 0);
+        wingman.Speed = 300;
+        sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
+        // The leader's current target (off to the side, in the guns envelope).
+        var c = NewAircraft(sim, Faction.Red, new Vec3(20_300, 20_500, 8_000));
+        sim.Aircraft.Add(c);
+        // A head-on enemy (directly ahead, closing fast) that is NOT the leader's target.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_000), heading: Math.PI);
+        b.Speed = 300;
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(leader); sq.Members.Add(wingman);
+        var lpilot = new Pilot { Aircraft = leader, Squadron = sq };
+        var wpilot = new Pilot { Aircraft = wingman, Squadron = sq };
+        sim.AddPilot(lpilot); sim.AddPilot(wpilot);
+
+        // The leader sees both; c has the higher quality so it is the target, and b is the
+        // head-on threat. The weave supersedes the guns attack on c.
+        leader.Contacts.Add(new Contact { TargetId = c.Id, EstimatedPosition = c.Pos, EstimatedVelocity = Vec3.Zero, Range = (c.Pos - leader.Pos).Length, Quality = 1.0, Source = SensorType.Radar });
+        leader.Contacts.Add(new Contact { TargetId = b.Id, EstimatedPosition = b.Pos, EstimatedVelocity = b.Velocity, Range = (b.Pos - leader.Pos).Length, Quality = 0.5, Source = SensorType.Radar });
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        lpilot.Update(sim, 0.1);
+
+        Assert.Equal(ManeuverKind.ThachWeave, lpilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_Mate_Also_Evading_Triggers_A_Coordinated_DefensiveSplit()
+    {
+        var sim = NewSim();
+        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 5_000));
+        leader.Speed = 300;
+        var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 5_000));
+        wingman.Speed = 300;
+        sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(leader); sq.Members.Add(wingman);
+        var lpilot = new Pilot { Aircraft = leader, Squadron = sq };
+        var wpilot = new Pilot { Aircraft = wingman, Squadron = sq };
+        sim.AddPilot(lpilot); sim.AddPilot(wpilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // Both have an inbound missile ahead at moderate range → both evade. The wingman
+        // (updated second) sees the leader in Evade and runs a coordinated defensive split.
+        foreach (var a in new[] { leader, wingman })
+        {
+            var m = new Missile(sim.NextId())
+            {
+                Type = MissileTypes.Ir,
+                LauncherId = 999,
+                Faction = Faction.Red,
+                TargetId = a.Id,
+                Pos = a.Pos + Vec3.FromHeading(0) * 3_000,
+                Vel = Vec3.FromHeading(Math.PI) * 300, // closing in
+            };
+            sim.Missiles.Add(m);
+        }
+
+        lpilot.Update(sim, 0.1);
+        wpilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Evade, wpilot.State);
+        Assert.Equal(ManeuverKind.DefensiveSplit, wpilot.ActiveManeuver);
     }
 
     [Theory]

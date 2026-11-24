@@ -75,6 +75,35 @@ public class ManeuverTests
         Assert.Equal(c1.Afterburner, c2.Afterburner);
     }
 
+    // --- Classification (scope × purpose) ------------------------------------------
+    // Every tactic has an explicit (scope × purpose) class: element tactics (two or more
+    // aircraft, each taking a role) vs solo, and offensive / defensive / energy /
+    // repositioning. The selection logic relies on this to offer an element tactic only
+    // when a live mate is in the right context.
+
+    [Theory]
+    [InlineData(ManeuverKind.CombatSpread, ManeuverScope.Element, ManeuverPurpose.Offensive)]
+    [InlineData(ManeuverKind.Sandwich, ManeuverScope.Element, ManeuverPurpose.Offensive)]
+    [InlineData(ManeuverKind.OffensiveSplit, ManeuverScope.Element, ManeuverPurpose.Offensive)]
+    [InlineData(ManeuverKind.Pincer, ManeuverScope.Element, ManeuverPurpose.Offensive)]
+    [InlineData(ManeuverKind.DefensiveSplit, ManeuverScope.Element, ManeuverPurpose.Defensive)]
+    [InlineData(ManeuverKind.ThachWeave, ManeuverScope.Element, ManeuverPurpose.Defensive)]
+    [InlineData(ManeuverKind.Break, ManeuverScope.Solo, ManeuverPurpose.Defensive)]
+    [InlineData(ManeuverKind.Scissors, ManeuverScope.Solo, ManeuverPurpose.Defensive)]
+    [InlineData(ManeuverKind.LagDisplacementRoll, ManeuverScope.Solo, ManeuverPurpose.Defensive)]
+    [InlineData(ManeuverKind.LowYoYo, ManeuverScope.Solo, ManeuverPurpose.Energy)]
+    [InlineData(ManeuverKind.HighYoYo, ManeuverScope.Solo, ManeuverPurpose.Energy)]
+    [InlineData(ManeuverKind.UnloadedExtension, ManeuverScope.Solo, ManeuverPurpose.Energy)]
+    [InlineData(ManeuverKind.Immelmann, ManeuverScope.Solo, ManeuverPurpose.Repositioning)]
+    [InlineData(ManeuverKind.SplitS, ManeuverScope.Solo, ManeuverPurpose.Repositioning)]
+    [InlineData(ManeuverKind.HighGBarrelRoll, ManeuverScope.Solo, ManeuverPurpose.Repositioning)]
+    public void Tactics_Are_Classified_By_Scope_And_Purpose(
+        ManeuverKind kind, ManeuverScope expectedScope, ManeuverPurpose expectedPurpose)
+    {
+        Assert.Equal(expectedScope, Maneuvers.Scope(kind));
+        Assert.Equal(expectedPurpose, Maneuvers.Purpose(kind));
+    }
+
     // --- Direction: toward vs away ---------------------------------------------------
 
     [Theory]
@@ -247,5 +276,73 @@ public class ManeuverTests
         var low = Maneuvers.Commands(ManeuverKind.Sandwich, a, 0.5, RefNorth, side: -1);
         Assert.True(high.Climb > 0 && low.Climb < 0,
             $"Sandwich sides should diverge vertically ({high.Climb:F0} vs {low.Climb:F0})");
+    }
+
+    // --- Element tactics (coordinated, role-based) ---------------------------------
+    // The element tactics take a side (+1 / -1) so the aircraft of the element act in
+    // opposite directions. These pin that the roles diverge (separate) as intended.
+
+    [Fact]
+    public void CombatSpread_Sides_Break_In_Opposite_Directions()
+    {
+        var a = NewAircraft();
+        var right = Maneuvers.Commands(ManeuverKind.CombatSpread, a, 0.5, RefNorth, side: 1);
+        var left = Maneuvers.Commands(ManeuverKind.CombatSpread, a, 0.5, RefNorth, side: -1);
+        Assert.True(right.Turn > 0 && left.Turn < 0,
+            $"the element should break in opposite directions ({right.Turn:F2} / {left.Turn:F2})");
+    }
+
+    [Fact]
+    public void DefensiveSplit_Sides_Split_In_Opposite_Directions()
+    {
+        var a = NewAircraft();
+        var right = Maneuvers.Commands(ManeuverKind.DefensiveSplit, a, 0.5, RefNorth, side: 1);
+        var left = Maneuvers.Commands(ManeuverKind.DefensiveSplit, a, 0.5, RefNorth, side: -1);
+        Assert.True(right.Turn > 0 && left.Turn < 0,
+            $"the element should split in opposite directions ({right.Turn:F2} / {left.Turn:F2})");
+    }
+
+    [Fact]
+    public void OffensiveSplit_Front_Drives_Flank_Swings_Wide_Then_Both_Converge()
+    {
+        var a = NewAircraft();
+        var front1 = Maneuvers.Commands(ManeuverKind.OffensiveSplit, a, 0.25, RefNorth, side: 1);
+        var flank1 = Maneuvers.Commands(ManeuverKind.OffensiveSplit, a, 0.25, RefNorth, side: -1);
+        var front2 = Maneuvers.Commands(ManeuverKind.OffensiveSplit, a, 0.75, RefNorth, side: 1);
+        var flank2 = Maneuvers.Commands(ManeuverKind.OffensiveSplit, a, 0.75, RefNorth, side: -1);
+        Assert.True(front1.Turn > 0, $"the front should drive at the target in phase 1, got {front1.Turn:F2}");
+        Assert.True(flank1.Turn < 0, $"the flank should swing wide in phase 1, got {flank1.Turn:F2}");
+        Assert.True(front2.Turn > 0 && flank2.Turn > 0,
+            $"both should converge on the target in phase 2 ({front2.Turn:F2} / {flank2.Turn:F2})");
+    }
+
+    [Fact]
+    public void Pincer_Swings_To_Opposite_Flanks_Then_Converges()
+    {
+        var a = NewAircraft();
+        var right1 = Maneuvers.Commands(ManeuverKind.Pincer, a, 0.25, RefNorth, side: 1);
+        var left1 = Maneuvers.Commands(ManeuverKind.Pincer, a, 0.25, RefNorth, side: -1);
+        var right2 = Maneuvers.Commands(ManeuverKind.Pincer, a, 0.75, RefNorth, side: 1);
+        var left2 = Maneuvers.Commands(ManeuverKind.Pincer, a, 0.75, RefNorth, side: -1);
+        Assert.True(right1.Turn > 0 && left1.Turn < 0,
+            $"phase 1 should swing to opposite flanks ({right1.Turn:F2} / {left1.Turn:F2})");
+        Assert.True(right2.Turn > 0 && left2.Turn > 0,
+            $"phase 2 should converge on the target ({right2.Turn:F2} / {left2.Turn:F2})");
+    }
+
+    [Fact]
+    public void ThachWeave_Breaker_Breaks_Straight_Flies_On_Then_Attacks()
+    {
+        var a = NewAircraft();
+        var breaker1 = Maneuvers.Commands(ManeuverKind.ThachWeave, a, 0.25, RefNorth, side: 1);
+        var straight1 = Maneuvers.Commands(ManeuverKind.ThachWeave, a, 0.25, RefNorth, side: -1);
+        var breaker2 = Maneuvers.Commands(ManeuverKind.ThachWeave, a, 0.75, RefNorth, side: 1);
+        var straight2 = Maneuvers.Commands(ManeuverKind.ThachWeave, a, 0.75, RefNorth, side: -1);
+        Assert.True(breaker1.Turn < 0 && breaker1.Climb > 0,
+            $"the breaker should break away and climb in phase 1 (turn {breaker1.Turn:F2}, climb {breaker1.Climb:F0})");
+        Assert.True(Math.Abs(straight1.Turn) < 1e-9, "the straight should fly on (wings level) in phase 1");
+        Assert.True(Math.Abs(breaker2.Turn) < 1e-9, "the breaker should level out (wings level) in phase 2");
+        Assert.False(breaker2.Afterburner, "the breaker should be at part power in phase 2");
+        Assert.True(straight2.Turn > 0, $"the straight should attack from behind in phase 2, got {straight2.Turn:F2}");
     }
 }

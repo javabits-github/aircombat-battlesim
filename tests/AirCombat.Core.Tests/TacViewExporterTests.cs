@@ -198,9 +198,9 @@ public class TacViewExporterTests
         // since Tacview has no wreck model for a Destroyed missile); platforms get
         // Destroyed (wreck).
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
-        // 3000 ticks (300 s): the first aircraft losses in this battle occur around 260 s,
+        // 5000 ticks (500 s): the first aircraft losses in this battle occur around 306 s,
         // so this reliably includes both projectile ends and platform deaths.
-        var (_, output) = Run(Scenarios.ModernBattle(roster), 3_000);
+        var (_, output) = Run(Scenarios.ModernBattle(roster), 5_000);
         var lines = Lines(output);
 
         // Collect each object id by type, from its position records.
