@@ -627,6 +627,78 @@ public class PilotTests
         Assert.True(a.Afterburner, "Expected afterburners while breaking from the SAM envelope");
     }
 
+    // --- Terrain avoidance -------------------------------------------------------
+    // The final safety check: an aircraft that is low (below the minimum safe altitude
+    // above the terrain) and descending pulls up hard, regardless of its tactical state,
+    // so a pursuit dive / maneuver / navigation leg never carries it into the ground.
+
+    [Fact]
+    public void A_Low_Descending_Aircraft_Pulls_Up_To_Avoid_Terrain()
+    {
+        var sim = NewSim();
+        // 300 m (below the 500 m minimum safe altitude) and descending. The state logic
+        // (a search loiter toward the 0 m task point) would command a descent, but the
+        // terrain-avoidance check must override it with a hard pull-up.
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 300));
+        a.ClimbRate = -50; // descending
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1);
+
+        Assert.True(pilot.ClimbCommand > 0,
+            $"Expected a hard pull-up (climb), got ClimbCommand {pilot.ClimbCommand:F1}");
+        Assert.Equal(0.0, pilot.RollCommand, 9); // wings level to maximise climb authority
+    }
+
+    [Fact]
+    public void A_Low_Level_Aircraft_Does_Not_Pull_Up()
+    {
+        var sim = NewSim();
+        // 300 m (below the threshold) but *level* (not descending): the aircraft is not in
+        // immediate danger, so the pull-up must not fire (it would waste energy climbing).
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 300));
+        a.ClimbRate = 0; // level flight
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1);
+
+        // The search loiter toward the 0 m task point commands a gentle descent; the
+        // terrain-avoidance check must leave it alone (the aircraft is not descending).
+        Assert.True(pilot.ClimbCommand < 0,
+            $"Expected the loiter descent to stand (no pull-up), got ClimbCommand {pilot.ClimbCommand:F1}");
+    }
+
+    [Fact]
+    public void A_Low_Descending_Aircraft_Does_Not_Crash_Into_Terrain()
+    {
+        var sim = NewSim();
+        // 300 m and diving at -100 m/s: without the pull-up this would reach the ground in
+        // ~3 s and crash. The terrain-avoidance check must pull it out in time.
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 300));
+        a.ClimbRate = -100; // a fast dive
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        for (var i = 0; i < 100; i++) // 10 s of flight
+            sim.Tick(0.1);
+
+        Assert.True(a.Alive, "The aircraft should have pulled up and survived, not crashed into terrain");
+    }
+
     // --- Honest target acquisition (no god view) ---------------------------------
 
     [Fact]

@@ -111,6 +111,10 @@ public sealed class Pilot
     private ManeuverKind? _maneuverStartedThisTick;
 
     private const double MaxTurn = 2.2; // rad/s of commanded yaw
+    // Minimum safe altitude above the terrain (m AGL). Below this, a descending aircraft
+    // pulls up hard (see the terrain-avoidance check in UpdateBody) so a pursuit dive, a
+    // maneuver, or a navigation leg never carries it into the ground.
+    private const double MinSafeAltitude = 500;
 
     /// <summary>React to a new squadron order by entering the appropriate state.</summary>
     public void OnNewOrder(BattleSimulation sim)
@@ -227,6 +231,7 @@ public sealed class Pilot
             // which the built-in scenarios never create.)
             var estimate = ew?.InboundMissileEstimate ?? threat.Pos;
             DoEvade(sim, estimate, dt);
+            ApplyTerrainAvoidance(sim); // a low evasion must not dive into the ground
             return;
         }
 
@@ -256,6 +261,7 @@ public sealed class Pilot
             TurnCommand = 0;      // wings level to maximise lift
             a.Throttle = 1.0;
             a.Afterburner = true;
+            ApplyTerrainAvoidance(sim); // a low stall recovery must not reach the ground
             return;
         }
 
@@ -280,6 +286,7 @@ public sealed class Pilot
                     ClimbCommand = a.Altitude > 12_000 ? -100 : 100; // pop out of the envelope
                     a.Throttle = 1.0;
                     a.Afterburner = true;
+                    ApplyTerrainAvoidance(sim); // a low break-away must not reach the ground
                     return;
                 }
             }
@@ -453,6 +460,33 @@ public sealed class Pilot
             a.Afterburner = a.Fuel > a.Model.FuelReserve * 2;
             if (outOfMap)
                 sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} returning to the battle area");
+        }
+
+        // 4. Terrain avoidance: the final safety check (see ApplyTerrainAvoidance).
+        ApplyTerrainAvoidance(sim);
+    }
+
+    /// <summary>
+    /// The terrain-avoidance pull-up. If the aircraft is below the minimum safe altitude
+    /// above the terrain and descending, override the climb command with a hard pull-up and
+    /// level the maneuver roll, so the aircraft climbs out of the ground instead of crashing
+    /// into it. The turn command is left alone so any active steering (e.g. the map-boundary
+    /// override) is preserved. Called from <b>every</b> path out of <see cref="UpdateBody"/>
+    /// — the early-return safety states (missile inbound, stall recovery, SAM avoidance) and
+    /// the final check — so no tactical state or maneuver can carry the aircraft into the
+    /// terrain. Terrain is public map information (the pilot knows the map), so this is
+    /// honest sensing, not a god view.
+    /// </summary>
+    private void ApplyTerrainAvoidance(BattleSimulation sim)
+    {
+        var a = Aircraft;
+        var ground = sim.Area.Terrain.HeightAt(a.Pos.X, a.Pos.Y);
+        if (a.Altitude - ground < MinSafeAltitude && a.ClimbRate < 0)
+        {
+            ClimbCommand = 200;   // hard pull-up (the flight model clamps it to excess power)
+            RollCommand = 0;       // level the maneuver roll (self-rights to maximise climb authority)
+            a.Throttle = 1.0;
+            a.Afterburner = a.Fuel > a.Model.FuelReserve * 2;
         }
     }
 
