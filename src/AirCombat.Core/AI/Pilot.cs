@@ -231,7 +231,7 @@ public sealed class Pilot
             // which the built-in scenarios never create.)
             var estimate = ew?.InboundMissileEstimate ?? threat.Pos;
             DoEvade(sim, estimate, dt);
-            ApplyTerrainAvoidance(sim); // a low evasion must not dive into the ground
+            ApplyAltitudeSafety(sim); // a low evasion must not dive into the ground
             return;
         }
 
@@ -261,7 +261,7 @@ public sealed class Pilot
             TurnCommand = 0;      // wings level to maximise lift
             a.Throttle = 1.0;
             a.Afterburner = true;
-            ApplyTerrainAvoidance(sim); // a low stall recovery must not reach the ground
+            ApplyAltitudeSafety(sim); // a low stall recovery must not reach the ground
             return;
         }
 
@@ -286,7 +286,7 @@ public sealed class Pilot
                     ClimbCommand = a.Altitude > 12_000 ? -100 : 100; // pop out of the envelope
                     a.Throttle = 1.0;
                     a.Afterburner = true;
-                    ApplyTerrainAvoidance(sim); // a low break-away must not reach the ground
+                    ApplyAltitudeSafety(sim); // a low break-away must not reach the ground
                     return;
                 }
             }
@@ -463,7 +463,7 @@ public sealed class Pilot
         }
 
         // 4. Terrain avoidance: the final safety check (see ApplyTerrainAvoidance).
-        ApplyTerrainAvoidance(sim);
+        ApplyAltitudeSafety(sim);
     }
 
     /// <summary>
@@ -471,11 +471,11 @@ public sealed class Pilot
     /// above the terrain and descending, override the climb command with a hard pull-up and
     /// level the maneuver roll, so the aircraft climbs out of the ground instead of crashing
     /// into it. The turn command is left alone so any active steering (e.g. the map-boundary
-    /// override) is preserved. Called from <b>every</b> path out of <see cref="UpdateBody"/>
-    /// — the early-return safety states (missile inbound, stall recovery, SAM avoidance) and
-    /// the final check — so no tactical state or maneuver can carry the aircraft into the
-    /// terrain. Terrain is public map information (the pilot knows the map), so this is
-    /// honest sensing, not a god view.
+    /// override) is preserved. Called from every path out of <see cref="UpdateBody"/> via
+    /// <see cref="ApplyAltitudeSafety"/> — the early-return safety states (missile inbound,
+    /// stall recovery, SAM avoidance) and the final check — so no tactical state or maneuver
+    /// can carry the aircraft into the terrain. Terrain is public map information (the pilot
+    /// knows the map), so this is honest sensing, not a god view.
     /// </summary>
     private void ApplyTerrainAvoidance(BattleSimulation sim)
     {
@@ -488,6 +488,39 @@ public sealed class Pilot
             a.Throttle = 1.0;
             a.Afterburner = a.Fuel > a.Model.FuelReserve * 2;
         }
+    }
+
+    /// <summary>
+    /// The combat-altitude hold. A jet that has bled below the squadron's preferred combat
+    /// altitude (from the energy bleed of combat turns — a hard turn's induced drag consumes
+    /// the excess power that would otherwise hold height) climbs back up to it, using
+    /// afterburner to recover the lost energy (a real pilot's yo-yo, at a fuel cost). This
+    /// is normal energy management that keeps the fight at a realistic altitude instead of
+    /// letting it drift down to the deck; it is distinct from the terrain-avoidance last
+    /// resort (<see cref="ApplyTerrainAvoidance"/>), which only fires near the ground.
+    /// </summary>
+    private void ApplyCombatAltitudeHold(BattleSimulation sim)
+    {
+        var a = Aircraft;
+        if (a.Altitude < Squadron.CombatAltitude && a.ClimbRate < 0)
+        {
+            ClimbCommand = Math.Max(ClimbCommand, 100);
+            a.Throttle = 1.0;
+            a.Afterburner = a.Fuel > a.Model.FuelReserve * 2;
+        }
+    }
+
+    /// <summary>
+    /// The altitude-safety pass: the combat-altitude hold (in every state except Rtb, where
+    /// the jet is deliberately descending to its base) followed by the terrain-avoidance
+    /// pull-up. Called from every path out of <see cref="UpdateBody"/> so no tactical state
+    /// or maneuver can carry the aircraft into the ground or let it drift to the deck.
+    /// </summary>
+    private void ApplyAltitudeSafety(BattleSimulation sim)
+    {
+        if (State != PilotState.Rtb)
+            ApplyCombatAltitudeHold(sim);
+        ApplyTerrainAvoidance(sim);
     }
 
     // --- Radio / communications ---------------------------------------------------

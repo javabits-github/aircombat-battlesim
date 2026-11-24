@@ -45,6 +45,15 @@ public sealed class Squadron
     public List<Aircraft> Members { get; } = new();
     /// <summary>The current order (defaults to Hold).</summary>
     public SquadronOrder Order { get; private set; } = new();
+    /// <summary>The built-in default combat altitude (meters) when a spec doesn't set one.</summary>
+    public const double DefaultCombatAltitude = 5_000;
+    /// <summary>
+    /// The preferred combat altitude (meters) this squadron holds during engagement. A jet
+    /// that bleeds below it (from combat-turn energy bleed) climbs back up, so the fight is
+    /// held at a realistic altitude instead of skimming the deck. Resolved from the scenario
+    /// spec (or the built-in default) at construction.
+    /// </summary>
+    public double CombatAltitude { get; init; } = DefaultCombatAltitude;
     /// <summary>Whether the wipeout has already been reported (so it is reported once).</summary>
     public bool WipeoutReported { get; set; }
     /// <summary>
@@ -100,7 +109,7 @@ public sealed class Squadron
         var h = leader.Heading;
         var x = leader.Pos.X + off.X * Math.Cos(h) + off.Y * Math.Sin(h);
         var y = leader.Pos.Y - off.X * Math.Sin(h) + off.Y * Math.Cos(h);
-        return new Vec3(x, y, Math.Max(100, leader.Altitude + off.Z));
+        return new Vec3(x, y, Math.Max(CombatAltitude, leader.Altitude + off.Z));
     }
 
     private static Vec3 SlotOffset(int role) => role switch

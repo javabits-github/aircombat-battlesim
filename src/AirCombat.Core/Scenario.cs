@@ -30,6 +30,13 @@ public sealed class SquadronSpec
     public double Skill { get; init; } = 0.55;
     /// <summary>How many aircraft to field.</summary>
     public int Count { get; init; } = 4;
+    /// <summary>
+    /// The preferred combat altitude (meters) the squadron holds during engagement.
+    /// Optional: when null, the built-in default (<see cref="Squadron.DefaultCombatAltitude"/>)
+    /// applies. A jet that bleeds below it (from combat-turn energy bleed) climbs back up,
+    /// so the fight is held at a realistic altitude instead of skimming the deck.
+    /// </summary>
+    public double? CombatAltitude { get; init; }
 }
 
 /// <summary>Kind of ground unit to deploy.</summary>
@@ -166,7 +173,8 @@ public sealed class Scenario
         var enemyBase = area.BasePosition(Faction.Red);
         foreach (var spec in Squadrons)
         {
-            var squadron = new Squadron { Name = spec.Name, Faction = spec.Faction };
+            var squadron = new Squadron { Name = spec.Name, Faction = spec.Faction,
+                CombatAltitude = spec.CombatAltitude ?? Squadron.DefaultCombatAltitude };
             var home = area.BasePosition(spec.Faction);
             var towardEnemy = Vec3.HeadingOf(enemyBase - spec.Start);
 
