@@ -106,20 +106,23 @@ public class ScenarioTests
     public void ModernBattle_Aircraft_Carry_Their_Own_Airframes_Loadouts()
     {
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
-        var sim = Scenarios.ModernBattle(roster).Build();
+        var catalog = TestData.MissileCatalog();
+        var sim = Scenarios.ModernBattle(roster).WithMissileCatalog(catalog).Build();
 
         // Two airframes with distinct default weapons: their aircraft must carry their own
         // airframe's load (derived from the model), not one shared loadout. The F-35
-        // carries IR + ARH (no SARH); the F-15 carries SARH + ARH (no IR).
+        // carries AIM-9X + AIM-120D; the Typhoon carries ASRAAM + Meteor.
         var f35 = sim.Aircraft.First(a => a.Model.Name == "F-35C Lightning II").Loadout;
-        var f15 = sim.Aircraft.First(a => a.Model.Name == "F-15EX Eagle II").Loadout;
+        var typhoon = sim.Aircraft.First(a => a.Model.Name == "Eurofighter Typhoon").Loadout;
 
-        Assert.Equal(6, f35.Count(MissileTypes.Ir));
-        Assert.Equal(0, f35.Count(MissileTypes.Sarh));
-        Assert.Equal(4, f35.Count(MissileTypes.Arh));
+        Assert.Equal(6, f35.Count(catalog.Find("AIM-9X")!));
+        Assert.Equal(4, f35.Count(catalog.Find("AIM-120D")!));
+        Assert.Equal(0, f35.Count(catalog.Find("ASRAAM")!));
+        Assert.Equal(0, f35.Count(catalog.Find("Meteor")!));
 
-        Assert.Equal(0, f15.Count(MissileTypes.Ir));
-        Assert.Equal(4, f15.Count(MissileTypes.Sarh));
-        Assert.Equal(8, f15.Count(MissileTypes.Arh));
+        Assert.Equal(4, typhoon.Count(catalog.Find("ASRAAM")!));
+        Assert.Equal(4, typhoon.Count(catalog.Find("Meteor")!));
+        Assert.Equal(0, typhoon.Count(catalog.Find("AIM-9X")!));
+        Assert.Equal(0, typhoon.Count(catalog.Find("AIM-120D")!));
     }
 }

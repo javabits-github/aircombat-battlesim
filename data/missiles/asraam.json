@@ -1,0 +1,15 @@
+{
+  "name": "ASRAAM",
+  "foxNumber": 1,
+  "isRadarGuided": false,
+  "speed": 1100,
+  "maxRange": 30000,
+  "launchRange": 18000,
+  "lockRange": 8000,
+  "maxAspect": 1.8,
+  "turnRate": 28,
+  "pk": 0.8,
+  "proximity": 18,
+  "seekerRange": 6000,
+  "seekerError": 6
+}

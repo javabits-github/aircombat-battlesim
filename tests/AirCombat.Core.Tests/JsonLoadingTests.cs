@@ -215,18 +215,25 @@ public class JsonLoadingTests
     {
         var dir = TestData.MissilesDataDir();
         var files = Directory.GetFiles(dir, "*.json");
-        // The repo ships four missile types; pin the set so a dropped file is caught.
-        Assert.True(files.Length == 4, $"Expected the four documented missile data files, found {files.Length}");
-
+        // The repo ships 17 missile types (four generic + thirteen named); pin the set so
+        // a dropped file is caught.
         var catalog = MissileTypeLoader.LoadDirectory(dir);
-        Assert.Equal(4, catalog.Missiles.Count);
+        Assert.Equal(17, catalog.Missiles.Count);
+        Assert.Equal(17, files.Length);
+        var names = catalog.Missiles.Select(m => m.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        var expected = new[]
+        {
+            "AIM-120D", "AIM-7", "AIM-9X", "ARH", "ASRAAM", "IR", "IRIS-T", "MICA-EM",
+            "MICA-IR", "Meteor", "PL-10", "PL-15", "R-27", "R-73", "R-77", "SAM", "SARH",
+        }.OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        Assert.Equal(expected, names);
 
         foreach (var m in catalog.Missiles)
         {
             Assert.False(string.IsNullOrWhiteSpace(m.Name), "missile name is empty");
             CheckRange(m.Speed, 100, 3_000, $"{m.Name} speed (m/s)");
-            CheckRange(m.MaxRange, 1_000, 100_000, $"{m.Name} max range (m)");
-            CheckRange(m.LaunchRange, 1_000, 100_000, $"{m.Name} launch range (m)");
+            CheckRange(m.MaxRange, 1_000, 200_000, $"{m.Name} max range (m)");
+            CheckRange(m.LaunchRange, 1_000, 120_000, $"{m.Name} launch range (m)");
             Assert.True(m.LaunchRange <= m.MaxRange, $"{m.Name}: launch range must not exceed max range");
             CheckRange(m.LockRange, 100, 100_000, $"{m.Name} lock range (m)");
             CheckRange(m.MaxAspect, 0.1, Math.PI, $"{m.Name} max aspect (rad)");

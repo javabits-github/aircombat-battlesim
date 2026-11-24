@@ -1,0 +1,15 @@
+{
+  "name": "AIM-9X",
+  "foxNumber": 1,
+  "isRadarGuided": false,
+  "speed": 850,
+  "maxRange": 35000,
+  "launchRange": 18000,
+  "lockRange": 8000,
+  "maxAspect": 1.6,
+  "turnRate": 25,
+  "pk": 0.75,
+  "proximity": 18,
+  "seekerRange": 6000,
+  "seekerError": 6
+}

@@ -1,0 +1,15 @@
+{
+  "name": "AIM-7",
+  "foxNumber": 2,
+  "isRadarGuided": true,
+  "speed": 1200,
+  "maxRange": 65000,
+  "launchRange": 40000,
+  "lockRange": 30000,
+  "maxAspect": 0.9,
+  "turnRate": 14,
+  "pk": 0.55,
+  "proximity": 22,
+  "seekerRange": 25000,
+  "seekerError": 8
+}

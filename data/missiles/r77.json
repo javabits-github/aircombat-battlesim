@@ -1,0 +1,15 @@
+{
+  "name": "R-77",
+  "foxNumber": 3,
+  "isRadarGuided": true,
+  "speed": 1372,
+  "maxRange": 110000,
+  "launchRange": 65000,
+  "lockRange": 50000,
+  "maxAspect": 1.0,
+  "turnRate": 11,
+  "pk": 0.55,
+  "proximity": 25,
+  "seekerRange": 35000,
+  "seekerError": 8
+}

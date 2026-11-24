@@ -1,4 +1,5 @@
 using AirCombat.Core.Air;
+using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core.Tests;
 
@@ -45,4 +46,16 @@ public static class TestData
         }
         throw new DirectoryNotFoundException($"Could not locate data/missiles from {AppContext.BaseDirectory}");
     }
+
+    private static MissileCatalog? _missileCatalog;
+
+    /// <summary>
+    /// The full missile catalog from <c>data/missiles</c> (loaded once, cached). This is
+    /// the catalog the terminal app uses, so battles built with it fight with the
+    /// airframes' real named missiles (AIM-120D, Meteor, …) instead of the four built-in
+    /// generics. The cache matters: <see cref="Loadout.Count"/> compares missile types by
+    /// reference, so a test must assert against the same instance the sim was built with.
+    /// </summary>
+    public static MissileCatalog MissileCatalog() =>
+        _missileCatalog ??= MissileTypeLoader.LoadDirectory(MissilesDataDir());
 }

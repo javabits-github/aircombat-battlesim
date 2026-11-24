@@ -1,0 +1,15 @@
+{
+  "name": "MICA-EM",
+  "foxNumber": 3,
+  "isRadarGuided": true,
+  "speed": 1000,
+  "maxRange": 75000,
+  "launchRange": 45000,
+  "lockRange": 35000,
+  "maxAspect": 1.0,
+  "turnRate": 13,
+  "pk": 0.6,
+  "proximity": 22,
+  "seekerRange": 30000,
+  "seekerError": 8
+}

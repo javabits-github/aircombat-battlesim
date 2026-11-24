@@ -11,5 +11,5 @@
   "pk": 0.6,
   "proximity": 20,
   "seekerRange": 15000,
-  "seekerError": 25
+  "seekerError": 8
 }

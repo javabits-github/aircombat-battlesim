@@ -141,7 +141,7 @@ public class BattleSmokeTests
     public void Full_ModernBattle_Fights_To_A_Winner_With_Casualties()
     {
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
-        var sim = Run(Scenarios.ModernBattle(roster), FullBattleTicks);
+        var sim = Run(Scenarios.ModernBattle(roster).WithMissileCatalog(TestData.MissileCatalog()), FullBattleTicks);
 
         Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
         Assert.NotNull(sim.Result);
@@ -159,13 +159,13 @@ public class BattleSmokeTests
     public void Full_ModernBattle_Makes_All_Three_Fox_Calls()
     {
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
-        var sim = Run(Scenarios.ModernBattle(roster), FullBattleTicks);
+        var sim = Run(Scenarios.ModernBattle(roster).WithMissileCatalog(TestData.MissileCatalog()), FullBattleTicks);
 
         Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
 
         // The roster collectively fields all three guidance types (each airframe carries
-        // its own mix — e.g. the F-35 has IR + ARH but no SARH, the F-15 has SARH + ARH
-        // but no IR), and the pilot prefers the longest-range weapon in envelope (ARH →
+        // its own mix — e.g. the F-35 has IR + ARH but no SARH, the MiG-29 has IR + SARH
+        // but no ARH), and the pilot prefers the longest-range weapon in envelope (ARH →
         // SARH → IR as it closes), so a full battle exercises all three. The battle is
         // seeded (deterministic), so if each Fox number is called here it is called every
         // run — pinning the headline feature.
@@ -184,7 +184,7 @@ public class BattleSmokeTests
     public void Full_ModernBattle_Makes_Guns_Calls()
     {
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
-        var sim = Run(Scenarios.ModernBattle(roster), FullBattleTicks);
+        var sim = Run(Scenarios.ModernBattle(roster).WithMissileCatalog(TestData.MissileCatalog()), FullBattleTicks);
 
         Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
 
@@ -224,7 +224,7 @@ public class BattleSmokeTests
     public void ModernBattle_Fields_All_Twelve_Types_In_A_Balanced_Split()
     {
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
-        var sim = Scenarios.ModernBattle(roster).Build();
+        var sim = Scenarios.ModernBattle(roster).WithMissileCatalog(TestData.MissileCatalog()).Build();
 
         // Twelve types, two aircraft each = 24 total, split 12/12 across the factions.
         Assert.Equal(24, sim.Aircraft.Count);
@@ -246,14 +246,23 @@ public class BattleSmokeTests
     [Fact]
     public void Entity_Ids_Are_Unique_Across_Kinds()
     {
-        // Run long enough that missiles and gun rounds are spawned (and some are live),
-        // so the check covers every entity kind, not just the initial population.
-        var sim = Run(Scenarios.Skirmish(TestData.Fencer(), 7), 2_000);
-
-        var ids = sim.AllEntities.Select(e => e.Id).ToList();
-        var distinct = ids.Distinct().Count();
-        Assert.True(ids.Count > 24, $"Expected live projectiles, got {ids.Count} entities");
-        Assert.True(distinct == ids.Count,
-            $"Entity ids must be unique across all kinds: {ids.Count} total, {distinct} distinct");
+        // Run the battle tick-by-tick and check ID uniqueness at a point in time when there
+        // are likely live projectiles (mid-battle), so the check covers every entity kind
+        // (aircraft, missiles, bullets, ground, ships), not just the initial population.
+        // The improved seeker makes the battle more decisive, so by the end there may be no
+        // live projectiles; checking mid-battle is more robust.
+        var sim = Scenarios.Skirmish(TestData.Fencer(), 7).Build();
+        var sawProjectile = false;
+        for (var i = 0; i < 2_000 && !sim.BattleOver; i++)
+        {
+            sim.Tick(Tick);
+            var ids = sim.AllEntities.Select(e => e.Id).ToList();
+            var distinct = ids.Distinct().Count();
+            Assert.True(distinct == ids.Count,
+                $"Entity ids must be unique across all kinds at tick {i}: {ids.Count} total, {distinct} distinct");
+            if (ids.Count > 24)
+                sawProjectile = true;
+        }
+        Assert.True(sawProjectile, "Expected at least one live projectile mid-battle");
     }
 }

@@ -1,0 +1,15 @@
+{
+  "name": "PL-15",
+  "foxNumber": 3,
+  "isRadarGuided": true,
+  "speed": 1600,
+  "maxRange": 180000,
+  "launchRange": 110000,
+  "lockRange": 70000,
+  "maxAspect": 1.1,
+  "turnRate": 10,
+  "pk": 0.65,
+  "proximity": 25,
+  "seekerRange": 50000,
+  "seekerError": 8
+}

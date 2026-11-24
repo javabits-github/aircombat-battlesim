@@ -1,0 +1,15 @@
+{
+  "name": "R-73",
+  "foxNumber": 1,
+  "isRadarGuided": false,
+  "speed": 850,
+  "maxRange": 32000,
+  "launchRange": 18000,
+  "lockRange": 7000,
+  "maxAspect": 1.3,
+  "turnRate": 22,
+  "pk": 0.7,
+  "proximity": 18,
+  "seekerRange": 5000,
+  "seekerError": 6
+}

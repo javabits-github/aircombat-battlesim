@@ -1,0 +1,15 @@
+{
+  "name": "IRIS-T",
+  "foxNumber": 1,
+  "isRadarGuided": false,
+  "speed": 1000,
+  "maxRange": 28000,
+  "launchRange": 16000,
+  "lockRange": 8000,
+  "maxAspect": 1.8,
+  "turnRate": 26,
+  "pk": 0.8,
+  "proximity": 18,
+  "seekerRange": 6000,
+  "seekerError": 6
+}

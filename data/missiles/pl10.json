@@ -1,0 +1,15 @@
+{
+  "name": "PL-10",
+  "foxNumber": 1,
+  "isRadarGuided": false,
+  "speed": 850,
+  "maxRange": 25000,
+  "launchRange": 15000,
+  "lockRange": 7000,
+  "maxAspect": 1.5,
+  "turnRate": 22,
+  "pk": 0.7,
+  "proximity": 18,
+  "seekerRange": 5000,
+  "seekerError": 6
+}

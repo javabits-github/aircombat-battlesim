@@ -245,7 +245,15 @@ public sealed class WeaponsSystem
                 var dist = (target!.Pos - m.Pos).Length;
                 if (dist <= m.Type.SeekerRange)
                 {
-                    var err = m.Type.SeekerError + dist * 0.001;
+                    // The seeker's position error: a small base (the data's SeekerError, a few
+                    // metres — a real seeker is a precision instrument) plus a slow range term
+                    // (0.2 m per km). The range term is deliberately gentle so the error stays
+                    // *below* the proximity-fuse radius (18–30 m) across the whole seeker
+                    // range: the adaptive CA filter then tracks a maneuvering target tightly
+                    // and the missile actually gets inside the fuse. The dominant failure
+                    // factors are the missile's turn-rate limit and the target's evasion, not
+                    // seeker noise — matching how real shots are lost.
+                    var err = m.Type.SeekerError + dist * 0.0002;
                     if (m.SeekerTrack == null) m.SeekerTrack = new KalmanTrack(err);
                     else if (m.Age - m.SeekerTrack.LastTime > StaleTrackGap)
                         // The target was out of range for a while; the track's last fix is

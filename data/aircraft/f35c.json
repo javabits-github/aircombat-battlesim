@@ -20,7 +20,7 @@
   "hasDataLink": true,
   "gunAmmo": 600,
   "missiles": [
-    { "name": "IR", "count": 6 },
-    { "name": "ARH", "count": 4 }
+    { "name": "AIM-9X", "count": 6 },
+    { "name": "AIM-120D", "count": 4 }
   ]
 }
