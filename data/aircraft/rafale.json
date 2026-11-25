@@ -13,7 +13,7 @@
   "fuelBurn": 1.8,
   "fuelReserve": 600,
   "maxAltitude": 15000,
-  "radarRange": 60000,
+  "radarRange": 130000,
   "visualRange": 6000,
   "rcs": 0.15,
   "jammerRange": 30000,

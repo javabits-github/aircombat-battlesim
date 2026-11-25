@@ -132,7 +132,9 @@ public class JsonLoadingTests
             Assert.True(m.FuelReserve < m.FuelCapacity, $"{label}: fuel reserve must be below capacity");
             CheckRange(m.FuelBurn, 0.1, 5.0, $"{label} fuel burn (kg/s)");
             CheckRange(m.MaxAltitude, 8_000, 20_000, $"{label} ceiling (m)");
-            CheckRange(m.RadarRange, 20_000, 80_000, $"{label} radar range (m)");
+            // Real-world fighter radars detect a 1 m² target from ~70–200 km (the sim's
+            // reference target); the fictional Fencer sits below that. 250 km leaves headroom.
+            CheckRange(m.RadarRange, 20_000, 250_000, $"{label} radar range (m)");
             CheckRange(m.VisualRange, 1_000, 10_000, $"{label} visual range (m)");
 
             // Every shipped fighter carries at least a cannon and at least one air-to-air
