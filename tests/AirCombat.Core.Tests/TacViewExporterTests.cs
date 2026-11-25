@@ -49,11 +49,15 @@ public class TacViewExporterTests
     public void One_Frame_Marker_Per_Tick()
     {
         const int ticks = 100;
-        var (_, output) = Run(Scenarios.Skirmish(TestData.Fencer(), 42), ticks);
+        var (sim, output) = Run(Scenarios.Skirmish(TestData.Fencer(), 42), ticks);
 
         var frames = Lines(output).Count(l => l.StartsWith('#'));
-        // Close() writes one extra final frame, so expect ticks + 1.
-        Assert.Equal(ticks + 1, frames);
+        // One frame marker per tick that actually ran, plus the final frame Close() writes.
+        // Count the ticks that ran (from the sim clock) rather than assuming all of
+        // `ticks` did: a more decisive retune could end the battle early, which would
+        // otherwise break an exact `ticks + 1` pin.
+        var ticksRan = (int)Math.Round(sim.Time / Tick);
+        Assert.Equal(ticksRan + 1, frames);
     }
 
     [Fact]
