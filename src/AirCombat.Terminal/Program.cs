@@ -23,7 +23,7 @@ internal static class Program
         var (options, parseError) = Cli.Parse(args);
         if (options is null) return Fail(parseError ?? "invalid arguments");
 
-        var sim = CreateSim(options.ScenarioName, options.Seed, options.MapPath, options.Scale, out var scenarioError);
+        var sim = CreateSim(options.ScenarioName, options.Seed, options.MapPath, options.Scale, options.LaunchPct, options.SensorPct, out var scenarioError);
         if (scenarioError != null) return Fail(scenarioError);
 
         // Optional TacView (ACMI) export: an observer that records the battle to a file
@@ -40,6 +40,8 @@ internal static class Program
                 ticks++;
             }
             exporter?.Close();
+            WriteLockLosses(sim, options.LockLossFile);
+            WriteEvents(sim, options.EventsFile);
             PrintSummary(sim, options.TacviewFile);
             return 0;
         }
@@ -61,6 +63,46 @@ internal static class Program
     }
 
     /// <summary>
+    /// Writes the battle's midcourse datalink lock losses (the cause factors for each
+    /// pitbull transition) to a CSV file, for analysis. No-op if no path was given. The
+    /// columns are the <see cref="AirCombat.Core.LockLoss"/> fields; booleans are written
+    /// as 1/0.
+    /// </summary>
+    private static void WriteLockLosses(BattleSimulation sim, string? file)
+    {
+        if (file == null) return;
+        using var writer = new StreamWriter(file, append: false, Encoding.UTF8);
+        writer.WriteLine("time,missileId,missileName,launcherId,launcherName,targetId,targetName," +
+            "distToLauncher,launcherRadarRange,targetRcs,effectiveRadarRange,jammed,launcherAlive," +
+            "hasDataLink,alliedHolding,nearestAllyDist,estimateAge,estimateError,missileDistToTarget,missileAge,missileState");
+        foreach (var l in sim.LockLosses)
+        {
+            writer.WriteLine(
+                $"{l.Time:F1},{l.MissileId},{l.MissileName},{l.LauncherId},{l.LauncherName},{l.TargetId},{l.TargetName}," +
+                $"{l.DistToLauncher:F0},{l.LauncherRadarRange:F0},{l.TargetRcs:F4},{l.EffectiveRadarRange:F0}," +
+                $"{(l.Jammed ? 1 : 0)},{(l.LauncherAlive ? 1 : 0)},{(l.HasDataLink ? 1 : 0)},{l.AlliedHolding}," +
+                $"{l.NearestAllyDist:F0},{l.EstimateAge:F2},{l.EstimateError:F0},{l.MissileDistToTarget:F0},{l.MissileAge:F1},{l.MissileState}");
+        }
+    }
+
+    /// <summary>
+    /// Writes the battle's full event stream to a CSV file, for outcome analysis. No-op
+    /// if no path was given. Each event is two lines (the time, then <c>Type|Message</c>)
+    /// so the file stays readable and greppable.
+    /// </summary>
+    private static void WriteEvents(BattleSimulation sim, string? file)
+    {
+        if (file == null) return;
+        using var writer = new StreamWriter(file, append: false, Encoding.UTF8);
+        writer.WriteLine("time,event");
+        foreach (var e in sim.Events)
+        {
+            writer.WriteLine($"{e.Time:F1}");
+            writer.WriteLine($"{e.Type}|{e.Message}");
+        }
+    }
+
+    /// <summary>
     /// Build the simulation for the requested scenario. <c>skirmish</c> is the built-in
     /// two-squadron dogfight (the Fencer, loaded from <c>data/aircraft</c>); <c>modern</c>
     /// loads the data-driven roster from <c>data/aircraft</c> and fields twelve of them in
@@ -68,7 +110,7 @@ internal static class Program
     /// scenario's map — e.g. a heightmap from <c>data/maps</c> — so the battle runs over
     /// real terrain.
     /// </summary>
-    private static BattleSimulation CreateSim(string scenarioName, int seed, string? mapPath, double scale, out string? error)
+    private static BattleSimulation CreateSim(string scenarioName, int seed, string? mapPath, double scale, double launchPct, double? sensorPct, out string? error)
     {
         Scenario? scenario;
         switch (scenarioName)
@@ -87,6 +129,17 @@ internal static class Program
 
         if (scenario == null)
             return null!;
+
+        // Apply the base launch aggressiveness (a no-op at the default 1.0). Each pilot's
+        // own fraction is derived from this base with a small per-pilot spread in Build.
+        if (launchPct != 1.0)
+            scenario = scenario.WithLaunchPct(launchPct);
+
+        // Apply the base sensor-range gate if the user gave one (null = keep the
+        // scenario's default of 0.95; 1.0 = explicitly no gate). Each pilot's own
+        // fraction is derived from this base with a small per-pilot spread in Build.
+        if (sensorPct is { } pct)
+            scenario = scenario.WithSensorPct(pct);
 
         // Load the missile catalog from data/missiles (data-driven weapons). If the
         // directory is missing, fall back to the built-in catalog so the sim still runs.
@@ -210,7 +263,7 @@ internal static class Program
     private static int Fail(string message)
     {
         Console.Error.WriteLine($"error: {message}");
-        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--map <file>] [--scenario <name>] [--scale <n>]");
+        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--lockloss <file>] [--events <file>] [--map <file>] [--scenario <name>] [--scale <n>] [--launch-pct <0..1>] [--sensor-pct <0..1>]");
         return 1;
     }
 

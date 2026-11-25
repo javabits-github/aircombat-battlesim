@@ -58,6 +58,13 @@ public sealed class BattleSimulation
     public List<SimEvent> Events { get; } = new();
 
     /// <summary>
+    /// Diagnostic records of midcourse datalink lock losses (see <see cref="LockLoss"/>).
+    /// Populated by the weapons system when a radar-guided missile's datalink picture is
+    /// lost and it goes pitbull. Never consumed by the simulation logic — for analysis only.
+    /// </summary>
+    public List<LockLoss> LockLosses { get; } = new();
+
+    /// <summary>
     /// Every dynamic object in the battle as a unified <see cref="IEntity"/>: aircraft,
     /// missiles, ground units (stations + vehicles), ships and bullets. This is the view
     /// the terminal HUD, the TacView exporter and any future front-end consume.

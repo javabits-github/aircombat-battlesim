@@ -142,6 +142,33 @@ public class CliParseTests
     }
 
     [Fact]
+    public void SensorPct_Value_Is_Parsed()
+    {
+        var (options, error) = Cli.Parse(new[] { "--sensor-pct", "0.9" });
+
+        Assert.Null(error);
+        Assert.Equal(0.9, options!.SensorPct);
+    }
+
+    [Fact]
+    public void SensorPct_With_Missing_Value_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--sensor-pct" });
+
+        Assert.Null(options);
+        Assert.Contains("expects a value", error);
+    }
+
+    [Fact]
+    public void SensorPct_Out_Of_Range_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--sensor-pct", "1.5" });
+
+        Assert.Null(options);
+        Assert.Contains("(0,1]", error);
+    }
+
+    [Fact]
     public void Unknown_Argument_Fails()
     {
         var (options, error) = Cli.Parse(new[] { "--bogus" });

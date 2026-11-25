@@ -15,6 +15,20 @@ public sealed record CliOptions
     /// <summary>Optional TacView (ACMI) export file path; null = no export.</summary>
     public string? TacviewFile { get; init; }
 
+    /// <summary>
+    /// Optional lock-loss diagnostic CSV path; null = no export. When set, the battle's
+    /// midcourse datalink lock losses (the cause factors for each pitbull transition) are
+    /// written to this file after the battle.
+    /// </summary>
+    public string? LockLossFile { get; init; }
+
+    /// <summary>
+    /// Optional event-log CSV path; null = no export. When set, the battle's full event
+    /// stream (launches, hits, expiries, kills, radio calls, …) is written to this file
+    /// after the battle, for outcome analysis.
+    /// </summary>
+    public string? EventsFile { get; init; }
+
     /// <summary>Optional map file (a <c>--map</c> path or bare name); null = the scenario's map.</summary>
     public string? MapPath { get; init; }
 
@@ -26,6 +40,26 @@ public sealed record CliOptions
     /// ×10 = a 400×400 km box). Unit placements scale with it. Ignored by <c>skirmish</c>.
     /// </summary>
     public double Scale { get; init; } = 1.0;
+
+    /// <summary>
+    /// Base launch aggressiveness for the battle's pilots (0..1): the fraction of a
+    /// missile's launch range at which a pilot fires. 1.0 = fire as soon as the target is
+    /// in envelope; a lower value (e.g. 0.9) makes pilots wait until the target is closer
+    /// before firing, trading reach for a better shot. Each pilot is derived from this base
+    /// with a small per-pilot spread (leaders more aggressive than wingmen).
+    /// </summary>
+    public double LaunchPct { get; init; } = 1.0;
+
+    /// <summary>
+    /// Base sensor-range gate for the battle's pilots (0..1): the fraction of a pilot's
+    /// own (weather-adjusted) radar range within which a long-range (radar-guided) missile
+    /// may be launched. Null = the scenario's default (0.95); 1.0 = no gate; a lower
+    /// value makes pilots wait until the contact is within that fraction of their radar
+    /// range before firing a radar-guided missile. IR missiles are unaffected. Each pilot
+    /// is derived from this base with a small per-pilot spread (leaders more aggressive
+    /// than wingmen).
+    /// </summary>
+    public double? SensorPct { get; init; }
 }
 
 /// <summary>
@@ -51,9 +85,13 @@ public static class Cli
         int? maxTicks = null;
         var seed = DefaultSeed;
         string? tacviewFile = null;
+        string? lockLossFile = null;
+        string? eventsFile = null;
         string? mapPath = null;
         var scenarioName = DefaultScenario;
         var scale = 1.0;
+        var launchPct = 1.0;
+        double? sensorPct = null;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -79,6 +117,14 @@ public static class Cli
                     if (i + 1 >= args.Length) return (null, "--tacview expects a file path");
                     tacviewFile = args[++i];
                     break;
+                case "--lockloss":
+                    if (i + 1 >= args.Length) return (null, "--lockloss expects a file path");
+                    lockLossFile = args[++i];
+                    break;
+                case "--events":
+                    if (i + 1 >= args.Length) return (null, "--events expects a file path");
+                    eventsFile = args[++i];
+                    break;
                 case "--map":
                     if (i + 1 >= args.Length) return (null, "--map expects a file path");
                     mapPath = args[++i];
@@ -94,6 +140,20 @@ public static class Cli
                         return (null, $"--scale expects a positive number, got '{scaleArg}'");
                     scale = scaleValue;
                     break;
+                case "--launch-pct":
+                    if (i + 1 >= args.Length) return (null, "--launch-pct expects a value");
+                    var launchPctArg = args[++i];
+                    if (!double.TryParse(launchPctArg, out var launchPctValue) || launchPctValue <= 0 || launchPctValue > 1)
+                        return (null, $"--launch-pct expects a number in (0,1], got '{launchPctArg}'");
+                    launchPct = launchPctValue;
+                    break;
+                case "--sensor-pct":
+                    if (i + 1 >= args.Length) return (null, "--sensor-pct expects a value");
+                    var sensorPctArg = args[++i];
+                    if (!double.TryParse(sensorPctArg, out var sensorPctValue) || sensorPctValue <= 0 || sensorPctValue > 1)
+                        return (null, $"--sensor-pct expects a number in (0,1], got '{sensorPctArg}'");
+                    sensorPct = sensorPctValue;
+                    break;
                 default:
                     return (null, $"unknown argument '{args[i]}'");
             }
@@ -105,9 +165,13 @@ public static class Cli
             MaxTicks = maxTicks,
             Seed = seed,
             TacviewFile = tacviewFile,
+            LockLossFile = lockLossFile,
+            EventsFile = eventsFile,
             MapPath = mapPath,
             ScenarioName = scenarioName,
             Scale = scale,
+            LaunchPct = launchPct,
+            SensorPct = sensorPct,
         }, null);
     }
 }

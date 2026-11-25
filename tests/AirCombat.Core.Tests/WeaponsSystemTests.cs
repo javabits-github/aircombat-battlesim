@@ -372,6 +372,123 @@ public class WeaponsSystemTests
             $"Expected the missile to expire beyond the fuse (closest {minDist:F0} m)");
     }
 
+    // --- Pitbull: the missile flies to the last intercept solution after the datalink drops ---
+    // When a radar-guided missile's midcourse lock is lost (the contact drops), it goes
+    // pitbull: it flies to a *fixed* intercept point (the last guidance estimate
+    // extrapolated to the intercept, computed once) until its own seeker activates within
+    // SeekerRange. The outcome depends on the quality of the last estimate: a *fresh*
+    // estimate (the target on a steady trajectory) lets the missile close on the target;
+    // a *stale* estimate (the target has maneuvered since the estimate was made) makes the
+    // missile diverge. The point is fixed (not re-aimed every tick), so a shot already on
+    // a clean closing path stays on it — no over-correction.
+
+    [Fact]
+    public void Radar_Missile_Pitbulls_When_Midcourse_Is_Lost()
+    {
+        var sim = NewBigSim();
+        var type = BvrMissile();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 100_000, 8_000), new Loadout().WithMissile(type, 4));
+        launcher.Heading = 0; // north
+        // The target: 60 km north, fleeing north at 300 m/s (steady, no maneuver).
+        var target = NewAircraft(sim, Faction.Red, new Vec3(100_000, 160_000, 8_000));
+        target.Heading = 0; target.Speed = 300; // fleeing north
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        // The launcher's contact is *fresh* (accurate): it tracks the target's true position
+        // and velocity. The fire gate passes (60 km < 90 km launch range, 0° aspect), so the
+        // missile launches on the target.
+        var contact = new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = target.Pos,
+            EstimatedVelocity = target.Velocity,
+            Range = 60_000, Quality = 1.0, Source = SensorType.Radar,
+        };
+        launcher.Contacts.Add(contact);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, contact, type));
+        var m = Assert.Single(sim.Missiles);
+
+        // Coast out, then midcourse guidance for a while (the contact is fresh, so the
+        // missile's last estimate is accurate). The target keeps fleeing north (steady), so
+        // the estimate stays valid. Then the contact drops (the datalink picture is lost) —
+        // the missile goes pitbull to the fixed intercept point.
+        for (var i = 0; i < 30; i++)
+        {
+            target.Pos += target.Velocity * 0.1; // the target keeps fleeing north
+            contact.EstimatedPosition = target.Pos; // the radar tracks the target (fresh)
+            contact.EstimatedVelocity = target.Velocity;
+            sim.Weapons.StepMissiles(0.1);
+        }
+        launcher.Contacts.Clear(); // the datalink picture is lost
+
+        var minDist = double.MaxValue;
+        for (var i = 0; i < 700 && m.State != MissileState.Dead; i++)
+        {
+            target.Pos += target.Velocity * 0.1; // the target keeps fleeing north
+            sim.Weapons.StepMissiles(0.1);
+            minDist = Math.Min(minDist, (m.Pos - target.Pos).Length);
+        }
+
+        // The pitbull flew to the (fresh) intercept point and the missile closed on the
+        // target: it got within the seeker range (so the seeker activates).
+        Assert.True(minDist < type.SeekerRange,
+            $"Expected the missile to pitbull and close on the target (closest {minDist:F0} m, seeker range {type.SeekerRange:F0} m)");
+    }
+
+    [Fact]
+    public void Radar_Missile_Diverges_When_The_Estimate_Is_Stale()
+    {
+        // The control: the missile is launched on a *stale* contact estimate (60 km east of
+        // the target's true position), so it aims off the target. The target then turns west
+        // and the contact drops — the missile's last estimate is stale, so the pitbull flies
+        // to a diverging intercept point and the missile never comes within the seeker range.
+        var sim = NewBigSim();
+        var type = BvrMissile();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 100_000, 8_000), new Loadout().WithMissile(type, 4));
+        launcher.Heading = Math.PI / 2; // east
+        // The target's *true* position: 60 km north of the launcher.
+        var target = NewAircraft(sim, Faction.Red, new Vec3(100_000, 160_000, 8_000));
+        target.Speed = 0; // stationary at first
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        // The launcher's contact is a *stale* estimate: 60 km north but 60 km east of the
+        // target's true position (the target moved since the estimate was made). The fire
+        // gate passes (84.9 km < 90 km launch range, 45° aspect < 1.5 rad), so the missile
+        // launches — but it is aimed off the target.
+        var contact = new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = new Vec3(160_000, 160_000, 8_000), // 60 km east of the target
+            EstimatedVelocity = Vec3.Zero,
+            Range = 84_900, Quality = 1.0, Source = SensorType.Radar,
+        };
+        launcher.Contacts.Add(contact);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, contact, type));
+        var m = Assert.Single(sim.Missiles);
+
+        // Coast out, then midcourse guidance for a while (the contact is stale, so the
+        // missile aims off the target). Then the target turns west and the contact drops
+        // (the datalink picture is lost) — the missile goes pitbull on the stale estimate.
+        for (var i = 0; i < 30; i++) sim.Weapons.StepMissiles(0.1);
+        target.Heading = 3 * Math.PI / 2; target.Speed = 300; // the target turns west
+        launcher.Contacts.Clear(); // the datalink picture is lost
+
+        var minDist = double.MaxValue;
+        for (var i = 0; i < 700 && m.State != MissileState.Dead; i++)
+        {
+            target.Pos += target.Velocity * 0.1; // the target keeps flying west
+            sim.Weapons.StepMissiles(0.1);
+            minDist = Math.Min(minDist, (m.Pos - target.Pos).Length);
+        }
+
+        // The pitbull flew to the (stale) intercept point and the missile diverged: it
+        // never came within the seeker range.
+        Assert.True(minDist > type.SeekerRange,
+            $"Expected the missile to diverge on the stale estimate (closest {minDist:F0} m, seeker range {type.SeekerRange:F0} m)");
+    }
+
     // --- Proximity fuse (swept) --------------------------------------------------
 
     [Fact]

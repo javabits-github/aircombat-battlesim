@@ -46,6 +46,27 @@ public sealed class Pilot
     /// <summary>The squadron this pilot belongs to.</summary>
     public required Squadron Squadron { get; init; }
 
+    /// <summary>
+    /// The fraction of a missile's launch range at which this pilot will fire (0..1).
+    /// 1.0 = fire as soon as the target is in envelope (the full launch range); a lower
+    /// value (e.g. 0.9) makes the pilot wait until the target is closer (90% of the launch
+    /// range) before firing, trading reach for a better shot. Per-pilot so different pilots
+    /// can be more or less aggressive — a leader may fire at the edge of the envelope while
+    /// a wingman waits for a closer, higher-probability shot.
+    /// </summary>
+    public double LaunchRangePct { get; init; } = 1.0;
+
+    /// <summary>
+    /// The fraction of the pilot's own radar range at which a long-range (radar-guided)
+    /// missile may be launched (0..1). 1.0 = no extra gate (the missile's own launch
+    /// range governs); a lower value (e.g. 0.9) makes the pilot wait until the contact is
+    /// within 90% of the pilot's own (weather-adjusted) radar range before firing a
+    /// radar-guided missile — a target at the edge of the sensor picture is easy to lose,
+    /// so the pilot waits for it to be well inside the picture. IR missiles are
+    /// unaffected. Per-pilot so different pilots can be more or less conservative.
+    /// </summary>
+    public double SensorRangePct { get; init; } = 1.0;
+
     /// <summary>The current tactical state (defaults to Inbound).</summary>
     public PilotState State { get; private set; } = PilotState.Inbound;
     /// <summary>The id of the current target, or null if none.</summary>
@@ -75,6 +96,12 @@ public sealed class Pilot
     /// </summary>
     public double RollCommand { get; private set; }
     private double _reaction;
+    // The current weather sensor factor (updated each tick from the sim's weather). The
+    // pilot's own radar range is Model.RadarRange * this; it is the reference for the
+    // sensor-range launch gate (honest sensing: the pilot knows its own radar, not the
+    // target's RCS or jamming state). Defaults to 1.0 (clear) so a gate check that runs
+    // before the first tick (e.g. during order processing in Build) is still sound.
+    private double _sensorFactor = 1.0;
 
     // Active combat-maneuver execution state (see <see cref="Maneuvers"/>). The pilot
     // selects a maneuver for the current tactical situation, runs it for its duration,
@@ -211,6 +238,7 @@ public sealed class Pilot
         if (_reaction > 0) _reaction -= dt;
         // Reset the roll each tick; only an active roll-based maneuver re-sets it.
         RollCommand = 0;
+        _sensorFactor = sim.Weather.SensorFactor; // keep the sensor-range gate current
 
         var ew = sim.GetEwSuite(a.Id);
 
@@ -731,7 +759,7 @@ public sealed class Pilot
         var type = ChooseWeapon(contact, dist);
         if (type != null && _reaction <= 0)
         {
-            if (sim.Weapons.TryLaunchMissile(a, contact, type))
+            if (sim.Weapons.TryLaunchMissile(a, contact, type, LaunchRangePct))
             {
                 _reaction = Math.Max(0.5, 2.0 - a.Skill * 1.5);
                 _launchedThisTick = type; // RadioCall turns this into a "Fox N" call
@@ -1059,6 +1087,18 @@ public sealed class Pilot
     {
         if (Aircraft.Loadout.Count(type) <= 0) return false;
         if (aspect > type.MaxAspect) return false;
+        // Sensor-range gate for radar-guided missiles: a contact at the edge of the
+        // sensor picture is easy to lose (a maneuvering target can leave the whole
+        // faction's sensor coverage, and the coast window is short), so a conservative
+        // pilot (SensorRangePct < 1) waits until the contact is within that fraction of
+        // the pilot's own (weather-adjusted) radar range before firing a radar-guided
+        // missile. Honest sensing: the pilot knows its own radar range, not the target's
+        // RCS or jamming state. At the default 1.0 the gate is a no-op.
+        if (type.IsRadarGuided && SensorRangePct < 1.0)
+        {
+            var sensorRange = Aircraft.Model.RadarRange * _sensorFactor * SensorRangePct;
+            if (dist >= sensorRange) return false;
+        }
         // The no-escape zone: the range within which the missile can close on a fleeing
         // target before it runs out of energy. Beyond it the missile expires short of the
         // target (it can't catch one that is moving away), so the launch is a waste of a
@@ -1068,7 +1108,11 @@ public sealed class Pilot
         var toTarget = c.EstimatedPosition - Aircraft.Pos;
         var fleeing = Math.Max(0.0, Vec3.Dot(c.EstimatedVelocity, toTarget.Normalized));
         var noEscape = type.MaxRange * (1.0 - fleeing / Math.Max(1.0, type.Speed));
-        var maxLaunch = Math.Min(type.LaunchRange, Math.Max(0.0, noEscape));
+        // The pilot's launch aggressiveness scales the launch range: a conservative pilot
+        // (LaunchRangePct < 1) waits until the target is closer than the full envelope
+        // before firing, trading reach for a better shot. The no-escape zone still applies
+        // on top (a fleeing target shrinks the usable range regardless of aggressiveness).
+        var maxLaunch = Math.Min(type.LaunchRange * LaunchRangePct, Math.Max(0.0, noEscape));
         return dist < maxLaunch;
     }
 

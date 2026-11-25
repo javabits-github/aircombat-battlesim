@@ -122,6 +122,31 @@ public sealed class Scenario
     public MissileCatalog MissileCatalog { get; init; } = MissileCatalog.Default;
 
     /// <summary>
+    /// The base launch aggressiveness for the battle's pilots (0..1): the fraction of a
+    /// missile's launch range at which a pilot fires. 1.0 = fire as soon as the target is
+    /// in envelope; a lower value (e.g. 0.9) makes pilots wait until the target is closer
+    /// before firing, trading reach for a better shot. Each pilot's own
+    /// <see cref="AI.Pilot.LaunchRangePct"/> is derived from this base with a small
+    /// per-pilot spread, so different pilots behave differently.
+    /// </summary>
+    public double LaunchRangePct { get; init; } = 1.0;
+
+    /// <summary>
+    /// The base sensor-range gate for the battle's pilots (0..1): the fraction of a
+    /// pilot's own (weather-adjusted) radar range within which a long-range (radar-guided)
+    /// missile may be launched. 1.0 = no gate (the missile's own launch range governs);
+    /// a lower value makes pilots wait until the contact is within that fraction of their
+    /// radar range before firing a radar-guided missile, so the target is well inside the
+    /// sensor picture rather than at its edge. IR missiles are unaffected. The default
+    /// 0.95 is a mild conservatism chosen from full-battle measurement: it keeps the
+    /// realistic pitbull behaviour while matching the no-gate battle's lethality with a
+    /// better hit rate and fewer wasted (expired) missiles. Each pilot's own
+    /// <see cref="AI.Pilot.SensorRangePct"/> is derived from this base with a small
+    /// per-pilot spread, so different pilots behave differently.
+    /// </summary>
+    public double SensorRangePct { get; init; } = 0.95;
+
+    /// <summary>
     /// Return a copy of this scenario that uses the given map (e.g. a loaded heightmap
     /// map). The scenario's unit placements are unchanged, so the map should match the
     /// scenario's expected size (a 40×40 modern map for the built-in scenarios).
@@ -137,6 +162,8 @@ public sealed class Scenario
         Ships = Ships,
         Seed = Seed,
         MissileCatalog = MissileCatalog,
+        LaunchRangePct = LaunchRangePct,
+        SensorRangePct = SensorRangePct,
     };
 
     /// <summary>Return a copy of this scenario that uses the given missile catalog.</summary>
@@ -151,6 +178,40 @@ public sealed class Scenario
         Ships = Ships,
         Seed = Seed,
         MissileCatalog = catalog,
+        LaunchRangePct = LaunchRangePct,
+        SensorRangePct = SensorRangePct,
+    };
+
+    /// <summary>Return a copy of this scenario with the given base launch aggressiveness.</summary>
+    public Scenario WithLaunchPct(double pct) => new()
+    {
+        Name = Name,
+        Era = Era,
+        Area = Area,
+        Weather = Weather,
+        Squadrons = Squadrons,
+        GroundUnits = GroundUnits,
+        Ships = Ships,
+        Seed = Seed,
+        MissileCatalog = MissileCatalog,
+        LaunchRangePct = pct,
+        SensorRangePct = SensorRangePct,
+    };
+
+    /// <summary>Return a copy of this scenario with the given base sensor-range gate.</summary>
+    public Scenario WithSensorPct(double pct) => new()
+    {
+        Name = Name,
+        Era = Era,
+        Area = Area,
+        Weather = Weather,
+        Squadrons = Squadrons,
+        GroundUnits = GroundUnits,
+        Ships = Ships,
+        Seed = Seed,
+        MissileCatalog = MissileCatalog,
+        LaunchRangePct = LaunchRangePct,
+        SensorRangePct = pct,
     };
 
     /// <summary>The weather for the battle (defaults to clear).</summary>
@@ -202,7 +263,16 @@ public sealed class Scenario
             sim.Squadrons.Add(squadron);
             foreach (var m in squadron.Members)
             {
-                var pilot = new AI.Pilot { Aircraft = m, Squadron = squadron };
+                // Per-pilot launch aggressiveness: the squadron leader (role 0) fires at
+                // the full base fraction; each wingman is a step more conservative, so
+                // different pilots in the same element behave differently (a leader takes
+                // the edge-of-envelope shot while wingmen wait for a closer one). The
+                // spread is small and deterministic, so the base value stays the dominant
+                // knob and the battle stays reproducible.
+                var role = squadron.RoleOf(m);
+                var launchPct = Math.Clamp(LaunchRangePct - 0.05 * role, 0.5, 1.0);
+                var sensorPct = Math.Clamp(SensorRangePct - 0.05 * role, 0.5, 1.0);
+                var pilot = new AI.Pilot { Aircraft = m, Squadron = squadron, LaunchRangePct = launchPct, SensorRangePct = sensorPct };
                 sim.AddPilot(pilot);
                 sim.AddEwSuite(new EW.ElectronicWarfareSuite { Aircraft = m });
             }

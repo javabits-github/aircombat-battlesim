@@ -306,6 +306,38 @@ public sealed class Missile : IEntity
     /// </summary>
     public KalmanTrack? SeekerTrack { get; set; }
 
+    /// <summary>
+    /// The last guidance estimate the missile was steered on (position / velocity /
+    /// acceleration, from the midcourse datalink picture or the seeker track), and the
+    /// missile age at which it was last updated. This is the starting point for the
+    /// pitbull: when the datalink picture is lost the missile extrapolates this solution
+    /// to a fixed intercept point and flies to it (inertial flight) instead of coasting
+    /// straight on a stale velocity — matching a real missile that keeps flying to where
+    /// its target was last predicted to be after the datalink drops ("go pitbull").
+    /// </summary>
+    public Vec3 LastEstPos { get; set; }
+    /// <summary>The velocity part of the last guidance estimate (see <see cref="LastEstPos"/>).</summary>
+    public Vec3 LastEstVel { get; set; }
+    /// <summary>The acceleration part of the last guidance estimate (see <see cref="LastEstPos"/>).</summary>
+    public Vec3 LastEstAcc { get; set; }
+    /// <summary>The missile age at which <see cref="LastEstPos"/> was last updated.</summary>
+    public double LastEstTime { get; set; }
+    /// <summary>Whether the missile has ever received a guidance estimate (so the pitbull
+    /// has a valid starting point).</summary>
+    public bool HasEstimate { get; set; }
+
+    /// <summary>
+    /// The fixed intercept point the missile flies to in pitbull mode: the last guidance
+    /// estimate extrapolated to the intercept, computed ONCE when the datalink drops. It
+    /// is fixed (not re-aimed every tick) so a shot already on a clean closing path stays
+    /// on it (no over-correction) while an off-course shot turns once toward the solution.
+    /// </summary>
+    public Vec3 PitbullPoint { get; set; }
+    /// <summary>Whether the missile is currently in pitbull mode (datalink lost, flying to
+    /// <see cref="PitbullPoint"/>). Cleared when the seeker activates or the datalink
+    /// re-acquires.</summary>
+    public bool PitbullActive { get; set; }
+
     /// <summary>Current guidance load factor in g (set by the weapons system while steering).</summary>
     public double LoadFactor { get; set; } = 1.0;
 

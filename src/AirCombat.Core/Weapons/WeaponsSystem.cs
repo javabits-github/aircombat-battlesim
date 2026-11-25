@@ -31,17 +31,20 @@ public sealed class WeaponsSystem
     /// fire gate uses the sensor <paramref name="targetContact"/> (estimated position /
     /// aspect) so the decision and the gate agree and neither reads the true state.
     /// </summary>
-    public bool TryLaunchMissile(Aircraft launcher, Contact targetContact, MissileType type)
+    public bool TryLaunchMissile(Aircraft launcher, Contact targetContact, MissileType type, double launchPct = 1.0)
     {
         var target = _sim.GetAircraft(targetContact.TargetId);
         if (target is not { Alive: true } || target.Faction == launcher.Faction) return false;
         if (!launcher.Alive) return false;
         if (launcher.Loadout.Count(type) <= 0) return false;
 
-        // Fire gate on the sensor estimate (honest), not the true position/aspect.
+        // Fire gate on the sensor estimate (honest), not the true position/aspect. The
+        // pilot's launch aggressiveness (launchPct) scales the launch range so the gate
+        // agrees with the pilot's InEnvelope decision (a conservative pilot waits until
+        // the target is closer than the full envelope before firing).
         var estPos = targetContact.EstimatedPosition;
         var dist = (estPos - launcher.Pos).Length;
-        if (dist > type.LaunchRange || dist < 100) return false;
+        if (dist > type.LaunchRange * launchPct || dist < 100) return false;
         var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(estPos - launcher.Pos) - launcher.Heading));
         if (aspect > type.MaxAspect) return false;
 
@@ -125,6 +128,83 @@ public sealed class WeaponsSystem
         var launcher = _sim.GetAircraft(m.LauncherId);
         if (launcher is not { Alive: true }) return null;
         return launcher.Contacts.FirstOrDefault(c => c.TargetId == targetId);
+    }
+
+    /// <summary>
+    /// Records a diagnostic <see cref="LockLoss"/> for a missile whose midcourse datalink
+    /// picture was just lost (it is going pitbull). Captures the cause factors (range,
+    /// stealth, jamming, who else was holding the target, and how stale the last estimate
+    /// was) for post-battle analysis. Reads state only — it never touches the RNG or mutates
+    /// any simulation state, so it cannot affect the deterministic outcome.
+    /// </summary>
+    private void RecordLockLoss(Missile m, Aircraft target)
+    {
+        var launcherName = LauncherName(m);
+        var launcherAlive = m.LauncherIsGround
+            ? _sim.GetGroundUnit(m.LauncherId) is { Alive: true }
+            : _sim.GetAircraft(m.LauncherId) is { Alive: true };
+
+        // The launcher's own radar range (weather-adjusted): the airframe's radar for an air
+        // launch, the SamSite's fire-control radar for a ground launch.
+        double radarRange;
+        Vec3 launcherPos;
+        if (m.LauncherIsGround)
+        {
+            var site = _sim.GetGroundUnit(m.LauncherId);
+            radarRange = site is SamSite s ? s.RadarRange * _sim.Weather.SensorFactor : 0;
+            launcherPos = site?.Pos ?? Vec3.Zero;
+        }
+        else
+        {
+            var air = _sim.GetAircraft(m.LauncherId);
+            radarRange = (air?.Model.RadarRange ?? 0) * _sim.Weather.SensorFactor;
+            launcherPos = air?.Pos ?? Vec3.Zero;
+        }
+
+        var rcs = target.Model.Rcs;
+        var stealthFactor = Math.Pow(Math.Max(0, rcs), 0.25);
+        var distToLauncher = (target.Pos - launcherPos).Length;
+        var ew = _sim.GetEwSuite(target.Id);
+        var jammed = ew != null && ew.Jamming && distToLauncher < target.Model.JammerRange;
+        var effectiveRadarRange = radarRange * stealthFactor * (jammed ? 0.5 : 1.0);
+
+        // Who else (allied air sensors) still holds the target? The datalink shares the
+        // faction picture, so the lock is lost only when no allied sensor holds it either.
+        var alliedHolding = 0;
+        var nearestAllyDist = double.MaxValue;
+        foreach (var a in _sim.Aircraft)
+        {
+            if (!a.Alive || a.Faction != m.Faction || a.Id == m.LauncherId) continue;
+            var dist = (target.Pos - a.Pos).Length;
+            if (dist < nearestAllyDist) nearestAllyDist = dist;
+            foreach (var c in a.OwnContacts)
+                if (c.TargetId == target.Id) { alliedHolding++; break; }
+        }
+
+        var hasDataLink = !m.LauncherIsGround && _sim.GetAircraft(m.LauncherId) is { } l && l.Model.HasDataLink;
+
+        _sim.LockLosses.Add(new LockLoss(
+            Time: _sim.Time,
+            MissileId: m.Id,
+            MissileName: m.Name,
+            LauncherId: m.LauncherId,
+            LauncherName: launcherName,
+            TargetId: target.Id,
+            TargetName: target.Callsign,
+            DistToLauncher: distToLauncher,
+            LauncherRadarRange: radarRange,
+            TargetRcs: rcs,
+            EffectiveRadarRange: effectiveRadarRange,
+            Jammed: jammed,
+            LauncherAlive: launcherAlive,
+            HasDataLink: hasDataLink,
+            AlliedHolding: alliedHolding,
+            NearestAllyDist: nearestAllyDist,
+            EstimateAge: m.Age - m.LastEstTime,
+            EstimateError: (target.Pos - m.LastEstPos).Length,
+            MissileDistToTarget: (target.Pos - m.Pos).Length,
+            MissileAge: m.Age,
+            MissileState: m.State.ToString()));
     }
 
     /// <summary>
@@ -285,11 +365,14 @@ public sealed class WeaponsSystem
                 // Seeker guidance: the seeker can only track the target while it is within
                 // its acquisition range. Inside that range it folds a noisy measurement
                 // into its own track and steers on the estimate — honest, so sensor error
-                // propagates through the whole shot. Beyond it the missile coasts straight
-                // on its last velocity; it cannot re-converge on the target's true state.
+                // propagates through the whole shot. Beyond it the missile is on midcourse
+                // guidance; if the datalink picture is lost it goes pitbull (inertial
+                // flight to the last intercept solution) until the seeker activates; with
+                // neither it coasts straight on its last velocity.
                 var dist = (target!.Pos - m.Pos).Length;
                 if (dist <= m.Type.SeekerRange)
                 {
+                    m.PitbullActive = false; // the seeker has taken over; leave pitbull
                     // The seeker's position error: a small base (the data's SeekerError, a few
                     // metres — a real seeker is a precision instrument) plus a slow range term
                     // (0.2 m per km). The range term is deliberately gentle so the error stays
@@ -325,13 +408,43 @@ public sealed class WeaponsSystem
                     // launcher's radar via datalink until its own seeker activates. The
                     // launcher's contact is an *estimate* (honest sensing — the missile
                     // never sees the target's true state), so the midcourse updates carry
-                    // the same sensor error as the launcher's radar. If the launcher dies
-                    // or loses the contact (out of range, jammed, or terrain-masked), the
-                    // missile falls back to inertial coasting until the seeker activates.
+                    // the same sensor error as the launcher's radar.
                     var contact = MidcourseContact(m);
                     if (contact is not null)
-                        Steer(m, contact.EstimatedPosition, contact.EstimatedVelocity, Vec3.Zero, dt);
-                    // else: no midcourse updates — coast straight (Vel unchanged).
+                    {
+                        // Datalink is live: steer on the contact and record it as the last
+                        // guidance estimate (the pitbull's starting point if the link drops).
+                        m.PitbullActive = false;
+                        Steer(m, contact.EstimatedPosition, contact.EstimatedVelocity, Vec3.Zero, dt, record: true);
+                    }
+                    else if (m.Type.IsRadarGuided && m.HasEstimate)
+                    {
+                        // Pitbull: the datalink picture is gone (the target maneuvered out
+                        // of range of every friendly sensor, or the launcher died). The
+                        // missile flies to a *fixed* intercept point — the last guidance
+                        // estimate extrapolated to the intercept, computed ONCE when the
+                        // link dropped — instead of coasting straight on a stale velocity.
+                        // A real missile keeps flying to where its target was last predicted
+                        // to be after the datalink drops ("go pitbull").
+                        //
+                        // The point is fixed (not re-aimed every tick): a shot that was
+                        // already on a clean closing path stays on it (the fixed point is
+                        // where it was already aiming, so the steer is ~0 — no over-correction),
+                        // while an off-course shot turns once toward the intercept solution.
+                        if (!m.PitbullActive)
+                        {
+                            RecordLockLoss(m, target); // diagnostic: record why the datalink picture was lost
+                            var dtSince = m.Age - m.LastEstTime;
+                            var estPos = m.LastEstPos + m.LastEstVel * dtSince + m.LastEstAcc * (dtSince * dtSince * 0.5);
+                            var tGo = Math.Max(1.0, (estPos - m.Pos).Length) / Math.Max(1.0, m.Speed);
+                            m.PitbullPoint = estPos + m.LastEstVel * tGo + m.LastEstAcc * (tGo * tGo * 0.5);
+                            m.PitbullActive = true;
+                        }
+                        // Steer toward the fixed point (zero target velocity/accel → fly
+                        // straight to it; record: false keeps the last estimate untouched).
+                        Steer(m, m.PitbullPoint, Vec3.Zero, Vec3.Zero, dt, record: false);
+                    }
+                    // else: no midcourse updates and no estimate yet — coast straight (Vel unchanged).
                 }
             }
 
@@ -422,11 +535,26 @@ public sealed class WeaponsSystem
     /// This is what makes the honest launch aim actually cause misses — the missile steers on
     /// its own (noisy) estimate. The lead point uses the full constant-acceleration
     /// prediction, so it accounts for the target's turn over the time-to-go (the CA model's
-    /// whole purpose, P3). Shared by the terminal seeker (the Kalman track) and midcourse
-    /// guidance (the launcher's radar contact, which has no acceleration estimate).
+    /// whole purpose, P3). Shared by the terminal seeker (the Kalman track), midcourse
+    /// guidance (the launcher's radar contact), and the pitbull (the fixed intercept point,
+    /// with zero velocity/acceleration). When <paramref name="record"/> is true (the
+    /// default) the estimate is stored as the missile's last guidance estimate — the
+    /// pitbull's starting point; the pitbull passes false so it does not overwrite it.
     /// </summary>
-    private static void Steer(Missile m, Vec3 estPos, Vec3 estVel, Vec3 estAcc, double dt)
+    private static void Steer(Missile m, Vec3 estPos, Vec3 estVel, Vec3 estAcc, double dt, bool record = true)
     {
+        // Record the last guidance estimate so the missile can go pitbull (inertial flight
+        // to the intercept point) when the datalink picture is lost. The pitbull branch
+        // passes record: false so it does not overwrite the starting estimate.
+        if (record)
+        {
+            m.LastEstPos = estPos;
+            m.LastEstVel = estVel;
+            m.LastEstAcc = estAcc;
+            m.LastEstTime = m.Age;
+            m.HasEstimate = true;
+        }
+
         var toTarget = estPos - m.Pos;
         var dist = Math.Max(1.0, toTarget.Length);
         var tGo = dist / Math.Max(1.0, m.Speed);

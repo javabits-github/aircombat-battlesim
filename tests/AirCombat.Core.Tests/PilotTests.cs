@@ -20,12 +20,12 @@ namespace AirCombat.Core.Tests;
 /// </summary>
 public class PilotTests
 {
-    private static AircraftModel ConvModel() => new()
+    private static AircraftModel ConvModel(double radarRange = 45_000) => new()
     {
         Name = "Conv", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
         MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
         StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
-        MaxAltitude = 16_000, RadarRange = 45_000, VisualRange = 6_000,
+        MaxAltitude = 16_000, RadarRange = radarRange, VisualRange = 6_000,
         Rcs = 1.0, JammerRange = 0, HasDataLink = true,
     };
 
@@ -42,11 +42,12 @@ public class PilotTests
     };
 
     private static Aircraft NewAircraft(BattleSimulation sim, Faction faction, Vec3 pos,
-        Loadout? loadout = null, double fuel = 2_000, double skill = 0.5, double heading = 0) => new(sim.NextId())
+        Loadout? loadout = null, double fuel = 2_000, double skill = 0.5, double heading = 0,
+        double radarRange = 45_000) => new(sim.NextId())
     {
         Callsign = faction.ToString(),
         Faction = faction,
-        Model = ConvModel(),
+        Model = ConvModel(radarRange),
         Loadout = loadout ?? new Loadout(),
         Pos = pos,
         Heading = heading,
@@ -944,6 +945,87 @@ public class PilotTests
         pilot.Update(sim, 0.1); // in envelope → Attack; the reaction starts at 0 → launch
 
         Assert.Contains(RadioCalls(sim), m => m.Contains($"Fox {fox}"));
+    }
+
+    // --- Sensor-range launch gate -------------------------------------------------
+
+    /// <summary>
+    /// A leader with one missile type, an enemy contact <paramref name="targetDist"/> m
+    /// dead ahead, and an Engage order — the shape of the Fox-call tests, with a
+    /// configurable radar range and sensor-range gate.
+    /// </summary>
+    private static (BattleSimulation sim, Pilot pilot, Aircraft a, Aircraft b) GateSetup(
+        double radarRange, double sensorPct, MissileType missile, double targetDist)
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout().WithMissile(missile, 4), heading: 0, radarRange: radarRange);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 20_000 + targetDist, 8_000));
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq, SensorRangePct = sensorPct };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+        return (sim, pilot, a, b);
+    }
+
+    [Fact]
+    public void A_RadarGuided_Missile_Waits_Until_The_Contact_Is_Inside_The_Sensor_Gate()
+    {
+        // Radar range 15 km, gate 0.9 → 13.5 km. The ARH's own launch range is 18 km, so
+        // the contact at 15 km is in the missile's envelope but outside the gate: the
+        // pilot must wait, not fire.
+        var (sim, pilot, a, b) = GateSetup(15_000, 0.9, MissileTypes.Arh, 15_000);
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Engage, pilot.State); // still waiting, not Attack
+        Assert.Empty(sim.Missiles);
+        Assert.DoesNotContain(RadioCalls(sim), m => m.Contains("Fox 3"));
+    }
+
+    [Fact]
+    public void A_RadarGuided_Missile_Launches_Once_The_Contact_Is_Inside_The_Sensor_Gate()
+    {
+        // Same setup, but the contact at 13 km is inside the 13.5 km gate → launch.
+        var (sim, pilot, a, b) = GateSetup(15_000, 0.9, MissileTypes.Arh, 13_000);
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Attack, pilot.State);
+        Assert.Single(sim.Missiles);
+        Assert.Contains(RadioCalls(sim), m => m.Contains("Fox 3"));
+    }
+
+    [Fact]
+    public void The_Sensor_Gate_Is_A_NoOp_At_The_Default()
+    {
+        // At the default 1.0 the gate never binds: the contact at 15 km is inside the
+        // ARH's 18 km launch range and the missile launches.
+        var (sim, pilot, a, b) = GateSetup(15_000, 1.0, MissileTypes.Arh, 15_000);
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Attack, pilot.State);
+        Assert.Single(sim.Missiles);
+    }
+
+    [Fact]
+    public void The_Sensor_Gate_Does_Not_Affect_Ir_Missiles()
+    {
+        // Radar range 5 km, gate 0.9 → 4.5 km. The contact at 5.5 km is outside the gate
+        // but inside the IR's 8 km launch range: the IR is not radar-guided, so it
+        // launches regardless of the gate.
+        var (sim, pilot, a, b) = GateSetup(5_000, 0.9, MissileTypes.Ir, 5_500);
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Attack, pilot.State);
+        Assert.Single(sim.Missiles);
+        Assert.Contains(RadioCalls(sim), m => m.Contains("Fox 1"));
     }
 
     [Fact]
