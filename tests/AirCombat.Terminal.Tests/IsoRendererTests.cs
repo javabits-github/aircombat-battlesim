@@ -141,6 +141,24 @@ public class IsoRendererTests
         Assert.InRange(groundRow - highRow, 1, 5);
     }
 
+    [Fact]
+    public void A_Very_Short_Map_Does_Not_Collapse_To_One_Row()
+    {
+        var sim = NewSim(40_000, 40_000);
+        // mapRows = 4 = 2*margin: the margin would consume the entire map, giving a zero
+        // vertical scale (every entity on one row) without the clamp. The clamp keeps at
+        // least 1 row of span so the diamond stays a (degenerate) diamond, not a line.
+        var r = new IsoRenderer(sim, Cols, mapRows: 4, useColor: false);
+
+        var (_, topRow) = r.Project(new Vec3(0, 0, 0));
+        var (_, bottomRow) = r.Project(new Vec3(40_000, 40_000, 0));
+
+        // The top and bottom corners of the diamond must land on different rows (top above
+        // bottom) even for a degenerate 4-row map — they must not collapse onto one row.
+        Assert.True(topRow < bottomRow,
+            $"top row {topRow} should be above bottom row {bottomRow} (the diamond collapsed to one row)");
+    }
+
     // --- Frame structure ---------------------------------------------------------
 
     [Fact]

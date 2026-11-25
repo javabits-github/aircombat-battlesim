@@ -49,8 +49,13 @@ public sealed class IsoRenderer
         var d = sim.Area.Depth;
         const int margin = 2;
         // iso: ix = x - y  (span -d..w),  iy = (x + y)/2  (span 0..(w+d)/2)
-        _scaleX = (cols - 2 * margin) / (w + d);
-        _scaleY = (mapRows - 2 * margin) / ((w + d) / 2);
+        // The usable span (after the margin) is clamped to at least 1 cell so a very short
+        // or narrow window (mapRows/cols <= 2*margin) doesn't collapse the diamond to a zero
+        // scale (every entity on one row/column). A 1-cell map is degenerate but not broken.
+        var usableCols = Math.Max(1, cols - 2 * margin);
+        var usableRows = Math.Max(1, mapRows - 2 * margin);
+        _scaleX = usableCols / (w + d);
+        _scaleY = usableRows / ((w + d) / 2);
         _originCol = (int)(d * _scaleX) + margin;
         _originRow = margin;
     }

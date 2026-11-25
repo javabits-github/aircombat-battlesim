@@ -21,6 +21,12 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        // Render the console in UTF-8 so the renderer's glyphs (·, °, —) show correctly on
+        // a legacy cp437 console, where they would otherwise print as '?'. Guarded: on some
+        // consoles (a redirected pipe with a fixed code page, certain terminal emulators)
+        // setting the encoding throws — in that case keep the console's default encoding.
+        try { Console.OutputEncoding = Encoding.UTF8; } catch { /* keep the console default */ }
+
         var (options, parseError) = Cli.Parse(args);
         if (options is null) return Fail(parseError ?? "invalid arguments");
 
@@ -194,10 +200,21 @@ internal static class Program
                          && !arg.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
         if (!isBareName) return arg;
 
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        // Search from the executable's directory and the working directory (walking up from
+        // each) so a bare map name resolves in both a development build and a published /
+        // single-file build (see LocateDataSubDir for why two roots are needed).
+        var roots = new[]
         {
-            var candidate = Path.Combine(dir.FullName, "data", "maps", arg + ".json");
-            if (File.Exists(candidate)) return candidate;
+            new DirectoryInfo(AppContext.BaseDirectory),
+            new DirectoryInfo(Directory.GetCurrentDirectory()),
+        };
+        foreach (var root in roots)
+        {
+            for (var dir = root; dir != null; dir = dir.Parent)
+            {
+                var candidate = Path.Combine(dir.FullName, "data", "maps", arg + ".json");
+                if (File.Exists(candidate)) return candidate;
+            }
         }
         return arg; // let MapLoader.Load report the missing file
     }
@@ -235,38 +252,37 @@ internal static class Program
     }
 
     /// <summary>
-    /// Locate the repo's <c>data/aircraft</c> directory by walking up from the app's base
-    /// directory (the build output). Robust to the build configuration and output depth,
-    /// unlike a hardcoded relative path.
+    /// Locate the repo's <c>data/&lt;subDir&gt;</c> directory. Searches from two roots — the
+    /// executable's directory and the current working directory — walking up the tree from
+    /// each. The executable root covers a development build (the repo root is an ancestor
+    /// of the build output) and a published build that ships <c>data/</c> beside the exe;
+    /// the working-directory root covers a published / single-file build launched from a
+    /// directory that contains <c>data/</c> (where there is no repo ancestor to walk up to).
     /// </summary>
-    private static string LocateAircraftDataDir()
+    private static string LocateDataSubDir(string subDir)
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null)
+        var roots = new[]
         {
-            var candidate = Path.Combine(dir.FullName, "data", "aircraft");
-            if (Directory.Exists(candidate)) return candidate;
-            dir = dir.Parent;
+            new DirectoryInfo(AppContext.BaseDirectory),
+            new DirectoryInfo(Directory.GetCurrentDirectory()),
+        };
+        foreach (var root in roots)
+        {
+            for (var dir = root; dir != null; dir = dir.Parent)
+            {
+                var candidate = Path.Combine(dir.FullName, "data", subDir);
+                if (Directory.Exists(candidate)) return candidate;
+            }
         }
-        throw new DirectoryNotFoundException("data/aircraft not found above " + AppContext.BaseDirectory);
+        throw new DirectoryNotFoundException(
+            $"data/{subDir} not found above {AppContext.BaseDirectory} or {Directory.GetCurrentDirectory()}");
     }
 
-    /// <summary>
-    /// Locate the repo's <c>data/missiles</c> directory by walking up from the app's base
-    /// directory (the build output). Robust to the build configuration and output depth,
-    /// unlike a hardcoded relative path.
-    /// </summary>
-    private static string LocateMissilesDataDir()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null)
-        {
-            var candidate = Path.Combine(dir.FullName, "data", "missiles");
-            if (Directory.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-        throw new DirectoryNotFoundException("data/missiles not found above " + AppContext.BaseDirectory);
-    }
+    /// <summary>Locate the repo's <c>data/aircraft</c> directory (see <see cref="LocateDataSubDir"/>).</summary>
+    private static string LocateAircraftDataDir() => LocateDataSubDir("aircraft");
+
+    /// <summary>Locate the repo's <c>data/missiles</c> directory (see <see cref="LocateDataSubDir"/>).</summary>
+    private static string LocateMissilesDataDir() => LocateDataSubDir("missiles");
 
     /// <summary>Print a usage error to stderr and return a non-zero exit code.</summary>
     private static int Fail(string message)
@@ -434,7 +450,10 @@ internal static class Program
                 if (!paused)
                 {
                     var now = Environment.TickCount64;
-                    var elapsed = (now - lastFrame) / 1000.0;
+                    // TickCount64 can go backwards (a system clock adjustment, a suspend/resume),
+                    // which would make elapsed negative and briefly "rewind" the sim. Clamp it
+                    // to zero so a backwards tick is treated as a no-op frame, not a rewind.
+                    var elapsed = Math.Max(0.0, (now - lastFrame) / 1000.0);
                     // Fractional tick accumulator: a 50 ms frame at 1× speed is only half a
                     // tick, so the remainder carries over to the next frame instead of being
                     // truncated (truncation made 1× speed run at roughly half rate). The
