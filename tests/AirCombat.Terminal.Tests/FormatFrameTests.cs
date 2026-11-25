@@ -87,4 +87,76 @@ public class FormatFrameTests
         Assert.Equal("l0".PadRight(110), lines[0]);
         Assert.Equal("l2".PadRight(110), lines[2]);
     }
+
+    // --- ANSI-aware width (R1): escape sequences occupy no visible cells ---
+
+    /// <summary>Strip ANSI escape sequences, leaving only the visible characters.</summary>
+    private static string StripEscapes(string s)
+    {
+        var sb = new System.Text.StringBuilder();
+        var i = 0;
+        while (i < s.Length)
+        {
+            if (s[i] == '\x1b' && i + 1 < s.Length && s[i + 1] == '[')
+            {
+                var j = i + 2;
+                while (j < s.Length && s[j] < 0x40) j++;
+                i = j < s.Length ? j + 1 : s.Length; // skip the whole escape
+            }
+            else
+            {
+                sb.Append(s[i]);
+                i++;
+            }
+        }
+        return sb.ToString();
+    }
+
+    [Fact]
+    public void Ansi_Escapes_Do_Not_Count_Toward_The_Width()
+    {
+        // A row that is exactly `width` *visible* cells but far longer in string length
+        // because of a color escape before every cell (as a colored map row is). The old code
+        // measured string length and truncated, clipping the rightmost visible cells — the
+        // right-edge ghost. The fix must preserve every visible cell.
+        const int width = 20;
+        var sb = new System.Text.StringBuilder();
+        for (var i = 0; i < width; i++)
+        {
+            sb.Append("\x1b[34m"); // an escape before every cell
+            sb.Append('x');
+        }
+        var line = sb.ToString();
+        Assert.True(line.Length > width); // the string is longer than the width (escapes)
+
+        var result = Program.FitLine(line, width);
+
+        Assert.Equal(width, StripEscapes(result).Length); // exactly `width` visible cells
+        Assert.Equal(new string('x', width), StripEscapes(result)); // none were clipped
+    }
+
+    [Fact]
+    public void A_Short_Colored_Line_Is_Padded_To_The_Width()
+    {
+        // A short colored line (a radio event: cyan, then a reset) is padded out to the frame
+        // width in *visible* columns, with the padding in the default color (after the reset).
+        var line = "\x1b[36mhello\x1b[0m"; // 5 visible cells
+        var result = Program.FitLine(line, 10);
+
+        Assert.Equal(10, StripEscapes(result).Length);
+        Assert.StartsWith("hello", StripEscapes(result));
+    }
+
+    [Fact]
+    public void A_Long_Colored_Line_Is_Truncated_At_A_Visible_Boundary()
+    {
+        // A colored line longer than the width is cut at a visible-character boundary (not a
+        // string-character boundary, which would land mid-escape) and left in the default color.
+        var line = "\x1b[34m" + new string('x', 30); // 30 visible cells
+        var result = Program.FitLine(line, 20);
+
+        Assert.Equal(20, StripEscapes(result).Length);
+        Assert.Equal(new string('x', 20), StripEscapes(result));
+        Assert.EndsWith("\x1b[0m", result); // ends in a clean (default) color state
+    }
 }

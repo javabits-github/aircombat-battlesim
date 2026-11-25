@@ -49,6 +49,11 @@ public sealed class CommandHandler
     /// <summary>Handle a single key. Exposed (internal) so the key logic is unit-testable.</summary>
     internal void HandleKey(BattleSimulation sim, char key)
     {
+        // Case-insensitive: Console.ReadKey().KeyChar is uppercase when Shift is held or
+        // Caps Lock is on, so lowercase first — otherwise a player with Caps Lock on cannot
+        // quit, pause, or issue any order (the switch below matches only lowercase).
+        key = char.ToLowerInvariant(key);
+
         // A buffered squadron number is committed before any non-digit key, so "10" then
         // "e" selects squadron 10 and then engages (no need to wait out the commit pause).
         if (!IsDigit(key))

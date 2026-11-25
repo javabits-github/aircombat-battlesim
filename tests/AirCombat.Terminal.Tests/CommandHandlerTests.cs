@@ -156,4 +156,23 @@ public class CommandHandlerTests
 
         Assert.Equal(3, cmd.SelectedSquadron);
     }
+
+    [Fact]
+    public void Uppercase_Keys_Are_Treated_As_Lowercase()
+    {
+        // Caps Lock / Shift make Console.ReadKey().KeyChar uppercase; the handler must still
+        // work (a player with Caps Lock on was previously unable to quit, pause, or issue any
+        // order, because the switch matched only lowercase).
+        var sim = NewSim(4);
+        var cmd = new CommandHandler();
+
+        cmd.HandleKey(sim, 'P'); // uppercase pause
+        Assert.True(cmd.PauseToggled);
+
+        cmd.HandleKey(sim, 'E'); // uppercase engage (no squadron selected → squadron 1)
+        Assert.Equal(OrderKind.Engage, sim.Squadrons[0].Order.Kind);
+
+        cmd.HandleKey(sim, 'Q'); // uppercase quit
+        Assert.True(cmd.Quit);
+    }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text;
 using AirCombat.Core;
@@ -63,10 +64,18 @@ internal static class Program
     }
 
     /// <summary>
+    /// Format a number with the invariant culture (a "." decimal separator) so the CSV
+    /// analysis files are parseable regardless of the host's locale — a comma-decimal
+    /// culture (de, fr, …) would otherwise write "1234,5", which a CSV reader splits into
+    /// two fields and corrupts the file.
+    /// </summary>
+    private static string Inv(double v, string fmt) => v.ToString(fmt, CultureInfo.InvariantCulture);
+
+    /// <summary>
     /// Writes the battle's midcourse datalink lock losses (the cause factors for each
     /// pitbull transition) to a CSV file, for analysis. No-op if no path was given. The
     /// columns are the <see cref="AirCombat.Core.LockLoss"/> fields; booleans are written
-    /// as 1/0.
+    /// as 1/0. Numbers use the invariant culture (see <see cref="Inv"/>).
     /// </summary>
     private static void WriteLockLosses(BattleSimulation sim, string? file)
     {
@@ -78,10 +87,10 @@ internal static class Program
         foreach (var l in sim.LockLosses)
         {
             writer.WriteLine(
-                $"{l.Time:F1},{l.MissileId},{l.MissileName},{l.LauncherId},{l.LauncherName},{l.TargetId},{l.TargetName}," +
-                $"{l.DistToLauncher:F0},{l.LauncherRadarRange:F0},{l.TargetRcs:F4},{l.EffectiveRadarRange:F0}," +
+                $"{Inv(l.Time, "F1")},{l.MissileId},{l.MissileName},{l.LauncherId},{l.LauncherName},{l.TargetId},{l.TargetName}," +
+                $"{Inv(l.DistToLauncher, "F0")},{Inv(l.LauncherRadarRange, "F0")},{Inv(l.TargetRcs, "F4")},{Inv(l.EffectiveRadarRange, "F0")}," +
                 $"{(l.Jammed ? 1 : 0)},{(l.LauncherAlive ? 1 : 0)},{(l.HasDataLink ? 1 : 0)},{l.AlliedHolding}," +
-                $"{l.NearestAllyDist:F0},{l.EstimateAge:F2},{l.EstimateError:F0},{l.MissileDistToTarget:F0},{l.MissileAge:F1},{l.MissileState}");
+                $"{Inv(l.NearestAllyDist, "F0")},{Inv(l.EstimateAge, "F2")},{Inv(l.EstimateError, "F0")},{Inv(l.MissileDistToTarget, "F0")},{Inv(l.MissileAge, "F1")},{l.MissileState}");
         }
     }
 
@@ -97,7 +106,7 @@ internal static class Program
         writer.WriteLine("time,event");
         foreach (var e in sim.Events)
         {
-            writer.WriteLine($"{e.Time:F1}");
+            writer.WriteLine(Inv(e.Time, "F1"));
             writer.WriteLine($"{e.Type}|{e.Message}");
         }
     }
@@ -390,6 +399,17 @@ internal static class Program
         {
             Console.Write("\x1b[?1049h"); // switch to the alternate screen buffer
             Console.Clear();
+            // Ctrl+C terminates the process without running the finally below, which would
+            // leave the user on a blank alternate screen. Restore the primary screen first,
+            // then exit (130 = the conventional SIGINT exit code).
+            Console.CancelKeyPress += (s, e) =>
+            {
+                e.Cancel = true;
+                Console.Write("\x1b[?1049l");
+                Console.Out.Flush();
+                diag?.Dispose();
+                Environment.Exit(130);
+            };
         }
         if (diag != null)
             diag.WriteLine($"after alt+clear: cursor={SafeInt(() => Console.CursorLeft)},{SafeInt(() => Console.CursorTop)} buffer={SafeInt(() => Console.BufferWidth)}x{SafeInt(() => Console.BufferHeight)}");
@@ -486,12 +506,15 @@ internal static class Program
 
     /// <summary>
     /// Pad/truncate each line to the frame width and cap the line count to the frame height,
-    /// so a full redraw overwrites every cell of the window and no line wraps. The result has
-    /// NO trailing newline: the cursor ends on the last row without a newline, so the terminal
-    /// never scrolls. (A trailing newline that lands the cursor on the window's bottom row makes
-    /// Windows Terminal nudge its viewport down one row per frame — the accumulating drift that
-    /// ghosted the squadron block. Writing the last row's cells, with no newline after it, does
-    /// not scroll.) Exposed (internal) so the width/height invariants are unit-testable.
+    /// so a full redraw overwrites every cell of the window and no line wraps. Width is
+    /// measured in *visible* columns (ANSI escape sequences occupy no cells — see
+    /// <see cref="FitLine"/>), so a colored map row is never clipped at its right edge. The
+    /// result has NO trailing newline: the cursor ends on the last row without a newline, so
+    /// the terminal never scrolls. (A trailing newline that lands the cursor on the window's
+    /// bottom row makes Windows Terminal nudge its viewport down one row per frame — the
+    /// accumulating drift that ghosted the squadron block. Writing the last row's cells, with
+    /// no newline after it, does not scroll.) Exposed (internal) so the width/height
+    /// invariants are unit-testable.
     /// </summary>
     internal static string FormatFrame(string frame, int width, int height)
     {
@@ -505,12 +528,82 @@ internal static class Program
         var sb = new System.Text.StringBuilder(count * (width + 1));
         for (var i = 0; i < count; i++)
         {
-            var line = raw[i].TrimEnd('\r');
-            sb.Append(line.Length >= width ? line[..width] : line.PadRight(width));
+            sb.Append(FitLine(raw[i].TrimEnd('\r'), width));
             if (i < count - 1)
                 sb.Append('\n');
         }
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Fit a single line to exactly <paramref name="width"/> *visible* columns, accounting
+    /// for ANSI escape sequences (which occupy no visible cells). A line shorter than the
+    /// width is padded with spaces; a longer line is truncated at a visible-character
+    /// boundary. The line is always left in the default color (a reset is appended if it
+    /// ended in a non-default SGR state), so the padding and the next line start clean.
+    /// </summary>
+    /// <remarks>
+    /// This is what makes the full-screen redraw overwrite every cell: without it,
+    /// <see cref="FormatFrame"/> would measure the line's *string* length (which counts every
+    /// escape byte) and clip the rightmost *visible* cells — ghosting the map's right edge,
+    /// since a colored map row is `cols + (escape count)` string chars long.
+    /// </remarks>
+    internal static string FitLine(string line, int width)
+    {
+        var sb = new System.Text.StringBuilder(width + 8);
+        var visible = 0;
+        var nonDefault = false; // whether the current SGR state needs a reset at line end
+        var i = 0;
+        while (i < line.Length && visible < width)
+        {
+            var c = line[i];
+            if (c == '\x1b' && i + 1 < line.Length && line[i + 1] == '[')
+            {
+                // Copy the whole CSI sequence (ESC '[' + params + final byte 0x40-0x7E).
+                var j = i + 2;
+                while (j < line.Length && line[j] < 0x40) j++; // params are 0x30-0x3F
+                if (j < line.Length)
+                {
+                    sb.Append(line, i, j - i + 1); // include the final byte
+                    if (line[j] == 'm')
+                        nonDefault = !IsDefaultSgr(line, i + 2, j);
+                    i = j + 1;
+                }
+                else
+                {
+                    // A truncated/malformed escape at the end of the line: copy the rest.
+                    sb.Append(line, i, line.Length - i);
+                    i = line.Length;
+                }
+            }
+            else
+            {
+                sb.Append(c);
+                visible++;
+                i++;
+            }
+        }
+        if (nonDefault)
+            sb.Append("\x1b[0m"); // end the line in the default color
+        if (visible < width)
+            sb.Append(' ', width - visible); // pad short lines out to the frame width
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Whether an SGR (Select Graphic Rendition) param list denotes the default state. The
+    /// list is the text between <c>\x1b[</c> and the final <c>m</c> (e.g. "0", "34", "1;34").
+    /// It is default only when every value is 0 (or the list is empty, which is a reset).
+    /// </summary>
+    private static bool IsDefaultSgr(string s, int start, int end)
+    {
+        for (var k = start; k < end; k++)
+        {
+            var c = s[k];
+            if (c >= '1' && c <= '9')
+                return false; // any non-zero digit → a non-default attribute is set
+        }
+        return true;
     }
 
     private static void PrintSummary(BattleSimulation sim, string? tacviewFile = null)
