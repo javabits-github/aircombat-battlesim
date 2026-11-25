@@ -393,10 +393,11 @@ public static class Scenarios
         // No shared loadout: each type carries its own airframe's default weapons (from
         // its JSON), so the twelve airframes fight with distinct, realistic loads.
 
-        // A balanced split of the twelve types: NATO air-superiority/multirole on Blue, a
-        // mix on Red. Any type missing from the roster is simply not fielded.
-        var blue = new[] { "F-22 Raptor", "F-35C Lightning II", "F-15EX Eagle II", "F-16 Fighting Falcon", "Rafale C", "Gripen E" };
-        var red = new[] { "Su-35S Flanker-E", "J-20 Mighty Dragon", "F/A-18F Super Hornet", "Eurofighter Typhoon", "MiG-29 Fulcrum", "J-10C Vigorous Dragon" };
+        // A balanced split of the twelve types: US air-superiority/multirole on
+        // Blue, the Russian types on Red. Any type missing from the roster is simply not
+        // fielded.
+        var blue = new[] { "F-22 Raptor", "F-35C Lightning II", "F-35A Lightning II", "F-15EX Eagle II", "F-16 Fighting Falcon", "F/A-18F Super Hornet" };
+        var red = new[] { "Su-35S Flanker-E", "MiG-29 Fulcrum", "Su-30SM Flanker-H", "Su-34 Fullback", "MiG-31 Foxhound", "MiG-35 Fulcrum-E" };
 
         var squadrons = new List<SquadronSpec>();
         AddTypeSquadrons(squadrons, roster, blue, Faction.Blue, c, scale);

@@ -1,0 +1,26 @@
+{
+  "name": "Su-34 Fullback",
+  "mass": 22000,
+  "wingArea": 62.0,
+  "cd0": 0.024,
+  "kInduced": 0.11,
+  "maxThrust": 250000,
+  "militaryThrust": 160000,
+  "maxG": 8.0,
+  "maxSpeed": 680,
+  "stallSpeed": 155,
+  "fuelCapacity": 9000,
+  "fuelBurn": 2.2,
+  "fuelReserve": 800,
+  "maxAltitude": 17000,
+  "radarRange": 150000,
+  "visualRange": 6000,
+  "rcs": 1.5,
+  "jammerRange": 30000,
+  "hasDataLink": true,
+  "gunAmmo": 600,
+  "missiles": [
+    { "name": "R-73", "count": 6 },
+    { "name": "R-77", "count": 4 }
+  ]
+}

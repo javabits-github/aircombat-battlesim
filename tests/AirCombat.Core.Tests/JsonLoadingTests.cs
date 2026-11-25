@@ -109,8 +109,8 @@ public class JsonLoadingTests
     {
         var dir = TestData.AircraftDataDir();
         var files = Directory.GetFiles(dir, "*.json");
-        // The repo ships thirteen aircraft models; pin the set so a dropped file is caught.
-        Assert.True(files.Length == 13, $"Expected the thirteen documented aircraft data files, found {files.Length}");
+        // The repo ships eighteen aircraft models; pin the set so a dropped file is caught.
+        Assert.True(files.Length == 18, $"Expected the eighteen documented aircraft data files, found {files.Length}");
 
         foreach (var path in files)
         {
@@ -153,16 +153,18 @@ public class JsonLoadingTests
 
         var roster = AircraftModelLoader.LoadDirectory(dir);
 
-        // The repo ships thirteen aircraft; pin the exact set (by the name each file
+        // The repo ships eighteen aircraft; pin the exact set (by the name each file
         // declares) so a dropped or renamed file is caught here.
         var expected = new[]
         {
             "Fencer",
-            "F-35C Lightning II", "F-22 Raptor", "F-15EX Eagle II", "F-16 Fighting Falcon",
-            "F/A-18F Super Hornet", "Eurofighter Typhoon", "Su-35S Flanker-E", "J-20 Mighty Dragon",
-            "Rafale C", "Gripen E", "MiG-29 Fulcrum", "J-10C Vigorous Dragon",
+            "F-35C Lightning II", "F-35A Lightning II", "F-22 Raptor", "F-15EX Eagle II",
+            "F-16 Fighting Falcon", "F/A-18F Super Hornet", "Eurofighter Typhoon",
+            "Su-35S Flanker-E", "J-20 Mighty Dragon", "Rafale C", "Gripen E",
+            "MiG-29 Fulcrum", "J-10C Vigorous Dragon", "Su-30SM Flanker-H", "Su-34 Fullback",
+            "MiG-31 Foxhound", "MiG-35 Fulcrum-E",
         };
-        Assert.Equal(13, roster.Count);
+        Assert.Equal(18, roster.Count);
         foreach (var name in expected)
             Assert.True(roster.ContainsKey(name), $"roster is missing '{name}'");
 
@@ -217,16 +219,17 @@ public class JsonLoadingTests
     {
         var dir = TestData.MissilesDataDir();
         var files = Directory.GetFiles(dir, "*.json");
-        // The repo ships 17 missile types (four generic + thirteen named); pin the set so
+        // The repo ships 19 missile types (four generic + fifteen named); pin the set so
         // a dropped file is caught.
         var catalog = MissileTypeLoader.LoadDirectory(dir);
-        Assert.Equal(17, catalog.Missiles.Count);
-        Assert.Equal(17, files.Length);
+        Assert.Equal(19, catalog.Missiles.Count);
+        Assert.Equal(19, files.Length);
         var names = catalog.Missiles.Select(m => m.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
         var expected = new[]
         {
             "AIM-120D", "AIM-7", "AIM-9X", "ARH", "ASRAAM", "IR", "IRIS-T", "MICA-EM",
-            "MICA-IR", "Meteor", "PL-10", "PL-15", "R-27", "R-73", "R-77", "SAM", "SARH",
+            "MICA-IR", "Meteor", "PL-10", "PL-15", "R-27", "R-33", "R-35", "R-73", "R-77",
+            "SAM", "SARH",
         }.OrderBy(n => n, StringComparer.Ordinal).ToArray();
         Assert.Equal(expected, names);
 

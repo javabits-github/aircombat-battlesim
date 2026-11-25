@@ -1,0 +1,26 @@
+{
+  "name": "MiG-35 Fulcrum-E",
+  "mass": 12000,
+  "wingArea": 33.0,
+  "cd0": 0.021,
+  "kInduced": 0.11,
+  "maxThrust": 250000,
+  "militaryThrust": 160000,
+  "maxG": 9.0,
+  "maxSpeed": 700,
+  "stallSpeed": 145,
+  "fuelCapacity": 5000,
+  "fuelBurn": 1.8,
+  "fuelReserve": 600,
+  "maxAltitude": 17000,
+  "radarRange": 120000,
+  "visualRange": 6000,
+  "rcs": 1.0,
+  "jammerRange": 30000,
+  "hasDataLink": true,
+  "gunAmmo": 600,
+  "missiles": [
+    { "name": "R-73", "count": 6 },
+    { "name": "R-77", "count": 4 }
+  ]
+}

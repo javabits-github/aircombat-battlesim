@@ -1,0 +1,26 @@
+{
+  "name": "Su-30SM Flanker-H",
+  "mass": 17000,
+  "wingArea": 62.0,
+  "cd0": 0.022,
+  "kInduced": 0.11,
+  "maxThrust": 250000,
+  "militaryThrust": 160000,
+  "maxG": 9.0,
+  "maxSpeed": 680,
+  "stallSpeed": 150,
+  "fuelCapacity": 8000,
+  "fuelBurn": 2.0,
+  "fuelReserve": 800,
+  "maxAltitude": 17000,
+  "radarRange": 150000,
+  "visualRange": 6000,
+  "rcs": 1.0,
+  "jammerRange": 30000,
+  "hasDataLink": true,
+  "gunAmmo": 600,
+  "missiles": [
+    { "name": "R-73", "count": 6 },
+    { "name": "R-77", "count": 4 }
+  ]
+}

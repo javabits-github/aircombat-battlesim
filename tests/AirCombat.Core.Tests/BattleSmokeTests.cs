@@ -148,7 +148,7 @@ public class BattleSmokeTests
 
         // Same robustness rationale as the Skirmish canary: assert on the total
         // casualties (kills + crashes), not the split, since the exact split is
-        // RNG-sensitive across the twelve mixed airframes.
+        // RNG-sensitive across the sixteen mixed airframes.
         var kills = sim.Events.Count(e => e.Type == SimEventType.Kill);
         var crashes = sim.Events.Count(e => e.Type == SimEventType.Crash);
         Assert.True(kills + crashes >= 1,
@@ -181,15 +181,16 @@ public class BattleSmokeTests
     }
 
     [Fact]
-    public void Full_ModernBattle_Makes_Guns_Calls()
+    public void Full_Skirmish_Makes_Guns_Calls()
     {
-        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
-        var sim = Run(Scenarios.ModernBattle(roster).WithMissileCatalog(TestData.MissileCatalog()), FullBattleTicks);
+        var sim = Run(Scenarios.Skirmish(TestData.Fencer()), FullBattleTicks);
 
         Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
 
-        // Pilots fire guns at close range (and the modern battle has close fights), so at
-        // least one "Guns guns guns" call should appear. Seeded ⇒ stable.
+        // The Skirmish is a close two-squadron dogfight, so pilots get into gun range and
+        // at least one "Guns guns guns" call should appear. (The all-modern-BVR modern
+        // battle is decided at missile range and makes no gun calls, so the dogfight is
+        // the right scenario to pin the gun-firing path.) Seeded ⇒ stable.
         var gunsCalls = sim.Events
             .Where(e => e.Type == SimEventType.Radio && e.Message.Contains("Guns"))
             .Select(e => e.Message)

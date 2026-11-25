@@ -190,7 +190,7 @@ public class TacViewExporterTests
     [Fact]
     public void Projectiles_Are_Removed_And_Platforms_Get_Destroyed()
     {
-        // Run the modern battle (twelve mixed airframes) long enough that missiles/bullets
+        // Run the modern battle (sixteen mixed airframes) long enough that missiles/bullets
         // die (expire, hit, or leave the area) and that some aircraft are lost. The
         // end-of-life handling must be chosen by object kind: projectiles get a LeftArea
         // event plus a `-<id>` removal line (the line is what actually makes Tacview drop

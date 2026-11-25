@@ -1,0 +1,26 @@
+{
+  "name": "MiG-31 Foxhound",
+  "mass": 24000,
+  "wingArea": 62.8,
+  "cd0": 0.024,
+  "kInduced": 0.11,
+  "maxThrust": 274000,
+  "militaryThrust": 160000,
+  "maxG": 8.0,
+  "maxSpeed": 760,
+  "stallSpeed": 150,
+  "fuelCapacity": 10000,
+  "fuelBurn": 2.4,
+  "fuelReserve": 800,
+  "maxAltitude": 19000,
+  "radarRange": 200000,
+  "visualRange": 6000,
+  "rcs": 2.0,
+  "jammerRange": 30000,
+  "hasDataLink": true,
+  "gunAmmo": 600,
+  "missiles": [
+    { "name": "R-33", "count": 4 },
+    { "name": "R-35", "count": 2 }
+  ]
+}

@@ -10,7 +10,7 @@ namespace AirCombat.Core.Tests;
 /// Tests for the per-airframe weapons model: an <see cref="AircraftModel"/> carries a
 /// default loadout, and <see cref="Scenario.Build"/> derives each aircraft's
 /// <see cref="Loadout"/> from its airframe unless the squadron overrides it. This is what
-/// lets each of the twelve modern airframes fight with its own realistic weapons instead
+/// lets each of the modern airframes fight with its own realistic weapons instead
 /// of every aircraft sharing one loadout.
 /// </summary>
 public class ScenarioTests
@@ -111,18 +111,18 @@ public class ScenarioTests
 
         // Two airframes with distinct default weapons: their aircraft must carry their own
         // airframe's load (derived from the model), not one shared loadout. The F-35
-        // carries AIM-9X + AIM-120D; the Typhoon carries ASRAAM + Meteor.
+        // carries AIM-9X + AIM-120D; the Su-35S carries R-73 + R-77.
         var f35 = sim.Aircraft.First(a => a.Model.Name == "F-35C Lightning II").Loadout;
-        var typhoon = sim.Aircraft.First(a => a.Model.Name == "Eurofighter Typhoon").Loadout;
+        var su35 = sim.Aircraft.First(a => a.Model.Name == "Su-35S Flanker-E").Loadout;
 
         Assert.Equal(6, f35.Count(catalog.Find("AIM-9X")!));
         Assert.Equal(4, f35.Count(catalog.Find("AIM-120D")!));
-        Assert.Equal(0, f35.Count(catalog.Find("ASRAAM")!));
-        Assert.Equal(0, f35.Count(catalog.Find("Meteor")!));
+        Assert.Equal(0, f35.Count(catalog.Find("R-73")!));
+        Assert.Equal(0, f35.Count(catalog.Find("R-77")!));
 
-        Assert.Equal(4, typhoon.Count(catalog.Find("ASRAAM")!));
-        Assert.Equal(4, typhoon.Count(catalog.Find("Meteor")!));
-        Assert.Equal(0, typhoon.Count(catalog.Find("AIM-9X")!));
-        Assert.Equal(0, typhoon.Count(catalog.Find("AIM-120D")!));
+        Assert.Equal(6, su35.Count(catalog.Find("R-73")!));
+        Assert.Equal(4, su35.Count(catalog.Find("R-77")!));
+        Assert.Equal(0, su35.Count(catalog.Find("AIM-9X")!));
+        Assert.Equal(0, su35.Count(catalog.Find("AIM-120D")!));
     }
 }

@@ -1,0 +1,26 @@
+{
+  "name": "F-35A Lightning II",
+  "mass": 19000,
+  "wingArea": 36.7,
+  "cd0": 0.019,
+  "kInduced": 0.15,
+  "maxThrust": 191000,
+  "militaryThrust": 110000,
+  "maxG": 8.0,
+  "maxSpeed": 540,
+  "stallSpeed": 105,
+  "fuelCapacity": 9500,
+  "fuelBurn": 1.6,
+  "fuelReserve": 800,
+  "maxAltitude": 15000,
+  "radarRange": 150000,
+  "visualRange": 6000,
+  "rcs": 0.025,
+  "jammerRange": 35000,
+  "hasDataLink": true,
+  "gunAmmo": 600,
+  "missiles": [
+    { "name": "AIM-9X", "count": 6 },
+    { "name": "AIM-120D", "count": 4 }
+  ]
+}

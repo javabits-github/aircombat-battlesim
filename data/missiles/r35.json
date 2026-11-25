@@ -1,0 +1,16 @@
+{
+  "name": "R-35",
+  "foxNumber": 1,
+  "isRadarGuided": false,
+  "speed": 850,
+  "maxRange": 30000,
+  "launchRange": 18000,
+  "lockRange": 8000,
+  "maxAspect": 1.5,
+  "turnRate": 22,
+  "pk": 0.7,
+  "proximity": 18,
+  "seekerRange": 5000,
+  "seekerError": 6,
+  "reacquireDelay": 2.0
+}

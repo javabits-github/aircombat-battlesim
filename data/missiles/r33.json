@@ -1,0 +1,16 @@
+{
+  "name": "R-33",
+  "foxNumber": 3,
+  "isRadarGuided": true,
+  "speed": 1500,
+  "maxRange": 160000,
+  "launchRange": 100000,
+  "lockRange": 80000,
+  "maxAspect": 1.0,
+  "turnRate": 10,
+  "pk": 0.6,
+  "proximity": 25,
+  "seekerRange": 50000,
+  "seekerError": 8,
+  "reacquireDelay": 3.0
+}
