@@ -145,6 +145,39 @@ public class GroundTests
         Assert.DoesNotContain(radar.Contacts, c => c.TargetId == a.Id);
     }
 
+    [Fact]
+    public void A_Ground_Radar_Reports_Only_The_Radial_Velocity_Component()
+    {
+        var sim = NewSim();
+        var radar = new GroundRadar(sim.NextId())
+        {
+            Name = "EW Radar",
+            Faction = Faction.Red,
+            Position = new Vec3(0, 0, 0),
+            Range = 80_000,
+            Height = 100,
+        };
+        sim.AddGroundUnit(radar);
+
+        // An aircraft 20 km east and 8 km up, flying due north (Heading 0). Its true
+        // velocity is 300 m/s, but the line of sight from the radar (20000, 0, 8000) has
+        // no north component, so the motion is purely *tangential* — the radial (closing)
+        // component is zero. A Doppler radar measures only the radial component, so the
+        // reported velocity must be ~0, not the full 300 m/s (R5: the last true-state read
+        // in the contact pipeline).
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 0, 8_000));
+        a.Heading = 0;   // due north
+        a.Speed = 300;
+        a.ClimbRate = 0;
+        sim.Aircraft.Add(a);
+
+        sim.GroundSensors.Update();
+
+        var contact = radar.Contacts.Single(c => c.TargetId == a.Id);
+        Assert.True(contact.EstimatedVelocity.Length < 1,
+            $"Expected the reported (radial) velocity to be ~0 for tangential motion, got {contact.EstimatedVelocity.Length:F1} m/s (true speed {a.Speed} m/s)");
+    }
+
     // --- SAM fire control --------------------------------------------------------
 
     [Fact]

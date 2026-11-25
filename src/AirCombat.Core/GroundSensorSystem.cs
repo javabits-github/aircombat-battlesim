@@ -171,15 +171,25 @@ public sealed class GroundSensorSystem
                 var track = GetTrack(g.Id, a.Id);
                 track.Update(measurement, _sim.Time);
                 track.Source = SensorType.Radar; // X11: ground radars only produce radar fixes
+                // Velocity comes from radar Doppler, which is accurate — not from the
+                // noisy position track (differentiating a coarse position fix amplifies
+                // its error into a wildly wrong velocity). The position stays the smoothed
+                // track; the velocity is the honest Doppler measurement.
+                //
+                // A Doppler measures only the *radial* (line-of-sight) component of the
+                // target's velocity — the rate at which the range is closing/opening — not
+                // the full vector. The tangential (cross-track) component is invisible to
+                // a single stationary radar. Project the true velocity onto the line of
+                // sight so the shared picture carries what a real ground radar can actually
+                // see (R5): this closes the last true-state read in the contact pipeline and
+                // matches the air path, which derives velocity from its (noisy) track.
+                var losDir = (a.Pos - g.Position).Normalized;
+                var radialVelocity = losDir * Vec3.Dot(a.Velocity, losDir);
                 contacts.Add(new Contact
                 {
                     TargetId = a.Id,
                     EstimatedPosition = track.Position,
-                    // Velocity comes from radar Doppler, which is accurate — not from the
-                    // noisy position track (differentiating a coarse position fix amplifies
-                    // its error into a wildly wrong velocity). The position stays the
-                    // smoothed track; the velocity is the honest Doppler measurement.
-                    EstimatedVelocity = a.Velocity,
+                    EstimatedVelocity = radialVelocity,
                     Range = dist,
                     Quality = MathUtil.Clamp(quality, 0, 1),
                     Source = SensorType.Radar,

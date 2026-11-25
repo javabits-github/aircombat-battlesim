@@ -302,6 +302,47 @@ public class WeaponsSystemTests
             $"The IR missile should close on the turning target (closest approach {minDist:F0} m)");
     }
 
+    // --- R6: the missile bleeds energy in a hard turn ----------------------------
+    // A missile sustaining a hard turn loses energy to induced drag: it slows below its
+    // cruise speed and recovers toward it when it flies straight. This test pins the
+    // energy-bleed behaviour (R6): a missile in a hard turn is slower than one flying
+    // straight, and it recovers when the turn ends.
+
+    [Fact]
+    public void A_Missile_Bleeds_Energy_In_A_Hard_Turn_And_Recovers_When_Straight()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 23_000, 8_000)); // 3 km north
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
+        var m = Assert.Single(sim.Missiles);
+
+        // Coast out: the missile flies straight, so it is at cruise speed (no energy bleed).
+        for (var i = 0; i < 15; i++) sim.Weapons.StepMissiles(0.1); // 1.5 s > 1.2 s coast
+        var straightSpeed = m.Speed; // ~Type.Speed (850 m/s)
+
+        // Move the target to the side so the missile must turn hard.
+        target.Pos = new Vec3(22_000, m.Pos.Y, 8_000); // now due east of the missile
+
+        // Step the missile: it turns hard, so it bleeds energy (R6).
+        for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1);
+        var turnSpeed = m.Speed; // < straightSpeed (it bled energy)
+
+        Assert.True(turnSpeed < straightSpeed,
+            $"Expected the missile to bleed energy in a hard turn (straight {straightSpeed:F0} m/s -> turn {turnSpeed:F0} m/s)");
+
+        // Move the target in front of the missile (in the direction it is now heading) so
+        // the missile flies straight again. The missile should recover toward cruise speed.
+        target.Pos = m.Pos + m.Vel.Normalized * 2_000; // 2 km in front of the missile
+        for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1);
+        var recoveredSpeed = m.Speed; // ~straightSpeed (it recovered)
+
+        Assert.True(recoveredSpeed > turnSpeed,
+            $"Expected the missile to recover energy when flying straight (turn {turnSpeed:F0} m/s -> recovered {recoveredSpeed:F0} m/s)");
+    }
+
     // --- Midcourse: the no-escape zone -------------------------------------------
     // A radar-guided missile steered by midcourse guidance can only close on a target
     // that is fleeing slower than it. Beyond the no-escape zone (MaxRange·(1−Vt/Speed))

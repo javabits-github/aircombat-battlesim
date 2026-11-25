@@ -573,12 +573,26 @@ public sealed class WeaponsSystem
 
         var t = Math.Min(1.0, m.Type.TurnRate * dt / angle);
         var sinA = Math.Sin(angle);
-        m.Vel = (current * (Math.Sin((1 - t) * angle) / sinA) + wanted * (Math.Sin(t * angle) / sinA)) * m.Type.Speed;
+        var direction = current * (Math.Sin((1 - t) * angle) / sinA) + wanted * (Math.Sin(t * angle) / sinA);
 
         // The guidance load factor: how hard the missile is turning, in g.
         // (Guarded: the turn rate is a per-second quantity, undefined at dt = 0.)
-        if (dt > 0)
-            m.LoadFactor = (t * angle / dt) * m.Speed / FlightModel.G;
+        m.LoadFactor = dt > 0 ? (t * angle / dt) * m.Speed / FlightModel.G : 1.0;
+
+        // The induced drag from the turn bleeds energy (R6): a missile sustaining a hard
+        // turn slows below its cruise speed and recovers toward it when it flies straight.
+        // The bleed is *linear* in the excess load factor (a proxy for the induced drag):
+        // a quadratic (the true induced drag ∝ L²) would collapse the speed to ~0 for a
+        // full-rate turn (~1900 g for the IR) and break the tGo-based prediction. The
+        // linear form is bounded (a real rocket motor still has thrust, so the speed never
+        // collapses to zero): a high-G chase — an IR missile after a hard-evading target —
+        // bleeds hard and loses the energy to keep up, matching a real missile fighting its
+        // own turn. The load factor is computed from the current speed, so a missile that
+        // has already bled turns at a lower G and the bleed eases — a stable equilibrium,
+        // not a collapse.
+        var excessLoad = Math.Max(0.0, m.LoadFactor - 1.0);
+        var speed = m.Type.Speed / (1.0 + 0.0005 * excessLoad);
+        m.Vel = direction * speed;
     }
 
     /// <summary>Hard-evading targets are harder to hit with IR missiles.</summary>
