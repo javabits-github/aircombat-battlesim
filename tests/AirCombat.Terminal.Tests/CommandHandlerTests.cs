@@ -15,7 +15,9 @@ namespace AirCombat.Terminal.Tests;
 /// are reachable (the old handler only handled '1'–'9').
 ///
 /// The tests drive the internal <c>HandleKey</c>/<c>TickBuffer</c> directly (no console), so
-/// they pin the selection logic without depending on <c>Console.ReadKey</c>.
+/// they pin the selection logic without depending on <c>Console.ReadKey</c>. The <c>Process</c>
+/// tests use a scripted <see cref="IInput"/> to verify the input seam (that <c>Process</c>
+/// reads every pending key from the front-end's input surface, not the console directly).
 /// </summary>
 public class CommandHandlerTests
 {
@@ -173,6 +175,42 @@ public class CommandHandlerTests
         Assert.Equal(OrderKind.Engage, sim.Squadrons[0].Order.Kind);
 
         cmd.HandleKey(sim, 'Q'); // uppercase quit
+        Assert.True(cmd.Quit);
+    }
+
+    // --- Process: the input seam -------------------------------------------------
+
+    /// <summary>A scripted <see cref="IInput"/>: returns the given keys in order, then reports none left.</summary>
+    private sealed class FakeInput : IInput
+    {
+        private readonly Queue<char> _keys;
+        public FakeInput(params char[] keys) => _keys = new Queue<char>(keys);
+        public bool KeyAvailable => _keys.Count > 0;
+        public char ReadKeyChar() => _keys.Dequeue();
+    }
+
+    [Fact]
+    public void Process_Reads_All_Pending_Keys_From_The_Input()
+    {
+        var sim = NewSim(12);
+        var cmd = new CommandHandler();
+
+        // "10" then "h": Process must read every pending key (not just the first) and apply
+        // it — selecting squadron 10 and issuing a hold order.
+        cmd.Process(sim, new FakeInput('1', '0', 'h'));
+
+        Assert.Equal(9, cmd.SelectedSquadron); // "10" → index 9
+        Assert.Equal(OrderKind.Hold, sim.Squadrons[9].Order.Kind);
+    }
+
+    [Fact]
+    public void Process_Quits_On_Q()
+    {
+        var sim = NewSim(4);
+        var cmd = new CommandHandler();
+
+        cmd.Process(sim, new FakeInput('q'));
+
         Assert.True(cmd.Quit);
     }
 }

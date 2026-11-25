@@ -1,9 +1,9 @@
 using AirCombat.Core;
 using AirCombat.Core.Air;
+using AirCombat.Core.Entities;
 using AirCombat.Core.Ground;
 using AirCombat.Core.Squadrons;
 using AirCombat.Core.Vectors;
-using AirCombat.Core.Weapons;
 
 namespace AirCombat.Terminal;
 
@@ -24,6 +24,14 @@ public sealed class IsoRenderer
     private int _originCol, _originRow;
     private readonly int _maxEvents;
     private readonly bool _useColor;
+
+    // Per-frame render buffers, allocated once and reused: RenderMap re-inits them every
+    // frame instead of allocating the grid/color arrays (and the drawable list and the
+    // line builder) on the hot render path.
+    private readonly char[,] _grid;
+    private readonly int[,] _color;
+    private readonly List<(Vec3 pos, char ch, int col)> _items;
+    private readonly System.Text.StringBuilder _sb;
 
     /// <summary>The map's frame margin in cells (kept clear of the window edge).</summary>
     private const int Margin = 2;
@@ -49,6 +57,10 @@ public sealed class IsoRenderer
         _mapRows = mapRows;
         _maxEvents = maxEvents;
         _useColor = useColor;
+        _grid = new char[_mapRows, _cols];
+        _color = new int[_mapRows, _cols];
+        _items = new List<(Vec3 pos, char ch, int col)>();
+        _sb = new System.Text.StringBuilder(_mapRows * (_cols + 2));
 
         // Start fitted to the whole map (zoom 1×, centered on the map center).
         SetView(1.0, sim.Area.Width * 0.5, sim.Area.Depth * 0.5);
@@ -98,10 +110,9 @@ public sealed class IsoRenderer
     /// <summary>Render just the isometric map area.</summary>
     public string RenderMap()
     {
-        var grid = new char[_mapRows, _cols];
-        var color = new int[_mapRows, _cols];
+        // Re-init the reused buffers (allocated once in the constructor).
         for (var r = 0; r < _mapRows; r++)
-            for (var c = 0; c < _cols; c++) grid[r, c] = ' ';
+            for (var c = 0; c < _cols; c++) { _grid[r, c] = ' '; _color[r, c] = 0; }
 
         // Ground reference grid (sparse dots).
         var step = Math.Max(1_000, Math.Min(_sim.Area.Width, _sim.Area.Depth) / 8);
@@ -109,72 +120,87 @@ public sealed class IsoRenderer
             for (var y = 0.0; y <= _sim.Area.Depth; y += step)
             {
                 var (c, r) = Project(new Vec3(x, y, 0));
-                if (InBounds(r, c) && grid[r, c] == ' ') { grid[r, c] = '·'; color[r, c] = CDim; }
+                if (InBounds(r, c) && _grid[r, c] == ' ') { _grid[r, c] = '·'; _color[r, c] = CDim; }
             }
 
         // SAM threat envelopes (dim circles in the site's faction color).
-        foreach (var g in _sim.GroundUnits)
+        foreach (var e in _sim.AllEntities)
         {
-            if (g is not SamSite s || !s.Alive) continue;
+            if (e is not SamSite s || !s.Alive) continue;
             var fc = s.Faction == Faction.Blue ? CBlue : CRed;
             for (var i = 0; i < 72; i++)
             {
                 var ang = i / 72.0 * 2 * Math.PI;
                 var p = s.Position + new Vec3(Math.Cos(ang) * s.Missile.LaunchRange, Math.Sin(ang) * s.Missile.LaunchRange, 0);
                 var (c, r) = Project(p);
-                if (InBounds(r, c) && grid[r, c] == ' ') { grid[r, c] = '·'; color[r, c] = fc; }
+                if (InBounds(r, c) && _grid[r, c] == ' ') { _grid[r, c] = '·'; _color[r, c] = fc; }
             }
         }
 
-        // Depth-sorted drawables (nearer = larger x+y, drawn last).
-        var items = new List<(Vec3 pos, char ch, int col)>();
-        items.Add((_sim.Area.BlueBase, 'B', CBlue));
-        items.Add((_sim.Area.RedBase, 'R', CRed));
-        foreach (var g in _sim.GroundUnits)
+        // Depth-sorted drawables (nearer = larger x+y, drawn last). The bases are always
+        // drawn; every other object comes from the unified entity view, dispatched by kind,
+        // so a new EntityKind needs a new case in DrawableFor (not a new per-collection loop).
+        _items.Clear();
+        _items.Add((_sim.Area.BlueBase, 'B', CBlue));
+        _items.Add((_sim.Area.RedBase, 'R', CRed));
+        foreach (var e in _sim.AllEntities)
         {
-            if (!g.Alive) continue;
-            var (ch, c) = g switch
-            {
-                GroundRadar => ('+', CGreen),
-                SamSite s => ('S', s.Faction == Faction.Blue ? CBlue : CRed),
-                // A mobile ground vehicle (MaxSpeed > 0) is drawn distinctly.
-                _ => ('v', g.Faction == Faction.Blue ? CBlue : CRed),
-            };
-            items.Add((g.Position, ch, c));
+            if (!e.Alive) continue;
+            var (pos, ch, c) = DrawableFor(e);
+            if (ch != '\0') _items.Add((pos, ch, c));
         }
-        foreach (var s in _sim.Ships)
-            if (s.Alive) items.Add((s.Pos, 'W', s.Faction == Faction.Blue ? CBlue : CRed));
-        foreach (var m in _sim.Missiles)
-            if (m.State != MissileState.Dead) items.Add((m.Pos, '*', CDim));
-        foreach (var b in _sim.Bullets)
-            if (b.Alive) items.Add((b.Pos, ':', CDim));
-        foreach (var a in _sim.Aircraft)
-            if (a.Alive) items.Add((a.Pos, a.Faction == Faction.Blue ? 'b' : 'r', a.Faction == Faction.Blue ? CBlue : CRed));
 
-        items.Sort((p, q) => (p.pos.X + p.pos.Y + p.pos.Z * 0.1).CompareTo(q.pos.X + q.pos.Y + q.pos.Z * 0.1));
-        foreach (var (pos, ch, c) in items)
+        _items.Sort((p, q) => (p.pos.X + p.pos.Y + p.pos.Z * 0.1).CompareTo(q.pos.X + q.pos.Y + q.pos.Z * 0.1));
+        foreach (var (pos, ch, c) in _items)
         {
             var (col, row) = Project(pos);
-            if (InBounds(row, col)) { grid[row, col] = ch; color[row, col] = c; }
+            if (InBounds(row, col)) { _grid[row, col] = ch; _color[row, col] = c; }
         }
 
-        var sb = new System.Text.StringBuilder(_mapRows * (_cols + 2));
+        _sb.Clear();
         for (var r = 0; r < _mapRows; r++)
         {
             var lastColor = -1;
             for (var c = 0; c < _cols; c++)
             {
-                if (_useColor && color[r, c] != lastColor)
+                if (_useColor && _color[r, c] != lastColor)
                 {
-                    sb.Append(Ansi[color[r, c]]);
-                    lastColor = color[r, c];
+                    _sb.Append(Ansi[_color[r, c]]);
+                    lastColor = _color[r, c];
                 }
-                sb.Append(grid[r, c]);
+                _sb.Append(_grid[r, c]);
             }
-            if (_useColor && lastColor != 0) sb.Append(Ansi[0]);
-            sb.Append('\n');
+            if (_useColor && lastColor != 0) _sb.Append(Ansi[0]);
+            _sb.Append('\n');
         }
-        return sb.ToString();
+        return _sb.ToString();
+    }
+
+    /// <summary>
+    /// The glyph and color for a live entity, dispatched by <see cref="EntityKind"/>. This is
+    /// the single place that maps a kind to its picture, so adding an <c>EntityKind</c> means
+    /// adding a case here rather than a new per-collection loop in <see cref="RenderMap"/>.
+    /// Returns a <c>'\0'</c> glyph for a kind the renderer has no symbol for (not drawn).
+    /// </summary>
+    private (Vec3 pos, char ch, int col) DrawableFor(IEntity e)
+    {
+        var pos = e.Pos;
+        return e.Kind switch
+        {
+            EntityKind.Aircraft => (pos, e.Faction == Faction.Blue ? 'b' : 'r', e.Faction == Faction.Blue ? CBlue : CRed),
+            EntityKind.Missile => (pos, '*', CDim),
+            EntityKind.Bullet => (pos, ':', CDim),
+            EntityKind.Ship => (pos, 'W', e.Faction == Faction.Blue ? CBlue : CRed),
+            // Ground units (stations + vehicles) are drawn by their concrete role.
+            EntityKind.GroundStation or EntityKind.GroundVehicle => e switch
+            {
+                GroundRadar => (pos, '+', CGreen),
+                SamSite s => (pos, 'S', s.Faction == Faction.Blue ? CBlue : CRed),
+                // A mobile ground vehicle (MaxSpeed > 0) is drawn distinctly.
+                _ => (pos, 'v', e.Faction == Faction.Blue ? CBlue : CRed),
+            },
+            _ => (pos, '\0', 0),
+        };
     }
 
     /// <summary>

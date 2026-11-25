@@ -49,8 +49,12 @@ public sealed class CommandHandler
     /// <summary>Frames of no new digit before a buffered squadron number is committed.</summary>
     internal const int CommitDelayFrames = 5;
 
-    /// <summary>Consume all pending key input, applying it to the simulation.</summary>
-    public void Process(BattleSimulation sim)
+    /// <summary>
+    /// Consume all pending key input, applying it to the simulation. Keys are read from
+    /// <paramref name="input"/> (the front-end's input surface) rather than the console
+    /// directly, so the command logic runs against any input source.
+    /// </summary>
+    public void Process(BattleSimulation sim, IInput input)
     {
         // Center the view on the map the first time we see the sim (the pan starts on the
         // map center; the player can then zoom/pan with z/x and w/a/s/d).
@@ -61,10 +65,9 @@ public sealed class CommandHandler
             PanY = c.Y;
             _viewCentered = true;
         }
-        while (Console.KeyAvailable)
+        while (input.KeyAvailable)
         {
-            var key = Console.ReadKey(intercept: true).KeyChar;
-            HandleKey(sim, key);
+            HandleKey(sim, input.ReadKeyChar());
         }
         TickBuffer(sim);
     }

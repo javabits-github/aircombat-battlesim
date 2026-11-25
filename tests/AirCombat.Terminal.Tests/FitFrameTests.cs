@@ -9,7 +9,7 @@ using static AirCombat.Core.Tests.SimFixture;
 namespace AirCombat.Terminal.Tests;
 
 /// <summary>
-/// Tests for <see cref="Program.FitFrame"/>, which sizes the terminal frame to the console
+/// Tests for <see cref="FrameFitter.FitFrame"/>, which sizes the terminal frame to the console
 /// window. The frame is: header + map + "Squadrons:" + one line per squadron + "Events:" +
 /// event lines + controls, i.e. <c>mapRows + eventLines + squadronCount + 4</c> lines.
 ///
@@ -38,7 +38,7 @@ public class FitFrameTests
     [InlineData(20, 4)]    // skirmish in a very short console
     public void Frame_Fits_The_Window(int windowHeight, int squadronCount)
     {
-        var (mapRows, eventLines) = Program.FitFrame(windowHeight, squadronCount);
+        var (mapRows, eventLines) = FrameFitter.FitFrame(windowHeight, squadronCount);
 
         Assert.True(mapRows >= 4, $"map should keep its {mapRows}-row floor");
         Assert.InRange(eventLines, 1, 5);
@@ -54,7 +54,7 @@ public class FitFrameTests
     {
         // The old sizing was mapRows = max(8, W - 15) with 5 event lines, which for a
         // 24-row window and 4 squadrons gave (9, 5). The new sizing must reproduce it.
-        var (mapRows, eventLines) = Program.FitFrame(24, 4);
+        var (mapRows, eventLines) = FrameFitter.FitFrame(24, 4);
 
         Assert.Equal(9, mapRows);
         Assert.Equal(5, eventLines);

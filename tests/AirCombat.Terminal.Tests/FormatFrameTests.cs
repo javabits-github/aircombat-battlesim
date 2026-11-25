@@ -3,7 +3,7 @@ using AirCombat.Terminal;
 namespace AirCombat.Terminal.Tests;
 
 /// <summary>
-/// Tests for <see cref="Program.FormatFrame"/>, which pads/truncates every line of the
+/// Tests for <see cref="FrameFitter.FormatFrame"/>, which pads/truncates every line of the
 /// rendered frame to the frame width and caps the line count to the frame height. The
 /// invariants under test: (1) every line is exactly the frame width, so no line wraps and no
 /// residue is left behind; (2) the result has NO trailing newline, so the cursor ends on the
@@ -22,7 +22,7 @@ public class FormatFrameTests
             + new string('z', 110);         // exactly the width → unchanged
         var width = 110;
 
-        var result = Program.FormatFrame(frame, width, height: 10);
+        var result = FrameFitter.FormatFrame(frame, width, height: 10);
         var lines = result.Split('\n');
 
         // No trailing newline, so the split is exactly the 4 content lines.
@@ -35,7 +35,7 @@ public class FormatFrameTests
     public void Content_Is_Preserved_When_It_Fits()
     {
         var frame = "hello\nworld";
-        var result = Program.FormatFrame(frame, 110, height: 10);
+        var result = FrameFitter.FormatFrame(frame, 110, height: 10);
         var lines = result.Split('\n');
 
         // Short lines are left-aligned and padded (content intact, not truncated).
@@ -49,7 +49,7 @@ public class FormatFrameTests
         var frame = new string('x', 200);
         var width = 110;
 
-        var result = Program.FormatFrame(frame, width, height: 10);
+        var result = FrameFitter.FormatFrame(frame, width, height: 10);
         var lines = result.Split('\n');
 
         // The single line is cut to the width (no wrapping).
@@ -62,7 +62,7 @@ public class FormatFrameTests
     {
         // The frame must not end with a newline: a trailing newline that lands the cursor on
         // the window's bottom row makes the terminal scroll (the accumulating drift).
-        var result = Program.FormatFrame("a\nb\n", 110, height: 10);
+        var result = FrameFitter.FormatFrame("a\nb\n", 110, height: 10);
         Assert.False(result.EndsWith('\n'));
     }
 
@@ -71,7 +71,7 @@ public class FormatFrameTests
     {
         // RenderFrame ends with a newline, which Split turns into a trailing empty element;
         // it must be dropped so the frame is its content rows, not content + 1.
-        var result = Program.FormatFrame("a\nb\n", 110, height: 10);
+        var result = FrameFitter.FormatFrame("a\nb\n", 110, height: 10);
         var lines = result.Split('\n');
         Assert.Equal(2, lines.Length); // "a", "b" — not "a", "b", ""
     }
@@ -81,7 +81,7 @@ public class FormatFrameTests
     {
         // A frame taller than the window is trimmed to the window height, so it never scrolls.
         var frame = "l0\nl1\nl2\nl3\nl4"; // 5 lines
-        var result = Program.FormatFrame(frame, 110, height: 3);
+        var result = FrameFitter.FormatFrame(frame, 110, height: 3);
         var lines = result.Split('\n');
         Assert.Equal(3, lines.Length);
         Assert.Equal("l0".PadRight(110), lines[0]);
@@ -129,7 +129,7 @@ public class FormatFrameTests
         var line = sb.ToString();
         Assert.True(line.Length > width); // the string is longer than the width (escapes)
 
-        var result = Program.FitLine(line, width);
+        var result = FrameFitter.FitLine(line, width);
 
         Assert.Equal(width, StripEscapes(result).Length); // exactly `width` visible cells
         Assert.Equal(new string('x', width), StripEscapes(result)); // none were clipped
@@ -141,7 +141,7 @@ public class FormatFrameTests
         // A short colored line (a radio event: cyan, then a reset) is padded out to the frame
         // width in *visible* columns, with the padding in the default color (after the reset).
         var line = "\x1b[36mhello\x1b[0m"; // 5 visible cells
-        var result = Program.FitLine(line, 10);
+        var result = FrameFitter.FitLine(line, 10);
 
         Assert.Equal(10, StripEscapes(result).Length);
         Assert.StartsWith("hello", StripEscapes(result));
@@ -153,7 +153,7 @@ public class FormatFrameTests
         // A colored line longer than the width is cut at a visible-character boundary (not a
         // string-character boundary, which would land mid-escape) and left in the default color.
         var line = "\x1b[34m" + new string('x', 30); // 30 visible cells
-        var result = Program.FitLine(line, 20);
+        var result = FrameFitter.FitLine(line, 20);
 
         Assert.Equal(20, StripEscapes(result).Length);
         Assert.Equal(new string('x', 20), StripEscapes(result));

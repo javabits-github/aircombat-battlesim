@@ -53,7 +53,7 @@ internal static class Program
             return 0;
         }
 
-        var code = RunInteractive(sim, exporter, options.TacviewFile);
+        var code = RunInteractive(sim, exporter, options.TacviewFile, new ConsoleScreen(), new ConsoleInput());
         exporter?.Close();
         return code;
     }
@@ -293,26 +293,6 @@ internal static class Program
     }
 
     /// <summary>
-    /// The console window height, or a sensible default if it can't be read (e.g. output
-    /// is redirected, where <c>Console.WindowHeight</c> throws).
-    /// </summary>
-    private static int SafeWindowHeight()
-    {
-        try { return Console.WindowHeight; }
-        catch { return 24; }
-    }
-
-    /// <summary>
-    /// The console window width, or a sensible default if it can't be read (e.g. output is
-    /// redirected, where <c>Console.WindowWidth</c> throws).
-    /// </summary>
-    private static int SafeWindowWidth()
-    {
-        try { return Console.WindowWidth; }
-        catch { return FrameWidth; }
-    }
-
-    /// <summary>
     /// Read a console property, returning -1 if it throws (e.g. on redirected output, where
     /// <c>Console.WindowHeight</c> and friends throw). Used by the diagnostics log.
     /// </summary>
@@ -351,31 +331,10 @@ internal static class Program
         }
     }
 
-    /// <summary>
-    /// Size the frame to the console window. The frame is: header + map + "Squadrons:" +
-    /// one line per squadron + "Events:" + event lines + controls. The map gets whatever
-    /// rows are left after the chrome (which grows with the squadron count) and a 2-line
-    /// margin; the event log shrinks if the window is too short for the map's floor. This
-    /// must keep the frame within the window — a taller frame scrolls the console every
-    /// frame and misaligns the full-screen redraw (this is what broke the 12-squadron
-    /// modern scenario, whose chrome is 21 lines, not the ~15 the old constant assumed).
-    /// </summary>
-    internal static (int mapRows, int eventLines) FitFrame(int windowHeight, int squadronCount)
+    private static int RunInteractive(BattleSimulation sim, TacViewExporter? exporter, string? tacviewFile,
+        IScreen screen, IInput input)
     {
-        const int fixedChrome = 4; // header, "Squadrons:", "Events:", controls
-        const int maxEvents = 5;
-        const int minMapRows = 4;
-        const int margin = 2;
-
-        var budget = windowHeight - fixedChrome - squadronCount - margin; // rows for map + events
-        var mapRows = Math.Max(minMapRows, budget - maxEvents);
-        var eventLines = Math.Clamp(budget - mapRows, 1, maxEvents);
-        return (mapRows, eventLines);
-    }
-
-    private static int RunInteractive(BattleSimulation sim, TacViewExporter? exporter, string? tacviewFile)
-    {
-        var redirected = Console.IsOutputRedirected;
+        var redirected = screen.IsOutputRedirected;
         var useColor = !redirected;
         // Fit the frame to the terminal. Width: capped at FrameWidth (so a wide window keeps
         // the usual 110-col look) but never wider than the window — a wider frame wraps every
@@ -383,10 +342,10 @@ internal static class Program
         // left after the chrome (which grows with the squadron count — 12 in the modern
         // scenario), and the event log shrinks if the window is too short; the rendered frame
         // is additionally capped to the window height (see FormatFrame) so it never scrolls.
-        var windowWidth = redirected ? FrameWidth : SafeWindowWidth();
-        var windowHeight = redirected ? 24 : SafeWindowHeight();
+        var windowWidth = redirected ? FrameWidth : screen.WindowWidth;
+        var windowHeight = redirected ? 24 : screen.WindowHeight;
         var cols = Math.Min(FrameWidth, windowWidth);
-        var (mapRows, eventLines) = FitFrame(windowHeight, sim.Squadrons.Count);
+        var (mapRows, eventLines) = FrameFitter.FitFrame(windowHeight, sim.Squadrons.Count);
         var renderer = new IsoRenderer(sim, cols: cols, mapRows: mapRows, maxEvents: eventLines, useColor: useColor);
         var commands = new CommandHandler();
         var speed = 1.0;
@@ -413,19 +372,18 @@ internal static class Program
         // want escape sequences written to the file.
         if (!redirected)
         {
-            Console.Write("\x1b[?1049h"); // switch to the alternate screen buffer
-            Console.Clear();
+            screen.EnterAltScreen(); // switch to the alternate screen buffer
+            screen.Clear();
             // Ctrl+C terminates the process without running the finally below, which would
             // leave the user on a blank alternate screen. Restore the primary screen first,
             // then exit (130 = the conventional SIGINT exit code).
-            Console.CancelKeyPress += (s, e) =>
+            screen.SetCancelHandler(() =>
             {
-                e.Cancel = true;
-                Console.Write("\x1b[?1049l");
-                Console.Out.Flush();
+                screen.LeaveAltScreen();
+                screen.Flush();
                 diag?.Dispose();
                 Environment.Exit(130);
-            };
+            });
         }
         if (diag != null)
             diag.WriteLine($"after alt+clear: cursor={SafeInt(() => Console.CursorLeft)},{SafeInt(() => Console.CursorTop)} buffer={SafeInt(() => Console.BufferWidth)}x{SafeInt(() => Console.BufferHeight)}");
@@ -434,7 +392,7 @@ internal static class Program
         {
             while (!sim.BattleOver && !commands.Quit)
             {
-                commands.Process(sim);
+                commands.Process(sim, input);
                 if (commands.PauseToggled) { paused = !paused; commands.PauseToggled = false; }
                 if (commands.SpeedChange != 0)
                 {
@@ -478,22 +436,22 @@ internal static class Program
                     // (wider) or scrolls (taller), misaligning the full-screen redraw. Only
                     // re-fit when the computed frame config actually changes, so a resize that
                     // leaves the config unchanged doesn't flicker.
-                    var winW = SafeWindowWidth();
-                    var winH = SafeWindowHeight();
+                    var winW = screen.WindowWidth;
+                    var winH = screen.WindowHeight;
                     var newCols = Math.Min(FrameWidth, winW);
-                    var (newMapRows, newEventLines) = FitFrame(winH, sim.Squadrons.Count);
+                    var (newMapRows, newEventLines) = FrameFitter.FitFrame(winH, sim.Squadrons.Count);
                     if (newCols != cols || newMapRows != mapRows || newEventLines != eventLines)
                     {
                         cols = newCols;
                         mapRows = newMapRows;
                         eventLines = newEventLines;
                         renderer = new IsoRenderer(sim, cols: cols, mapRows: mapRows, maxEvents: eventLines, useColor: useColor);
-                        Console.Clear();
+                        screen.Clear();
                     }
                     renderer.SetView(commands.Zoom, commands.PanX, commands.PanY);
-                    Console.SetCursorPosition(0, 0);
-                    var frame = FormatFrame(renderer.RenderFrame(commands.SelectedSquadron, speed, paused, commands.EventScroll), cols, winH);
-                    Console.Write(frame);
+                    screen.SetCursorPosition(0, 0);
+                    var frame = FrameFitter.FormatFrame(renderer.RenderFrame(commands.SelectedSquadron, speed, paused, commands.EventScroll), cols, winH);
+                    screen.Write(frame);
                     if (diag != null)
                     {
                         var t = (int)sim.Time;
@@ -516,114 +474,12 @@ internal static class Program
             // user isn't left on a blank alternate screen. The summary then prints to the
             // restored shell.
             if (!redirected)
-                Console.Write("\x1b[?1049l");
+                screen.LeaveAltScreen();
             diag?.Dispose();
         }
 
         PrintSummary(sim, tacviewFile);
         return 0;
-    }
-
-    /// <summary>
-    /// Pad/truncate each line to the frame width and cap the line count to the frame height,
-    /// so a full redraw overwrites every cell of the window and no line wraps. Width is
-    /// measured in *visible* columns (ANSI escape sequences occupy no cells — see
-    /// <see cref="FitLine"/>), so a colored map row is never clipped at its right edge. The
-    /// result has NO trailing newline: the cursor ends on the last row without a newline, so
-    /// the terminal never scrolls. (A trailing newline that lands the cursor on the window's
-    /// bottom row makes Windows Terminal nudge its viewport down one row per frame — the
-    /// accumulating drift that ghosted the squadron block. Writing the last row's cells, with
-    /// no newline after it, does not scroll.) Exposed (internal) so the width/height
-    /// invariants are unit-testable.
-    /// </summary>
-    internal static string FormatFrame(string frame, int width, int height)
-    {
-        var raw = frame.Split('\n');
-        // RenderFrame ends with a trailing newline, which Split turns into a final empty
-        // element; drop it so the frame is exactly its content rows (not content + 1).
-        if (frame.EndsWith('\n'))
-            raw = raw[..^1];
-
-        var count = Math.Min(raw.Length, height);
-        var sb = new System.Text.StringBuilder(count * (width + 1));
-        for (var i = 0; i < count; i++)
-        {
-            sb.Append(FitLine(raw[i].TrimEnd('\r'), width));
-            if (i < count - 1)
-                sb.Append('\n');
-        }
-        return sb.ToString();
-    }
-
-    /// <summary>
-    /// Fit a single line to exactly <paramref name="width"/> *visible* columns, accounting
-    /// for ANSI escape sequences (which occupy no visible cells). A line shorter than the
-    /// width is padded with spaces; a longer line is truncated at a visible-character
-    /// boundary. The line is always left in the default color (a reset is appended if it
-    /// ended in a non-default SGR state), so the padding and the next line start clean.
-    /// </summary>
-    /// <remarks>
-    /// This is what makes the full-screen redraw overwrite every cell: without it,
-    /// <see cref="FormatFrame"/> would measure the line's *string* length (which counts every
-    /// escape byte) and clip the rightmost *visible* cells — ghosting the map's right edge,
-    /// since a colored map row is `cols + (escape count)` string chars long.
-    /// </remarks>
-    internal static string FitLine(string line, int width)
-    {
-        var sb = new System.Text.StringBuilder(width + 8);
-        var visible = 0;
-        var nonDefault = false; // whether the current SGR state needs a reset at line end
-        var i = 0;
-        while (i < line.Length && visible < width)
-        {
-            var c = line[i];
-            if (c == '\x1b' && i + 1 < line.Length && line[i + 1] == '[')
-            {
-                // Copy the whole CSI sequence (ESC '[' + params + final byte 0x40-0x7E).
-                var j = i + 2;
-                while (j < line.Length && line[j] < 0x40) j++; // params are 0x30-0x3F
-                if (j < line.Length)
-                {
-                    sb.Append(line, i, j - i + 1); // include the final byte
-                    if (line[j] == 'm')
-                        nonDefault = !IsDefaultSgr(line, i + 2, j);
-                    i = j + 1;
-                }
-                else
-                {
-                    // A truncated/malformed escape at the end of the line: copy the rest.
-                    sb.Append(line, i, line.Length - i);
-                    i = line.Length;
-                }
-            }
-            else
-            {
-                sb.Append(c);
-                visible++;
-                i++;
-            }
-        }
-        if (nonDefault)
-            sb.Append("\x1b[0m"); // end the line in the default color
-        if (visible < width)
-            sb.Append(' ', width - visible); // pad short lines out to the frame width
-        return sb.ToString();
-    }
-
-    /// <summary>
-    /// Whether an SGR (Select Graphic Rendition) param list denotes the default state. The
-    /// list is the text between <c>\x1b[</c> and the final <c>m</c> (e.g. "0", "34", "1;34").
-    /// It is default only when every value is 0 (or the list is empty, which is a reset).
-    /// </summary>
-    private static bool IsDefaultSgr(string s, int start, int end)
-    {
-        for (var k = start; k < end; k++)
-        {
-            var c = s[k];
-            if (c >= '1' && c <= '9')
-                return false; // any non-zero digit → a non-default attribute is set
-        }
-        return true;
     }
 
     private static void PrintSummary(BattleSimulation sim, string? tacviewFile = null)
