@@ -1099,6 +1099,18 @@ public sealed class Pilot
             var sensorRange = Aircraft.Model.RadarRange * _sensorFactor * SensorRangePct;
             if (dist >= sensorRange) return false;
         }
+        // Data-link fire-control coordination: a long-range (radar-guided) shot is held
+        // while the target already has a live long-range missile on it, so the squadron
+        // doesn't pile redundant missiles onto a plane that is already engaged (the
+        // "networked fire control" effect). The picture is the faction-wide
+        // AlliedEngagedTargets: with a data link that is every ally's live long-range
+        // shots (so a mate's engagement blocks us), and without one it is our own shots
+        // (so we still don't double-tap a target we already have a missile on). Short-range
+        // IR is unaffected (a different weapon, close in). The engagement clears the moment
+        // the missile resolves (hit, miss, or expired), so a failed shot frees the target
+        // for re-engagement.
+        if (type.IsRadarGuided && Aircraft.AlliedEngagedTargets.Contains(c.TargetId))
+            return false;
         // The no-escape zone: the range within which the missile can close on a fleeing
         // target before it runs out of energy. Beyond it the missile expires short of the
         // target (it can't catch one that is moving away), so the launch is a waste of a

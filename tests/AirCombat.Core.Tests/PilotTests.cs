@@ -20,13 +20,13 @@ namespace AirCombat.Core.Tests;
 /// </summary>
 public class PilotTests
 {
-    private static AircraftModel ConvModel(double radarRange = 45_000) => new()
+    private static AircraftModel ConvModel(double radarRange = 45_000, bool hasDataLink = true) => new()
     {
         Name = "Conv", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
         MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
         StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
         MaxAltitude = 16_000, RadarRange = radarRange, VisualRange = 6_000,
-        Rcs = 1.0, JammerRange = 0, HasDataLink = true,
+        Rcs = 1.0, JammerRange = 0, HasDataLink = hasDataLink,
     };
 
     private static BattleSimulation NewSim() => new(1234)
@@ -1026,6 +1026,124 @@ public class PilotTests
         Assert.Equal(PilotState.Attack, pilot.State);
         Assert.Single(sim.Missiles);
         Assert.Contains(RadioCalls(sim), m => m.Contains("Fox 1"));
+    }
+
+    // --- Data-link fire-control coordination -------------------------------------
+
+    /// <summary>
+    /// A live long-range (radar-guided, air-launched) ARH from <paramref name="launcher"/>
+    /// at <paramref name="target"/>, added to the world so the data link can see it and
+    /// rebuild the engagement picture.
+    /// </summary>
+    private static void AddLiveArh(BattleSimulation sim, Aircraft launcher, Aircraft target)
+    {
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Arh,
+            LauncherId = launcher.Id,
+            Faction = launcher.Faction,
+            TargetId = target.Id,
+            OriginalTargetId = target.Id,
+            Pos = (launcher.Pos + target.Pos) / 2,
+            Vel = (target.Pos - launcher.Pos).Normalized * MissileTypes.Arh.Speed,
+        };
+        sim.Missiles.Add(m);
+    }
+
+    [Fact]
+    public void Data_Link_Shares_The_Engagement_Picture()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        var b = NewAircraft(sim, Faction.Blue, new Vec3(20_500, 20_000, 8_000)); // data-link mate
+        var c = new Aircraft(sim.NextId()) // no data link: only knows its own shots
+        {
+            Callsign = "Blue", Faction = Faction.Blue, Model = ConvModel(hasDataLink: false),
+            Loadout = new Loadout(),
+            Pos = new Vec3(21_000, 20_000, 8_000), Heading = 0, Speed = 300, Fuel = 2_000,
+        };
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 35_000, 8_000));
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b); sim.Aircraft.Add(c); sim.Aircraft.Add(target);
+
+        AddLiveArh(sim, a, target); // a has a live ARH on the target
+        sim.DataLink.Update();
+
+        // a's own shot is in its engaged set…
+        Assert.Contains(target.Id, a.EngagedTargets);
+        // …and the data link shares it with the data-link mate…
+        Assert.Contains(target.Id, b.AlliedEngagedTargets);
+        // …but the non-data-link airframe only knows its own (empty) set, so it is never
+        // blocked by a mate's shot.
+        Assert.DoesNotContain(target.Id, c.AlliedEngagedTargets);
+        Assert.Empty(c.EngagedTargets);
+    }
+
+    [Fact]
+    public void A_Target_Already_Engaged_By_A_Live_Missile_Blocks_Further_LongRange_Shots()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout().WithMissile(MissileTypes.Arh, 4), heading: 0);
+        var b = NewAircraft(sim, Faction.Blue, new Vec3(20_500, 20_000, 8_000),
+            new Loadout().WithMissile(MissileTypes.Arh, 4), heading: 0);
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 35_000, 8_000)); // 15 km ahead
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b); sim.Aircraft.Add(target);
+
+        var sa = new Squadron { Name = "A", Faction = Faction.Blue };
+        sa.Members.Add(a);
+        var sb = new Squadron { Name = "B", Faction = Faction.Blue };
+        sb.Members.Add(b);
+        var pilotA = new Pilot { Aircraft = a, Squadron = sa };
+        var pilotB = new Pilot { Aircraft = b, Squadron = sb };
+        sim.AddPilot(pilotA); sim.AddPilot(pilotB);
+
+        // a detects the target; b gets it via the data link. a already has a live ARH on it.
+        a.OwnContacts.Add(ContactOn(target, a.Pos));
+        AddLiveArh(sim, a, target);
+        sim.DataLink.Update();
+
+        // Both are in the ARH envelope (15 km < 18 km launch range, dead ahead); each
+        // acquires the target from its own sensor picture (a directly, b via the data link).
+        sa.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+        sb.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilotA.Update(sim, 0.1);
+        pilotB.Update(sim, 0.1);
+
+        // The target already has a live long-range missile on it, so neither airframe
+        // launches another: a holds fire (no double-tap) and b holds fire (a mate has it).
+        Assert.Equal(4, a.Loadout.Count(MissileTypes.Arh));
+        Assert.Equal(4, b.Loadout.Count(MissileTypes.Arh));
+    }
+
+    [Fact]
+    public void A_Failed_Shot_Frees_The_Target_For_ReEngagement()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout().WithMissile(MissileTypes.Arh, 4), heading: 0);
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 35_000, 8_000)); // 15 km ahead
+        sim.Aircraft.Add(a); sim.Aircraft.Add(target);
+        var sq = new Squadron { Name = "A", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.OwnContacts.Add(ContactOn(target, a.Pos));
+
+        // First: a live ARH is on the target → the gate holds fire (no double-tap).
+        AddLiveArh(sim, a, target);
+        sim.DataLink.Update();
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+        pilot.Update(sim, 0.1);
+        Assert.Equal(4, a.Loadout.Count(MissileTypes.Arh)); // held fire
+
+        // The missile resolves (expires) → the target leaves the engaged set → a may fire.
+        sim.Missiles.Single().State = MissileState.Dead;
+        sim.Missiles.Clear();
+        sim.DataLink.Update();
+        pilot.Update(sim, 0.1);
+        Assert.Equal(3, a.Loadout.Count(MissileTypes.Arh)); // re-engaged
     }
 
     [Fact]

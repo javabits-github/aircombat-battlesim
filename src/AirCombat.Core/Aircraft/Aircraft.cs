@@ -77,6 +77,25 @@ public sealed class Aircraft : IEntity
     /// </summary>
     public List<Sensors.Contact> Contacts { get; set; } = new();
 
+    /// <summary>
+    /// The ids of enemy aircraft that have a live long-range (radar-guided, air-launched)
+    /// missile this aircraft launched at. Rebuilt every tick by the data link from the live
+    /// missile list, so it can never drift out of sync with the world. A target leaves the
+    /// set the moment its missile resolves (hit, miss, or expired) — which is what lets a
+    /// pilot re-engage a target it failed to kill.
+    /// </summary>
+    public HashSet<int> EngagedTargets { get; set; } = new();
+
+    /// <summary>
+    /// The faction-wide set of engaged targets shared over the data link: the union of
+    /// every allied data-linked airframe's <see cref="EngagedTargets"/>. This is the
+    /// "networked fire control" effect — one plane's long-range shot is known to the whole
+    /// squadron, so they don't pile redundant missiles onto a target that is already
+    /// engaged. An airframe without a data link gets its own <see cref="EngagedTargets"/>
+    /// here (it only knows its own shots, so it is never blocked by a mate).
+    /// </summary>
+    public HashSet<int> AlliedEngagedTargets { get; set; } = new();
+
     /// <summary>Altitude above the origin (meters) — the Z component of <see cref="Pos"/>.</summary>
     public double Altitude => Pos.Z;
 
