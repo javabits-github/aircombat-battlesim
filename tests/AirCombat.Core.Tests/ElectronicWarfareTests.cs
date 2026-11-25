@@ -138,4 +138,38 @@ public class ElectronicWarfareTests
 
         Assert.Equal(flaresBefore, a.Loadout.Flares); // no flares spent on a distant missile
     }
+
+    // --- Decoy → re-acquire loop (R7) ----------------------------------------------
+
+    [Fact]
+    public void A_Missile_Is_Bursted_At_Most_Once()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Red, new Vec3(0, 0, 8_000), ConvModel(), new Loadout(flares: 100));
+        a.PrevPos = a.Pos;
+        sim.Aircraft.Add(a);
+        var ew = sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = a });
+
+        // An IR missile within the 1 km countermeasure band, inbound on the aircraft.
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Blue,
+            TargetId = a.Id,
+            OriginalTargetId = a.Id,
+            Pos = new Vec3(500, 0, 8_000),
+            Vel = Vec3.Zero,
+            State = MissileState.Seek,
+        };
+        sim.Missiles.Add(m);
+
+        // Run the EW suite several ticks. The _bursted set ensures the missile is bursted
+        // at most once, so the flares drop by exactly BurstSize (3) regardless of whether
+        // the decoy roll succeeds — the probabilistic outcome must not affect the inventory.
+        for (var i = 0; i < 5; i++)
+            ew.Update(sim);
+
+        Assert.Equal(100 - 3, a.Loadout.Flares); // exactly one burst of 3 flares
+    }
 }

@@ -587,4 +587,76 @@ public class WeaponsSystemTests
 
         Assert.True(target.Integrity < integrityBefore, "Expected the bullet to damage the target");
     }
+
+    // --- Decoy → re-acquire (R7) ---------------------------------------------------
+
+    [Fact]
+    public void Decoyed_Arh_Reacquires_Its_Target_After_The_Delay()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Red, new Vec3(20_000, 20_000, 8_000));
+        a.PrevPos = a.Pos;
+        sim.Aircraft.Add(a);
+
+        // A decoyed ARH (ReacquireDelay = 3.0 s): the seeker re-locks the true target once
+        // the decoy burns out, provided the target is still alive and within seeker range.
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Arh,
+            LauncherId = 0,
+            Faction = Faction.Blue,
+            TargetId = null,
+            OriginalTargetId = a.Id,
+            Decoyed = true,
+            DecoyAge = 10,
+            Age = 10,
+            State = MissileState.Seek,
+            Pos = new Vec3(21_000, 20_000, 8_000),
+            Vel = Vec3.Zero,
+        };
+        sim.Missiles.Add(m);
+
+        // Step until Age − DecoyAge exceeds the 3.0 s ReacquireDelay. (31 ticks to absorb
+        // floating-point accumulation in the Age += dt loop; the condition is >= 3.0.)
+        for (var i = 0; i < 31; i++)
+            sim.Weapons.StepMissiles(0.1);
+
+        Assert.False(m.Decoyed, "Expected the ARH to re-acquire its target after the decoy burned out");
+        Assert.Equal(a.Id, m.TargetId);
+        Assert.Null(m.SeekerTrack); // re-acquires from a fresh track (set to null on re-lock)
+    }
+
+    [Fact]
+    public void Decoyed_Ir_Stays_Decoyed_When_It_Cannot_Reacquire()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Red, new Vec3(20_000, 20_000, 8_000));
+        a.PrevPos = a.Pos;
+        sim.Aircraft.Add(a);
+
+        // An IR missile (ReacquireDelay = 0): a decoy is permanent — the seeker locks onto
+        // the flare and is lost. It coasts straight until its range budget runs out.
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 0,
+            Faction = Faction.Blue,
+            TargetId = null,
+            OriginalTargetId = a.Id,
+            Decoyed = true,
+            DecoyAge = 10,
+            Age = 10,
+            State = MissileState.Seek,
+            Pos = new Vec3(21_000, 20_000, 8_000),
+            Vel = Vec3.Zero,
+        };
+        sim.Missiles.Add(m);
+
+        // Step well past any hypothetical re-acquire window.
+        for (var i = 0; i < 100; i++)
+            sim.Weapons.StepMissiles(0.1);
+
+        Assert.True(m.Decoyed, "Expected the IR to stay decoyed (ReacquireDelay = 0)");
+        Assert.Null(m.TargetId);
+    }
 }
