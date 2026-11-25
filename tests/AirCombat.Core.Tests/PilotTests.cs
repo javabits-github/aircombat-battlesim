@@ -8,6 +8,7 @@ using AirCombat.Core.Sensors;
 using AirCombat.Core.Squadrons;
 using AirCombat.Core.Vectors;
 using AirCombat.Core.Weapons;
+using static AirCombat.Core.Tests.SimFixture;
 
 namespace AirCombat.Core.Tests;
 
@@ -20,52 +21,6 @@ namespace AirCombat.Core.Tests;
 /// </summary>
 public class PilotTests
 {
-    private static AircraftModel ConvModel(double radarRange = 45_000, bool hasDataLink = true) => new()
-    {
-        Name = "Conv", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
-        MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
-        StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
-        MaxAltitude = 16_000, RadarRange = radarRange, VisualRange = 6_000,
-        Rcs = 1.0, JammerRange = 0, HasDataLink = hasDataLink,
-    };
-
-    private static BattleSimulation NewSim() => new(1234)
-    {
-        Area = new BattleArea
-        {
-            Name = "Test", Era = Era.Modern, Width = 40_000, Depth = 40_000,
-            BlueBase = new Vec3(4_000, 4_000, 0), RedBase = new Vec3(36_000, 36_000, 0),
-            Terrain = FlatTerrain.Instance,
-            Geo = new GeoTransform(12.0, 115.0),
-        },
-        Weather = Weather.Clear(),
-    };
-
-    private static Aircraft NewAircraft(BattleSimulation sim, Faction faction, Vec3 pos,
-        Loadout? loadout = null, double fuel = 2_000, double skill = 0.5, double heading = 0,
-        double radarRange = 45_000) => new(sim.NextId())
-    {
-        Callsign = faction.ToString(),
-        Faction = faction,
-        Model = ConvModel(radarRange),
-        Loadout = loadout ?? new Loadout(),
-        Pos = pos,
-        Heading = heading,
-        Speed = 300,
-        Fuel = fuel,
-        Skill = skill,
-    };
-
-    /// <summary>A sensor contact on <paramref name="target"/> as seen from <paramref name="from"/>.</summary>
-    private static Contact ContactOn(Aircraft target, Vec3 from, SensorType source = SensorType.Radar) => new()
-    {
-        TargetId = target.Id,
-        EstimatedPosition = target.Pos,
-        Range = (target.Pos - from).Length,
-        Quality = 1.0,
-        Source = source,
-    };
-
     // --- Order → state mapping ---------------------------------------------------
 
     [Fact]
@@ -959,7 +914,7 @@ public class PilotTests
     {
         var sim = NewSim();
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
-            new Loadout().WithMissile(missile, 4), heading: 0, radarRange: radarRange);
+            new Loadout().WithMissile(missile, 4), heading: 0, model: ConvModel(radarRange));
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 20_000 + targetDist, 8_000));
         sim.Aircraft.Add(a); sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -1058,7 +1013,7 @@ public class PilotTests
         var b = NewAircraft(sim, Faction.Blue, new Vec3(20_500, 20_000, 8_000)); // data-link mate
         var c = new Aircraft(sim.NextId()) // no data link: only knows its own shots
         {
-            Callsign = "Blue", Faction = Faction.Blue, Model = ConvModel(hasDataLink: false),
+            Callsign = "Blue", Faction = Faction.Blue, Model = ConvModel(dataLink: false),
             Loadout = new Loadout(),
             Pos = new Vec3(21_000, 20_000, 8_000), Heading = 0, Speed = 300, Fuel = 2_000,
         };

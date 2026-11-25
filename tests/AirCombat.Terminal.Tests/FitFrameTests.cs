@@ -4,6 +4,7 @@ using AirCombat.Core.Geo;
 using AirCombat.Core.Squadrons;
 using AirCombat.Core.Vectors;
 using AirCombat.Terminal;
+using static AirCombat.Core.Tests.SimFixture;
 
 namespace AirCombat.Terminal.Tests;
 
@@ -60,28 +61,6 @@ public class FitFrameTests
     }
 
     // --- The event log honors maxEvents ------------------------------------------
-
-    private static AircraftModel ConvModel() => new()
-    {
-        Name = "Conv", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
-        MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
-        StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
-        MaxAltitude = 16_000, RadarRange = 45_000, VisualRange = 6_000,
-        Rcs = 1.0, JammerRange = 0, HasDataLink = true,
-    };
-
-    private static BattleSimulation NewSim() => new(1234)
-    {
-        Area = new BattleArea
-        {
-            Name = "Test", Era = Era.Modern, Width = 40_000, Depth = 40_000,
-            BlueBase = new Vec3(4_000, 4_000, 0),
-            RedBase = new Vec3(36_000, 36_000, 0),
-            Terrain = FlatTerrain.Instance,
-            Geo = new GeoTransform(12.0, 115.0),
-        },
-        Weather = Weather.Clear(),
-    };
 
     [Fact]
     public void RenderFrame_Shows_Only_The_Most_Recent_Events()

@@ -5,6 +5,7 @@ using AirCombat.Core.Ground;
 using AirCombat.Core.Sensors;
 using AirCombat.Core.Vectors;
 using AirCombat.Core.Weapons;
+using static AirCombat.Core.Tests.SimFixture;
 
 namespace AirCombat.Core.Tests;
 
@@ -15,46 +16,12 @@ namespace AirCombat.Core.Tests;
 /// </summary>
 public class ElectronicWarfareTests
 {
-    private static AircraftModel ConvModel(double radarRange = 45_000, double jammerRange = 0) => new()
-    {
-        Name = "Conv", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
-        MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
-        StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
-        MaxAltitude = 16_000, RadarRange = radarRange, VisualRange = 6_000,
-        Rcs = 1.0, JammerRange = jammerRange, HasDataLink = true,
-    };
-
-    private static Aircraft NewAircraft(BattleSimulation sim, Faction faction, Vec3 pos, AircraftModel model,
-        Loadout? loadout = null) => new(sim.NextId())
-    {
-        Callsign = faction.ToString(),
-        Faction = faction,
-        Model = model,
-        Loadout = loadout ?? new Loadout(),
-        Pos = pos,
-        Heading = 0,
-        Speed = 300,
-        Fuel = 2_000,
-    };
-
-    private static BattleSimulation NewSim() => new(1234)
-    {
-        Area = new BattleArea
-        {
-            Name = "Test", Era = Era.Modern, Width = 40_000, Depth = 40_000,
-            BlueBase = new Vec3(4_000, 4_000, 0), RedBase = new Vec3(36_000, 36_000, 0),
-            Terrain = FlatTerrain.Instance,
-            Geo = new GeoTransform(12.0, 115.0),
-        },
-        Weather = Weather.Clear(),
-    };
-
     [Fact]
     public void Rwr_Alerts_When_Tracked_By_Enemy_Radar()
     {
         var sim = NewSim();
-        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 45_000));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), ConvModel());
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), model: ConvModel());
         sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
         sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = target });
 
@@ -72,8 +39,8 @@ public class ElectronicWarfareTests
     public void Rwr_Stays_Quiet_When_Not_Tracked()
     {
         var sim = NewSim();
-        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 5_000));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(30_000, 0, 8_000), ConvModel());
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 5_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(30_000, 0, 8_000), model: ConvModel());
         sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
         sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = target });
 
@@ -89,7 +56,7 @@ public class ElectronicWarfareTests
     public void Flares_Are_Deployed_When_An_Ir_Missile_Is_Close()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(), new Loadout(flares: 100, chaff: 100));
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(), loadout: new Loadout(flares: 100, chaff: 100));
         a.Skill = 1.0;
         sim.Aircraft.Add(a);
         sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = a });
@@ -119,7 +86,7 @@ public class ElectronicWarfareTests
     public void No_Countermeasures_When_No_Missile_Is_Close()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(), new Loadout(flares: 100, chaff: 100));
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(), loadout: new Loadout(flares: 100, chaff: 100));
         sim.Aircraft.Add(a);
         sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = a });
 
@@ -147,7 +114,7 @@ public class ElectronicWarfareTests
     public void A_Missile_Is_Bursted_At_Most_Once()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Red, new Vec3(0, 0, 8_000), ConvModel(), new Loadout(flares: 100));
+        var a = NewAircraft(sim, Faction.Red, new Vec3(0, 0, 8_000), model: ConvModel(), loadout: new Loadout(flares: 100));
         a.PrevPos = a.Pos;
         sim.Aircraft.Add(a);
         var ew = sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = a });
@@ -187,7 +154,7 @@ public class ElectronicWarfareTests
     public void The_Maw_Estimate_Is_Close_To_The_Missiles_True_Position()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel());
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel());
         sim.Aircraft.Add(a);
         var ew = sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = a });
 
@@ -215,7 +182,7 @@ public class ElectronicWarfareTests
     public void The_GroundRwr_Estimate_Is_Close_To_The_Sites_True_Position()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 1_000), ConvModel());
+        var a = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 1_000), model: ConvModel());
         sim.Aircraft.Add(a);
         var ew = sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = a });
 

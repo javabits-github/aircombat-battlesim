@@ -1,0 +1,90 @@
+using AirCombat.Core.Air;
+using AirCombat.Core.Geo;
+using AirCombat.Core.Sensors;
+using AirCombat.Core.Vectors;
+
+namespace AirCombat.Core.Tests;
+
+/// <summary>
+/// Shared test fixtures for the whole core test suite: a conventional (non-stealth)
+/// airframe, a standard flat-terrain test battle, and helpers to place aircraft and
+/// fabricate sensor contacts. Every test file that needs a synthetic battle uses these
+/// (via <c>using static SimFixture;</c>) instead of keeping its own copy, so the helpers
+/// can't drift apart file by file.
+///
+/// The defaults match the historical per-file copies: a 40×40 km modern battle with the
+/// bases at the 10% / 90% corners, clear weather, and a 300 m/s aircraft on 2 000 kg of
+/// fuel. <see cref="Aircraft.Skill"/> defaults to 0.5 (the <c>Aircraft</c> default), so
+/// setting it here is a no-op for tests that never tuned it.
+/// </summary>
+public static class SimFixture
+{
+    /// <summary>
+    /// A conventional (non-stealth) airframe. <paramref name="radarRange"/> is the full
+    /// model value by default; <paramref name="rcs"/>/ <paramref name="jammerRange"/> /
+    /// <paramref name="dataLink"/> let a test express a stealth, jamming, or no-datalink
+    /// variant without a separate model.
+    /// </summary>
+    public static AircraftModel ConvModel(double radarRange = 45_000, double rcs = 1.0,
+        double jammerRange = 0, bool dataLink = true) => new()
+    {
+        Name = "Conv", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
+        MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
+        StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
+        MaxAltitude = 16_000, RadarRange = radarRange, VisualRange = 6_000,
+        Rcs = rcs, JammerRange = jammerRange, HasDataLink = dataLink,
+    };
+
+    /// <summary>
+    /// A standard test battle: <paramref name="width"/>× <paramref name="depth"/> meters,
+    /// bases at the 10% / 90% corners, flat terrain, clear weather. Pass
+    /// <paramref name="weather"/> / <paramref name="terrain"/> to vary them.
+    /// </summary>
+    public static BattleSimulation NewSim(double width = 40_000, double depth = 40_000,
+        Weather? weather = null, ITerrain? terrain = null) => new(1234)
+    {
+        Area = new BattleArea
+        {
+            Name = "Test", Era = Era.Modern, Width = width, Depth = depth,
+            BlueBase = new Vec3(width * 0.10, depth * 0.10, 0),
+            RedBase = new Vec3(width * 0.90, depth * 0.90, 0),
+            Terrain = terrain ?? FlatTerrain.Instance,
+            Geo = new GeoTransform(12.0, 115.0),
+        },
+        Weather = weather ?? Weather.Clear(),
+    };
+
+    /// <summary>
+    /// An aircraft at <paramref name="pos"/> in <paramref name="faction"/>, 300 m/s, level,
+    /// on 2 000 kg of fuel. <paramref name="model"/> defaults to <see cref="ConvModel"/>;
+    /// <paramref name="loadout"/> defaults to empty.
+    /// </summary>
+    public static Aircraft NewAircraft(BattleSimulation sim, Faction faction, Vec3 pos,
+        Loadout? loadout = null, AircraftModel? model = null,
+        double heading = 0, double fuel = 2_000, double skill = 0.5) => new(sim.NextId())
+    {
+        Callsign = faction.ToString(),
+        Faction = faction,
+        Model = model ?? ConvModel(),
+        Loadout = loadout ?? new Loadout(),
+        Pos = pos,
+        Heading = heading,
+        Speed = 300,
+        Fuel = fuel,
+        Skill = skill,
+    };
+
+    /// <summary>
+    /// A sensor contact on <paramref name="target"/> as seen from <paramref name="from"/>:
+    /// the true position (a perfect estimate), the true range, full quality, from
+    /// <paramref name="source"/>. Tests that need a noisy estimate override the fields.
+    /// </summary>
+    public static Contact ContactOn(Aircraft target, Vec3 from, SensorType source = SensorType.Radar) => new()
+    {
+        TargetId = target.Id,
+        EstimatedPosition = target.Pos,
+        Range = (target.Pos - from).Length,
+        Quality = 1.0,
+        Source = source,
+    };
+}

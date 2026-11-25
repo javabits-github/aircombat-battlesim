@@ -3,6 +3,7 @@ using AirCombat.Core.EW;
 using AirCombat.Core.Geo;
 using AirCombat.Core.Sensors;
 using AirCombat.Core.Vectors;
+using static AirCombat.Core.Tests.SimFixture;
 
 namespace AirCombat.Core.Tests;
 
@@ -14,49 +15,14 @@ namespace AirCombat.Core.Tests;
 /// </summary>
 public class SensorSystemTests
 {
-    /// <summary>A conventional (non-stealth) airframe so radar range is the full model value.</summary>
-    private static AircraftModel ConvModel(double radarRange = 45_000, double rcs = 1.0,
-        double jammerRange = 0, bool dataLink = true) => new()
-    {
-        Name = "Conv", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
-        MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
-        StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
-        MaxAltitude = 16_000, RadarRange = radarRange, VisualRange = 6_000,
-        Rcs = rcs, JammerRange = jammerRange, HasDataLink = dataLink,
-    };
-
-    private static Aircraft NewAircraft(BattleSimulation sim, Faction faction, Vec3 pos, AircraftModel model) => new(sim.NextId())
-    {
-        Callsign = faction.ToString(),
-        Faction = faction,
-        Model = model,
-        Loadout = new Loadout(),
-        Pos = pos,
-        Heading = 0,
-        Speed = 300,
-        Fuel = 2_000,
-    };
-
-    private static BattleSimulation NewSim(Weather? weather = null, ITerrain? terrain = null) => new(1234)
-    {
-        Area = new BattleArea
-        {
-            Name = "Test", Era = Era.Modern, Width = 40_000, Depth = 40_000,
-            BlueBase = new Vec3(4_000, 4_000, 0), RedBase = new Vec3(36_000, 36_000, 0),
-            Terrain = terrain ?? FlatTerrain.Instance,
-            Geo = new GeoTransform(12.0, 115.0),
-        },
-        Weather = weather ?? Weather.Clear(),
-    };
-
     // --- Range gating ------------------------------------------------------------
 
     [Fact]
     public void Target_In_Range_Is_Detected()
     {
         var sim = NewSim();
-        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 20_000));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), ConvModel());
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 20_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), model: ConvModel());
         sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
 
         sim.Sensors.UpdateContacts();
@@ -67,8 +33,8 @@ public class SensorSystemTests
     public void Target_Out_Of_Range_Is_Not_Detected()
     {
         var sim = NewSim();
-        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 20_000));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(30_000, 0, 8_000), ConvModel());
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 20_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(30_000, 0, 8_000), model: ConvModel());
         sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
 
         sim.Sensors.UpdateContacts();
@@ -95,8 +61,8 @@ public class SensorSystemTests
     private static (BattleSimulation sim, Aircraft observer, Aircraft target) PairAt(double dist, double targetRcs)
     {
         var sim = NewSim();
-        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 45_000));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(dist, 0, 8_000), ConvModel(rcs: targetRcs));
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(dist, 0, 8_000), model: ConvModel(rcs: targetRcs));
         sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
         return (sim, observer, target);
     }
@@ -107,8 +73,8 @@ public class SensorSystemTests
     public void Contact_Position_Is_A_Noisy_Estimate_Not_The_Truth()
     {
         var sim = NewSim();
-        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 45_000));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), ConvModel());
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), model: ConvModel());
         sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
 
         sim.Sensors.UpdateContacts();
@@ -136,8 +102,8 @@ public class SensorSystemTests
     private static (BattleSimulation sim, Aircraft observer, Aircraft target) PairAt(double dist, Weather weather)
     {
         var sim = NewSim(weather: weather);
-        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 45_000));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(dist, 0, 8_000), ConvModel());
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(dist, 0, 8_000), model: ConvModel());
         sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
         return (sim, observer, target);
     }
@@ -160,8 +126,8 @@ public class SensorSystemTests
     public void Terrain_Masks_Line_Of_Sight()
     {
         var sim = NewSim(terrain: MountainTerrain());
-        var observer = NewAircraft(sim, Faction.Blue, new Vec3(5_000, 20_000, 2_000), ConvModel(radarRange: 45_000));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(35_000, 20_000, 2_000), ConvModel());
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(5_000, 20_000, 2_000), model: ConvModel(radarRange: 45_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(35_000, 20_000, 2_000), model: ConvModel());
         sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
 
         sim.Sensors.UpdateContacts();
@@ -173,8 +139,8 @@ public class SensorSystemTests
     public void Clear_Terrain_Allows_Detection()
     {
         var sim = NewSim(); // flat terrain
-        var observer = NewAircraft(sim, Faction.Blue, new Vec3(5_000, 20_000, 2_000), ConvModel(radarRange: 45_000));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(35_000, 20_000, 2_000), ConvModel());
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(5_000, 20_000, 2_000), model: ConvModel(radarRange: 45_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(35_000, 20_000, 2_000), model: ConvModel());
         sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
 
         sim.Sensors.UpdateContacts();
@@ -187,9 +153,9 @@ public class SensorSystemTests
     public void Data_Link_Shares_Allied_Contacts()
     {
         var sim = NewSim();
-        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 10_000));
-        var ally = NewAircraft(sim, Faction.Blue, new Vec3(12_000, 0, 8_000), ConvModel(radarRange: 45_000));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(15_000, 0, 8_000), ConvModel());
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 10_000));
+        var ally = NewAircraft(sim, Faction.Blue, new Vec3(12_000, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(15_000, 0, 8_000), model: ConvModel());
         sim.Aircraft.Add(observer); sim.Aircraft.Add(ally); sim.Aircraft.Add(target);
 
         sim.Sensors.UpdateContacts();
@@ -205,10 +171,10 @@ public class SensorSystemTests
     public void Data_Link_Deduplicates_Contacts()
     {
         var sim = NewSim();
-        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 45_000));
-        var ally1 = NewAircraft(sim, Faction.Blue, new Vec3(5_000, 0, 8_000), ConvModel(radarRange: 45_000));
-        var ally2 = NewAircraft(sim, Faction.Blue, new Vec3(8_000, 0, 8_000), ConvModel(radarRange: 45_000));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), ConvModel());
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var ally1 = NewAircraft(sim, Faction.Blue, new Vec3(5_000, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var ally2 = NewAircraft(sim, Faction.Blue, new Vec3(8_000, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), model: ConvModel());
         sim.Aircraft.Add(observer); sim.Aircraft.Add(ally1); sim.Aircraft.Add(ally2); sim.Aircraft.Add(target);
 
         sim.Sensors.UpdateContacts();
@@ -225,8 +191,8 @@ public class SensorSystemTests
     {
         // Control: a non-jamming target at 30 km is detected (30 < 45 km).
         var sim1 = NewSim();
-        var obs1 = NewAircraft(sim1, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 45_000));
-        var tgt1 = NewAircraft(sim1, Faction.Red, new Vec3(30_000, 0, 8_000), ConvModel(jammerRange: 0));
+        var obs1 = NewAircraft(sim1, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var tgt1 = NewAircraft(sim1, Faction.Red, new Vec3(30_000, 0, 8_000), model: ConvModel(jammerRange: 0));
         sim1.Aircraft.Add(obs1); sim1.Aircraft.Add(tgt1);
         sim1.Sensors.UpdateContacts();
         Assert.Contains(obs1.OwnContacts, c => c.TargetId == tgt1.Id);
@@ -234,8 +200,8 @@ public class SensorSystemTests
         // A jamming target at 30 km: once its jammer is on, the effective range halves
         // (45 → 22.5 km), so the target at 30 km drops out of the picture.
         var sim2 = NewSim();
-        var obs2 = NewAircraft(sim2, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 45_000));
-        var tgt2 = NewAircraft(sim2, Faction.Red, new Vec3(30_000, 0, 8_000), ConvModel(jammerRange: 40_000));
+        var obs2 = NewAircraft(sim2, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var tgt2 = NewAircraft(sim2, Faction.Red, new Vec3(30_000, 0, 8_000), model: ConvModel(jammerRange: 40_000));
         sim2.Aircraft.Add(obs2); sim2.Aircraft.Add(tgt2);
         sim2.AddEwSuite(new ElectronicWarfareSuite { Aircraft = tgt2 });
 
@@ -253,8 +219,8 @@ public class SensorSystemTests
         var sim = NewSim();
         // Both fly north at the same speed, so their east-west separation (and hence the
         // range) is stable: the target sits 10 km east, inside the 20 km radar range.
-        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 20_000));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), ConvModel());
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 20_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), model: ConvModel());
         sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
 
         // Detect the target for a few ticks so its track has a velocity to coast on.
@@ -280,8 +246,8 @@ public class SensorSystemTests
     public void Destroyed_Target_Drops_Immediately_No_Ghost()
     {
         var sim = NewSim();
-        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), ConvModel(radarRange: 20_000));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), ConvModel());
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 20_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), model: ConvModel());
         sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
 
         // Build a track on the (live) target.

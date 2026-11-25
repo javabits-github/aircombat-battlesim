@@ -119,6 +119,7 @@ public class BattleSmokeTests
     private const int FullBattleTicks = 80_000;
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void Full_Skirmish_Fights_To_A_Winner_With_Casualties()
     {
         var sim = Run(Scenarios.Skirmish(TestData.Fencer()), FullBattleTicks);
@@ -138,6 +139,7 @@ public class BattleSmokeTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void Full_ModernBattle_Fights_To_A_Winner_With_Casualties()
     {
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
@@ -156,6 +158,7 @@ public class BattleSmokeTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void Full_ModernBattle_Makes_All_Three_Fox_Calls()
     {
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
@@ -181,6 +184,7 @@ public class BattleSmokeTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void Full_Skirmish_Makes_Guns_Calls()
     {
         var sim = Run(Scenarios.Skirmish(TestData.Fencer()), FullBattleTicks);

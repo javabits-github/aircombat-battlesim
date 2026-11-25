@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AirCombat.Terminal\AirCombat.Terminal.csproj" />
+    <!-- Shared test fixtures (SimFixture) live in the core test project. -->
+    <ProjectReference Include="..\AirCombat.Core.Tests\AirCombat.Core.Tests.csproj" />
   </ItemGroup>
 
 </Project>

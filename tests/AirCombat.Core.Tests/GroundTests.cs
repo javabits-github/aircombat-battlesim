@@ -5,6 +5,7 @@ using AirCombat.Core.Ground;
 using AirCombat.Core.Sensors;
 using AirCombat.Core.Vectors;
 using AirCombat.Core.Weapons;
+using static AirCombat.Core.Tests.SimFixture;
 
 namespace AirCombat.Core.Tests;
 
@@ -17,49 +18,6 @@ namespace AirCombat.Core.Tests;
 /// </summary>
 public class GroundTests
 {
-    private static AircraftModel ConvModel() => new()
-    {
-        Name = "Conv", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
-        MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
-        StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
-        MaxAltitude = 16_000, RadarRange = 45_000, VisualRange = 6_000,
-        Rcs = 1.0, JammerRange = 0, HasDataLink = true,
-    };
-
-    private static BattleSimulation NewSim(double width = 40_000) => new(1234)
-    {
-        Area = new BattleArea
-        {
-            Name = "Test", Era = Era.Modern, Width = width, Depth = width,
-            BlueBase = new Vec3(width * 0.10, width * 0.10, 0),
-            RedBase = new Vec3(width * 0.90, width * 0.90, 0),
-            Terrain = FlatTerrain.Instance,
-            Geo = new GeoTransform(12.0, 115.0),
-        },
-        Weather = Weather.Clear(),
-    };
-
-    private static Aircraft NewAircraft(BattleSimulation sim, Faction faction, Vec3 pos) => new(sim.NextId())
-    {
-        Callsign = faction.ToString(),
-        Faction = faction,
-        Model = ConvModel(),
-        Loadout = new Loadout(),
-        Pos = pos,
-        Heading = 0,
-        Speed = 300,
-        Fuel = 2_000,
-    };
-
-    private static Contact ContactOn(Aircraft target, Vec3 from) => new()
-    {
-        TargetId = target.Id,
-        EstimatedPosition = target.Pos,
-        Range = (target.Pos - from).Length,
-        Quality = 1.0,
-        Source = SensorType.Radar,
-    };
-
     // --- Radar horizon -----------------------------------------------------------
 
     [Fact]

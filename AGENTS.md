@@ -11,9 +11,12 @@ See `STACK.md` for the full stack and `TODO.md` for the current task breakdown.
 ```
 dotnet build            # build the whole solution (AirCombat.slnx)
 dotnet test             # run the xunit suite (tests/AirCombat.Core.Tests)
+dotnet test --filter "Category!=Slow"   # quick run: skip the 5 full-battle tests (the 80k/10k-tick ones)
 dotnet run --project src/AirCombat.Terminal                 # play (interactive)
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000   # headless battle + summary
 ```
+
+The five full-battle tests (the 80k-tick `BattleSmokeTests` canaries and the 10k-tick `TacViewExporterTests` projectile test) are tagged `[Trait("Category", "Slow")]`. `dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop; CI runs the full suite (both categories).
 
 The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test` on every push to `main` and on PRs. `dotnet build` is the source of truth for "does it compile".
 

@@ -192,6 +192,7 @@ public class TacViewExporterTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void Projectiles_Are_Removed_And_Platforms_Get_Destroyed()
     {
         // Run the modern battle (sixteen mixed airframes) long enough that missiles/bullets
