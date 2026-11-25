@@ -343,6 +343,57 @@ public class WeaponsSystemTests
             $"Expected the missile to recover energy when flying straight (turn {turnSpeed:F0} m/s -> recovered {recoveredSpeed:F0} m/s)");
     }
 
+    // --- R9: the lock-loss diagnostic record -------------------------------------
+    // When a radar-guided missile's midcourse datalink picture is lost (it goes pitbull),
+    // the weapons system records a diagnostic LockLoss capturing the cause factors (range,
+    // stealth, jamming, who else held the target, how stale the last estimate was). This
+    // test pins that the record is populated with the correct values (R9: it was never
+    // asserted anywhere).
+
+    [Fact]
+    public void A_Radar_Missile_Records_A_LockLoss_When_The_Datalink_Picture_Is_Lost()
+    {
+        var sim = NewBigSim();
+        var bvr = BvrMissile(); // one instance, reused so the loadout and the launch agree
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(10_000, 10_000, 8_000), new Loadout().WithMissile(bvr, 4));
+        // 50 km north: within the 90 km launch range but beyond the 40 km seeker range,
+        // so the missile is on midcourse guidance (not the seeker) from the start.
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 60_000, 8_000));
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        // The launcher's radar holds a contact on the target (so midcourse engages).
+        launcher.Contacts.Add(ContactOn(target, launcher.Pos));
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), bvr));
+        var m = Assert.Single(sim.Missiles);
+
+        // Step the missile past the 1.2 s coast: it is in the midcourse phase (the target
+        // is beyond the 40 km seeker range), so it receives midcourse updates and has an
+        // estimate. No lock loss yet (the datalink is live).
+        for (var i = 0; i < 20; i++) sim.Weapons.StepMissiles(0.1); // 2 s > 1.2 s coast
+        Assert.True(m.HasEstimate, "The missile should have received at least one midcourse update");
+        Assert.Empty(sim.LockLosses);
+
+        // Remove the contact from the launcher's contacts: the datalink picture is lost.
+        launcher.Contacts.Clear();
+
+        // Step the missile one more tick: the datalink picture is lost, so it goes pitbull
+        // and records a LockLoss (once, when the link first drops).
+        sim.Weapons.StepMissiles(0.1);
+
+        var loss = Assert.Single(sim.LockLosses);
+        Assert.Equal(m.Id, loss.MissileId);
+        Assert.Equal(launcher.Id, loss.LauncherId);
+        Assert.Equal(target.Id, loss.TargetId);
+        Assert.Equal(launcher.Callsign, loss.LauncherName);
+        Assert.Equal(target.Callsign, loss.TargetName);
+        Assert.True(loss.LauncherAlive,
+            "The launcher is still alive (the lock was lost because the picture was removed, not because the launcher died)");
+        Assert.False(loss.Jammed, "The target is not jamming");
+        Assert.True(loss.AlliedHolding == 0,
+            $"No allied sensor should hold the target (the launcher's contact was removed and there are no other allies), got {loss.AlliedHolding}");
+    }
+
     // --- Midcourse: the no-escape zone -------------------------------------------
     // A radar-guided missile steered by midcourse guidance can only close on a target
     // that is fleeing slower than it. Beyond the no-escape zone (MaxRange·(1−Vt/Speed))
