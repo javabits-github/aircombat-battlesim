@@ -5,7 +5,7 @@
   "speed": 1500,
   "maxRange": 30000,
   "launchRange": 18000,
-  "lockRange": 18000,
+  "lockRange": 15000,
   "maxAspect": 1.0,
   "turnRate": 11,
   "pk": 0.55,

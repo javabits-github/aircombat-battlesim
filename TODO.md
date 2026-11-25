@@ -120,14 +120,15 @@ The whole-project review (2026-11-17) recommended **tests before TacView**: the 
 - [ ] **R14 (Low) — Terminal robustness:** `Console.OutputEncoding` is never set (the `·`/`°`/`—` glyphs render as `?` on a legacy cp437 console); data-dir discovery walks *up* from `AppContext.BaseDirectory` (a published / single-file build has no `data/` ancestor and fails — not self-contained); a 4-row map gives `_scaleY = 0` (the diamond collapses onto one row); `Environment.TickCount64` can go backwards (a brief sim "rewind").
 
 ### Data files
-- [ ] **R15 (Low) — Minor values slightly off vs. real specs** (none clearly wrong): `f22.json`/`f35a.json`/`f35c.json` `maxG: 8.0` vs the real **9G**; `j20.json` `maxThrust: 390000` N (most powerful engine in the fleet, above the F-22's 312 kN); `mig31.json` `maxSpeed: 760` m/s vs the real Mach 2.83 (~950 m/s); `aim7.json` `speed: 1200` m/s (Mach 3.5) vs the real ~Mach 2.5 (~850 m/s); `arh.json` `lockRange == launchRange` (the only missile where the two are equal).
+- [x] **R15 (Low) — Minor values slightly off vs. real specs** (none clearly wrong): `f22.json`/`f35a.json`/`f35c.json` `maxG: 8.0` vs the real **9G**; `j20.json` `maxThrust: 390000` N (most powerful engine in the fleet, above the F-22's 312 kN); `mig31.json` `maxSpeed: 760` m/s vs the real Mach 2.83 (~950 m/s); `aim7.json` `speed: 1200` m/s (Mach 3.5) vs the real ~Mach 2.5 (~850 m/s); `arh.json` `lockRange == launchRange` (the only missile where the two are equal). **Done (2026-11-25):** `f35a`/`f35c` `maxG` → 9.0 (the F-22 was already 9.0 — the TODO's claim for it was stale); `j20` `maxThrust` → 270000 N (2×135 kN WS-10C, below the F-22's 312 kN as it should be); `mig31` `maxSpeed` → 950 m/s (Mach 2.83, the fastest air-breathing fighter); `aim7` `speed` → 850 m/s (Mach 2.5); `arh` `lockRange` → 15000 (now < `launchRange` 18000, matching every other missile). The `JsonLoadingTests` max-speed plausibility cap was raised 900 → 1000 m/s to accommodate the MiG-31 (the bound was too tight for the fastest fighter). The built-in prototype `Arh` in `Missile.cs` keeps `lockRange == launchRange` (it's the Fencer's prototype load and changing it would shift the Skirmish canary).
 
 ### Recommended order (2026-11-25)
 1. ~~**R1** (ANSI width) + **R2** (case-sensitive keys) + **R4** (Ctrl+C) + **R3** (CSV culture)~~ — **done** (terminal-hardening commit).
 2. ~~**R7** (decoy → re-acquire test)~~ — **done** (3 tests pin the headline self-protection feature).
 3. ~~**Rtb→crash** (see "Later")~~ — **done** (`Rtb` now lands: flare-down + touchdown retires the jet alive; 0 crashes in the modern battle).
 4. ~~**R5** (ground-radar Doppler honesty) + **R6** (missile turn energy bleed)~~ — **done** (ground radar reports the radial component; missiles bleed energy in a hard turn and recover when straight).
-5. **R8/R9/R10/R11** (test coverage + infra) + **R12/R13/R14** (terminal design/UX/robustness) + **R15** (data values).
+5. ~~**R8/R9** (test coverage)~~ — **done** (MAW/RWR estimates + the `LockLoss` record now directly asserted). ~~**R15** (data values)~~ — **done** (six data files corrected to real specs).
+6. **R10/R11** (test infra dedup + brittle pins) + **R12/R13/R14** (terminal design/UX/robustness) — remaining.
 
 ## Tests
 > Phase 1 (2026-11-17) closed the biggest gap: the suite grew from 3 files / 21 tests to **12 files / 120 tests**, with direct unit tests for every headline subsystem. Assertions are directional/bounded (not brittle exact-values) so they pin *intended* behavior while tolerating the lumped coefficients.

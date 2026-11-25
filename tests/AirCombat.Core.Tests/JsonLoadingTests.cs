@@ -125,7 +125,10 @@ public class JsonLoadingTests
             Assert.True(m.MaxThrust > m.MilitaryThrust, $"{label}: max thrust must exceed military thrust");
             CheckRange(m.MaxThrust, 50_000, 450_000, $"{label} max thrust (N)");
             CheckRange(m.MaxG, 4, 12, $"{label} max G");
-            CheckRange(m.MaxSpeed, 200, 900, $"{label} max speed (m/s)");
+            // The MiG-31 is the fastest air-breathing fighter (Mach 2.83 ≈ 950 m/s at the
+            // sim's sea-level speed of sound); 1000 m/s (Mach ~2.9) leaves headroom for it
+            // while still catching a genuinely implausible speed.
+            CheckRange(m.MaxSpeed, 200, 1000, $"{label} max speed (m/s)");
             Assert.True(m.StallSpeed < m.MaxSpeed, $"{label}: stall speed must be below max speed");
             CheckRange(m.StallSpeed, 80, 200, $"{label} stall speed (m/s)");
             CheckRange(m.FuelCapacity, 1_000, 15_000, $"{label} fuel capacity (kg)");
