@@ -2,9 +2,11 @@
   <Folder Name="/src/">
     <Project Path="src/AirCombat.Core/AirCombat.Core.csproj" />
     <Project Path="src/AirCombat.Terminal/AirCombat.Terminal.csproj" />
+    <Project Path="src/AirCombat.Web/AirCombat.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AirCombat.Core.Tests/AirCombat.Core.Tests.csproj" />
     <Project Path="tests/AirCombat.Terminal.Tests/AirCombat.Terminal.Tests.csproj" />
+    <Project Path="tests/AirCombat.Web.Tests/AirCombat.Web.Tests.csproj" />
   </Folder>
 </Solution>

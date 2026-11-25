@@ -1,0 +1,60 @@
+namespace AirCombat.Web;
+
+/// <summary>
+/// A snapshot of the battle for one rendered frame: the map, the bases, the outcome, and
+/// every entity's projected-relevant state. This is the seam between the simulation
+/// (<see cref="BattleRunner"/>) and the view (<see cref="BattleViewer"/>): the view renders
+/// from this plain data and never touches the sim directly, so the rendering logic is
+/// unit-testable in isolation.
+/// </summary>
+public sealed class FrameData
+{
+    /// <summary>Elapsed battle time (seconds).</summary>
+    public double Time { get; init; }
+
+    /// <summary>Map width (meters, along X / east).</summary>
+    public double MapWidth { get; init; }
+
+    /// <summary>Map depth (meters, along Y / north).</summary>
+    public double MapDepth { get; init; }
+
+    /// <summary>Blue airfield position (meters).</summary>
+    public double BlueBaseX { get; init; }
+    public double BlueBaseY { get; init; }
+
+    /// <summary>Red airfield position (meters).</summary>
+    public double RedBaseX { get; init; }
+    public double RedBaseY { get; init; }
+
+    /// <summary>Whether the battle has reached a decisive outcome.</summary>
+    public bool BattleOver { get; init; }
+
+    /// <summary>A human-readable result (e.g. "Blue wins") once the battle is over.</summary>
+    public string? Result { get; init; }
+
+    /// <summary>Every entity in the battle (alive and dead), for the map.</summary>
+    public EntityData[] Entities { get; init; } = Array.Empty<EntityData>();
+
+    /// <summary>The most recent battle events (newest last), for the HUD log.</summary>
+    public string[] RecentEvents { get; init; } = Array.Empty<string>();
+}
+
+/// <summary>
+/// One entity's state for rendering. Positions are in the local world frame (meters; +Y =
+/// north, +Z = up); <see cref="Heading"/> is radians (0 = north, clockwise). <see cref="Kind"/>
+/// and <see cref="Faction"/> are the underlying enum values as ints (see
+/// <see cref="AirCombat.Core.Entities.EntityKind"/> and <see cref="AirCombat.Core.Air.Faction"/>).
+/// </summary>
+public sealed class EntityData
+{
+    public int Id { get; init; }
+    public int Kind { get; init; }
+    public int Faction { get; init; }
+    public double X { get; init; }
+    public double Y { get; init; }
+    public double Z { get; init; }
+    public bool Alive { get; init; }
+    public double Integrity { get; init; }
+    public double Airspeed { get; init; }
+    public double Heading { get; init; }
+}

@@ -14,6 +14,7 @@ dotnet test             # run the xunit suite (tests/AirCombat.Core.Tests)
 dotnet test --filter "Category!=Slow"   # quick run: skip the 5 full-battle tests (the 80k/10k-tick ones)
 dotnet run --project src/AirCombat.Terminal                 # play (interactive)
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000   # headless battle + summary
+dotnet run --project src/AirCombat.Web                      # web viewer (Blazor WASM; open the printed http://localhost:… URL)
 ```
 
 The five full-battle tests (the 80k-tick `BattleSmokeTests` canaries and the 10k-tick `TacViewExporterTests` projectile test) are tagged `[Trait("Category", "Slow")]`. `dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop; CI runs the full suite (both categories).
@@ -26,7 +27,9 @@ The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet
 |---|---|
 | `src/AirCombat.Core` | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet deps.** |
 | `src/AirCombat.Terminal` | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
+| `src/AirCombat.Web` | Blazor WebAssembly front-end: runs the sim **in the browser** and renders a top-down SVG map + HUD. References Core; the data JSON ships as embedded resources. |
 | `tests/AirCombat.Core.Tests` | xunit tests: `GeoTransform`, the `IEntity` model per kind, and full-battle determinism/smoke. |
+| `tests/AirCombat.Web.Tests` | xunit tests for the web front-end's C# logic (embedded data loading, projection, rendering rules, sim→frame bridge, determinism). |
 | `data/aircraft/` | 17 aircraft model JSON files (Fencer, F-35C, F-22, F-15EX, F-16, F/A-18F, Typhoon, Su-35, Su-30SM, Su-34, J-20, Rafale, Gripen, MiG-29, MiG-31, MiG-35, J-10C). Each names its default missiles. |
 | `data/missiles/` | 19 missile type JSON files (four generics + fifteen named real-world missiles). A new missile is a new file here. |
 

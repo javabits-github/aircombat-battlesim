@@ -1,0 +1,201 @@
+@implements IDisposable
+@using AirCombat.Core.Air
+@using AirCombat.Core.Entities
+
+<div class="viewer">
+    <header class="topbar">
+        <h1>AirCombat <span class="sub">web viewer</span></h1>
+        <div class="controls">
+            <label>Scenario
+                <select @bind="_scenario" @bind:after="Restart">
+                    @foreach (var name in BattleRunner.ScenarioNames)
+                    {
+                        <option value="@name">@name</option>
+                    }
+                </select>
+            </label>
+            <label>Seed
+                <input type="number" @bind="_seed" />
+            </label>
+            <button @onclick="Restart">Restart</button>
+            <button @onclick="TogglePause">@(_paused ? "Play" : "Pause")</button>
+            <label>Speed
+                <select @bind="_speed">
+                    <option value="1">1×</option>
+                    <option value="2">2×</option>
+                    <option value="4">4×</option>
+                </select>
+            </label>
+        </div>
+    </header>
+
+    <div class="main">
+        <div class="map-panel">
+            <svg viewBox="0 0 1000 1000" class="map" preserveAspectRatio="xMidYMid meet">
+                <rect x="0" y="0" width="1000" height="1000" class="map-bg" />
+                <rect x="0" y="0" width="1000" height="1000" class="map-border" fill="none" />
+
+                @* Airfields *@
+                <g class="base">
+                    <circle cx="@_proj.X(_frame.BlueBaseX)" cy="@_proj.Y(_frame.BlueBaseY)" r="12" class="base-blue" />
+                    <text x="@_proj.X(_frame.BlueBaseX)" y="@(_proj.Y(_frame.BlueBaseY) + 4)" class="base-label">B</text>
+                </g>
+                <g class="base">
+                    <circle cx="@_proj.X(_frame.RedBaseX)" cy="@_proj.Y(_frame.RedBaseY)" r="12" class="base-red" />
+                    <text x="@_proj.X(_frame.RedBaseX)" y="@(_proj.Y(_frame.RedBaseY) + 4)" class="base-label">R</text>
+                </g>
+
+                @* Entities (ground, then missiles/bullets, then aircraft) *@
+                @foreach (var d in _drawables)
+                {
+                    @switch (d.Shape)
+                    {
+                        case "aircraft":
+                            <polygon points="@AircraftPoints(d.Size)" fill="@d.Fill"
+                                     transform="@($"translate({d.Px:F1},{d.Py:F1}) rotate({d.HeadingDeg:F1})")" />
+                            break;
+                        case "wreck":
+                            <path d="@WreckPath(d.Px, d.Py, d.Size)" stroke="@d.Fill" fill="none" stroke-width="1.5" />
+                            break;
+                        case "missile":
+                        case "bullet":
+                            <circle cx="@d.Px" cy="@d.Py" r="@d.Size" fill="@d.Fill" />
+                            break;
+                        case "ground":
+                            <rect x="@(d.Px - d.Size / 2)" y="@(d.Py - d.Size / 2)" width="@d.Size" height="@d.Size" fill="@d.Fill" />
+                            break;
+                        case "ship":
+                            <rect x="@(d.Px - d.Size)" y="@(d.Py - d.Size / 2)" width="@(2 * d.Size)" height="@d.Size" fill="@d.Fill" />
+                            break;
+                    }
+                }
+            </svg>
+        </div>
+
+        <aside class="hud">
+            <div class="clock">@FormatTime(_frame.Time)</div>
+
+            <div class="stats">
+                <div class="stat"><span class="dot blue"></span> Blue aircraft <b>@BlueAircraft</b></div>
+                <div class="stat"><span class="dot red"></span> Red aircraft <b>@RedAircraft</b></div>
+                <div class="stat"><span class="dot missile"></span> Missiles <b>@Missiles</b></div>
+                <div class="stat"><span class="dot ground"></span> Ground <b>@Ground</b></div>
+                <div class="stat"><span class="dot ship"></span> Ships <b>@Ships</b></div>
+            </div>
+
+            @if (_frame.BattleOver)
+            {
+                <div class="result">@_frame.Result</div>
+            }
+
+            <div class="events">
+                <div class="events-title">Events</div>
+                @foreach (var e in _frame.RecentEvents)
+                {
+                    <div class="event">@e</div>
+                }
+            </div>
+        </aside>
+    </div>
+</div>
+
+@code {
+    private DataCatalog _data = null!;
+    private BattleRunner _runner = null!;
+    private FrameData _frame = null!;
+    private MapProjection _proj = null!;
+    private List<Drawable> _drawables = new();
+
+    private string _scenario = "skirmish";
+    private int _seed = 20_261_116;
+    private double _speed = 1.0;
+    private bool _paused;
+
+    private CancellationTokenSource? _cts;
+    private Task? _loop;
+
+    protected override void OnInitialized()
+    {
+        _data = new DataCatalog();
+        Restart();
+    }
+
+    /// <summary>Build a fresh battle for the current scenario + seed and (re)start the loop.</summary>
+    private void Restart()
+    {
+        StopLoop();
+        _runner = new BattleRunner(_data, _scenario, _seed);
+        _frame = _runner.BuildFrame();
+        UpdateFromFrame();
+        _paused = false;
+        _cts = new CancellationTokenSource();
+        _loop = RunLoopAsync();
+        StateHasChanged();
+    }
+
+    private void TogglePause() => _paused = !_paused;
+
+    /// <summary>Re-derive the projection and drawables from the current frame.</summary>
+    private void UpdateFromFrame()
+    {
+        _proj = new MapProjection(_frame.MapWidth, _frame.MapDepth);
+        _drawables = MapRenderer.Render(_frame);
+    }
+
+    /// <summary>
+    /// The playback loop: advance the sim by <c>speed</c> ticks per frame (10 Hz display),
+    /// snapshot it, and re-render. Runs until the component is disposed or the battle is
+    /// restarted. The display rate is constant; the sim speed scales with <c>_speed</c>.
+    /// </summary>
+    private async Task RunLoopAsync()
+    {
+        var ct = _cts!.Token;
+        while (!ct.IsCancellationRequested)
+        {
+            if (!_paused && !_runner.Sim.BattleOver)
+            {
+                var ticks = Math.Max(1, (int)Math.Round(_speed));
+                for (var i = 0; i < ticks; i++)
+                    _runner.Step();
+            }
+            _frame = _runner.BuildFrame();
+            UpdateFromFrame();
+            await InvokeAsync(StateHasChanged);
+            try { await Task.Delay(100, ct); }
+            catch (OperationCanceledException) { break; }
+        }
+    }
+
+    private void StopLoop()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = null;
+    }
+
+    public void Dispose() => StopLoop();
+
+    // --- HUD stats (derived from the frame) -------------------------------------
+
+    private int BlueAircraft => _frame.Entities.Count(e => e.Kind == (int)EntityKind.Aircraft && e.Alive && e.Faction == (int)Faction.Blue);
+    private int RedAircraft => _frame.Entities.Count(e => e.Kind == (int)EntityKind.Aircraft && e.Alive && e.Faction == (int)Faction.Red);
+    private int Missiles => _frame.Entities.Count(e => e.Kind == (int)EntityKind.Missile && e.Alive);
+    private int Ground => _frame.Entities.Count(e => (e.Kind == (int)EntityKind.GroundStation || e.Kind == (int)EntityKind.GroundVehicle) && e.Alive);
+    private int Ships => _frame.Entities.Count(e => e.Kind == (int)EntityKind.Ship && e.Alive);
+
+    // --- SVG helpers -------------------------------------------------------------
+
+    /// <summary>A heading-oriented "dart" (nose up by default), centered on the origin.</summary>
+    private static string AircraftPoints(double s) =>
+        $"0,-{s:F1} -0.7{s:F1},0.5{s:F1} 0,0.3{s:F1} 0.7{s:F1},0.5{s:F1}";
+
+    /// <summary>An "X" crash marker centered on (px, py).</summary>
+    private static string WreckPath(double px, double py, double s) =>
+        $"M {px - s:F1},{py - s:F1} L {px + s:F1},{py + s:F1} M {px - s:F1},{py + s:F1} L {px + s:F1},{py - s:F1}";
+
+    private static string FormatTime(double t)
+    {
+        var ts = TimeSpan.FromSeconds(t);
+        return $"{(int)ts.TotalMinutes:00}:{ts.Seconds:00}";
+    }
+}
