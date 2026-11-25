@@ -352,8 +352,15 @@ public sealed class BattleSimulation
         return dict.Values.ToList();
     }
 
-    /// <summary>How many of a faction's aircraft are still flying.</summary>
+    /// <summary>How many of a faction's aircraft are still alive (including those landed at base).</summary>
     public int AliveCount(Faction faction) => Aircraft.Count(a => a.Alive && a.Faction == faction);
+
+    /// <summary>
+    /// How many of a faction's aircraft are still flying (alive and not landed at base).
+    /// A landed jet is safe (not a loss) but no longer fighting, so it does not count
+    /// toward a faction's active strength for the battle-end check.
+    /// </summary>
+    public int FlyingCount(Faction faction) => Aircraft.Count(a => a.Alive && !a.Landed && a.Faction == faction);
 
     /// <summary>Advance the battle by one fixed step.</summary>
     public void Tick(double dt)
@@ -393,6 +400,7 @@ public sealed class BattleSimulation
         {
             if (!a.Alive) continue;
             var wasAlive = a.Alive;
+            var wasLanded = a.Landed;
             var ground = Area.Terrain.HeightAt(a.Pos.X, a.Pos.Y);
             // A pilot-less aircraft (added without a pilot) flies wings-level, no climb,
             // no roll.
@@ -403,6 +411,9 @@ public sealed class BattleSimulation
             // kills happen in the weapons step below), so a death here is a crash.
             if (wasAlive && !a.Alive)
                 RaiseEvent(SimEventType.Crash, $"{a.Callsign} crashed into terrain");
+            // A controlled landing retires the jet (still Alive, but no longer flying).
+            if (!wasLanded && a.Landed)
+                RaiseEvent(SimEventType.Landed, $"{a.Callsign} landed at base");
         }
 
         // 8. Weapons.
@@ -419,8 +430,11 @@ public sealed class BattleSimulation
             }
         }
 
-        var blue = AliveCount(Faction.Blue);
-        var red = AliveCount(Faction.Red);
+        // A landed jet is safe (not a loss) but no longer flying, so the battle-end check
+        // uses the *flying* count: a faction is done when it has no jets in the air (all
+        // destroyed or all landed at base).
+        var blue = FlyingCount(Faction.Blue);
+        var red = FlyingCount(Faction.Red);
         // A faction that started with zero aircraft can never be wiped out (L5): a
         // one-sided battle ends only when the side that actually had aircraft is gone.
         var blueWiped = blue == 0 && (_blueStartingAircraft < 0 || _blueStartingAircraft > 0);
@@ -428,7 +442,17 @@ public sealed class BattleSimulation
         if (blueWiped || redWiped)
         {
             BattleOver = true;
-            Result = blueWiped && redWiped ? "Mutual destruction" : blueWiped ? "Red wins" : "Blue wins";
+            if (blueWiped && redWiped)
+            {
+                // Both sides are done: if there were kills it is mutual destruction,
+                // otherwise every jet made it home (a stand-down, not a battle lost).
+                var kills = Events.Count(e => e.Type == SimEventType.Kill);
+                Result = kills > 0 ? "Mutual destruction" : "Mutual stand-down";
+            }
+            else
+            {
+                Result = blueWiped ? "Red wins" : "Blue wins";
+            }
             RaiseEvent(SimEventType.Wipeout, $"Battle over: {Result}");
         }
     }

@@ -22,6 +22,8 @@ public enum SimEventType
     Kill,
     /// <summary>An aircraft crashed (e.g. into terrain).</summary>
     Crash,
+    /// <summary>An aircraft landed at its base (returned to base, retired safely).</summary>
+    Landed,
     /// <summary>An aircraft ran out of fuel.</summary>
     Fuel,
     /// <summary>A squadron was wiped out.</summary>

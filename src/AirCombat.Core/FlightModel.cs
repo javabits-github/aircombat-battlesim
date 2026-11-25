@@ -32,6 +32,9 @@ public static class FlightModel
         Weather weather, double groundHeight)
     {
         if (!a.Alive) return;
+        // A landed jet is on the ground and retired: no physics (it is still Alive, so it
+        // counts as a survivor, but it no longer flies).
+        if (a.Landed) return;
 
         // Remember the pre-step position so swept-path tests (e.g. the missile
         // proximity fuse) can use the aircraft's path this tick, not just its endpoint.
@@ -177,13 +180,25 @@ public static class FlightModel
         }
 
         // --- Ground / terrain impact ---
-        // Kill on *any* terrain contact. A pilot never lands (RTB circles the base),
-        // so an aircraft that touches the ground has crashed — including the slow
-        // descent (-5 ≤ ClimbRate < 0) at Speed ≥ 60 that the old gate let slide along
-        // the terrain forever as a "zombie" (still alive, still counted in AliveCount).
+        // A jet in a controlled landing flare-down (a.Landing) touches down and retires
+        // as Landed (still Alive — it made it home, not a loss). Any other terrain
+        // contact is a crash: kill on *any* contact, including the slow descent
+        // (-5 ≤ ClimbRate < 0) at Speed ≥ 60 that the old gate let slide along the
+        // terrain forever as a "zombie" (still alive, still counted in AliveCount).
         if (a.Pos.Z <= groundHeight + 0.5)
         {
-            Destroy(a, "crashed");
+            if (a.Landing)
+            {
+                a.Landed = true;
+                a.Landing = false;
+                a.ClimbRate = 0;
+                a.Speed = 0;
+                a.EngineOn = false;
+            }
+            else
+            {
+                Destroy(a, "crashed");
+            }
         }
     }
 

@@ -1308,4 +1308,32 @@ public class PilotTests
         pilot.Update(sim, 0.1);
         Assert.Single(RadioCalls(sim));
     }
+
+    // --- Rtb → landing (the dominant cause of death in large battles) ------------
+
+    [Fact]
+    public void Rtb_Jet_Lands_At_The_Base_Instead_Of_Crashing()
+    {
+        var sim = NewSim();
+        // A jet close to its base (500 m above, well within the 1500 m flare-down trigger)
+        // and low (below the 800 m AGL threshold), on a return leg with low fuel.
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(4_000, 4_000, 500), fuel: 500);
+        sim.Aircraft.Add(a);
+        // Record the starting strength so the one-sided battle (no red aircraft) does not
+        // end on tick one (a faction that started with zero can never be "wiped out").
+        sim.RecordStartingAircraft();
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        // Put the pilot in the Rtb state (returning to base).
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Rtb });
+
+        // Step the sim until the jet lands (or a max number of ticks).
+        for (var i = 0; i < 5_000 && !a.Landed && a.Alive; i++)
+            sim.Tick(0.1);
+
+        Assert.True(a.Landed, $"Expected the jet to land at the base (state={pilot.State} pos=({a.Pos.X:F0},{a.Pos.Y:F0},{a.Pos.Z:F0}) agl={a.Altitude:F0} alive={a.Alive})");
+        Assert.True(a.Alive, "A landed jet is still Alive (it made it home, not a loss)");
+    }
 }

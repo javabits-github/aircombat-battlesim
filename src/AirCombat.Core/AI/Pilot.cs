@@ -207,7 +207,9 @@ public sealed class Pilot
     public void Update(BattleSimulation sim, double dt)
     {
         var a = Aircraft;
-        if (!a.Alive)
+        // A landed jet is retired (still Alive, but no longer flying): the pilot stops
+        // issuing orders. A destroyed jet is dead.
+        if (!a.Alive || a.Landed)
         {
             State = PilotState.Dead;
             return;
@@ -218,6 +220,11 @@ public sealed class Pilot
         _firingGuns = false;      // reset; DoAttack sets it if the cannon fires this tick
         _maneuverStartedThisTick = null; // reset; StartManeuver sets it if a maneuver begins
         UpdateBody(sim, dt);
+        // If the jet left the Rtb state mid-flare-down (e.g. an inbound missile triggered
+        // an evade), cancel the landing so the terrain-avoidance pull-up is restored — a
+        // jet that is not on a controlled approach must not be allowed to reach the ground.
+        if (State != PilotState.Rtb)
+            a.Landing = false;
         RadioCall(sim, prevState);
         // Maneuver: a maneuver began this tick (rising edge) → log it once.
         if (_maneuverStartedThisTick is { } m)
@@ -442,11 +449,39 @@ public sealed class Pilot
 
             case PilotState.Rtb:
             {
-                NavigateTo(TaskPoint, dt);
-                if (CloseEnough(TaskPoint, 1_500))
+                // Return to base and land. The base sits at sea level (Z=0) on the
+                // terrain, so a naive NavigateTo would descend into the ground and crash
+                // (the dominant cause of death in large battles). Instead:
+                //  1. Approach the base at a safe altitude (above the terrain-avoidance
+                //     threshold, so the jet circles there without oscillating).
+                //  2. When close to the base and low, begin a controlled flare-down
+                //     (slow descent, low speed, aligned with the base).
+                //  3. On touchdown the flight model retires the jet as Landed (still
+                //     Alive — it made it home, not a loss).
+                var baseTerrain = sim.Area.Terrain.HeightAt(TaskPoint.X, TaskPoint.Y);
+                var agl = a.Altitude - baseTerrain;
+                if (a.Landing)
                 {
-                    // Circle the base.
-                    NavigateTo(TaskPoint + Vec3.FromHeading(a.Heading + 0.3) * 800, dt);
+                    FlareDown(sim, dt);
+                }
+                else if (CloseEnough(TaskPoint, 1_500) && (agl < 800 || StateTime > 30))
+                {
+                    // Begin the controlled flare-down: the jet is close to the base and
+                    // either already low, or has been circling the approach for a while
+                    // (a jet hovering at exactly the approach altitude would otherwise
+                    // never dip below it to trigger the flare-down).
+                    a.Landing = true;
+                    FlareDown(sim, dt);
+                }
+                else
+                {
+                    // Approach: descend to a safe altitude above the base and circle it
+                    // (a jet cannot hover, so "holding at the base" means a steady turn).
+                    var approachAlt = baseTerrain + 800;
+                    var target = CloseEnough(TaskPoint, 1_500)
+                        ? TaskPoint + Vec3.FromHeading(a.Heading + 0.3) * 800
+                        : TaskPoint;
+                    NavigateTo(new Vec3(target.X, target.Y, approachAlt), dt);
                 }
                 break;
             }
@@ -508,6 +543,11 @@ public sealed class Pilot
     private void ApplyTerrainAvoidance(BattleSimulation sim)
     {
         var a = Aircraft;
+        // A controlled landing flare-down (the Rtb state) is a deliberate descent to the
+        // ground; the pull-up would fight it and keep the jet oscillating above the base.
+        // Only suppress while actually in Rtb: if the jet leaves Rtb mid-flare-down (an
+        // inbound missile triggers an evade) the pull-up must be restored.
+        if (a.Landing && State == PilotState.Rtb) return;
         var ground = sim.Area.Terrain.HeightAt(a.Pos.X, a.Pos.Y);
         if (a.Altitude - ground < MinSafeAltitude && a.ClimbRate < 0)
         {
@@ -1212,6 +1252,38 @@ public sealed class Pilot
         ClimbCommand = MathUtil.Clamp((dest.Z - a.Altitude) * 0.08, -120, 120);
         a.Throttle = dist > 2_000 ? 1.0 : 0.6;
         a.Afterburner = dist > 10_000 && a.Fuel > a.Model.FuelReserve * 3;
+    }
+
+    /// <summary>
+    /// The final approach: a controlled flare-down onto the base. Steer to align with the
+    /// base, descend at a slow, steady rate, and slow the airframe (low throttle, no
+    /// afterburner, wings level). The descent is gentle enough that the touchdown is a
+    /// safe landing (the flight model retires the jet as <see cref="Aircraft.Landed"/>)
+    /// rather than a crash. The terrain-avoidance pull-up is suppressed while
+    /// <see cref="Aircraft.Landing"/> is set, so the jet is allowed to reach the ground.
+    /// </summary>
+    private void FlareDown(BattleSimulation sim, double dt)
+    {
+        var a = Aircraft;
+        // Steer gently toward the base (the jet is already close, so a light correction
+        // keeps it on the touchdown point without burning all the excess power in a turn).
+        var dx = TaskPoint.X - a.Pos.X;
+        var dy = TaskPoint.Y - a.Pos.Y;
+        var dist = Math.Sqrt(dx * dx + dy * dy);
+        if (dist > 1)
+        {
+            var desired = Math.Atan2(dx, dy);
+            var err = MathUtil.WrapAngle(desired - a.Heading);
+            TurnCommand = MathUtil.Clamp(err * 0.8, -MaxTurn * 0.5, MaxTurn * 0.5);
+        }
+        else
+        {
+            TurnCommand = 0;
+        }
+        ClimbCommand = -50;  // a steady, controlled descent (m/s)
+        a.Throttle = 0.6;    // military power: enough excess power for a stable descent
+        a.Afterburner = false;
+        RollCommand = 0;     // wings level
     }
 
     /// <summary>

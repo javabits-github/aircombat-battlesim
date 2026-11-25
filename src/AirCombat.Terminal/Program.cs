@@ -621,13 +621,16 @@ internal static class Program
             foreach (var a in alive)
             {
                 var hdg = a.Heading * 180 / Math.PI;
-                var state = sim.GetPilot(a.Id)?.State.ToString() ?? "none";
+                // A landed jet is retired (still Alive, but on the ground): show "Landed"
+                // rather than the pilot's Dead state, which would read as a loss.
+                var state = a.Landed ? "Landed" : sim.GetPilot(a.Id)?.State.ToString() ?? "none";
                 Console.WriteLine($"  {a.Callsign,-12} pos ({a.Pos.X,6:F0},{a.Pos.Y,6:F0}) hdg {hdg,6:F0}°  {state,-8} contacts {a.Contacts.Count}");
             }
         }
         var kills = sim.Events.Count(e => e.Type == SimEventType.Kill);
         var crashes = sim.Events.Count(e => e.Type == SimEventType.Crash);
-        Console.WriteLine($"Kills: {kills}  Crashes: {crashes}");
+        var landed = sim.Events.Count(e => e.Type == SimEventType.Landed);
+        Console.WriteLine($"Kills: {kills}  Crashes: {crashes}  Landed: {landed}");
 
         PrintEntityModel(sim);
     }

@@ -62,6 +62,21 @@ public sealed class Aircraft : IEntity
     public double Integrity { get; set; } = 1.0;
     /// <summary>Whether the aircraft is still flying (false once destroyed or crashed).</summary>
     public bool Alive { get; set; } = true;
+    /// <summary>
+    /// Whether the aircraft is in a controlled landing flare-down (the final approach to
+    /// its base). Set by the pilot during <c>Rtb</c>. While landing, the terrain-avoidance
+    /// pull-up is suppressed (the jet is deliberately descending to the ground) and a
+    /// touchdown retires the jet as <see cref="Landed"/> (safe) rather than a crash.
+    /// </summary>
+    public bool Landing { get; set; }
+    /// <summary>
+    /// Whether the aircraft has landed (returned to base and retired). A landed jet is
+    /// still <see cref="Alive"/> (it is not a loss) but is no longer flying: the flight
+    /// model skips it and the pilot no longer issues orders. This is the safe outcome of
+    /// a successful <c>Rtb</c> — the jet made it home instead of crashing into the
+    /// sea-level base (the dominant cause of death in large battles).
+    /// </summary>
+    public bool Landed { get; set; }
     /// <summary>Whether the engine is running (cut when fuel is exhausted).</summary>
     public bool EngineOn { get; set; } = true;
 
