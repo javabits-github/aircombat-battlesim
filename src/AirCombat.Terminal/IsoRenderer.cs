@@ -18,10 +18,15 @@ public sealed class IsoRenderer
     private readonly BattleSimulation _sim;
     private readonly int _cols;
     private readonly int _mapRows;
-    private readonly double _scaleX, _scaleY;
-    private readonly int _originCol, _originRow;
+    // The projection scale and origin are mutable: SetView recomputes them when the player
+    // zooms or pans (the base scale fits the whole map; zoom/pan re-derive the view).
+    private double _scaleX, _scaleY;
+    private int _originCol, _originRow;
     private readonly int _maxEvents;
     private readonly bool _useColor;
+
+    /// <summary>The map's frame margin in cells (kept clear of the window edge).</summary>
+    private const int Margin = 2;
 
     // ANSI color indices.
     private const int CDefault = 0, CBlue = 1, CRed = 2, CDim = 3, CGreen = 4, CYellow = 5, CCyan = 6;
@@ -45,19 +50,35 @@ public sealed class IsoRenderer
         _maxEvents = maxEvents;
         _useColor = useColor;
 
-        var w = sim.Area.Width;
-        var d = sim.Area.Depth;
-        const int margin = 2;
-        // iso: ix = x - y  (span -d..w),  iy = (x + y)/2  (span 0..(w+d)/2)
-        // The usable span (after the margin) is clamped to at least 1 cell so a very short
-        // or narrow window (mapRows/cols <= 2*margin) doesn't collapse the diamond to a zero
-        // scale (every entity on one row/column). A 1-cell map is degenerate but not broken.
-        var usableCols = Math.Max(1, cols - 2 * margin);
-        var usableRows = Math.Max(1, mapRows - 2 * margin);
-        _scaleX = usableCols / (w + d);
-        _scaleY = usableRows / ((w + d) / 2);
-        _originCol = (int)(d * _scaleX) + margin;
-        _originRow = margin;
+        // Start fitted to the whole map (zoom 1×, centered on the map center).
+        SetView(1.0, sim.Area.Width * 0.5, sim.Area.Depth * 0.5);
+    }
+
+    /// <summary>
+    /// Set the view: a <paramref name="zoom"/> factor (1 = the whole map fits the frame;
+    /// &gt;1 magnifies) and a <paramref name="panX"/>/<paramref name="panY"/> world center
+    /// (meters) that the view is centered on. Recomputes the projection scale and origin so
+    /// the pan point lands on the frame center at the given zoom. This is what makes a
+    /// 12-squadron battle over 40 km inspectable: zoom in to see individual aircraft and
+    /// pan to follow the action, instead of the whole map being a handful of glyphs.
+    /// </summary>
+    public void SetView(double zoom, double panX, double panY)
+    {
+        var w = _sim.Area.Width;
+        var d = _sim.Area.Depth;
+        // The base scale fits the whole map into the usable frame (after the margin). The
+        // usable span is clamped to at least 1 cell so a very short or narrow window
+        // (mapRows/cols <= 2*Margin) doesn't collapse the diamond to a zero scale.
+        var usableCols = Math.Max(1, _cols - 2 * Margin);
+        var usableRows = Math.Max(1, _mapRows - 2 * Margin);
+        var baseScaleX = usableCols / (w + d);
+        var baseScaleY = usableRows / ((w + d) / 2);
+        _scaleX = baseScaleX * zoom;
+        _scaleY = baseScaleY * zoom;
+        // Center the view on the pan point: it must land on the frame center. (At zoom 1
+        // with the pan point at the map center this reproduces the original auto-fit origin.)
+        _originCol = (int)(_cols / 2.0 - (panX - panY) * _scaleX);
+        _originRow = (int)(_mapRows / 2.0 - (panX + panY) * 0.5 * _scaleY);
     }
 
     /// <summary>
@@ -156,14 +177,20 @@ public sealed class IsoRenderer
         return sb.ToString();
     }
 
-    /// <summary>Render the full frame: header, map, squadron status, events, controls.</summary>
-    public string RenderFrame(int selectedSquadron)
+    /// <summary>
+    /// Render the full frame: header, map, squadron status, events, controls.
+    /// <paramref name="speed"/> and <paramref name="paused"/> are the game loop's playback
+    /// state, shown in the header so the player has explicit feedback (otherwise the only
+    /// cue that pause/speed changed is the picture freezing or moving faster).
+    /// </summary>
+    public string RenderFrame(int selectedSquadron, double speed = 1.0, bool paused = false, int eventScroll = 0)
     {
         var sb = new System.Text.StringBuilder();
         var t = (int)_sim.Time;
         var clock = $"{t / 3600:00}:{t / 60 % 60:00}:{t % 60:00}";
+        var mode = paused ? "PAUSED" : $"{speed:0.#}×";
 
-        sb.Append($"AirCombat — {_sim.Area.Name}   T+{clock}   {_sim.Weather.Summary}\n");
+        sb.Append($"AirCombat — {_sim.Area.Name}   T+{clock}   {_sim.Weather.Summary}   [{mode}]\n");
         sb.Append(RenderMap());
 
         // Squadron status.
@@ -184,11 +211,16 @@ public sealed class IsoRenderer
             sb.Append($"{sel}[{i,2}] {s.Name,-12} {s.Faction,-4} {alive}/{total}  {s.Order.Kind,-7} {stats}\n");
         }
 
-        // Event log (most recent last). Radio calls are highlighted in cyan.
+        // Event log (most recent last, or scrolled back by eventScroll). Radio calls are
+        // highlighted in cyan. The scroll is clamped to the available history, so a held
+        // key (which queues several steps) can't scroll past the oldest event.
         sb.Append("Events:\n");
         var events = _sim.Events;
-        var start = Math.Max(0, events.Count - _maxEvents);
-        for (var e = start; e < events.Count; e++)
+        var maxScroll = Math.Max(0, events.Count - _maxEvents);
+        var scroll = Math.Clamp(eventScroll, 0, maxScroll);
+        var end = events.Count - scroll;
+        var start = Math.Max(0, end - _maxEvents);
+        for (var e = start; e < end; e++)
         {
             var ev = events[e];
             var et = (int)ev.Time;
@@ -201,7 +233,7 @@ public sealed class IsoRenderer
         }
         if (events.Count == 0) sb.Append("  (none)\n");
 
-        sb.Append("1-99 select  e engage  m move  h hold  r rtb  p pause  +/- speed  q quit\n");
+        sb.Append("1-99 sel  e engage  m move  h hold  r rtb  p pause  +/- spd  k/l scroll  z/x zoom  wasd pan  q quit\n");
         return sb.ToString();
     }
 }

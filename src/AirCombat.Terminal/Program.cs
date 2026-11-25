@@ -490,8 +490,9 @@ internal static class Program
                         renderer = new IsoRenderer(sim, cols: cols, mapRows: mapRows, maxEvents: eventLines, useColor: useColor);
                         Console.Clear();
                     }
+                    renderer.SetView(commands.Zoom, commands.PanX, commands.PanY);
                     Console.SetCursorPosition(0, 0);
-                    var frame = FormatFrame(renderer.RenderFrame(commands.SelectedSquadron), cols, winH);
+                    var frame = FormatFrame(renderer.RenderFrame(commands.SelectedSquadron, speed, paused, commands.EventScroll), cols, winH);
                     Console.Write(frame);
                     if (diag != null)
                     {

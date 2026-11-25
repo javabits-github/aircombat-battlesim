@@ -26,6 +26,20 @@ public sealed class CommandHandler
     public bool PauseToggled { get; internal set; }
     /// <summary>Net speed steps this poll (+ = faster, - = slower); accumulated from held keys.</summary>
     public int SpeedChange { get; internal set; }
+    /// <summary>
+    /// How far back from the most recent event the log is scrolled (0 = the most recent
+    /// events). The renderer clamps it to the available history, so this can grow past it
+    /// harmlessly (a held key queues several steps).
+    /// </summary>
+    public int EventScroll { get; private set; }
+    /// <summary>The view zoom factor (1 = the whole map fits the frame; &gt;1 magnifies).</summary>
+    public double Zoom { get; private set; } = 1.0;
+    /// <summary>The view's world center X (meters, east) — the point the frame is centered on.</summary>
+    public double PanX { get; private set; }
+    /// <summary>The view's world center Y (meters, north) — the point the frame is centered on.</summary>
+    public double PanY { get; private set; }
+    /// <summary>Set once the pan center has been initialized to the map center.</summary>
+    private bool _viewCentered;
 
     // Multi-digit squadron selection: the digits typed so far (-1 = none) and how many
     // frames it has been since the buffer last changed (for the commit pause).
@@ -38,6 +52,15 @@ public sealed class CommandHandler
     /// <summary>Consume all pending key input, applying it to the simulation.</summary>
     public void Process(BattleSimulation sim)
     {
+        // Center the view on the map the first time we see the sim (the pan starts on the
+        // map center; the player can then zoom/pan with z/x and w/a/s/d).
+        if (!_viewCentered)
+        {
+            var c = sim.Area.Center;
+            PanX = c.X;
+            PanY = c.Y;
+            _viewCentered = true;
+        }
         while (Console.KeyAvailable)
         {
             var key = Console.ReadKey(intercept: true).KeyChar;
@@ -88,7 +111,42 @@ public sealed class CommandHandler
             case 'r':
                 OrderSelected(sim, OrderKind.Rtb);
                 break;
+            case 'k':
+                EventScroll += 1; // scroll the event log up (older events)
+                break;
+            case 'l':
+                EventScroll = Math.Max(0, EventScroll - 1); // scroll down (toward the newest)
+                break;
+            case 'z':
+                Zoom = Math.Min(Zoom * 2, 16); // zoom in (capped at 16×)
+                break;
+            case 'x':
+                Zoom = Math.Max(Zoom / 2, 1); // zoom out (floored at 1× = the whole map)
+                break;
+            case 'w':
+                PanY += PanStep(sim); // pan north
+                break;
+            case 's':
+                PanY -= PanStep(sim); // pan south
+                break;
+            case 'a':
+                PanX -= PanStep(sim); // pan west
+                break;
+            case 'd':
+                PanX += PanStep(sim); // pan east
+                break;
         }
+    }
+
+    /// <summary>
+    /// The pan step in world meters: 5% of the visible area per key press. The visible area
+    /// shrinks as the zoom grows, so the step scales down with the zoom — a consistent
+    /// on-screen pan at every zoom level.
+    /// </summary>
+    private double PanStep(BattleSimulation sim)
+    {
+        var mapSize = Math.Max(sim.Area.Width, sim.Area.Depth);
+        return mapSize * 0.05 / Zoom;
     }
 
     /// <summary>
@@ -138,7 +196,15 @@ public sealed class CommandHandler
                 // Task point: the nearest detected enemy contact, else the area center.
                 Point = NearestContactPoint(sim, s) ?? sim.Area.Center,
             },
-            OrderKind.Move => new SquadronOrder { Kind = kind, Point = sim.Area.Center },
+            OrderKind.Move => new SquadronOrder
+            {
+                Kind = kind,
+                // Move to the nearest detected contact (reposition toward the action) if the
+                // leader sees one, else fall back to the area center. (Always going to the
+                // center was not useful — a squadron ordered to "move" just drifted to a fixed
+                // point regardless of where the fight was.)
+                Point = NearestContactPoint(sim, s) ?? sim.Area.Center,
+            },
             _ => new SquadronOrder { Kind = kind },
         };
         s.SetOrder(sim, order);

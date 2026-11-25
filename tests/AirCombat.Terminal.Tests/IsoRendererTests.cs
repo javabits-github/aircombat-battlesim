@@ -142,6 +142,40 @@ public class IsoRendererTests
     }
 
     [Fact]
+    public void Zoom_Magnifies_The_Map_And_Pan_Shifts_The_View()
+    {
+        var sim = NewSim(40_000, 40_000);
+        var r = new IsoRenderer(sim, Cols, MapRows, useColor: false);
+
+        // At zoom 1× the whole map fits the frame: all four corners are in view.
+        r.SetView(1.0, 20_000, 20_000);
+        foreach (var corner in new[]
+        {
+            new Vec3(0, 0, 0), new Vec3(40_000, 0, 0),
+            new Vec3(40_000, 40_000, 0), new Vec3(0, 40_000, 0),
+        })
+        {
+            var (col, row) = r.Project(corner);
+            Assert.InRange(col, 0, Cols - 1);
+            Assert.InRange(row, 0, MapRows - 1);
+        }
+
+        // At zoom 2× the map is magnified: the top and bottom corners fall off the frame
+        // (only the center of the map is visible) — this is what makes a 40 km battle
+        // inspectable instead of a handful of glyphs.
+        r.SetView(2.0, 20_000, 20_000);
+        var (_, topRow) = r.Project(new Vec3(0, 0, 0));
+        var (_, bottomRow) = r.Project(new Vec3(40_000, 40_000, 0));
+        Assert.True(topRow < 0, $"at 2× the top corner should be off-screen (got row {topRow})");
+        Assert.True(bottomRow >= MapRows, $"at 2× the bottom corner should be off-screen (got row {bottomRow})");
+
+        // Panning to the top corner recenters the view on it, bringing it back into view.
+        r.SetView(2.0, 0, 0);
+        var (_, topRow2) = r.Project(new Vec3(0, 0, 0));
+        Assert.InRange(topRow2, 0, MapRows - 1);
+    }
+
+    [Fact]
     public void A_Very_Short_Map_Does_Not_Collapse_To_One_Row()
     {
         var sim = NewSim(40_000, 40_000);
