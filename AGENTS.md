@@ -15,6 +15,7 @@ dotnet test --filter "Category!=Slow"   # quick run: skip the 5 full-battle test
 dotnet run --project src/AirCombat.Terminal                 # play (interactive)
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000   # headless battle + summary
 dotnet run --project src/AirCombat.Web                      # web viewer (Blazor WASM; open the printed http://localhost:… URL)
+dotnet run --project tools/AirCombat.MapGen -- --name "My Map" --lat 37.5 --lon 26.7   # generate a map (real SRTM elevation) + SVG preview
 ```
 
 The five full-battle tests (the 80k-tick `BattleSmokeTests` canaries and the 10k-tick `TacViewExporterTests` projectile test) are tagged `[Trait("Category", "Slow")]`. `dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop; CI runs the full suite (both categories).
@@ -30,6 +31,8 @@ The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet
 | `src/AirCombat.Web` | Blazor WebAssembly front-end: runs the sim **in the browser** and renders an isometric SVG map (diamond ground plane, altitude drop-lines) + HUD. References Core; the data JSON ships as embedded resources. |
 | `tests/AirCombat.Core.Tests` | xunit tests: `GeoTransform`, the `IEntity` model per kind, and full-battle determinism/smoke. |
 | `tests/AirCombat.Web.Tests` | xunit tests for the web front-end's C# logic (embedded data loading, projection, rendering rules, sim→frame bridge, determinism). |
+| `tests/AirCombat.MapGen.Tests` | xunit tests for the map generator's pure logic (CLI parsing, cell geometry, grid→JSON round-trip, elevation sources, preview). |
+| `tools/AirCombat.MapGen` | Console tool: generate a `data/maps/*.json` map (real SRTM elevation via OpenTopoData, or a local grid file) + an elevation-shaded SVG preview. References Core; no NuGet deps. |
 | `data/aircraft/` | 17 aircraft model JSON files (Fencer, F-35C, F-22, F-15EX, F-16, F/A-18F, Typhoon, Su-35, Su-30SM, Su-34, J-20, Rafale, Gripen, MiG-29, MiG-31, MiG-35, J-10C). Each names its default missiles. |
 | `data/missiles/` | 19 missile type JSON files (four generics + fifteen named real-world missiles). A new missile is a new file here. |
 
@@ -81,3 +84,4 @@ The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet
 - Weapons: `Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`).
 - Ground/naval: `Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs`.
 - Setup: `Scenario.cs` (`Scenario.Build`, `Scenarios.Skirmish`), `BattleArea.cs`, `MapLoader.cs`.
+- Map generation: `tools/AirCombat.MapGen/` (`MapGenCli` options, `MapGeometry` cell math, `ElevationSource` OpenTopoData/file, `MapGenerator` grid→JSON, `PreviewRenderer` SVG).

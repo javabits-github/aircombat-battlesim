@@ -8,5 +8,9 @@
     <Project Path="tests/AirCombat.Core.Tests/AirCombat.Core.Tests.csproj" />
     <Project Path="tests/AirCombat.Terminal.Tests/AirCombat.Terminal.Tests.csproj" />
     <Project Path="tests/AirCombat.Web.Tests/AirCombat.Web.Tests.csproj" />
+    <Project Path="tests/AirCombat.MapGen.Tests/AirCombat.MapGen.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/AirCombat.MapGen/AirCombat.MapGen.csproj" />
   </Folder>
 </Solution>
