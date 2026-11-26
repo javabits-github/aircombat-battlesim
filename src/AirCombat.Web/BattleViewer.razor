@@ -1,8 +1,10 @@
 @implements IDisposable
+@inject IJSRuntime JS
 @using AirCombat.Core.Air
 @using AirCombat.Core.Entities
 @using AirCombat.Core.Squadrons
 @using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
 
 <div class="viewer">
     <header class="topbar">
@@ -45,14 +47,18 @@
 
     <div class="main">
         <div class="map-panel">
-            <svg viewBox="0 0 1000 1000" class="map" preserveAspectRatio="xMidYMid meet">
+            <svg viewBox="0 0 1000 1000" class="map" preserveAspectRatio="xMidYMid meet"
+                 @ref="_svg"
+                 @onwheel="OnWheel" @onmousedown="OnMouseDown" @onmousemove="OnMouseMove" @onmouseup="OnMouseUp" @onmouseleave="OnMouseUp">
                 <rect x="0" y="0" width="1000" height="1000" class="map-bg" />
 
                 @* The isometric ground: the terrain surface (elevation-shaded quads) when
-                   the map has a heightmap, else the flat diamond with a grid. *@
+                   the map has a heightmap, else the flat diamond with a grid. The terrain
+                   fragment is static (auto-fit) and pans/zooms via the view transform; the
+                   flat diamond and grid are re-projected directly. *@
                 @if (_terrain is { } terrain)
                 {
-                    @terrain
+                    <g transform="@_proj.ViewTransform">@terrain</g>
                 }
                 else
                 {
@@ -109,7 +115,26 @@
                     @* Callsign label in screen space (never sheared by the plane matrix). *@
                     @LabelFor(d)
                 }
+
+                @* Scale bar: a fixed screen-space overlay (bottom-left) whose length and
+                   label track the current zoom, so it always reads a comfortable distance. *@
+                @if (_labels)
+                {
+                    var sb = ScaleBarGeometry();
+                    <g class="scalebar">
+                        <line x1="@sb.X" y1="@sb.Y" x2="@(sb.X + sb.Length)" y2="@sb.Y" />
+                        <line x1="@sb.X" y1="@(sb.Y - 5)" x2="@sb.X" y2="@(sb.Y + 5)" />
+                        <line x1="@(sb.X + sb.Length)" y1="@(sb.Y - 5)" x2="@(sb.X + sb.Length)" y2="@(sb.Y + 5)" />
+                        <text x="@(sb.X + sb.Length / 2)" y="@(sb.Y - 8)">@sb.Label</text>
+                    </g>
+                }
             </svg>
+
+            <div class="map-controls">
+                <button @onclick="ZoomIn" title="Zoom in">+</button>
+                <button @onclick="ResetView" title="Reset view">⌂</button>
+                <button @onclick="ZoomOut" title="Zoom out">−</button>
+            </div>
         </div>
 
         <aside class="hud">
@@ -176,6 +201,17 @@
     /// <summary>The index of the squadron currently selected for orders (the player is a general).</summary>
     private int _selectedSquadron = 0;
 
+    // The map view: a zoom factor (1 = the whole battle fits) and a pan offset in view units.
+    // The projection carries these; the static terrain pans/zooms via its transform, and the
+    // entities/bases/scale bar are re-projected. The SVG element ref is for the mouse→viewBox
+    // coordinate conversion (see wwwroot/js/view.js).
+    private double _zoom = 1.0;
+    private double _panX, _panY;
+    private ElementReference _svg;
+    private bool _dragging;
+    private double _dragStartClientX, _dragStartClientY, _dragStartPanX, _dragStartPanY;
+    private double _svgScale = 1.0; // viewBox units per client px (cached on mouse-down)
+
     // The terrain surface (raw SVG, built once per battle) and the bilinear sampler that
     // places ground-level symbols (bases) on it. Both null for a flat map.
     private MarkupString? _terrain;
@@ -196,6 +232,9 @@
         StopLoop();
         _runner = new BattleRunner(_data, _scenario, _seed, _map);
         _frame = _runner.BuildFrame();
+        _zoom = 1.0;
+        _panX = _panY = 0;
+        _dragging = false;
         UpdateFromFrame();
         BuildTerrain();
         _paused = false;
@@ -224,12 +263,115 @@
         StateHasChanged();
     }
 
-    /// <summary>Re-derive the projection and drawables from the current frame.</summary>
+    /// <summary>Re-derive the projection (carrying the current zoom/pan) and drawables from the current frame.</summary>
     private void UpdateFromFrame()
     {
         _proj = new MapProjection(_frame.MapWidth, _frame.MapDepth);
-        _drawables = MapRenderer.Render(_frame);
+        _proj.SetView(_zoom, _panX, _panY);
+        _drawables = MapRenderer.Render(_frame, _proj);
     }
+
+    /// <summary>
+    /// Re-apply the current zoom/pan to the projection and re-derive the drawables, then
+    /// re-render. Called after a zoom/pan change (the frame itself is unchanged).
+    /// </summary>
+    private void ApplyView()
+    {
+        _proj.SetView(_zoom, _panX, _panY);
+        _drawables = MapRenderer.Render(_frame, _proj);
+        StateHasChanged();
+    }
+
+    // --- Zoom / pan -------------------------------------------------------------
+
+    /// <summary>The zoom range (the terminal allows 1×–16×).</summary>
+    private const double MinZoom = 1.0, MaxZoom = 16.0;
+
+    /// <summary>Zoom in about the view center (the + button).</summary>
+    private void ZoomIn() => ZoomBy(1.5);
+
+    /// <summary>Zoom out about the view center (the − button).</summary>
+    private void ZoomOut() => ZoomBy(1.0 / 1.5);
+
+    /// <summary>Reset to the auto-fit view (the ⌂ button).</summary>
+    private void ResetView()
+    {
+        _zoom = 1.0;
+        _panX = _panY = 0;
+        ApplyView();
+    }
+
+    /// <summary>
+    /// Multiply the zoom by <paramref name="factor"/> (clamped), keeping the view center
+    /// fixed. The pan scales by the same factor so the centered world point stays centered.
+    /// </summary>
+    private void ZoomBy(double factor)
+    {
+        var newZoom = Math.Clamp(_zoom * factor, MinZoom, MaxZoom);
+        if (newZoom == _zoom) return;
+        var r = newZoom / _zoom;
+        _panX *= r;
+        _panY *= r;
+        _zoom = newZoom;
+        ApplyView();
+    }
+
+    /// <summary>
+    /// Mouse-wheel zoom about the cursor: the point under the cursor stays put while the
+    /// zoom changes. The cursor is read in viewBox user space via the DOM (view.js).
+    /// </summary>
+    private async Task OnWheel(WheelEventArgs e)
+    {
+        var factor = e.DeltaY < 0 ? 1.25 : 1.0 / 1.25;
+        var newZoom = Math.Clamp(_zoom * factor, MinZoom, MaxZoom);
+        if (newZoom == _zoom) return;
+        var (mx, my) = await ToSvgPoint(e.ClientX, e.ClientY);
+        var c = _proj.View / 2;
+        var r = newZoom / _zoom;
+        _panX += (mx - c - _panX) * (1 - r);
+        _panY += (my - c - _panY) * (1 - r);
+        _zoom = newZoom;
+        ApplyView();
+    }
+
+    /// <summary>Begin a drag-pan: record the start and cache the viewBox scale.</summary>
+    private async Task OnMouseDown(MouseEventArgs e)
+    {
+        _dragging = true;
+        _dragStartClientX = e.ClientX;
+        _dragStartClientY = e.ClientY;
+        _dragStartPanX = _panX;
+        _dragStartPanY = _panY;
+        _svgScale = await GetSvgScale();
+    }
+
+    /// <summary>
+    /// While dragging, pan by the mouse delta (converted to viewBox units). The viewBox scale
+    /// is refreshed each move (it is cheap) so a fast flick that moves before the mousedown's
+    /// async scale read completes still pans at the right rate. The pan is computed from the
+    /// drag start (absolute, not incremental), so refreshing here is safe.
+    /// </summary>
+    private async Task OnMouseMove(MouseEventArgs e)
+    {
+        if (!_dragging) return;
+        _svgScale = await GetSvgScale();
+        _panX = _dragStartPanX + (e.ClientX - _dragStartClientX) * _svgScale;
+        _panY = _dragStartPanY + (e.ClientY - _dragStartClientY) * _svgScale;
+        ApplyView();
+    }
+
+    /// <summary>End a drag-pan.</summary>
+    private void OnMouseUp(MouseEventArgs e) => _dragging = false;
+
+    /// <summary>Convert a client (viewport) point to viewBox user space (via the DOM).</summary>
+    private async Task<(double X, double Y)> ToSvgPoint(double clientX, double clientY)
+    {
+        var p = await JS.InvokeAsync<double[]>("acToSvgPoint", _svg, clientX, clientY);
+        return (p[0], p[1]);
+    }
+
+    /// <summary>The viewBox-units-per-client-pixel scale (via the DOM).</summary>
+    private ValueTask<double> GetSvgScale() => JS.InvokeAsync<double>("acSvgScale", _svg);
 
     /// <summary>
     /// Build the terrain surface as a static SVG fragment (one elevation-shaded quad per
@@ -291,6 +433,21 @@
     private int Ships => _frame.Entities.Count(e => e.Kind == (int)EntityKind.Ship && e.Alive);
 
     // --- SVG helpers -------------------------------------------------------------
+
+    /// <summary>The target on-screen length of the scale bar (viewBox units).</summary>
+    private const double ScaleBarTargetLength = 120;
+
+    /// <summary>
+    /// The scale bar geometry: a fixed position (bottom-left of the viewBox) and a length +
+    /// label for a "nice" round distance at the current zoom. Screen-space (not transformed),
+    /// so it stays put while the map pans/zooms.
+    /// </summary>
+    private (double X, double Y, double Length, string Label) ScaleBarGeometry()
+    {
+        const double x = 40, y = 950;
+        var (meters, length) = ScaleBar.Choose(_proj.ViewUnitsPerMeter, ScaleBarTargetLength);
+        return (x, y, length, ScaleBar.FormatDistance(meters));
+    }
 
     /// <summary>The map footprint (z = 0) as an SVG points string — the isometric diamond.</summary>
     private string MapDiamondPoints()

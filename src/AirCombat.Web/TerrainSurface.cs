@@ -64,7 +64,9 @@ public static class TerrainSurface
             {
                 var x = c * cellW;
                 var y = r * cellD;
-                var (px, py) = proj.Project(x, y, sampler.HeightAt(x, y));
+                // ProjectBase (auto-fit only): the fragment is static and the view pans/zooms
+                // it with MapProjection.ViewTransform, so it must not bake in the zoom/pan.
+                var (px, py) = proj.ProjectBase(x, y, sampler.HeightAt(x, y));
                 vx[r * (n + 1) + c] = px;
                 vy[r * (n + 1) + c] = py;
             }
@@ -108,7 +110,7 @@ public static class TerrainSurface
                     2 => ((n - i) * cellW, depth),
                     _ => (0, (n - i) * cellD),
                 };
-                var (px, py) = proj.Project(x, y, sampler.HeightAt(x, y));
+                var (px, py) = proj.ProjectBase(x, y, sampler.HeightAt(x, y));
                 pts.Add($"{px:F1},{py:F1}");
             }
             edges.Add($"<polyline points=\"{string.Join(' ', pts)}\" class=\"map-border\" fill=\"none\" />");

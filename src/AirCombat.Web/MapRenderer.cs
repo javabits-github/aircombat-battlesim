@@ -57,10 +57,14 @@ public static class MapRenderer
     private const string Bullet = "#cbd5e1";
     private const string Wreck = "#64748b";
 
-    /// <summary>Convert every entity in the frame into a drawable, ordered by draw layer.</summary>
-    public static List<Drawable> Render(FrameData frame)
+    /// <summary>
+    /// Convert every entity in the frame into a drawable, ordered by draw layer. When
+    /// <paramref name="proj"/> is supplied (the view's current projection, carrying the
+    /// zoom/pan) it is used; otherwise a fresh auto-fit projection is built.
+    /// </summary>
+    public static List<Drawable> Render(FrameData frame, MapProjection? proj = null)
     {
-        var proj = new MapProjection(frame.MapWidth, frame.MapDepth);
+        proj ??= new MapProjection(frame.MapWidth, frame.MapDepth);
         // The terrain surface (null for a flat map): altitude drop lines land on the
         // ground at the entity's (x, y), which is the terrain height, not sea level.
         var terrain = frame.TerrainGrid is { } grid

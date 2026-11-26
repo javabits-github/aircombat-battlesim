@@ -111,6 +111,7 @@ html, body {
     justify-content: center;
     min-width: 0;
     overflow: hidden;
+    position: relative; /* anchors the floating zoom controls */
 }
 
 .map {
@@ -121,9 +122,47 @@ html, body {
 
 .map-bg { fill: #0a1120; }
 .map-ground { fill: #0e1830; }
-.map-border { stroke: var(--border); stroke-width: 2; }
+/* non-scaling-stroke keeps the outline a constant 2px when the terrain is zoomed via its transform. */
+.map-border { stroke: var(--border); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .grid { stroke: #1b2946; stroke-width: 1; }
 .alt-line { stroke: rgba(148, 163, 184, 0.35); stroke-width: 1; stroke-dasharray: 2 3; }
+
+/* Scale bar: a fixed screen-space overlay in the map's bottom-left corner. */
+.scalebar line { stroke: var(--text); stroke-width: 2; }
+.scalebar text {
+    fill: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    text-anchor: middle;
+    paint-order: stroke;
+    stroke: #0a1120;
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}
+
+/* Floating zoom controls in the map's bottom-right corner. */
+.map-controls {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.map-controls button {
+    width: 34px;
+    height: 34px;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.map-controls button:hover { border-color: var(--accent); color: var(--accent); }
 
 .base-blue { fill: var(--blue); opacity: 0.5; }
 .base-red { fill: var(--red); opacity: 0.5; }

@@ -93,6 +93,84 @@ public class WebFrontendTests
         Assert.True(air.Y < ground.Y); // ...but lifts it up on screen
     }
 
+    // --- MapProjection (zoom / pan) ------------------------------------------
+
+    [Fact]
+    public void Projection_Default_View_Is_The_AutoFit()
+    {
+        // At zoom 1 with no pan, Project and ProjectBase agree (the view is the auto-fit).
+        var p = new MapProjection(40_000, 40_000, view: 1000);
+        var a = p.Project(10_000, 20_000, 5_000);
+        var b = p.ProjectBase(10_000, 20_000, 5_000);
+        Assert.Equal(a.X, b.X, 6);
+        Assert.Equal(a.Y, b.Y, 6);
+    }
+
+    [Fact]
+    public void Projection_Zoom_Magnifies_About_The_View_Center()
+    {
+        var p = new MapProjection(40_000, 40_000, view: 1000);
+        var c = p.View / 2;
+        var basePt = p.ProjectBase(10_000, 20_000, 0);
+        p.SetView(2.0, 0, 0);
+        var zoomed = p.Project(10_000, 20_000, 0);
+        // A zoomed point is twice as far from the center as the base point.
+        Assert.Equal(2 * (basePt.X - c), zoomed.X - c, 3);
+        Assert.Equal(2 * (basePt.Y - c), zoomed.Y - c, 3);
+    }
+
+    [Fact]
+    public void Projection_Pan_Shifts_The_View()
+    {
+        var p = new MapProjection(40_000, 40_000, view: 1000);
+        var basePt = p.ProjectBase(10_000, 20_000, 0);
+        p.SetView(1.0, 50, -30);
+        var panned = p.Project(10_000, 20_000, 0);
+        Assert.Equal(basePt.X + 50, panned.X, 3);
+        Assert.Equal(basePt.Y - 30, panned.Y, 3);
+    }
+
+    [Fact]
+    public void Projection_ViewTransform_Matches_Project()
+    {
+        // The terrain is transformed by ViewTransform while entities are re-projected by
+        // Project; the two must land on the same points or the map would tear apart.
+        var p = new MapProjection(40_000, 40_000, view: 1000);
+        p.SetView(2.5, 40, -25);
+        foreach (var (x, y, z) in new[] { (0.0, 0.0, 0.0), (40_000.0, 0.0, 0.0), (10_000.0, 30_000.0, 8_000.0) })
+        {
+            var basePt = p.ProjectBase(x, y, z);
+            var (tx, ty) = ApplyViewTransform(p.ViewTransform, basePt.X, basePt.Y);
+            var projected = p.Project(x, y, z);
+            Assert.Equal(projected.X, tx, 0);
+            Assert.Equal(projected.Y, ty, 0);
+        }
+    }
+
+    [Fact]
+    public void Projection_ViewUnitsPerMeter_Scales_With_Zoom()
+    {
+        var p = new MapProjection(40_000, 40_000, view: 1000);
+        var at1 = p.ViewUnitsPerMeter;
+        p.SetView(4.0, 0, 0);
+        Assert.Equal(at1 * 4, p.ViewUnitsPerMeter, 6);
+    }
+
+    /// <summary>Apply an SVG <c>translate…translate…scale…translate</c> transform to a point.</summary>
+    private static (double X, double Y) ApplyViewTransform(string transform, double x, double y)
+    {
+        var nums = System.Text.RegularExpressions.Regex.Matches(transform, @"-?\d+\.?\d*")
+            .Select(m => double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture))
+            .ToArray();
+        Assert.Equal(7, nums.Length); // translate(a,b) translate(c,d) scale(s) translate(e,f)
+        var (a, b, c, d, s, e, f) = (nums[0], nums[1], nums[2], nums[3], nums[4], nums[5], nums[6]);
+        var px = x + e; var py = y + f; // rightmost (translate) applies first
+        px *= s; py *= s;
+        px += c; py += d;
+        px += a; py += b;
+        return (px, py);
+    }
+
     // --- TerrainSampler ------------------------------------------------------
 
     [Fact]
@@ -190,6 +268,26 @@ public class WebFrontendTests
         Assert.True(FirstPointY(polys[0]) < FirstPointY(polys[^1]));
     }
 
+    [Fact]
+    public void TerrainSurface_Uses_Base_Coordinates_Ignoring_Zoom_And_Pan()
+    {
+        var grid = new double[4][];
+        for (var r = 0; r < 4; r++) grid[r] = new double[4];
+        var proj = new MapProjection(40_000, 40_000);
+        proj.SetView(2.5, 40, -25); // a zoomed/panned view
+        var svg = TerrainSurface.Build(proj, grid, 40_000, 40_000)!;
+
+        // The fragment must be in auto-fit (base) coordinates: the first quad's first vertex
+        // (the far corner, (30000, 30000) on a flat map) matches ProjectBase, not Project.
+        var (ex, ey) = proj.ProjectBase(30_000, 30_000, 0);
+        var (px, py) = FirstPoint(ExtractPolygons(svg)[0]);
+        Assert.Equal(ex, px, 1);
+        Assert.Equal(ey, py, 1);
+        // And the zoomed projection would put it somewhere else (so the test is meaningful).
+        var (zx, _) = proj.Project(30_000, 30_000, 0);
+        Assert.NotEqual(zx, px, 1);
+    }
+
     private static int CountOccurrences(string text, string token)
     {
         var count = 0;
@@ -219,6 +317,54 @@ public class WebFrontendTests
         pts = pts[..pts.IndexOf('"', StringComparison.Ordinal)];
         var first = pts.Split(' ')[0];
         return double.Parse(first.Split(',')[1], System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static (double X, double Y) FirstPoint(string polygon)
+    {
+        // points="x1,y1 x2,y2 …" → the first vertex.
+        var marker = "points=\"";
+        var pts = polygon[(polygon.IndexOf(marker, StringComparison.Ordinal) + marker.Length)..];
+        pts = pts[..pts.IndexOf('"', StringComparison.Ordinal)];
+        var first = pts.Split(' ')[0].Split(',');
+        return (double.Parse(first[0], System.Globalization.CultureInfo.InvariantCulture),
+                double.Parse(first[1], System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    // --- ScaleBar ------------------------------------------------------------
+
+    [Fact]
+    public void ScaleBar_NiceDistance_Rounds_To_1_2_5_Powers()
+    {
+        Assert.Equal(1_000, ScaleBar.NiceDistance(1_234));
+        Assert.Equal(2_000, ScaleBar.NiceDistance(2_300));
+        Assert.Equal(5_000, ScaleBar.NiceDistance(5_600));
+        Assert.Equal(10_000, ScaleBar.NiceDistance(8_000));
+        Assert.Equal(500, ScaleBar.NiceDistance(500));
+        Assert.Equal(1_000, ScaleBar.NiceDistance(0)); // degenerate input → a sane default
+    }
+
+    [Fact]
+    public void ScaleBar_FormatDistance_Switches_Between_Meters_And_Kilometers()
+    {
+        Assert.Equal("5 km", ScaleBar.FormatDistance(5_000));
+        Assert.Equal("2.5 km", ScaleBar.FormatDistance(2_500));
+        Assert.Equal("500 m", ScaleBar.FormatDistance(500));
+    }
+
+    [Fact]
+    public void ScaleBar_Choose_Picks_A_Nice_Distance_Whose_Bar_Stays_Comfortable()
+    {
+        var proj = new MapProjection(40_000, 40_000, view: 1000);
+        var (meters, length) = ScaleBar.Choose(proj.ViewUnitsPerMeter, 120);
+
+        // The distance is a nice round value and the bar stays a comfortable size.
+        Assert.InRange(meters, 1_000, 10_000);
+        Assert.InRange(length, 120 * 0.5, 120 * 1.5);
+
+        // Zooming in 4× shrinks the represented distance.
+        proj.SetView(4.0, 0, 0);
+        var (meters4, _) = ScaleBar.Choose(proj.ViewUnitsPerMeter, 120);
+        Assert.True(meters4 < meters);
     }
 
     // --- MapRenderer ---------------------------------------------------------
@@ -405,6 +551,20 @@ public class WebFrontendTests
         Assert.True(drawables[0].Layer < drawables[^1].Layer);
         Assert.Equal("ground", drawables[0].Shape);
         Assert.Equal("aircraft", drawables[^1].Shape);
+    }
+
+    [Fact]
+    public void Renderer_Uses_The_Supplied_Projection()
+    {
+        // The view passes its zoomed/panned projection; the drawables must follow it.
+        var proj = new MapProjection(40_000, 40_000);
+        proj.SetView(2.0, 0, 0);
+        var drawables = MapRenderer.Render(TestFrame(), proj);
+
+        var aircraft = drawables.Single(d => d.Shape == "aircraft");
+        var expected = proj.Project(10_000, 10_000, 8_000);
+        Assert.Equal(expected.X, aircraft.Px, 3);
+        Assert.Equal(expected.Y, aircraft.Py, 3);
     }
 
     // --- BattleRunner --------------------------------------------------------
