@@ -61,12 +61,18 @@ public static class MapRenderer
     public static List<Drawable> Render(FrameData frame)
     {
         var proj = new MapProjection(frame.MapWidth, frame.MapDepth);
+        // The terrain surface (null for a flat map): altitude drop lines land on the
+        // ground at the entity's (x, y), which is the terrain height, not sea level.
+        var terrain = frame.TerrainGrid is { } grid
+            ? new TerrainSampler(grid, frame.MapWidth, frame.MapDepth)
+            : null;
         var list = new List<Drawable>(frame.Entities.Length);
 
         foreach (var e in frame.Entities)
         {
             var (px, py) = proj.Project(e.X, e.Y, e.Z);
-            var (_, groundPy) = proj.Project(e.X, e.Y, 0);
+            var groundZ = terrain?.HeightAt(e.X, e.Y) ?? 0;
+            var (_, groundPy) = proj.Project(e.X, e.Y, groundZ);
             var isBlue = e.Faction == (int)Faction.Blue;
             var factionColor = isBlue ? Blue : Red;
             var factionName = isBlue ? "Blue" : "Red";

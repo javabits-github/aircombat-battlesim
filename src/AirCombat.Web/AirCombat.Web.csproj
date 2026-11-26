@@ -24,6 +24,7 @@
          find them by prefix. -->
     <EmbeddedResource Include="..\..\data\aircraft\*.json" LogicalName="AirCombat.Web.Data.aircraft.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\data\missiles\*.json" LogicalName="AirCombat.Web.Data.missiles.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\data\maps\*.json" LogicalName="AirCombat.Web.Data.maps.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

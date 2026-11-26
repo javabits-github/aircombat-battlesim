@@ -15,6 +15,15 @@
                     }
                 </select>
             </label>
+            <label>Map
+                <select @bind="_map" @bind:after="Restart">
+                    <option value="@BattleRunner.DefaultMap">default (flat)</option>
+                    @foreach (var name in _data.Maps.Keys.OrderBy(n => n))
+                    {
+                        <option value="@name">@name</option>
+                    }
+                </select>
+            </label>
             <label>Seed
                 <input type="number" @bind="_seed" />
             </label>
@@ -38,12 +47,20 @@
             <svg viewBox="0 0 1000 1000" class="map" preserveAspectRatio="xMidYMid meet">
                 <rect x="0" y="0" width="1000" height="1000" class="map-bg" />
 
-                @* The isometric ground: the map footprint as a diamond, with a grid *@
-                <polygon points="@MapDiamondPoints()" class="map-ground" />
-                <polygon points="@MapDiamondPoints()" class="map-border" fill="none" />
-                @foreach (var g in GridLines())
+                @* The isometric ground: the terrain surface (elevation-shaded quads) when
+                   the map has a heightmap, else the flat diamond with a grid. *@
+                @if (_terrain is { } terrain)
                 {
-                    <line x1="@g.X1" y1="@g.Y1" x2="@g.X2" y2="@g.Y2" class="grid" />
+                    @terrain
+                }
+                else
+                {
+                    <polygon points="@MapDiamondPoints()" class="map-ground" />
+                    <polygon points="@MapDiamondPoints()" class="map-border" fill="none" />
+                    @foreach (var g in GridLines())
+                    {
+                        <line x1="@g.X1" y1="@g.Y1" x2="@g.X2" y2="@g.Y2" class="grid" />
+                    }
                 }
 
                 @* Airfields (ellipses on the tilted plane) *@
@@ -129,10 +146,16 @@
     private List<Drawable> _drawables = new();
 
     private string _scenario = "skirmish";
+    private string _map = BattleRunner.DefaultMap;
     private int _seed = 20_261_116;
     private double _speed = 1.0;
     private bool _paused;
     private bool _labels = true;
+
+    // The terrain surface (raw SVG, built once per battle) and the bilinear sampler that
+    // places ground-level symbols (bases) on it. Both null for a flat map.
+    private MarkupString? _terrain;
+    private TerrainSampler? _terrainSampler;
 
     private CancellationTokenSource? _cts;
     private Task? _loop;
@@ -143,13 +166,14 @@
         Restart();
     }
 
-    /// <summary>Build a fresh battle for the current scenario + seed and (re)start the loop.</summary>
+    /// <summary>Build a fresh battle for the current scenario + map + seed and (re)start the loop.</summary>
     private void Restart()
     {
         StopLoop();
-        _runner = new BattleRunner(_data, _scenario, _seed);
+        _runner = new BattleRunner(_data, _scenario, _seed, _map);
         _frame = _runner.BuildFrame();
         UpdateFromFrame();
+        BuildTerrain();
         _paused = false;
         _cts = new CancellationTokenSource();
         _loop = RunLoopAsync();
@@ -163,6 +187,24 @@
     {
         _proj = new MapProjection(_frame.MapWidth, _frame.MapDepth);
         _drawables = MapRenderer.Render(_frame);
+    }
+
+    /// <summary>
+    /// Build the terrain surface as a static SVG fragment (one elevation-shaded quad per
+    /// grid cell), once per battle. The terrain is static and the projection is fixed for
+    /// the battle, so the fragment never changes during playback — Blazor diffs it as a
+    /// single stable node, so there is no per-frame DOM churn. A flat map yields null (the
+    /// view then draws the flat ground diamond). The geometry and color ramp live in
+    /// <see cref="TerrainSurface"/> (pure, unit-testable); the view only wraps the result.
+    /// </summary>
+    private void BuildTerrain()
+    {
+        var grid = _frame.TerrainGrid;
+        _terrainSampler = grid is null
+            ? null
+            : new TerrainSampler(grid, _frame.MapWidth, _frame.MapDepth);
+        var svg = TerrainSurface.Build(_proj, grid, _frame.MapWidth, _frame.MapDepth);
+        _terrain = svg is null ? null : new MarkupString(svg);
     }
 
     /// <summary>
@@ -239,12 +281,17 @@
     /// <summary>The SVG transform that places a ground-level symbol (the isometric plane matrix).</summary>
     private string BaseTransform(double x, double y)
     {
-        var (px, py) = _proj.Project(x, y, 0);
+        var z = _terrainSampler?.HeightAt(x, y) ?? 0;
+        var (px, py) = _proj.Project(x, y, z);
         return $"translate({px:F1},{py:F1}) {MapProjection.PlaneMatrix}";
     }
 
-    /// <summary>The projected screen position of a ground point.</summary>
-    private (double X, double Y) BasePoint(double x, double y) => _proj.Project(x, y, 0);
+    /// <summary>The projected screen position of a ground point (on the terrain surface).</summary>
+    private (double X, double Y) BasePoint(double x, double y)
+    {
+        var z = _terrainSampler?.HeightAt(x, y) ?? 0;
+        return _proj.Project(x, y, z);
+    }
 
     /// <summary>
     /// A "dart" in world-plane coordinates (nose = north, +Y), centered on the origin. The

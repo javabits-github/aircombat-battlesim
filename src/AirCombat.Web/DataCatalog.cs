@@ -1,4 +1,5 @@
 using System.Reflection;
+using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Weapons;
 
@@ -22,11 +23,19 @@ public sealed class DataCatalog
     /// <summary>The missile catalog (the data-driven weapons).</summary>
     public MissileCatalog Missiles { get; }
 
+    /// <summary>
+    /// The loadable maps, keyed by display name (e.g. "Hills", "Samos Strait"). Each carries
+    /// its own terrain (a heightmap) and geographic origin, so a battle can run over real
+    /// ground. The era-default flat map is not listed here — it is the "default" choice.
+    /// </summary>
+    public IReadOnlyDictionary<string, BattleArea> Maps { get; }
+
     public DataCatalog()
     {
         var asm = typeof(DataCatalog).Assembly;
         var aircraft = new Dictionary<string, AircraftModel>();
         var missiles = new List<MissileType>();
+        var maps = new Dictionary<string, BattleArea>();
 
         foreach (var name in asm.GetManifestResourceNames())
         {
@@ -48,10 +57,15 @@ public sealed class DataCatalog
                 case "missiles":
                     missiles.Add(MissileTypeLoader.LoadJson(json));
                     break;
+                case "maps":
+                    var area = MapLoader.LoadJson(json);
+                    maps[area.Name] = area;
+                    break;
             }
         }
 
         Aircraft = aircraft;
         Missiles = new MissileCatalog(missiles);
+        Maps = maps;
     }
 }

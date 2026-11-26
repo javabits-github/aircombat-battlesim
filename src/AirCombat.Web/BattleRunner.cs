@@ -20,31 +20,78 @@ public sealed class BattleRunner
     /// <summary>The scenario names the viewer can run.</summary>
     public static readonly string[] ScenarioNames = { "skirmish", "modern" };
 
+    /// <summary>The map name for the era-default (flat) map.</summary>
+    public const string DefaultMap = "default";
+
+    /// <summary>The number of cells per side when sampling the terrain for rendering.</summary>
+    private const int TerrainGrid = 40;
+
     /// <summary>The battle being run.</summary>
     public BattleSimulation Sim { get; }
 
     /// <summary>The scenario this battle was built from.</summary>
     public string ScenarioName { get; }
 
-    public BattleRunner(DataCatalog data, string scenarioName, int seed)
+    /// <summary>The map this battle runs over (see <see cref="DefaultMap"/>).</summary>
+    public string MapName { get; }
+
+    /// <summary>The sampled terrain grid (shared by every frame), or null for a flat map.</summary>
+    private double[][]? _terrainGrid;
+    private double _terrainMax;
+
+    public BattleRunner(DataCatalog data, string scenarioName, int seed, string mapName = DefaultMap)
     {
         ScenarioName = scenarioName;
-        Sim = BuildScenario(data, scenarioName, seed);
+        MapName = mapName;
+        Sim = BuildScenario(data, scenarioName, seed, mapName);
+        SampleTerrain();
     }
 
     /// <summary>
     /// Build a battle for the named scenario. <c>skirmish</c> is the built-in two-vs-two
     /// Fencer dogfight; <c>modern</c> fields the full data-driven roster in a multi-type
-    /// battle. Both resolve their weapons against the data-driven missile catalog.
+    /// battle. Both resolve their weapons against the data-driven missile catalog. A
+    /// non-default <paramref name="mapName"/> runs the battle over that map's terrain.
     /// </summary>
-    public static BattleSimulation BuildScenario(DataCatalog data, string scenarioName, int seed)
+    public static BattleSimulation BuildScenario(DataCatalog data, string scenarioName, int seed, string mapName = DefaultMap)
     {
         var scenario = scenarioName switch
         {
             "modern" => Scenarios.ModernBattle(data.Aircraft, seed),
             _ => Scenarios.Skirmish(data.Aircraft["Fencer"], seed),
         };
-        return scenario.WithMissileCatalog(data.Missiles).Build();
+        scenario = scenario.WithMissileCatalog(data.Missiles);
+        if (mapName != DefaultMap && data.Maps.TryGetValue(mapName, out var area))
+            scenario = scenario.WithArea(area);
+        return scenario.Build();
+    }
+
+    /// <summary>
+    /// Sample the map's terrain on a regular grid covering the map, once. The terrain is
+    /// static, so the result is shared by every frame (no per-frame sampling). A flat map
+    /// yields null (the view then draws the flat ground diamond).
+    /// </summary>
+    private void SampleTerrain()
+    {
+        var area = Sim.Area;
+        var terrain = area.Terrain;
+        var sampled = new double[TerrainGrid][];
+        var max = 0.0;
+        for (var r = 0; r < TerrainGrid; r++)
+        {
+            sampled[r] = new double[TerrainGrid];
+            for (var c = 0; c < TerrainGrid; c++)
+            {
+                // Grid is [y][x]: row 0 = south (y=0), so r maps to increasing y (north).
+                var x = area.Width * (c + 0.5) / TerrainGrid;
+                var y = area.Depth * (r + 0.5) / TerrainGrid;
+                var h = terrain.HeightAt(x, y);
+                sampled[r][c] = h;
+                if (h > max) max = h;
+            }
+        }
+        _terrainGrid = max > 0 ? sampled : null;
+        _terrainMax = max;
     }
 
     /// <summary>Advance the battle by one fixed step (a no-op once it is over).</summary>
@@ -101,6 +148,9 @@ public sealed class BattleRunner
             Result = Sim.Result,
             Entities = entities.ToArray(),
             RecentEvents = events.ToArray(),
+            // The terrain is static, so every frame shares the same sampled grid.
+            TerrainGrid = _terrainGrid,
+            TerrainMaxHeight = _terrainMax,
         };
     }
 }

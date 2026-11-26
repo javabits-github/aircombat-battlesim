@@ -37,6 +37,18 @@ public sealed class FrameData
 
     /// <summary>The most recent battle events (newest last), for the HUD log.</summary>
     public string[] RecentEvents { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// The terrain elevation grid for the map, <c>[y][x]</c> (row 0 = south) in meters,
+    /// sampled on a regular grid covering the map. Null for a flat map. The view uses this
+    /// to render the terrain surface and to place ground-level symbols (bases, drop lines)
+    /// on the terrain. The same array instance is shared by every frame (the terrain is
+    /// static), so it is sampled once, not per frame.
+    /// </summary>
+    public double[][]? TerrainGrid { get; init; }
+
+    /// <summary>The highest elevation in <see cref="TerrainGrid"/> (meters); 0 when flat.</summary>
+    public double TerrainMaxHeight { get; init; }
 }
 
 /// <summary>

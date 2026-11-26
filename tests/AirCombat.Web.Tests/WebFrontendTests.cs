@@ -1,3 +1,4 @@
+using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Entities;
 using AirCombat.Web;
@@ -23,6 +24,23 @@ public class WebFrontendTests
         Assert.True(data.Aircraft.ContainsKey("Fencer"));
         Assert.True(data.Aircraft.Count >= 17, $"expected >= 17 aircraft, got {data.Aircraft.Count}");
         Assert.True(data.Missiles.Missiles.Count >= 19, $"expected >= 19 missiles, got {data.Missiles.Missiles.Count}");
+    }
+
+    [Fact]
+    public void DataCatalog_Loads_Maps_From_Embedded_Resources()
+    {
+        var data = new DataCatalog();
+
+        // The synthetic sample maps and the real-world Samos Strait map all load.
+        Assert.Contains("Hills", data.Maps.Keys);
+        Assert.Contains("Ridge", data.Maps.Keys);
+        Assert.Contains("Samos Strait", data.Maps.Keys);
+
+        // The real-world map carries a heightmap with real elevation (the Turkish coast
+        // east of the strait rises above 500 m).
+        var samos = data.Maps["Samos Strait"];
+        Assert.IsType<HeightmapTerrain>(samos.Terrain);
+        Assert.True(samos.Terrain.HeightAt(38_000, 20_000) > 400);
     }
 
     // --- MapProjection (isometric) -------------------------------------------
@@ -71,6 +89,134 @@ public class WebFrontendTests
         var air = p.Project(20_000, 20_000, 10_000);
         Assert.Equal(ground.X, air.X, 6); // altitude doesn't move the point sideways
         Assert.True(air.Y < ground.Y); // ...but lifts it up on screen
+    }
+
+    // --- TerrainSampler ------------------------------------------------------
+
+    [Fact]
+    public void TerrainSampler_Reads_Cell_Centers_Exact()
+    {
+        var grid = new double[][]
+        {
+            new[] { 0.0, 100.0 },
+            new[] { 100.0, 200.0 },
+        };
+        var s = new TerrainSampler(grid, 40_000, 40_000);
+
+        // A cell's center (x = W·(c+0.5)/N) reads its own value exactly.
+        Assert.Equal(0.0, s.HeightAt(10_000, 10_000), 6);   // cell (0, 0)
+        Assert.Equal(200.0, s.HeightAt(30_000, 30_000), 6); // cell (1, 1)
+    }
+
+    [Fact]
+    public void TerrainSampler_Interpolates_Bilinearly()
+    {
+        var grid = new double[][]
+        {
+            new[] { 0.0, 100.0 },
+            new[] { 100.0, 200.0 },
+        };
+        var s = new TerrainSampler(grid, 40_000, 40_000);
+
+        // The map center is the average of the four cells.
+        Assert.Equal(100.0, s.HeightAt(20_000, 20_000), 6);
+    }
+
+    [Fact]
+    public void TerrainSampler_Clamps_Outside_The_Grid()
+    {
+        var grid = new double[][]
+        {
+            new[] { 0.0, 100.0 },
+            new[] { 100.0, 200.0 },
+        };
+        var s = new TerrainSampler(grid, 40_000, 40_000);
+
+        // Beyond the map edges it holds the nearest edge cell's value.
+        Assert.Equal(0.0, s.HeightAt(0, 0), 6);
+        Assert.Equal(200.0, s.HeightAt(40_000, 40_000), 6);
+    }
+
+    // --- TerrainSurface ------------------------------------------------------
+
+    [Fact]
+    public void TerrainSurface_Builds_One_Quad_Per_Cell_Plus_The_Outline()
+    {
+        var grid = new double[4][];
+        for (var r = 0; r < 4; r++) grid[r] = new double[4];
+        var svg = TerrainSurface.Build(new MapProjection(40_000, 40_000), grid, 40_000, 40_000)!;
+
+        // A 4×4 grid → 16 quads + 4 edge outlines.
+        Assert.Equal(16, CountOccurrences(svg, "<polygon"));
+        Assert.Equal(4, CountOccurrences(svg, "<polyline"));
+    }
+
+    [Fact]
+    public void TerrainSurface_Returns_Null_For_A_Flat_Map()
+    {
+        Assert.Null(TerrainSurface.Build(new MapProjection(40_000, 40_000), null, 40_000, 40_000));
+    }
+
+    [Fact]
+    public void TerrainSurface_Colors_Cells_By_The_Elevation_Ramp()
+    {
+        // Sea everywhere except one high cell.
+        var grid = new double[][]
+        {
+            new[] { 0.0, 0.0, 0.0, 0.0 },
+            new[] { 0.0, 2000.0, 0.0, 0.0 },
+            new[] { 0.0, 0.0, 0.0, 0.0 },
+            new[] { 0.0, 0.0, 0.0, 0.0 },
+        };
+        var svg = TerrainSurface.Build(new MapProjection(40_000, 40_000), grid, 40_000, 40_000)!;
+
+        // The high cell is colored by the peak stop; the sea cells by the sea stop.
+        Assert.Contains("rgb(201,201,194)", svg); // peak (>= 1500 m)
+        Assert.Contains("rgb(14,24,48)", svg);   // sea
+    }
+
+    [Fact]
+    public void TerrainSurface_Paints_Far_Cells_Before_Near_ones()
+    {
+        var grid = new double[4][];
+        for (var r = 0; r < 4; r++) grid[r] = new double[4];
+        var svg = TerrainSurface.Build(new MapProjection(40_000, 40_000), grid, 40_000, 40_000)!;
+
+        // The first quad drawn is the far (NE) corner — high on screen (small y); the last
+        // is the near (SW) corner — low on screen (large y).
+        var polys = ExtractPolygons(svg);
+        Assert.True(FirstPointY(polys[0]) < FirstPointY(polys[^1]));
+    }
+
+    private static int CountOccurrences(string text, string token)
+    {
+        var count = 0;
+        var i = 0;
+        while ((i = text.IndexOf(token, i, StringComparison.Ordinal)) >= 0) { count++; i += token.Length; }
+        return count;
+    }
+
+    private static List<string> ExtractPolygons(string svg)
+    {
+        var list = new List<string>();
+        var start = 0;
+        while ((start = svg.IndexOf("<polygon", start, StringComparison.Ordinal)) >= 0)
+        {
+            var end = svg.IndexOf("/>", start, StringComparison.Ordinal) + 2;
+            list.Add(svg[start..end]);
+            start = end;
+        }
+        return list;
+    }
+
+    private static double FirstPointY(string polygon)
+    {
+        // points="x1,y1 x2,y2 …" → the y of the first vertex.
+        var marker = "points=\"";
+        var pts = polygon[(polygon.IndexOf(marker, StringComparison.Ordinal) + marker.Length)..];
+        pts = pts[..pts.IndexOf('"', StringComparison.Ordinal)];
+        var first = pts.Split(' ')[0];
+        return double.Parse(first.Split(',')[1], System.Globalization.CultureInfo.InvariantCulture);
     }
 
     // --- MapRenderer ---------------------------------------------------------
@@ -168,6 +314,40 @@ public class WebFrontendTests
     }
 
     [Fact]
+    public void Renderer_Lands_Drop_Lines_On_The_Terrain_Surface()
+    {
+        // A 4×4 grid with a 100 m hill in the middle (row 0 = south).
+        var grid = new double[][]
+        {
+            new[] { 0.0, 0.0, 0.0, 0.0 },
+            new[] { 0.0, 100.0, 100.0, 0.0 },
+            new[] { 0.0, 100.0, 100.0, 0.0 },
+            new[] { 0.0, 0.0, 0.0, 0.0 },
+        };
+        var frame = new FrameData
+        {
+            MapWidth = 40_000, MapDepth = 40_000,
+            TerrainGrid = grid,
+            Entities = new[]
+            {
+                // Above the hill (cell (1,1)'s center) and above the sea (cell (0,0)'s center).
+                new EntityData { Id = 1, Kind = (int)EntityKind.Aircraft, X = 15_000, Y = 15_000, Z = 10_000, Alive = true },
+                new EntityData { Id = 2, Kind = (int)EntityKind.Aircraft, X = 5_000, Y = 5_000, Z = 10_000, Alive = true },
+            },
+        };
+        var (hill, sea) = (MapRenderer.Render(frame).Single(d => d.Id == 1),
+                           MapRenderer.Render(frame).Single(d => d.Id == 2));
+
+        var proj = new MapProjection(40_000, 40_000);
+        // The hill's drop line lands on the 100 m surface, not on sea level…
+        Assert.Equal(proj.Project(15_000, 15_000, 100).Y, hill.GroundPy, 3);
+        // …while the sea's still lands at z = 0.
+        Assert.Equal(proj.Project(5_000, 5_000, 0).Y, sea.GroundPy, 3);
+        // The hill lifts its ground point up on screen relative to the sea's.
+        Assert.True(hill.GroundPy < sea.GroundPy);
+    }
+
+    [Fact]
     public void Renderer_Labels_Aircraft_With_Their_Callsigns()
     {
         var frame = new FrameData
@@ -239,6 +419,44 @@ public class WebFrontendTests
         Assert.Equal(36_000, frame.RedBaseX, 3);
         // The frame carries every entity the sim reports.
         Assert.Equal(runner.Sim.AllEntities.Count(), frame.Entities.Length);
+    }
+
+    [Fact]
+    public void BuildFrame_Samples_Terrain_For_A_Heightmap_Map()
+    {
+        var data = new DataCatalog();
+        var runner = new BattleRunner(data, "skirmish", seed: 1, mapName: "Samos Strait");
+        var frame = runner.BuildFrame();
+
+        // The frame carries the sampled terrain grid (40×40, row 0 = south) and its max.
+        Assert.NotNull(frame.TerrainGrid);
+        Assert.Equal(40, frame.TerrainGrid!.Length);
+        Assert.Equal(40, frame.TerrainGrid[0].Length);
+        Assert.True(frame.TerrainMaxHeight > 0);
+
+        // The sim itself runs over the real map's terrain.
+        Assert.Equal("Samos Strait", runner.Sim.Area.Name);
+        Assert.IsType<HeightmapTerrain>(runner.Sim.Area.Terrain);
+    }
+
+    [Fact]
+    public void BuildFrame_Has_No_Terrain_For_The_Flat_Default_Map()
+    {
+        var runner = new BattleRunner(new DataCatalog(), "skirmish", seed: 1);
+        var frame = runner.BuildFrame();
+
+        Assert.Null(frame.TerrainGrid);
+        Assert.Equal(0, frame.TerrainMaxHeight, 6);
+    }
+
+    [Fact]
+    public void BuildScenario_Applies_The_Chosen_Map()
+    {
+        var data = new DataCatalog();
+        var sim = BattleRunner.BuildScenario(data, "skirmish", seed: 1, mapName: "Samos Strait");
+
+        Assert.Equal("Samos Strait", sim.Area.Name);
+        Assert.IsType<HeightmapTerrain>(sim.Area.Terrain);
     }
 
     [Fact]
