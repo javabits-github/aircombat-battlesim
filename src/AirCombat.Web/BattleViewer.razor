@@ -30,6 +30,11 @@
             <label>Seed
                 <input type="number" @bind="_seed" />
             </label>
+            <label title="Battle-area scale (modern scenario, default map only): ×10 = a 400×400 km box. Takes effect on Restart.">
+                Scale
+                <input type="number" @bind="_scale" min="1" step="0.5"
+                       disabled="@(ScaleActive ? null : "disabled")" />
+            </label>
             <button @onclick="Restart">Restart</button>
             <button @onclick="TogglePause">@(_paused ? "Play" : "Pause")</button>
             <label>Speed
@@ -194,9 +199,17 @@
     private string _scenario = "skirmish";
     private string _map = BattleRunner.DefaultMap;
     private int _seed = 20_261_116;
+    private double _scale = 1.0;
     private double _speed = 1.0;
     private bool _paused;
     private bool _labels = true;
+
+    /// <summary>
+    /// Whether the area-scale control applies to the current selection: only the <c>modern</c>
+    /// scenario on the default (flat) map can be scaled (real maps are fixed-size and
+    /// skirmish is a fixed 40×40 dogfight). The input is disabled otherwise.
+    /// </summary>
+    private bool ScaleActive => _scenario == "modern" && _map == BattleRunner.DefaultMap;
 
     /// <summary>The index of the squadron currently selected for orders (the player is a general).</summary>
     private int _selectedSquadron = 0;
@@ -230,7 +243,7 @@
     private void Restart()
     {
         StopLoop();
-        _runner = new BattleRunner(_data, _scenario, _seed, _map);
+        _runner = new BattleRunner(_data, _scenario, _seed, _map, _scale);
         _frame = _runner.BuildFrame();
         _zoom = 1.0;
         _panX = _panY = 0;

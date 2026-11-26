@@ -41,11 +41,11 @@ public sealed class BattleRunner
     private double[][]? _terrainGrid;
     private double _terrainMax;
 
-    public BattleRunner(DataCatalog data, string scenarioName, int seed, string mapName = DefaultMap)
+    public BattleRunner(DataCatalog data, string scenarioName, int seed, string mapName = DefaultMap, double scale = 1.0)
     {
         ScenarioName = scenarioName;
         MapName = mapName;
-        Sim = BuildScenario(data, scenarioName, seed, mapName);
+        Sim = BuildScenario(data, scenarioName, seed, mapName, scale);
         SampleTerrain();
     }
 
@@ -55,11 +55,21 @@ public sealed class BattleRunner
     /// battle. Both resolve their weapons against the data-driven missile catalog. A
     /// non-default <paramref name="mapName"/> runs the battle over that map's terrain.
     /// </summary>
-    public static BattleSimulation BuildScenario(DataCatalog data, string scenarioName, int seed, string mapName = DefaultMap)
+    /// <param name="scale">
+    /// Battle-area scale factor for the <c>modern</c> scenario (×1 = the 40×40 km default;
+    /// ×10 = a 400×400 km box) — unit placements and the area scale with it. It only applies
+    /// on the <see cref="DefaultMap"/> (flat) map: real maps are fixed-size (a real coastline
+    /// can't be scaled) and <c>skirmish</c> is a fixed 40×40 dogfight, so any other
+    /// scenario/map combination runs at ×1.
+    /// </param>
+    public static BattleSimulation BuildScenario(DataCatalog data, string scenarioName, int seed, string mapName = DefaultMap, double scale = 1.0)
     {
+        // Scale is a geometry knob: it re-derives the unit placements and the area box, so it
+        // only makes sense for the modern scenario on the flat default map (see the param docs).
+        var effectiveScale = (scenarioName == "modern" && mapName == DefaultMap) ? scale : 1.0;
         var scenario = scenarioName switch
         {
-            "modern" => Scenarios.ModernBattle(data.Aircraft, seed),
+            "modern" => Scenarios.ModernBattle(data.Aircraft, seed, effectiveScale),
             _ => Scenarios.Skirmish(data.Aircraft["Fencer"], seed),
         };
         scenario = scenario.WithMissileCatalog(data.Missiles);

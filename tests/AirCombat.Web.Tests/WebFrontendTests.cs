@@ -622,6 +622,32 @@ public class WebFrontendTests
     }
 
     [Fact]
+    public void BuildScenario_Scales_The_Modern_Area_On_The_Default_Map()
+    {
+        var data = new DataCatalog();
+
+        // ×10 on the modern scenario + flat default map → a 400×400 km box (10× the 40×40 era default).
+        var sim = BattleRunner.BuildScenario(data, "modern", seed: 1, scale: 10);
+        Assert.Equal(400_000, sim.Area.Width, 3);
+        Assert.Equal(400_000, sim.Area.Depth, 3);
+    }
+
+    [Fact]
+    public void BuildScenario_Ignores_Scale_For_A_Real_Map_Or_Skirmish()
+    {
+        var data = new DataCatalog();
+
+        // A real map is fixed-size: the scale must not stretch it (or the scaled placements
+        // would land out of bounds). The map override wins, so the area stays 40×40.
+        var onMap = BattleRunner.BuildScenario(data, "modern", seed: 1, mapName: "Samos Strait", scale: 10);
+        Assert.Equal(40_000, onMap.Area.Width, 3);
+
+        // Skirmish is a fixed 40×40 dogfight: the scale is ignored too.
+        var skirmish = BattleRunner.BuildScenario(data, "skirmish", seed: 1, scale: 10);
+        Assert.Equal(40_000, skirmish.Area.Width, 3);
+    }
+
+    [Fact]
     public void BuildFrame_Names_Aircraft_By_Unique_Callsign()
     {
         var runner = new BattleRunner(new DataCatalog(), "skirmish", seed: 1);
