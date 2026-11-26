@@ -314,7 +314,7 @@ public class MapGenTests
         var centers = new (double, double)[] { (1.0, 2.0), (3.5, -4.25) };
         var url = OpenTopoDataSource.BuildUrl(centers, 0, 2);
         Assert.StartsWith(OpenTopoDataSource.Endpoint + "?locations=", url);
-        Assert.Contains("1,2;3.5,-4.25", url);
+        Assert.Contains("1,2|3.5,-4.25", url); // pipe separates locations
     }
 
     [Fact]

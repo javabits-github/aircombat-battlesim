@@ -29,8 +29,12 @@ public sealed class OpenTopoDataSource : IElevationSource
     /// <summary>Max locations per request (the free-tier limit).</summary>
     public const int BatchSize = 100;
 
-    /// <summary>The pause between batches (be polite to the free tier).</summary>
-    private static readonly TimeSpan BatchDelay = TimeSpan.FromMilliseconds(250);
+    /// <summary>
+    /// The pause between batches. The public OpenTopoData instance is shared and rate-limited,
+    /// so a short pause keeps a burst of batches from tripping the throttle (429s are also
+    /// retried with backoff — see <see cref="GetWithRetryAsync"/>).
+    /// </summary>
+    private static readonly TimeSpan BatchDelay = TimeSpan.FromMilliseconds(500);
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
@@ -47,7 +51,7 @@ public sealed class OpenTopoDataSource : IElevationSource
             ct.ThrowIfCancellationRequested();
             var count = Math.Min(BatchSize, centers.Length - start);
             var url = BuildUrl(centers, start, count);
-            var json = await Http.GetStringAsync(url, ct);
+            var json = await GetWithRetryAsync(url, ct);
             var elevations = ParseResponse(json, count);
             for (var i = 0; i < count; i++)
             {
@@ -61,16 +65,46 @@ public sealed class OpenTopoDataSource : IElevationSource
     }
 
     /// <summary>
+    /// GET a URL, retrying with exponential backoff on 429 (rate limit) and 5xx (server
+    /// error). The public OpenTopoData instance is shared and throttles bursts, so a full
+    /// grid fetch (many batches) can be rate-limited; backing off and retrying makes it
+    /// resilient. Other 4xx responses (e.g. a malformed request) fail immediately.
+    /// </summary>
+    private static async Task<string> GetWithRetryAsync(string url, CancellationToken ct, int maxRetries = 8)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            using var resp = await Http.SendAsync(new HttpRequestMessage(HttpMethod.Get, url), ct);
+            var status = (int)resp.StatusCode;
+            if (status == 429 || status >= 500)
+            {
+                if (attempt >= maxRetries)
+                    throw new InvalidDataException(
+                        $"OpenTopoData request failed after {attempt + 1} attempts (HTTP {status}); " +
+                        "the public API is rate-limited — try again later or use a smaller grid.");
+                var delay = TimeSpan.FromSeconds(Math.Pow(2, attempt + 1)); // 2s, 4s, 8s, …
+                var retryAfter = resp.Headers.RetryAfter;
+                if (retryAfter?.Delta is { } d && d > delay) delay = d;
+                await Task.Delay(delay, ct);
+                continue;
+            }
+            resp.EnsureSuccessStatusCode(); // throws on other 4xx (a real error, don't retry)
+            return await resp.Content.ReadAsStringAsync(ct);
+        }
+    }
+
+    /// <summary>
     /// Build the request URL for a batch of cell centers: the endpoint plus a
-    /// <c>locations=lat,lon;lat,lon;…</c> query (invariant culture, so the decimal point
-    /// never collides with the comma that separates latitude from longitude).
+    /// <c>locations=lat,lon|lat,lon|…</c> query. OpenTopoData separates multiple locations
+    /// with a pipe <c>|</c> (not a semicolon); the comma separates latitude from longitude,
+    /// so the decimal separator must be '.' (invariant culture) to avoid colliding with it.
     /// </summary>
     public static string BuildUrl((double Lat, double Lon)[] centers, int start, int count)
     {
         var sb = new StringBuilder(Endpoint + "?locations=");
         for (var i = start; i < start + count; i++)
         {
-            if (i > start) sb.Append(';');
+            if (i > start) sb.Append('|');
             sb.Append(centers[i].Lat.ToString("0.######", CultureInfo.InvariantCulture))
               .Append(',')
               .Append(centers[i].Lon.ToString("0.######", CultureInfo.InvariantCulture));
