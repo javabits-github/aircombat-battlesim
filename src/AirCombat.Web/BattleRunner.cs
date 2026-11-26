@@ -1,6 +1,8 @@
 using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Entities;
+using AirCombat.Core.Squadrons;
+using AirCombat.Core.Vectors;
 
 namespace AirCombat.Web;
 
@@ -98,6 +100,46 @@ public sealed class BattleRunner
     public void Step() => Sim.Tick(TickDt);
 
     /// <summary>
+    /// Issue a general order to a squadron (the player is a general; the AI pilots execute
+    /// it). Mirrors the terminal's command handler: <see cref="OrderKind.Engage"/> and
+    /// <see cref="OrderKind.Move"/> take the squadron leader's nearest detected contact as
+    /// the task point (falling back to the area center when the leader sees nothing — honest
+    /// sensing, no god view); <see cref="OrderKind.Hold"/> and <see cref="OrderKind.Rtb"/>
+    /// take no point. Returns false (a no-op) for an out-of-range or wiped-out squadron.
+    /// </summary>
+    public bool IssueOrder(int squadronIndex, OrderKind kind)
+    {
+        if (squadronIndex < 0 || squadronIndex >= Sim.Squadrons.Count) return false;
+        var s = Sim.Squadrons[squadronIndex];
+        if (s.IsWipedOut) return false;
+
+        var order = kind switch
+        {
+            OrderKind.Engage or OrderKind.Move => new SquadronOrder
+            {
+                Kind = kind,
+                Point = NearestContactPoint(s) ?? Sim.Area.Center,
+            },
+            _ => new SquadronOrder { Kind = kind },
+        };
+        s.SetOrder(Sim, order);
+        return true;
+    }
+
+    /// <summary>The nearest enemy contact in the squadron leader's sensor picture.</summary>
+    private static Vec3? NearestContactPoint(Squadron s)
+    {
+        var leader = s.Leader;
+        if (leader == null) return null;
+
+        Vec3? best = null;
+        var bestD = double.MaxValue;
+        foreach (var c in leader.Contacts)
+            if (c.Range < bestD) { bestD = c.Range; best = c.EstimatedPosition; }
+        return best;
+    }
+
+    /// <summary>
     /// Snapshot the current battle state into a <see cref="FrameData"/> for the view. Pure
     /// read: it never mutates the sim, so it is safe to call any number of times per tick.
     /// </summary>
@@ -135,6 +177,23 @@ public sealed class BattleRunner
             events.Add($"{e.Time,6:F0}s  {e.Type,-9} {e.Message}");
         }
 
+        // The squadrons, for the HUD's selectable list (the interactivity seam).
+        var squadrons = new List<SquadronData>(Sim.Squadrons.Count);
+        for (var i = 0; i < Sim.Squadrons.Count; i++)
+        {
+            var s = Sim.Squadrons[i];
+            squadrons.Add(new SquadronData
+            {
+                Index = i,
+                Name = s.Name,
+                Faction = (int)s.Faction,
+                Order = (int)s.Order.Kind,
+                Alive = s.Members.Count(m => m.Alive),
+                Total = s.Members.Count,
+                LeaderCallsign = s.Leader?.Callsign,
+            });
+        }
+
         return new FrameData
         {
             Time = Sim.Time,
@@ -151,6 +210,7 @@ public sealed class BattleRunner
             // The terrain is static, so every frame shares the same sampled grid.
             TerrainGrid = _terrainGrid,
             TerrainMaxHeight = _terrainMax,
+            Squadrons = squadrons.ToArray(),
         };
     }
 }

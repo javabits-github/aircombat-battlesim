@@ -1,6 +1,7 @@
 @implements IDisposable
 @using AirCombat.Core.Air
 @using AirCombat.Core.Entities
+@using AirCombat.Core.Squadrons
 @using Microsoft.AspNetCore.Components.Web
 
 <div class="viewer">
@@ -127,6 +128,26 @@
                 <div class="result">@_frame.Result</div>
             }
 
+            <div class="squadrons">
+                <div class="events-title">Squadrons</div>
+                @foreach (var s in _frame.Squadrons)
+                {
+                    <div class="squadron @(s.Index == _selectedSquadron ? "selected" : "") @(s.Alive == 0 ? "wiped" : "")"
+                         @onclick="() => SelectSquadron(s.Index)">
+                        <span class="dot @(s.Faction == (int)Faction.Blue ? "blue" : "red")"></span>
+                        <span class="squadron-name">@s.Name</span>
+                        <span class="squadron-order">@((OrderKind)s.Order)</span>
+                        <b>@s.Alive/@s.Total</b>
+                    </div>
+                }
+                <div class="orders">
+                    <button @onclick="() => IssueOrder(OrderKind.Engage)" disabled="@(_frame.BattleOver)">Engage</button>
+                    <button @onclick="() => IssueOrder(OrderKind.Move)" disabled="@(_frame.BattleOver)">Move</button>
+                    <button @onclick="() => IssueOrder(OrderKind.Hold)" disabled="@(_frame.BattleOver)">Hold</button>
+                    <button @onclick="() => IssueOrder(OrderKind.Rtb)" disabled="@(_frame.BattleOver)">RTB</button>
+                </div>
+            </div>
+
             <div class="events">
                 <div class="events-title">Events</div>
                 @foreach (var e in _frame.RecentEvents)
@@ -152,6 +173,9 @@
     private bool _paused;
     private bool _labels = true;
 
+    /// <summary>The index of the squadron currently selected for orders (the player is a general).</summary>
+    private int _selectedSquadron = 0;
+
     // The terrain surface (raw SVG, built once per battle) and the bilinear sampler that
     // places ground-level symbols (bases) on it. Both null for a flat map.
     private MarkupString? _terrain;
@@ -175,12 +199,30 @@
         UpdateFromFrame();
         BuildTerrain();
         _paused = false;
+        _selectedSquadron = 0;
         _cts = new CancellationTokenSource();
         _loop = RunLoopAsync();
         StateHasChanged();
     }
 
     private void TogglePause() => _paused = !_paused;
+
+    /// <summary>Select a squadron for orders (clicking its row in the HUD list).</summary>
+    private void SelectSquadron(int index) => _selectedSquadron = index;
+
+    /// <summary>
+    /// Issue a general order to the selected squadron (the player is a general; the AI
+    /// pilots execute it). Rebuilds the frame immediately so the order and strength update
+    /// in the HUD even while paused.
+    /// </summary>
+    private void IssueOrder(OrderKind kind)
+    {
+        if (_selectedSquadron < 0 || _frame.BattleOver) return;
+        if (!_runner.IssueOrder(_selectedSquadron, kind)) return;
+        _frame = _runner.BuildFrame();
+        UpdateFromFrame();
+        StateHasChanged();
+    }
 
     /// <summary>Re-derive the projection and drawables from the current frame.</summary>
     private void UpdateFromFrame()

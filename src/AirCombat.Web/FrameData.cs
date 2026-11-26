@@ -49,6 +49,41 @@ public sealed class FrameData
 
     /// <summary>The highest elevation in <see cref="TerrainGrid"/> (meters); 0 when flat.</summary>
     public double TerrainMaxHeight { get; init; }
+
+    /// <summary>
+    /// Every squadron in the battle, for the HUD's selectable squadron list (the
+    /// interactivity seam: the player picks a squadron and issues it a general order).
+    /// </summary>
+    public SquadronData[] Squadrons { get; init; } = Array.Empty<SquadronData>();
+}
+
+/// <summary>
+/// One squadron's state for the HUD: its identity, current order, and strength. The view
+/// renders this as a selectable row and shows the current order; the player's order
+/// buttons act on the selected squadron through <see cref="BattleRunner.IssueOrder"/>.
+/// </summary>
+public sealed class SquadronData
+{
+    /// <summary>The squadron's index in the battle's squadron list (the order key).</summary>
+    public int Index { get; init; }
+
+    /// <summary>The squadron name (e.g. "Viper").</summary>
+    public string Name { get; init; } = "";
+
+    /// <summary>The faction (the underlying enum value; see <see cref="AirCombat.Core.Air.Faction"/>).</summary>
+    public int Faction { get; init; }
+
+    /// <summary>The current order (the underlying enum value; see <see cref="AirCombat.Core.Squadrons.OrderKind"/>).</summary>
+    public int Order { get; init; }
+
+    /// <summary>The number of surviving members.</summary>
+    public int Alive { get; init; }
+
+    /// <summary>The total number of members.</summary>
+    public int Total { get; init; }
+
+    /// <summary>The current leader's callsign (null once the squadron is wiped out).</summary>
+    public string? LeaderCallsign { get; init; }
 }
 
 /// <summary>

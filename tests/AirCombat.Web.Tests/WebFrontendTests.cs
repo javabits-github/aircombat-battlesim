@@ -1,6 +1,8 @@
 using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Entities;
+using AirCombat.Core.Squadrons;
+using AirCombat.Core.Vectors;
 using AirCombat.Web;
 
 namespace AirCombat.Web.Tests;
@@ -477,6 +479,120 @@ public class WebFrontendTests
         var runner = new BattleRunner(new DataCatalog(), "skirmish", seed: 1);
         var aircraft = runner.Sim.Aircraft.Count;
         Assert.Equal(16, aircraft); // 4 squadrons × 4 aircraft
+    }
+
+    [Fact]
+    public void BuildFrame_Includes_Squadron_Data()
+    {
+        var runner = new BattleRunner(new DataCatalog(), "skirmish", seed: 1);
+        var frame = runner.BuildFrame();
+
+        // The skirmish fields four squadrons (two per faction), each with four aircraft.
+        Assert.Equal(4, frame.Squadrons.Length);
+        Assert.Equal(2, frame.Squadrons.Count(s => s.Faction == (int)Faction.Blue));
+        Assert.Equal(2, frame.Squadrons.Count(s => s.Faction == (int)Faction.Red));
+        Assert.All(frame.Squadrons, s =>
+        {
+            Assert.False(string.IsNullOrEmpty(s.Name));
+            Assert.Equal(4, s.Total);
+            Assert.Equal(4, s.Alive); // a fresh battle: no losses yet
+            Assert.NotNull(s.LeaderCallsign);
+        });
+        // The frame's squadron list mirrors the sim's (names and order).
+        Assert.Equal(runner.Sim.Squadrons.Count, frame.Squadrons.Length);
+        Assert.Equal(runner.Sim.Squadrons[0].Name, frame.Squadrons[0].Name);
+        Assert.Equal((int)runner.Sim.Squadrons[0].Order.Kind, frame.Squadrons[0].Order);
+    }
+
+    [Fact]
+    public void IssueOrder_Sets_The_Squadrons_Order_With_A_Task_Point()
+    {
+        var runner = new BattleRunner(new DataCatalog(), "skirmish", seed: 1);
+        var sim = runner.Sim;
+        for (var i = 0; i < 20; i++) runner.Step(); // let the sensors build a picture
+
+        Assert.True(runner.IssueOrder(0, OrderKind.Engage));
+
+        var s = sim.Squadrons[0];
+        Assert.Equal(OrderKind.Engage, s.Order.Kind);
+        Assert.NotNull(s.Order.Point);
+
+        // The task point is the leader's nearest detected contact (honest sensing), or the
+        // area center when the leader sees nothing.
+        var leader = s.Leader!;
+        var expected = leader.Contacts.Count == 0
+            ? sim.Area.Center
+            : leader.Contacts.OrderBy(c => c.Range).First().EstimatedPosition;
+        var point = s.Order.Point.Value; // Vec3 is a struct: .Value, not !
+        Assert.Equal(expected.X, point.X, 3);
+        Assert.Equal(expected.Y, point.Y, 3);
+        Assert.Equal(expected.Z, point.Z, 3);
+    }
+
+    [Fact]
+    public void IssueOrder_Hold_And_Rtb_Change_The_Order()
+    {
+        var runner = new BattleRunner(new DataCatalog(), "skirmish", seed: 1);
+        var s = runner.Sim.Squadrons[0]; // starts with an Engage order
+
+        Assert.True(runner.IssueOrder(0, OrderKind.Hold));
+        Assert.Equal(OrderKind.Hold, s.Order.Kind);
+        Assert.Null(s.Order.Point);
+
+        Assert.True(runner.IssueOrder(0, OrderKind.Rtb));
+        Assert.Equal(OrderKind.Rtb, s.Order.Kind);
+        Assert.Null(s.Order.Point);
+
+        // The order is reported as a battle event (the HUD log shows it).
+        Assert.Contains("ordered Rtb", string.Join("\n", runner.Sim.Events.Select(e => e.Message)));
+    }
+
+    [Fact]
+    public void IssueOrder_Ignores_Out_Of_Range_Squadrons()
+    {
+        var runner = new BattleRunner(new DataCatalog(), "skirmish", seed: 1);
+
+        Assert.False(runner.IssueOrder(-1, OrderKind.Engage));
+        Assert.False(runner.IssueOrder(runner.Sim.Squadrons.Count, OrderKind.Engage));
+        Assert.False(runner.IssueOrder(99, OrderKind.Rtb));
+    }
+
+    [Fact]
+    public void IssueOrder_Ignores_A_Wiped_Out_Squadron()
+    {
+        var runner = new BattleRunner(new DataCatalog(), "skirmish", seed: 1);
+        var s = runner.Sim.Squadrons[1];
+        var orderBefore = s.Order.Kind;
+        foreach (var m in s.Members) m.Alive = false; // simulate a wipeout
+
+        Assert.False(runner.IssueOrder(1, OrderKind.Engage));
+        Assert.Equal(orderBefore, s.Order.Kind); // unchanged
+    }
+
+    [Fact]
+    public void Orders_Preserve_Determinism()
+    {
+        var data = new DataCatalog();
+        var a = new BattleRunner(data, "skirmish", seed: 42);
+        var b = new BattleRunner(data, "skirmish", seed: 42);
+
+        for (var i = 0; i < 50; i++) { a.Step(); b.Step(); }
+        a.IssueOrder(0, OrderKind.Engage);
+        b.IssueOrder(0, OrderKind.Engage);
+        a.IssueOrder(2, OrderKind.Hold);
+        b.IssueOrder(2, OrderKind.Hold);
+        for (var i = 0; i < 50; i++) { a.Step(); b.Step(); }
+
+        var fa = a.BuildFrame();
+        var fb = b.BuildFrame();
+        Assert.Equal(fa.Time, fb.Time, 9);
+        Assert.Equal(fa.Entities.Length, fb.Entities.Length);
+        for (var i = 0; i < fa.Entities.Length; i++)
+        {
+            Assert.Equal(fa.Entities[i].X, fb.Entities[i].X, 6);
+            Assert.Equal(fa.Entities[i].Y, fb.Entities[i].Y, 6);
+            Assert.Equal(fa.Entities[i].Z, fb.Entities[i].Z, 6);
+        }
     }
 
     [Fact]

@@ -200,6 +200,74 @@ html, body {
     font-size: 16px;
 }
 
+/* --- Squadrons (the interactivity panel) --------------------------------- */
+.squadrons {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-height: 42%;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.squadron {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.squadron:hover { background: var(--panel-2); }
+
+.squadron.selected {
+    border-color: var(--accent);
+    background: var(--panel-2);
+}
+
+.squadron.wiped { opacity: 0.45; }
+
+.squadron b { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+.squadron-name { font-weight: 600; }
+
+.squadron-order {
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.orders {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.orders button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.orders button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+
+.orders button:disabled { opacity: 0.4; cursor: default; }
+
 .events {
     flex: 1;
     background: var(--panel);
