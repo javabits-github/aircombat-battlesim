@@ -48,6 +48,11 @@ public sealed class FrameData
 public sealed class EntityData
 {
     public int Id { get; init; }
+    /// <summary>
+    /// Display name: the radio callsign for aircraft (e.g. "Viper 1"), the unit name for
+    /// ground units and ships, the type name for missiles and bullets.
+    /// </summary>
+    public string Name { get; init; } = "";
     public int Kind { get; init; }
     public int Faction { get; init; }
     public double X { get; init; }

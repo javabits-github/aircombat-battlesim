@@ -78,6 +78,7 @@ html, body {
 }
 
 .controls input { width: 90px; }
+.controls input[type="checkbox"] { width: auto; }
 
 .controls button {
     background: var(--accent);
@@ -132,6 +133,19 @@ html, body {
     font-weight: 700;
     text-anchor: middle;
 }
+
+/* Aircraft callsign labels: a dark halo keeps them readable over the map. */
+.label {
+    font-size: 10px;
+    font-weight: 600;
+    paint-order: stroke;
+    stroke: #0a1120;
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}
+
+/* Invisible hover target so the (small) dart's tooltip is easy to hit. */
+.hit { fill: transparent; }
 
 /* --- HUD -------------------------------------------------------------- */
 .hud {

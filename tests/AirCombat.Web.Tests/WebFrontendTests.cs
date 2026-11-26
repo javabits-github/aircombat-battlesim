@@ -168,6 +168,45 @@ public class WebFrontendTests
     }
 
     [Fact]
+    public void Renderer_Labels_Aircraft_With_Their_Callsigns()
+    {
+        var frame = new FrameData
+        {
+            MapWidth = 40_000, MapDepth = 40_000,
+            Entities = new[]
+            {
+                new EntityData { Id = 1, Kind = (int)EntityKind.Aircraft, Name = "Viper 1", X = 10_000, Y = 10_000, Z = 5_000, Alive = true },
+                new EntityData { Id = 2, Kind = (int)EntityKind.Aircraft, Name = "Raptor 2", X = 20_000, Y = 20_000, Alive = false },
+                new EntityData { Id = 3, Kind = (int)EntityKind.Missile, Name = "AIM-120D-0007", X = 15_000, Y = 15_000, Alive = true },
+            },
+        };
+        var drawables = MapRenderer.Render(frame);
+
+        Assert.Equal("Viper 1", drawables.Single(d => d.Id == 1).Label);
+        Assert.Equal("Raptor 2", drawables.Single(d => d.Id == 2).Label); // wrecks keep their callsign
+        Assert.Equal("", drawables.Single(d => d.Id == 3).Label); // missiles stay unlabeled dots
+    }
+
+    [Fact]
+    public void Renderer_Gives_Aircraft_A_Hover_Tooltip()
+    {
+        var frame = new FrameData
+        {
+            MapWidth = 40_000, MapDepth = 40_000,
+            Entities = new[]
+            {
+                new EntityData { Id = 1, Kind = (int)EntityKind.Aircraft, Name = "Viper 1", Faction = (int)Faction.Blue,
+                    X = 10_000, Y = 10_000, Z = 8_000, Alive = true, Airspeed = 250, Heading = Math.PI / 2 },
+            },
+        };
+        var d = MapRenderer.Render(frame).Single();
+        Assert.Contains("Viper 1", d.Tooltip);
+        Assert.Contains("Blue", d.Tooltip);
+        Assert.Contains("8000 m", d.Tooltip);
+        Assert.Contains("90°", d.Tooltip);
+    }
+
+    [Fact]
     public void Renderer_Paints_Ground_Before_Aircraft()
     {
         var frame = new FrameData
@@ -200,6 +239,18 @@ public class WebFrontendTests
         Assert.Equal(36_000, frame.RedBaseX, 3);
         // The frame carries every entity the sim reports.
         Assert.Equal(runner.Sim.AllEntities.Count(), frame.Entities.Length);
+    }
+
+    [Fact]
+    public void BuildFrame_Names_Aircraft_By_Unique_Callsign()
+    {
+        var runner = new BattleRunner(new DataCatalog(), "skirmish", seed: 1);
+        var aircraft = runner.BuildFrame().Entities.Where(e => e.Kind == (int)EntityKind.Aircraft).ToArray();
+
+        // Every aircraft carries its callsign (squadron name + number), and they are unique.
+        Assert.All(aircraft, e => Assert.False(string.IsNullOrEmpty(e.Name)));
+        Assert.Equal(aircraft.Length, aircraft.Select(e => e.Name).Distinct().Count());
+        Assert.Contains(aircraft, e => e.Name.StartsWith("Viper"));
     }
 
     [Fact]

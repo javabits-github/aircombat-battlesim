@@ -63,6 +63,9 @@ public sealed class BattleRunner
             entities.Add(new EntityData
             {
                 Id = e.Id,
+                // Aircraft are identified by their unique callsign ("Viper 1"); every other
+                // kind uses its plain name (unit name, missile type).
+                Name = e is Aircraft a ? a.Callsign : e.Name,
                 Kind = (int)e.Kind,
                 Faction = (int)e.Faction,
                 X = e.Pos.X,

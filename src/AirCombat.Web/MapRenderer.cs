@@ -36,6 +36,10 @@ public sealed class Drawable
     /// and a heading rotation for aircraft.
     /// </summary>
     public string Transform { get; init; } = "";
+    /// <summary>A short identifying label (the aircraft's callsign), or empty for unlabeled symbols.</summary>
+    public string Label { get; init; } = "";
+    /// <summary>A fuller description for the hover tooltip, or empty.</summary>
+    public string Tooltip { get; init; } = "";
 }
 
 /// <summary>
@@ -63,7 +67,9 @@ public static class MapRenderer
         {
             var (px, py) = proj.Project(e.X, e.Y, e.Z);
             var (_, groundPy) = proj.Project(e.X, e.Y, 0);
-            var factionColor = e.Faction == (int)Faction.Blue ? Blue : Red;
+            var isBlue = e.Faction == (int)Faction.Blue;
+            var factionColor = isBlue ? Blue : Red;
+            var factionName = isBlue ? "Blue" : "Red";
             var headingDeg = e.Heading * 180 / Math.PI;
             // Place the symbol at its projected point, on the tilted ground plane. (The
             // negative heading rotation orients the dart: 0 = north, clockwise.)
@@ -72,13 +78,17 @@ public static class MapRenderer
             Drawable? d = e.Kind switch
             {
                 // Aircraft: a heading-oriented dart lying on the isometric plane, sized by
-                // altitude. A dead jet is a crash marker.
+                // altitude, labeled with its callsign. A dead jet is a crash marker.
                 (int)EntityKind.Aircraft => e.Alive
                     ? new Drawable { Id = e.Id, Px = px, Py = py, GroundPy = groundPy, Fill = factionColor,
                         Shape = "aircraft", Size = 7 * (1 + e.Z / 15_000), HeadingDeg = headingDeg,
-                        Transform = place + $" rotate({-headingDeg:F1})", Layer = 2 }
+                        Transform = place + $" rotate({-headingDeg:F1})", Layer = 2,
+                        Label = e.Name,
+                        Tooltip = $"{e.Name} — {factionName} — {e.Z:F0} m — {e.Airspeed:F0} m/s — hdg {headingDeg:F0}°" }
                     : new Drawable { Id = e.Id, Px = px, Py = py, GroundPy = groundPy, Fill = Wreck,
-                        Shape = "wreck", Size = 5, Transform = place, Layer = 2 },
+                        Shape = "wreck", Size = 5, Transform = place, Layer = 2,
+                        Label = e.Name,
+                        Tooltip = $"{e.Name} — destroyed" },
 
                 // Missiles and bullets: small dots; only the live ones are drawn (dead = spent).
                 (int)EntityKind.Missile when e.Alive

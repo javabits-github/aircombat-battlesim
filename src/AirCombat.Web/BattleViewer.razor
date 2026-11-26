@@ -1,6 +1,7 @@
 @implements IDisposable
 @using AirCombat.Core.Air
 @using AirCombat.Core.Entities
+@using Microsoft.AspNetCore.Components.Web
 
 <div class="viewer">
     <header class="topbar">
@@ -25,6 +26,9 @@
                     <option value="2">2×</option>
                     <option value="4">4×</option>
                 </select>
+            </label>
+            <label>Labels
+                <input type="checkbox" @bind="_labels" />
             </label>
         </div>
     </header>
@@ -64,6 +68,9 @@
                         @switch (d.Shape)
                         {
                             case "aircraft":
+                                @* Hover tooltip + an invisible hit area (the dart is small) *@
+                                <title>@d.Tooltip</title>
+                                <circle r="@(d.Size * 1.8)" class="hit" />
                                 <polygon points="@AircraftPoints(d.Size)" fill="@d.Fill" />
                                 break;
                             case "wreck":
@@ -81,6 +88,8 @@
                                 break;
                         }
                     </g>
+                    @* Callsign label in screen space (never sheared by the plane matrix). *@
+                    @LabelFor(d)
                 }
             </svg>
         </div>
@@ -123,6 +132,7 @@
     private int _seed = 20_261_116;
     private double _speed = 1.0;
     private bool _paused;
+    private bool _labels = true;
 
     private CancellationTokenSource? _cts;
     private Task? _loop;
@@ -246,6 +256,17 @@
     /// <summary>An "X" crash marker in world-plane coordinates, centered on the origin.</summary>
     private static string WreckPath(double s) =>
         $"M {-s:F1},{-s:F1} L {s:F1},{s:F1} M {-s:F1},{s:F1} L {s:F1},{-s:F1}";
+
+    /// <summary>
+    /// The callsign label as raw SVG: a screen-space <c>&lt;text&gt;</c> offset from the
+    /// symbol (never sheared by the isometric plane matrix). Empty when labels are toggled
+    /// off or the symbol is unlabeled. Built in C# because Razor treats <c>&lt;text&gt;</c>
+    /// as a reserved literal tag inside code blocks, so it cannot be written in markup here.
+    /// </summary>
+    private MarkupString? LabelFor(Drawable d) =>
+        _labels && d.Label.Length > 0
+            ? new MarkupString($"<text x=\"{d.Px + d.Size * 0.9 + 2:F1}\" y=\"{d.Py + 3:F1}\" class=\"label\" fill=\"{d.Fill}\">{d.Label}</text>")
+            : null;
 
     private static string FormatTime(double t)
     {
