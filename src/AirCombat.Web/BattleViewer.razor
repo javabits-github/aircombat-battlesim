@@ -33,41 +33,54 @@
         <div class="map-panel">
             <svg viewBox="0 0 1000 1000" class="map" preserveAspectRatio="xMidYMid meet">
                 <rect x="0" y="0" width="1000" height="1000" class="map-bg" />
-                <rect x="0" y="0" width="1000" height="1000" class="map-border" fill="none" />
 
-                @* Airfields *@
-                <g class="base">
-                    <circle cx="@_proj.X(_frame.BlueBaseX)" cy="@_proj.Y(_frame.BlueBaseY)" r="12" class="base-blue" />
-                    <text x="@_proj.X(_frame.BlueBaseX)" y="@(_proj.Y(_frame.BlueBaseY) + 4)" class="base-label">B</text>
+                @* The isometric ground: the map footprint as a diamond, with a grid *@
+                <polygon points="@MapDiamondPoints()" class="map-ground" />
+                <polygon points="@MapDiamondPoints()" class="map-border" fill="none" />
+                @foreach (var g in GridLines())
+                {
+                    <line x1="@g.X1" y1="@g.Y1" x2="@g.X2" y2="@g.Y2" class="grid" />
+                }
+
+                @* Airfields (ellipses on the tilted plane) *@
+                <g transform="@BaseTransform(_frame.BlueBaseX, _frame.BlueBaseY)">
+                    <circle r="12" class="base-blue" />
                 </g>
-                <g class="base">
-                    <circle cx="@_proj.X(_frame.RedBaseX)" cy="@_proj.Y(_frame.RedBaseY)" r="12" class="base-red" />
-                    <text x="@_proj.X(_frame.RedBaseX)" y="@(_proj.Y(_frame.RedBaseY) + 4)" class="base-label">R</text>
+                <text x="@BasePoint(_frame.BlueBaseX, _frame.BlueBaseY).X" y="@(BasePoint(_frame.BlueBaseX, _frame.BlueBaseY).Y + 4)" class="base-label">B</text>
+                <g transform="@BaseTransform(_frame.RedBaseX, _frame.RedBaseY)">
+                    <circle r="12" class="base-red" />
                 </g>
+                <text x="@BasePoint(_frame.RedBaseX, _frame.RedBaseY).X" y="@(BasePoint(_frame.RedBaseX, _frame.RedBaseY).Y + 4)" class="base-label">R</text>
 
                 @* Entities (ground, then missiles/bullets, then aircraft) *@
                 @foreach (var d in _drawables)
                 {
-                    @switch (d.Shape)
+                    @* Altitude drop line (aircraft only, when clearly off the ground) *@
+                    @if (d.Shape == "aircraft" && d.GroundPy - d.Py > 3)
                     {
-                        case "aircraft":
-                            <polygon points="@AircraftPoints(d.Size)" fill="@d.Fill"
-                                     transform="@($"translate({d.Px:F1},{d.Py:F1}) rotate({d.HeadingDeg:F1})")" />
-                            break;
-                        case "wreck":
-                            <path d="@WreckPath(d.Px, d.Py, d.Size)" stroke="@d.Fill" fill="none" stroke-width="1.5" />
-                            break;
-                        case "missile":
-                        case "bullet":
-                            <circle cx="@d.Px" cy="@d.Py" r="@d.Size" fill="@d.Fill" />
-                            break;
-                        case "ground":
-                            <rect x="@(d.Px - d.Size / 2)" y="@(d.Py - d.Size / 2)" width="@d.Size" height="@d.Size" fill="@d.Fill" />
-                            break;
-                        case "ship":
-                            <rect x="@(d.Px - d.Size)" y="@(d.Py - d.Size / 2)" width="@(2 * d.Size)" height="@d.Size" fill="@d.Fill" />
-                            break;
+                        <line x1="@d.Px" y1="@d.Py" x2="@d.Px" y2="@d.GroundPy" class="alt-line" />
                     }
+                    <g transform="@d.Transform">
+                        @switch (d.Shape)
+                        {
+                            case "aircraft":
+                                <polygon points="@AircraftPoints(d.Size)" fill="@d.Fill" />
+                                break;
+                            case "wreck":
+                                <path d="@WreckPath(d.Size)" stroke="@d.Fill" fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+                                break;
+                            case "missile":
+                            case "bullet":
+                                <circle r="@d.Size" fill="@d.Fill" />
+                                break;
+                            case "ground":
+                                <rect x="@(-d.Size / 2)" y="@(-d.Size / 2)" width="@d.Size" height="@d.Size" fill="@d.Fill" />
+                                break;
+                            case "ship":
+                                <rect x="@(-d.Size)" y="@(-d.Size / 2)" width="@(2 * d.Size)" height="@d.Size" fill="@d.Fill" />
+                                break;
+                        }
+                    </g>
                 }
             </svg>
         </div>
@@ -185,13 +198,54 @@
 
     // --- SVG helpers -------------------------------------------------------------
 
-    /// <summary>A heading-oriented "dart" (nose up by default), centered on the origin.</summary>
-    private static string AircraftPoints(double s) =>
-        $"0,-{s:F1} -0.7{s:F1},0.5{s:F1} 0,0.3{s:F1} 0.7{s:F1},0.5{s:F1}";
+    /// <summary>The map footprint (z = 0) as an SVG points string — the isometric diamond.</summary>
+    private string MapDiamondPoints()
+    {
+        var w = _frame.MapWidth;
+        var d = _frame.MapDepth;
+        var p0 = _proj.Project(0, 0, 0);
+        var p1 = _proj.Project(w, 0, 0);
+        var p2 = _proj.Project(w, d, 0);
+        var p3 = _proj.Project(0, d, 0);
+        return $"{p0.X:F1},{p0.Y:F1} {p1.X:F1},{p1.Y:F1} {p2.X:F1},{p2.Y:F1} {p3.X:F1},{p3.Y:F1}";
+    }
 
-    /// <summary>An "X" crash marker centered on (px, py).</summary>
-    private static string WreckPath(double px, double py, double s) =>
-        $"M {px - s:F1},{py - s:F1} L {px + s:F1},{py + s:F1} M {px - s:F1},{py + s:F1} L {px + s:F1},{py - s:F1}";
+    /// <summary>Faint grid lines across the ground diamond (a 4×4 grid).</summary>
+    private IEnumerable<(double X1, double Y1, double X2, double Y2)> GridLines()
+    {
+        var w = _frame.MapWidth;
+        var d = _frame.MapDepth;
+        for (var i = 1; i < 4; i++)
+        {
+            var a = _proj.Project(0, d * i / 4, 0);
+            var b = _proj.Project(w, d * i / 4, 0);
+            yield return (a.X, a.Y, b.X, b.Y);
+            var c = _proj.Project(w * i / 4, 0, 0);
+            var e = _proj.Project(w * i / 4, d, 0);
+            yield return (c.X, c.Y, e.X, e.Y);
+        }
+    }
+
+    /// <summary>The SVG transform that places a ground-level symbol (the isometric plane matrix).</summary>
+    private string BaseTransform(double x, double y)
+    {
+        var (px, py) = _proj.Project(x, y, 0);
+        return $"translate({px:F1},{py:F1}) {MapProjection.PlaneMatrix}";
+    }
+
+    /// <summary>The projected screen position of a ground point.</summary>
+    private (double X, double Y) BasePoint(double x, double y) => _proj.Project(x, y, 0);
+
+    /// <summary>
+    /// A "dart" in world-plane coordinates (nose = north, +Y), centered on the origin. The
+    /// isometric plane matrix (in the group transform) foreshortens it onto the tilted plane.
+    /// </summary>
+    private static string AircraftPoints(double s) =>
+        $"0,{s:F1} {-0.7 * s:F1},{-0.5 * s:F1} 0,{-0.3 * s:F1} {0.7 * s:F1},{-0.5 * s:F1}";
+
+    /// <summary>An "X" crash marker in world-plane coordinates, centered on the origin.</summary>
+    private static string WreckPath(double s) =>
+        $"M {-s:F1},{-s:F1} L {s:F1},{s:F1} M {-s:F1},{s:F1} L {s:F1},{-s:F1}";
 
     private static string FormatTime(double t)
     {

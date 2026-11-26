@@ -5,11 +5,10 @@ using AirCombat.Web;
 namespace AirCombat.Web.Tests;
 
 /// <summary>
-/// Tests for the web front-end's C# logic — the parts that a browser can't be asked to prove:
-/// the embedded data loading (<see cref="DataCatalog"/>), the map projection
-/// (<see cref="MapProjection"/>), the rendering rules (<see cref="MapRenderer"/>), and the
-/// sim→frame bridge (<see cref="BattleRunner"/>). Together these pin that the viewer consumes
-/// the simulation correctly and deterministically.
+/// Tests for the web front-end's C# logic: the embedded data loading (<see cref="DataCatalog"/>),
+/// the isometric map projection (<see cref="MapProjection"/>), the rendering rules
+/// (<see cref="MapRenderer"/>), and the sim→frame bridge (<see cref="BattleRunner"/>).
+/// Together these pin that the viewer consumes the simulation correctly and deterministically.
 /// </summary>
 public class WebFrontendTests
 {
@@ -26,33 +25,52 @@ public class WebFrontendTests
         Assert.True(data.Missiles.Missiles.Count >= 19, $"expected >= 19 missiles, got {data.Missiles.Missiles.Count}");
     }
 
-    // --- MapProjection -------------------------------------------------------
+    // --- MapProjection (isometric) -------------------------------------------
 
     [Fact]
-    public void Projection_Puts_South_West_At_Bottom_Left_And_Center_At_Center()
+    public void Projection_Maps_Map_Corners_To_An_Isometric_Diamond()
     {
-        // A square 40×40 map into a 1000-unit view: scale 0.025, no offset.
+        // A square 40×40 map (16 km altitude ceiling) into a 1000-unit view.
         var p = new MapProjection(40_000, 40_000, view: 1000);
 
-        // (0,0) is south-west → bottom-left of the view.
-        Assert.Equal(0, p.X(0), 6);
-        Assert.Equal(1000, p.Y(0), 6);
-        // (W,D) is north-east → top-right.
-        Assert.Equal(1000, p.X(40_000), 6);
-        Assert.Equal(0, p.Y(40_000), 6);
-        // The map center → the view center.
-        Assert.Equal(500, p.X(20_000), 6);
-        Assert.Equal(500, p.Y(20_000), 6);
+        var sw = p.Project(0, 0, 0);
+        var ne = p.Project(40_000, 40_000, 0);
+        var se = p.Project(40_000, 0, 0);
+        var nw = p.Project(0, 40_000, 0);
+
+        // The four ground corners form a diamond: SW at the bottom, NE at the top
+        // (north = up-left, east = up-right), SE at the right, NW at the left.
+        Assert.Equal(500, sw.X, 1);
+        Assert.Equal(500, ne.X, 1);
+        Assert.True(ne.Y < sw.Y); // NE is above SW on screen
+        Assert.True(se.X > nw.X); // SE is to the right of NW
+        // The left/right corners sit at the diamond's vertical middle.
+        Assert.Equal((sw.Y + ne.Y) / 2, se.Y, 1);
+        Assert.Equal((sw.Y + ne.Y) / 2, nw.Y, 1);
+        // The whole diamond fits inside the view.
+        Assert.InRange(nw.X, 0, 1000);
+        Assert.InRange(se.X, 0, 1000);
+        Assert.InRange(ne.Y, 0, 1000);
+        Assert.InRange(sw.Y, 0, 1000);
     }
 
     [Fact]
     public void Projection_Centers_A_NonSquare_Map()
     {
-        // A 40×20 map: the uniform scale fits the width, leaving vertical slack that is
-        // centered (so the map is not distorted).
+        // A 40×20 map: the uniform scale fits the width, leaving slack that is centered.
         var p = new MapProjection(40_000, 20_000, view: 1000);
-        Assert.Equal(500, p.X(20_000), 6); // horizontal center
-        Assert.Equal(500, p.Y(10_000), 6); // vertical center (of the 20k depth)
+        var c = p.Project(20_000, 10_000, 0);
+        Assert.Equal(500, c.X, 1); // the map center is at the view's horizontal center
+    }
+
+    [Fact]
+    public void Projection_Altitude_Lifts_Up_On_Screen()
+    {
+        var p = new MapProjection(40_000, 40_000, view: 1000);
+        var ground = p.Project(20_000, 20_000, 0);
+        var air = p.Project(20_000, 20_000, 10_000);
+        Assert.Equal(ground.X, air.X, 6); // altitude doesn't move the point sideways
+        Assert.True(air.Y < ground.Y); // ...but lifts it up on screen
     }
 
     // --- MapRenderer ---------------------------------------------------------
@@ -105,9 +123,48 @@ public class WebFrontendTests
                 new EntityData { Id = 2, Kind = (int)EntityKind.Aircraft, X = 20_000, Y = 20_000, Z = 15_000, Alive = true },
             },
         };
-        var (low, high) = (MapRenderer.Render(frame)[0], MapRenderer.Render(frame)[1]);
+        var drawables = MapRenderer.Render(frame);
+        var (low, high) = (drawables.Single(d => d.Id == 1), drawables.Single(d => d.Id == 2));
         // At 15 km the jet is twice the size of one at sea level.
         Assert.Equal(low.Size * 2, high.Size, 3);
+    }
+
+    [Fact]
+    public void Renderer_Orients_Aircraft_By_Heading_On_The_Isometric_Plane()
+    {
+        var frame = new FrameData
+        {
+            MapWidth = 40_000, MapDepth = 40_000,
+            Entities = new[]
+            {
+                new EntityData { Id = 1, Kind = (int)EntityKind.Aircraft, X = 10_000, Y = 10_000, Z = 5_000, Alive = true, Heading = 0 },
+                new EntityData { Id = 2, Kind = (int)EntityKind.Aircraft, X = 20_000, Y = 20_000, Z = 5_000, Alive = true, Heading = Math.PI / 2 },
+            },
+        };
+        var drawables = MapRenderer.Render(frame);
+
+        // Every symbol is laid on the tilted ground plane via the isometric matrix…
+        Assert.All(drawables, d => Assert.Contains(MapProjection.PlaneMatrix, d.Transform));
+        // …and a jet's dart is rotated by its heading (0 = north, clockwise).
+        Assert.Contains("rotate(-0.0)", drawables.Single(d => d.Id == 1).Transform); // north
+        Assert.Contains("rotate(-90.0)", drawables.Single(d => d.Id == 2).Transform); // east
+    }
+
+    [Fact]
+    public void Renderer_Gives_Altitude_A_Drop_Line()
+    {
+        var frame = new FrameData
+        {
+            MapWidth = 40_000, MapDepth = 40_000,
+            Entities = new[]
+            {
+                new EntityData { Id = 1, Kind = (int)EntityKind.Aircraft, X = 10_000, Y = 10_000, Z = 10_000, Alive = true },
+            },
+        };
+        var d = MapRenderer.Render(frame).Single();
+        // The ground point projects lower on screen than the aircraft (altitude = up),
+        // so the viewer can draw a vertical drop line between them.
+        Assert.True(d.GroundPy > d.Py);
     }
 
     [Fact]

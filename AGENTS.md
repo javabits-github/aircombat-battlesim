@@ -27,7 +27,7 @@ The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet
 |---|---|
 | `src/AirCombat.Core` | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet deps.** |
 | `src/AirCombat.Terminal` | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
-| `src/AirCombat.Web` | Blazor WebAssembly front-end: runs the sim **in the browser** and renders a top-down SVG map + HUD. References Core; the data JSON ships as embedded resources. |
+| `src/AirCombat.Web` | Blazor WebAssembly front-end: runs the sim **in the browser** and renders an isometric SVG map (diamond ground plane, altitude drop-lines) + HUD. References Core; the data JSON ships as embedded resources. |
 | `tests/AirCombat.Core.Tests` | xunit tests: `GeoTransform`, the `IEntity` model per kind, and full-battle determinism/smoke. |
 | `tests/AirCombat.Web.Tests` | xunit tests for the web front-end's C# logic (embedded data loading, projection, rendering rules, sim→frame bridge, determinism). |
 | `data/aircraft/` | 17 aircraft model JSON files (Fencer, F-35C, F-22, F-15EX, F-16, F/A-18F, Typhoon, Su-35, Su-30SM, Su-34, J-20, Rafale, Gripen, MiG-29, MiG-31, MiG-35, J-10C). Each names its default missiles. |

@@ -1,31 +1,73 @@
 namespace AirCombat.Web;
 
 /// <summary>
-/// Projects local world coordinates (meters) into the square SVG viewBox. The map is fit
-/// uniformly (no distortion) and centered; +Y (north) maps to the top of the view. Pure
-/// math with no rendering, so the projection is unit-testable.
+/// Projects local world coordinates (meters; +X east, +Y north, +Z up) into the square SVG
+/// viewBox with a classic isometric projection: the ground plane appears as a diamond
+/// (north up-left, east up-right) and altitude lifts entities straight up on screen. The
+/// whole battle volume (the map footprint up to an altitude ceiling) is fit uniformly into
+/// the view, so nothing clips. Pure math with no rendering, so the projection is
+/// unit-testable.
 /// </summary>
 public sealed class MapProjection
 {
+    /// <summary>cos(30°) — the isometric axis ratio (the √3:1 diamond of true isometric).</summary>
+    public const double Cos30 = 0.8660254;
+
+    /// <summary>sin(30°) = 0.5 — the isometric axis ratio.</summary>
+    public const double Sin30 = 0.5;
+
+    /// <summary>
+    /// The SVG matrix that maps world-plane offsets (east, north) to screen offsets, without
+    /// the meter scale (the scale is already in the projected coordinates). Shapes drawn
+    /// inside a group with this matrix appear lying on the tilted ground plane: a circle
+    /// becomes the correct ellipse, a square a diamond.
+    /// </summary>
+    public const string PlaneMatrix = "matrix(0.8660254, -0.5, -0.8660254, -0.5, 0, 0)";
+
     /// <summary>The viewBox edge length (SVG user units).</summary>
     public double View { get; }
 
-    /// <summary>World meters per SVG unit (uniform scale that fits the map).</summary>
-    public double Scale { get; }
+    /// <summary>Map width (meters, along X / east).</summary>
+    public double MapWidth { get; }
 
-    private readonly double _offX, _offY;
+    /// <summary>Map depth (meters, along Y / north).</summary>
+    public double MapDepth { get; }
 
-    public MapProjection(double mapWidth, double mapDepth, double view = 1000)
+    /// <summary>The altitude ceiling (meters) included in the fit.</summary>
+    public double AltitudeCeiling { get; }
+
+    private readonly double _scale, _offX, _offY;
+
+    public MapProjection(double mapWidth, double mapDepth, double altitudeCeiling = 16_000, double view = 1000)
     {
         View = view;
-        Scale = Math.Min(view / mapWidth, view / mapDepth);
-        _offX = (view - mapWidth * Scale) / 2;
-        _offY = (view - mapDepth * Scale) / 2;
+        MapWidth = mapWidth;
+        MapDepth = mapDepth;
+        AltitudeCeiling = altitudeCeiling;
+
+        // Raw isometric projection (before the fit):
+        //   sx' = (x - y) * cos30
+        //   sy' = -(x + y) * sin30 - z
+        // Bounding box of the volume [0,W] x [0,D] x [0,H] under that map:
+        var minSx = -mapDepth * Cos30;
+        var maxSx = mapWidth * Cos30;
+        var minSy = -(mapWidth + mapDepth) * Sin30 - altitudeCeiling;
+        var maxSy = 0;
+        var width = maxSx - minSx;
+        var height = maxSy - minSy;
+
+        // Fit uniformly with a small margin, centered in the view.
+        const double margin = 0.96;
+        _scale = Math.Min(view * margin / width, view * margin / height);
+        _offX = (view - width * _scale) / 2 - minSx * _scale;
+        _offY = (view - height * _scale) / 2 - minSy * _scale;
     }
 
-    /// <summary>Project a world X (east, meters) to an SVG x coordinate.</summary>
-    public double X(double worldX) => _offX + worldX * Scale;
-
-    /// <summary>Project a world Y (north, meters) to an SVG y coordinate (north = up).</summary>
-    public double Y(double worldY) => View - _offY - worldY * Scale;
+    /// <summary>Project a world point (meters) to an SVG (x, y) coordinate.</summary>
+    public (double X, double Y) Project(double x, double y, double z = 0)
+    {
+        var sx = (x - y) * Cos30;
+        var sy = -(x + y) * Sin30 - z;
+        return (_offX + sx * _scale, _offY + sy * _scale);
+    }
 }
