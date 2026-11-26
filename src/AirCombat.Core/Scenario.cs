@@ -231,12 +231,14 @@ public sealed class Scenario
         var area = Area ?? MapLoader.ForEra(Era);
         var sim = new BattleSimulation(Seed) { Area = area, Weather = Weather, MissileCatalog = MissileCatalog };
 
-        var enemyBase = area.BasePosition(Faction.Red);
         foreach (var spec in Squadrons)
         {
             var squadron = new Squadron { Name = spec.Name, Faction = spec.Faction,
                 CombatAltitude = spec.CombatAltitude ?? Squadron.DefaultCombatAltitude };
             var home = area.BasePosition(spec.Faction);
+            // Face the *opposite* faction's base (not our own): a squadron's initial
+            // heading should point toward the enemy, so the battle starts converging.
+            var enemyBase = area.BasePosition(spec.Faction == Faction.Blue ? Faction.Red : Faction.Blue);
             var towardEnemy = Vec3.HeadingOf(enemyBase - spec.Start);
 
             for (var i = 0; i < spec.Count; i++)
