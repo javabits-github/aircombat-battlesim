@@ -168,8 +168,9 @@ internal static class Program
         }
 
         // Optional map override: load a map file and use it as the battle area. The
-        // scenario's unit placements are unchanged, so the map should match the
-        // scenario's expected size (a 40×40 modern map for the built-in scenarios).
+        // scenario's unit placements scale proportionally to the map's size (see
+        // Scenario.WithArea), so a 400×400 map spreads the battle out instead of
+        // clustering both teams in one corner.
         if (mapPath != null)
         {
             try

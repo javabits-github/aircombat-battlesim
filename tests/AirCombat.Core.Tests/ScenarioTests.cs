@@ -125,4 +125,93 @@ public class ScenarioTests
         Assert.Equal(0, su35.Count(catalog.Find("AIM-9X")!));
         Assert.Equal(0, su35.Count(catalog.Find("AIM-120D")!));
     }
+
+    // --- WithArea placement scaling --------------------------------------------
+
+    /// <summary>A 400×400 km (10× the modern era default) flat map with corner bases.</summary>
+    private static BattleArea BigMap() => new()
+    {
+        Name = "Big",
+        Era = Era.Modern,
+        Width = 400_000,
+        Depth = 400_000,
+        BlueBase = new Vec3(40_000, 40_000, 0),
+        RedBase = new Vec3(360_000, 360_000, 0),
+    };
+
+    [Fact]
+    public void WithArea_Scales_Placements_To_A_Larger_Map()
+    {
+        var model = ModelWithWeapons(500, 3, 1, 2);
+        var scenario = new Scenario
+        {
+            Name = "Test",
+            Era = Era.Modern,
+            Squadrons = new List<SquadronSpec>
+            {
+                new()
+                {
+                    Name = "Viper", Faction = Faction.Blue, Model = model,
+                    Start = new Vec3(5_000, 5_000, 8_000),
+                    Count = 1,
+                },
+            },
+        };
+
+        var a = scenario.WithArea(BigMap()).Build().Aircraft[0];
+
+        // The 40×40-designed placement scales 10× to the 400×400 map (X and Y), but the
+        // altitude (Z) is left unchanged.
+        Assert.Equal(50_000, a.Pos.X, 3);
+        Assert.Equal(50_000, a.Pos.Y, 3);
+        Assert.Equal(8_000, a.Pos.Z, 3);
+    }
+
+    [Fact]
+    public void WithArea_Is_A_No_Op_When_The_Map_Matches_The_Era_Default()
+    {
+        var model = ModelWithWeapons(500, 3, 1, 2);
+        var scenario = new Scenario
+        {
+            Name = "Test",
+            Era = Era.Modern,
+            Squadrons = new List<SquadronSpec>
+            {
+                new()
+                {
+                    Name = "Viper", Faction = Faction.Blue, Model = model,
+                    Start = new Vec3(5_000, 5_000, 8_000),
+                    Count = 1,
+                },
+            },
+        };
+
+        // A 40×40 map matches the modern era default, so the placements are unchanged.
+        var a = scenario.WithArea(new BattleArea
+        {
+            Name = "Small", Era = Era.Modern, Width = 40_000, Depth = 40_000,
+            BlueBase = new Vec3(4_000, 4_000, 0), RedBase = new Vec3(36_000, 36_000, 0),
+        }).Build().Aircraft[0];
+
+        Assert.Equal(5_000, a.Pos.X, 3);
+        Assert.Equal(5_000, a.Pos.Y, 3);
+        Assert.Equal(8_000, a.Pos.Z, 3);
+    }
+
+    [Fact]
+    public void WithArea_Does_Not_Double_Scale_An_Already_Scaled_Scenario()
+    {
+        // ModernBattle(scale: 10) already places its squadrons for a 400×400 box and sets
+        // its area to match, so applying a 400×400 map must not scale them a second time.
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+        var sim = Scenarios.ModernBattle(roster, scale: 10).WithArea(BigMap()).Build();
+
+        // Blue stays in the SW half and Red in the NE half — not double-scaled out of
+        // bounds, and not left clustered in one corner (the original bug).
+        const double center = 200_000;
+        Assert.All(sim.Aircraft.Where(a => a.Faction == Faction.Blue),
+            a => { Assert.True(a.Pos.X < center); Assert.True(a.Pos.Y < center); });
+        Assert.All(sim.Aircraft.Where(a => a.Faction == Faction.Red),
+            a => { Assert.True(a.Pos.X > center); Assert.True(a.Pos.Y > center); });
+    }
 }

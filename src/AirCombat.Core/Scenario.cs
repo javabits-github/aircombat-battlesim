@@ -148,23 +148,76 @@ public sealed class Scenario
 
     /// <summary>
     /// Return a copy of this scenario that uses the given map (e.g. a loaded heightmap
-    /// map). The scenario's unit placements are unchanged, so the map should match the
-    /// scenario's expected size (a 40×40 modern map for the built-in scenarios).
+    /// map). The scenario's unit placements are scaled proportionally to the map's size
+    /// relative to the size they were designed for (the current area if one is set, else
+    /// the era default), so a battle keeps the same relative geometry on a larger or
+    /// smaller map — e.g. the built-in 40×40 placements spread to the corners of a
+    /// 400×400 map instead of clustering in one corner. Altitude (Z) is left unchanged.
     /// </summary>
-    public Scenario WithArea(BattleArea area) => new()
+    public Scenario WithArea(BattleArea area)
     {
-        Name = Name,
-        Era = Era,
-        Area = area,
-        Weather = Weather,
-        Squadrons = Squadrons,
-        GroundUnits = GroundUnits,
-        Ships = Ships,
-        Seed = Seed,
-        MissileCatalog = MissileCatalog,
-        LaunchRangePct = LaunchRangePct,
-        SensorRangePct = SensorRangePct,
-    };
+        // The size the placements were designed for: the current area if one is set (a
+        // scenario's constructor keeps its area and placements consistent), else the era
+        // default. Scaling relative to this keeps a re-sized map's geometry proportional,
+        // and is a no-op (scale 1.0) when the map matches that size.
+        var (designW, designD) = Area is { } a ? (a.Width, a.Depth) : BattleArea.SizeForEra(Era);
+        var sx = area.Width / designW;
+        var sy = area.Depth / designD;
+
+        return new()
+        {
+            Name = Name,
+            Era = Era,
+            Area = area,
+            Weather = Weather,
+            Squadrons = Squadrons.Select(s => new SquadronSpec
+            {
+                Name = s.Name,
+                Faction = s.Faction,
+                Model = s.Model,
+                Loadout = s.Loadout,
+                Start = Scale(s.Start, sx, sy),
+                Order = new SquadronOrder
+                {
+                    Kind = s.Order.Kind,
+                    TargetId = s.Order.TargetId,
+                    EscortId = s.Order.EscortId,
+                    Point = s.Order.Point is { } p ? Scale(p, sx, sy) : null,
+                },
+                Skill = s.Skill,
+                Count = s.Count,
+                CombatAltitude = s.CombatAltitude,
+            }).ToList(),
+            GroundUnits = GroundUnits.Select(g => new GroundUnitSpec
+            {
+                Name = g.Name,
+                Faction = g.Faction,
+                Position = Scale(g.Position, sx, sy),
+                Kind = g.Kind,
+                RadarRange = g.RadarRange,
+                Height = g.Height,
+                Missiles = g.Missiles,
+                ReloadTime = g.ReloadTime,
+                MaxSpeed = g.MaxSpeed,
+            }).ToList(),
+            Ships = Ships.Select(sh => new ShipSpec
+            {
+                Name = sh.Name,
+                Faction = sh.Faction,
+                Position = Scale(sh.Position, sx, sy),
+                Heading = sh.Heading,
+                MaxSpeed = sh.MaxSpeed,
+                FuelCapacity = sh.FuelCapacity,
+            }).ToList(),
+            Seed = Seed,
+            MissileCatalog = MissileCatalog,
+            LaunchRangePct = LaunchRangePct,
+            SensorRangePct = SensorRangePct,
+        };
+    }
+
+    /// <summary>Scale a placement's horizontal coordinates (leaving altitude Z unchanged).</summary>
+    private static Vec3 Scale(Vec3 v, double sx, double sy) => new(v.X * sx, v.Y * sy, v.Z);
 
     /// <summary>Return a copy of this scenario that uses the given missile catalog.</summary>
     public Scenario WithMissileCatalog(MissileCatalog catalog) => new()

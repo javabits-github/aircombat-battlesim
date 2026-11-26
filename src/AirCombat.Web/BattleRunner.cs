@@ -59,13 +59,16 @@ public sealed class BattleRunner
     /// Battle-area scale factor for the <c>modern</c> scenario (×1 = the 40×40 km default;
     /// ×10 = a 400×400 km box) — unit placements and the area scale with it. It only applies
     /// on the <see cref="DefaultMap"/> (flat) map: real maps are fixed-size (a real coastline
-    /// can't be scaled) and <c>skirmish</c> is a fixed 40×40 dogfight, so any other
-    /// scenario/map combination runs at ×1.
+    /// can't be stretched) and <c>skirmish</c> is a fixed 40×40 dogfight, so any other
+    /// scenario/map combination runs at ×1. On a real map the unit placements are instead
+    /// auto-scaled to that map's own size by <see cref="Scenario.WithArea"/>, so a 400×400
+    /// map spreads the battle out rather than clustering both teams in one corner.
     /// </param>
     public static BattleSimulation BuildScenario(DataCatalog data, string scenarioName, int seed, string mapName = DefaultMap, double scale = 1.0)
     {
         // Scale is a geometry knob: it re-derives the unit placements and the area box, so it
         // only makes sense for the modern scenario on the flat default map (see the param docs).
+        // On a real map the area is fixed, but WithArea auto-scales the placements to fit it.
         var effectiveScale = (scenarioName == "modern" && mapName == DefaultMap) ? scale : 1.0;
         var scenario = scenarioName switch
         {
