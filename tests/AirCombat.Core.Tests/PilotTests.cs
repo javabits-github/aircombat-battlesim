@@ -525,13 +525,16 @@ public class PilotTests
     }
 
     [Fact]
-    public void Closing_With_Excess_Energy_Runs_A_High_YoYo()
+    public void Closing_With_Excess_Energy_At_Wvr_Runs_A_High_YoYo()
     {
         var sim = NewSim();
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
         a.Speed = 500; // > 0.8 * MaxSpeed (472)
         sim.Aircraft.Add(a);
-        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead, outside the envelope
+        // 4 km to the side: within visual range (WVR) but at a bad aspect (> the IR's 69°
+        // max), so it is outside the weapon envelope (Engage, not Attack). BFM (the high
+        // yo-yo) only starts at WVR / after the merge, so this is the case where it runs.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(24_000, 20_000, 8_000));
         sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
@@ -545,6 +548,139 @@ public class PilotTests
 
         Assert.Equal(PilotState.Engage, pilot.State);
         Assert.Equal(ManeuverKind.HighYoYo, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_Fast_Closing_Pilot_At_Bvr_Flies_A_Plain_Intercept_Not_A_YoYo()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
+        a.Speed = 500; // > 0.8 * MaxSpeed (472)
+        sim.Aircraft.Add(a);
+        // 10 km ahead: outside visual range (BVR) and outside the weapon envelope. BFM
+        // does not start until WVR / after the merge, so a fast-closing pilot at BVR flies
+        // a plain intercept — no high yo-yo.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000));
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Engage, pilot.State);
+        Assert.Equal(ManeuverKind.None, pilot.ActiveManeuver);
+    }
+
+    // --- Post-launch spread (BFM only at WVR) ------------------------------------
+
+    [Fact]
+    public void A_Launch_At_Wvr_Spreads_With_A_CombatSpread()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
+        sim.Aircraft.Add(a);
+        // 5 km ahead: inside the IR envelope (8 km) and inside visual range (6 km) — WVR.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 25_000, 8_000));
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1); // in envelope → Attack → launch (Fox 1)
+
+        Assert.Equal(PilotState.Attack, pilot.State);
+        // BFM (the combat spread) only starts at WVR / after the merge: a WVR launch
+        // spreads with a combat spread.
+        Assert.Equal(ManeuverKind.CombatSpread, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_Launch_At_Bvr_Breaks_Away_Instead_Of_Spreading()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Arh, 4));
+        sim.Aircraft.Add(a);
+        // 10 km ahead: inside the ARH envelope (18 km) but outside visual range (6 km) — BVR.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000));
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1); // in envelope → Attack → launch (Fox 3)
+
+        Assert.Equal(PilotState.Attack, pilot.State);
+        // At BVR (before the merge) the element does not run a combat spread — a lone
+        // aircraft breaks away from the contact instead.
+        Assert.Equal(ManeuverKind.Break, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_Launch_At_Bvr_With_A_Mate_Runs_An_OffensiveSplit()
+    {
+        var sim = NewSim();
+        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Arh, 4));
+        var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 7_900));
+        sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead — BVR
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(leader); sq.Members.Add(wingman);
+        var lpilot = new Pilot { Aircraft = leader, Squadron = sq };
+        var wpilot = new Pilot { Aircraft = wingman, Squadron = sq };
+        sim.AddPilot(lpilot); sim.AddPilot(wpilot);
+
+        leader.Contacts.Add(ContactOn(b, leader.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        lpilot.Update(sim, 0.1); // in envelope → Attack → launch (Fox 3)
+
+        Assert.Equal(PilotState.Attack, lpilot.State);
+        // At BVR with a live mate the element splits (role-based) rather than spreading.
+        Assert.Equal(ManeuverKind.OffensiveSplit, lpilot.ActiveManeuver);
+    }
+
+    // --- Pre-engagement combat spread ----------------------------------------------
+
+    [Fact]
+    public void An_Element_Entering_Visual_Range_Runs_A_PreEngagement_CombatSpread()
+    {
+        var sim = NewSim();
+        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(gunAmmo: 300));
+        var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 7_900), new Loadout(gunAmmo: 300));
+        sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
+        // 4 km ahead: inside visual range (6 km) but outside the guns envelope (1.5 km),
+        // so the leader is closing (Engage) — the merge is beginning.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 24_000, 8_000));
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(leader); sq.Members.Add(wingman);
+        var lpilot = new Pilot { Aircraft = leader, Squadron = sq };
+        var wpilot = new Pilot { Aircraft = wingman, Squadron = sq };
+        sim.AddPilot(lpilot); sim.AddPilot(wpilot);
+
+        leader.Contacts.Add(ContactOn(b, leader.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        lpilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Engage, lpilot.State);
+        // On the rising edge into WVR, with a live mate and not yet at guns range, the
+        // element runs a combat spread (the classic pre-engagement formation).
+        Assert.Equal(ManeuverKind.CombatSpread, lpilot.ActiveManeuver);
     }
 
     // --- SAM-site avoidance ------------------------------------------------------

@@ -145,6 +145,11 @@ public sealed class Pilot
     // edge (had weapons last tick, none now), mirroring the Guns-call _firingGuns /
     // _firingGunsLastTick pattern. No RNG.
     private bool? _hadWeaponsLastTick;
+    // Whether the current target was within visual range last tick. The pre-engagement
+    // combat spread (the element getting into position for the close-in fight) fires on the
+    // rising edge into WVR — a pilot spreads once when the merge begins, not every tick it
+    // is inside visual range. No RNG.
+    private bool _wasInVisualRange;
 
     private const double MaxTurn = 2.2; // rad/s of commanded yaw
     // Minimum safe altitude above the terrain (m AGL). Below this, a descending aircraft
@@ -753,6 +758,21 @@ public sealed class Pilot
         return dist / speed * a.Model.FuelBurn + a.Model.FuelReserve;
     }
 
+    /// <summary>
+    /// Whether a contact is within visual range (WVR): the pilot's own weather-adjusted
+    /// visual range (the same formula the sensor uses). Honest — the pilot knows its own
+    /// eyes, not the target's. BFM (close-in combat maneuvers: the combat spread, the
+    /// energy yo-yos) only starts at WVR / after the merge; at BVR the pilot flies a plain
+    /// intercept. No RNG.
+    /// </summary>
+    private bool InVisualRange(BattleSimulation sim, Contact c)
+    {
+        var a = Aircraft;
+        var w = sim.Weather;
+        var visualRange = a.Model.VisualRange * w.Visibility * (1.0 - 0.5 * w.Precipitation);
+        return (c.EstimatedPosition - a.Pos).Length < visualRange;
+    }
+
     private void DoEngage(BattleSimulation sim, double dt)
     {
         var a = Aircraft;
@@ -797,14 +817,32 @@ public sealed class Pilot
         }
         else
         {
-            // Closing but not yet in envelope: if we have excess energy well outside the
-            // envelope, shed it with a high yo-yo (climb to convert speed into altitude)
-            // rather than bleeding it in the intercept turn.
+            // Closing but not yet in envelope. BFM only starts at WVR / after the merge:
+            // a pilot does not run close-in combat maneuvers beyond visual range — at BVR
+            // it flies a plain intercept.
             var dist = (contact.EstimatedPosition - a.Pos).Length;
-            if (_maneuver == ManeuverKind.None && dist > 8_000 &&
+            var wvr = InVisualRange(sim, contact);
+
+            // Pre-engagement combat spread: on the rising edge into WVR (the merge
+            // begins), with a live mate and not yet at guns range, the element runs a
+            // combat spread (the classic 1-mile / 1,500-ft formation) to get into
+            // position for the close-in fight. The rising edge (not every tick in WVR)
+            // means the element spreads once when the merge begins, then re-closes to
+            // attack. Checked before the yo-yo: the spread is a one-shot edge event,
+            // while the yo-yo can start on any tick while fast.
+            if (_maneuver == ManeuverKind.None && wvr && !_wasInVisualRange &&
+                HasLiveMate() && dist >= 1_500)
+                StartManeuver(ManeuverKind.CombatSpread, contact.EstimatedPosition, RoleSide());
+
+            // Once inside visual range, shed excess speed with a high yo-yo (climb to
+            // convert speed into altitude) so we don't overshoot the merge into the guns
+            // envelope.
+            if (_maneuver == ManeuverKind.None && wvr &&
                 a.Airspeed > a.Model.MaxSpeed * 0.8)
                 StartManeuver(ManeuverKind.HighYoYo, null);
-            if (_maneuver != ManeuverKind.None && StepManeuver(null, dt))
+
+            _wasInVisualRange = wvr; // remember for next tick's pre-engagement spread edge
+            if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, dt))
                 return;
             NavigateTo(InterceptPoint(contact), dt);
         }
@@ -834,6 +872,11 @@ public sealed class Pilot
         }
 
         var dist = (contact.EstimatedPosition - a.Pos).Length;
+        // Whether the target is within visual range (WVR / after the merge). BFM — the
+        // combat spread and the close-in energy work — only starts at WVR; at BVR the
+        // element flies a plain intercept. Honest: the pilot's own weather-adjusted visual
+        // range, never the target's.
+        var wvr = InVisualRange(sim, contact);
 
         // Fire a missile if in envelope (with a skill-scaled reaction delay). The
         // weapons aim on the sensor contact (estimated position/velocity), not truth.
@@ -844,12 +887,16 @@ public sealed class Pilot
             {
                 _reaction = Math.Max(0.5, 2.0 - a.Skill * 1.5);
                 _launchedThisTick = type; // RadioCall turns this into a "Fox N" call
-                // After a launch, spread away to dodge the counter-attack. With a live mate
-                // the break is role-based (leader one way, wingman the other) so the element
-                // separates; a lone aircraft breaks away from the contact as before. Free
+                // After a launch, spread away to dodge the counter-attack. BFM (the combat
+                // spread) only starts at WVR / after the merge: at WVR the element runs a
+                // combat spread; at BVR (before the merge) it breaks / splits instead. With
+                // a live mate the break is role-based (leader one way, wingman the other) so
+                // the element separates; a lone aircraft breaks away from the contact. Free
                 // mates in Loiter/Reform join it (see JoinMateElementTactic).
-                StartManeuver(ManeuverKind.CombatSpread, contact.EstimatedPosition,
-                    HasLiveMate() ? RoleSide() : 0);
+                var mate = HasLiveMate();
+                StartManeuver(wvr ? ManeuverKind.CombatSpread
+                                  : (mate ? ManeuverKind.OffensiveSplit : ManeuverKind.Break),
+                    contact.EstimatedPosition, mate ? RoleSide() : 0);
             }
         }
 
@@ -873,6 +920,11 @@ public sealed class Pilot
         // guns pass, or barrel roll) instead of plain pursuit.
         if (_maneuver == ManeuverKind.None && dist < 1_500)
             SelectAttackManeuver(sim, contact);
+
+        // Track the WVR edge here too (the merge can happen while in Attack, e.g. a
+        // BVR shot that missed and the target closing into visual range), so the
+        // pre-engagement combat spread in DoEngage fires once per WVR entry.
+        _wasInVisualRange = wvr;
         if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, dt))
             return;
 
