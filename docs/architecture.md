@@ -1,0 +1,184 @@
+# Architecture
+
+The canonical description of how AirCombat is built. The root [`README`](../README.md),
+[`AGENTS.md`](../AGENTS.md) and [`STACK.md`](../STACK.md) carry short summaries and link
+here; when they disagree with this file, **this file wins**.
+
+AirCombat is a **headless, deterministic air-combat battle simulation** in plain .NET 10
+(C# 14). The simulation core is a dependency-free class library; front-ends (a terminal
+app, a Blazor web viewer, a TacView exporter) consume it without touching the sim.
+
+## The big picture
+
+```
+                 ┌─────────────────────────────────────────────┐
+                 │              AirCombat.Core                 │
+                 │   (plain .NET classlib — zero NuGet deps,   │
+                 │    no async, no game engine, no DI)         │
+                 │                                             │
+                 │   BattleSimulation  ←  the authoritative    │
+                 │        │                  state + loop      │
+                 │   ┌────┴──────────────────────────────┐     │
+                 │   │ FlightModel · AI/Pilot · Sensors  │     │
+                 │   │ EW · Weapons · Ground · Ships ·   │     │
+                 │   │ Squadrons · Terrain · Weather ·   │     │
+                 │   │ Geo · Vectors · Entities(IEntity) │     │
+                 │   └───────────────────────────────────┘     │
+                 └───────────────┬─────────────────────────────┘
+                                 │  references Core only
+            ┌────────────────────┼─────────────────────┐
+            ▼                    ▼                     ▼
+   AirCombat.Terminal     AirCombat.Web        TacViewExporter
+   (isometric ASCII,      (Blazor WASM —       (a pure *observer*
+    keyboard, game loop)   runs the sim in      that reads state and
+                           the browser, SVG)    writes an ACMI file)
+```
+
+The core is the single source of truth. Every front-end does exactly three things:
+
+1. **Build** a `BattleSimulation` from a `Scenario` (plus a `MissileCatalog` and a map).
+2. **Advance** it one fixed step at a time with `Tick(dt)` (0.1 s).
+3. **Read** its state (`Aircraft`, `Missiles`, `GroundUnits`, `Ships`, `AllEntities`,
+   `Events`) to render a frame.
+
+No front-end mutates the sim, and no front-end may add dependencies to the core. The
+terminal and web front-ends are the only places in the solution allowed to take NuGet
+packages (the web viewer takes exactly one: the Blazor WASM SDK).
+
+## The simulation loop
+
+`BattleSimulation` owns all state and advances it on a **fixed 0.1 s timestep** with a
+**seeded RNG**. There is no wall clock, no `async`, and no concurrency — the only thing
+that advances time is an explicit `Tick(dt)` call. This is what makes a battle
+**deterministic**: the same scenario + seed always plays out identically, byte for byte
+(see the [determinism contract](#the-determinism-contract)).
+
+Each `Tick` runs the subsystems in a **fixed order**. The order matters for both
+correctness (a pilot must decide on *this* tick's sensor picture, not last tick's) and
+determinism (a stable order is a stable result):
+
+| # | Step | What it does |
+|---|------|--------------|
+| 1 | **Air sensors** | `Sensors.UpdateContacts()` — each aircraft's radar/IR/visual sensors build its contact picture. |
+| 2 | **Ground sensors** | `GroundSensors.Update()` — ground radars and SAM fire-control radars update their tracks. |
+| 3 | **Data link** | `DataLink.Update()` — aircraft share contacts with same-faction peers. |
+| 3b | **RWR pictures** | `BuildRwrPictures()` — an inverted sensor scan so EW suites can read "who is tracking me" in O(1). |
+| 4 | **EW / self-protection** | Each `ElectronicWarfareSuite.Update()` — RWR/MAW warnings, flares, chaff, jamming. |
+| 5 | **Ground AI + movement** | Mobile ground units drive; SAM sites run fire control. |
+| 5b | **Ships** | Surface ships steam. |
+| 6 | **Pilots decide** | Each `Pilot.Update()` — the AI state machine picks a maneuver and issues turn/climb/roll/launch commands. |
+| 7 | **Physics** | `FlightModel.Step()` per aircraft — integrates the energy model (speed, turn, climb, roll, stall, fuel) against weather + terrain. A terrain impact kills here. |
+| 8 | **Weapons** | `Weapons.StepMissiles()` then `StepBullets()` — missiles fly, seekers track, fuses arm, hits are resolved. |
+| 9 | **Wipeouts / battle end** | Reports squadron wipeouts; a faction is done when it has no jets flying. |
+
+The ordering principle: **sense → decide → move → fire**. Sensors run before pilots so a
+pilot reacts to the current picture; pilots run before physics so their commands move the
+aircraft this tick; physics runs before weapons so missiles and aircraft are in their new
+positions when hits are checked.
+
+## Data-driven design
+
+The core has **no per-type classes**. Aircraft, missiles, maps and weather are plain data;
+a new type is a new data file (or a new in-memory object), never a new subclass. This is
+the single most important design rule in the project.
+
+- **`AircraftModel` vs `Aircraft`.** `AircraftModel` is the *static definition* (mass,
+  wing area, drag, thrust, ceiling, sensor ranges, default weapons) — loaded from
+  `data/aircraft/*.json`. `Aircraft` is the *runtime state* of one jet (position,
+  velocity, fuel, loadout, contacts, pilot). Many `Aircraft` instances share one
+  `AircraftModel`.
+- **`MissileType` + `MissileCatalog`.** A missile is *self-describing*: its own Fox number
+  and radar-vs-IR flag, plus its flight/guidance tuning. Types live in a `MissileCatalog`
+  held by the battle (defaulting to the built-ins, or loaded from `data/missiles/*.json`).
+  An airframe *names* its missiles in its JSON; the names are resolved against the
+  catalog at load time, so each of the modern airframes fields its own realistic load.
+- **Maneuvers.** Combat maneuvers are data too: a `ManeuverKind` + a profile in
+  `Maneuvers` (21 named profiles — combat spread, break, scissors, yo-yos, immelmann,
+  split S, lag displacement roll, …). A pilot runs a maneuver as a timed profile; there is
+  no per-maneuver class.
+- **`MapFile` and `Weather`** are plain data as well (see
+  [`adding-content.md`](adding-content.md)).
+
+The payoff: adding a new airframe, missile, or map is a **data change**, not a code
+change, and it needs no per-type special cases anywhere in the sim.
+
+## Honest sensing
+
+There is **no god view anywhere**. A pilot acts only on what its own sensors and its
+faction's data link tell it:
+
+- `Aircraft.Contacts` — the pilot's contact picture: its own radar/IR/visual detections
+  **plus** contacts shared by same-faction aircraft over the data link.
+- `Aircraft.OwnContacts` — only its own sensors (used by the RWR/MAW logic).
+- `BattleSimulation.GroundPicture(faction)` — the faction's combined ground-radar picture
+  (best contact per target), used by SAM sites for target selection and shared with
+  friendly aircraft.
+
+Sensors are range-limited, aspect-limited, and weather-degraded; terrain blocks line of
+sight. A contact is a *track* (position + estimated velocity + quality), not the target
+object — a pilot never holds a reference to an enemy `Aircraft`.
+
+## The unified entity model
+
+Every dynamic object — aircraft, missiles, ground units (stations + vehicles), ships, and
+bullets — implements `IEntity` (`src/AirCombat.Core/Entities/IEntity.cs`):
+
+> id, name, faction, kind, position, velocity, roll/pitch/yaw/heading, airspeed, g, angle
+> of attack, fuel, radar state, integrity, alive, and `ToGeo`.
+
+`BattleSimulation.AllEntities` is the combined view over all of them. This one interface
+is what lets a front-end (the terminal HUD, the web SVG map, the TacView exporter) iterate
+a single collection and render *everything* without special-casing each kind. `GeoTransform`
+(on `BattleArea`) converts local meters ↔ WGS84 for any `IEntity` via `ToGeo`.
+
+## The determinism contract
+
+A battle is a pure function of its **scenario + seed**. The guarantees, and what upholds
+them:
+
+- **Seeded RNG.** One `System.Random` per battle, seeded from the scenario. Every
+  stochastic decision (sensor noise, seeker error, Pk rolls, per-pilot skill spread) draws
+  from it in a fixed order.
+- **Fixed timestep.** 0.1 s ticks; no variable `dt`, no wall clock.
+- **Fixed tick order.** The sense → decide → move → fire order above, over stably-ordered
+  collections.
+- **No async, no concurrency, no DI.** Nothing can introduce a non-deterministic ordering.
+- **Observers are read-only.** The TacView exporter (and any future front-end) reads sim
+  state and never mutates it or touches the RNG, so observing a battle cannot change it.
+
+The contract is pinned by tests: `BattleSmokeTests` runs full battles twice with the same
+seed and asserts the trajectories, events, and outcomes are identical (the 80k-tick
+canaries are tagged `[Trait("Category", "Slow")]`).
+
+## The front-ends
+
+- **`AirCombat.Terminal`** — an isometric ASCII renderer + keyboard commands + game loop.
+  You are a general: pick a squadron, issue a general order; the AI pilots execute it.
+  Also hosts the `--tacview` export and `--map`/`--scenario`/`--seed` options.
+- **`AirCombat.Web`** — a Blazor WebAssembly app that runs the **same** `BattleSimulation`
+  *in the browser* and renders an isometric SVG map (diamond ground plane, altitude
+  drop-lines) + HUD. The `data/` JSON ships as embedded resources (a browser has no
+  filesystem). Because it runs the identical core, the web viewer shows the exact same
+  battle the terminal would for a given seed.
+- **`TacViewExporter`** — a pure observer in Core that writes the battle to the TacView
+  ACMI format for 3D replay. See [`tacview.md`](tacview.md).
+
+## Where things live
+
+| Area | Location |
+|---|---|
+| Simulation loop + state | `src/AirCombat.Core/BattleSimulation.cs` |
+| Flight physics | `src/AirCombat.Core/FlightModel.cs` |
+| AI pilots | `src/AirCombat.Core/AI/Pilot.cs` (state machine), `AI/Maneuvers.cs` (21 profiles), `AI/Radio.cs` (radio calls) |
+| Sensors / EW | `src/AirCombat.Core/Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs` |
+| Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`) |
+| Ground / naval | `src/AirCombat.Core/Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs` |
+| Aircraft | `src/AirCombat.Core/Aircraft/` (`Aircraft`, `AircraftModel`, `Loadout`, `AircraftModelLoader`) |
+| Setup / maps | `src/AirCombat.Core/Scenario.cs`, `BattleArea.cs`, `MapLoader.cs`, `Terrain.cs`, `Weather.cs` |
+| Unified entity / geo / math | `Entities/IEntity.cs`, `Geo/GeoTransform.cs`, `Vectors/Vec3.cs` + `MathUtil.cs` |
+| TacView export | `src/AirCombat.Core/TacView/TacViewExporter.cs` |
+| Data | `data/aircraft/` (18), `data/missiles/` (19), `data/maps/` (9) |
+
+For the contributor's conventions and gotchas (namespaces, `init`-property timing, the
+heading/roll conventions), see [`AGENTS.md`](../AGENTS.md). For the terminology, see
+[`GLOSSARY.md`](../GLOSSARY.md).

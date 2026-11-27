@@ -33,10 +33,14 @@ The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet
 | `tests/AirCombat.Web.Tests` | xunit tests for the web front-end's C# logic (embedded data loading, projection, rendering rules, sim→frame bridge, determinism). |
 | `tests/AirCombat.MapGen.Tests` | xunit tests for the map generator's pure logic (CLI parsing, cell geometry, grid→JSON round-trip, elevation sources, preview). |
 | `tools/AirCombat.MapGen` | Console tool: generate a `data/maps/*.json` map (real SRTM elevation via OpenTopoData, or a local grid file) + an elevation-shaded SVG preview. References Core; no NuGet deps. |
-| `data/aircraft/` | 17 aircraft model JSON files (Fencer, F-35C, F-22, F-15EX, F-16, F/A-18F, Typhoon, Su-35, Su-30SM, Su-34, J-20, Rafale, Gripen, MiG-29, MiG-31, MiG-35, J-10C). Each names its default missiles. |
+| `data/aircraft/` | 18 aircraft model JSON files (Fencer, F-35C, F-35A, F-22, F-15EX, F-16, F/A-18F, Typhoon, Rafale, Gripen, Su-35, Su-30SM, Su-34, MiG-29, MiG-31, MiG-35, J-20, J-10C). Each names its default missiles. |
 | `data/missiles/` | 19 missile type JSON files (four generics + fifteen named real-world missiles). A new missile is a new file here. |
 
 ## Core architecture
+
+The full architecture (tick order, data-driven design, honest sensing, the unified entity
+model, the determinism contract, and the front-end contract) is in
+[`docs/architecture.md`](docs/architecture.md); the summary below is the quick reference.
 
 - **`BattleSimulation`** is the authoritative state + fixed-timestep loop (0.1 s ticks,
   seeded RNG → deterministic). Tick order matters: air sensors → ground sensors → data

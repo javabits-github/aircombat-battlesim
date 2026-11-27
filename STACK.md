@@ -31,6 +31,8 @@
 - **Isometric rendering** — world (x, y, z) projected to a character grid (terminal) or an SVG diamond ground plane with altitude drop-lines (web). No graphics dependencies in the sim core.
 - **No async, no game engine, no DI container** in the sim core. Keep it that way; only the frontends may add dependencies.
 
+The full rationale and the tick order / determinism contract are in [`docs/architecture.md`](docs/architecture.md).
+
 ## Commands
 ```
 dotnet build            # build everything (AirCombat.slnx)

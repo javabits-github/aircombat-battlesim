@@ -85,18 +85,23 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 
 - **`skirmish`** (default) — two squadrons per faction of the *Fencer* type (loaded from
   `data/aircraft/fencer.json`) in a modern BVR area, with ground defenses and ships.
-- **`modern`** — twelve of the thirteen data-driven aircraft (loaded from `data/aircraft/*.json`)
+- **`modern`** — twelve of the eighteen data-driven aircraft (loaded from `data/aircraft/*.json`)
   in a balanced Blue/Red split (the Fencer is the skirmish default and is not fielded here).
   New types are added as JSON and fielded here with no per-type code.
 
 ## Data files
 
-- `data/aircraft/*.json` — thirteen aircraft models: Fencer, F-35C, F-22, F-15EX, F-16,
-  F/A-18F, Eurofighter Typhoon, Su-35S, J-20, Rafale, Gripen, MiG-29, J-10C. Each names
-  its default missiles (resolved against the missile catalog).
-- `data/missiles/*.json` — the four built-in missiles (IR, SARH, ARH, SAM): name, Fox
-  number, radar-vs-IR guidance, and tuning. A new missile is a new file here.
-- `data/maps/*.json` — heightmap maps (`ridge`, `hills`) with bases and a WGS84 origin.
+- `data/aircraft/*.json` — eighteen aircraft models (the fictional Fencer plus seventeen
+  real airframes: F-35C/A, F-22, F-15EX, F-16, F/A-18F, Typhoon, Rafale, Gripen, Su-35,
+  Su-30SM, Su-34, MiG-29, MiG-31, MiG-35, J-20, J-10C). Each names its default missiles
+  (resolved against the missile catalog).
+- `data/missiles/*.json` — nineteen missile types (four generics + fifteen named
+  real-world missiles): name, Fox number, radar-vs-IR guidance, and tuning. A new missile
+  is a new file here.
+- `data/maps/*.json` — nine maps (flat + heightmap) with bases and a WGS84 origin.
+
+How to add a new aircraft, missile, or map is in
+[`docs/adding-content.md`](docs/adding-content.md).
 
 ## Architecture
 
@@ -104,10 +109,17 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 |---|---|---|
 | `src/AirCombat.Core` | classlib | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet dependencies.** |
 | `src/AirCombat.Terminal` | console | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
-| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (266). |
-| `tests/AirCombat.Terminal.Tests` | xunit | CLI arg parsing, renderer projection, frame-fitting, command-handling, and frame-formatting tests (47). |
+| `src/AirCombat.Web` | Blazor WASM | In-browser sim + isometric SVG map + HUD. References Core; the `data/` JSON ships as embedded resources. |
+| `tools/AirCombat.MapGen` | console | Map generator: real SRTM elevation (OpenTopoData) or a local grid → `data/maps/*.json` + SVG preview. |
+| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (317, incl. the full-battle determinism canaries). |
+| `tests/AirCombat.Terminal.Tests` | xunit | CLI parsing, renderer projection, frame-fitting, command-handling, frame-formatting (58). |
+| `tests/AirCombat.Web.Tests` | xunit | Web front-end C# logic (embedded data, projection, rendering rules, sim→frame bridge) (48). |
+| `tests/AirCombat.MapGen.Tests` | xunit | Map generator pure logic (CLI, cell geometry, grid→JSON, elevation sources, preview) (33). |
 
-Key design choices (see [`STACK.md`](STACK.md) for the full stack):
+The full architecture — the tick order, the data-driven design, honest sensing, the
+unified entity model, and the determinism contract — is in
+[`docs/architecture.md`](docs/architecture.md). Key design choices (see
+[`STACK.md`](STACK.md) for the full stack):
 
 - **Deterministic fixed-timestep simulation** — seeded RNG and 0.1 s ticks make battles
   replayable and unit-testable.
@@ -129,13 +141,30 @@ Key design choices (see [`STACK.md`](STACK.md) for the full stack):
 dotnet test
 ```
 
-The suite (313 tests) covers the flight model (including the roll channel), sensors +
+The suite (456 tests) covers the flight model (including the roll channel), sensors +
 data link + EW, weapons (all three AAM guidance types), the Kalman seeker,
 pilot/squadron/ground AI, the combat-maneuver library, the radio phrase system (including
 the Fox launch and Guns calls), per-airframe weapons, JSON loading, terrain, the unified
 entity model, the TacView exporter, and full-battle determinism — plus the terminal's CLI
-parsing, isometric projection, frame fitting, command handling, and frame formatting. CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test`
-on every push to `main` and on PRs.
+parsing, isometric projection, frame fitting, command handling, and frame formatting, and
+the web front-end's data loading, projection, and sim→frame bridge. The five full-battle
+canaries (the 80k/10k-tick ones) are tagged `[Trait("Category", "Slow")]`;
+`dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop. CI
+(`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test` (both categories) on
+every push to `main` and on PRs.
+
+## Documentation
+
+- [`docs/architecture.md`](docs/architecture.md) — the canonical architecture: the
+  headless-core + swappable-front-ends split, the tick order, the data-driven design,
+  honest sensing, the unified entity model, and the determinism contract.
+- [`docs/adding-content.md`](docs/adding-content.md) — how to add an aircraft, missile,
+  or map (the JSON schemas, the map tool, and what tests guard each).
+- [`docs/tacview.md`](docs/tacview.md) — the TacView ACMI export and its non-obvious
+  semantics (`LeftArea` vs `Destroyed`, angle unwrapping).
+- [`AGENTS.md`](AGENTS.md) — the contributor guide (commands, conventions, gotchas).
+- [`GLOSSARY.md`](GLOSSARY.md) — the acronyms and terms as used in this codebase.
+- [`TODO.md`](TODO.md) — the current task breakdown and review findings.
 
 ## Repository layout
 
@@ -144,34 +173,44 @@ on every push to `main` and on PRs.
 ├── AirCombat.slnx
 ├── AGENTS.md            # contributor guide (commands, conventions, gotchas)
 ├── STACK.md             # the full stack and key technical choices
+├── GLOSSARY.md          # acronyms and terms as used in this codebase
 ├── TODO.md             # current task breakdown and review findings
+├── docs/
+│   ├── architecture.md  # the canonical architecture (tick order, data-driven, determinism)
+│   ├── adding-content.md# how to add an aircraft / missile / map
+│   └── tacview.md       # the TacView ACMI export
 ├── data/
-│   ├── aircraft/        # 13 aircraft model JSON files
-│   ├── missiles/        # 4 missile type JSON files
-│   └── maps/            # heightmap map JSON files
+│   ├── aircraft/        # 18 aircraft model JSON files
+│   ├── missiles/        # 19 missile type JSON files
+│   └── maps/            # 9 map JSON files (flat + heightmap)
 ├── src/
 │   ├── AirCombat.Core/  # the simulation (zero NuGet deps)
-│   │   ├── AI/          # Pilot (AI state machine), Maneuvers (combat-maneuver library)
+│   │   ├── AI/          # Pilot (AI state machine), Maneuvers (combat-maneuver library), Radio
 │   │   ├── Aircraft/    # Aircraft, AircraftModel, Loadout, JSON loader
 │   │   ├── EW/          # ElectronicWarfareSuite (RWR, MAW, countermeasures, jammer)
 │   │   ├── Entities/    # IEntity (the unified entity model)
 │   │   ├── Geo/         # GeoTransform (local meters ↔ WGS84)
 │   │   ├── Ground/      # GroundUnit, GroundRadar, SamSite, GroundVehicle
 │   │   ├── Sensors/     # SensorSystem, DataLink, KalmanTrack
-│   │   ├── Squadrons/   # Squadron, SquadronOrder
+│   │   ├── Squadron/    # Squadron, SquadronOrder
 │   │   ├── TacView/     # TacViewExporter (ACMI)
 │   │   ├── Vectors/     # Vec3, MathUtil
 │   │   ├── Weapons/     # WeaponsSystem, Missile, MissileTypeLoader, Bullet
 │   │   └── …            # BattleSimulation, FlightModel, Scenario, MapLoader, …
-│   └── AirCombat.Terminal/  # isometric ASCII renderer + game loop
-│       ├── Cli.cs       # command-line parsing
-│       ├── CommandHandler.cs  # keyboard input → squadron orders
-│       ├── IsoRenderer.cs     # the isometric projection + frame
-│       └── Program.cs   # the game loop
+│   ├── AirCombat.Terminal/  # isometric ASCII renderer + game loop
+│   │   ├── Cli.cs       # command-line parsing
+│   │   ├── CommandHandler.cs  # keyboard input → squadron orders
+│   │   ├── IsoRenderer.cs     # the isometric projection + frame
+│   │   └── Program.cs   # the game loop
+│   └── AirCombat.Web/   # Blazor WASM viewer (in-browser sim + SVG map + HUD)
+├── tools/
+│   └── AirCombat.MapGen/  # map generator (real SRTM elevation → data/maps + SVG preview)
 └── tests/
     ├── AirCombat.Core.Tests/
-    └── AirCombat.Terminal.Tests/
+    ├── AirCombat.Terminal.Tests/
+    ├── AirCombat.Web.Tests/
+    └── AirCombat.MapGen.Tests/
 ```
 
-See [`AGENTS.md`](AGENTS.md) for the contributor guide and [`TODO.md`](TODO.md) for the
-current task breakdown.
+See [`AGENTS.md`](AGENTS.md) for the contributor guide, [`docs/`](docs/) for the
+architecture and how-to docs, and [`TODO.md`](TODO.md) for the current task breakdown.

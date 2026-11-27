@@ -1,0 +1,225 @@
+# Adding content
+
+AirCombat is **data-driven**: a new aircraft, missile, or map is a new **file**, not new
+code. There are no per-type classes and no per-type special cases in the sim, so adding a
+type is (1) write a JSON file in the right `data/` directory, (2) make sure it loads,
+(3) field it in a scenario if you want it to fight. This page is the how-to for each.
+
+The loaders are lenient on purpose: they accept comments, trailing commas, and
+case-insensitive property names, so data files stay human-editable.
+
+## Adding an aircraft
+
+**Where:** `data/aircraft/<name>.json` — one file per airframe, a single JSON object.
+The roster is built with `AircraftModelLoader.LoadDirectory("data/aircraft")`, which keys
+every `*.json` file by its `name` field.
+
+### The schema
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | string | Display name (also the roster key). |
+| `mass` | number | Mass in kg (airframe + crew + average fuel). |
+| `wingArea` | number | Wing reference area, m². |
+| `cd0` | number | Parasitic drag coefficient. |
+| `kInduced` | number | Induced-drag factor k (drag = q·S·(Cd0 + k·n²)). |
+| `clAlpha` | number | Lift-curve slope per radian (default 6.0). |
+| `stallAoA` | number | Stall angle of attack, rad (default 0.35). |
+| `maxThrust` | number | Max thrust, N (afterburner, sea level). |
+| `militaryThrust` | number | Military (dry) thrust, N, sea level. Must be < `maxThrust`. |
+| `maxG` | number | Sustained max load factor, g. |
+| `maxSpeed` | number | Max airspeed, m/s (drag-divergence cap). |
+| `stallSpeed` | number | Stall speed, m/s. Must be < `maxSpeed`. |
+| `fuelCapacity` | number | Fuel capacity, kg. |
+| `fuelBurn` | number | Fuel burn, kg/s at full throttle, sea level. |
+| `fuelReserve` | number | Below this (kg) the pilot declares emergency and heads home. Must be < `fuelCapacity`. |
+| `maxAltitude` | number | Max service ceiling, m. |
+| `radarRange` | number | Radar detection range, m (for a conventional, non-stealth target). |
+| `visualRange` | number | Visual detection range, m. |
+| `rcs` | number | Relative radar cross-section (1.0 = conventional; stealth < 1). |
+| `jammerRange` | number | ECM jammer range, m (0 = no jammer). |
+| `hasDataLink` | bool | Whether the airframe has a tactical data link. |
+| `gunAmmo` | int | Default gun rounds. Use the **real** cannon capacity (0 if the airframe has no gun — e.g. the J-20). |
+| `missiles` | array | Default missiles: `[{ "name": …, "count": … }]`, names resolved against the battle's `MissileCatalog`. |
+| `flares` | int | Default flares (counter IR missiles). Default 200. |
+| `chaff` | int | Default chaff (counter radar missiles). Default 200. |
+
+### Example
+
+```json
+{
+  "name": "F-16 Fighting Falcon",
+  "mass": 10000, "wingArea": 28.0, "cd0": 0.020, "kInduced": 0.11,
+  "maxThrust": 147000, "militaryThrust": 85000, "maxG": 9.0,
+  "maxSpeed": 680, "stallSpeed": 140,
+  "fuelCapacity": 3000, "fuelBurn": 0.9, "fuelReserve": 400,
+  "maxAltitude": 18000, "radarRange": 120000, "visualRange": 6000,
+  "rcs": 0.9, "jammerRange": 25000, "hasDataLink": true,
+  "gunAmmo": 480,
+  "missiles": [
+    { "name": "AIM-9X", "count": 4 },
+    { "name": "AIM-120D", "count": 4 }
+  ]
+}
+```
+
+### Realism guidance
+
+- Use the airframe's **real** published figures where they exist (the shipped files do).
+  The test suite range-checks every field, so a wildly wrong value fails the build.
+- `gunAmmo` is the real cannon capacity for the real cannon (20 mm M61 ≈ 480–920,
+  25 mm GAU-22/A ≈ 200, 27 mm ≈ 100–120, 30 mm ≈ 120–150, 23 mm ≈ 200–260). A gunless
+  airframe is `0` — it simply can't do gun attacks but still fights with missiles.
+- `missiles` must name missiles that exist in `data/missiles/` (or the built-in catalog),
+  or the load won't resolve.
+
+### Fielding it
+
+A new aircraft is loaded into the roster automatically. To make it *fight*, add its `name`
+to a scenario's squadron list (see `Scenarios.ModernBattle` for the pattern — it fields a
+balanced Blue/Red split of the roster). The `skirmish` scenario is fixed to the fictional
+Fencer and does not pick up new types.
+
+### What guards it
+
+`JsonLoadingTests.Every_Shipped_Aircraft_File_Loads_With_Plausible_Values` loads every
+file in `data/aircraft` and range-checks each field, and asserts the airframe carries gun
+rounds **or** at least one air-to-air missile (a weaponless airframe fails). It also pins
+the file count, so a dropped file is caught.
+
+> **Note for the web viewer:** `AirCombat.Web` embeds `data/aircraft`, `data/missiles` and
+> `data/maps` as resources. A new/changed file shows up in the browser only after a web
+> rebuild (`dotnet run --project src/AirCombat.Web`). The terminal and tests pick it up
+> directly from disk.
+
+## Adding a missile
+
+**Where:** `data/missiles/<name>.json` — one file per type. The catalog is built with
+`MissileTypeLoader.LoadDirectory("data/missiles")`.
+
+### The schema
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | string | Display name (also the catalog key). |
+| `foxNumber` | int | The Fox call number: **1** = IR, **2** = SARH, **3** = ARH. `0` = no Fox call (a SAM). |
+| `isRadarGuided` | bool | `true` = radar-guided (SARH/ARH/SAM), `false` = IR/heat-seeking. |
+| `speed` | number | Flight speed, m/s. |
+| `maxRange` | number | Maximum range, m (energy-limited). |
+| `launchRange` | number | Maximum launch range, m. |
+| `lockRange` | number | Maximum lock range, m. |
+| `maxAspect` | number | Maximum aspect for lock, rad. |
+| `turnRate` | number | Guidance authority, rad/s. |
+| `pk` | number | Base hit probability, 0..1. |
+| `proximity` | number | Proximity fuse radius, m. |
+| `seekerRange` | number | Seeker acquisition range, m. |
+| `seekerError` | number | Base seeker position error, m. |
+| `reacquireDelay` | number | Seconds after a decoy before the seeker re-acquires the true target; `0` = a decoy is permanent. Optional, default 0. |
+
+### Example
+
+```json
+{
+  "name": "AIM-120D", "foxNumber": 3, "isRadarGuided": true,
+  "speed": 1100, "maxRange": 160000, "launchRange": 120000, "lockRange": 80000,
+  "maxAspect": 1.2, "turnRate": 0.35, "pk": 0.6, "proximity": 20,
+  "seekerRange": 30000, "seekerError": 25, "reacquireDelay": 0
+}
+```
+
+The four guidance categories map onto `foxNumber` + `isRadarGuided`: **IR** (Fox 1,
+`isRadarGuided: false`), **SARH** (Fox 2, `true`), **ARH** (Fox 3, `true`), and **SAM**
+(Fox 0, `true`). A new missile — even a new guidance category — is a file, not code.
+
+### What guards it
+
+`JsonLoadingTests` loads every file in `data/missiles` and checks the name, Fox number,
+radar-vs-IR flag, and plausible ranges.
+
+## Adding a map
+
+**Where:** `data/maps/<name>.json`. Maps are loaded with `MapLoader.Load(path)`.
+
+You have two ways to make one: **write the JSON by hand** (small/flat maps) or **generate
+it with the map tool** (real elevation). The generated route is the one to use for
+real-world coastlines.
+
+### The schema
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | string | Display name. |
+| `era` | string | `WorldWarTwo` \| `ColdWar` \| `Modern` (sets the expected size). |
+| `width` | number | Map width along X, meters. |
+| `depth` | number | Map depth along Y, meters. |
+| `blueBase` | [x, y, z] | Blue airfield position, meters. |
+| `redBase` | [x, y, z] | Red airfield position, meters. |
+| `originLat` | number | WGS84 latitude (deg) of the local (0,0) corner. |
+| `originLon` | number | WGS84 longitude (deg). |
+| `originAlt` | number | Origin altitude (m) of the local Z=0 plane. |
+| `terrain` | object | `{ "type": "flat" }` or a heightmap (below). |
+
+A heightmap `terrain` adds:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `type` | string | `"heightmap"`. |
+| `grid` | number[][] | Elevation in meters, indexed `[y][x]` (each outer array is a row). All rows the same length. |
+| `originX` / `originY` | number | World position of grid cell (0,0), meters. |
+| `cellSize` | number | Square cell size, meters (default 1000). |
+
+### Generating with the map tool
+
+`tools/AirCombat.MapGen` builds a `data/maps/*.json` map (with real elevation) from a
+location, plus an elevation-shaded SVG preview:
+
+```
+dotnet run --project tools/AirCombat.MapGen -- \
+    --name "My Map" --lat 37.5 --lon 26.7 [options]
+```
+
+| Option | Meaning |
+|---|---|
+| `--name <text>` | Map display name (required). |
+| `--lat <deg>` / `--lon <deg>` | The map's **south-west** corner (the local (0,0) point) (required). |
+| `--size <meters>` | Map size, square (default 40000 = the modern 40×40 km box). |
+| `--cells <n>` | Elevation grid resolution, cells per side (default 40; 2..512). |
+| `--alt <meters>` | Origin altitude of the local Z=0 plane (default 0). |
+| `--era <era>` | `WorldWarTwo` \| `ColdWar` \| `Modern` (default Modern). |
+| `--source <api\|file>` | Elevation source (default `api` = OpenTopoData SRTM 90 m). |
+| `--grid-file <path>` | For `--source file`: a CSV or JSON `[[…],[…]]` elevation grid. |
+| `--out <path>` | Output map JSON (default `data/maps/{name}.json`, kebab-cased). |
+| `--preview <path>` | Preview SVG (default: the output path with a `.svg` extension). |
+
+The `api` source fetches real SRTM elevation from OpenTopoData (needs network); `file`
+reads a local grid (offline). The tool writes the map JSON and an SVG preview you can open
+to sanity-check the terrain before using it.
+
+### Using a map
+
+- **Terminal:** `dotnet run --project src/AirCombat.Terminal -- --map <name-or-path>`.
+  A bare name (`gulf-of-corinth`) resolves against `data/maps`.
+- **Web viewer:** pick it from the map list (the `data/maps` JSON is embedded).
+
+When a scenario is applied to a loaded map, its unit placements are **scaled
+proportionally** to the map's size (see `Scenario.WithArea`), so a 400×400 km map spreads
+the battle to opposite corners instead of clustering both teams in one.
+
+### What guards it
+
+`MapGen.Tests` covers the generator's pure logic (CLI parsing, cell geometry, grid→JSON
+round-trip, elevation sources, preview); `TerrainTests` loads the shipped sample maps and
+checks their heightmaps; `JsonLoadingTests` round-trips the map format.
+
+## Verification checklist
+
+After adding any content:
+
+```
+dotnet build                                   # does it compile / load?
+dotnet test --filter "Category!=Slow"          # fast: the JSON-loading + range tests
+dotnet test --filter "Category=Slow"           # the full-battle canaries (if you fielded it)
+dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 2000   # eyeball it
+```
+
+And if you touched `data/`, rebuild the web viewer to see it in the browser.
