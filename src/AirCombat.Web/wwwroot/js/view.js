@@ -3,6 +3,11 @@
 // viewBox user space, so a mouse drag pans by the right amount regardless of the window
 // size. getScreenCTM() folds in the viewBox transform and the element's on-page position,
 // so the conversion is exact (including the xMidYMid letterboxing).
+//
+// These are a thin browser-only DOM bridge (getScreenCTM / createSVGPoint / matrixTransform)
+// and are not unit-testable in the xunit suite (there is no DOM there). The zoom/pan *math*
+// that consumes their output lives in MapView (C#, unit-tested in MapViewTests); the C# side
+// that calls these (BattleViewer.ToSvgPoint / GetSvgScale) is a thin JS-interop passthrough.
 
 // Convert a client (viewport) point to the SVG's viewBox user space. Returns [x, y].
 window.acToSvgPoint = function (svg, clientX, clientY) {

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.RegularExpressions;
 using AirCombat.Core;
 using AirCombat.Core.Geo;
@@ -346,6 +347,88 @@ public class MapGenTests
     public void ParseResponse_Rejects_A_Missing_Results_Array()
     {
         Assert.Throws<InvalidDataException>(() => OpenTopoDataSource.ParseResponse("""{"foo":1}""", 1));
+    }
+
+    // --- OpenTopoDataSource (retry logic, offline via a fake HTTP handler) -------------
+
+    /// <summary>
+    /// A fake HTTP handler that returns a scripted sequence of responses (repeating the last
+    /// one once the queue is exhausted) and counts every request, so the retry logic can be
+    /// exercised offline.
+    /// </summary>
+    private sealed class FakeHttpHandler : HttpMessageHandler
+    {
+        private readonly List<(HttpStatusCode Status, string Body)> _responses;
+        private int _index;
+
+        public int RequestCount { get; private set; }
+
+        public FakeHttpHandler(params (HttpStatusCode, string)[] responses)
+            => _responses = responses.ToList();
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            RequestCount++;
+            var (status, body) = _responses[Math.Min(_index, _responses.Count - 1)];
+            _index++;
+            return Task.FromResult(new HttpResponseMessage(status)
+            {
+                Content = new StringContent(body),
+            });
+        }
+    }
+
+    private static (HttpStatusCode, string) Ok(string body) => (HttpStatusCode.OK, body);
+    private static (HttpStatusCode, string) Status(HttpStatusCode status) => (status, "");
+
+    /// <summary>Build a source whose HTTP client is backed by the given fake handler (zero backoff so retries are instant).</summary>
+    private static (OpenTopoDataSource Source, FakeHttpHandler Handler) MakeSource(params (HttpStatusCode, string)[] responses)
+    {
+        var handler = new FakeHttpHandler(responses);
+        var source = new OpenTopoDataSource(new HttpClient(handler), TimeSpan.Zero);
+        return (source, handler);
+    }
+
+    // A 1-cell grid makes exactly one request in SampleAsync (no inter-batch delay).
+    private static MapGeometry OneCell => new(0, 0, 0, 10_000, 1);
+
+    [Fact]
+    public async Task Retry_On_429_Then_Success()
+    {
+        var (source, handler) = MakeSource(
+            Status(HttpStatusCode.TooManyRequests),
+            Status(HttpStatusCode.TooManyRequests),
+            Ok("""{"results":[{"elevation":123.4}]}"""));
+        var grid = await source.SampleAsync(OneCell);
+        Assert.Equal(3, handler.RequestCount); // 429, 429 → retry → 200
+        Assert.Equal(123.4, grid[0][0], 6);
+    }
+
+    [Fact]
+    public async Task Retry_On_5xx_Then_Success()
+    {
+        var (source, handler) = MakeSource(
+            Status(HttpStatusCode.InternalServerError),
+            Ok("""{"results":[{"elevation":123.4}]}"""));
+        var grid = await source.SampleAsync(OneCell);
+        Assert.Equal(2, handler.RequestCount); // 500 → retry → 200
+        Assert.Equal(123.4, grid[0][0], 6);
+    }
+
+    [Fact]
+    public async Task Gives_Up_After_MaxRetries()
+    {
+        var (source, handler) = MakeSource(Status(HttpStatusCode.TooManyRequests)); // repeats forever
+        await Assert.ThrowsAsync<InvalidDataException>(() => source.SampleAsync(OneCell));
+        Assert.Equal(9, handler.RequestCount); // attempts 0..8 (maxRetries = 8)
+    }
+
+    [Fact]
+    public async Task Other_4xx_Fails_Immediately_Without_Retry()
+    {
+        var (source, handler) = MakeSource(Status(HttpStatusCode.NotFound));
+        await Assert.ThrowsAsync<HttpRequestException>(() => source.SampleAsync(OneCell));
+        Assert.Equal(1, handler.RequestCount); // a real error is not retried
     }
 
     // --- PreviewRenderer ---------------------------------------------------------------

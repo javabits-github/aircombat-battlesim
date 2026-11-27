@@ -122,9 +122,9 @@ How to add a new aircraft, missile, or map is in
 | `src/AirCombat.Web` | Blazor WASM | In-browser sim + isometric SVG map + HUD. References Core; the `data/` JSON ships as embedded resources. |
 | `tools/AirCombat.MapGen` | console | Map generator: real SRTM elevation (OpenTopoData) or a local grid → `data/maps/*.json` + SVG preview. |
 | `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (341, incl. the full-battle determinism canaries). |
-| `tests/AirCombat.Terminal.Tests` | xunit | CLI parsing, renderer projection, frame-fitting, command-handling, frame-formatting (62). |
-| `tests/AirCombat.Web.Tests` | xunit | Web front-end C# logic (embedded data, projection, rendering rules, sim→frame bridge) (48). |
-| `tests/AirCombat.MapGen.Tests` | xunit | Map generator pure logic (CLI, cell geometry, grid→JSON, elevation sources, preview) (33). |
+| `tests/AirCombat.Terminal.Tests` | xunit | CLI parsing, renderer projection, frame-fitting, command-handling, frame-formatting, the game loop + summary/CSV writers, and the console screen/input (99). |
+| `tests/AirCombat.Web.Tests` | xunit | Web front-end C# logic (embedded data, projection, rendering rules, sim→frame bridge, the SVG shapes + zoom/pan view) (68). |
+| `tests/AirCombat.MapGen.Tests` | xunit | Map generator pure logic (CLI, cell geometry, grid→JSON, elevation sources + the OpenTopoData retry, preview) (37). |
 
 The full architecture — the tick order, the data-driven design, honest sensing, the
 unified entity model, and the determinism contract — is in
@@ -151,13 +151,14 @@ unified entity model, and the determinism contract — is in
 dotnet test
 ```
 
-The suite (484 tests) covers the flight model (including the roll channel), sensors +
+The suite (545 tests) covers the flight model (including the roll channel), sensors +
 data link + EW, weapons (all three AAM guidance types), the Kalman seeker,
 pilot/squadron/ground AI, the combat-maneuver library, the radio phrase system (including
 the Fox launch and Guns calls), per-airframe weapons, JSON loading, terrain, the unified
 entity model, the TacView exporter, and full-battle determinism — plus the terminal's CLI
-parsing, isometric projection, frame fitting, command handling, and frame formatting, and
-the web front-end's data loading, projection, and sim→frame bridge. The seven full-battle
+parsing, isometric projection, frame fitting, command handling, frame formatting, game loop,
+and console screen/input, the web front-end's data loading, projection, sim→frame bridge, SVG
+shapes, and zoom/pan view, and the map generator's OpenTopoData retry. The seven full-battle
 canaries (the 80k/10k-tick ones) are tagged `[Trait("Category", "Slow")]`;
 `dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop. CI
 (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test` (both categories) on

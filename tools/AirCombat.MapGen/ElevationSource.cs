@@ -36,7 +36,29 @@ public sealed class OpenTopoDataSource : IElevationSource
     /// </summary>
     private static readonly TimeSpan BatchDelay = TimeSpan.FromMilliseconds(500);
 
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
+    private static readonly HttpClient DefaultHttp = new() { Timeout = TimeSpan.FromSeconds(30) };
+
+    private readonly HttpClient _http;
+    private readonly TimeSpan _retryBaseDelay;
+
+    /// <summary>
+    /// Create a source that fetches from the public OpenTopoData API.
+    /// </summary>
+    /// <param name="http">
+    /// The HTTP client to use. Defaults to a shared client with a 30 s timeout; inject a
+    /// custom one (e.g. backed by a fake <see cref="HttpMessageHandler"/>) to exercise the
+    /// retry logic offline.
+    /// </param>
+    /// <param name="retryBaseDelay">
+    /// The base of the exponential backoff: the pause before retry <c>n</c> is
+    /// <c>retryBaseDelay × 2^(n+1)</c> (2 s, 4 s, 8 s, … at the default 1 s). Pass a
+    /// shorter value (or zero) to test the retry logic without waiting.
+    /// </param>
+    public OpenTopoDataSource(HttpClient? http = null, TimeSpan? retryBaseDelay = null)
+    {
+        _http = http ?? DefaultHttp;
+        _retryBaseDelay = retryBaseDelay ?? TimeSpan.FromSeconds(1);
+    }
 
     /// <inheritdoc />
     public async Task<double[][]> SampleAsync(MapGeometry geo, CancellationToken ct = default)
@@ -70,11 +92,11 @@ public sealed class OpenTopoDataSource : IElevationSource
     /// grid fetch (many batches) can be rate-limited; backing off and retrying makes it
     /// resilient. Other 4xx responses (e.g. a malformed request) fail immediately.
     /// </summary>
-    private static async Task<string> GetWithRetryAsync(string url, CancellationToken ct, int maxRetries = 8)
+    private async Task<string> GetWithRetryAsync(string url, CancellationToken ct, int maxRetries = 8)
     {
         for (var attempt = 0; ; attempt++)
         {
-            using var resp = await Http.SendAsync(new HttpRequestMessage(HttpMethod.Get, url), ct);
+            using var resp = await _http.SendAsync(new HttpRequestMessage(HttpMethod.Get, url), ct);
             var status = (int)resp.StatusCode;
             if (status == 429 || status >= 500)
             {
@@ -82,7 +104,7 @@ public sealed class OpenTopoDataSource : IElevationSource
                     throw new InvalidDataException(
                         $"OpenTopoData request failed after {attempt + 1} attempts (HTTP {status}); " +
                         "the public API is rate-limited — try again later or use a smaller grid.");
-                var delay = TimeSpan.FromSeconds(Math.Pow(2, attempt + 1)); // 2s, 4s, 8s, …
+                var delay = _retryBaseDelay * Math.Pow(2, attempt + 1); // 2s, 4s, 8s, … (at the 1 s base)
                 var retryAfter = resp.Headers.RetryAfter;
                 if (retryAfter?.Delta is { } d && d > delay) delay = d;
                 await Task.Delay(delay, ct);

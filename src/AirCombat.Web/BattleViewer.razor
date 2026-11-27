@@ -67,23 +67,23 @@
                 }
                 else
                 {
-                    <polygon points="@MapDiamondPoints()" class="map-ground" />
-                    <polygon points="@MapDiamondPoints()" class="map-border" fill="none" />
-                    @foreach (var g in GridLines())
+                    <polygon points="@MapSvg.MapDiamondPoints(_proj, _frame.MapWidth, _frame.MapDepth)" class="map-ground" />
+                    <polygon points="@MapSvg.MapDiamondPoints(_proj, _frame.MapWidth, _frame.MapDepth)" class="map-border" fill="none" />
+                    @foreach (var g in MapSvg.GridLines(_proj, _frame.MapWidth, _frame.MapDepth))
                     {
                         <line x1="@g.X1" y1="@g.Y1" x2="@g.X2" y2="@g.Y2" class="grid" />
                     }
                 }
 
                 @* Airfields (ellipses on the tilted plane) *@
-                <g transform="@BaseTransform(_frame.BlueBaseX, _frame.BlueBaseY)">
+                <g transform="@MapSvg.BaseTransform(_proj, _terrainSampler, _frame.BlueBaseX, _frame.BlueBaseY)">
                     <circle r="12" class="base-blue" />
                 </g>
-                <text x="@BasePoint(_frame.BlueBaseX, _frame.BlueBaseY).X" y="@(BasePoint(_frame.BlueBaseX, _frame.BlueBaseY).Y + 4)" class="base-label">B</text>
-                <g transform="@BaseTransform(_frame.RedBaseX, _frame.RedBaseY)">
+                <text x="@MapSvg.BasePoint(_proj, _terrainSampler, _frame.BlueBaseX, _frame.BlueBaseY).X" y="@(MapSvg.BasePoint(_proj, _terrainSampler, _frame.BlueBaseX, _frame.BlueBaseY).Y + 4)" class="base-label">B</text>
+                <g transform="@MapSvg.BaseTransform(_proj, _terrainSampler, _frame.RedBaseX, _frame.RedBaseY)">
                     <circle r="12" class="base-red" />
                 </g>
-                <text x="@BasePoint(_frame.RedBaseX, _frame.RedBaseY).X" y="@(BasePoint(_frame.RedBaseX, _frame.RedBaseY).Y + 4)" class="base-label">R</text>
+                <text x="@MapSvg.BasePoint(_proj, _terrainSampler, _frame.RedBaseX, _frame.RedBaseY).X" y="@(MapSvg.BasePoint(_proj, _terrainSampler, _frame.RedBaseX, _frame.RedBaseY).Y + 4)" class="base-label">R</text>
 
                 @* Entities (ground, then missiles/bullets, then aircraft) *@
                 @foreach (var d in _drawables)
@@ -100,10 +100,10 @@
                                 @* Hover tooltip + an invisible hit area (the dart is small) *@
                                 <title>@d.Tooltip</title>
                                 <circle r="@(d.Size * 1.8)" class="hit" />
-                                <polygon points="@AircraftPoints(d.Size)" fill="@d.Fill" />
+                                <polygon points="@MapSvg.AircraftPoints(d.Size)" fill="@d.Fill" />
                                 break;
                             case "wreck":
-                                <path d="@WreckPath(d.Size)" stroke="@d.Fill" fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+                                <path d="@MapSvg.WreckPath(d.Size)" stroke="@d.Fill" fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke" />
                                 break;
                             case "missile":
                             case "bullet":
@@ -125,7 +125,7 @@
                    label track the current zoom, so it always reads a comfortable distance. *@
                 @if (_labels)
                 {
-                    var sb = ScaleBarGeometry();
+                    var sb = MapSvg.ScaleBarGeometry(_proj);
                     <g class="scalebar">
                         <line x1="@sb.X" y1="@sb.Y" x2="@(sb.X + sb.Length)" y2="@sb.Y" />
                         <line x1="@sb.X" y1="@(sb.Y - 5)" x2="@sb.X" y2="@(sb.Y + 5)" />
@@ -143,7 +143,7 @@
         </div>
 
         <aside class="hud">
-            <div class="clock">@FormatTime(_frame.Time)</div>
+            <div class="clock">@MapSvg.FormatTime(_frame.Time)</div>
 
             <div class="stats">
                 <div class="stat"><span class="dot blue"></span> Blue aircraft <b>@BlueAircraft</b></div>
@@ -219,11 +219,11 @@
     private int _selectedSquadron = 0;
 
     // The map view: a zoom factor (1 = the whole battle fits) and a pan offset in view units.
-    // The projection carries these; the static terrain pans/zooms via its transform, and the
-    // entities/bases/scale bar are re-projected. The SVG element ref is for the mouse→viewBox
+    // The state and the zoom/pan math live in <see cref="MapView"/> (pure, unit-testable); the
+    // projection carries them (the static terrain pans/zooms via its transform, and the
+    // entities/bases/scale bar are re-projected). The SVG element ref is for the mouse→viewBox
     // coordinate conversion (see wwwroot/js/view.js).
-    private double _zoom = 1.0;
-    private double _panX, _panY;
+    private MapView _view = new();
     private ElementReference _svg;
     private bool _dragging;
     private double _dragStartClientX, _dragStartClientY, _dragStartPanX, _dragStartPanY;
@@ -249,8 +249,7 @@
         StopLoop();
         _runner = new BattleRunner(_data, _scenario, _seed, _map, _scale);
         _frame = _runner.BuildFrame();
-        _zoom = 1.0;
-        _panX = _panY = 0;
+        _view.Reset();
         _dragging = false;
         UpdateFromFrame();
         BuildTerrain();
@@ -284,7 +283,7 @@
     private void UpdateFromFrame()
     {
         _proj = new MapProjection(_frame.MapWidth, _frame.MapDepth);
-        _proj.SetView(_zoom, _panX, _panY);
+        _view.ApplyTo(_proj);
         _drawables = MapRenderer.Render(_frame, _proj);
     }
 
@@ -294,42 +293,31 @@
     /// </summary>
     private void ApplyView()
     {
-        _proj.SetView(_zoom, _panX, _panY);
+        _view.ApplyTo(_proj);
         _drawables = MapRenderer.Render(_frame, _proj);
         StateHasChanged();
     }
 
     // --- Zoom / pan -------------------------------------------------------------
-
-    /// <summary>The zoom range (the terminal allows 1×–16×).</summary>
-    private const double MinZoom = 1.0, MaxZoom = 16.0;
+    // The zoom/pan state and math live in <see cref="MapView"/>; these handlers only read the
+    // mouse (via the DOM, view.js) and forward to it, then re-render.
 
     /// <summary>Zoom in about the view center (the + button).</summary>
-    private void ZoomIn() => ZoomBy(1.5);
+    private void ZoomIn()
+    {
+        if (_view.ZoomBy(1.5)) ApplyView();
+    }
 
     /// <summary>Zoom out about the view center (the − button).</summary>
-    private void ZoomOut() => ZoomBy(1.0 / 1.5);
+    private void ZoomOut()
+    {
+        if (_view.ZoomBy(1.0 / 1.5)) ApplyView();
+    }
 
     /// <summary>Reset to the auto-fit view (the ⌂ button).</summary>
     private void ResetView()
     {
-        _zoom = 1.0;
-        _panX = _panY = 0;
-        ApplyView();
-    }
-
-    /// <summary>
-    /// Multiply the zoom by <paramref name="factor"/> (clamped), keeping the view center
-    /// fixed. The pan scales by the same factor so the centered world point stays centered.
-    /// </summary>
-    private void ZoomBy(double factor)
-    {
-        var newZoom = Math.Clamp(_zoom * factor, MinZoom, MaxZoom);
-        if (newZoom == _zoom) return;
-        var r = newZoom / _zoom;
-        _panX *= r;
-        _panY *= r;
-        _zoom = newZoom;
+        _view.Reset();
         ApplyView();
     }
 
@@ -340,15 +328,8 @@
     private async Task OnWheel(WheelEventArgs e)
     {
         var factor = e.DeltaY < 0 ? 1.25 : 1.0 / 1.25;
-        var newZoom = Math.Clamp(_zoom * factor, MinZoom, MaxZoom);
-        if (newZoom == _zoom) return;
         var (mx, my) = await ToSvgPoint(e.ClientX, e.ClientY);
-        var c = _proj.View / 2;
-        var r = newZoom / _zoom;
-        _panX += (mx - c - _panX) * (1 - r);
-        _panY += (my - c - _panY) * (1 - r);
-        _zoom = newZoom;
-        ApplyView();
+        if (_view.ZoomAtPoint(mx, my, factor)) ApplyView();
     }
 
     /// <summary>Begin a drag-pan: record the start and cache the viewBox scale.</summary>
@@ -357,8 +338,8 @@
         _dragging = true;
         _dragStartClientX = e.ClientX;
         _dragStartClientY = e.ClientY;
-        _dragStartPanX = _panX;
-        _dragStartPanY = _panY;
+        _dragStartPanX = _view.PanX;
+        _dragStartPanY = _view.PanY;
         _svgScale = await GetSvgScale();
     }
 
@@ -372,8 +353,8 @@
     {
         if (!_dragging) return;
         _svgScale = await GetSvgScale();
-        _panX = _dragStartPanX + (e.ClientX - _dragStartClientX) * _svgScale;
-        _panY = _dragStartPanY + (e.ClientY - _dragStartClientY) * _svgScale;
+        _view.PanTo(_dragStartPanX + (e.ClientX - _dragStartClientX) * _svgScale,
+                    _dragStartPanY + (e.ClientY - _dragStartClientY) * _svgScale);
         ApplyView();
     }
 
@@ -453,90 +434,11 @@
     private int Ships => _frame.Entities.Count(e => e.Kind == (int)EntityKind.Ship && e.Alive);
 
     // --- SVG helpers -------------------------------------------------------------
+    // The shape/geometry/label rules live in <see cref="MapSvg"/> (pure, unit-testable); the
+    // view only wraps the callsign label in a <see cref="MarkupString"/> (Razor treats
+    // <c>&lt;text&gt;</c> as a reserved literal tag inside code blocks, so it cannot be written
+    // in markup here).
 
-    /// <summary>The target on-screen length of the scale bar (viewBox units).</summary>
-    private const double ScaleBarTargetLength = 120;
-
-    /// <summary>
-    /// The scale bar geometry: a fixed position (bottom-left of the viewBox) and a length +
-    /// label for a "nice" round distance at the current zoom. Screen-space (not transformed),
-    /// so it stays put while the map pans/zooms.
-    /// </summary>
-    private (double X, double Y, double Length, string Label) ScaleBarGeometry()
-    {
-        const double x = 40, y = 950;
-        var (meters, length) = ScaleBar.Choose(_proj.ViewUnitsPerMeter, ScaleBarTargetLength);
-        return (x, y, length, ScaleBar.FormatDistance(meters));
-    }
-
-    /// <summary>The map footprint (z = 0) as an SVG points string — the isometric diamond.</summary>
-    private string MapDiamondPoints()
-    {
-        var w = _frame.MapWidth;
-        var d = _frame.MapDepth;
-        var p0 = _proj.Project(0, 0, 0);
-        var p1 = _proj.Project(w, 0, 0);
-        var p2 = _proj.Project(w, d, 0);
-        var p3 = _proj.Project(0, d, 0);
-        return $"{p0.X:F1},{p0.Y:F1} {p1.X:F1},{p1.Y:F1} {p2.X:F1},{p2.Y:F1} {p3.X:F1},{p3.Y:F1}";
-    }
-
-    /// <summary>Faint grid lines across the ground diamond (a 4×4 grid).</summary>
-    private IEnumerable<(double X1, double Y1, double X2, double Y2)> GridLines()
-    {
-        var w = _frame.MapWidth;
-        var d = _frame.MapDepth;
-        for (var i = 1; i < 4; i++)
-        {
-            var a = _proj.Project(0, d * i / 4, 0);
-            var b = _proj.Project(w, d * i / 4, 0);
-            yield return (a.X, a.Y, b.X, b.Y);
-            var c = _proj.Project(w * i / 4, 0, 0);
-            var e = _proj.Project(w * i / 4, d, 0);
-            yield return (c.X, c.Y, e.X, e.Y);
-        }
-    }
-
-    /// <summary>The SVG transform that places a ground-level symbol (the isometric plane matrix).</summary>
-    private string BaseTransform(double x, double y)
-    {
-        var z = _terrainSampler?.HeightAt(x, y) ?? 0;
-        var (px, py) = _proj.Project(x, y, z);
-        return $"translate({px:F1},{py:F1}) {MapProjection.PlaneMatrix}";
-    }
-
-    /// <summary>The projected screen position of a ground point (on the terrain surface).</summary>
-    private (double X, double Y) BasePoint(double x, double y)
-    {
-        var z = _terrainSampler?.HeightAt(x, y) ?? 0;
-        return _proj.Project(x, y, z);
-    }
-
-    /// <summary>
-    /// A "dart" in world-plane coordinates (nose = north, +Y), centered on the origin. The
-    /// isometric plane matrix (in the group transform) foreshortens it onto the tilted plane.
-    /// </summary>
-    private static string AircraftPoints(double s) =>
-        $"0,{s:F1} {-0.7 * s:F1},{-0.5 * s:F1} 0,{-0.3 * s:F1} {0.7 * s:F1},{-0.5 * s:F1}";
-
-    /// <summary>An "X" crash marker in world-plane coordinates, centered on the origin.</summary>
-    private static string WreckPath(double s) =>
-        $"M {-s:F1},{-s:F1} L {s:F1},{s:F1} M {-s:F1},{s:F1} L {s:F1},{-s:F1}";
-
-    /// <summary>
-    /// The callsign label as raw SVG: a screen-space <c>&lt;text&gt;</c> offset from the
-    /// symbol (never sheared by the isometric plane matrix). Empty when labels are toggled
-    /// off or the symbol is unlabeled. Built in C# because Razor treats <c>&lt;text&gt;</c>
-    /// as a reserved literal tag inside code blocks, so it cannot be written in markup here.
-    /// </summary>
     private MarkupString? LabelFor(Drawable d) =>
-        _labels && d.Label.Length > 0
-            ? new MarkupString($"<text x=\"{d.Px + d.Size * 0.9 + 2:F1}\" y=\"{d.Py + 3:F1}\" class=\"label\" fill=\"{d.Fill}\">{d.Label}</text>")
-            : null;
-
-    private static string FormatTime(double t)
-    {
-        var ts = TimeSpan.FromSeconds(t);
-        return $"{(int)ts.TotalMinutes:00}:{ts.Seconds:00}";
-    }
+        MapSvg.LabelFor(d, _labels) is { } s ? new MarkupString(s) : null;
 }

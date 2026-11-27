@@ -62,7 +62,7 @@ internal static class Program
     /// Creates a TacView exporter for the given file path, or null if no path was given.
     /// The exporter owns (and will dispose) its writer.
     /// </summary>
-    private static TacViewExporter? CreateExporter(BattleSimulation sim, string? file)
+    internal static TacViewExporter? CreateExporter(BattleSimulation sim, string? file)
     {
         if (file == null) return null;
         var writer = new StreamWriter(file, append: false, Encoding.UTF8);
@@ -83,7 +83,7 @@ internal static class Program
     /// columns are the <see cref="AirCombat.Core.LockLoss"/> fields; booleans are written
     /// as 1/0. Numbers use the invariant culture (see <see cref="Inv"/>).
     /// </summary>
-    private static void WriteLockLosses(BattleSimulation sim, string? file)
+    internal static void WriteLockLosses(BattleSimulation sim, string? file)
     {
         if (file == null) return;
         using var writer = new StreamWriter(file, append: false, Encoding.UTF8);
@@ -105,7 +105,7 @@ internal static class Program
     /// if no path was given. Each event is two lines (the time, then <c>Type|Message</c>)
     /// so the file stays readable and greppable.
     /// </summary>
-    private static void WriteEvents(BattleSimulation sim, string? file)
+    internal static void WriteEvents(BattleSimulation sim, string? file)
     {
         if (file == null) return;
         using var writer = new StreamWriter(file, append: false, Encoding.UTF8);
@@ -125,7 +125,7 @@ internal static class Program
     /// An optional <c>mapPath</c> (a <c>--map</c> file) overrides the scenario's map — e.g.
     /// a heightmap from <c>data/maps</c> — so the battle runs over real terrain.
     /// </summary>
-    private static BattleSimulation CreateSim(string scenarioName, int seed, string? mapPath, double scale, double launchPct, double? sensorPct, string? weatherName, out string? error)
+    internal static BattleSimulation CreateSim(string scenarioName, int seed, string? mapPath, double scale, double launchPct, double? sensorPct, string? weatherName, out string? error)
     {
         Scenario? scenario;
         switch (scenarioName)
@@ -213,7 +213,7 @@ internal static class Program
     /// <c>*-varying</c> presets make the conditions oscillate over the battle clock. Returns
     /// null and an error message for an unknown name.
     /// </summary>
-    private static Weather? ResolveWeather(string name, out string? error)
+    internal static Weather? ResolveWeather(string name, out string? error)
     {
         switch (name.ToLowerInvariant())
         {
@@ -235,7 +235,7 @@ internal static class Program
     /// walking up from the app base directory (so <c>--map ridge</c> works); anything
     /// else is used as-is.
     /// </summary>
-    private static string ResolveMapPath(string arg)
+    internal static string ResolveMapPath(string arg)
     {
         var isBareName = !arg.Contains(Path.DirectorySeparatorChar)
                          && !arg.Contains(Path.AltDirectorySeparatorChar)
@@ -333,7 +333,7 @@ internal static class Program
     /// the working-directory root covers a published / single-file build launched from a
     /// directory that contains <c>data/</c> (where there is no repo ancestor to walk up to).
     /// </summary>
-    private static string LocateDataSubDir(string subDir)
+    internal static string LocateDataSubDir(string subDir)
     {
         var roots = new[]
         {
@@ -359,7 +359,7 @@ internal static class Program
     private static string LocateMissilesDataDir() => LocateDataSubDir("missiles");
 
     /// <summary>Print a usage error to stderr and return a non-zero exit code.</summary>
-    private static int Fail(string message)
+    internal static int Fail(string message)
     {
         Console.Error.WriteLine($"error: {message}");
         Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--lockloss <file>] [--events <file>] [--map <file>] [--scenario <name>] [--scale <n>] [--launch-pct <0..1>] [--sensor-pct <0..1>]");
@@ -370,7 +370,7 @@ internal static class Program
     /// Read a console property, returning -1 if it throws (e.g. on redirected output, where
     /// <c>Console.WindowHeight</c> and friends throw). Used by the diagnostics log.
     /// </summary>
-    private static int SafeInt(Func<int> read)
+    internal static int SafeInt(Func<int> read)
     {
         try { return read(); }
         catch { return -1; }
@@ -385,7 +385,7 @@ internal static class Program
     /// rather than guessed at. It only reads console state and writes to a file, so it never
     /// affects the simulation. Best-effort: any failure just disables the log.
     /// </summary>
-    private static StreamWriter? OpenDiagnostics()
+    internal static StreamWriter? OpenDiagnostics()
     {
         var path = Environment.GetEnvironmentVariable("AIRCOMBAT_DIAG");
         if (string.IsNullOrEmpty(path)) return null;
@@ -405,7 +405,7 @@ internal static class Program
         }
     }
 
-    private static int RunInteractive(BattleSimulation sim, TacViewExporter? exporter, string? tacviewFile,
+    internal static int RunInteractive(BattleSimulation sim, TacViewExporter? exporter, string? tacviewFile,
         IScreen screen, IInput input)
     {
         var redirected = screen.IsOutputRedirected;
@@ -556,7 +556,7 @@ internal static class Program
         return 0;
     }
 
-    private static void PrintSummary(BattleSimulation sim, string? tacviewFile = null)
+    internal static void PrintSummary(BattleSimulation sim, string? tacviewFile = null)
     {
         var t = (int)sim.Time;
         Console.WriteLine();
