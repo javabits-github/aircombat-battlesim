@@ -1,0 +1,27 @@
+{
+  "name": "F-86F Sabre",
+  "mass": 7500,
+  "wingArea": 23.0,
+  "cd0": 0.022,
+  "kInduced": 0.08,
+  "maxThrust": 60000,
+  "militaryThrust": 45000,
+  "maxG": 7.0,
+  "maxSpeed": 500,
+  "stallSpeed": 120,
+  "fuelCapacity": 2500,
+  "fuelBurn": 1.2,
+  "fuelReserve": 300,
+  "maxAltitude": 15000,
+  "radarRange": 40000,
+  "visualRange": 5000,
+  "rcs": 1.0,
+  "jammerRange": 0,
+  "hasDataLink": false,
+  "gunAmmo": 1800,
+  "missiles": [
+    { "name": "AIM-9B", "count": 2 }
+  ],
+  "flares": 100,
+  "chaff": 0
+}

@@ -11,14 +11,14 @@ See `STACK.md` for the full stack and `TODO.md` for the current task breakdown.
 ```
 dotnet build            # build the whole solution (AirCombat.slnx)
 dotnet test             # run the xunit suite (tests/AirCombat.Core.Tests)
-dotnet test --filter "Category!=Slow"   # quick run: skip the 5 full-battle tests (the 80k/10k-tick ones)
+dotnet test --filter "Category!=Slow"   # quick run: skip the 7 full-battle tests (the 80k/10k-tick ones)
 dotnet run --project src/AirCombat.Terminal                 # play (interactive)
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000   # headless battle + summary
 dotnet run --project src/AirCombat.Web                      # web viewer (Blazor WASM; open the printed http://localhost:… URL)
 dotnet run --project tools/AirCombat.MapGen -- --name "My Map" --lat 37.5 --lon 26.7   # generate a map (real SRTM elevation) + SVG preview
 ```
 
-The five full-battle tests (the 80k-tick `BattleSmokeTests` canaries and the 10k-tick `TacViewExporterTests` projectile test) are tagged `[Trait("Category", "Slow")]`. `dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop; CI runs the full suite (both categories).
+The seven full-battle tests (the 80k-tick `BattleSmokeTests` canaries and the 10k-tick `TacViewExporterTests` projectile test) are tagged `[Trait("Category", "Slow")]`. `dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop; CI runs the full suite (both categories).
 
 The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test` on every push to `main` and on PRs. `dotnet build` is the source of truth for "does it compile".
 
@@ -33,8 +33,8 @@ The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet
 | `tests/AirCombat.Web.Tests` | xunit tests for the web front-end's C# logic (embedded data loading, projection, rendering rules, sim→frame bridge, determinism). |
 | `tests/AirCombat.MapGen.Tests` | xunit tests for the map generator's pure logic (CLI parsing, cell geometry, grid→JSON round-trip, elevation sources, preview). |
 | `tools/AirCombat.MapGen` | Console tool: generate a `data/maps/*.json` map (real SRTM elevation via OpenTopoData, or a local grid file) + an elevation-shaded SVG preview. References Core; no NuGet deps. |
-| `data/aircraft/` | 18 aircraft model JSON files (Fencer, F-35C, F-35A, F-22, F-15EX, F-16, F/A-18F, Typhoon, Rafale, Gripen, Su-35, Su-30SM, Su-34, MiG-29, MiG-31, MiG-35, J-20, J-10C). Each names its default missiles. |
-| `data/missiles/` | 19 missile type JSON files (four generics + fifteen named real-world missiles). A new missile is a new file here. |
+| `data/aircraft/` | 34 aircraft model JSON files across three eras: the Fencer + 17 modern (F-35C/A, F-22, F-15EX, F-16, F/A-18F, Typhoon, Rafale, Gripen, Su-35, Su-30SM, Su-34, MiG-29, MiG-31, MiG-35, J-20, J-10C), 8 WWII props (P-51D, Spitfire, Corsair, Yak-9, Bf 109, Fw 190, Zero, Bf 110), 8 cold-war jets (F-86F, F-4C, F-5E, F-104S, MiG-15, MiG-21, Su-15, MiG-23). Each names its default missiles. |
+| `data/missiles/` | 24 missile type JSON files (four generics + twenty named real-world missiles, incl. the cold-war AIM-9B/AIM-7B/AIM-4C/R-3/R-5). A new missile is a new file here. |
 
 ## Core architecture
 
@@ -87,5 +87,5 @@ model, the determinism contract, and the front-end contract) is in
 - Sensors/EW: `Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs`.
 - Weapons: `Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`).
 - Ground/naval: `Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs`.
-- Setup: `Scenario.cs` (`Scenario.Build`, `Scenarios.Skirmish`), `BattleArea.cs`, `MapLoader.cs`.
+- Setup: `Scenario.cs` (`Scenario.Build`, `Scenarios.Skirmish`/`ModernBattle`/`WWII`/`ColdWar`), `BattleArea.cs`, `MapLoader.cs`.
 - Map generation: `tools/AirCombat.MapGen/` (`MapGenCli` options, `MapGeometry` cell math, `ElevationSource` OpenTopoData/file, `MapGenerator` grid→JSON, `PreviewRenderer` SVG).

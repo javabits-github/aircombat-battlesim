@@ -109,8 +109,9 @@ public class JsonLoadingTests
     {
         var dir = TestData.AircraftDataDir();
         var files = Directory.GetFiles(dir, "*.json");
-        // The repo ships eighteen aircraft models; pin the set so a dropped file is caught.
-        Assert.True(files.Length == 18, $"Expected the eighteen documented aircraft data files, found {files.Length}");
+        // The repo ships thirty-four aircraft models (eighteen modern + eight WWII props +
+        // eight cold-war jets); pin the set so a dropped file is caught.
+        Assert.True(files.Length == 34, $"Expected the thirty-four documented aircraft data files, found {files.Length}");
 
         foreach (var path in files)
         {
@@ -118,38 +119,44 @@ public class JsonLoadingTests
             var label = Path.GetFileName(path);
 
             Assert.False(string.IsNullOrWhiteSpace(m.Name), $"{label}: name is empty");
-            CheckRange(m.Mass, 5_000, 50_000, $"{label} mass (kg)");
-            CheckRange(m.WingArea, 20, 80, $"{label} wing area (m²)");
+            // The WWII props are the lightest airframes (the A6M5 Zero is ~2.4 t); the
+            // lower bounds cover them while still catching a genuinely implausible value.
+            CheckRange(m.Mass, 2_000, 50_000, $"{label} mass (kg)");
+            CheckRange(m.WingArea, 10, 80, $"{label} wing area (m²)");
             CheckRange(m.Cd0, 0.01, 0.05, $"{label} Cd0");
-            CheckRange(m.KInduced, 0.05, 0.30, $"{label} induced-drag k");
-            Assert.True(m.MaxThrust > m.MilitaryThrust, $"{label}: max thrust must exceed military thrust");
-            CheckRange(m.MaxThrust, 50_000, 450_000, $"{label} max thrust (N)");
+            CheckRange(m.KInduced, 0.03, 0.30, $"{label} induced-drag k");
+            // Jets have an afterburner (max > military thrust); WWII props have no
+            // afterburner, so max thrust equals military thrust (the pilot's AB logic is
+            // a no-op for them).
+            Assert.True(m.MaxThrust >= m.MilitaryThrust, $"{label}: max thrust must not be below military thrust");
+            CheckRange(m.MaxThrust, 3_000, 450_000, $"{label} max thrust (N)");
             CheckRange(m.MaxG, 4, 12, $"{label} max G");
             // The MiG-31 is the fastest air-breathing fighter (Mach 2.83 ≈ 950 m/s at the
             // sim's sea-level speed of sound); 1000 m/s (Mach ~2.9) leaves headroom for it
             // while still catching a genuinely implausible speed.
             CheckRange(m.MaxSpeed, 200, 1000, $"{label} max speed (m/s)");
             Assert.True(m.StallSpeed < m.MaxSpeed, $"{label}: stall speed must be below max speed");
-            CheckRange(m.StallSpeed, 80, 200, $"{label} stall speed (m/s)");
-            CheckRange(m.FuelCapacity, 1_000, 15_000, $"{label} fuel capacity (kg)");
+            CheckRange(m.StallSpeed, 50, 200, $"{label} stall speed (m/s)");
+            CheckRange(m.FuelCapacity, 400, 15_000, $"{label} fuel capacity (kg)");
             Assert.True(m.FuelReserve < m.FuelCapacity, $"{label}: fuel reserve must be below capacity");
             CheckRange(m.FuelBurn, 0.1, 5.0, $"{label} fuel burn (kg/s)");
             CheckRange(m.MaxAltitude, 8_000, 20_000, $"{label} ceiling (m)");
             // Real-world fighter radars detect a 1 m² target from ~70–200 km (the sim's
             // reference target); the fictional Fencer sits below that. 250 km leaves headroom.
-            CheckRange(m.RadarRange, 20_000, 250_000, $"{label} radar range (m)");
+            // WWII props have no radar (0) — they fight by visual/IR only.
+            CheckRange(m.RadarRange, 0, 250_000, $"{label} radar range (m)");
             CheckRange(m.VisualRange, 1_000, 10_000, $"{label} visual range (m)");
 
             // Every shipped fighter must be able to fight: it carries gun rounds and/or
             // at least one air-to-air missile. The J-20 is the documented exception to
             // the gun — it has no cannon (the only 5th-gen fighter without one) — but it
             // carries IR missiles, so it still fights. A silent zero in *both* (a schema
-            // drift dropping the weapon fields) would field a weaponless airframe.
+            // drift dropping the weapon fields) would field a weaponless airframe. (The
+            // WWII props are guns-only — no air-to-air missiles existed — so only the
+            // guns-OR-missiles rule applies, not a missiles-only one.)
             Assert.True(m.GunAmmo >= 0, $"{label}: gun rounds must not be negative");
             Assert.True(m.GunAmmo > 0 || m.Missiles.Sum(s => s.Count) > 0,
                 $"{label}: must carry gun rounds or at least one air-to-air missile");
-            Assert.True(m.Missiles.Sum(s => s.Count) > 0,
-                $"{label}: must carry at least one air-to-air missile");
         }
     }
 
@@ -160,8 +167,9 @@ public class JsonLoadingTests
 
         var roster = AircraftModelLoader.LoadDirectory(dir);
 
-        // The repo ships eighteen aircraft; pin the exact set (by the name each file
-        // declares) so a dropped or renamed file is caught here.
+        // The repo ships thirty-four aircraft (eighteen modern + eight WWII props + eight
+        // cold-war jets); pin the exact set (by the name each file declares) so a dropped
+        // or renamed file is caught here.
         var expected = new[]
         {
             "Fencer",
@@ -170,8 +178,14 @@ public class JsonLoadingTests
             "Su-35S Flanker-E", "J-20 Mighty Dragon", "Rafale C", "Gripen E",
             "MiG-29 Fulcrum", "J-10C Vigorous Dragon", "Su-30SM Flanker-H", "Su-34 Fullback",
             "MiG-31 Foxhound", "MiG-35 Fulcrum-E",
+            // WWII props (guns-only, no radar, no data link, no countermeasures).
+            "P-51D Mustang", "Spitfire Mk IX", "F4U-4 Corsair", "Yak-9",
+            "Bf 109 G-6", "Fw 190 A-8", "A6M5 Zero", "Bf 110 C-4",
+            // Cold-war early jets (radar, no data link, early missiles).
+            "F-86F Sabre", "F-4C Phantom II", "F-5E Tiger II", "F-104S Starfighter",
+            "MiG-15bis", "MiG-21bis", "Su-15", "MiG-23ML",
         };
-        Assert.Equal(18, roster.Count);
+        Assert.Equal(34, roster.Count);
         foreach (var name in expected)
             Assert.True(roster.ContainsKey(name), $"roster is missing '{name}'");
 
@@ -226,17 +240,19 @@ public class JsonLoadingTests
     {
         var dir = TestData.MissilesDataDir();
         var files = Directory.GetFiles(dir, "*.json");
-        // The repo ships 19 missile types (four generic + fifteen named); pin the set so
-        // a dropped file is caught.
+        // The repo ships 24 missile types (four generic + twenty named, incl. five
+        // cold-war early missiles); pin the set so a dropped file is caught.
         var catalog = MissileTypeLoader.LoadDirectory(dir);
-        Assert.Equal(19, catalog.Missiles.Count);
-        Assert.Equal(19, files.Length);
+        Assert.Equal(24, catalog.Missiles.Count);
+        Assert.Equal(24, files.Length);
         var names = catalog.Missiles.Select(m => m.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
         var expected = new[]
         {
             "AIM-120D", "AIM-7", "AIM-9X", "ARH", "ASRAAM", "IR", "IRIS-T", "MICA-EM",
             "MICA-IR", "Meteor", "PL-10", "PL-15", "R-27", "R-33", "R-35", "R-73", "R-77",
             "SAM", "SARH",
+            // Cold-war early missiles (no re-acquire: 0 = a decoy is permanent).
+            "AIM-4C", "AIM-7B", "AIM-9B", "R-3", "R-5",
         }.OrderBy(n => n, StringComparer.Ordinal).ToArray();
         Assert.Equal(expected, names);
 

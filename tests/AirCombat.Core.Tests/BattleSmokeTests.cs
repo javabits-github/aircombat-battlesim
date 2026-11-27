@@ -185,6 +185,41 @@ public class BattleSmokeTests
 
     [Fact]
     [Trait("Category", "Slow")]
+    public void Full_WWII_Battle_Fights_To_A_Winner_With_Casualties()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+        var sim = Run(Scenarios.WWII(roster), FullBattleTicks);
+
+        Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
+        Assert.NotNull(sim.Result);
+
+        // Same robustness rationale as the other canaries: assert on the total
+        // casualties (kills + crashes), not the split, since the exact split is
+        // RNG-sensitive across the eight mixed props.
+        var kills = sim.Events.Count(e => e.Type == SimEventType.Kill);
+        var crashes = sim.Events.Count(e => e.Type == SimEventType.Crash);
+        Assert.True(kills + crashes >= 1,
+            $"Expected at least one casualty (kill or crash), got {kills} kills / {crashes} crashes");
+    }
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void Full_ColdWar_Battle_Fights_To_A_Winner_With_Casualties()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+        var sim = Run(Scenarios.ColdWar(roster).WithMissileCatalog(TestData.MissileCatalog()), FullBattleTicks);
+
+        Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
+        Assert.NotNull(sim.Result);
+
+        var kills = sim.Events.Count(e => e.Type == SimEventType.Kill);
+        var crashes = sim.Events.Count(e => e.Type == SimEventType.Crash);
+        Assert.True(kills + crashes >= 1,
+            $"Expected at least one casualty (kill or crash), got {kills} kills / {crashes} crashes");
+    }
+
+    [Fact]
+    [Trait("Category", "Slow")]
     public void Full_Skirmish_Makes_Guns_Calls()
     {
         var sim = Run(Scenarios.Skirmish(TestData.Fencer()), FullBattleTicks);

@@ -75,7 +75,7 @@ AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>]
 | `--seed <n>` | The battle seed (determinism). Default `20261116`. |
 | `--tacview <file>` | Export the battle to a [TacView](https://www.tacview.net/) ACMI file for 3D replay. |
 | `--map <file>` | Use a map file — a bare name (`ridge`) or a path. |
-| `--scenario <name>` | `skirmish` (default) or `modern`. |
+| `--scenario <name>` | `skirmish` (default), `modern`, `wwii`, or `coldwar`. |
 
 A quick headless battle with a summary:
 
@@ -87,19 +87,27 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 
 - **`skirmish`** (default) — two squadrons per faction of the *Fencer* type (loaded from
   `data/aircraft/fencer.json`) in a modern BVR area, with ground defenses and ships.
-- **`modern`** — twelve of the eighteen data-driven aircraft (loaded from `data/aircraft/*.json`)
+- **`modern`** — twelve of the data-driven aircraft (loaded from `data/aircraft/*.json`)
   in a balanced Blue/Red split (the Fencer is the skirmish default and is not fielded here).
   New types are added as JSON and fielded here with no per-type code.
+- **`wwii`** — eight propeller fighters (P-51D, Spitfire, Corsair, Yak-9 vs Bf 109,
+  Fw 190, Zero, Bf 110) in the small 10×10 km WWII area. Pure air combat: guns-only,
+  no radar, no data link, no countermeasures, no ground defenses or ships.
+- **`coldwar`** — eight early jets (F-86F, F-4C, F-5E, F-104S vs MiG-15, MiG-21, Su-15,
+  MiG-23) in the 20×20 km cold-war area, with the era's early missiles (AIM-9B, AIM-7B,
+  AIM-4C, R-3, R-5) and the standard ground defenses and ships.
 
 ## Data files
 
-- `data/aircraft/*.json` — eighteen aircraft models (the fictional Fencer plus seventeen
-  real airframes: F-35C/A, F-22, F-15EX, F-16, F/A-18F, Typhoon, Rafale, Gripen, Su-35,
-  Su-30SM, Su-34, MiG-29, MiG-31, MiG-35, J-20, J-10C). Each names its default missiles
-  (resolved against the missile catalog).
-- `data/missiles/*.json` — nineteen missile types (four generics + fifteen named
-  real-world missiles): name, Fox number, radar-vs-IR guidance, and tuning. A new missile
-  is a new file here.
+- `data/aircraft/*.json` — thirty-four aircraft models across three eras: the fictional
+  Fencer plus seventeen modern airframes (F-35C/A, F-22, F-15EX, F-16, F/A-18F, Typhoon,
+  Rafale, Gripen, Su-35, Su-30SM, Su-34, MiG-29, MiG-31, MiG-35, J-20, J-10C), eight WWII
+  props (P-51D, Spitfire, Corsair, Yak-9, Bf 109, Fw 190, Zero, Bf 110), and eight cold-war
+  jets (F-86F, F-4C, F-5E, F-104S, MiG-15, MiG-21, Su-15, MiG-23). Each names its default
+  missiles (resolved against the missile catalog).
+- `data/missiles/*.json` — twenty-four missile types (four generics + twenty named
+  real-world missiles, incl. the cold-war AIM-9B, AIM-7B, AIM-4C, R-3, R-5): name, Fox
+  number, radar-vs-IR guidance, and tuning. A new missile is a new file here.
 - `data/maps/*.json` — nine maps (flat + heightmap) with bases and a WGS84 origin.
 
 How to add a new aircraft, missile, or map is in
@@ -113,8 +121,8 @@ How to add a new aircraft, missile, or map is in
 | `src/AirCombat.Terminal` | console | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
 | `src/AirCombat.Web` | Blazor WASM | In-browser sim + isometric SVG map + HUD. References Core; the `data/` JSON ships as embedded resources. |
 | `tools/AirCombat.MapGen` | console | Map generator: real SRTM elevation (OpenTopoData) or a local grid → `data/maps/*.json` + SVG preview. |
-| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (317, incl. the full-battle determinism canaries). |
-| `tests/AirCombat.Terminal.Tests` | xunit | CLI parsing, renderer projection, frame-fitting, command-handling, frame-formatting (58). |
+| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (323, incl. the full-battle determinism canaries). |
+| `tests/AirCombat.Terminal.Tests` | xunit | CLI parsing, renderer projection, frame-fitting, command-handling, frame-formatting (62). |
 | `tests/AirCombat.Web.Tests` | xunit | Web front-end C# logic (embedded data, projection, rendering rules, sim→frame bridge) (48). |
 | `tests/AirCombat.MapGen.Tests` | xunit | Map generator pure logic (CLI, cell geometry, grid→JSON, elevation sources, preview) (33). |
 
@@ -143,13 +151,13 @@ unified entity model, and the determinism contract — is in
 dotnet test
 ```
 
-The suite (456 tests) covers the flight model (including the roll channel), sensors +
+The suite (473 tests) covers the flight model (including the roll channel), sensors +
 data link + EW, weapons (all three AAM guidance types), the Kalman seeker,
 pilot/squadron/ground AI, the combat-maneuver library, the radio phrase system (including
 the Fox launch and Guns calls), per-airframe weapons, JSON loading, terrain, the unified
 entity model, the TacView exporter, and full-battle determinism — plus the terminal's CLI
 parsing, isometric projection, frame fitting, command handling, and frame formatting, and
-the web front-end's data loading, projection, and sim→frame bridge. The five full-battle
+the web front-end's data loading, projection, and sim→frame bridge. The seven full-battle
 canaries (the 80k/10k-tick ones) are tagged `[Trait("Category", "Slow")]`;
 `dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop. CI
 (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test` (both categories) on
@@ -182,8 +190,8 @@ every push to `main` and on PRs.
 │   ├── adding-content.md# how to add an aircraft / missile / map
 │   └── tacview.md       # the TacView ACMI export
 ├── data/
-│   ├── aircraft/        # 18 aircraft model JSON files
-│   ├── missiles/        # 19 missile type JSON files
+│   ├── aircraft/        # 34 aircraft model JSON files (modern + WWII + cold war)
+│   ├── missiles/        # 24 missile type JSON files
 │   └── maps/            # 9 map JSON files (flat + heightmap)
 ├── src/
 │   ├── AirCombat.Core/  # the simulation (zero NuGet deps)

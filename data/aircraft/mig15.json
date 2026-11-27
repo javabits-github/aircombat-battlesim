@@ -1,0 +1,27 @@
+{
+  "name": "MiG-15bis",
+  "mass": 6500,
+  "wingArea": 23.0,
+  "cd0": 0.025,
+  "kInduced": 0.09,
+  "maxThrust": 55000,
+  "militaryThrust": 40000,
+  "maxG": 7.0,
+  "maxSpeed": 480,
+  "stallSpeed": 120,
+  "fuelCapacity": 2000,
+  "fuelBurn": 1.1,
+  "fuelReserve": 250,
+  "maxAltitude": 15000,
+  "radarRange": 30000,
+  "visualRange": 5000,
+  "rcs": 1.0,
+  "jammerRange": 0,
+  "hasDataLink": false,
+  "gunAmmo": 180,
+  "missiles": [
+    { "name": "R-3", "count": 2 }
+  ],
+  "flares": 100,
+  "chaff": 0
+}

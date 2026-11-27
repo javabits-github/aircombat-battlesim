@@ -463,65 +463,114 @@ public static class Scenarios
     /// </summary>
     public static Scenario ModernBattle(IReadOnlyDictionary<string, AircraftModel> roster, int seed = 20_261_116, double scale = 1.0)
     {
-        var c = new Vec3(20_000 * scale, 20_000 * scale, 9_000); // center of the (40·scale)² modern area, at altitude
-        // No shared loadout: each type carries its own airframe's default weapons (from
-        // its JSON), so the twelve airframes fight with distinct, realistic loads.
-
         // A balanced split of the twelve types: US air-superiority/multirole on
         // Blue, the Russian types on Red. Any type missing from the roster is simply not
         // fielded.
         var blue = new[] { "F-22 Raptor", "F-35C Lightning II", "F-35A Lightning II", "F-15EX Eagle II", "F-16 Fighting Falcon", "F/A-18F Super Hornet" };
         var red = new[] { "Su-35S Flanker-E", "MiG-29 Fulcrum", "Su-30SM Flanker-H", "Su-34 Fullback", "MiG-31 Foxhound", "MiG-35 Fulcrum-E" };
+        return EraBattle(Era.Modern, "Modern", roster, blue, red, seed, scale,
+            baseAltitude: 8_000, centerAltitude: 9_000, withGround: true);
+    }
+
+    /// <summary>
+    /// A World War II multi-type air battle: eight propeller fighters in a balanced
+    /// Blue/Red split (Allied on Blue, Axis on Red) in the small (10×10 km) WWII area.
+    /// Pure air combat — no ground defenses or ships (the era predates them in this sim):
+    /// guns-only props with no radar, no data link, and no countermeasures.
+    /// </summary>
+    public static Scenario WWII(IReadOnlyDictionary<string, AircraftModel> roster, int seed = 20_261_116, double scale = 1.0)
+    {
+        var blue = new[] { "P-51D Mustang", "Spitfire Mk IX", "F4U-4 Corsair", "Yak-9" };
+        var red = new[] { "Bf 109 G-6", "Fw 190 A-8", "A6M5 Zero", "Bf 110 C-4" };
+        return EraBattle(Era.WorldWarTwo, "WWII", roster, blue, red, seed, scale,
+            baseAltitude: 3_000, centerAltitude: 4_000, withGround: false);
+    }
+
+    /// <summary>
+    /// A cold-war multi-type air battle: eight early jets in a balanced Blue/Red split
+    /// (US on Blue, Soviet on Red) in the 20×20 km cold-war area, with the standard
+    /// ground defenses and ships. The jets carry the era's early missiles (AIM-9B,
+    /// AIM-7B, AIM-4C, R-3, R-5) and have radar but no data link.
+    /// </summary>
+    public static Scenario ColdWar(IReadOnlyDictionary<string, AircraftModel> roster, int seed = 20_261_116, double scale = 1.0)
+    {
+        var blue = new[] { "F-86F Sabre", "F-4C Phantom II", "F-5E Tiger II", "F-104S Starfighter" };
+        var red = new[] { "MiG-15bis", "MiG-21bis", "Su-15", "MiG-23ML" };
+        return EraBattle(Era.ColdWar, "Cold War", roster, blue, red, seed, scale,
+            baseAltitude: 6_000, centerAltitude: 7_000, withGround: true);
+    }
+
+    /// <summary>
+    /// The shared multi-type era battle: fields the named types from the JSON roster in a
+    /// balanced Blue/Red split in an era-sized area. The 40×40 modern placement geometry
+    /// is scaled to the era box (<c>posScale = eraSize/40000·scale</c>), so the same
+    /// relative layout works at every era size; a non-unit scale gets an explicit
+    /// (proportionally scaled) area, while scale 1 uses the era default. Each type carries
+    /// its own airframe's default weapons (from its JSON), so the airframes fight with
+    /// distinct, era-appropriate loads.
+    /// </summary>
+    private static Scenario EraBattle(Era era, string eraLabel, IReadOnlyDictionary<string, AircraftModel> roster,
+        string[] blue, string[] red, int seed, double scale,
+        double baseAltitude, double centerAltitude, bool withGround)
+    {
+        var (size, _) = BattleArea.SizeForEra(era);
+        var posScale = (size / 40_000) * scale; // map the 40×40 placement geometry to the era box
+        var c = new Vec3(size / 2 * scale, size / 2 * scale, centerAltitude); // center of the (size·scale)² area, at altitude
 
         var squadrons = new List<SquadronSpec>();
-        AddTypeSquadrons(squadrons, roster, blue, Faction.Blue, c, scale);
-        AddTypeSquadrons(squadrons, roster, red, Faction.Red, c, scale);
+        AddTypeSquadrons(squadrons, roster, blue, Faction.Blue, c, posScale, baseAltitude);
+        AddTypeSquadrons(squadrons, roster, red, Faction.Red, c, posScale, baseAltitude);
 
         return new Scenario
         {
-            Name = scale == 1.0 ? "Modern Multi-Type" : $"Modern Multi-Type (×{scale:0} area)",
-            Era = Era.Modern,
-            // The era default area is always 40×40; a non-unit scale needs an explicit
-            // (proportionally scaled) area so the placements line up with the box.
-            Area = scale == 1.0 ? null : ScaledModernArea(scale),
+            Name = scale == 1.0 ? $"{eraLabel} Multi-Type" : $"{eraLabel} Multi-Type (×{scale:0} area)",
+            Era = era,
+            // The era default area is always the era size; a non-unit scale needs an
+            // explicit (proportionally scaled) area so the placements line up with the box.
+            Area = scale == 1.0 ? null : ScaledEraArea(era, scale),
             Weather = Weather.Clear(),
             Seed = seed,
             Squadrons = squadrons,
-            GroundUnits = StandardGroundUnits(scale),
-            Ships = StandardShips(scale),
+            // WWII is a pure air battle (the era predates ground defenses in this sim);
+            // the later eras get the standard ground/ship deployment, scaled to the box.
+            GroundUnits = withGround ? StandardGroundUnits(posScale) : new(),
+            Ships = withGround ? StandardShips(posScale) : new(),
         };
     }
 
     /// <summary>
-    /// A modern (flat, South China Sea) area scaled by <paramref name="scale"/> in each
-    /// dimension — e.g. ×10 gives a 400×400 km BVR box. The airfields keep the era
-    /// default's fractional corner placement (10% / 90%).
+    /// An era-default area scaled by <paramref name="scale"/> in each dimension — e.g. a
+    /// ×10 modern battle is a 400×400 km BVR box. The airfields keep the era default's
+    /// fractional corner placement (10% / 90%).
     /// </summary>
-    private static BattleArea ScaledModernArea(double scale)
+    private static BattleArea ScaledEraArea(Era era, double scale)
     {
-        var modern = BattleArea.ForEra(Era.Modern);
-        var w = modern.Width * scale;
-        var d = modern.Depth * scale;
+        var def = BattleArea.ForEra(era);
+        var w = def.Width * scale;
+        var d = def.Depth * scale;
         return new BattleArea
         {
-            Name = modern.Name,
-            Era = modern.Era,
+            Name = def.Name,
+            Era = def.Era,
             Width = w,
             Depth = d,
             BlueBase = new Vec3(w * 0.10, d * 0.10, 0),
             RedBase = new Vec3(w * 0.90, d * 0.90, 0),
-            Terrain = modern.Terrain,
-            Geo = modern.Geo,
+            Terrain = def.Terrain,
+            Geo = def.Geo,
         };
     }
 
     /// <summary>
     /// Add a squadron for each named type (skipping any missing from the roster), spread
-    /// along a diagonal from the faction's corner toward the center.
+    /// along a diagonal from the faction's corner toward the center. The horizontal
+    /// positions are the 40×40 modern geometry scaled by <paramref name="scale"/>; the
+    /// starting altitude is <paramref name="baseAltitude"/> (alternating +2 km per slot),
+    /// so an era with lower ceilings (WWII props) can start lower than the modern jets.
     /// </summary>
     private static void AddTypeSquadrons(List<SquadronSpec> squadrons,
         IReadOnlyDictionary<string, AircraftModel> roster, string[] typeNames, Faction faction,
-        Vec3 center, double scale)
+        Vec3 center, double scale, double baseAltitude = 8_000)
     {
         var slot = 0;
         foreach (var name in typeNames)
@@ -529,13 +578,20 @@ public static class Scenarios
             if (!roster.TryGetValue(name, out var model)) continue; // skip types not in the roster
             var x = (faction == Faction.Blue ? 5_000 + slot * 1_500 : 35_000 - slot * 1_500) * scale;
             var y = (faction == Faction.Blue ? 5_000 + slot * 1_500 : 35_000 - slot * 1_500) * scale;
+            // "F-35C Lightning II" -> "F-35C". A short manufacturer prefix ("Bf 109 G-6")
+            // takes two tokens ("Bf 109") so two types from the same maker don't share a
+            // callsign.
+            var tokens = name.Split(' ');
+            var squadName = tokens.Length > 1 && tokens[0].Length <= 2
+                ? $"{tokens[0]} {tokens[1]}"
+                : tokens[0];
             squadrons.Add(new SquadronSpec
             {
-                Name = name.Split(' ')[0], // "F-35C Lightning II" -> "F-35C"
+                Name = squadName,
                 Faction = faction,
                 Model = model,
                 // No explicit loadout: each aircraft carries its airframe's default weapons.
-                Start = new Vec3(x, y, 8_000 + (slot % 2) * 2_000),
+                Start = new Vec3(x, y, baseAltitude + (slot % 2) * 2_000),
                 Order = new SquadronOrder { Kind = OrderKind.Engage, Point = center },
                 Skill = 0.55,
                 Count = 2,

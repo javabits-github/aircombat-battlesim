@@ -1,0 +1,6 @@
+{
+  "name": "AIM-4C", "foxNumber": 3, "isRadarGuided": true,
+  "speed": 880, "maxRange": 40000, "launchRange": 30000, "lockRange": 20000,
+  "maxAspect": 1.2, "turnRate": 8, "pk": 0.5, "proximity": 20,
+  "seekerRange": 15000, "seekerError": 15, "reacquireDelay": 0
+}

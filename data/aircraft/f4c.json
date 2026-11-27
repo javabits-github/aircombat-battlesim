@@ -1,0 +1,28 @@
+{
+  "name": "F-4C Phantom II",
+  "mass": 12000,
+  "wingArea": 27.0,
+  "cd0": 0.025,
+  "kInduced": 0.10,
+  "maxThrust": 150000,
+  "militaryThrust": 100000,
+  "maxG": 7.0,
+  "maxSpeed": 600,
+  "stallSpeed": 130,
+  "fuelCapacity": 4000,
+  "fuelBurn": 1.8,
+  "fuelReserve": 400,
+  "maxAltitude": 16000,
+  "radarRange": 80000,
+  "visualRange": 5000,
+  "rcs": 1.0,
+  "jammerRange": 0,
+  "hasDataLink": false,
+  "gunAmmo": 0,
+  "missiles": [
+    { "name": "AIM-7B", "count": 4 },
+    { "name": "AIM-4C", "count": 2 }
+  ],
+  "flares": 100,
+  "chaff": 100
+}

@@ -1,0 +1,27 @@
+{
+  "name": "F-5E Tiger II",
+  "mass": 6500,
+  "wingArea": 15.6,
+  "cd0": 0.020,
+  "kInduced": 0.09,
+  "maxThrust": 60000,
+  "militaryThrust": 40000,
+  "maxG": 7.0,
+  "maxSpeed": 550,
+  "stallSpeed": 110,
+  "fuelCapacity": 2000,
+  "fuelBurn": 1.0,
+  "fuelReserve": 250,
+  "maxAltitude": 15000,
+  "radarRange": 50000,
+  "visualRange": 5000,
+  "rcs": 1.0,
+  "jammerRange": 0,
+  "hasDataLink": false,
+  "gunAmmo": 600,
+  "missiles": [
+    { "name": "AIM-9B", "count": 2 }
+  ],
+  "flares": 100,
+  "chaff": 0
+}

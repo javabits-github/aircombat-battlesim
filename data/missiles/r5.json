@@ -1,0 +1,6 @@
+{
+  "name": "R-5", "foxNumber": 2, "isRadarGuided": true,
+  "speed": 880, "maxRange": 25000, "launchRange": 15000, "lockRange": 10000,
+  "maxAspect": 1.2, "turnRate": 8, "pk": 0.5, "proximity": 20,
+  "seekerRange": 10000, "seekerError": 15, "reacquireDelay": 0
+}

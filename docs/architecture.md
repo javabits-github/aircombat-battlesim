@@ -92,7 +92,7 @@ the single most important design rule in the project.
   and radar-vs-IR flag, plus its flight/guidance tuning. Types live in a `MissileCatalog`
   held by the battle (defaulting to the built-ins, or loaded from `data/missiles/*.json`).
   An airframe *names* its missiles in its JSON; the names are resolved against the
-  catalog at load time, so each of the modern airframes fields its own realistic load.
+  catalog at load time, so each airframe (in any era) fields its own realistic load.
 - **Maneuvers.** Combat maneuvers are data too: a `ManeuverKind` + a profile in
   `Maneuvers` (21 named profiles — combat spread, break, scissors, yo-yos, immelmann,
   split S, lag displacement roll, …). A pilot runs a maneuver as a timed profile; there is
@@ -181,7 +181,7 @@ canaries are tagged `[Trait("Category", "Slow")]`).
 | Setup / maps | `src/AirCombat.Core/Scenario.cs`, `BattleArea.cs`, `MapLoader.cs`, `Terrain.cs`, `Weather.cs` |
 | Unified entity / geo / math | `Entities/IEntity.cs`, `Geo/GeoTransform.cs`, `Vectors/Vec3.cs` + `MathUtil.cs` |
 | TacView export | `src/AirCombat.Core/TacView/TacViewExporter.cs` |
-| Data | `data/aircraft/` (18), `data/missiles/` (19), `data/maps/` (9) |
+| Data | `data/aircraft/` (34: modern + WWII + cold war), `data/missiles/` (24), `data/maps/` (9) |
 
 For the contributor's conventions and gotchas (namespaces, `init`-property timing, the
 heading/roll conventions), see [`AGENTS.md`](../AGENTS.md). For the terminology, see

@@ -1,0 +1,28 @@
+{
+  "name": "MiG-23ML",
+  "mass": 10000,
+  "wingArea": 23.0,
+  "cd0": 0.025,
+  "kInduced": 0.10,
+  "maxThrust": 110000,
+  "militaryThrust": 75000,
+  "maxG": 7.0,
+  "maxSpeed": 650,
+  "stallSpeed": 140,
+  "fuelCapacity": 3500,
+  "fuelBurn": 1.6,
+  "fuelReserve": 350,
+  "maxAltitude": 17000,
+  "radarRange": 70000,
+  "visualRange": 5000,
+  "rcs": 1.0,
+  "jammerRange": 0,
+  "hasDataLink": false,
+  "gunAmmo": 80,
+  "missiles": [
+    { "name": "R-3", "count": 2 },
+    { "name": "R-5", "count": 2 }
+  ],
+  "flares": 100,
+  "chaff": 100
+}

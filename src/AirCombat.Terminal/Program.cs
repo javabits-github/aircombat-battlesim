@@ -119,11 +119,11 @@ internal static class Program
 
     /// <summary>
     /// Build the simulation for the requested scenario. <c>skirmish</c> is the built-in
-    /// two-squadron dogfight (the Fencer, loaded from <c>data/aircraft</c>); <c>modern</c>
-    /// loads the data-driven roster from <c>data/aircraft</c> and fields twelve of them in
-    /// a multi-type battle. An optional <c>mapPath</c> (a <c>--map</c> file) overrides the
-    /// scenario's map — e.g. a heightmap from <c>data/maps</c> — so the battle runs over
-    /// real terrain.
+    /// two-squadron dogfight (the Fencer, loaded from <c>data/aircraft</c>); the multi-type
+    /// era battles (<c>modern</c>, <c>wwii</c>, <c>coldwar</c>) load the data-driven roster
+    /// from <c>data/aircraft</c> and field the era's airframes in a balanced Blue/Red split.
+    /// An optional <c>mapPath</c> (a <c>--map</c> file) overrides the scenario's map — e.g.
+    /// a heightmap from <c>data/maps</c> — so the battle runs over real terrain.
     /// </summary>
     private static BattleSimulation CreateSim(string scenarioName, int seed, string? mapPath, double scale, double launchPct, double? sensorPct, string? weatherName, out string? error)
     {
@@ -136,9 +136,15 @@ internal static class Program
             case "modern":
                 scenario = CreateModernScenario(seed, scale, out error);
                 break;
+            case "wwii":
+                scenario = CreateWWIIScenario(seed, scale, out error);
+                break;
+            case "coldwar":
+                scenario = CreateColdWarScenario(seed, scale, out error);
+                break;
             default:
                 scenario = null;
-                error = $"unknown scenario '{scenarioName}' (expected 'skirmish' or 'modern')";
+                error = $"unknown scenario '{scenarioName}' (expected 'skirmish', 'modern', 'wwii', or 'coldwar')";
                 break;
         }
 
@@ -279,6 +285,38 @@ internal static class Program
             var roster = AircraftModelLoader.LoadDirectory(LocateAircraftDataDir());
             error = null;
             return Scenarios.ModernBattle(roster, seed, scale);
+        }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
+        {
+            error = $"could not load the aircraft data directory: {ex.Message}";
+            return null;
+        }
+    }
+
+    /// <summary>Build the multi-type WWII scenario, loading the aircraft roster.</summary>
+    private static Scenario? CreateWWIIScenario(int seed, double scale, out string? error)
+    {
+        try
+        {
+            var roster = AircraftModelLoader.LoadDirectory(LocateAircraftDataDir());
+            error = null;
+            return Scenarios.WWII(roster, seed, scale);
+        }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
+        {
+            error = $"could not load the aircraft data directory: {ex.Message}";
+            return null;
+        }
+    }
+
+    /// <summary>Build the multi-type cold-war scenario, loading the aircraft roster.</summary>
+    private static Scenario? CreateColdWarScenario(int seed, double scale, out string? error)
+    {
+        try
+        {
+            var roster = AircraftModelLoader.LoadDirectory(LocateAircraftDataDir());
+            error = null;
+            return Scenarios.ColdWar(roster, seed, scale);
         }
         catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
         {

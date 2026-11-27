@@ -133,6 +133,24 @@ public class CliParseTests
     }
 
     [Fact]
+    public void Scenario_WWII_Is_Parsed()
+    {
+        var (options, error) = Cli.Parse(new[] { "--scenario", "wwii" });
+
+        Assert.Null(error);
+        Assert.Equal("wwii", options!.ScenarioName);
+    }
+
+    [Fact]
+    public void Scenario_ColdWar_Is_Parsed()
+    {
+        var (options, error) = Cli.Parse(new[] { "--scenario", "coldwar" });
+
+        Assert.Null(error);
+        Assert.Equal("coldwar", options!.ScenarioName);
+    }
+
+    [Fact]
     public void Scenario_With_Missing_Value_Fails()
     {
         var (options, error) = Cli.Parse(new[] { "--scenario" });

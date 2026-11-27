@@ -126,6 +126,80 @@ public class ScenarioTests
         Assert.Equal(0, su35.Count(catalog.Find("AIM-120D")!));
     }
 
+    [Fact]
+    public void WWII_Fields_Eight_Props_With_Guns_Only()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+        var sim = Scenarios.WWII(roster).Build();
+
+        // Eight types, two aircraft each = 16 total, split 8/8 across the factions.
+        Assert.Equal(16, sim.Aircraft.Count);
+        Assert.Equal(8, sim.Aircraft.Count(a => a.Faction == Faction.Blue));
+        Assert.Equal(8, sim.Aircraft.Count(a => a.Faction == Faction.Red));
+
+        // Every one of the eight WWII types is in the fight, and each is a guns-only prop:
+        // no radar, no data link, no countermeasures, no missiles.
+        var fielded = sim.Aircraft.Select(a => a.Model.Name).Distinct().OrderBy(n => n).ToList();
+        Assert.Equal(8, fielded.Count);
+        foreach (var a in sim.Aircraft)
+        {
+            Assert.True(a.Model.RadarRange == 0, $"{a.Model.Name}: WWII props have no radar");
+            Assert.False(a.Model.HasDataLink, $"{a.Model.Name}: WWII props have no data link");
+            Assert.True(a.Loadout.Missiles.Count == 0, $"{a.Model.Name}: WWII props carry no missiles");
+            Assert.True(a.Loadout.GunAmmo > 0, $"{a.Model.Name}: WWII props must carry guns");
+            Assert.True(a.Loadout.Flares == 0, $"{a.Model.Name}: WWII props carry no flares");
+            Assert.True(a.Loadout.Chaff == 0, $"{a.Model.Name}: WWII props carry no chaff");
+        }
+
+        // Pure air battle: no ground defenses or ships.
+        Assert.Empty(sim.GroundUnits);
+        Assert.Empty(sim.Ships);
+
+        // The WWII era area (10×10 km) and its North Atlantic geo frame.
+        Assert.Equal(Era.WorldWarTwo, sim.Area.Era);
+        Assert.Equal(10_000, sim.Area.Width, 3);
+        Assert.Equal(10_000, sim.Area.Depth, 3);
+    }
+
+    [Fact]
+    public void ColdWar_Fields_Eight_Jets_With_Early_Missiles()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+        var catalog = TestData.MissileCatalog();
+        var sim = Scenarios.ColdWar(roster).WithMissileCatalog(catalog).Build();
+
+        // Eight types, two aircraft each = 16 total, split 8/8 across the factions.
+        Assert.Equal(16, sim.Aircraft.Count);
+        Assert.Equal(8, sim.Aircraft.Count(a => a.Faction == Faction.Blue));
+        Assert.Equal(8, sim.Aircraft.Count(a => a.Faction == Faction.Red));
+
+        var fielded = sim.Aircraft.Select(a => a.Model.Name).Distinct().OrderBy(n => n).ToList();
+        Assert.Equal(8, fielded.Count);
+
+        // Each jet has radar but no data link, and carries the era's early missiles
+        // (resolved against the data catalog, not the built-ins).
+        foreach (var a in sim.Aircraft)
+        {
+            Assert.True(a.Model.RadarRange > 0, $"{a.Model.Name}: cold-war jets have radar");
+            Assert.False(a.Model.HasDataLink, $"{a.Model.Name}: cold-war jets have no data link");
+            Assert.True(a.Loadout.Missiles.Count > 0, $"{a.Model.Name}: cold-war jets carry missiles");
+        }
+
+        // The F-4C is the gunless exception (missiles only); the rest carry guns too.
+        var f4c = sim.Aircraft.First(a => a.Model.Name == "F-4C Phantom II");
+        Assert.Equal(0, f4c.Loadout.GunAmmo);
+        Assert.True(f4c.Loadout.Count(catalog.Find("AIM-7B")!) > 0);
+
+        // The standard ground/ship deployment comes along too.
+        Assert.Equal(6, sim.GroundUnits.Count);
+        Assert.Equal(2, sim.Ships.Count);
+
+        // The cold-war era area (20×20 km) and its North Sea geo frame.
+        Assert.Equal(Era.ColdWar, sim.Area.Era);
+        Assert.Equal(20_000, sim.Area.Width, 3);
+        Assert.Equal(20_000, sim.Area.Depth, 3);
+    }
+
     // --- WithArea placement scaling --------------------------------------------
 
     /// <summary>A 400×400 km (10× the modern era default) flat map with corner bases.</summary>

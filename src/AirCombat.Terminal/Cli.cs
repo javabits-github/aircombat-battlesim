@@ -32,12 +32,16 @@ public sealed record CliOptions
     /// <summary>Optional map file (a <c>--map</c> path or bare name); null = the scenario's map.</summary>
     public string? MapPath { get; init; }
 
-    /// <summary>The scenario to run (<c>skirmish</c> or <c>modern</c>).</summary>
+    /// <summary>
+    /// The scenario to run (<c>skirmish</c>, <c>modern</c>, <c>wwii</c>, or
+    /// <c>coldwar</c>).
+    /// </summary>
     public string ScenarioName { get; init; } = Cli.DefaultScenario;
 
     /// <summary>
-    /// Area scale factor for the <c>modern</c> scenario (×1 = the 40×40 km era default;
-    /// ×10 = a 400×400 km box). Unit placements scale with it. Ignored by <c>skirmish</c>.
+    /// Area scale factor for the multi-type era scenarios (<c>modern</c>, <c>wwii</c>,
+    /// <c>coldwar</c>; ×1 = the era's default box, ×10 = ten times that). Unit placements
+    /// scale with it. Ignored by <c>skirmish</c>.
     /// </summary>
     public double Scale { get; init; } = 1.0;
 

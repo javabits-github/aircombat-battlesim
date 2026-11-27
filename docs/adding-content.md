@@ -26,7 +26,7 @@ every `*.json` file by its `name` field.
 | `clAlpha` | number | Lift-curve slope per radian (default 6.0). |
 | `stallAoA` | number | Stall angle of attack, rad (default 0.35). |
 | `maxThrust` | number | Max thrust, N (afterburner, sea level). |
-| `militaryThrust` | number | Military (dry) thrust, N, sea level. Must be < `maxThrust`. |
+| `militaryThrust` | number | Military (dry) thrust, N, sea level. Must be ≤ `maxThrust` (equal for a prop — no afterburner, so the pilot's AB logic is a no-op). |
 | `maxG` | number | Sustained max load factor, g. |
 | `maxSpeed` | number | Max airspeed, m/s (drag-divergence cap). |
 | `stallSpeed` | number | Stall speed, m/s. Must be < `maxSpeed`. |
@@ -76,9 +76,10 @@ every `*.json` file by its `name` field.
 ### Fielding it
 
 A new aircraft is loaded into the roster automatically. To make it *fight*, add its `name`
-to a scenario's squadron list (see `Scenarios.ModernBattle` for the pattern — it fields a
-balanced Blue/Red split of the roster). The `skirmish` scenario is fixed to the fictional
-Fencer and does not pick up new types.
+to a scenario's squadron list (see `Scenarios.ModernBattle` / `Scenarios.WWII` /
+`Scenarios.ColdWar` for the pattern — each fields a balanced Blue/Red split of the roster
+in its era's area, all built on the shared `EraBattle` helper). The `skirmish` scenario is
+fixed to the fictional Fencer and does not pick up new types.
 
 ### What guards it
 
