@@ -261,4 +261,37 @@ public class SensorSystemTests
         Assert.False(observer.OwnContacts.Any(c => c.TargetId == target.Id),
             "A destroyed target's track should not coast as a ghost");
     }
+
+    [Fact]
+    public void Coasted_Contacts_Are_Emitted_In_Stable_TargetId_Order()
+    {
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 20_000));
+        // Three targets, all inside the 20 km radar range, with distinct sequential ids
+        // (t1 < t2 < t3, in creation order).
+        var t1 = NewAircraft(sim, Faction.Red, new Vec3(8_000, 0, 8_000));
+        var t2 = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000));
+        var t3 = NewAircraft(sim, Faction.Red, new Vec3(12_000, 0, 8_000));
+        // Add them in a non-id order so the track dictionary's insertion (and, without the
+        // fix, enumeration) order differs from the sorted order — this is what makes the
+        // assertion below a real regression guard rather than a tautology.
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(t3); sim.Aircraft.Add(t1); sim.Aircraft.Add(t2);
+
+        // Detect all three for a few ticks so each track has a velocity to coast on.
+        for (var i = 0; i < 5; i++) sim.Tick(0.1);
+        Assert.Equal(3, observer.OwnContacts.Count);
+
+        // Mask all three (outside the 20 km radar range) so they coast.
+        t1.Pos = new Vec3(30_000, 0, 8_000);
+        t2.Pos = new Vec3(31_000, 0, 8_000);
+        t3.Pos = new Vec3(32_000, 0, 8_000);
+        sim.Tick(0.1);
+
+        // The coasted contacts must be emitted in a stable, spec-defined order (ascending
+        // target id), not the dictionary's slot order. This pins the Q1 determinism fix:
+        // the picture is a pure function of the set of coasting targets.
+        var ids = observer.OwnContacts.Select(c => c.TargetId).ToList();
+        Assert.Equal(3, ids.Count);
+        Assert.Equal(ids.OrderBy(i => i).ToList(), ids);
+    }
 }

@@ -136,6 +136,53 @@ public class GroundTests
             $"Expected the reported (radial) velocity to be ~0 for tangential motion, got {contact.EstimatedVelocity.Length:F1} m/s (true speed {a.Speed} m/s)");
     }
 
+    // --- Track persistence / coasting (X11) --------------------------------------
+
+    [Fact]
+    public void Coasted_Ground_Contacts_Are_Emitted_In_Stable_TargetId_Order()
+    {
+        var sim = NewSim(width: 400_000);
+        var radar = new GroundRadar(sim.NextId())
+        {
+            Name = "EW Radar",
+            Faction = Faction.Red,
+            Position = new Vec3(0, 0, 0),
+            Range = 100_000,
+            Height = 100,
+        };
+        sim.AddGroundUnit(radar);
+
+        // Three enemy aircraft, all within the 100 km range (and horizon), with distinct
+        // sequential ids (t1 < t2 < t3, in creation order).
+        var t1 = NewAircraft(sim, Faction.Blue, new Vec3(40_000, 0, 8_000));
+        var t2 = NewAircraft(sim, Faction.Blue, new Vec3(50_000, 0, 8_000));
+        var t3 = NewAircraft(sim, Faction.Blue, new Vec3(60_000, 0, 8_000));
+        // Add them in a non-id order so the track dictionary's insertion (and, without the
+        // fix, enumeration) order differs from the sorted order — this is what makes the
+        // assertion below a real regression guard rather than a tautology.
+        sim.Aircraft.Add(t3); sim.Aircraft.Add(t1); sim.Aircraft.Add(t2);
+        // Record the starting strength so the L5 rule applies: Red started with zero
+        // aircraft, so it can never be "wiped out" and the battle keeps running (otherwise
+        // sim.Tick() would end on tick one and the ground sensor would stop updating).
+        sim.RecordStartingAircraft();
+
+        // Detect all three for a few ticks so each track has a velocity to coast on.
+        for (var i = 0; i < 5; i++) sim.Tick(0.1);
+        Assert.Equal(3, radar.Contacts.Count);
+
+        // Mask all three (beyond the 100 km range) so they coast.
+        t1.Pos = new Vec3(150_000, 0, 8_000);
+        t2.Pos = new Vec3(160_000, 0, 8_000);
+        t3.Pos = new Vec3(170_000, 0, 8_000);
+        sim.Tick(0.1);
+
+        // The coasted contacts must be emitted in a stable, spec-defined order (ascending
+        // target id), not the dictionary's slot order. This pins the Q1 determinism fix.
+        var ids = radar.Contacts.Select(c => c.TargetId).ToList();
+        Assert.Equal(3, ids.Count);
+        Assert.Equal(ids.OrderBy(i => i).ToList(), ids);
+    }
+
     // --- SAM fire control --------------------------------------------------------
 
     [Fact]

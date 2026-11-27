@@ -58,6 +58,7 @@ public sealed class GroundSensorSystem
         if (!_tracks.TryGetValue(g.Id, out var byTarget) || byTarget.Count == 0) return;
 
         var toRemove = new List<int>();
+        var coasting = new List<(int TargetId, Sensors.Track Track)>();
         foreach (var (targetId, track) in byTarget)
         {
             // Updated this tick → already in the contact list; do not duplicate it.
@@ -79,6 +80,19 @@ public sealed class GroundSensorSystem
                 continue;
             }
 
+            coasting.Add((targetId, track));
+        }
+
+        // Emit the coasted contacts in a stable, spec-defined order (by target id) rather
+        // than the dictionary's enumeration order: after a remove + re-add, slot reuse can
+        // reorder a Dictionary's enumeration, and that order feeds order-dependent
+        // data-link merges and pilot decisions. The target id is unique per track, so the
+        // sort is a total order — the picture becomes a pure function of the set of
+        // coasting targets, independent of slot history or runtime.
+        coasting.Sort((x, y) => x.TargetId.CompareTo(y.TargetId));
+        foreach (var (targetId, track) in coasting)
+        {
+            var gap = time - track.LastTime;
             // Coast: predict the position forward on the last velocity. While masked the
             // radar's Doppler is lost too, so the (noisier) track velocity is the best
             // honest estimate. The quality decays with the coast's age so a stale track
