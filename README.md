@@ -26,7 +26,9 @@ same core runs headless in CI, in the terminal, and (later) behind any other fro
   guidance category — is a JSON file, not code.
 - **Ground defenses** — early-warning radars, SAM batteries, and mobile truck-mounted SAMs.
 - **Ships, squadrons, terrain, weather** — surface ships, formation flying with orders and
-  leader replacement, flat or heightmap terrain, and a weather model.
+  leader replacement, flat or heightmap terrain, and a weather model that can vary over the
+  battle (gusting wind, building cloud, swinging visibility) — deterministic, a pure function
+  of the sim clock.
 
 ## Quick start
 

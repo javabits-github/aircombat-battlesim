@@ -214,8 +214,11 @@ Entries are alphabetical within each section.
 - **Tick** — One 0.1 s step of the simulation. The tick order (sensors → data link → EW → ground
   → ships → pilots → physics → weapons) matters and is fixed.
 - **Weather** — The scenario's atmospheric conditions: wind, visibility, cloud cover,
-  precipitation, temperature. It degrades sensor ranges (and is static per battle — dynamic
-  weather is a "Later" item).
+  precipitation, temperature. It degrades sensor ranges and missile reliability. Each
+  parameter is a base value that can optionally oscillate over the battle clock (a zero
+  amplitude = static, the historical behaviour), so the same engagement plays out differently
+  as the weather evolves — deterministically, a pure function of the sim clock. *Spatial*
+  weather (conditions varying by location/altitude) is a "Later" item.
 - **Wingman** — A non-leader member of a squadron.
 
 ## Rendering (terminal)

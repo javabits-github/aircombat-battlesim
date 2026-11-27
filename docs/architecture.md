@@ -59,6 +59,7 @@ determinism (a stable order is a stable result):
 
 | # | Step | What it does |
 |---|------|--------------|
+| 0 | **Clock + weather** | `Time += dt`, then `Weather.Advance(dt)` — the weather clock tracks the sim clock, so every consumer below reads the same current conditions this tick (a no-op on the values for static weather). |
 | 1 | **Air sensors** | `Sensors.UpdateContacts()` — each aircraft's radar/IR/visual sensors build its contact picture. |
 | 2 | **Ground sensors** | `GroundSensors.Update()` — ground radars and SAM fire-control radars update their tracks. |
 | 3 | **Data link** | `DataLink.Update()` — aircraft share contacts with same-faction peers. |
@@ -97,7 +98,10 @@ the single most important design rule in the project.
   split S, lag displacement roll, …). A pilot runs a maneuver as a timed profile; there is
   no per-maneuver class.
 - **`MapFile` and `Weather`** are plain data as well (see
-  [`adding-content.md`](adding-content.md)).
+  [`adding-content.md`](adding-content.md)). `Weather` is also *time-varying*: each parameter
+  is a base value that can oscillate over the battle clock (`base + amplitude·sin(2π·t/period +
+  phase)`); a zero amplitude is static, so the historical fixed weather is unchanged. The
+  oscillation is a pure function of the sim clock (no RNG, no wall clock) → deterministic.
 
 The payoff: adding a new airframe, missile, or map is a **data change**, not a code
 change, and it needs no per-type special cases anywhere in the sim.

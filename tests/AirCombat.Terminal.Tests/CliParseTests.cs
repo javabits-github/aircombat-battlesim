@@ -169,6 +169,24 @@ public class CliParseTests
     }
 
     [Fact]
+    public void Weather_Value_Is_Parsed()
+    {
+        var (options, error) = Cli.Parse(new[] { "--weather", "storm-varying" });
+
+        Assert.Null(error);
+        Assert.Equal("storm-varying", options!.WeatherName);
+    }
+
+    [Fact]
+    public void Weather_With_Missing_Value_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--weather" });
+
+        Assert.Null(options);
+        Assert.Contains("expects a value", error);
+    }
+
+    [Fact]
     public void Unknown_Argument_Fails()
     {
         var (options, error) = Cli.Parse(new[] { "--bogus" });

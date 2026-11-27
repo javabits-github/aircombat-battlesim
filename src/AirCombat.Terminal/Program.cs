@@ -30,7 +30,7 @@ internal static class Program
         var (options, parseError) = Cli.Parse(args);
         if (options is null) return Fail(parseError ?? "invalid arguments");
 
-        var sim = CreateSim(options.ScenarioName, options.Seed, options.MapPath, options.Scale, options.LaunchPct, options.SensorPct, out var scenarioError);
+        var sim = CreateSim(options.ScenarioName, options.Seed, options.MapPath, options.Scale, options.LaunchPct, options.SensorPct, options.WeatherName, out var scenarioError);
         if (scenarioError != null) return Fail(scenarioError);
 
         // Optional TacView (ACMI) export: an observer that records the battle to a file
@@ -125,7 +125,7 @@ internal static class Program
     /// scenario's map — e.g. a heightmap from <c>data/maps</c> — so the battle runs over
     /// real terrain.
     /// </summary>
-    private static BattleSimulation CreateSim(string scenarioName, int seed, string? mapPath, double scale, double launchPct, double? sensorPct, out string? error)
+    private static BattleSimulation CreateSim(string scenarioName, int seed, string? mapPath, double scale, double launchPct, double? sensorPct, string? weatherName, out string? error)
     {
         Scenario? scenario;
         switch (scenarioName)
@@ -155,6 +155,19 @@ internal static class Program
         // fraction is derived from this base with a small per-pilot spread in Build.
         if (sensorPct is { } pct)
             scenario = scenario.WithSensorPct(pct);
+
+        // Optional weather override (a --weather preset). Null = keep the scenario's default
+        // (clear). A *-varying* preset makes the conditions change over the battle.
+        if (weatherName is { } wn)
+        {
+            var weather = ResolveWeather(wn, out var weatherError);
+            if (weather is null)
+            {
+                error = weatherError;
+                return null!;
+            }
+            scenario = scenario.WithWeather(weather);
+        }
 
         // Load the missile catalog from data/missiles (data-driven weapons). If the
         // directory is missing, fall back to the built-in catalog so the sim still runs.
@@ -186,6 +199,28 @@ internal static class Program
 
         error = null;
         return scenario.Build();
+    }
+
+    /// <summary>
+    /// Resolve a <c>--weather</c> preset name to a <see cref="Weather"/>. The static presets
+    /// (<c>clear</c>, <c>overcast</c>, <c>storm</c>) are the historical fixed conditions; the
+    /// <c>*-varying</c> presets make the conditions oscillate over the battle clock. Returns
+    /// null and an error message for an unknown name.
+    /// </summary>
+    private static Weather? ResolveWeather(string name, out string? error)
+    {
+        switch (name.ToLowerInvariant())
+        {
+            case "clear": error = null; return Weather.Clear();
+            case "overcast": error = null; return Weather.Overcast();
+            case "storm": error = null; return Weather.Storm();
+            case "clear-varying": error = null; return Weather.ClearVarying();
+            case "overcast-varying": error = null; return Weather.OvercastVarying();
+            case "storm-varying": error = null; return Weather.StormVarying();
+            default:
+                error = $"unknown weather '{name}' (expected clear, overcast, storm, or a *-varying variant)";
+                return null;
+        }
     }
 
     /// <summary>

@@ -267,6 +267,25 @@ public sealed class Scenario
         SensorRangePct = pct,
     };
 
+    /// <summary>
+    /// Return a copy of this scenario that fights in the given weather (e.g. a
+    /// <see cref="Weather.StormVarying"/> for a battle whose conditions change over time).
+    /// </summary>
+    public Scenario WithWeather(Weather weather) => new()
+    {
+        Name = Name,
+        Era = Era,
+        Area = Area,
+        Weather = weather,
+        Squadrons = Squadrons,
+        GroundUnits = GroundUnits,
+        Ships = Ships,
+        Seed = Seed,
+        MissileCatalog = MissileCatalog,
+        LaunchRangePct = LaunchRangePct,
+        SensorRangePct = SensorRangePct,
+    };
+
     /// <summary>The weather for the battle (defaults to clear).</summary>
     public Weather Weather { get; init; } = Weather.Clear();
     /// <summary>The squadrons to deploy.</summary>

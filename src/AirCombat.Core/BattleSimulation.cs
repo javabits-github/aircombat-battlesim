@@ -367,6 +367,10 @@ public sealed class BattleSimulation
     {
         if (BattleOver) return;
         Time += dt;
+        // Advance the weather clock in lockstep with the sim clock, so every consumer below
+        // (sensors, physics, missiles) reads the same current conditions this tick. A no-op
+        // on the values for static weather (zero amplitudes); deterministic either way.
+        Weather.Advance(dt);
 
         // 1. Air sensors.
         Sensors.UpdateContacts();

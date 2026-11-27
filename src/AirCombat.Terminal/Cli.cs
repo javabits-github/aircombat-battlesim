@@ -60,6 +60,13 @@ public sealed record CliOptions
     /// than wingmen).
     /// </summary>
     public double? SensorPct { get; init; }
+
+    /// <summary>
+    /// Optional weather preset name (<c>clear</c>, <c>overcast</c>, <c>storm</c>, or the
+    /// time-varying <c>clear-varying</c> / <c>overcast-varying</c> / <c>storm-varying</c>);
+    /// null = keep the scenario's default weather (clear).
+    /// </summary>
+    public string? WeatherName { get; init; }
 }
 
 /// <summary>
@@ -92,6 +99,7 @@ public static class Cli
         var scale = 1.0;
         var launchPct = 1.0;
         double? sensorPct = null;
+        string? weatherName = null;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -154,6 +162,10 @@ public static class Cli
                         return (null, $"--sensor-pct expects a number in (0,1], got '{sensorPctArg}'");
                     sensorPct = sensorPctValue;
                     break;
+                case "--weather":
+                    if (i + 1 >= args.Length) return (null, "--weather expects a value");
+                    weatherName = args[++i];
+                    break;
                 default:
                     return (null, $"unknown argument '{args[i]}'");
             }
@@ -172,6 +184,7 @@ public static class Cli
             Scale = scale,
             LaunchPct = launchPct,
             SensorPct = sensorPct,
+            WeatherName = weatherName,
         }, null);
     }
 }
