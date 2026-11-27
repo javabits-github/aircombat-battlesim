@@ -18,7 +18,7 @@
   "rcs": 1.5,
   "jammerRange": 30000,
   "hasDataLink": true,
-  "gunAmmo": 600,
+  "gunAmmo": 200,
   "missiles": [
     { "name": "R-73", "count": 6 },
     { "name": "R-77", "count": 4 }

@@ -18,7 +18,7 @@
   "rcs": 0.8,
   "jammerRange": 30000,
   "hasDataLink": true,
-  "gunAmmo": 600,
+  "gunAmmo": 920,
   "missiles": [
     { "name": "AIM-9X", "count": 4 },
     { "name": "AIM-120D", "count": 8 }

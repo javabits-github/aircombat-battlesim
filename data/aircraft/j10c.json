@@ -18,7 +18,7 @@
   "rcs": 0.5,
   "jammerRange": 30000,
   "hasDataLink": true,
-  "gunAmmo": 600,
+  "gunAmmo": 200,
   "missiles": [
     { "name": "PL-10", "count": 6 },
     { "name": "PL-15", "count": 4 }

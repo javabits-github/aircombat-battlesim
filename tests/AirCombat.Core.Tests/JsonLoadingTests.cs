@@ -140,10 +140,14 @@ public class JsonLoadingTests
             CheckRange(m.RadarRange, 20_000, 250_000, $"{label} radar range (m)");
             CheckRange(m.VisualRange, 1_000, 10_000, $"{label} visual range (m)");
 
-            // Every shipped fighter carries at least a cannon and at least one air-to-air
-            // missile — a silent zero (a schema drift dropping the weapon fields) would
-            // otherwise field a weaponless airframe that can't fight.
-            Assert.True(m.GunAmmo > 0, $"{label}: must carry gun rounds");
+            // Every shipped fighter must be able to fight: it carries gun rounds and/or
+            // at least one air-to-air missile. The J-20 is the documented exception to
+            // the gun — it has no cannon (the only 5th-gen fighter without one) — but it
+            // carries IR missiles, so it still fights. A silent zero in *both* (a schema
+            // drift dropping the weapon fields) would field a weaponless airframe.
+            Assert.True(m.GunAmmo >= 0, $"{label}: gun rounds must not be negative");
+            Assert.True(m.GunAmmo > 0 || m.Missiles.Sum(s => s.Count) > 0,
+                $"{label}: must carry gun rounds or at least one air-to-air missile");
             Assert.True(m.Missiles.Sum(s => s.Count) > 0,
                 $"{label}: must carry at least one air-to-air missile");
         }

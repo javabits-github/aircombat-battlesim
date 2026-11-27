@@ -18,7 +18,7 @@
   "rcs": 2.0,
   "jammerRange": 30000,
   "hasDataLink": true,
-  "gunAmmo": 600,
+  "gunAmmo": 260,
   "missiles": [
     { "name": "R-33", "count": 4 },
     { "name": "R-35", "count": 2 }

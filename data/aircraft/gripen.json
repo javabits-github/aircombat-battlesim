@@ -18,7 +18,7 @@
   "rcs": 0.5,
   "jammerRange": 25000,
   "hasDataLink": true,
-  "gunAmmo": 600,
+  "gunAmmo": 120,
   "missiles": [
     { "name": "IRIS-T", "count": 4 },
     { "name": "Meteor", "count": 4 }
