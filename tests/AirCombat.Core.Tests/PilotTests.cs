@@ -1201,6 +1201,59 @@ public class PilotTests
     }
 
     [Fact]
+    public void A_Bingo_Call_Is_Made_Once_When_Fuel_Drops_Below_The_Bingo_Level()
+    {
+        var sim = NewSim();
+        // At the map center, ~24 km from the blue base: the distance-aware bingo is
+        // ~468 kg (24000 m / 300 m/s * 0.85 kg/s + 400 reserve). Start above it.
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), fuel: 500);
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Hold });
+
+        pilot.Update(sim, 0.1); // fuel 500 > bingo → no call
+        Assert.DoesNotContain(RadioCalls(sim), m => m.Contains("Bingo"));
+
+        a.Fuel = 300; // drop below the bingo level
+
+        pilot.Update(sim, 0.1); // fuel 300 < bingo → "Bingo fuel"
+        pilot.Update(sim, 0.1); // still below → latched, no repeat
+
+        var bingoCalls = RadioCalls(sim).Where(m => m.Contains("Bingo")).ToList();
+        Assert.True(bingoCalls.Count == 1,
+            $"Expected exactly one 'Bingo fuel' call, but found {bingoCalls.Count}");
+    }
+
+    [Fact]
+    public void A_Winchester_Call_Is_Made_Once_When_The_Last_Weapon_Is_Spent()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout().WithMissile(MissileTypes.Ir, 1), heading: 0);
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Hold }); // loiter, no target
+
+        pilot.Update(sim, 0.1); // has 1 missile → _hadWeaponsLastTick = true (no call: was null)
+        Assert.DoesNotContain(RadioCalls(sim), m => m.Contains("Winchester"));
+
+        a.Loadout.Consume(MissileTypes.Ir); // spend the last missile → unarmed
+
+        pilot.Update(sim, 0.1); // unarmed now, had weapons last tick → "Winchester"
+        pilot.Update(sim, 0.1); // unarmed, was unarmed → no repeat
+
+        var winchesterCalls = RadioCalls(sim).Where(m => m.Contains("Winchester")).ToList();
+        Assert.True(winchesterCalls.Count == 1,
+            $"Expected exactly one 'Winchester' call, but found {winchesterCalls.Count}");
+    }
+
+    [Fact]
     public void The_Radio_Call_Uses_The_Contact_Estimate_Not_The_True_Position()
     {
         var sim = NewSim();

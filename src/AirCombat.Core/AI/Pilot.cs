@@ -136,6 +136,15 @@ public sealed class Pilot
     // event so a maneuver is logged once when it starts, not every tick it runs. No RNG,
     // so it never shifts the sim's RNG sequence (the battle dynamics are unchanged).
     private ManeuverKind? _maneuverStartedThisTick;
+    // Whether the jet has called "Bingo fuel" (latched: once it reaches its bingo level it
+    // announces it once, never again — a pilot does not re-call bingo as its fuel estimate
+    // fluctuates). No RNG, so it never shifts the sim's RNG sequence.
+    private bool _hasCalledBingo;
+    // Whether the jet had air-to-air weapons last tick (null until the first tick, so a jet
+    // that starts unarmed never calls it). The "Winchester" call fires on the armed → unarmed
+    // edge (had weapons last tick, none now), mirroring the Guns-call _firingGuns /
+    // _firingGunsLastTick pattern. No RNG.
+    private bool? _hadWeaponsLastTick;
 
     private const double MaxTurn = 2.2; // rad/s of commanded yaw
     // Minimum safe altitude above the terrain (m AGL). Below this, a descending aircraft
@@ -230,6 +239,7 @@ public sealed class Pilot
         if (_maneuverStartedThisTick is { } m)
             sim.RaiseEvent(SimEventType.Maneuver, $"{a.Callsign} begins {m}");
         _firingGunsLastTick = _firingGuns; // remember for next tick's gun-fire transition
+        _hadWeaponsLastTick = a.Loadout.HasAirToAirWeapons; // remember for next tick's Winchester edge
     }
 
     /// <summary>
@@ -327,8 +337,10 @@ public sealed class Pilot
             }
         }
 
-        // 2. Fuel emergency.
-        if (a.Fuel < a.Model.FuelReserve && State != PilotState.Rtb)
+        // 2. Fuel emergency (distance-aware bingo): return to base when the fuel drops below
+        // the bingo level — the fuel needed to reach base at the current airspeed plus the
+        // reserve to hold on arrival. A jet far from base RTBs earlier than one near it.
+        if (a.Fuel < BingoFuel(sim) && State != PilotState.Rtb)
         {
             State = PilotState.Rtb;
             StateTime = 0;
@@ -659,6 +671,20 @@ public sealed class Pilot
         // addition to the tactical call; called once per gun attack, not every tick.
         if (_firingGuns && !_firingGunsLastTick)
             RaiseRadio(sim, RadioCallKind.Guns);
+
+        // Bingo fuel: the jet dropped below its (distance-aware) bingo level. A status call
+        // made in addition to the tactical call; latched so it is called once, not every tick.
+        if (!_hasCalledBingo && a.Fuel < BingoFuel(sim))
+        {
+            RaiseRadio(sim, RadioCallKind.Bingo);
+            _hasCalledBingo = true;
+        }
+
+        // Winchester: the jet just spent its last air-to-air weapon (armed → unarmed edge).
+        // Made in addition to the tactical call; called once, not every tick it is unarmed.
+        var hasWeapons = a.Loadout.HasAirToAirWeapons;
+        if (_hadWeaponsLastTick == true && !hasWeapons)
+            RaiseRadio(sim, RadioCallKind.Winchester);
     }
 
     /// <summary>
@@ -710,6 +736,21 @@ public sealed class Pilot
     private void RaiseRadio(BattleSimulation sim, RadioCallKind kind, int clock = 12, string? missile = null, int fox = 1)
     {
         sim.RaiseEvent(SimEventType.Radio, $"{Aircraft.Callsign}: {Radio.Phrase(kind, clock, missile, fox)}");
+    }
+
+    /// <summary>
+    /// The "bingo" fuel level (kg): the fuel needed to reach the base at the current
+    /// airspeed plus the reserve to hold on arrival. Distance-aware — a jet far from base
+    /// has a higher bingo than one near it, so it RTBs earlier. Honest: the jet's own
+    /// position, airspeed, and burn model, plus the base (public map info). No RNG.
+    /// </summary>
+    private double BingoFuel(BattleSimulation sim)
+    {
+        var a = Aircraft;
+        var basePos = sim.Area.BasePosition(Squadron.Faction);
+        var dist = a.DistanceTo(basePos);
+        var speed = Math.Max(a.Airspeed, a.Model.StallSpeed); // avoid a blowup when very slow
+        return dist / speed * a.Model.FuelBurn + a.Model.FuelReserve;
     }
 
     private void DoEngage(BattleSimulation sim, double dt)

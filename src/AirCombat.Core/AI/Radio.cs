@@ -30,6 +30,10 @@ public enum RadioCallKind
     Rtb,
     /// <summary>We are reforming the formation.</summary>
     Reform,
+    /// <summary>We are at bingo fuel (must return to base now to arrive with reserve).</summary>
+    Bingo,
+    /// <summary>We are out of air-to-air weapons.</summary>
+    Winchester,
 }
 
 /// <summary>
@@ -58,6 +62,8 @@ public static class Radio
         [RadioCallKind.WeaponsHeld] = "Weapons held",
         [RadioCallKind.Rtb] = "RTB, RTB",
         [RadioCallKind.Reform] = "Merging, merging",
+        [RadioCallKind.Bingo] = "Bingo fuel",
+        [RadioCallKind.Winchester] = "Winchester",
     };
 
     /// <summary>
