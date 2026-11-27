@@ -239,9 +239,16 @@ public sealed class Aircraft : IEntity
     /// Angle (rad, -π..π) between our nose and the target as seen from us.
     /// 0 = dead ahead, ±π = dead behind.
     /// </summary>
-    public double AspectTo(Aircraft target)
+    public double AspectTo(Aircraft target) => AspectToPosition(target.Pos);
+
+    /// <summary>
+    /// Angle (rad, -π..π) between our nose and a *position* as seen from us.
+    /// 0 = dead ahead, ±π = dead behind. Used to gate aspect-limited sensors (the IR lock)
+    /// on an *estimated* position rather than a target's true one (Q4).
+    /// </summary>
+    public double AspectToPosition(Vec3 pos)
     {
-        var toTarget = Vec3.HeadingOf(target.Pos - Pos);
+        var toTarget = Vec3.HeadingOf(pos - Pos);
         return MathUtil.WrapAngle(toTarget - Heading);
     }
 }

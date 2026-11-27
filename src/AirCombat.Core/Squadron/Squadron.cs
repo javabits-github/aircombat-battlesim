@@ -67,6 +67,24 @@ public sealed class Squadron
     /// <summary>The current leader (first surviving member).</summary>
     public Aircraft? Leader => Members.FirstOrDefault(m => m.Alive);
 
+    /// <summary>
+    /// The nearest enemy contact in the squadron leader's sensor picture (by range), or
+    /// null if the squadron has no leader or the leader sees no contacts. Shared by the
+    /// terminal and web front-ends for the "engage nearest" order (Q7: this was duplicated
+    /// verbatim in both).
+    /// </summary>
+    public Vec3? NearestContactPoint()
+    {
+        var leader = Leader;
+        if (leader == null) return null;
+
+        Vec3? best = null;
+        var bestD = double.MaxValue;
+        foreach (var c in leader.Contacts)
+            if (c.Range < bestD) { bestD = c.Range; best = c.EstimatedPosition; }
+        return best;
+    }
+
     /// <summary>Whether every member is destroyed.</summary>
     public bool IsWipedOut => !Members.Any(m => m.Alive);
 

@@ -185,20 +185,24 @@ public sealed class GroundSensorSystem
                 var track = GetTrack(g.Id, a.Id);
                 track.Update(measurement, _sim.Time);
                 track.Source = SensorType.Radar; // X11: ground radars only produce radar fixes
-                // Velocity comes from radar Doppler, which is accurate — not from the
-                // noisy position track (differentiating a coarse position fix amplifies
-                // its error into a wildly wrong velocity). The position stays the smoothed
-                // track; the velocity is the honest Doppler measurement.
+                // Velocity comes from radar Doppler, which is accurate (a few m/s of
+                // measurement error) — not from the noisy position track (differentiating
+                // a coarse position fix amplifies its error into a wildly wrong velocity).
+                // The position stays the smoothed track; the velocity is the honest Doppler
+                // measurement.
                 //
                 // A Doppler measures only the *radial* (line-of-sight) component of the
                 // target's velocity — the rate at which the range is closing/opening — not
-                // the full vector. The tangential (cross-track) component is invisible to
-                // a single stationary radar. Project the true velocity onto the line of
-                // sight so the shared picture carries what a real ground radar can actually
-                // see (R5): this closes the last true-state read in the contact pipeline and
-                // matches the air path, which derives velocity from its (noisy) track.
+                // the full vector. The tangential (cross-track) component is invisible to a
+                // single stationary radar. Project the true velocity onto the line of sight
+                // and add the Doppler's small measurement noise (Q3) so the shared picture
+                // carries what a real ground radar can actually see — accurate but not
+                // exact, matching the air path, which derives velocity from its (noisy)
+                // track.
                 var losDir = (a.Pos - g.Position).Normalized;
-                var radialVelocity = losDir * Vec3.Dot(a.Velocity, losDir);
+                var radial = Vec3.Dot(a.Velocity, losDir)
+                    + (_sim.Rng.NextDouble() * 2 - 1) * 3.0; // ±3 m/s Doppler error
+                var radialVelocity = losDir * radial;
                 contacts.Add(new Contact
                 {
                     TargetId = a.Id,

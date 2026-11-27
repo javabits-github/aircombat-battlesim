@@ -169,7 +169,11 @@ public sealed class ElectronicWarfareSuite
         foreach (var m in sim.Missiles)
         {
             if (m.State == MissileState.Dead || m.Decoyed || m.TargetId != a.Id) continue;
-            if ((m.Pos - a.Pos).Length > 1_000) continue;
+            // Q2: gate on the MAW's *estimated* range (a passive bearing+range measurement
+            // with sensor error), not the missile's true position — the trigger is honest,
+            // consistent with the rest of the suite (X10).
+            var est = EstimateInboundMissile(sim, m, a);
+            if ((est - a.Pos).Length > 1_000) continue;
 
             // One burst per missile (see _bursted). The first time a missile enters the
             // 1 km shell we pop a burst; we do not re-burst it on later ticks (or after it

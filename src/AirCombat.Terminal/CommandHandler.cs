@@ -197,7 +197,7 @@ public sealed class CommandHandler
             {
                 Kind = kind,
                 // Task point: the nearest detected enemy contact, else the area center.
-                Point = NearestContactPoint(sim, s) ?? sim.Area.Center,
+                Point = s.NearestContactPoint() ?? sim.Area.Center,
             },
             OrderKind.Move => new SquadronOrder
             {
@@ -206,24 +206,11 @@ public sealed class CommandHandler
                 // leader sees one, else fall back to the area center. (Always going to the
                 // center was not useful — a squadron ordered to "move" just drifted to a fixed
                 // point regardless of where the fight was.)
-                Point = NearestContactPoint(sim, s) ?? sim.Area.Center,
+                Point = s.NearestContactPoint() ?? sim.Area.Center,
             },
             _ => new SquadronOrder { Kind = kind },
         };
         s.SetOrder(sim, order);
-    }
-
-    /// <summary>The nearest enemy contact in the squadron leader's sensor picture.</summary>
-    private static Vec3? NearestContactPoint(BattleSimulation sim, Squadron s)
-    {
-        var leader = s.Leader;
-        if (leader == null) return null;
-
-        Vec3? best = null;
-        var bestD = double.MaxValue;
-        foreach (var c in leader.Contacts)
-            if (c.Range < bestD) { bestD = c.Range; best = c.EstimatedPosition; }
-        return best;
     }
 
     private static bool IsDigit(char k) => k >= '0' && k <= '9';

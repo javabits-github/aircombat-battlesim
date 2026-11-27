@@ -132,8 +132,13 @@ public class GroundTests
         sim.GroundSensors.Update();
 
         var contact = radar.Contacts.Single(c => c.TargetId == a.Id);
-        Assert.True(contact.EstimatedVelocity.Length < 1,
-            $"Expected the reported (radial) velocity to be ~0 for tangential motion, got {contact.EstimatedVelocity.Length:F1} m/s (true speed {a.Speed} m/s)");
+        // Q3: the Doppler now carries ±3 m/s of measurement noise, so the reported (radial)
+        // velocity for purely tangential motion is 0 ± 3 m/s — small, but not exactly zero.
+        // The key R5 check is unchanged: it is a tiny fraction of the full 300 m/s speed (the
+        // radial component, not the full velocity vector), so the bound sits just above the
+        // noise floor and far below the true speed.
+        Assert.True(contact.EstimatedVelocity.Length < 3.5,
+            $"Expected the reported (radial) velocity to be within the ~3 m/s Doppler noise for tangential motion, got {contact.EstimatedVelocity.Length:F1} m/s (true speed {a.Speed} m/s)");
     }
 
     // --- Track persistence / coasting (X11) --------------------------------------

@@ -131,25 +131,12 @@ public sealed class BattleRunner
             OrderKind.Engage or OrderKind.Move => new SquadronOrder
             {
                 Kind = kind,
-                Point = NearestContactPoint(s) ?? Sim.Area.Center,
+                Point = s.NearestContactPoint() ?? Sim.Area.Center,
             },
             _ => new SquadronOrder { Kind = kind },
         };
         s.SetOrder(Sim, order);
         return true;
-    }
-
-    /// <summary>The nearest enemy contact in the squadron leader's sensor picture.</summary>
-    private static Vec3? NearestContactPoint(Squadron s)
-    {
-        var leader = s.Leader;
-        if (leader == null) return null;
-
-        Vec3? best = null;
-        var bestD = double.MaxValue;
-        foreach (var c in leader.Contacts)
-            if (c.Range < bestD) { bestD = c.Range; best = c.EstimatedPosition; }
-        return best;
     }
 
     /// <summary>

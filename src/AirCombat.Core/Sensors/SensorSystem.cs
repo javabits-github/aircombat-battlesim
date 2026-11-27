@@ -183,10 +183,19 @@ public sealed class SensorSystem
                         error: 40 + dist * 0.004));
 
                 // IR lock (aspect-limited, for the IR missile).
-                if (ir != null && dist < irLockRange && Math.Abs(a.AspectTo(e)) < ir.MaxAspect)
-                    best = Better(best, MakeContact(a, e, dist, irLockRange, SensorType.Infrared,
-                        quality: 0.7 + 0.3 * (1 - dist / irLockRange),
-                        error: 60 + dist * 0.006));
+                if (ir != null && dist < irLockRange)
+                {
+                    // Q4: gate the aspect on the sensor's *estimated* position of the target
+                    // (its current track), not the true position — a real IR seeker acquires
+                    // on what it has measured. On the first tick there is no track yet, so the
+                    // gate passes and the first fix establishes the track (a real seeker
+                    // acquires on a rough first bearing).
+                    var irTrack = PeekTrack(a.Id, e.Id);
+                    if (irTrack == null || Math.Abs(a.AspectToPosition(irTrack.Position)) < ir.MaxAspect)
+                        best = Better(best, MakeContact(a, e, dist, irLockRange, SensorType.Infrared,
+                            quality: 0.7 + 0.3 * (1 - dist / irLockRange),
+                            error: 60 + dist * 0.006));
+                }
 
                 if (best == null) continue;
 
@@ -236,6 +245,18 @@ public sealed class SensorSystem
             byTarget[targetId] = track;
         }
         return track;
+    }
+
+    /// <summary>
+    /// The existing track for a target, or null if none — without creating one. Used to read
+    /// a track's current estimate (e.g. for the IR aspect gate) without the side effect of
+    /// <see cref="GetTrack"/>, which would leave an un-updated (ghost) track for a target the
+    /// sensors do not actually see.
+    /// </summary>
+    private Track? PeekTrack(int observerId, int targetId)
+    {
+        if (!_tracks.TryGetValue(observerId, out var byTarget)) return null;
+        return byTarget.TryGetValue(targetId, out var track) ? track : null;
     }
 
     /// <summary>

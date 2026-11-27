@@ -47,6 +47,16 @@ public sealed class Pilot
     public required Squadron Squadron { get; init; }
 
     /// <summary>
+    /// Create the pilot and its radio step (Q5). The radio collaborator is created here (not
+    /// in a field initializer, where <c>this</c> is unavailable) and holds a reference back to
+    /// this pilot to read its live <see cref="State"/> / <see cref="Aircraft"/> /
+    /// <see cref="Squadron"/>. The init properties are set after the constructor body runs,
+    /// but <see cref="PilotRadio"/> only stores the reference here — it reads them at call
+    /// time, once the pilot is fully constructed.
+    /// </summary>
+    public Pilot() => _radio = new(this);
+
+    /// <summary>
     /// The fraction of a missile's launch range at which this pilot will fire (0..1).
     /// 1.0 = fire as soon as the target is in envelope (the full launch range); a lower
     /// value (e.g. 0.9) makes the pilot wait until the target is closer (90% of the launch
@@ -111,40 +121,17 @@ public sealed class Pilot
     private int _maneuverSide;
     private double _maneuverTime;
 
-    // Radio / communications state (see <see cref="Radio"/>). The pilot reports only what
-    // its own sensors + data link show (honest sensing): new contacts from its picture,
-    // the MAW's missile type, and its own state transitions. No RNG is used, so the calls
-    // are a pure function of the (deterministic) state and never shift the sim's RNG
-    // sequence (the battle dynamics are unchanged).
-    // The enemy contacts this pilot has already reported. A contact is reported once per
-    // appearance: it is "new" while it is in the picture but not yet in this set. (The
-    // sensor's coasting window keeps a temporarily-masked target in the picture, so a
-    // contact does not flicker in and out and re-trigger the call.)
-    private readonly HashSet<int> _reportedContacts = new();
-    // The missile type launched this tick (set in DoAttack, read by RadioCall, cleared each
-    // tick in Update). Drives the "Fox N" launch call (via the type's FoxNumber). Not
-    // squadron-deduped: each pilot calls its own launch.
-    private MissileType? _launchedThisTick;
-    // Whether the cannon fired this tick (set in DoAttack from FireGuns, cleared each tick
-    // in Update) and whether it fired last tick. The "Guns guns guns" call is made on the
-    // transition into gun fire (firing this tick but not last) — the cannon fires
-    // continuously, so it must not be repeated every tick. Not squadron-deduped.
-    private bool _firingGuns;
-    private bool _firingGunsLastTick;
+    // Radio / communications state (Q5: split into <see cref="PilotRadio"/>). The pilot
+    // reports only what its own sensors + data link show (honest sensing); the calls are a
+    // pure function of the (deterministic) state (no RNG), so they never shift the sim's
+    // RNG sequence (the battle dynamics are unchanged). The radio step runs after the state
+    // settles (see Update); DoAttack reports its launch / gun-fire actions to it.
+    private readonly PilotRadio _radio;
     // The maneuver that began this tick (set in StartManeuver on the rising edge — the
     // maneuver was None before — and cleared each tick in Update). Drives the Maneuver
     // event so a maneuver is logged once when it starts, not every tick it runs. No RNG,
     // so it never shifts the sim's RNG sequence (the battle dynamics are unchanged).
     private ManeuverKind? _maneuverStartedThisTick;
-    // Whether the jet has called "Bingo fuel" (latched: once it reaches its bingo level it
-    // announces it once, never again — a pilot does not re-call bingo as its fuel estimate
-    // fluctuates). No RNG, so it never shifts the sim's RNG sequence.
-    private bool _hasCalledBingo;
-    // Whether the jet had air-to-air weapons last tick (null until the first tick, so a jet
-    // that starts unarmed never calls it). The "Winchester" call fires on the armed → unarmed
-    // edge (had weapons last tick, none now), mirroring the Guns-call _firingGuns /
-    // _firingGunsLastTick pattern. No RNG.
-    private bool? _hadWeaponsLastTick;
     // Whether the current target was within visual range last tick. The pre-engagement
     // combat spread (the element getting into position for the close-in fight) fires on the
     // rising edge into WVR — a pilot spreads once when the merge begins, not every tick it
@@ -184,15 +171,14 @@ public sealed class Pilot
         // can see it (and it's an enemy), otherwise fall back to the usual acquisition.
         if (Squadron.Order.TargetId is { } orderedId)
         {
-            var ordered = sim.GetAircraft(orderedId);
-            if (ordered is { Alive: true } && ordered.Faction != Aircraft.Faction)
+            // Q4: adopt the ordered target only if we actually hold a contact on it. Contacts
+            // are enemies-only and a dead target's track drops, so a contact implies (alive,
+            // enemy) — no truth read needed.
+            var c = ContactFor(orderedId);
+            if (c != null)
             {
-                var c = ContactFor(orderedId);
-                if (c != null)
-                {
-                    TargetId = orderedId;
-                    return InWeaponEnvelope(c) ? PilotState.Attack : PilotState.Engage;
-                }
+                TargetId = orderedId;
+                return InWeaponEnvelope(c) ? PilotState.Attack : PilotState.Engage;
             }
         }
 
@@ -230,8 +216,7 @@ public sealed class Pilot
         }
 
         var prevState = State;
-        _launchedThisTick = null; // reset; DoAttack sets it if a missile launches this tick
-        _firingGuns = false;      // reset; DoAttack sets it if the cannon fires this tick
+        _radio.BeginTick(); // reset the per-tick radio edges; DoAttack records this tick's actions
         _maneuverStartedThisTick = null; // reset; StartManeuver sets it if a maneuver begins
         UpdateBody(sim, dt);
         // If the jet left the Rtb state mid-flare-down (e.g. an inbound missile triggered
@@ -239,12 +224,11 @@ public sealed class Pilot
         // jet that is not on a controlled approach must not be allowed to reach the ground.
         if (State != PilotState.Rtb)
             a.Landing = false;
-        RadioCall(sim, prevState);
+        _radio.Call(sim, prevState);
         // Maneuver: a maneuver began this tick (rising edge) → log it once.
         if (_maneuverStartedThisTick is { } m)
             sim.RaiseEvent(SimEventType.Maneuver, $"{a.Callsign} begins {m}");
-        _firingGunsLastTick = _firingGuns; // remember for next tick's gun-fire transition
-        _hadWeaponsLastTick = a.Loadout.HasAirToAirWeapons; // remember for next tick's Winchester edge
+        _radio.EndTick(a); // remember last tick's values for next tick's edge detection
     }
 
     /// <summary>
@@ -289,7 +273,10 @@ public sealed class Pilot
         if (State == PilotState.Evade)
         {
             a.Afterburner = false;
-            var stillThreat = TargetId is { } tid && sim.GetAircraft(tid) is { Alive: true };
+            // Q4: the threat persists only while we hold a contact on it — a dead or
+            // out-of-range target's contact disappears, so the pilot cannot (and need not)
+            // read the target's true Alive state to know the threat is gone.
+            var stillThreat = TargetId is { } tid && ContactFor(tid) != null;
             State = Squadron.Order.Kind == OrderKind.Engage && stillThreat
                 ? PilotState.Engage
                 : PilotState.Reform;
@@ -608,148 +595,14 @@ public sealed class Pilot
         ApplyTerrainAvoidance(sim);
     }
 
-    // --- Radio / communications ---------------------------------------------------
-    //
-    // The pilot talks over the tactical net. Honest sensing: every call describes only
-    // what the pilot's own sensors + data link show (its contact picture) and its own
-    // state — never the target's true state. No RNG is used, so the calls are a pure
-    // function of the (deterministic) state and never shift the sim's RNG sequence.
-
-    /// <summary>
-    /// Make a radio call for this tick, if the situation warrants one. Runs after the
-    /// state settles (see <see cref="Update"/>). The tactical call is at most one per
-    /// tick, by priority: missile inbound &gt; new contact &gt; state transition. A Fox
-    /// launch call and a "Guns guns guns" call are made <b>in addition to</b> the tactical
-    /// call — a launch or a gun attack must not preempt "Weapons free" or a contact
-    /// call-out, and the contact picture is always refreshed first so an action tick never
-    /// leaves it stale. The Guns call fires once on the transition into gun fire (the
-    /// cannon fires continuously, so it is not repeated every tick).
-    ///
-    /// <para><b>Squadron dedup.</b> Contact call-outs are deduped at the squadron level
-    /// (<see cref="Squadron.ReportedContacts"/>): the first pilot to detect a contact makes
-    /// the call and the rest of the squadron (who see the same contact via the data link)
-    /// stay silent, so a contact is called out once, not once per pilot. The first contact
-    /// the squadron reports gets the classic "bandit bandit" alert; later new contacts get
-    /// a bearing report ("contact at X o'clock"). Fox and Guns calls are not deduped: each
-    /// pilot calls its own launch / gun attack.</para>
-    /// </summary>
-    private void RadioCall(BattleSimulation sim, PilotState prevState)
-    {
-        var a = Aircraft;
-        var ew = sim.GetEwSuite(a.Id);
-        var threat = ew?.InboundMissile ?? sim.IncomingMissileOn(a.Id);
-
-        // Always refresh the contact picture first, so the calls below (and the squadron
-        // dedup set) reflect the current sensors even on a tick that ends in a Fox call.
-        var newContact = UpdateReportedContacts(sim);
-
-        // Tactical call (at most one): missile inbound > new contact > state transition.
-        if (State == PilotState.Evade && prevState != PilotState.Evade)
-        {
-            // Missile inbound / break: on the transition into Evade (safety-critical).
-            RaiseRadio(sim, threat != null ? RadioCallKind.MissileInbound : RadioCallKind.Break,
-                missile: threat?.Type.Name);
-        }
-        else if (newContact != null)
-        {
-            // New enemy contact: "bandit" for the first one the squadron reports, a
-            // bearing report ("contact at X o'clock") for each later new contact.
-            var clock = Radio.ClockPosition(a.Heading, a.Pos, newContact.EstimatedPosition);
-            var kind = Squadron.ReportedContacts.Count == 0 ? RadioCallKind.Bandit : RadioCallKind.Contact;
-            RaiseRadio(sim, kind, clock: clock);
-            Squadron.ReportedContacts.Add(newContact.TargetId);
-        }
-        else
-        {
-            // State transition calls (weapons free/held, RTB, merging).
-            var call = DecideTransitionCall(prevState, State);
-            if (call != null)
-                RaiseRadio(sim, call.Value);
-        }
-
-        // Fox: a missile was launched this tick (DoAttack set _launchedThisTick). Made in
-        // addition to the tactical call above; each pilot calls its own launch.
-        if (_launchedThisTick is { } launched)
-            RaiseRadio(sim, RadioCallKind.Fox, fox: launched.FoxNumber);
-
-        // Guns: the cannon started firing this tick (firing now, not last tick). Made in
-        // addition to the tactical call; called once per gun attack, not every tick.
-        if (_firingGuns && !_firingGunsLastTick)
-            RaiseRadio(sim, RadioCallKind.Guns);
-
-        // Bingo fuel: the jet dropped below its (distance-aware) bingo level. A status call
-        // made in addition to the tactical call; latched so it is called once, not every tick.
-        if (!_hasCalledBingo && a.Fuel < BingoFuel(sim))
-        {
-            RaiseRadio(sim, RadioCallKind.Bingo);
-            _hasCalledBingo = true;
-        }
-
-        // Winchester: the jet just spent its last air-to-air weapon (armed → unarmed edge).
-        // Made in addition to the tactical call; called once, not every tick it is unarmed.
-        var hasWeapons = a.Loadout.HasAirToAirWeapons;
-        if (_hadWeaponsLastTick == true && !hasWeapons)
-            RaiseRadio(sim, RadioCallKind.Winchester);
-    }
-
-    /// <summary>
-    /// Refresh <see cref="_reportedContacts"/> to match the current contact picture and
-    /// return the first enemy contact worth calling out (or null). Honest: iterates the
-    /// pilot's own <see cref="Aircraft.Contacts"/> (sensors + data link), not truth. A
-    /// contact is worth calling out only if it is new to this pilot *and* not already in
-    /// <see cref="Squadron.ReportedContacts"/> — i.e. no one in the squadron has called it
-    /// out yet (squadron dedup: one pilot per contact, no repeats).
-    /// </summary>
-    private Contact? UpdateReportedContacts(BattleSimulation sim)
-    {
-        var a = Aircraft;
-        var current = new HashSet<int>(a.Contacts.Count);
-        Contact? newContact = null;
-        foreach (var c in a.Contacts)
-        {
-            var target = sim.GetAircraft(c.TargetId);
-            if (target is not { Alive: true } || target.Faction == a.Faction) continue;
-            current.Add(c.TargetId);
-            if (newContact == null
-                && !_reportedContacts.Contains(c.TargetId)
-                && !Squadron.ReportedContacts.Contains(c.TargetId))
-                newContact = c;
-        }
-        _reportedContacts.Clear();
-        foreach (var id in current) _reportedContacts.Add(id);
-        return newContact;
-    }
-
-    /// <summary>
-    /// The radio call for a state transition, or null if none. Entering Evade is handled
-    /// separately (missile inbound / break); leaving Attack to Reform is "weapons held".
-    /// </summary>
-    private static RadioCallKind? DecideTransitionCall(PilotState prev, PilotState now)
-    {
-        if (prev == now) return null;
-        if (now == PilotState.Reform)
-            return prev == PilotState.Attack ? RadioCallKind.WeaponsHeld : RadioCallKind.Reform;
-        return now switch
-        {
-            PilotState.Attack => RadioCallKind.WeaponsFree,
-            PilotState.Rtb => RadioCallKind.Rtb,
-            _ => null,
-        };
-    }
-
-    /// <summary>Raise a radio event: the callsign followed by the phrase (e.g. "Hawkeye 1: Bandit bandit").</summary>
-    private void RaiseRadio(BattleSimulation sim, RadioCallKind kind, int clock = 12, string? missile = null, int fox = 1)
-    {
-        sim.RaiseEvent(SimEventType.Radio, $"{Aircraft.Callsign}: {Radio.Phrase(kind, clock, missile, fox)}");
-    }
-
     /// <summary>
     /// The "bingo" fuel level (kg): the fuel needed to reach the base at the current
     /// airspeed plus the reserve to hold on arrival. Distance-aware — a jet far from base
     /// has a higher bingo than one near it, so it RTBs earlier. Honest: the jet's own
-    /// position, airspeed, and burn model, plus the base (public map info). No RNG.
+    /// position, airspeed, and burn model, plus the base (public map info). No RNG. Used by
+    /// both the RTB decision (above) and the radio "Bingo fuel" call (<see cref="PilotRadio"/>).
     /// </summary>
-    private double BingoFuel(BattleSimulation sim)
+    internal double BingoFuel(BattleSimulation sim)
     {
         var a = Aircraft;
         var basePos = sim.Area.BasePosition(Squadron.Faction);
@@ -777,27 +630,22 @@ public sealed class Pilot
     {
         var a = Aircraft;
         var target = TargetId.HasValue ? sim.GetAircraft(TargetId.Value) : null;
-        if (target is not { Alive: true })
+        var contact = target != null ? ContactFor(target.Id) : null;
+        // Q4: the pilot knows the target only through its contact. A dead or out-of-range
+        // target has no contact (a dead target's coast track drops immediately), so a lost
+        // contact means re-acquire — the pilot cannot tell death from loss; it just sees the
+        // track go and looks for the next target.
+        if (contact == null)
         {
             TargetId = null;
             target = AcquireTarget(sim);
+            contact = target != null ? ContactFor(target.Id) : null;
         }
 
-        if (target == null)
+        if (target == null || contact == null)
         {
-            // On the task point with nothing to shoot: fly a search circle. A jet
-            // cannot hover, so "search the area" means turning, not sitting still.
-            if (CloseEnough(TaskPoint, 1_500)) LoiterCircle(sim, TaskPoint, dt);
-            else NavigateTo(TaskPoint, dt);
-            return;
-        }
-
-        var contact = ContactFor(target.Id);
-        if (contact == null)
-        {
-            TargetId = null; // track lost (out of sensor range / masked)
-            // Keep searching the task point rather than flying straight off into
-            // nothing; the target will be re-acquired next tick if it reappears.
+            // On the task point with nothing to shoot: fly a search circle. A jet cannot
+            // hover, so "search the area" means turning, not sitting still.
             if (CloseEnough(TaskPoint, 1_500)) LoiterCircle(sim, TaskPoint, dt);
             else NavigateTo(TaskPoint, dt);
             return;
@@ -852,19 +700,13 @@ public sealed class Pilot
     {
         var a = Aircraft;
         var target = TargetId.HasValue ? sim.GetAircraft(TargetId.Value) : null;
-        if (target is not { Alive: true })
-        {
-            TargetId = null;
-            State = PilotState.Reform;
-            StateTime = 0;
-            ClearManeuver();
-            return;
-        }
-
-        var contact = ContactFor(target.Id);
+        var contact = target != null ? ContactFor(target.Id) : null;
+        // Q4: the pilot knows the target only through its contact; a dead or lost target has
+        // no contact, so a lost contact ends the attack (the pilot cannot tell death from
+        // loss — it just sees the track go and reforms).
         if (contact == null)
         {
-            TargetId = null; // lost the track
+            TargetId = null;
             State = PilotState.Reform;
             StateTime = 0;
             ClearManeuver();
@@ -886,7 +728,7 @@ public sealed class Pilot
             if (sim.Weapons.TryLaunchMissile(a, contact, type, LaunchRangePct))
             {
                 _reaction = Math.Max(0.5, 2.0 - a.Skill * 1.5);
-                _launchedThisTick = type; // RadioCall turns this into a "Fox N" call
+                _radio.SetLaunched(type); // the radio step turns this into a "Fox N" call
                 // After a launch, spread away to dodge the counter-attack. BFM (the combat
                 // spread) only starts at WVR / after the merge: at WVR the element runs a
                 // combat spread; at BVR (before the merge) it breaks / splits instead. With
@@ -901,8 +743,8 @@ public sealed class Pilot
         }
 
         // Guns at close range (visual lock). FireGuns reports whether rounds actually went
-        // out; RadioCall turns the *start* of a gun attack into a "Guns guns guns" call.
-        _firingGuns = sim.Weapons.FireGuns(a, contact, dt);
+        // out; the radio step turns the *start* of a gun attack into a "Guns guns guns" call.
+        _radio.SetFiringGuns(sim.Weapons.FireGuns(a, contact, dt));
 
         // Disengage when it no longer makes sense.
         var noWeapons = !a.Loadout.HasAirToAirWeapons;

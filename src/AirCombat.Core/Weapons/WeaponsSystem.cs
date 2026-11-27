@@ -351,12 +351,25 @@ public sealed class WeaponsSystem
                 if (m.Type.ReacquireDelay > 0 && m.Age - m.DecoyAge >= m.Type.ReacquireDelay)
                 {
                     var orig = m.OriginalTargetId.HasValue ? _sim.GetAircraft(m.OriginalTargetId.Value) : null;
-                    if (orig is { Alive: true } && (orig.Pos - m.Pos).Length <= m.Type.SeekerRange)
+                    if (orig is { Alive: true })
                     {
-                        m.Decoyed = false;
-                        m.TargetId = orig.Id;
-                        m.SeekerTrack = null; // re-acquire from a fresh track, not the stale one
-                        _sim.RaiseEvent(SimEventType.Info, $"{m.Type.Name} re-acquires its target");
+                        // Q4: the seeker re-locks the original target if its *predicted*
+                        // position (the last track coasted forward on its velocity, or the
+                        // true position if it holds no track) is within seeker range — not the
+                        // true distance. A real re-acquiring seeker searches from where it
+                        // last had the target; the coast is a tight estimate, so the gate
+                        // barely moves. (The Alive check stays: a dead, grounded target is not
+                        // a valid lock, which a real seeker's target validation rejects.)
+                        var estPos = m.SeekerTrack is { HasFix: true } t
+                            ? t.Position + t.Velocity * (m.Age - t.LastTime)
+                            : orig.Pos;
+                        if ((estPos - m.Pos).Length <= m.Type.SeekerRange)
+                        {
+                            m.Decoyed = false;
+                            m.TargetId = orig.Id;
+                            m.SeekerTrack = null; // re-acquire from a fresh track, not the stale one
+                            _sim.RaiseEvent(SimEventType.Info, $"{m.Type.Name} re-acquires its target");
+                        }
                     }
                 }
             }
@@ -369,7 +382,15 @@ public sealed class WeaponsSystem
                 // guidance; if the datalink picture is lost it goes pitbull (inertial
                 // flight to the last intercept solution) until the seeker activates; with
                 // neither it coasts straight on its last velocity.
-                var dist = (target!.Pos - m.Pos).Length;
+                // Q4: the seeker gates on its own *estimate* of the target's range, not the
+                // true distance. While it is actively tracking (a fresh track) it uses the
+                // track's position — a tight CA estimate a few metres from truth, so the gate
+                // barely moves. When the track is stale or absent (the seeker has been in
+                // midcourse, or this is the first tick) it falls back to the true distance to
+                // (re-)acquire — a single bootstrap read, like the IR sensor's first tick.
+                var trackFresh = m.SeekerTrack is { HasFix: true } t && m.Age - t.LastTime <= StaleTrackGap;
+                var seekerPos = trackFresh ? m.SeekerTrack!.Position : target!.Pos;
+                var dist = (seekerPos - m.Pos).Length;
                 if (dist <= m.Type.SeekerRange)
                 {
                     m.PitbullActive = false; // the seeker has taken over; leave pitbull
@@ -433,7 +454,7 @@ public sealed class WeaponsSystem
                         // while an off-course shot turns once toward the intercept solution.
                         if (!m.PitbullActive)
                         {
-                            RecordLockLoss(m, target); // diagnostic: record why the datalink picture was lost
+                            RecordLockLoss(m, target!); // diagnostic: record why the datalink picture was lost (target is non-null: this branch is under `targetAlive`)
                             var dtSince = m.Age - m.LastEstTime;
                             var estPos = m.LastEstPos + m.LastEstVel * dtSince + m.LastEstAcc * (dtSince * dtSince * 0.5);
                             var tGo = Math.Max(1.0, (estPos - m.Pos).Length) / Math.Max(1.0, m.Speed);
@@ -579,17 +600,18 @@ public sealed class WeaponsSystem
         // (Guarded: the turn rate is a per-second quantity, undefined at dt = 0.)
         m.LoadFactor = dt > 0 ? (t * angle / dt) * m.Speed / FlightModel.G : 1.0;
 
-        // The induced drag from the turn bleeds energy (R6): a missile sustaining a hard
-        // turn slows below its cruise speed and recovers toward it when it flies straight.
-        // The bleed is *linear* in the excess load factor (a proxy for the induced drag):
-        // a quadratic (the true induced drag ∝ L²) would collapse the speed to ~0 for a
-        // full-rate turn (~1900 g for the IR) and break the tGo-based prediction. The
-        // linear form is bounded (a real rocket motor still has thrust, so the speed never
-        // collapses to zero): a high-G chase — an IR missile after a hard-evading target —
-        // bleeds hard and loses the energy to keep up, matching a real missile fighting its
-        // own turn. The load factor is computed from the current speed, so a missile that
-        // has already bled turns at a lower G and the bleed eases — a stable equilibrium,
-        // not a collapse.
+        // The induced drag from the turn bleeds energy (R6): the speed is set each tick
+        // to the *design* speed reduced by a factor proportional to the excess load (a
+        // proxy for the induced drag). A quadratic (the true induced drag ∝ L²) would
+        // collapse the speed to ~0 for a full-rate turn (~1900 g for the IR) and break the
+        // tGo-based prediction; the linear form is bounded (a real rocket motor still has
+        // thrust, so the speed never collapses to zero). A high-G chase — an IR missile
+        // after a hard-evading target — bleeds hard and loses the energy to keep up,
+        // matching a real missile fighting its own turn. The speed is recomputed from the
+        // *design* speed each tick (not integrated), so a missile that flies straight snaps
+        // straight back to full speed; and because the load factor scales with the current
+        // speed, a bled missile turns at a lower G and the bleed eases — bounded, not a
+        // collapse.
         var excessLoad = Math.Max(0.0, m.LoadFactor - 1.0);
         var speed = m.Type.Speed / (1.0 + 0.0005 * excessLoad);
         m.Vel = direction * speed;

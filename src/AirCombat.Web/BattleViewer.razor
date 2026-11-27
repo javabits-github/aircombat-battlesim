@@ -166,6 +166,10 @@
                          @onclick="() => SelectSquadron(s.Index)">
                         <span class="dot @(s.Faction == (int)Faction.Blue ? "blue" : "red")"></span>
                         <span class="squadron-name">@s.Name</span>
+                        @if (s.LeaderCallsign is { } leader)
+                        {
+                            <span class="squadron-leader">@leader</span>
+                        }
                         <span class="squadron-order">@((OrderKind)s.Order)</span>
                         <b>@s.Alive/@s.Total</b>
                     </div>
@@ -414,7 +418,10 @@
         var ct = _cts!.Token;
         while (!ct.IsCancellationRequested)
         {
-            if (!_paused && !_runner.Sim.BattleOver)
+            // Read the outcome from the frame snapshot, not the live sim: the view renders
+            // only from FrameData (the sim→view seam), so the loop's stop condition must
+            // come from the same snapshot the rest of the view uses (Q8).
+            if (!_paused && !_frame.BattleOver)
             {
                 var ticks = Math.Max(1, (int)Math.Round(_speed));
                 for (var i = 0; i < ticks; i++)

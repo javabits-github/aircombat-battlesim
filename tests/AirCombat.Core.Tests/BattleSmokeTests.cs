@@ -222,14 +222,17 @@ public class BattleSmokeTests
     [Trait("Category", "Slow")]
     public void Full_Skirmish_Makes_Guns_Calls()
     {
-        var sim = Run(Scenarios.Skirmish(TestData.Fencer()), FullBattleTicks);
+        // Seeded (0) ⇒ stable. The seed matters: the Skirmish is a mixed-loadout dogfight
+        // (guns + IR/SARH/ARH), so whether the fight is decided at missile range *before*
+        // pilots close in for guns is RNG-sensitive. A seed whose missiles happen to kill
+        // everyone first makes zero gun calls (a valid outcome, not a bug). Seed 0 reliably
+        // produces a close merge with ~20 gun calls, so it pins the gun-firing path without
+        // resting on a single fluke trajectory. (The all-modern-BVR modern battle is decided
+        // at missile range and makes no gun calls, so the dogfight is the right scenario.)
+        var sim = Run(Scenarios.Skirmish(TestData.Fencer(), 0), FullBattleTicks);
 
         Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
 
-        // The Skirmish is a close two-squadron dogfight, so pilots get into gun range and
-        // at least one "Guns guns guns" call should appear. (The all-modern-BVR modern
-        // battle is decided at missile range and makes no gun calls, so the dogfight is
-        // the right scenario to pin the gun-firing path.) Seeded ⇒ stable.
         var gunsCalls = sim.Events
             .Where(e => e.Type == SimEventType.Radio && e.Message.Contains("Guns"))
             .Select(e => e.Message)

@@ -279,6 +279,12 @@ html, body {
 
 .squadron-name { font-weight: 600; }
 
+.squadron-leader {
+    color: var(--muted);
+    font-size: 11px;
+    margin-left: 6px;
+}
+
 .squadron-order {
     color: var(--muted);
     font-size: 11px;
