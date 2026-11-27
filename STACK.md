@@ -37,7 +37,7 @@ The full rationale and the tick order / determinism contract are in [`docs/archi
 ```
 dotnet build            # build everything (AirCombat.slnx)
 dotnet test             # run the full test suite
-dotnet test --filter "Category!=Slow"   # quick loop: skip the 5 full-battle tests (80k/10k-tick ones)
+dotnet test --filter "Category!=Slow"   # quick loop: skip the 7 full-battle tests (80k/10k-tick ones)
 dotnet run --project src/AirCombat.Terminal                 # play (interactive)
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000   # headless battle + summary
 dotnet run --project src/AirCombat.Web                      # web viewer (open the printed http://localhost:… URL)

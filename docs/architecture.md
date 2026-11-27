@@ -94,7 +94,7 @@ the single most important design rule in the project.
   An airframe *names* its missiles in its JSON; the names are resolved against the
   catalog at load time, so each airframe (in any era) fields its own realistic load.
 - **Maneuvers.** Combat maneuvers are data too: a `ManeuverKind` + a profile in
-  `Maneuvers` (21 named profiles — combat spread, break, scissors, yo-yos, immelmann,
+  `Maneuvers` (24 named profiles — combat spread, break, scissors, yo-yos, immelmann,
   split S, lag displacement roll, …). A pilot runs a maneuver as a timed profile; there is
   no per-maneuver class.
 - **`MapFile` and `Weather`** are plain data as well (see

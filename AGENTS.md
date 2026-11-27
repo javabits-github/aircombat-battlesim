@@ -4,7 +4,7 @@ AirCombat is a **headless air-combat battle simulation** in plain .NET 10 (C# 14
 terminal app renders it as an isometric ASCII picture; the core is a deterministic,
 data-driven simulation with no game engine, no async, and no NuGet dependencies.
 
-See `STACK.md` for the full stack and `TODO.md` for the current task breakdown.
+See `STACK.md` for the full stack, `TODO.md` for the current task breakdown, and `CHANGELOG.md` for the completed-work log.
 
 ## Commands
 
@@ -30,6 +30,7 @@ The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet
 | `src/AirCombat.Terminal` | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
 | `src/AirCombat.Web` | Blazor WebAssembly front-end: runs the sim **in the browser** and renders an isometric SVG map (diamond ground plane, altitude drop-lines) + HUD. References Core; the data JSON ships as embedded resources. |
 | `tests/AirCombat.Core.Tests` | xunit tests: `GeoTransform`, the `IEntity` model per kind, and full-battle determinism/smoke. |
+| `tests/AirCombat.Terminal.Tests` | xunit tests for the terminal front-end (projection, frame structure, command handling, frame fitting, CLI). |
 | `tests/AirCombat.Web.Tests` | xunit tests for the web front-end's C# logic (embedded data loading, projection, rendering rules, sim→frame bridge, determinism). |
 | `tests/AirCombat.MapGen.Tests` | xunit tests for the map generator's pure logic (CLI parsing, cell geometry, grid→JSON round-trip, elevation sources, preview). |
 | `tools/AirCombat.MapGen` | Console tool: generate a `data/maps/*.json` map (real SRTM elevation via OpenTopoData, or a local grid file) + an elevation-shaded SVG preview. References Core; no NuGet deps. |
@@ -83,7 +84,7 @@ model, the determinism contract, and the front-end contract) is in
 ## Where things live
 
 - Flight physics: `FlightModel.cs` (energy model, sustained/instantaneous turn, excess-power climb, roll channel, stall, fuel, terrain).
-- AI: `AI/Pilot.cs` (state machine: Inbound/Engage/Attack/Evade/Reform/Loiter/Escort/Rtb), `AI/Maneuvers.cs` (21 data-driven combat-maneuver profiles: combat spread, break, scissors, yo-yos, immelmann, split S, lag displacement roll, …).
+- AI: `AI/Pilot.cs` (state machine: Inbound/Engage/Attack/Evade/Reform/Loiter/Escort/Rtb), `AI/Maneuvers.cs` (24 data-driven combat-maneuver profiles: combat spread, break, scissors, yo-yos, immelmann, split S, lag displacement roll, …).
 - Sensors/EW: `Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs`.
 - Weapons: `Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`).
 - Ground/naval: `Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs`.

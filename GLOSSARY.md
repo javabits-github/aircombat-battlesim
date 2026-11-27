@@ -27,8 +27,8 @@ Entries are alphabetical within each section.
 | **SAM** | Surface-to-Air Missile | A ground-based missile that shoots down aircraft. |
 | **SARH** | Semi-Active Radar Homing | An air-launched missile that needs the launcher's radar illuminated until its seeker activates — Fox 2. |
 | **SEAD** | Suppression of Enemy Air Defenses | Attacking enemy SAM sites / radars — a "Later" feature. |
-| **VVR** | Visual Range | Combat within what pilots can see (WWI/WWII dogfights, a small area). |
 | **WGS84** | World Geodetic System 1984 | The geographic coordinate system (degrees lat/lon + altitude) used for TacView export. |
+| **WVR** | Within Visual Range | Combat within what pilots can see (WWI/WWII dogfights, a small area). BFM (close-in turns, rolls, pursuit) is gated on WVR: at BVR the pilot flies a plain intercept. |
 
 ## Flight & aerodynamics
 
@@ -91,8 +91,9 @@ Entries are alphabetical within each section.
 - **Honest sensing** — The core principle: pilots act only on their own sensor picture (own
   sensors + data-link shares). Estimates carry sensor error; there is **no god view** anywhere.
 - **Launch gate** — A pilot will not fire a radar-guided missile until the contact is within
-  `SensorRangePct` (default 0.95) of its own weather-adjusted radar range, so the target is
-  well inside the sensor picture. IR missiles are exempt.
+  `SensorRangePct` of its own weather-adjusted radar range, so the target is well inside the
+  sensor picture. `Pilot.SensorRangePct` defaults to 1.0 (no gate); the built-in scenarios
+  set a base of 0.95 with a small per-pilot spread. IR missiles are exempt.
 - **Radar horizon** — The maximum range a *ground* radar can see, limited by Earth curvature and
   the antenna height (a low target disappears over the horizon sooner).
 - **Sensor types** — `Radar` (long range, coarser), `Visual` (short range, sharp; barely

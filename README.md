@@ -13,7 +13,7 @@ same core runs headless in CI, in the terminal, and (later) behind any other fro
 - **Flight physics** — an energy model: speed equilibrium, turn/energy bleed, stall, fuel
   burn, service ceiling, and terrain impact.
 - **AI pilots** — a state machine (inbound → engage → attack → evade → reform, plus
-  loiter / escort / RTB) that flies the squadron and fights, executing 21 named combat
+  loiter / escort / RTB) that flies the squadron and fights, executing 24 named combat
   flight maneuvers (combat spread, break, scissors, yo-yos, immelmann, split S, lag
   displacement roll, and the rest) as data-driven timed profiles.
 - **Honest sensing** — radar, IR and visual sensors plus a faction data link. Pilots act
@@ -121,7 +121,7 @@ How to add a new aircraft, missile, or map is in
 | `src/AirCombat.Terminal` | console | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
 | `src/AirCombat.Web` | Blazor WASM | In-browser sim + isometric SVG map + HUD. References Core; the `data/` JSON ships as embedded resources. |
 | `tools/AirCombat.MapGen` | console | Map generator: real SRTM elevation (OpenTopoData) or a local grid → `data/maps/*.json` + SVG preview. |
-| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (323, incl. the full-battle determinism canaries). |
+| `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (339, incl. the full-battle determinism canaries). |
 | `tests/AirCombat.Terminal.Tests` | xunit | CLI parsing, renderer projection, frame-fitting, command-handling, frame-formatting (62). |
 | `tests/AirCombat.Web.Tests` | xunit | Web front-end C# logic (embedded data, projection, rendering rules, sim→frame bridge) (48). |
 | `tests/AirCombat.MapGen.Tests` | xunit | Map generator pure logic (CLI, cell geometry, grid→JSON, elevation sources, preview) (33). |
@@ -151,7 +151,7 @@ unified entity model, and the determinism contract — is in
 dotnet test
 ```
 
-The suite (473 tests) covers the flight model (including the roll channel), sensors +
+The suite (482 tests) covers the flight model (including the roll channel), sensors +
 data link + EW, weapons (all three AAM guidance types), the Kalman seeker,
 pilot/squadron/ground AI, the combat-maneuver library, the radio phrase system (including
 the Fox launch and Guns calls), per-airframe weapons, JSON loading, terrain, the unified
@@ -175,6 +175,7 @@ every push to `main` and on PRs.
 - [`AGENTS.md`](AGENTS.md) — the contributor guide (commands, conventions, gotchas).
 - [`GLOSSARY.md`](GLOSSARY.md) — the acronyms and terms as used in this codebase.
 - [`TODO.md`](TODO.md) — the current task breakdown and review findings.
+- [`CHANGELOG.md`](CHANGELOG.md) — the completed-work log (moved out of `TODO.md`).
 
 ## Repository layout
 
@@ -185,6 +186,7 @@ every push to `main` and on PRs.
 ├── STACK.md             # the full stack and key technical choices
 ├── GLOSSARY.md          # acronyms and terms as used in this codebase
 ├── TODO.md             # current task breakdown and review findings
+├── CHANGELOG.md         # completed-work log (moved out of TODO.md)
 ├── docs/
 │   ├── architecture.md  # the canonical architecture (tick order, data-driven, determinism)
 │   ├── adding-content.md# how to add an aircraft / missile / map
@@ -211,6 +213,8 @@ every push to `main` and on PRs.
 │   │   ├── Cli.cs       # command-line parsing
 │   │   ├── CommandHandler.cs  # keyboard input → squadron orders
 │   │   ├── IsoRenderer.cs     # the isometric projection + frame
+│   │   ├── FrameFitter.cs     # frame width/height fitting
+│   │   ├── Screen.cs          # the IScreen/IInput console seam
 │   │   └── Program.cs   # the game loop
 │   └── AirCombat.Web/   # Blazor WASM viewer (in-browser sim + SVG map + HUD)
 ├── tools/
