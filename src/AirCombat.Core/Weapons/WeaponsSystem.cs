@@ -38,19 +38,36 @@ public sealed class WeaponsSystem
         if (!launcher.Alive) return false;
         if (launcher.Loadout.Count(type) <= 0) return false;
 
-        // Fire gate on the sensor estimate (honest), not the true position/aspect. The
-        // pilot's launch aggressiveness (launchPct) scales the launch range so the gate
-        // agrees with the pilot's InEnvelope decision (a conservative pilot waits until
-        // the target is closer than the full envelope before firing).
+        // Fire gate on the sensor estimate (honest), not the true position/aspect.
         var estPos = targetContact.EstimatedPosition;
         var dist = (estPos - launcher.Pos).Length;
-        if (dist > type.LaunchRange * launchPct || dist < 100) return false;
+        if (dist < 100) return false; // too close to launch
+        // Cheap hard-cap pre-check: the usable range is ≤ LaunchRange, so a contact beyond
+        // it fails the gate regardless of the no-escape range — skip the (expensive) energy
+        // integration for it. This keeps the per-tick cost down at scale (the gate runs for
+        // every missile × contact every tick).
+        if (dist > type.LaunchRange) return false;
         var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(estPos - launcher.Pos) - launcher.Heading));
         if (aspect > type.MaxAspect) return false;
         // Track-quality gate (defense in depth with the pilot's InEnvelope): a coasted
         // (predicted) or low-quality track is not launch-worthy — firing on a stale or
         // jammed track wastes the missile. Better pilots shoot on worse tracks.
         if (!targetContact.IsLaunchWorthy(Contact.MinQualityForSkill(launcher.Skill))) return false;
+        // T2.1(b): the launch envelope from the energy model (launch altitude/speed + target
+        // altitude + the target's radial velocity), not the scalar LaunchRange. The no-escape
+        // range (the range within which the missile can close on a fleeing target) is the
+        // binding constraint; the design LaunchRange is kept as a hard cap. The missile
+        // inherits the launcher's velocity, so a faster launch has more energy and a longer
+        // envelope; a higher target altitude (the missile must climb) shortens it. The pilot's
+        // launch aggressiveness (launchPct) scales the usable range so the gate agrees with
+        // the pilot's InEnvelope decision (a conservative pilot waits until the target is
+        // closer than the full envelope before firing).
+        var toTarget = estPos - launcher.Pos;
+        var fleeing = Math.Max(0.0, Vec3.Dot(targetContact.EstimatedVelocity, toTarget.Normalized));
+        var launchSpeed = type.Speed + launcher.Speed;
+        var rne = MissileKinematics.NoEscapeRange(type, launcher.Pos.Z, launchSpeed, estPos.Z, fleeing, _sim.Weather);
+        var maxLaunch = Math.Min(type.LaunchRange, Math.Max(0.0, rne)) * launchPct;
+        if (dist > maxLaunch) return false;
 
         launcher.Loadout.Consume(type);
 

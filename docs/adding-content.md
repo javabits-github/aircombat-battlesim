@@ -121,7 +121,7 @@ Three layers, from loose to strict:
 | `isRadarGuided` | bool | `true` = radar-guided (SARH/ARH/SAM), `false` = IR/heat-seeking. |
 | `speed` | number | Design **maximum** flight speed, m/s. With the energy model (below) this is a cap: the missile accelerates under thrust and bleeds speed to drag, so its actual speed is usually below it. |
 | `maxRange` | number | Maximum range, m (energy-limited). |
-| `launchRange` | number | Maximum launch range, m. |
+| `launchRange` | number | Maximum launch range, m — a hard cap. With the energy model the launch gate also enforces the *no-escape range* (the range within which the missile can still close on a fleeing target, estimated from the energy model); the usable range is the lesser of the two. |
 | `lockRange` | number | Maximum lock range, m. |
 | `maxAspect` | number | Maximum aspect for lock, rad. |
 | `maxTurnG` | number | Maximum guidance load factor, g. The turn rate follows from this and the current speed (ω = `maxTurnG · g / speed`), so a fast missile turns through fewer degrees per second than a slow one at the same limit. Real values: ~10–20 g early IR/SARH, 40–60 g modern imaging-IR, 20–40 g modern radar. (The legacy `turnRate` field is still accepted and read as g — its old values were load factors, not rad/s — but new files should use `maxTurnG`.) |

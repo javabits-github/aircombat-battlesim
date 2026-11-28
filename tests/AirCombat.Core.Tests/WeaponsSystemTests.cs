@@ -549,8 +549,22 @@ public class WeaponsSystemTests
             Range = 80_000, Quality = 1.0, Source = SensorType.Radar,
         });
 
-        Assert.True(sim.Weapons.TryLaunchMissile(launcher, launcher.Contacts[0], type));
-        var m = Assert.Single(sim.Missiles);
+        // Launch the missile *directly* (bypassing the launch gate, which now refuses a
+        // target beyond the no-escape zone): this test verifies the *physics* (the missile
+        // expires before closing on a fleeing target), not the gate (see
+        // Bvr_Launch_Rejected_Beyond_The_NoEscape_Zone for the gate).
+        var fwd = Vec3.FromHeading(launcher.Heading);
+        var m = new Missile(sim.NextId())
+        {
+            Type = type,
+            LauncherId = launcher.Id,
+            Faction = launcher.Faction,
+            TargetId = target.Id,
+            OriginalTargetId = target.Id,
+            Pos = launcher.Pos,
+            Vel = fwd * (type.Speed + launcher.Speed) + new Vec3(0, 0, launcher.ClimbRate),
+        };
+        sim.Missiles.Add(m);
 
         var minDist = double.MaxValue;
         for (var i = 0; i < 1_000 && m.State != MissileState.Dead; i++)
@@ -568,6 +582,33 @@ public class WeaponsSystemTests
             $"Expected the missile to reach seeker range (closest {minDist:F0} m)");
         Assert.True(minDist > type.Proximity,
             $"Expected the missile to expire beyond the fuse (closest {minDist:F0} m)");
+    }
+
+    [Fact]
+    public void Bvr_Launch_Rejected_Beyond_The_NoEscape_Zone()
+    {
+        var sim = NewBigSim();
+        var type = BvrMissile();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 100_000, 8_000), new Loadout().WithMissile(type, 4));
+        launcher.Heading = 0; // north
+        // Target 80 km north, fleeing north at 300 m/s — beyond the ~70 km no-escape zone.
+        var target = NewAircraft(sim, Faction.Red, new Vec3(100_000, 180_000, 8_000));
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        launcher.Contacts.Add(new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = target.Pos,
+            EstimatedVelocity = target.Velocity,
+            Range = 80_000, Quality = 1.0, Source = SensorType.Radar,
+        });
+
+        // T2.1(b): the target is beyond the no-escape zone, so the launch gate refuses to
+        // fire (a missile launched here would run out of energy before closing on the
+        // fleeing target). The gate uses the energy-model no-escape range, capped by the
+        // design launch range.
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, launcher.Contacts[0], type));
+        Assert.Empty(sim.Missiles);
     }
 
     // --- Pitbull: the missile flies to the last intercept solution after the datalink drops ---

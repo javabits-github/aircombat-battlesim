@@ -220,6 +220,12 @@ public sealed class Pilot
     // target's RCS or jamming state). Defaults to 1.0 (clear) so a gate check that runs
     // before the first tick (e.g. during order processing in Build) is still sound.
     private double _sensorFactor = 1.0;
+    // The current weather (updated each tick from the sim). The launch envelope (T2.1b)
+    // needs the sea-level density (hence the drag, hence the energy-limited range), so the
+    // pilot keeps a reference to the sim's weather for the range estimate. Defaults to
+    // clear so a gate check that runs before the first tick (e.g. during order processing
+    // in Build) is still sound.
+    private Weather _weather = Weather.Clear();
 
     // Active combat-maneuver execution state (see <see cref="Maneuvers"/>). The pilot
     // selects a maneuver for the current tactical situation, runs it for its duration,
@@ -561,6 +567,7 @@ public sealed class Pilot
         // Reset the roll each tick; only an active roll-based maneuver re-sets it.
         RollCommand = 0;
         _sensorFactor = sim.Weather.SensorFactor; // keep the sensor-range gate current
+        _weather = sim.Weather; // keep the launch-envelope range estimate current (T2.1b)
 
         var ew = sim.GetEwSuite(a.Id);
 
@@ -1463,6 +1470,10 @@ public sealed class Pilot
         // for re-engagement.
         if (type.IsRadarGuided && Aircraft.AlliedEngagedTargets.Contains(c.TargetId))
             return false;
+        // Cheap hard-cap pre-check: the usable range is ≤ LaunchRange, so a contact beyond
+        // it is out of envelope regardless of the no-escape range — skip the (expensive)
+        // energy integration for it (the gate runs for every missile × contact every tick).
+        if (dist >= type.LaunchRange) return false;
         // The no-escape zone: the range within which the missile can close on a fleeing
         // target before it runs out of energy. Beyond it the missile expires short of the
         // target (it can't catch one that is moving away), so the launch is a waste of a
@@ -1471,12 +1482,18 @@ public sealed class Pilot
         // extra constraint — the full launch range applies.
         var toTarget = c.EstimatedPosition - Aircraft.Pos;
         var fleeing = Math.Max(0.0, Vec3.Dot(c.EstimatedVelocity, toTarget.Normalized));
-        var noEscape = type.MaxRange * (1.0 - fleeing / Math.Max(1.0, type.Speed));
-        // The pilot's launch aggressiveness scales the launch range: a conservative pilot
+        // T2.1(b): the no-escape range from the energy model (launch altitude/speed + target
+        // altitude + the target's radial velocity), not the scalar MaxRange. The missile
+        // inherits the launcher's velocity, so a faster launch has more energy and a longer
+        // no-escape range; a higher target altitude (the missile must climb) shortens it.
+        var launchSpeed = type.Speed + Aircraft.Speed;
+        var noEscape = MissileKinematics.NoEscapeRange(type, Aircraft.Pos.Z, launchSpeed, c.EstimatedPosition.Z, fleeing, _weather);
+        // The pilot's launch aggressiveness scales the usable range: a conservative pilot
         // (LaunchRangePct < 1) waits until the target is closer than the full envelope
-        // before firing, trading reach for a better shot. The no-escape zone still applies
-        // on top (a fleeing target shrinks the usable range regardless of aggressiveness).
-        var maxLaunch = Math.Min(type.LaunchRange * LaunchRangePct, Math.Max(0.0, noEscape));
+        // before firing, trading reach for a better shot. The usable range is the lesser of
+        // the design launch range and the physical no-escape range (a fleeing target
+        // shrinks it regardless of aggressiveness).
+        var maxLaunch = Math.Min(type.LaunchRange, Math.Max(0.0, noEscape)) * LaunchRangePct;
         return dist < maxLaunch;
     }
 

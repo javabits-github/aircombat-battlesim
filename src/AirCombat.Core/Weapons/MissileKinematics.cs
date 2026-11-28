@@ -190,4 +190,125 @@ public static class MissileKinematics
         if (!HasEnergyModel(t)) return false; // legacy: the weapons system uses the MaxRange timer
         return PropellantExhausted(t, m.Age) && m.Speed < SpeedFloor;
     }
+
+    // --- Launch envelope (T2.1b) ----------------------------------------------------
+
+    /// <summary>
+    /// The maximum time of flight (s) for the range integration: a safety cap so the
+    /// integration always terminates. A real AAM does not fly for more than a couple of
+    /// minutes; the physical exhaustion condition (propellant gone and speed below the
+    /// floor) normally ends the flight well before this.
+    /// </summary>
+    private const double MaxTimeOfFlight = 300.0;
+
+    /// <summary>
+    /// The integration step (s) for the range estimate. Coarser than the sim's 0.1 s tick:
+    /// the range estimate is a coarse launch gate (called for every missile × contact every
+    /// tick by the pilot), so it trades a little accuracy for speed. The energy model is the
+    /// same as the live flight (<see cref="StepSpeed"/>); only the step size differs.
+    /// </summary>
+    private const double RangeDt = 0.5;
+
+    /// <summary>
+    /// Integrate the missile's energy model over a straight flight following a constant
+    /// flight-path angle, and return the total path distance covered (<c>range</c>) and the
+    /// maximum net gap closed on a radially-fleeing target (<c>maxClosure</c>). This is the
+    /// physical range estimate that underpins the launch envelope (T2.1b): it is integrated
+    /// from the same energy model that steps the live missile (<see cref="StepSpeed"/>), so
+    /// the envelope and the flight agree. The flight starts at <paramref name="launchAltitude"/>
+    /// with <paramref name="launchSpeed"/> (the missile inherits the launcher's velocity) and
+    /// follows <paramref name="pathAngle"/> (0 = level, positive = climbing); the gravity term
+    /// accounts for the energy cost of climbing. The drag is evaluated at the launch altitude
+    /// (a coarse gate: holding the air density fixed makes the gravity cost of climbing to a
+    /// higher target dominate, so the range decreases with target altitude). The flight ends
+    /// when the missile runs out of energy (propellant exhausted and speed below the floor)
+    /// or the time-of-flight cap is reached.
+    /// </summary>
+    private static (double range, double maxClosure) IntegrateFlight(
+        MissileType t, double launchAltitude, double launchSpeed, double pathAngle,
+        double targetRadialSpeed, Weather weather)
+    {
+        var dt = RangeDt;
+        var v = Math.Max(1.0, launchSpeed);
+        var dist = 0.0;
+        var age = 0.0;
+        var maxClosure = 0.0;
+        var sinGamma = Math.Sin(pathAngle);
+        while (age < MaxTimeOfFlight)
+        {
+            var mass = MassAt(t, age);
+            var thrust = ThrustAt(t, age);
+            var drag = Drag(t, v, launchAltitude, weather, loadFactor: 1.0); // straight flight (1 g)
+            var dvDt = (thrust - drag) / mass - FlightModel.G * sinGamma;
+            v = MathUtil.Clamp(v + dvDt * dt, 0.0, t.Speed);
+            dist += v * dt;
+            age += dt;
+            // The net gap closed on a target fleeing radially at targetRadialSpeed: the
+            // missile's path distance minus the distance the target has gained.
+            var closure = dist - targetRadialSpeed * age;
+            if (closure > maxClosure) maxClosure = closure;
+            if (PropellantExhausted(t, age) && v < SpeedFloor) break;
+        }
+        return (dist, maxClosure);
+    }
+
+    /// <summary>
+    /// Iterate the flight-path angle to convergence: the angle to a target at
+    /// <paramref name="targetAltitude"/> depends on the range (the geometry), which is what
+    /// the integration solves for, so a few damped iterations are needed. Returns the
+    /// converged (range, maxClosure).
+    /// </summary>
+    private static (double range, double maxClosure) IterateFlight(
+        MissileType t, double launchAltitude, double launchSpeed, double targetAltitude,
+        double targetRadialSpeed, Weather weather)
+    {
+        var radial = Math.Max(0.0, targetRadialSpeed);
+        var (range, maxClosure) = IntegrateFlight(t, launchAltitude, launchSpeed, 0.0, radial, weather);
+        // A few damped iterations (the map is a contraction, so this converges fast): the
+        // path angle to the target depends on the range, which is what the integration
+        // solves for. Kept small — the range estimate is a coarse gate called often.
+        for (var i = 0; i < 4; i++)
+        {
+            var pathAngle = Math.Atan2(targetAltitude - launchAltitude, Math.Max(1.0, range));
+            var (r, c) = IntegrateFlight(t, launchAltitude, launchSpeed, pathAngle, radial, weather);
+            var next = 0.5 * range + 0.5 * r; // damped (the map is a contraction)
+            if (Math.Abs(next - range) < 1.0) return (next, c);
+            range = next;
+            maxClosure = c;
+        }
+        return (range, maxClosure);
+    }
+
+    /// <summary>
+    /// The maximum range (m) a missile of type <paramref name="t"/> can achieve from a launch
+    /// at <paramref name="launchAltitude"/> with an initial speed of <paramref name="launchSpeed"/>
+    /// (it inherits the launcher's velocity), to a target at <paramref name="targetAltitude"/>.
+    /// Integrated from the same energy model that steps the live missile, so the launch
+    /// envelope and the flight agree. A higher target altitude (the missile must climb, trading
+    /// speed for altitude) reduces the range; a faster launch (more initial energy) increases
+    /// it. For a missile without the energy model, returns the scalar
+    /// <see cref="MissileType.MaxRange"/> (the legacy constant-speed model).
+    /// </summary>
+    public static double MaxRange(MissileType t, double launchAltitude, double launchSpeed, double targetAltitude, Weather weather)
+    {
+        if (!HasEnergyModel(t)) return t.MaxRange;
+        return IterateFlight(t, launchAltitude, launchSpeed, targetAltitude, 0.0, weather).range;
+    }
+
+    /// <summary>
+    /// The no-escape range (m): the maximum range from which a missile of type
+    /// <paramref name="t"/> can still close on a target that is fleeing radially at
+    /// <paramref name="targetRadialSpeed"/> m/s (a tail-chase). Beyond it the missile runs out
+    /// of energy before it closes the gap, so the launch is a waste. A target that is not
+    /// fleeing (radial ≤ 0) imposes no extra constraint — the full <see cref="MaxRange"/>
+    /// applies. For a missile without the energy model, returns the legacy estimate
+    /// (<c>MaxRange · (1 − radial/Speed)</c>).
+    /// </summary>
+    public static double NoEscapeRange(MissileType t, double launchAltitude, double launchSpeed, double targetAltitude, double targetRadialSpeed, Weather weather)
+    {
+        if (!HasEnergyModel(t))
+            return t.MaxRange * (1.0 - Math.Max(0.0, targetRadialSpeed) / Math.Max(1.0, t.Speed));
+        var (range, maxClosure) = IterateFlight(t, launchAltitude, launchSpeed, targetAltitude, targetRadialSpeed, weather);
+        return Math.Min(range, maxClosure);
+    }
 }

@@ -344,4 +344,85 @@ public class MissileKinematicsTests
         }
         Assert.Equal(m1.Vel, m2.Vel);
     }
+
+    // --- Launch envelope (T2.1b) ----------------------------------------------------
+
+    [Fact]
+    public void MaxRange_Positive_And_Bounded()
+    {
+        var r = MissileKinematics.MaxRange(EnergyType(), 1_000, 850, 1_000, Weather.Clear());
+        Assert.True(r > 0, $"Expected a positive range (got {r})");
+        Assert.True(r < 100_000, $"Expected a bounded range (got {r})");
+    }
+
+    [Fact]
+    public void MaxRange_Decreases_With_Target_Altitude()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        var rLow = MissileKinematics.MaxRange(t, 1_000, 850, 1_000, weather);  // level
+        var rHigh = MissileKinematics.MaxRange(t, 1_000, 850, 8_000, weather); // climbing to a high target
+        Assert.True(rHigh < rLow, $"Expected the range to decrease for a higher target (low={rLow}, high={rHigh})");
+    }
+
+    [Fact]
+    public void MaxRange_Increases_With_Launch_Speed()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        var rSlow = MissileKinematics.MaxRange(t, 1_000, 500, 1_000, weather);
+        var rFast = MissileKinematics.MaxRange(t, 1_000, 1_000, 1_000, weather);
+        Assert.True(rFast > rSlow, $"Expected the range to increase with launch speed (slow={rSlow}, fast={rFast})");
+    }
+
+    [Fact]
+    public void NoEscapeRange_Less_Than_MaxRange_For_Fleeing_Target()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        var rmax = MissileKinematics.MaxRange(t, 1_000, 850, 1_000, weather);
+        var rne = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 300, weather); // fleeing at 300 m/s
+        Assert.True(rne < rmax, $"Expected the no-escape range to be less than the max range for a fleeing target (rne={rne}, rmax={rmax})");
+    }
+
+    [Fact]
+    public void NoEscapeRange_Equals_MaxRange_For_NonFleeing_Target()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        var rmax = MissileKinematics.MaxRange(t, 1_000, 850, 1_000, weather);
+        var rne = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 0, weather); // not fleeing
+        Assert.Equal(rmax, rne, 3);
+    }
+
+    [Fact]
+    public void NoEscapeRange_Decreases_With_Target_Radial_Speed()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        var rneSlow = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 100, weather);
+        var rneFast = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 400, weather);
+        Assert.True(rneFast < rneSlow, $"Expected the no-escape range to decrease with the target's radial speed (slow={rneSlow}, fast={rneFast})");
+    }
+
+    [Fact]
+    public void MaxRange_Legacy_Returns_Scalar() =>
+        Assert.Equal(28_000, MissileKinematics.MaxRange(LegacyType(), 1_000, 850, 1_000, Weather.Clear()), 3);
+
+    [Fact]
+    public void NoEscapeRange_Legacy_Scales_With_Fleeing()
+    {
+        // The legacy no-escape range is MaxRange * (1 - fleeing/Speed).
+        var rne = MissileKinematics.NoEscapeRange(LegacyType(), 1_000, 850, 1_000, 425, Weather.Clear()); // fleeing at half speed
+        Assert.Equal(28_000 * 0.5, rne, 3);
+    }
+
+    [Fact]
+    public void MaxRange_Is_Deterministic()
+    {
+        var t = EnergyType();
+        var r1 = MissileKinematics.MaxRange(t, 1_000, 850, 5_000, Weather.Clear());
+        var r2 = MissileKinematics.MaxRange(t, 1_000, 850, 5_000, Weather.Clear());
+        Assert.Equal(r1, r2);
+    }
 }

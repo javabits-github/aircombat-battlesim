@@ -116,7 +116,11 @@ the single most important design rule in the project.
   mass, a propellant, a thrust profile, and an aerodynamic drag/lift, and
   `MissileKinematics` integrates the speed (thrust − drag − gravity) and bounds the turn
   by the available aero g (`q·S·ClMax/m`). A type without those fields falls back to the
-  legacy constant-speed model, so old data keeps working.
+  legacy constant-speed model, so old data keeps working. The same model is integrated over
+  a straight flight to estimate the **launch envelope** (T2.1b): the maximum range and the
+  *no-escape range* (the range within which the missile can still close on a fleeing
+  target), both as a function of launch altitude/speed and target altitude. The launch gate
+  and the pilot's weapon selection use that estimate (see [Honest sensing](#honest-sensing)).
 - **Maneuvers.** Combat maneuvers are data too: a `ManeuverKind` + a profile in
   `Maneuvers` (24 named profiles — combat spread, break, scissors, yo-yos, immelmann,
   split S, lag displacement roll, …). A pilot runs a maneuver as a timed profile; there is
@@ -156,6 +160,18 @@ The quality bar scales with skill (`Contact.MinQualityForSkill`: 0.55 at skill 0
 skill 1, 0.45 at the default 0.5) — a better pilot will shoot on a worse track. The gate
 lives in both the pilot's `InEnvelope` (weapon selection) and `WeaponsSystem.TryLaunchMissile`
 (the fire gate), so the decision and the gate agree.
+
+The launch gate also enforces the **launch envelope** (T2.1b): a missile is only fired if
+the target is within its *no-escape range* — the range within which the missile can still
+close on the target before it runs out of energy. That range is estimated on the fly from
+the energy model (the same one that steps the live missile) as a function of the launch
+altitude and speed (the missile inherits the launcher's velocity, so a faster launch has a
+longer envelope) and the target's altitude (climbing to a higher target costs energy, so the
+envelope shrinks) and the target's radial velocity (a fleeing target shrinks it further). The
+design `LaunchRange` is kept as a hard cap on top. The pilot's `InEnvelope` and the fire
+gate use the same estimate, so the decision and the gate agree; the pilot's launch
+aggressiveness (`LaunchRangePct`) scales the usable range so a conservative pilot waits until
+the target is closer than the full envelope.
 
 ## The unified entity model
 
