@@ -1435,6 +1435,10 @@ public sealed class Pilot
     {
         if (Aircraft.Loadout.Count(type) <= 0) return false;
         if (aspect > type.MaxAspect) return false;
+        // Track-quality gate: a coasted (predicted) or low-quality track is not
+        // launch-worthy — firing on a stale or jammed track wastes the missile. Better
+        // pilots shoot on worse tracks (the threshold scales with skill).
+        if (!c.IsLaunchWorthy(Contact.MinQualityForSkill(Aircraft.Skill))) return false;
         // Sensor-range gate for radar-guided missiles: a contact at the edge of the
         // sensor picture is easy to lose (a maneuvering target can leave the whole
         // faction's sensor coverage, and the coast window is short), so a conservative

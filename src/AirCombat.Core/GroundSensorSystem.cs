@@ -106,6 +106,7 @@ public sealed class GroundSensorSystem
                 Range = (coasted - g.Position).Length,
                 Quality = 0.3 * (1.0 - gap / CoastWindow),
                 Source = SensorType.Radar,
+                IsCoasted = true, // a pure prediction, not a fresh fix — the launch gate refuses it
             });
         }
 

@@ -37,10 +37,34 @@ public sealed class Contact
     public required SensorType Source { get; init; }
 
     /// <summary>
+    /// Whether this contact is a coasted (predicted) track — emitted while the target is
+    /// temporarily masked — rather than a fresh sensor fix. A coasted contact is a pure
+    /// extrapolation of the last track, so it is less trustworthy than a live fix; the
+    /// launch gate refuses to fire a weapon on one. Defaults to false (a fresh fix).
+    /// </summary>
+    public bool IsCoasted { get; init; }
+
+    /// <summary>
     /// Estimated target velocity (m/s) derived from the track — the honest stand-in for
     /// a radar's Doppler / track-velocity. Zero until the track has a second fix.
     /// </summary>
     public Vec3 EstimatedVelocity { get; set; }
+
+    /// <summary>
+    /// Whether this contact is trustworthy enough to launch a weapon at: a coasted (purely
+    /// predicted) track never is; a fresh IR or visual lock always is (short-range, high
+    /// confidence); a radar track must clear the <paramref name="minQuality"/> bar.
+    /// </summary>
+    public bool IsLaunchWorthy(double minQuality) =>
+        !IsCoasted && (Source is SensorType.Infrared or SensorType.Visual || Quality >= minQuality);
+
+    /// <summary>
+    /// The minimum track quality a pilot of the given skill will launch on (0..1). Better
+    /// pilots shoot on worse tracks: a skill-0 pilot needs 0.55, a skill-1 pilot will fire
+    /// on 0.35 (0.45 at the default 0.5 skill).
+    /// </summary>
+    public static double MinQualityForSkill(double skill) =>
+        MathUtil.Clamp(0.55 - 0.20 * skill, 0.0, 1.0);
 }
 
 /// <summary>
@@ -327,6 +351,7 @@ public sealed class SensorSystem
                 Range = (coasted - a.Pos).Length,
                 Quality = 0.3 * (1.0 - gap / CoastWindow),
                 Source = track.Source,
+                IsCoasted = true, // a pure prediction, not a fresh fix — the launch gate refuses it
             });
         }
 

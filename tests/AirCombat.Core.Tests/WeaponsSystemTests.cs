@@ -114,6 +114,74 @@ public class WeaponsSystemTests
         Assert.Equal(MissileTypes.Arh, Assert.Single(sim.Missiles).Type);
     }
 
+    // --- T1.5: the launch gate on track quality ----------------------------------
+    // A coasted (predicted) or low-quality track is not launch-worthy; a fresh radar
+    // contact is. Better pilots shoot on worse tracks (the threshold scales with skill).
+
+    [Fact]
+    public void A_Coasted_Contact_Does_Not_Launch_But_A_Fresh_Radar_Contact_Does()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Sarh, 4));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 5_000, 8_000)); // 5 km ahead, in the 12 km envelope
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        // A coasted (predicted) contact: the launch gate refuses it (a pure extrapolation
+        // of the last track, not a fresh fix — firing on it wastes the missile).
+        var coasted = new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = target.Pos,
+            Range = 5_000,
+            Quality = 0.3,
+            Source = SensorType.Radar,
+            IsCoasted = true,
+        };
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, coasted, MissileTypes.Sarh));
+        Assert.Empty(sim.Missiles);
+
+        // A fresh radar contact (full quality): the launch gate passes.
+        var fresh = new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = target.Pos,
+            Range = 5_000,
+            Quality = 1.0,
+            Source = SensorType.Radar,
+        };
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, fresh, MissileTypes.Sarh));
+        Assert.Single(sim.Missiles);
+    }
+
+    [Fact]
+    public void A_High_Skill_Pilot_Launches_On_A_Worse_Track_Than_A_Low_Skill_One()
+    {
+        // A radar track of quality 0.40: below the low-skill bar (0.55) but above the
+        // high-skill bar (0.35). The same track is launch-worthy for a top-skill pilot and
+        // not for a poor one — better pilots shoot on worse tracks.
+        var sim = NewSim();
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 5_000, 8_000)); // 5 km ahead
+        sim.Aircraft.Add(target);
+
+        var contact = new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = target.Pos,
+            Range = 5_000,
+            Quality = 0.40,
+            Source = SensorType.Radar,
+        };
+
+        var lowSkill = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Sarh, 4), skill: 0.0);
+        var highSkill = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Sarh, 4), skill: 1.0);
+        sim.Aircraft.Add(lowSkill); sim.Aircraft.Add(highSkill);
+
+        Assert.False(sim.Weapons.TryLaunchMissile(lowSkill, contact, MissileTypes.Sarh),
+            "A low-skill pilot should not launch on a 0.40-quality track (bar 0.55)");
+        Assert.True(sim.Weapons.TryLaunchMissile(highSkill, contact, MissileTypes.Sarh),
+            "A high-skill pilot should launch on a 0.40-quality track (bar 0.35)");
+    }
+
     [Fact]
     public void Radar_Guided_Missiles_Report_Tracking_While_Seeking()
     {

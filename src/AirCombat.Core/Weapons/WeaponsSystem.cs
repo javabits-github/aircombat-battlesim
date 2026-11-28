@@ -47,6 +47,10 @@ public sealed class WeaponsSystem
         if (dist > type.LaunchRange * launchPct || dist < 100) return false;
         var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(estPos - launcher.Pos) - launcher.Heading));
         if (aspect > type.MaxAspect) return false;
+        // Track-quality gate (defense in depth with the pilot's InEnvelope): a coasted
+        // (predicted) or low-quality track is not launch-worthy — firing on a stale or
+        // jammed track wastes the missile. Better pilots shoot on worse tracks.
+        if (!targetContact.IsLaunchWorthy(Contact.MinQualityForSkill(launcher.Skill))) return false;
 
         launcher.Loadout.Consume(type);
 

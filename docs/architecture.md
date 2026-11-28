@@ -141,6 +141,17 @@ Sensors are range-limited, aspect-limited, and weather-degraded; terrain blocks 
 sight. A contact is a *track* (position + estimated velocity + quality), not the target
 object — a pilot never holds a reference to an enemy `Aircraft`.
 
+A pilot also acts only on **trustworthy** tracks. A contact carries a `Quality` (0..1) and
+an `IsCoasted` flag: a *coasted* contact is a pure extrapolation of the last track (emitted
+while the target is temporarily masked), and a *jammed* or far radar track has a low
+quality. The launch gate (`Contact.IsLaunchWorthy`) refuses to fire a weapon on a coasted
+track or on a radar track below a quality bar, so a stale or jammed picture cannot waste a
+missile; a fresh IR or visual lock is always launch-worthy (short-range, high confidence).
+The quality bar scales with skill (`Contact.MinQualityForSkill`: 0.55 at skill 0 → 0.35 at
+skill 1, 0.45 at the default 0.5) — a better pilot will shoot on a worse track. The gate
+lives in both the pilot's `InEnvelope` (weapon selection) and `WeaponsSystem.TryLaunchMissile`
+(the fire gate), so the decision and the gate agree.
+
 ## The unified entity model
 
 Every dynamic object — aircraft, missiles, ground units (stations + vehicles), ships, and

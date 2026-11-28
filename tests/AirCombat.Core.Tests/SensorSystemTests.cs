@@ -294,4 +294,56 @@ public class SensorSystemTests
         Assert.Equal(3, ids.Count);
         Assert.Equal(ids.OrderBy(i => i).ToList(), ids);
     }
+
+    // --- Track-quality launch gate (T1.5) ----------------------------------------
+    // A coasted (predicted) or low-quality track is not launch-worthy; a fresh radar
+    // contact is. The threshold scales with skill (better pilots shoot on worse tracks).
+
+    /// <summary>A synthetic contact with the given quality / source / coasted flag.</summary>
+    private static Contact Track(double quality, SensorType source, bool coasted) => new()
+    {
+        TargetId = 1,
+        EstimatedPosition = new Vec3(0, 5_000, 8_000),
+        Range = 5_000,
+        Quality = quality,
+        Source = source,
+        IsCoasted = coasted,
+    };
+
+    [Fact]
+    public void A_Coasted_Track_Is_Never_Launch_Worthy()
+    {
+        // Even a high-quality coasted track is a pure prediction, not a fresh fix — the
+        // coasted flag overrides the quality and the IR/visual exception.
+        Assert.False(Track(0.9, SensorType.Radar, coasted: true).IsLaunchWorthy(0.45));
+        Assert.False(Track(0.9, SensorType.Infrared, coasted: true).IsLaunchWorthy(0.45));
+    }
+
+    [Fact]
+    public void A_Fresh_Radar_Track_Is_Launch_Worthy_Above_The_Bar_And_Not_Below()
+    {
+        Assert.True(Track(0.8, SensorType.Radar, coasted: false).IsLaunchWorthy(0.45));
+        // A jammed / far radar track (quality 0.3) is below the 0.45 bar.
+        Assert.False(Track(0.3, SensorType.Radar, coasted: false).IsLaunchWorthy(0.45));
+    }
+
+    [Fact]
+    public void A_Fresh_Ir_Or_Visual_Lock_Is_Always_Launch_Worthy()
+    {
+        // IR and visual are short-range, high-confidence: a fresh lock is launch-worthy
+        // regardless of the (radar) quality bar.
+        Assert.True(Track(0.1, SensorType.Infrared, coasted: false).IsLaunchWorthy(0.45));
+        Assert.True(Track(0.1, SensorType.Visual, coasted: false).IsLaunchWorthy(0.45));
+    }
+
+    [Fact]
+    public void The_Quality_Threshold_Scales_With_Skill()
+    {
+        // Better pilots shoot on worse tracks: the threshold decreases with skill.
+        Assert.Equal(0.55, Contact.MinQualityForSkill(0.0), 3);
+        Assert.Equal(0.45, Contact.MinQualityForSkill(0.5), 3);
+        Assert.Equal(0.35, Contact.MinQualityForSkill(1.0), 3);
+        // Monotonic: a higher-skill pilot has a lower (more permissive) threshold.
+        Assert.True(Contact.MinQualityForSkill(0.9) < Contact.MinQualityForSkill(0.1));
+    }
 }
