@@ -67,7 +67,7 @@ determinism (a stable order is a stable result):
 | 4 | **EW / self-protection** | Each `ElectronicWarfareSuite.Update()` — RWR/MAW warnings, flares, chaff, jamming. |
 | 5 | **Ground AI + movement** | Mobile ground units drive; SAM sites run fire control. |
 | 5b | **Ships** | Surface ships steam. |
-| 6 | **Pilots decide** | Each `Pilot.Update()` — the AI state machine picks a maneuver and issues turn/climb/roll/launch commands. |
+| 6 | **Pilots decide** | Each `Pilot.Update()` — the AI state machine picks a maneuver and issues turn/climb/roll/launch commands. Discrete decisions are held for a skill-scaled reaction time before they apply (see below). |
 | 7 | **Physics** | `FlightModel.Step()` per aircraft — integrates the energy model (speed, turn, climb, roll, stall, fuel) against weather + terrain. A terrain impact kills here. |
 | 8 | **Weapons** | `Weapons.StepMissiles()` then `StepBullets()` — missiles fly, seekers track, fuses arm, hits are resolved. |
 | 9 | **Wipeouts / battle end** | Reports squadron wipeouts; a faction is done when it has no jets flying. |
@@ -76,6 +76,18 @@ The ordering principle: **sense → decide → move → fire**. Sensors run befo
 pilot reacts to the current picture; pilots run before physics so their commands move the
 aircraft this tick; physics runs before weapons so missiles and aircraft are in their new
 positions when hits are checked.
+
+**Reaction delay.** A pilot does not snap to a new threat the same tick it appears. Discrete,
+edge-triggered decisions (an inbound missile → evade, a tracking SAM → break away, a target
+entering the weapon envelope → attack, a head-on aircraft → Thach weave, low fuel → RTB, …)
+are held for a skill-scaled reaction time (`Pilot.ReactionTime`, 1–3 s: a top-skill pilot
+reacts in ~1 s, a poor one in ~3 s) before they apply. While the gate is armed the pilot keeps
+flying its current plan; on expiry the pending decision is re-validated and applied only if it
+is still warranted (it will not evade a missile that was destroyed during the window, nor break
+from a radar that stopped tracking). Continuous safety responses (terrain-avoidance pull-up,
+stall recovery, altitude hold, map-boundary) and navigation are never gated, so no new crash
+risk is introduced. The reaction time is a pure function of skill (no RNG), so the battle stays
+deterministic.
 
 ## Data-driven design
 

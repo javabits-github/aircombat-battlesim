@@ -103,6 +103,42 @@ public class ScenarioTests
     }
 
     [Fact]
+    public void Build_Derives_A_Skill_Scaled_Reaction_Time()
+    {
+        var model = ModelWithWeapons(500, 3, 1, 2);
+        var scenario = new Scenario
+        {
+            Name = "Test",
+            Squadrons = new List<SquadronSpec>
+            {
+                new()
+                {
+                    Name = "Top", Faction = Faction.Blue, Model = model,
+                    Start = new Vec3(5_000, 5_000, 8_000),
+                    Count = 1,
+                    Skill = 1.0, // top skill → reacts in ~1 s
+                },
+                new()
+                {
+                    Name = "Poor", Faction = Faction.Red, Model = model,
+                    Start = new Vec3(30_000, 30_000, 8_000),
+                    Count = 1,
+                    Skill = 0.0, // poor skill → reacts in ~3 s
+                },
+            },
+        };
+
+        var sim = scenario.Build();
+        var top = sim.Aircraft.First(a => a.Faction == Faction.Blue);
+        var poor = sim.Aircraft.First(a => a.Faction == Faction.Red);
+
+        // ReactionTime = clamp(3.0 - skill * 2.0, 1.0, 3.0): a top-skill pilot (1.0)
+        // reacts in 1.0 s, a poor one (0.0) in 3.0 s — the top pilot reacts 3× faster.
+        Assert.Equal(1.0, sim.GetPilot(top.Id)!.ReactionTime, 3);
+        Assert.Equal(3.0, sim.GetPilot(poor.Id)!.ReactionTime, 3);
+    }
+
+    [Fact]
     public void ModernBattle_Aircraft_Carry_Their_Own_Airframes_Loadouts()
     {
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());

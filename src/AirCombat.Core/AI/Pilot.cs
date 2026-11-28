@@ -1,5 +1,6 @@
 using AirCombat.Core;
 using AirCombat.Core.Air;
+using AirCombat.Core.EW;
 using AirCombat.Core.Ground;
 using AirCombat.Core.Vectors;
 using AirCombat.Core.Sensors;
@@ -29,6 +30,71 @@ public enum PilotState
     Rtb,
     /// <summary>The aircraft is destroyed.</summary>
     Dead,
+}
+
+/// <summary>
+/// The kinds of discrete tactical decision the pilot can make. Each is edge-triggered (it
+/// fires on a rising edge of its triggering condition) and, when <see cref="Pilot.ReactionTime"/>
+/// is positive, is held by the reaction gate for the pilot's reaction time before it is
+/// applied. Continuous safety responses and navigation are not decisions and are never gated.
+/// </summary>
+internal enum PendingKind
+{
+    /// <summary>No pending decision.</summary>
+    None,
+    /// <summary>Enter <see cref="PilotState.Evade"/> (a new inbound missile).</summary>
+    Evade,
+    /// <summary>Break away from a tracking SAM site (RWR alerting, inside its launch envelope).</summary>
+    SamBreak,
+    /// <summary>Return to base (fuel below the distance-aware bingo level).</summary>
+    Rtb,
+    /// <summary>Enter <see cref="PilotState.Attack"/> (a target entered the weapon envelope).</summary>
+    EnterAttack,
+    /// <summary>Disengage to <see cref="PilotState.Reform"/> (the attack no longer makes sense).</summary>
+    Disengage,
+    /// <summary>
+    /// A generic resume transition (Loiter→Engage leader resume, Reform→Engage/Loiter,
+    /// Escort→Loiter): re-validated as "we have not already moved on".
+    /// </summary>
+    StateChange,
+    /// <summary>Start a combat maneuver (combat spread, break, scissors, Thach weave, …).</summary>
+    Maneuver,
+}
+
+/// <summary>
+/// A discrete decision held by the reaction gate: what the pilot wants to do, plus the
+/// minimal data needed to re-validate it on the gate's expiry and to apply it. The
+/// <see cref="ToState"/> / <see cref="Maneuver"/> fields are only meaningful for the
+/// matching <see cref="Kind"/>.
+/// </summary>
+internal readonly struct PendingDecision
+{
+    /// <summary>What kind of decision this is.</summary>
+    public readonly PendingKind Kind;
+    /// <summary>The target state (for the state-change kinds: Evade, Rtb, EnterAttack, Disengage).</summary>
+    public readonly PilotState ToState;
+    /// <summary>The state the pilot was in when the decision was armed (for the Maneuver re-validation).</summary>
+    public readonly PilotState FromState;
+    /// <summary>The maneuver to start (for the Maneuver kind).</summary>
+    public readonly ManeuverKind Maneuver;
+    /// <summary>The maneuver's reference point (for the Maneuver kind).</summary>
+    public readonly Vec3? ManeuverRef;
+    /// <summary>The maneuver's side (for the Maneuver kind).</summary>
+    public readonly int ManeuverSide;
+    /// <summary>The target to adopt (for the EnterAttack kind; null = keep the current target).</summary>
+    public readonly int? TargetId;
+
+    public PendingDecision(PendingKind kind, PilotState toState, PilotState fromState,
+        ManeuverKind maneuver, Vec3? maneuverRef, int maneuverSide, int? targetId = null)
+    {
+        Kind = kind;
+        ToState = toState;
+        FromState = fromState;
+        Maneuver = maneuver;
+        ManeuverRef = maneuverRef;
+        ManeuverSide = maneuverSide;
+        TargetId = targetId;
+    }
 }
 
 /// <summary>
@@ -77,6 +143,26 @@ public sealed class Pilot
     /// </summary>
     public double SensorRangePct { get; init; } = 1.0;
 
+    /// <summary>
+    /// The pilot's reaction time (seconds): the delay between *perceiving* a new tactical
+    /// situation (a new inbound missile, a tracking SAM, a target entering the weapon
+    /// envelope, a head-on aircraft, …) and *acting* on it. Models human reaction/response
+    /// time — a pilot does not snap to a new threat the same tick it appears.
+    ///
+    /// <para>Only <b>discrete</b> decisions are delayed (state transitions, maneuver starts,
+    /// the SAM break-away). <b>Continuous</b> safety responses (terrain-avoidance pull-up,
+    /// stall recovery, altitude hold, map-boundary) and navigation run every tick, so no new
+    /// crash risk is introduced. While the reaction gate is armed the pilot keeps flying its
+    /// current plan; on expiry the pending decision is re-validated and applied only if it is
+    /// still warranted (e.g. it will not evade a missile that was already destroyed).</para>
+    ///
+    /// <para>Defaults to <c>0</c> (no delay) so a directly-constructed pilot behaves exactly
+    /// as before; <see cref="Scenario.Build"/> derives a skill-scaled 1–3 s value for real
+    /// battles (a top-skill pilot reacts in ~1 s, a poor one in ~3 s). Pure function of
+    /// skill, no RNG, so the battle stays deterministic.</para>
+    /// </summary>
+    public double ReactionTime { get; init; } = 0.0;
+
     /// <summary>The current tactical state (defaults to Inbound).</summary>
     public PilotState State { get; private set; } = PilotState.Inbound;
     /// <summary>The id of the current target, or null if none.</summary>
@@ -106,6 +192,17 @@ public sealed class Pilot
     /// </summary>
     public double RollCommand { get; private set; }
     private double _reaction;
+    // The reaction gate (see <see cref="ReactionTime"/>): a countdown (seconds) plus the
+    // discrete decision it is holding. While armed (> 0) the pilot keeps flying its current
+    // plan and applies no new discrete decision; on expiry the pending decision is
+    // re-validated and applied only if still warranted. No RNG, so it never shifts the sim's
+    // RNG sequence (the battle dynamics stay deterministic).
+    private double _reactionGate;
+    private PendingDecision? _pending;
+    // Whether the SAM break-away is currently engaged (armed or active). Used to detect the
+    // rising edge into the break-away so the reaction gate is armed once, not every tick the
+    // RWR stays alerting.
+    private bool _samBreakEngaged;
     // The current weather sensor factor (updated each tick from the sim's weather). The
     // pilot's own radar range is Model.RadarRange * this; it is the reference for the
     // sensor-range launch gate (honest sensing: the pilot knows its own radar, not the
@@ -163,6 +260,12 @@ public sealed class Pilot
         if (order.Kind == OrderKind.Rtb) TaskPoint = sim.Area.BasePosition(Squadron.Faction);
         StateTime = 0;
         ClearManeuver(); // a new order supersedes any in-flight maneuver
+        // A new order supersedes any pending (delayed) decision too: the pilot complies
+        // with the order immediately, and a stale decision must not re-apply on the gate's
+        // expiry and override the order. Freeing the gate lets the pilot react to new
+        // threats right away.
+        _reactionGate = 0;
+        _pending = null;
     }
 
     private PilotState EnterEngage(BattleSimulation sim)
@@ -231,6 +334,187 @@ public sealed class Pilot
         _radio.EndTick(a); // remember last tick's values for next tick's edge detection
     }
 
+    // --- Reaction gate (see <see cref="ReactionTime"/>) ---------------------------------
+    // Discrete, edge-triggered decisions are held here for the pilot's reaction time before
+    // they apply; on expiry they are re-validated and applied only if still warranted.
+    // Continuous safety (terrain/stall/altitude) and navigation are never gated.
+
+    /// <summary>Whether the reaction gate is free (no pending decision being held).</summary>
+    private bool GateFree => _reactionGate <= 0;
+
+    /// <summary>
+    /// The urgency of a pending decision (lower = more urgent). A new decision preempts a
+    /// pending one only if it is more urgent: a low-priority pending decision (e.g. a
+    /// combat spread) must not block a new inbound missile (an evade).
+    /// </summary>
+    private static int Priority(PendingKind kind) => kind switch
+    {
+        PendingKind.Evade => 0,
+        PendingKind.SamBreak => 1,
+        PendingKind.Rtb => 2,
+        PendingKind.EnterAttack => 3,
+        PendingKind.Disengage => 3,
+        PendingKind.StateChange => 4,
+        _ => 5, // Maneuver
+    };
+
+    /// <summary>
+    /// Arm the reaction gate with <paramref name="d"/>. If <see cref="ReactionTime"/> is
+    /// zero the decision applies immediately (the pre-delay behaviour); otherwise it is
+    /// held for the reaction time. A pending decision is replaced only by a strictly more
+    /// urgent one (see <see cref="Priority"/>); an equally- or less-urgent decision is
+    /// ignored (the pilot is already "thinking" about something at least as important).
+    /// </summary>
+    private void ArmGate(BattleSimulation sim, PendingDecision d)
+    {
+        if (ReactionTime <= 0)
+        {
+            Apply(sim, d);
+            return;
+        }
+        if (_pending is { } p && Priority(d.Kind) >= Priority(p.Kind))
+            return; // already holding something at least as urgent
+        _pending = d;
+        _reactionGate = ReactionTime;
+    }
+
+    /// <summary>
+    /// Tick the reaction gate down; on expiry re-validate the pending decision and apply
+    /// it only if it is still warranted. Called at the start of <see cref="UpdateBody"/>
+    /// so an expired decision applies before the branches / state machine run.
+    /// </summary>
+    private void TickGate(BattleSimulation sim, double dt)
+    {
+        if (_reactionGate <= 0) return;
+        _reactionGate -= dt;
+        if (_reactionGate > 0) return;
+        var d = _pending;
+        _pending = null;
+        _reactionGate = 0;
+        if (d is { } decision && Revalidate(sim, decision))
+            Apply(sim, decision);
+    }
+
+    /// <summary>
+    /// Re-validate a pending decision against the current sensor picture: the pilot applies
+    /// it only if its trigger still holds (it will not evade a missile that was destroyed
+    /// during the reaction window, nor break from a radar that stopped tracking, …).
+    /// </summary>
+    private bool Revalidate(BattleSimulation sim, PendingDecision d)
+    {
+        var a = Aircraft;
+        return d.Kind switch
+        {
+            PendingKind.Evade =>
+                (sim.GetEwSuite(a.Id)?.InboundMissile ?? sim.IncomingMissileOn(a.Id)) != null,
+            PendingKind.SamBreak => SamBreakWarranted(sim) != null,
+            PendingKind.Rtb => a.Fuel < BingoFuel(sim),
+            PendingKind.EnterAttack =>
+                (d.TargetId ?? TargetId) is { } tid && ContactFor(tid) is { } c && InWeaponEnvelope(c),
+            PendingKind.Disengage => DisengageWarranted(sim),
+            // A resume transition is still warranted only if we have not already moved on.
+            PendingKind.StateChange => State != d.ToState,
+            // A maneuver is re-validated against the state it was decided in: if the
+            // pilot's state changed in the meantime (an order, a preempting decision) the
+            // maneuver is stale and is dropped.
+            _ => State == d.FromState,
+        };
+    }
+
+    /// <summary>Apply a (re-validated) pending decision.</summary>
+    private void Apply(BattleSimulation sim, PendingDecision d)
+    {
+        var a = Aircraft;
+        switch (d.Kind)
+        {
+            case PendingKind.Evade:
+                State = PilotState.Evade;
+                StateTime = 0;
+                ClearManeuver(); // an inbound missile supersedes any attack maneuver
+                var threat = sim.GetEwSuite(a.Id)?.InboundMissile ?? sim.IncomingMissileOn(a.Id);
+                sim.RaiseEvent(SimEventType.Info,
+                    $"{a.Callsign} evades {(threat != null ? threat.Type.Name : "a missile")}");
+                break;
+            case PendingKind.SamBreak:
+                _samBreakEngaged = true; // the branch issues the break-away this tick
+                break;
+            case PendingKind.Rtb:
+                State = PilotState.Rtb;
+                StateTime = 0;
+                TaskPoint = sim.Area.BasePosition(Squadron.Faction);
+                sim.RaiseEvent(SimEventType.Fuel, $"{a.Callsign} low fuel, returning to base");
+                break;
+            case PendingKind.EnterAttack:
+                if (d.TargetId.HasValue) TargetId = d.TargetId;
+                State = PilotState.Attack;
+                StateTime = 0;
+                break;
+            case PendingKind.Disengage:
+                State = PilotState.Reform;
+                StateTime = 0;
+                TargetId = null;
+                ClearManeuver();
+                break;
+            case PendingKind.StateChange:
+                State = d.ToState;
+                StateTime = 0;
+                ClearManeuver();
+                break;
+            case PendingKind.Maneuver:
+                BeginManeuver(d.Maneuver, d.ManeuverRef, d.ManeuverSide);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Transition to <paramref name="to"/> (a discrete decision): a no-op if we are already
+    /// there; held for the reaction time if the gate is busy; applied immediately if the
+    /// gate is free. <paramref name="kind"/> selects the re-validation and the side effects
+    /// (TaskPoint, events, …) applied on the way in.
+    /// </summary>
+    private void SetState(BattleSimulation sim, PilotState to, PendingKind kind, int? targetId = null)
+    {
+        if (State == to) return;
+        ArmGate(sim, new PendingDecision(kind, to, State, ManeuverKind.None, null, 0, targetId));
+    }
+
+    /// <summary>
+    /// Whether the SAM break-away is warranted right now: the RWR says an enemy ground radar
+    /// is tracking us and we are inside that site's launch envelope. Returns the site and
+    /// the RWR's estimated emitter position, or null.
+    /// </summary>
+    private (SamSite Site, Vec3 Estimate)? SamBreakWarranted(BattleSimulation sim)
+    {
+        var a = Aircraft;
+        var ew = sim.GetEwSuite(a.Id);
+        if (ew is not { GroundRwrAlert: true, GroundRwrTrackerId: not null, GroundRwrEstimate: not null })
+            return null;
+        var site = sim.GetGroundUnit(ew.GroundRwrTrackerId.Value) as SamSite;
+        if (site is not { Alive: true } || site.Faction == a.Faction)
+            return null;
+        var est = ew.GroundRwrEstimate.Value;
+        if ((a.Pos - est).Length >= site.Missile.LaunchRange)
+            return null;
+        return (site, est);
+    }
+
+    /// <summary>
+    /// Whether the attack no longer makes sense (the trigger for disengaging to
+    /// <see cref="PilotState.Reform"/>): no air-to-air weapons left and close, out of the
+    /// weapon envelope and close, or the attack has run long.
+    /// </summary>
+    private bool DisengageWarranted(BattleSimulation sim)
+    {
+        var a = Aircraft;
+        if (TargetId is not { } tid) return false;
+        var contact = ContactFor(tid);
+        if (contact == null) return false; // a lost contact ends the attack (see DoAttack)
+        var dist = (contact.EstimatedPosition - a.Pos).Length;
+        var noWeapons = !a.Loadout.HasAirToAirWeapons;
+        var outOfEnvelope = !InWeaponEnvelope(contact);
+        return (noWeapons && dist < 2_500) || (outOfEnvelope && dist < 1_500) || StateTime > 45;
+    }
+
     /// <summary>
     /// The tactical decision logic for one tick (state machine + maneuvers + navigation).
     /// Split from <see cref="Update"/> so the radio step runs after the state settles, even
@@ -242,6 +526,7 @@ public sealed class Pilot
 
         StateTime += dt;
         if (_reaction > 0) _reaction -= dt;
+        TickGate(sim, dt); // an expired reaction decision applies before the branches run
         // Reset the roll each tick; only an active roll-based maneuver re-sets it.
         RollCommand = 0;
         _sensorFactor = sim.Weather.SensorFactor; // keep the sensor-range gate current
@@ -254,19 +539,25 @@ public sealed class Pilot
         {
             if (State != PilotState.Evade)
             {
-                State = PilotState.Evade;
-                StateTime = 0;
-                ClearManeuver(); // an inbound missile supersedes any attack maneuver
-                sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} evades {threat.Type.Name}");
+                // A new inbound missile is a discrete decision: hold it for the reaction
+                // time (the pilot keeps its current plan meanwhile). With ReactionTime == 0
+                // it applies immediately — the pre-delay behaviour.
+                ArmGate(sim, new PendingDecision(PendingKind.Evade, PilotState.Evade, State,
+                    ManeuverKind.None, null, 0));
             }
-            // X10: evade on the MAW's *estimated* position (bearing + rough range), not the
-            // missile's true position — a passive MAW cannot know the missile exactly. (The
-            // fallback to the true position only applies to a pilot-less-of-EW-suite aircraft,
-            // which the built-in scenarios never create.)
-            var estimate = ew?.InboundMissileEstimate ?? threat.Pos;
-            DoEvade(sim, estimate, dt);
-            ApplyAltitudeSafety(sim); // a low evasion must not dive into the ground
-            return;
+            if (State == PilotState.Evade)
+            {
+                // X10: evade on the MAW's *estimated* position (bearing + rough range), not
+                // the missile's true position — a passive MAW cannot know the missile exactly.
+                // (The fallback to the true position only applies to a pilot-less-of-EW-suite
+                // aircraft, which the built-in scenarios never create.)
+                var estimate = ew?.InboundMissileEstimate ?? threat.Pos;
+                DoEvade(sim, estimate, dt);
+                ApplyAltitudeSafety(sim); // a low evasion must not dive into the ground
+                return;
+            }
+            // Gated: the pilot has not reacted yet — keep flying the current plan (fall
+            // through to the state machine below).
         }
 
         // Exiting evade once the threat is gone.
@@ -308,37 +599,42 @@ public sealed class Pilot
         //    range, not the site's true position) for the break-away direction and the
         //    envelope check. Only the missile's launch range comes from intel (a known
         //    weapon spec) — the position is the RWR's own coarse measurement.
-        if (ew is { GroundRwrAlert: true, GroundRwrTrackerId: not null, GroundRwrEstimate: not null })
+        //    The break-away is a discrete decision: on its rising edge (RWR alerting +
+        //    inside the envelope) it is held for the reaction time and the pilot keeps its
+        //    current plan; once engaged it is a continuous command issued every tick while
+        //    the RWR stays alerting inside the envelope.
+        var samBreak = SamBreakWarranted(sim);
+        if (samBreak is { } sb)
         {
-            var site = sim.GetGroundUnit(ew.GroundRwrTrackerId.Value) as SamSite;
-            if (site is { Alive: true } && site.Faction != a.Faction)
+            if (!_samBreakEngaged)
+                ArmGate(sim, new PendingDecision(PendingKind.SamBreak, State, State,
+                    ManeuverKind.None, null, 0));
+            if (_samBreakEngaged)
             {
-                var est = ew.GroundRwrEstimate.Value;
-                var d = (a.Pos - est).Length;
-                if (d < site.Missile.LaunchRange)
-                {
-                    var away = Vec3.HeadingOf(a.Pos - est);
-                    var err = MathUtil.WrapAngle(away - a.Heading);
-                    TurnCommand = MathUtil.Clamp(err * 2.5, -MaxTurn, MaxTurn);
-                    ClimbCommand = a.Altitude > 12_000 ? -100 : 100; // pop out of the envelope
-                    a.Throttle = 1.0;
-                    a.Afterburner = true;
-                    ApplyAltitudeSafety(sim); // a low break-away must not reach the ground
-                    return;
-                }
+                var away = Vec3.HeadingOf(a.Pos - sb.Estimate);
+                var err = MathUtil.WrapAngle(away - a.Heading);
+                TurnCommand = MathUtil.Clamp(err * 2.5, -MaxTurn, MaxTurn);
+                ClimbCommand = a.Altitude > 12_000 ? -100 : 100; // pop out of the envelope
+                a.Throttle = 1.0;
+                a.Afterburner = true;
+                ApplyAltitudeSafety(sim); // a low break-away must not reach the ground
+                return;
             }
+            // Gated: the pilot has not reacted yet — keep flying the current plan (fall
+            // through to the state machine below).
+        }
+        else
+        {
+            _samBreakEngaged = false; // the RWR is quiet, or we left the envelope
         }
 
         // 2. Fuel emergency (distance-aware bingo): return to base when the fuel drops below
         // the bingo level — the fuel needed to reach base at the current airspeed plus the
         // reserve to hold on arrival. A jet far from base RTBs earlier than one near it.
+        // RTB is a discrete decision: held for the reaction time (the pilot keeps its
+        // current plan meanwhile); with ReactionTime == 0 it applies immediately.
         if (a.Fuel < BingoFuel(sim) && State != PilotState.Rtb)
-        {
-            State = PilotState.Rtb;
-            StateTime = 0;
-            TaskPoint = sim.Area.BasePosition(Squadron.Faction);
-            sim.RaiseEvent(SimEventType.Fuel, $"{a.Callsign} low fuel, returning to base");
-        }
+            SetState(sim, PilotState.Rtb, PendingKind.Rtb);
 
         switch (State)
         {
@@ -366,12 +662,13 @@ public sealed class Pilot
                 var slot = Squadron.SlotPosition(Squadron.RoleOf(a), sim);
                 if (CloseEnough(slot, 400))
                 {
-                    // The leader resumes the squadron's task; wingmen hold station.
-                    State = (Squadron.RoleOf(a) == 0 && Squadron.Order.Kind == OrderKind.Engage)
+                    // The leader resumes the squadron's task; wingmen hold station. A resume
+                    // transition is a discrete decision (held for the reaction time); with
+                    // ReactionTime == 0 it applies immediately.
+                    var to = (Squadron.RoleOf(a) == 0 && Squadron.Order.Kind == OrderKind.Engage)
                         ? PilotState.Engage
                         : PilotState.Loiter;
-                    StateTime = 0;
-                    ClearManeuver();
+                    SetState(sim, to, PendingKind.StateChange);
                     break;
                 }
                 // If the slot is behind us, run a 180° repositioning maneuver (a split S
@@ -388,11 +685,12 @@ public sealed class Pilot
             case PilotState.Loiter:
             {
                 // The leader never loiters under an Engage order: it resumes the
-                // search/intercept so the squadron keeps closing on the enemy.
+                // search/intercept so the squadron keeps closing on the enemy. A resume
+                // transition is a discrete decision (held for the reaction time); with
+                // ReactionTime == 0 it applies immediately.
                 if (Squadron.RoleOf(a) == 0 && Squadron.Order.Kind == OrderKind.Engage)
                 {
-                    State = PilotState.Engage;
-                    StateTime = 0;
+                    SetState(sim, PilotState.Engage, PendingKind.StateChange);
                     break;
                 }
 
@@ -414,9 +712,10 @@ public sealed class Pilot
                         var c = ContactFor(t.Id);
                         if (c != null && InWeaponEnvelope(c))
                         {
-                            TargetId = t.Id;
-                            State = PilotState.Attack;
-                            StateTime = 0;
+                            // A target in the weapon envelope: a discrete decision to attack
+                            // (held for the reaction time); with ReactionTime == 0 it applies
+                            // immediately.
+                            SetState(sim, PilotState.Attack, PendingKind.EnterAttack, t.Id);
                         }
                     }
                 }
@@ -437,16 +736,19 @@ public sealed class Pilot
                         var c = ContactFor(t.Id);
                         if (c != null && InWeaponEnvelope(c))
                         {
-                            TargetId = t.Id;
-                            State = PilotState.Attack;
-                            StateTime = 0;
+                            // A target in the weapon envelope: a discrete decision to attack
+                            // (held for the reaction time); with ReactionTime == 0 it applies
+                            // immediately.
+                            SetState(sim, PilotState.Attack, PendingKind.EnterAttack, t.Id);
                         }
                     }
                 }
                 else
                 {
-                    State = PilotState.Loiter;
-                    StateTime = 0;
+                    // The escorted unit is gone: a resume transition to holding station
+                    // (held for the reaction time — the pilot keeps flying its last
+                    // trajectory meanwhile); with ReactionTime == 0 it applies immediately.
+                    SetState(sim, PilotState.Loiter, PendingKind.StateChange);
                 }
                 break;
             }
@@ -496,7 +798,11 @@ public sealed class Pilot
         // then attacks from behind). This runs after the state logic so a target we are
         // already engaging (now in TargetId) is not mistaken for a head-on threat; the
         // weave supersedes any other active maneuver and is stepped for its duration.
-        if (HasLiveMate() && State != PilotState.Evade)
+        // The weave is a discrete decision: it only starts while the reaction gate is free
+        // (so it is delayed by the reaction time behind any pending decision). While the
+        // gate is armed the branch is skipped entirely — running it would clear the
+        // current maneuver and leave the pilot coasting, so the pilot keeps its plan.
+        if (HasLiveMate() && State != PilotState.Evade && GateFree)
         {
             var headOn = HeadOnAircraft(sim);
             if (headOn != null)
@@ -651,49 +957,51 @@ public sealed class Pilot
             return;
         }
 
-        if (InWeaponEnvelope(contact))
+        var inEnvelope = InWeaponEnvelope(contact);
+        if (inEnvelope)
         {
             // Keep TargetId in sync with the (possibly just-acquired) target so DoAttack
             // reads a live target instead of reverting to Reform. Matches Loiter/Escort.
             TargetId = target.Id;
             if (State != PilotState.Attack)
+                SetState(sim, PilotState.Attack, PendingKind.EnterAttack);
+            if (State == PilotState.Attack)
             {
-                State = PilotState.Attack;
-                StateTime = 0;
-            }
-            DoAttack(sim, dt);
-        }
-        else
-        {
-            // Closing but not yet in envelope. BFM only starts at WVR / after the merge:
-            // a pilot does not run close-in combat maneuvers beyond visual range — at BVR
-            // it flies a plain intercept.
-            var dist = (contact.EstimatedPosition - a.Pos).Length;
-            var wvr = InVisualRange(sim, contact);
-
-            // Pre-engagement combat spread: on the rising edge into WVR (the merge
-            // begins), with a live mate and not yet at guns range, the element runs a
-            // combat spread (the classic 1-mile / 1,500-ft formation) to get into
-            // position for the close-in fight. The rising edge (not every tick in WVR)
-            // means the element spreads once when the merge begins, then re-closes to
-            // attack. Checked before the yo-yo: the spread is a one-shot edge event,
-            // while the yo-yo can start on any tick while fast.
-            if (_maneuver == ManeuverKind.None && wvr && !_wasInVisualRange &&
-                HasLiveMate() && dist >= 1_500)
-                StartManeuver(ManeuverKind.CombatSpread, contact.EstimatedPosition, RoleSide());
-
-            // Once inside visual range, shed excess speed with a high yo-yo (climb to
-            // convert speed into altitude) so we don't overshoot the merge into the guns
-            // envelope.
-            if (_maneuver == ManeuverKind.None && wvr &&
-                a.Airspeed > a.Model.MaxSpeed * 0.8)
-                StartManeuver(ManeuverKind.HighYoYo, null);
-
-            _wasInVisualRange = wvr; // remember for next tick's pre-engagement spread edge
-            if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, dt))
+                DoAttack(sim, dt);
                 return;
-            NavigateTo(InterceptPoint(contact), dt);
+            }
+            // Gated: the attack entry is held for the reaction time — keep closing on the
+            // target (fall through to the closing logic below).
         }
+
+        // Closing but not yet in envelope (or the attack entry is gated). BFM only starts
+        // at WVR / after the merge: a pilot does not run close-in combat maneuvers beyond
+        // visual range — at BVR it flies a plain intercept.
+        var dist = (contact.EstimatedPosition - a.Pos).Length;
+        var wvr = InVisualRange(sim, contact);
+
+        // Pre-engagement combat spread: on the rising edge into WVR (the merge
+        // begins), with a live mate and not yet at guns range, the element runs a
+        // combat spread (the classic 1-mile / 1,500-ft formation) to get into
+        // position for the close-in fight. The rising edge (not every tick in WVR)
+        // means the element spreads once when the merge begins, then re-closes to
+        // attack. Checked before the yo-yo: the spread is a one-shot edge event,
+        // while the yo-yo can start on any tick while fast.
+        if (_maneuver == ManeuverKind.None && wvr && !_wasInVisualRange &&
+            HasLiveMate() && dist >= 1_500)
+            StartManeuver(ManeuverKind.CombatSpread, contact.EstimatedPosition, RoleSide());
+
+        // Once inside visual range, shed excess speed with a high yo-yo (climb to
+        // convert speed into altitude) so we don't overshoot the merge into the guns
+        // envelope.
+        if (_maneuver == ManeuverKind.None && wvr &&
+            a.Airspeed > a.Model.MaxSpeed * 0.8)
+            StartManeuver(ManeuverKind.HighYoYo, null);
+
+        _wasInVisualRange = wvr; // remember for next tick's pre-engagement spread edge
+        if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, dt))
+            return;
+        NavigateTo(InterceptPoint(contact), dt);
     }
 
     private void DoAttack(BattleSimulation sim, double dt)
@@ -746,16 +1054,14 @@ public sealed class Pilot
         // out; the radio step turns the *start* of a gun attack into a "Guns guns guns" call.
         _radio.SetFiringGuns(sim.Weapons.FireGuns(a, contact, dt));
 
-        // Disengage when it no longer makes sense.
-        var noWeapons = !a.Loadout.HasAirToAirWeapons;
-        var outOfEnvelope = !InWeaponEnvelope(contact);
-        if ((noWeapons && dist < 2_500) || (outOfEnvelope && dist < 1_500) || StateTime > 45)
+        // Disengage when it no longer makes sense (a discrete decision, held for the
+        // reaction time; with ReactionTime == 0 it applies immediately).
+        if (DisengageWarranted(sim))
         {
-            State = PilotState.Reform;
-            StateTime = 0;
-            TargetId = null;
-            ClearManeuver();
-            return;
+            SetState(sim, PilotState.Reform, PendingKind.Disengage);
+            if (State == PilotState.Reform)
+                return; // applied: stop attacking
+            // Gated: keep attacking for now (fall through to the attack logic below).
         }
 
         // Offensive maneuver: at guns range, run a guns attack (sandwich, high-side
@@ -861,8 +1167,39 @@ public sealed class Pilot
 
     // --- Combat-maneuver execution ------------------------------------------------
 
-    /// <summary>Begin running <paramref name="kind"/> (resetting its phase timer).</summary>
+    /// <summary>
+    /// Begin running <paramref name="kind"/> (resetting its phase timer). A *new* maneuver
+    /// (one that was not running) is a discrete decision: when <see cref="ReactionTime"/>
+    /// is positive and the pilot is not already in a gated response state (Evade/Attack),
+    /// it is held for the reaction time instead of starting immediately (the pilot keeps
+    /// its current plan meanwhile). Response maneuvers of an already-gated state change
+    /// (Evade/Attack) start immediately to avoid a double delay. Re-starting an
+    /// already-active maneuver is not a new start, so it is never gated.
+    /// </summary>
     private void StartManeuver(ManeuverKind kind, Vec3? reference, int side = 0)
+    {
+        var wasNone = _maneuver == ManeuverKind.None;
+        if (wasNone && kind != ManeuverKind.None && ReactionTime > 0 &&
+            State is not (PilotState.Evade or PilotState.Attack))
+        {
+            // A new maneuver is a discrete decision: hold it for the reaction time (the
+            // pilot keeps its current plan meanwhile). A pending decision is replaced only
+            // by a strictly more urgent one (see <see cref="ArmGate"/>).
+            if (_pending is { } p && Priority(PendingKind.Maneuver) >= Priority(p.Kind))
+                return; // already holding something at least as urgent
+            _pending = new PendingDecision(PendingKind.Maneuver, State, State, kind, reference, side);
+            _reactionGate = ReactionTime;
+            return; // do not start yet
+        }
+        BeginManeuver(kind, reference, side);
+    }
+
+    /// <summary>
+    /// Begin running <paramref name="kind"/> without the reaction gate — for the immediate
+    /// (Evade/Attack) response maneuvers and for applying a pending (gated) maneuver on the
+    /// gate's expiry.
+    /// </summary>
+    private void BeginManeuver(ManeuverKind kind, Vec3? reference, int side)
     {
         var wasNone = _maneuver == ManeuverKind.None;
         _maneuver = kind;

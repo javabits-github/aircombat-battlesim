@@ -346,7 +346,11 @@ public sealed class Scenario
                 var role = squadron.RoleOf(m);
                 var launchPct = Math.Clamp(LaunchRangePct - 0.05 * role, 0.5, 1.0);
                 var sensorPct = Math.Clamp(SensorRangePct - 0.05 * role, 0.5, 1.0);
-                var pilot = new AI.Pilot { Aircraft = m, Squadron = squadron, LaunchRangePct = launchPct, SensorRangePct = sensorPct };
+                // Skill-scaled reaction time (1–3 s): a top-skill pilot reacts in ~1 s, a
+                // poor one in ~3 s. Pure function of skill, no RNG, so the battle stays
+                // deterministic. (See AI.Pilot.ReactionTime.)
+                var reaction = Math.Clamp(3.0 - m.Skill * 2.0, 1.0, 3.0);
+                var pilot = new AI.Pilot { Aircraft = m, Squadron = squadron, LaunchRangePct = launchPct, SensorRangePct = sensorPct, ReactionTime = reaction };
                 sim.AddPilot(pilot);
                 sim.AddEwSuite(new EW.ElectronicWarfareSuite { Aircraft = m });
             }

@@ -1480,4 +1480,183 @@ public class PilotTests
         Assert.True(a.Landed, $"Expected the jet to land at the base (state={pilot.State} pos=({a.Pos.X:F0},{a.Pos.Y:F0},{a.Pos.Z:F0}) agl={a.Altitude:F0} alive={a.Alive})");
         Assert.True(a.Alive, "A landed jet is still Alive (it made it home, not a loss)");
     }
+
+    // --- Reaction delay (human reaction time) ------------------------------------
+    // Discrete, edge-triggered decisions (evade, SAM break, RTB, attack entry, …) are
+    // held for the pilot's reaction time before they apply. While the gate is armed the
+    // pilot keeps flying its current plan; on expiry the pending decision is re-validated
+    // and applied only if it is still warranted. These pin that behaviour. (A
+    // directly-constructed pilot defaults to ReactionTime = 0 — no delay — so the tests
+    // above are unaffected; these set it explicitly.)
+
+    [Fact]
+    public void An_Inbound_Missile_Is_Not_Evaded_Until_The_Reaction_Time_Elapses()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq, ReactionTime = 2.0 };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // A live enemy missile inbound, within the 7 km missile-approach band.
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(21_000, 20_000, 8_000), // 1 km ahead
+            Vel = new Vec3(-100, 0, 0),
+        };
+        sim.Missiles.Add(m);
+
+        // 10 ticks: the gate is armed (2.0 s) but has not expired (1.1 s left). The pilot
+        // has not reacted yet, so it is not in Evade.
+        for (var i = 0; i < 10; i++)
+            pilot.Update(sim, 0.1);
+        Assert.True(pilot.State != PilotState.Evade,
+            "The pilot should not have evaded yet (reaction time not elapsed)");
+
+        // 20 more ticks: the gate expires (on tick 21) and the evade is applied.
+        for (var i = 0; i < 20; i++)
+            pilot.Update(sim, 0.1);
+        Assert.True(pilot.State == PilotState.Evade,
+            "The pilot should have evaded once the reaction time elapsed");
+    }
+
+    [Fact]
+    public void A_Missile_Destroyed_During_The_Reaction_Window_Is_Not_Evaded()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq, ReactionTime = 2.0 };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(21_000, 20_000, 8_000),
+            Vel = new Vec3(-100, 0, 0),
+        };
+        sim.Missiles.Add(m);
+
+        // 10 ticks: the gate is armed (2.0 s) but has not expired.
+        for (var i = 0; i < 10; i++)
+            pilot.Update(sim, 0.1);
+
+        // The missile is destroyed (e.g. by a countermeasure or a friendly shoot-down)
+        // during the reaction window.
+        m.State = MissileState.Dead;
+
+        // 20 more ticks: the gate expires and the pending evade is re-validated. Since the
+        // missile is dead, the evade is NOT applied (the pilot does not evade a ghost).
+        for (var i = 0; i < 20; i++)
+            pilot.Update(sim, 0.1);
+        Assert.True(pilot.State != PilotState.Evade,
+            "The pilot should not evade a missile that was destroyed during the reaction window");
+    }
+
+    [Fact]
+    public void No_Sam_Break_When_The_Site_Stops_Tracking_During_The_Reaction_Window()
+    {
+        var sim = NewSim();
+        var site = new SamSite(sim.NextId(), MissileTypes.Sam, 4)
+        {
+            Name = "SAM",
+            Faction = Faction.Red,
+            Position = new Vec3(0, 0, 0),
+        };
+        sim.AddGroundUnit(site);
+
+        // The aircraft is 5 km east and 5 km north of the site (inside the 25 km launch
+        // envelope), well clear of the map edge (so the map-boundary override does not
+        // interfere with the afterburner assertion).
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(5_000, 5_000, 8_000), heading: 0);
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq, ReactionTime = 2.0 };
+        sim.AddPilot(pilot);
+        var ew = new ElectronicWarfareSuite { Aircraft = a };
+        sim.AddEwSuite(ew);
+
+        // The site's fire-control radar holds a track on the aircraft → the RWR alerts.
+        site.Contacts.Add(ContactOn(a, site.Position));
+        ew.Update(sim);
+        Assert.True(ew.GroundRwrAlert, "Precondition: the RWR should alert on the tracking SAM site");
+
+        // 10 ticks: the gate is armed (2.0 s) but has not expired (1.1 s left). The pilot
+        // has not reacted yet, so it is not breaking away. (Driving pilot.Update directly
+        // skips the sim's sensor + EW steps, so we run them manually each tick to keep the
+        // RWR picture current.)
+        for (var i = 0; i < 10; i++)
+        {
+            sim.BumpSensorGeneration();
+            ew.Update(sim);
+            pilot.Update(sim, 0.1);
+        }
+        Assert.False(a.Afterburner, "The pilot should not have broken away yet (reaction time not elapsed)");
+
+        // The site stops tracking (the RWR goes quiet).
+        site.Contacts.Clear();
+        sim.BumpSensorGeneration();
+        ew.Update(sim);
+        Assert.False(ew.GroundRwrAlert, "Precondition: the RWR should be quiet now");
+
+        // 20 more ticks: the gate expires (on tick 21) and the pending SAM break is
+        // re-validated. Since the site stopped tracking, the break is NOT applied.
+        for (var i = 0; i < 20; i++)
+        {
+            sim.BumpSensorGeneration();
+            ew.Update(sim);
+            pilot.Update(sim, 0.1);
+        }
+        Assert.False(a.Afterburner, "The pilot should not break away from a site that stopped tracking");
+    }
+
+    [Fact]
+    public void The_Inbound_Radio_Call_Fires_On_The_Applied_Evade_Not_The_Detection()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq, ReactionTime = 2.0 };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(21_000, 20_000, 8_000),
+            Vel = new Vec3(-100, 0, 0),
+        };
+        sim.Missiles.Add(m);
+
+        // 10 ticks: the gate is armed (2.0 s) but has not expired. The pilot has not
+        // reacted, so it is not in Evade and has not made the "inbound" call.
+        for (var i = 0; i < 10; i++)
+            pilot.Update(sim, 0.1);
+        Assert.DoesNotContain(RadioCalls(sim), msg => msg.Contains("inbound"));
+
+        // 20 more ticks: the gate expires (on tick 21) and the evade is applied. The pilot
+        // enters Evade and makes the "inbound" call.
+        for (var i = 0; i < 20; i++)
+            pilot.Update(sim, 0.1);
+        Assert.Contains(RadioCalls(sim), msg => msg.Contains("inbound"));
+    }
 }
