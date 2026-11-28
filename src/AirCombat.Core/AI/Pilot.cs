@@ -156,6 +156,14 @@ public sealed class Pilot
     /// current plan; on expiry the pending decision is re-validated and applied only if it is
     /// still warranted (e.g. it will not evade a missile that was already destroyed).</para>
     ///
+    /// <para>The delay is <b>scaled per decision kind</b> (see <see cref="ReactionDelay"/>):
+    /// trained reflexes are much faster than deliberate tactical decisions. A missile-approach
+    /// warning to break is a reflex (25% of this value → 0.25–0.75 s for the 1–3 s range),
+    /// a SAM break-away is 35%, and everything else (attack entry/disengage, RTB, a new
+    /// maneuver) uses the full value. A 1–3 s "reaction" to an inbound missile would be
+    /// physically absurd: at 250 m/s closure it is 250–750 m of fly-out, often inside the
+    /// missile's lethal envelope.</para>
+    ///
     /// <para>Defaults to <c>0</c> (no delay) so a directly-constructed pilot behaves exactly
     /// as before; <see cref="Scenario.Build"/> derives a skill-scaled 1–3 s value for real
     /// battles (a top-skill pilot reacts in ~1 s, a poor one in ~3 s). Pure function of
@@ -191,7 +199,10 @@ public sealed class Pilot
     /// integrates this into the aircraft's roll attitude. Zero outside a roll maneuver.
     /// </summary>
     public double RollCommand { get; private set; }
-    private double _reaction;
+    // Launch cooldown (seconds): after firing a missile the pilot cannot fire again until it
+    // expires (skill-scaled 0.5–2.0 s, set in DoAttack). This is a weapon-employment limit,
+    // not the decision reaction gate below — the two are deliberately separate.
+    private double _launchCooldown;
     // The reaction gate (see <see cref="ReactionTime"/>): a countdown (seconds) plus the
     // discrete decision it is holding. While armed (> 0) the pilot keeps flying its current
     // plan and applies no new discrete decision; on expiry the pending decision is
@@ -359,15 +370,33 @@ public sealed class Pilot
     };
 
     /// <summary>
-    /// Arm the reaction gate with <paramref name="d"/>. If <see cref="ReactionTime"/> is
-    /// zero the decision applies immediately (the pre-delay behaviour); otherwise it is
-    /// held for the reaction time. A pending decision is replaced only by a strictly more
-    /// urgent one (see <see cref="Priority"/>); an equally- or less-urgent decision is
-    /// ignored (the pilot is already "thinking" about something at least as important).
+    /// The delay the reaction gate applies to <paramref name="kind"/>: the full
+    /// <see cref="ReactionTime"/> for deliberate tactical decisions, but a fraction of it for
+    /// trained reflexes. A missile-approach warning to break (25%) and a SAM break-away (35%)
+    /// are reflexes — a pilot who took 1–3 s to react to an inbound missile would fly into it.
+    /// Attack entry/disengage, RTB, and maneuver starts are decisions and use the full value.
+    /// A pure function of the pilot's <see cref="ReactionTime"/> and the decision kind (no
+    /// RNG), so the battle stays deterministic.
+    /// </summary>
+    private double ReactionDelay(PendingKind kind) => ReactionTime * (kind switch
+    {
+        PendingKind.Evade => 0.25,
+        PendingKind.SamBreak => 0.35,
+        _ => 1.0,
+    });
+
+    /// <summary>
+    /// Arm the reaction gate with <paramref name="d"/>. If the decision's delay (see
+    /// <see cref="ReactionDelay"/>) is zero the decision applies immediately (the pre-delay
+    /// behaviour); otherwise it is held for that delay. A pending decision is replaced only by
+    /// a strictly more urgent one (see <see cref="Priority"/>); an equally- or less-urgent
+    /// decision is ignored (the pilot is already "thinking" about something at least as
+    /// important). Re-triggering the same decision does not reset its timer.
     /// </summary>
     private void ArmGate(BattleSimulation sim, PendingDecision d)
     {
-        if (ReactionTime <= 0)
+        var delay = ReactionDelay(d.Kind);
+        if (delay <= 0)
         {
             Apply(sim, d);
             return;
@@ -375,7 +404,7 @@ public sealed class Pilot
         if (_pending is { } p && Priority(d.Kind) >= Priority(p.Kind))
             return; // already holding something at least as urgent
         _pending = d;
-        _reactionGate = ReactionTime;
+        _reactionGate = delay;
     }
 
     /// <summary>
@@ -412,8 +441,10 @@ public sealed class Pilot
             PendingKind.EnterAttack =>
                 (d.TargetId ?? TargetId) is { } tid && ContactFor(tid) is { } c && InWeaponEnvelope(c),
             PendingKind.Disengage => DisengageWarranted(sim),
-            // A resume transition is still warranted only if we have not already moved on.
-            PendingKind.StateChange => State != d.ToState,
+            // A resume transition is still warranted only if the pilot is still where the
+            // decision was made (no direct state assignment moved it on meanwhile) and has
+            // not already reached the destination.
+            PendingKind.StateChange => State == d.FromState && State != d.ToState,
             // A maneuver is re-validated against the state it was decided in: if the
             // pilot's state changed in the meantime (an order, a preempting decision) the
             // maneuver is stale and is dropped.
@@ -525,7 +556,7 @@ public sealed class Pilot
         var a = Aircraft;
 
         StateTime += dt;
-        if (_reaction > 0) _reaction -= dt;
+        if (_launchCooldown > 0) _launchCooldown -= dt;
         TickGate(sim, dt); // an expired reaction decision applies before the branches run
         // Reset the roll each tick; only an active roll-based maneuver re-sets it.
         RollCommand = 0;
@@ -1012,6 +1043,9 @@ public sealed class Pilot
         // Q4: the pilot knows the target only through its contact; a dead or lost target has
         // no contact, so a lost contact ends the attack (the pilot cannot tell death from
         // loss — it just sees the track go and reforms).
+        // A forced transition, not a decision: the pilot cannot "wait" to lose a target it can
+        // no longer see — there is nothing left to attack. Applied immediately (not gated);
+        // the pilot re-acquires through the normal (gated) logic from Reform.
         if (contact == null)
         {
             TargetId = null;
@@ -1031,11 +1065,11 @@ public sealed class Pilot
         // Fire a missile if in envelope (with a skill-scaled reaction delay). The
         // weapons aim on the sensor contact (estimated position/velocity), not truth.
         var type = ChooseWeapon(contact, dist);
-        if (type != null && _reaction <= 0)
+        if (type != null && _launchCooldown <= 0)
         {
             if (sim.Weapons.TryLaunchMissile(a, contact, type, LaunchRangePct))
             {
-                _reaction = Math.Max(0.5, 2.0 - a.Skill * 1.5);
+                _launchCooldown = Math.Max(0.5, 2.0 - a.Skill * 1.5);
                 _radio.SetLaunched(type); // the radio step turns this into a "Fox N" call
                 // After a launch, spread away to dodge the counter-attack. BFM (the combat
                 // spread) only starts at WVR / after the merge: at WVR the element runs a
@@ -1184,11 +1218,13 @@ public sealed class Pilot
         {
             // A new maneuver is a discrete decision: hold it for the reaction time (the
             // pilot keeps its current plan meanwhile). A pending decision is replaced only
-            // by a strictly more urgent one (see <see cref="ArmGate"/>).
+            // by a strictly more urgent one (see <see cref="ArmGate"/>). A same-priority
+            // pending maneuver is deliberately kept: the pilot does not re-think a maneuver
+            // it is already committed to — the pending one starts on expiry if still valid.
             if (_pending is { } p && Priority(PendingKind.Maneuver) >= Priority(p.Kind))
                 return; // already holding something at least as urgent
             _pending = new PendingDecision(PendingKind.Maneuver, State, State, kind, reference, side);
-            _reactionGate = ReactionTime;
+            _reactionGate = ReactionDelay(PendingKind.Maneuver);
             return; // do not start yet
         }
         BeginManeuver(kind, reference, side);

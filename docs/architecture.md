@@ -81,10 +81,17 @@ positions when hits are checked.
 edge-triggered decisions (an inbound missile → evade, a tracking SAM → break away, a target
 entering the weapon envelope → attack, a head-on aircraft → Thach weave, low fuel → RTB, …)
 are held for a skill-scaled reaction time (`Pilot.ReactionTime`, 1–3 s: a top-skill pilot
-reacts in ~1 s, a poor one in ~3 s) before they apply. While the gate is armed the pilot keeps
+reacts in ~1 s, a poor one in ~3 s) before they apply. The delay is **scaled per decision
+kind**: a missile-approach warning to break is a trained reflex (25% of the reaction time →
+0.25–0.75 s) and a SAM break-away is 35% (→ 0.35–1.05 s), while deliberate tactical decisions
+(attack entry/disengage, RTB, a new maneuver) use the full value. A 1–3 s reaction to an
+inbound missile would be hundreds of metres of fly-out and is physically implausible. While
+the gate is armed the pilot keeps
 flying its current plan; on expiry the pending decision is re-validated and applied only if it
 is still warranted (it will not evade a missile that was destroyed during the window, nor break
-from a radar that stopped tracking). Continuous safety responses (terrain-avoidance pull-up,
+from a radar that stopped tracking). A pending decision is replaced only by a more urgent one
+(evade > SAM break > RTB > attack/disengage > resume > maneuver). Continuous safety responses
+(terrain-avoidance pull-up,
 stall recovery, altitude hold, map-boundary) and navigation are never gated, so no new crash
 risk is introduced. The reaction time is a pure function of skill (no RNG), so the battle stays
 deterministic.

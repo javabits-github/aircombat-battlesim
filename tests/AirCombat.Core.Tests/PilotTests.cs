@@ -1483,20 +1483,24 @@ public class PilotTests
 
     // --- Reaction delay (human reaction time) ------------------------------------
     // Discrete, edge-triggered decisions (evade, SAM break, RTB, attack entry, …) are
-    // held for the pilot's reaction time before they apply. While the gate is armed the
-    // pilot keeps flying its current plan; on expiry the pending decision is re-validated
-    // and applied only if it is still warranted. These pin that behaviour. (A
-    // directly-constructed pilot defaults to ReactionTime = 0 — no delay — so the tests
-    // above are unaffected; these set it explicitly.)
+    // held for the pilot's reaction time before they apply. The delay is scaled per
+    // decision kind: a missile-approach warning to break is a trained reflex (25% of
+    // ReactionTime) and a SAM break-away is 35%; deliberate tactical decisions (attack
+    // entry, disengage, RTB, a new maneuver) use the full value. While the gate is armed
+    // the pilot keeps flying its current plan; on expiry the pending decision is
+    // re-validated and applied only if it is still warranted. These pin that behaviour.
+    // (A directly-constructed pilot defaults to ReactionTime = 0 — no delay — so the
+    // tests above are unaffected; these set it explicitly.)
 
     [Fact]
-    public void An_Inbound_Missile_Is_Not_Evaded_Until_The_Reaction_Time_Elapses()
+    public void An_Inbound_Missile_Is_Evaded_After_The_Short_Reflex_Delay_Not_The_Full_Reaction_Time()
     {
         var sim = NewSim();
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
+        // 2 s of tactical reaction time → a 0.5 s evade reflex (25%).
         var pilot = new Pilot { Aircraft = a, Squadron = sq, ReactionTime = 2.0 };
         sim.AddPilot(pilot);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
@@ -1513,18 +1517,20 @@ public class PilotTests
         };
         sim.Missiles.Add(m);
 
-        // 10 ticks: the gate is armed (2.0 s) but has not expired (1.1 s left). The pilot
-        // has not reacted yet, so it is not in Evade.
-        for (var i = 0; i < 10; i++)
+        // 2 ticks (0.2 s): the 0.5 s reflex has not elapsed, so the pilot is not in Evade.
+        for (var i = 0; i < 2; i++)
             pilot.Update(sim, 0.1);
         Assert.True(pilot.State != PilotState.Evade,
-            "The pilot should not have evaded yet (reaction time not elapsed)");
+            "The pilot should not have evaded yet (reflex delay not elapsed)");
 
-        // 20 more ticks: the gate expires (on tick 21) and the evade is applied.
-        for (var i = 0; i < 20; i++)
+        // 8 more ticks (1.0 s total): the 0.5 s reflex has elapsed, so the pilot is
+        // evading — well before the full 2 s tactical reaction time. This pins the
+        // per-kind scaling: a 1–3 s delay on an inbound missile would be hundreds of
+        // metres of fly-out.
+        for (var i = 0; i < 8; i++)
             pilot.Update(sim, 0.1);
         Assert.True(pilot.State == PilotState.Evade,
-            "The pilot should have evaded once the reaction time elapsed");
+            "The pilot should have evaded after the short reflex delay");
     }
 
     [Fact]
@@ -1550,8 +1556,8 @@ public class PilotTests
         };
         sim.Missiles.Add(m);
 
-        // 10 ticks: the gate is armed (2.0 s) but has not expired.
-        for (var i = 0; i < 10; i++)
+        // 2 ticks (0.2 s): the 0.5 s evade reflex is still counting down.
+        for (var i = 0; i < 2; i++)
             pilot.Update(sim, 0.1);
 
         // The missile is destroyed (e.g. by a countermeasure or a friendly shoot-down)
@@ -1595,17 +1601,17 @@ public class PilotTests
         ew.Update(sim);
         Assert.True(ew.GroundRwrAlert, "Precondition: the RWR should alert on the tracking SAM site");
 
-        // 10 ticks: the gate is armed (2.0 s) but has not expired (1.1 s left). The pilot
-        // has not reacted yet, so it is not breaking away. (Driving pilot.Update directly
-        // skips the sim's sensor + EW steps, so we run them manually each tick to keep the
-        // RWR picture current.)
-        for (var i = 0; i < 10; i++)
+        // 2 ticks (0.2 s): the 0.7 s SAM-break reflex (35% of 2 s) is still counting down,
+        // so the pilot is not breaking away. (Driving pilot.Update directly skips the sim's
+        // sensor + EW steps, so we run them manually each tick to keep the RWR picture
+        // current.)
+        for (var i = 0; i < 2; i++)
         {
             sim.BumpSensorGeneration();
             ew.Update(sim);
             pilot.Update(sim, 0.1);
         }
-        Assert.False(a.Afterburner, "The pilot should not have broken away yet (reaction time not elapsed)");
+        Assert.False(a.Afterburner, "The pilot should not have broken away yet (reflex delay not elapsed)");
 
         // The site stops tracking (the RWR goes quiet).
         site.Contacts.Clear();
@@ -1613,8 +1619,8 @@ public class PilotTests
         ew.Update(sim);
         Assert.False(ew.GroundRwrAlert, "Precondition: the RWR should be quiet now");
 
-        // 20 more ticks: the gate expires (on tick 21) and the pending SAM break is
-        // re-validated. Since the site stopped tracking, the break is NOT applied.
+        // 20 more ticks: the gate expires and the pending SAM break is re-validated. Since
+        // the site stopped tracking, the break is NOT applied.
         for (var i = 0; i < 20; i++)
         {
             sim.BumpSensorGeneration();
@@ -1622,6 +1628,48 @@ public class PilotTests
             pilot.Update(sim, 0.1);
         }
         Assert.False(a.Afterburner, "The pilot should not break away from a site that stopped tracking");
+    }
+
+    [Fact]
+    public void A_Tracking_Sam_Is_Broken_Away_From_After_The_Short_Reflex_Delay()
+    {
+        var sim = NewSim();
+        var site = new SamSite(sim.NextId(), MissileTypes.Sam, 4)
+        {
+            Name = "SAM",
+            Faction = Faction.Red,
+            Position = new Vec3(0, 0, 0),
+        };
+        sim.AddGroundUnit(site);
+
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(5_000, 5_000, 8_000), heading: 0);
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq, ReactionTime = 2.0 };
+        sim.AddPilot(pilot);
+        var ew = new ElectronicWarfareSuite { Aircraft = a };
+        sim.AddEwSuite(ew);
+
+        site.Contacts.Add(ContactOn(a, site.Position));
+
+        // 2 ticks (0.2 s): the 0.7 s SAM reflex has not elapsed → no break-away yet.
+        for (var i = 0; i < 2; i++)
+        {
+            sim.BumpSensorGeneration();
+            ew.Update(sim);
+            pilot.Update(sim, 0.1);
+        }
+        Assert.False(a.Afterburner, "The pilot should not have broken away yet (reflex delay not elapsed)");
+
+        // 10 more ticks (1.2 s total): the 0.7 s reflex has elapsed → break-away (afterburner).
+        for (var i = 0; i < 10; i++)
+        {
+            sim.BumpSensorGeneration();
+            ew.Update(sim);
+            pilot.Update(sim, 0.1);
+        }
+        Assert.True(a.Afterburner, "The pilot should break away once the SAM reflex delay elapsed");
     }
 
     [Fact]
@@ -1647,16 +1695,116 @@ public class PilotTests
         };
         sim.Missiles.Add(m);
 
-        // 10 ticks: the gate is armed (2.0 s) but has not expired. The pilot has not
-        // reacted, so it is not in Evade and has not made the "inbound" call.
-        for (var i = 0; i < 10; i++)
+        // 2 ticks (0.2 s): the reflex delay has not elapsed. The pilot has not reacted, so
+        // it is not in Evade and has not made the "inbound" call.
+        for (var i = 0; i < 2; i++)
             pilot.Update(sim, 0.1);
         Assert.DoesNotContain(RadioCalls(sim), msg => msg.Contains("inbound"));
 
-        // 20 more ticks: the gate expires (on tick 21) and the evade is applied. The pilot
-        // enters Evade and makes the "inbound" call.
+        // 20 more ticks: the gate expires and the evade is applied. The pilot enters Evade
+        // and makes the "inbound" call.
         for (var i = 0; i < 20; i++)
             pilot.Update(sim, 0.1);
         Assert.Contains(RadioCalls(sim), msg => msg.Contains("inbound"));
+    }
+
+    [Fact]
+    public void Continuous_Terrain_Safety_Is_Not_Gated_By_The_Reaction_Time()
+    {
+        var sim = NewSim();
+        // Low (300 m AGL over flat terrain) and sinking: the terrain-avoidance pull-up must
+        // fire on the first tick, even with the longest reaction time — safety is not a
+        // decision and must never wait for the gate.
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 300));
+        a.ClimbRate = -30;
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq, ReactionTime = 3.0 };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1);
+
+        Assert.True(pilot.ClimbCommand >= 200,
+            $"Expected an immediate terrain pull-up, got ClimbCommand {pilot.ClimbCommand:F0}");
+        Assert.True(a.Afterburner, "Expected afterburners during the terrain pull-up");
+    }
+
+    [Fact]
+    public void A_Pending_Evade_Preempts_A_Pending_Tactical_Decision()
+    {
+        var sim = NewSim();
+        // Fuel 100 kg is far below bingo (~464 kg at this distance), so the pilot arms an
+        // RTB decision (priority 2) on the first tick.
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), fuel: 100);
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq, ReactionTime = 2.0 };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1);
+        Assert.True(pilot.State != PilotState.Rtb,
+            "The RTB decision should be held by the reaction gate, not applied instantly");
+
+        // A missile appears while the RTB is still pending: the evade is more urgent and
+        // must replace it (an inbound missile outranks a fuel decision).
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(21_000, 20_000, 8_000),
+            Vel = new Vec3(-100, 0, 0),
+        };
+        sim.Missiles.Add(m);
+
+        // 10 ticks (1.0 s): the 0.5 s evade reflex has elapsed and the evade applied — the
+        // pilot is evading, not returning to base (the RTB would have applied at 2.0 s).
+        for (var i = 0; i < 10; i++)
+            pilot.Update(sim, 0.1);
+        Assert.True(pilot.State == PilotState.Evade,
+            $"Expected the pending evade to preempt the pending RTB, got state {pilot.State}");
+    }
+
+    [Fact]
+    public void A_Gated_Maneuver_Starts_After_The_Reaction_Delay()
+    {
+        var sim = NewSim();
+        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        var wingman = NewAircraft(sim, Faction.Blue, new Vec3(19_500, 20_000, 8_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 23_000, 8_000)); // 3 km ahead
+        sim.Aircraft.Add(leader);
+        sim.Aircraft.Add(wingman);
+        sim.Aircraft.Add(target);
+
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(leader);
+        sq.Members.Add(wingman); // a live mate: the pre-engagement combat spread applies
+        var pilot = new Pilot { Aircraft = leader, Squadron = sq, ReactionTime = 2.0 };
+        sim.AddPilot(pilot);
+
+        leader.Contacts.Add(ContactOn(target, leader.Pos));
+        wingman.Contacts.Add(ContactOn(target, wingman.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // First tick: the merge begins (WVR rising edge) with a live mate, so a combat
+        // spread is decided — but it is a discrete decision, held for the full reaction
+        // time (2 s), not started instantly.
+        pilot.Update(sim, 0.1);
+        Assert.Equal(ManeuverKind.None, pilot.ActiveManeuver);
+
+        // 15 more ticks (1.6 s): still inside the reaction window → still no maneuver.
+        for (var i = 0; i < 15; i++)
+            pilot.Update(sim, 0.1);
+        Assert.Equal(ManeuverKind.None, pilot.ActiveManeuver);
+
+        // 10 more ticks (2.6 s total): the gate has expired and the maneuver started.
+        for (var i = 0; i < 10; i++)
+            pilot.Update(sim, 0.1);
+        Assert.Equal(ManeuverKind.CombatSpread, pilot.ActiveManeuver);
     }
 }
