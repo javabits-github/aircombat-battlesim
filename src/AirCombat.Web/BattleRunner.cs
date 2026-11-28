@@ -56,8 +56,8 @@ public sealed class BattleRunner
     /// non-default <paramref name="mapName"/> runs the battle over that map's terrain.
     /// </summary>
     /// <param name="scale">
-    /// Battle-area scale factor for the <c>modern</c> scenario (×1 = the 40×40 km default;
-    /// ×10 = a 400×400 km box) — unit placements and the area scale with it. It only applies
+    /// Battle-area scale factor for the <c>modern</c> scenario (×1 = the 400×400 km default;
+    /// ×0.1 = a 40×40 km box) — unit placements and the area scale with it. It only applies
     /// on the <see cref="DefaultMap"/> (flat) map: real maps are fixed-size (a real coastline
     /// can't be stretched) and <c>skirmish</c> is a fixed 40×40 dogfight, so any other
     /// scenario/map combination runs at ×1. On a real map the unit placements are instead

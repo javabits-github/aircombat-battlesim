@@ -1,5 +1,6 @@
 using AirCombat.Core;
 using AirCombat.Core.Air;
+using AirCombat.Core.Entities;
 using AirCombat.Core.Squadrons;
 using AirCombat.Core.Vectors;
 
@@ -38,6 +39,15 @@ public sealed class CommandHandler
     public double PanX { get; private set; }
     /// <summary>The view's world center Y (meters, north) — the point the frame is centered on.</summary>
     public double PanY { get; private set; }
+    /// <summary>The view's world center Z (meters, up) — the altitude the frame is centered on.</summary>
+    public double PanZ { get; private set; }
+    /// <summary>
+    /// When true (the default), the view auto-fits the live action each frame: it centers on
+    /// the bounding box of the live aircraft and missiles and zooms so that box fills the
+    /// frame — so a 400 km battle is watchable without manual zooming. Any manual view key
+    /// (z/x zoom, w/a/s/d pan) switches this off; <c>f</c> switches it back on.
+    /// </summary>
+    public bool AutoFit { get; private set; } = true;
     /// <summary>Set once the pan center has been initialized to the map center.</summary>
     private bool _viewCentered;
 
@@ -63,6 +73,7 @@ public sealed class CommandHandler
             var c = sim.Area.Center;
             PanX = c.X;
             PanY = c.Y;
+            PanZ = 0;
             _viewCentered = true;
         }
         while (input.KeyAvailable)
@@ -70,6 +81,10 @@ public sealed class CommandHandler
             HandleKey(sim, input.ReadKeyChar());
         }
         TickBuffer(sim);
+        // Auto-fit runs after the keys: a manual view key pressed this frame switches it
+        // off, and 'f' re-enables it (the fit then snaps the view back to the action).
+        if (AutoFit)
+            FitToAction(sim);
     }
 
     /// <summary>Handle a single key. Exposed (internal) so the key logic is unit-testable.</summary>
@@ -121,24 +136,76 @@ public sealed class CommandHandler
                 EventScroll = Math.Max(0, EventScroll - 1); // scroll down (toward the newest)
                 break;
             case 'z':
+                AutoFit = false; // a manual view key takes over from the auto-fit
                 Zoom = Math.Min(Zoom * 2, 16); // zoom in (capped at 16×)
                 break;
             case 'x':
+                AutoFit = false;
                 Zoom = Math.Max(Zoom / 2, 1); // zoom out (floored at 1× = the whole map)
                 break;
             case 'w':
+                AutoFit = false;
                 PanY += PanStep(sim); // pan north
                 break;
             case 's':
+                AutoFit = false;
                 PanY -= PanStep(sim); // pan south
                 break;
             case 'a':
+                AutoFit = false;
                 PanX -= PanStep(sim); // pan west
                 break;
             case 'd':
+                AutoFit = false;
                 PanX += PanStep(sim); // pan east
                 break;
+            case 'f':
+                AutoFit = true; // resume the auto-fit view (it snaps back to the action)
+                break;
         }
+    }
+
+    /// <summary>
+    /// Fit the view to the live action: center on the bounding box of the live aircraft and
+    /// missiles and zoom so the box fills the frame — the same region the whole map fills at
+    /// 1×, so a 400 km battle is watchable without manual zooming. The isometric projection
+    /// spans (bw+bd) columns and (bw+bd+alt)/2 rows per meter of box, and the base scale
+    /// fits (w+d) columns and (w+d)/2 rows, so the fitting zoom is (w+d)/(bw+bd+alt) —
+    /// independent of the frame size. Clamped to the manual zoom range (1–16×). With no
+    /// live aircraft or missiles (the battle is over) the view falls back to the whole map.
+    /// </summary>
+    private void FitToAction(BattleSimulation sim)
+    {
+        var w = sim.Area.Width;
+        var d = sim.Area.Depth;
+        double minX = double.MaxValue, minY = double.MaxValue, minZ = double.MaxValue;
+        double maxX = double.MinValue, maxY = double.MinValue, maxZ = double.MinValue;
+        var any = false;
+        foreach (var e in sim.AllEntities)
+        {
+            if (!e.Alive || e.Kind is not (EntityKind.Aircraft or EntityKind.Missile)) continue;
+            any = true;
+            var p = e.Pos;
+            if (p.X < minX) minX = p.X;
+            if (p.X > maxX) maxX = p.X;
+            if (p.Y < minY) minY = p.Y;
+            if (p.Y > maxY) maxY = p.Y;
+            if (p.Z < minZ) minZ = p.Z;
+            if (p.Z > maxZ) maxZ = p.Z;
+        }
+        if (!any)
+        {
+            Zoom = 1.0;
+            PanX = w * 0.5;
+            PanY = d * 0.5;
+            PanZ = 0;
+            return;
+        }
+        var span = Math.Max(maxX - minX + (maxY - minY) + (maxZ - minZ), 1.0);
+        Zoom = Math.Clamp((w + d) / span, 1.0, 16.0);
+        PanX = (minX + maxX) * 0.5;
+        PanY = (minY + maxY) * 0.5;
+        PanZ = (minZ + maxZ) * 0.5;
     }
 
     /// <summary>

@@ -522,7 +522,7 @@ internal static class Program
                         renderer = new IsoRenderer(sim, cols: cols, mapRows: mapRows, maxEvents: eventLines, useColor: useColor);
                         screen.Clear();
                     }
-                    renderer.SetView(commands.Zoom, commands.PanX, commands.PanY);
+                    renderer.SetView(commands.Zoom, commands.PanX, commands.PanY, commands.PanZ);
                     screen.SetCursorPosition(0, 0);
                     var frame = FrameFitter.FormatFrame(renderer.RenderFrame(commands.SelectedSquadron, speed, paused, commands.EventScroll), cols, winH);
                     screen.Write(frame);

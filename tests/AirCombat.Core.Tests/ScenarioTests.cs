@@ -191,10 +191,10 @@ public class ScenarioTests
         Assert.Empty(sim.GroundUnits);
         Assert.Empty(sim.Ships);
 
-        // The WWII era area (10×10 km) and its North Atlantic geo frame.
+        // The WWII era area (20×20 km) and its North Atlantic geo frame.
         Assert.Equal(Era.WorldWarTwo, sim.Area.Era);
-        Assert.Equal(10_000, sim.Area.Width, 3);
-        Assert.Equal(10_000, sim.Area.Depth, 3);
+        Assert.Equal(20_000, sim.Area.Width, 3);
+        Assert.Equal(20_000, sim.Area.Depth, 3);
     }
 
     [Fact]
@@ -230,10 +230,10 @@ public class ScenarioTests
         Assert.Equal(6, sim.GroundUnits.Count);
         Assert.Equal(2, sim.Ships.Count);
 
-        // The cold-war era area (20×20 km) and its North Sea geo frame.
+        // The cold-war era area (60×60 km) and its North Sea geo frame.
         Assert.Equal(Era.ColdWar, sim.Area.Era);
-        Assert.Equal(20_000, sim.Area.Width, 3);
-        Assert.Equal(20_000, sim.Area.Depth, 3);
+        Assert.Equal(60_000, sim.Area.Width, 3);
+        Assert.Equal(60_000, sim.Area.Depth, 3);
     }
 
     // --- WithArea placement scaling --------------------------------------------
@@ -268,12 +268,17 @@ public class ScenarioTests
             },
         };
 
-        var a = scenario.WithArea(BigMap()).Build().Aircraft[0];
+        // An 800×800 map is 2× the modern era default (400×400), so the placement scales 2×.
+        var a = scenario.WithArea(new BattleArea
+        {
+            Name = "Bigger", Era = Era.Modern, Width = 800_000, Depth = 800_000,
+            BlueBase = new Vec3(80_000, 80_000, 0), RedBase = new Vec3(720_000, 720_000, 0),
+        }).Build().Aircraft[0];
 
-        // The 40×40-designed placement scales 10× to the 400×400 map (X and Y), but the
-        // altitude (Z) is left unchanged.
-        Assert.Equal(50_000, a.Pos.X, 3);
-        Assert.Equal(50_000, a.Pos.Y, 3);
+        // The placement scales 2× to the 800×800 map (X and Y), but the altitude (Z) is
+        // left unchanged.
+        Assert.Equal(10_000, a.Pos.X, 3);
+        Assert.Equal(10_000, a.Pos.Y, 3);
         Assert.Equal(8_000, a.Pos.Z, 3);
     }
 
@@ -296,11 +301,11 @@ public class ScenarioTests
             },
         };
 
-        // A 40×40 map matches the modern era default, so the placements are unchanged.
+        // A 400×400 map matches the modern era default, so the placements are unchanged.
         var a = scenario.WithArea(new BattleArea
         {
-            Name = "Small", Era = Era.Modern, Width = 40_000, Depth = 40_000,
-            BlueBase = new Vec3(4_000, 4_000, 0), RedBase = new Vec3(36_000, 36_000, 0),
+            Name = "Default", Era = Era.Modern, Width = 400_000, Depth = 400_000,
+            BlueBase = new Vec3(40_000, 40_000, 0), RedBase = new Vec3(360_000, 360_000, 0),
         }).Build().Aircraft[0];
 
         Assert.Equal(5_000, a.Pos.X, 3);
@@ -311,8 +316,10 @@ public class ScenarioTests
     [Fact]
     public void WithArea_Does_Not_Double_Scale_An_Already_Scaled_Scenario()
     {
-        // ModernBattle(scale: 10) already places its squadrons for a 400×400 box and sets
-        // its area to match, so applying a 400×400 map must not scale them a second time.
+        // ModernBattle(scale: 10) places its squadrons for a 4000×4000 box (10× the 400 km
+        // era default) and sets its area to match, so applying a 400×400 map scales them
+        // down proportionally once — not double-scaled out of bounds, and not left
+        // clustered in one corner (the original bug).
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         var sim = Scenarios.ModernBattle(roster, scale: 10).WithArea(BigMap()).Build();
 

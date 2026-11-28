@@ -17,11 +17,11 @@ public sealed record MapGenOptions
     /// <summary>Origin altitude (meters) of the map's local Z=0 plane. Default 0 (sea level).</summary>
     public double Alt { get; init; } = 0.0;
 
-    /// <summary>Map size (meters, square). Default 40000 (the modern-era default).</summary>
-    public double Size { get; init; } = 40_000;
+    /// <summary>Map size (meters, square). Default 400000 (the modern-era default).</summary>
+    public double Size { get; init; } = 400_000;
 
-    /// <summary>Grid resolution (cells per side). Default 40 (the Samos-map resolution).</summary>
-    public int Cells { get; init; } = 40;
+    /// <summary>Grid resolution (cells per side). Default 80 (5 km cells at the 400 km default — the resolution of the shipped real-world maps).</summary>
+    public int Cells { get; init; } = 80;
 
     /// <summary>Elevation source: <c>api</c> (OpenTopoData SRTM) or <c>file</c> (a local grid).</summary>
     public string Source { get; init; } = "api";
@@ -55,8 +55,8 @@ public static class MapGenCli
           --lon <degrees>      Longitude of the map's south-west corner.
 
         Options:
-          --size <meters>      Map size, square (default 40000 = the modern 40x40 km box).
-          --cells <n>          Elevation grid resolution, cells per side (default 40).
+          --size <meters>      Map size, square (default 400000 = the modern 400x400 km box).
+          --cells <n>          Elevation grid resolution, cells per side (default 80).
           --alt <meters>       Origin altitude of the local Z=0 plane (default 0).
           --era <era>          Combat era: WorldWarTwo | ColdWar | Modern (default Modern).
           --source <api|file>  Elevation source (default api = OpenTopoData SRTM 90m).
@@ -80,8 +80,8 @@ public static class MapGenCli
         string? name = null;
         double? lat = null, lon = null;
         var alt = 0.0;
-        var size = 40_000.0;
-        var cells = 40;
+        var size = 400_000.0;
+        var cells = 80;
         var source = "api";
         string? gridFile = null, outPath = null, preview = null;
         var era = Era.Modern;

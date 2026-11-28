@@ -11,13 +11,13 @@ namespace AirCombat.Core;
 /// </summary>
 public enum Era
 {
-    /// <summary>WWI / WWII dogfight: ~100 sq km (10 × 10 km).</summary>
+    /// <summary>WWI / WWII dogfight: ~400 sq km (20 × 20 km).</summary>
     WorldWarTwo,
 
-    /// <summary>Cold war / early jet: ~400 sq km (20 × 20 km).</summary>
+    /// <summary>Cold war / early jet: ~3,600 sq km (60 × 60 km).</summary>
     ColdWar,
 
-    /// <summary>Modern BVR: ~1600 sq km (40 × 40 km).</summary>
+    /// <summary>Modern BVR: ~160,000 sq km (400 × 400 km).</summary>
     Modern,
 }
 
@@ -63,19 +63,34 @@ public sealed class BattleArea
     public bool Contains(Vec3 p) =>
         p.X >= 0 && p.X <= Width && p.Y >= 0 && p.Y <= Depth;
 
-    /// <summary>Area size (meters) for an era: WWII 10×10, cold war 20×20, modern 40×40.</summary>
+    /// <summary>
+    /// Area size (meters) for an era: WWII 20×20, cold war 60×60, modern 400×400. Sized so
+    /// the era's longest weapon is representable (T1.1): the modern box holds a 90–110 km
+    /// BVR launch and a 200 km radar with margin (a 400 km box matches the shipped real-world
+    /// maps, which are generated at that scale); the cold-war box holds a 30 km launch; WWII
+    /// is guns-only (1.5 km) so it only needs to be a plausible dogfight theater.
+    /// </summary>
     public static (double width, double depth) SizeForEra(Era era) => era switch
     {
-        Era.WorldWarTwo => (10_000, 10_000),
-        Era.ColdWar => (20_000, 20_000),
-        Era.Modern => (40_000, 40_000),
-        _ => (20_000, 20_000),
+        Era.WorldWarTwo => (20_000, 20_000),
+        Era.ColdWar => (60_000, 60_000),
+        Era.Modern => (400_000, 400_000),
+        // Unreachable (the enum has exactly these three); a future era defaults to the
+        // largest box — a too-small box is the dangerous failure mode (it deletes missiles
+        // that leave it), a too-large one only costs a longer inbound leg.
+        _ => (400_000, 400_000),
     };
 
-    /// <summary>Build a square area for an era with the two airfields at opposite corners.</summary>
-    public static BattleArea ForEra(Era era)
+    /// <summary>
+    /// Build a square area for an era with the two airfields at opposite corners.
+    /// <paramref name="sizeOverride"/> (meters, square) builds a non-era-default size —
+    /// e.g. the Skirmish prototype keeps a 40×40 WVR box even though the modern era box is
+    /// 400×400, because the Fencer's short-range weapons and the watchable default view fit
+    /// the smaller box.
+    /// </summary>
+    public static BattleArea ForEra(Era era, double? sizeOverride = null)
     {
-        var (w, d) = SizeForEra(era);
+        var (w, d) = sizeOverride is { } s ? (s, s) : SizeForEra(era);
         return new BattleArea
         {
             Name = era.ToString(),

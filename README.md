@@ -86,15 +86,17 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 ### Scenarios
 
 - **`skirmish`** (default) — two squadrons per faction of the *Fencer* type (loaded from
-  `data/aircraft/fencer.json`) in a modern BVR area, with ground defenses and ships.
+  `data/aircraft/fencer.json`) in a 40×40 km WVR box, with ground defenses and ships.
 - **`modern`** — twelve of the data-driven aircraft (loaded from `data/aircraft/*.json`)
-  in a balanced Blue/Red split (the Fencer is the skirmish default and is not fielded here).
-  New types are added as JSON and fielded here with no per-type code.
+  in a balanced Blue/Red split (the Fencer is the skirmish default and is not fielded here)
+  in the 400×400 km BVR box, sized so the era's longest weapons (90–110 km launches,
+  200 km radars) are representable. New types are added as JSON and fielded here with no
+  per-type code.
 - **`wwii`** — eight propeller fighters (P-51D, Spitfire, Corsair, Yak-9 vs Bf 109,
-  Fw 190, Zero, Bf 110) in the small 10×10 km WWII area. Pure air combat: guns-only,
+  Fw 190, Zero, Bf 110) in the 20×20 km WWII area. Pure air combat: guns-only,
   no radar, no data link, no countermeasures, no ground defenses or ships.
 - **`coldwar`** — eight early jets (F-86F, F-4C, F-5E, F-104S vs MiG-15, MiG-21, Su-15,
-  MiG-23) in the 20×20 km cold-war area, with the era's early missiles (AIM-9B, AIM-7B,
+  MiG-23) in the 60×60 km cold-war area, with the era's early missiles (AIM-9B, AIM-7B,
   AIM-4C, R-3, R-5) and the standard ground defenses and ships.
 
 ## Data files

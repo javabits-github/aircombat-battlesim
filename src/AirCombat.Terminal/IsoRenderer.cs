@@ -68,13 +68,16 @@ public sealed class IsoRenderer
 
     /// <summary>
     /// Set the view: a <paramref name="zoom"/> factor (1 = the whole map fits the frame;
-    /// &gt;1 magnifies) and a <paramref name="panX"/>/<paramref name="panY"/> world center
-    /// (meters) that the view is centered on. Recomputes the projection scale and origin so
-    /// the pan point lands on the frame center at the given zoom. This is what makes a
-    /// 12-squadron battle over 40 km inspectable: zoom in to see individual aircraft and
-    /// pan to follow the action, instead of the whole map being a handful of glyphs.
+    /// &gt;1 magnifies) and a <paramref name="panX"/>/<paramref name="panY"/>/<paramref name="panZ"/>
+    /// world center (meters) that the view is centered on. Recomputes the projection scale
+    /// and origin so the pan point lands on the frame center at the given zoom. This is what
+    /// makes a 12-squadron battle over 40 km inspectable: zoom in to see individual aircraft
+    /// and pan to follow the action, instead of the whole map being a handful of glyphs.
+    /// <paramref name="panZ"/> (default 0 = the ground plane) centers the view on an
+    /// altitude: the projection lifts a symbol by z/2·scale, so centering on the action's
+    /// altitude keeps a high-altitude fight in the middle of the frame.
     /// </summary>
-    public void SetView(double zoom, double panX, double panY)
+    public void SetView(double zoom, double panX, double panY, double panZ = 0)
     {
         var w = _sim.Area.Width;
         var d = _sim.Area.Depth;
@@ -90,7 +93,7 @@ public sealed class IsoRenderer
         // Center the view on the pan point: it must land on the frame center. (At zoom 1
         // with the pan point at the map center this reproduces the original auto-fit origin.)
         _originCol = (int)(_cols / 2.0 - (panX - panY) * _scaleX);
-        _originRow = (int)(_mapRows / 2.0 - (panX + panY) * 0.5 * _scaleY);
+        _originRow = (int)(_mapRows / 2.0 - ((panX + panY) * 0.5 - panZ * 0.5) * _scaleY);
     }
 
     /// <summary>
@@ -259,7 +262,7 @@ public sealed class IsoRenderer
         }
         if (events.Count == 0) sb.Append("  (none)\n");
 
-        sb.Append("1-99 sel  e engage  m move  h hold  r rtb  p pause  +/- spd  k/l scroll  z/x zoom  wasd pan  q quit\n");
+        sb.Append("1-99 sel  e engage  m move  h hold  r rtb  p pause  +/- spd  k/l scroll  z/x zoom  wasd pan  f autofit  q quit\n");
         return sb.ToString();
     }
 }

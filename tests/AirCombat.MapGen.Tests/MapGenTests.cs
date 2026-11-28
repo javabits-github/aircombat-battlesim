@@ -43,8 +43,8 @@ public class MapGenTests
     {
         var (opts, error) = MapGenCli.Parse(new[] { "--name", "N", "--lat", "1", "--lon", "2" });
         Assert.Null(error);
-        Assert.Equal(40_000, opts!.Size, 3);
-        Assert.Equal(40, opts.Cells);
+        Assert.Equal(400_000, opts!.Size, 3);
+        Assert.Equal(80, opts.Cells);
         Assert.Equal("api", opts.Source);
         Assert.Equal(Era.Modern, opts.Era);
         Assert.Equal(0, opts.Alt, 6);

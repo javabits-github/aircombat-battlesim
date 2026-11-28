@@ -30,9 +30,9 @@
             <label>Seed
                 <input type="number" @bind="_seed" />
             </label>
-            <label title="Battle-area scale (modern scenario, default map only): ×10 = a 400×400 km box. Takes effect on Restart.">
+            <label title="Battle-area scale (modern scenario, default map only): ×1 = the 400×400 km box, ×0.1 = a 40×40 km box. Takes effect on Restart.">
                 Scale
-                <input type="number" @bind="_scale" min="1" step="0.5"
+                <input type="number" @bind="_scale" min="0.1" step="0.1"
                        disabled="@(ScaleActive ? null : "disabled")" />
             </label>
             <button @onclick="Restart">Restart</button>

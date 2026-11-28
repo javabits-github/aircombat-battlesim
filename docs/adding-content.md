@@ -185,8 +185,8 @@ dotnet run --project tools/AirCombat.MapGen -- \
 |---|---|
 | `--name <text>` | Map display name (required). |
 | `--lat <deg>` / `--lon <deg>` | The map's **south-west** corner (the local (0,0) point) (required). |
-| `--size <meters>` | Map size, square (default 40000 = the modern 40×40 km box). |
-| `--cells <n>` | Elevation grid resolution, cells per side (default 40; 2..512). |
+| `--size <meters>` | Map size, square (default 400000 = the modern 400×400 km box). |
+| `--cells <n>` | Elevation grid resolution, cells per side (default 80; 2..512). |
 | `--alt <meters>` | Origin altitude of the local Z=0 plane (default 0). |
 | `--era <era>` | `WorldWarTwo` \| `ColdWar` \| `Modern` (default Modern). |
 | `--source <api\|file>` | Elevation source (default `api` = OpenTopoData SRTM 90 m). |

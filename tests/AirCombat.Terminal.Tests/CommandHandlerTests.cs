@@ -2,7 +2,9 @@ using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Squadrons;
 using AirCombat.Core.Vectors;
+using AirCombat.Core.Weapons;
 using AirCombat.Terminal;
+using static AirCombat.Core.Tests.SimFixture;
 
 namespace AirCombat.Terminal.Tests;
 
@@ -21,15 +23,15 @@ namespace AirCombat.Terminal.Tests;
 /// </summary>
 public class CommandHandlerTests
 {
-    private static BattleSimulation NewSim(int squadronCount)
+    private static BattleSimulation NewSim(int squadronCount, double width = 40_000, double depth = 40_000)
     {
         var sim = new BattleSimulation(1234)
         {
             Area = new BattleArea
             {
-                Width = 40_000, Depth = 40_000,
-                BlueBase = new Vec3(4_000, 4_000, 0),
-                RedBase = new Vec3(36_000, 36_000, 0),
+                Width = width, Depth = depth,
+                BlueBase = new Vec3(width * 0.10, depth * 0.10, 0),
+                RedBase = new Vec3(width * 0.90, depth * 0.90, 0),
             },
             Weather = Weather.Clear(),
         };
@@ -212,5 +214,141 @@ public class CommandHandlerTests
         cmd.Process(sim, new FakeInput('q'));
 
         Assert.True(cmd.Quit);
+    }
+
+    // --- Auto-fit view -----------------------------------------------------------
+
+    [Fact]
+    public void AutoFit_Fits_The_View_To_The_Live_Action()
+    {
+        var sim = NewSim(0, width: 400_000, depth: 400_000);
+        // Two aircraft 20 km apart, centered on the map, at 8 km altitude.
+        sim.Aircraft.Add(NewAircraft(sim, Faction.Blue, new Vec3(190_000, 200_000, 8_000)));
+        sim.Aircraft.Add(NewAircraft(sim, Faction.Red, new Vec3(210_000, 200_000, 8_000)));
+        var cmd = new CommandHandler();
+
+        cmd.Process(sim, new FakeInput()); // no keys: just the auto-fit
+
+        // The box is 20 km wide (0 deep, 0 tall): the fitting zoom is (400+400)/20 = 20×,
+        // clamped to the 16× manual cap. The view centers on the box, including altitude.
+        Assert.Equal(16.0, cmd.Zoom, 1);
+        Assert.Equal(200_000, cmd.PanX, 0);
+        Assert.Equal(200_000, cmd.PanY, 0);
+        Assert.Equal(8_000, cmd.PanZ, 0);
+    }
+
+    [Fact]
+    public void AutoFit_Zoom_Is_Proportional_To_The_Action_Spread()
+    {
+        var sim = NewSim(0, width: 400_000, depth: 400_000);
+        // A 100 km spread → zoom = 800/100 = 8× (unclamped).
+        sim.Aircraft.Add(NewAircraft(sim, Faction.Blue, new Vec3(150_000, 200_000, 8_000)));
+        sim.Aircraft.Add(NewAircraft(sim, Faction.Red, new Vec3(250_000, 200_000, 8_000)));
+        var cmd = new CommandHandler();
+
+        cmd.Process(sim, new FakeInput());
+
+        Assert.Equal(8.0, cmd.Zoom, 1);
+        Assert.Equal(200_000, cmd.PanX, 0);
+        Assert.Equal(200_000, cmd.PanY, 0);
+    }
+
+    [Fact]
+    public void AutoFit_Includes_Missiles_In_The_Box()
+    {
+        var sim = NewSim(0, width: 400_000, depth: 400_000);
+        sim.Aircraft.Add(NewAircraft(sim, Faction.Blue, new Vec3(200_000, 200_000, 8_000)));
+        // A missile 60 km ahead of its aircraft extends the box to 60 km.
+        sim.Missiles.Add(new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 1,
+            Faction = Faction.Blue,
+            Pos = new Vec3(260_000, 200_000, 8_000),
+        });
+        var cmd = new CommandHandler();
+
+        cmd.Process(sim, new FakeInput());
+
+        // Box: x 200k..260k → 60 km span → zoom = 800/60 ≈ 13.3×. The view centers on the
+        // box (between the aircraft and the missile), not on the aircraft alone.
+        Assert.Equal(800_000.0 / 60_000.0, cmd.Zoom, 2);
+        Assert.Equal(230_000, cmd.PanX, 0);
+        Assert.Equal(200_000, cmd.PanY, 0);
+    }
+
+    [Fact]
+    public void AutoFit_With_No_Live_Aircraft_Falls_Back_To_The_Whole_Map()
+    {
+        var sim = NewSim(0, width: 400_000, depth: 400_000);
+        var dead = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 100_000, 8_000));
+        dead.Alive = false;
+        sim.Aircraft.Add(dead);
+        var cmd = new CommandHandler();
+
+        cmd.Process(sim, new FakeInput());
+
+        Assert.Equal(1.0, cmd.Zoom, 1);
+        Assert.Equal(200_000, cmd.PanX, 0);
+        Assert.Equal(200_000, cmd.PanY, 0);
+        Assert.Equal(0, cmd.PanZ, 0);
+    }
+
+    [Fact]
+    public void Manual_View_Keys_Disable_AutoFit()
+    {
+        var sim = NewSim(0, width: 400_000, depth: 400_000);
+        sim.Aircraft.Add(NewAircraft(sim, Faction.Blue, new Vec3(150_000, 200_000, 8_000)));
+        sim.Aircraft.Add(NewAircraft(sim, Faction.Red, new Vec3(250_000, 200_000, 8_000)));
+        var cmd = new CommandHandler();
+
+        cmd.Process(sim, new FakeInput()); // frame 1: auto-fit → 8×
+        Assert.Equal(8.0, cmd.Zoom, 1);
+
+        cmd.Process(sim, new FakeInput('z')); // frame 2: zoom in from the fit → 16×, manual
+        Assert.False(cmd.AutoFit);
+        Assert.Equal(16.0, cmd.Zoom, 1);
+
+        // The action moves; the manual view must not follow it.
+        sim.Aircraft[0].Pos = new Vec3(10_000, 10_000, 8_000);
+        sim.Aircraft[1].Pos = new Vec3(30_000, 30_000, 8_000);
+        cmd.Process(sim, new FakeInput());
+
+        Assert.Equal(16.0, cmd.Zoom, 1); // frozen: no re-fit
+        Assert.Equal(200_000, cmd.PanX, 0); // still centered where it was
+    }
+
+    [Fact]
+    public void Pan_Keys_Disable_AutoFit()
+    {
+        var sim = NewSim(0, width: 400_000, depth: 400_000);
+        var cmd = new CommandHandler();
+
+        cmd.Process(sim, new FakeInput('w')); // pan north → manual view
+
+        Assert.False(cmd.AutoFit);
+        Assert.Equal(200_000 + 400_000 * 0.05, cmd.PanY, 1); // 5% of the map, north of center
+    }
+
+    [Fact]
+    public void F_Key_Reenables_AutoFit()
+    {
+        var sim = NewSim(0, width: 400_000, depth: 400_000);
+        sim.Aircraft.Add(NewAircraft(sim, Faction.Blue, new Vec3(150_000, 200_000, 8_000)));
+        sim.Aircraft.Add(NewAircraft(sim, Faction.Red, new Vec3(250_000, 200_000, 8_000)));
+        var cmd = new CommandHandler();
+
+        cmd.Process(sim, new FakeInput('z')); // manual view
+        Assert.False(cmd.AutoFit);
+
+        // The action moves far away; the manual view is still where it was.
+        sim.Aircraft[0].Pos = new Vec3(300_000, 300_000, 8_000);
+        sim.Aircraft[1].Pos = new Vec3(320_000, 300_000, 8_000);
+
+        cmd.Process(sim, new FakeInput('f')); // re-enable auto-fit
+
+        Assert.True(cmd.AutoFit);
+        Assert.Equal(310_000, cmd.PanX, 0); // the view snapped to the new action
+        Assert.Equal(300_000, cmd.PanY, 0);
     }
 }

@@ -151,7 +151,7 @@ public sealed class Scenario
     /// map). The scenario's unit placements are scaled proportionally to the map's size
     /// relative to the size they were designed for (the current area if one is set, else
     /// the era default), so a battle keeps the same relative geometry on a larger or
-    /// smaller map — e.g. the built-in 40×40 placements spread to the corners of a
+    /// smaller map — e.g. the Skirmish's 40×40 placements spread to the corners of a
     /// 400×400 map instead of clustering in one corner. Altitude (Z) is left unchanged.
     /// </summary>
     public Scenario WithArea(BattleArea area)
@@ -404,15 +404,21 @@ public sealed class Scenario
 public static class Scenarios
 {
     /// <summary>
-    /// Default prototype battle: two Fencer squadrons per faction in a modern BVR area.
+    /// Default prototype battle: two Fencer squadrons per faction in a 40×40 km WVR box.
     /// Blue advances on the center; Red meets them. One aircraft type, as per the prototype scope.
     /// The Fencer model is passed in (the core library is location-agnostic and does not
     /// resolve <c>data/aircraft</c> itself); callers load it from
     /// <c>data/aircraft/fencer.json</c>.
+    ///
+    /// The box is an explicit 40×40 (not the 400×400 modern era default): the Fencer's
+    /// short-range weapons (8–18 km launch) and the watchable default terminal view fit the
+    /// smaller box, and the prototype's 2000-tick tests expect the merge to happen within
+    /// them. The multi-type <see cref="ModernBattle"/> and the real-world maps use the full
+    /// 400×400 modern box, where the long-range BVR weapons need the space.
     /// </summary>
     public static Scenario Skirmish(AircraftModel fencer, int seed = 20_261_116)
     {
-        var c = new Vec3(20_000, 20_000, 0); // center of the 40×40 modern area
+        var c = new Vec3(20_000, 20_000, 0); // center of the 40×40 WVR box
         // No explicit loadout: each Fencer carries its airframe's default weapons
         // (from fencer.json), so the prototype battle uses the data-driven load.
 
@@ -420,6 +426,8 @@ public static class Scenarios
         {
             Name = "Skirmish",
             Era = Era.Modern,
+            // An explicit 40×40 box (not the 400×400 modern era default) — see the summary.
+            Area = BattleArea.ForEra(Era.Modern, 40_000),
             Weather = Weather.Clear(),
             Seed = seed,
             Squadrons = new List<SquadronSpec>
@@ -544,8 +552,8 @@ public static class Scenarios
 
     /// <summary>
     /// An era-default area scaled by <paramref name="scale"/> in each dimension — e.g. a
-    /// ×10 modern battle is a 400×400 km BVR box. The airfields keep the era default's
-    /// fractional corner placement (10% / 90%).
+    /// ×0.1 modern battle is a 40×40 km WVR box (the default, ×1, is the 400×400 km BVR
+    /// box). The airfields keep the era default's fractional corner placement (10% / 90%).
     /// </summary>
     private static BattleArea ScaledEraArea(Era era, double scale)
     {

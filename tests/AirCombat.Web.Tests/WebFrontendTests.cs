@@ -626,10 +626,10 @@ public class WebFrontendTests
     {
         var data = new DataCatalog();
 
-        // ×10 on the modern scenario + flat default map → a 400×400 km box (10× the 40×40 era default).
-        var sim = BattleRunner.BuildScenario(data, "modern", seed: 1, scale: 10);
-        Assert.Equal(400_000, sim.Area.Width, 3);
-        Assert.Equal(400_000, sim.Area.Depth, 3);
+        // ×0.1 on the modern scenario + flat default map → a 40×40 km box (0.1× the 400×400 era default).
+        var sim = BattleRunner.BuildScenario(data, "modern", seed: 1, scale: 0.1);
+        Assert.Equal(40_000, sim.Area.Width, 3);
+        Assert.Equal(40_000, sim.Area.Depth, 3);
     }
 
     [Fact]

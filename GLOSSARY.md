@@ -11,7 +11,7 @@ Entries are alphabetical within each section.
 | **ACMI** | Air Combat Modeling Interface | The TacView replay file format (`text/acmi/tacview` v2.2). |
 | **AGL** | Above Ground Level | Altitude measured from the terrain surface, not sea level (used for radar clutter and terrain avoidance). |
 | **ARH** | Active Radar Homing | An air-launched missile that homes on its own radar (fire-and-forget) — Fox 3. |
-| **BVR** | Beyond Visual Range | Combat at ranges pilots can't see each other (the *Modern* era, a ~40×40 km area). |
+| **BVR** | Beyond Visual Range | Combat at ranges pilots can't see each other (the *Modern* era, a ~400×400 km area). |
 | **C2** | Command and Control | The player-as-general model: you issue general orders; AI pilots execute. |
 | **EW** | Electronic Warfare | The suite of RWR, MAW, countermeasures, and jamming on each aircraft. |
 | **Fox** | (launch call) | The radio call for a missile launch: **Fox 1** = IR, **Fox 2** = SARH, **Fox 3** = ARH (SAMs make no Fox call). |
