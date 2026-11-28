@@ -11,5 +11,15 @@
   "pk": 0.6,
   "proximity": 22,
   "seekerRange": 30000,
-  "seekerError": 8
+  "seekerError": 8,
+  "launchMass": 160,
+  "propellantMass": 100,
+  "boostThrust": 56000.0,
+  "boostTime": 2.0,
+  "sustainThrust": 14000.0,
+  "sustainTime": 6.0,
+  "referenceArea": 0.03,
+  "cd0": 0.2,
+  "clMax": 3.0,
+  "loftAngle": 0.0
 }

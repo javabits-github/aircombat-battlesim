@@ -112,6 +112,11 @@ the single most important design rule in the project.
   held by the battle (defaulting to the built-ins, or loaded from `data/missiles/*.json`).
   An airframe *names* its missiles in its JSON; the names are resolved against the
   catalog at load time, so each airframe (in any era) fields its own realistic load.
+  The flight model is a **boost/sustain/coast energy model** (T2.1): the type declares a
+  mass, a propellant, a thrust profile, and an aerodynamic drag/lift, and
+  `MissileKinematics` integrates the speed (thrust − drag − gravity) and bounds the turn
+  by the available aero g (`q·S·ClMax/m`). A type without those fields falls back to the
+  legacy constant-speed model, so old data keeps working.
 - **Maneuvers.** Combat maneuvers are data too: a `ManeuverKind` + a profile in
   `Maneuvers` (24 named profiles — combat spread, break, scissors, yo-yos, immelmann,
   split S, lag displacement roll, …). A pilot runs a maneuver as a timed profile; there is

@@ -397,13 +397,12 @@ public class WeaponsSystemTests
     }
 
     // --- R6: the missile bleeds energy in a hard turn ----------------------------
-    // A missile sustaining a hard turn loses energy to induced drag: it slows below its
-    // cruise speed and recovers toward it when it flies straight. This test pins the
-    // energy-bleed behaviour (R6): a missile in a hard turn is slower than one flying
-    // straight, and it recovers when the turn ends. (Since T1.2 the load factor is a
-    // physical g, so the bleed is gentle — a few percent at full rate — rather than the
-    // ~50% the old ~1 900 g interpretation produced. T2.1 replaces it with a real drag
-    // model; the bounded linear proxy is what Tier 1 keeps.)
+    // A missile sustaining a hard turn loses energy to induced drag: it decays faster than
+    // one flying straight. T2.1: this now tests the real energy model (the induced drag
+    // from the turn, integrated by MissileKinematics.StepSpeed) rather than the old R6
+    // linear proxy. The missile is stepped past burnout first (so it is decaying under
+    // drag, not accelerating under thrust), and the target is kept out of the seeker's
+    // range while it coasts straight.
 
     [Fact]
     public void A_Missile_Bleeds_Energy_In_A_Hard_Turn_And_Recovers_When_Straight()
@@ -416,16 +415,17 @@ public class WeaponsSystemTests
         Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
         var m = Assert.Single(sim.Missiles);
 
-        // Coast out: the missile flies straight, so it is at cruise speed (no energy bleed).
-        for (var i = 0; i < 15; i++) sim.Weapons.StepMissiles(0.1); // 1.5 s > 1.2 s coast
-        var straightSpeed = m.Speed; // ~Type.Speed (850 m/s)
+        // Move the target far out (beyond the 4 km seeker range) so the missile coasts
+        // straight with no guidance, and step past burnout (8 s > 6 s total burn) so it is
+        // decaying under drag rather than accelerating under thrust.
+        target.Pos = new Vec3(20_000, 30_000, 8_000); // 10 km north, beyond the seeker range
+        for (var i = 0; i < 80; i++) sim.Weapons.StepMissiles(0.1);
+        var straightSpeed = m.Speed; // decaying under drag (flying straight)
 
-        // Move the target to the side so the missile must turn hard.
-        target.Pos = new Vec3(22_000, m.Pos.Y, 8_000); // now due east of the missile
-
-        // Step the missile: it turns hard, so it bleeds energy (R6).
-        for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1);
-        var turnSpeed = m.Speed; // < straightSpeed (it bled energy)
+        // Move the target to the side (within the seeker range) so the missile must turn hard.
+        target.Pos = new Vec3(m.Pos.X + 3_000, m.Pos.Y, 8_000); // 3 km east, within the 4 km seeker range
+        for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1); // 1 s of hard turn
+        var turnSpeed = m.Speed; // < straightSpeed (the induced drag from the turn bled energy)
 
         Assert.True(m.LoadFactor > 10,
             $"Expected a hard guidance load during the turn, got {m.LoadFactor:F1} g");
@@ -434,14 +434,19 @@ public class WeaponsSystemTests
 
         // Put the target 2 km dead ahead along the missile's current heading and drop the
         // seeker's (now stale) track: a real seeker re-acquiring a target straight ahead
-        // does not demand a turn. The missile should recover to cruise speed.
+        // does not demand a turn. The missile should decay more slowly (less induced drag).
         target.Pos = m.Pos + m.Vel.Normalized * 2_000;
         m.SeekerTrack = null;
-        for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1);
-        var recoveredSpeed = m.Speed; // ~straightSpeed (it recovered)
+        for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1); // 1 s of straight flight
+        var recoveredSpeed = m.Speed;
 
-        Assert.True(recoveredSpeed > turnSpeed,
-            $"Expected the missile to recover energy when flying straight (turn {turnSpeed:F0} m/s -> recovered {recoveredSpeed:F0} m/s)");
+        // The missile is decaying (past burnout), so its speed falls over time. The correct
+        // comparison is the decay *rate*: a hard turn (high induced drag) bleeds energy
+        // faster than straight flight (low induced drag).
+        var turnDecay = straightSpeed - turnSpeed;       // speed lost during the 1 s turn
+        var recoveryDecay = turnSpeed - recoveredSpeed;  // speed lost during the 1 s recovery
+        Assert.True(turnDecay > recoveryDecay,
+            $"Expected the missile to decay faster in a hard turn (turn {turnDecay:F0} m/s vs recovery {recoveryDecay:F0} m/s)");
     }
 
     // --- R9: the lock-loss diagnostic record -------------------------------------
@@ -805,7 +810,10 @@ public class WeaponsSystemTests
             Age = 10,
             State = MissileState.Seek,
             Pos = new Vec3(21_000, 20_000, 8_000),
-            Vel = Vec3.Zero,
+            // T2.1: a real (non-zero) velocity so the missile is not "out of energy"
+            // (the energy model destroys a missile whose speed has fallen below the floor
+            // once its propellant is exhausted — this one is past burnout at Age = 10).
+            Vel = new Vec3(-200, 0, 0),
         };
         sim.Missiles.Add(m);
 

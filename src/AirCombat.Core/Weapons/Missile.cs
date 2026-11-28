@@ -87,6 +87,41 @@ public sealed class MissileType
     /// decoy and are lost. Data-driven so each missile declares its own capability.
     /// </summary>
     public double ReacquireDelay { get; init; }
+
+    // --- Energy model (T2.1) -------------------------------------------------------
+    // The boost/sustain/coast energy model. All of these default to 0, which means
+    // "absent": a missile type without them falls back to the legacy constant-speed model
+    // (see <c>MissileKinematics.HasEnergyModel</c>). A missile that declares them gets a
+    // physical energy model: mass flow, thrust, drag (with a Mach factor), gravity, and an
+    // aero-g-limited turn, with a physical end condition instead of a range timer.
+
+    /// <summary>Total mass at launch, propellant included (kg).</summary>
+    public double LaunchMass { get; init; }
+    /// <summary>Propellant mass (kg); burns over <see cref="TotalBurnTime"/>.</summary>
+    public double PropellantMass { get; init; }
+    /// <summary>Thrust during the boost phase (N).</summary>
+    public double BoostThrust { get; init; }
+    /// <summary>Boost-phase duration (s).</summary>
+    public double BoostTime { get; init; }
+    /// <summary>Thrust during the sustain phase (N).</summary>
+    public double SustainThrust { get; init; }
+    /// <summary>Sustain-phase duration (s).</summary>
+    public double SustainTime { get; init; }
+    /// <summary>Reference area for the drag calculation (m²).</summary>
+    public double ReferenceArea { get; init; }
+    /// <summary>Zero-lift drag coefficient (dimensionless).</summary>
+    public double Cd0 { get; init; }
+    /// <summary>Maximum lift coefficient (dimensionless); bounds the available aero g.</summary>
+    public double ClMax { get; init; }
+    /// <summary>
+    /// Loft climb angle (rad) for long shots: the missile flies a climb profile during
+    /// boost to trade speed for altitude (a lofted shot out-ranges a direct one). 0 = no
+    /// loft (fly level). Used by the launch profile (T2.1c).
+    /// </summary>
+    public double LoftAngle { get; init; }
+
+    /// <summary>Total propellant burn time (boost + sustain, seconds).</summary>
+    public double TotalBurnTime => BoostTime + SustainTime;
 }
 
 /// <summary>
@@ -121,6 +156,16 @@ public static class MissileTypes
         Proximity = 18,
         SeekerRange = 4_000,   // IR seekers have a short acquisition range
         SeekerError = 15,
+        // Energy model (T2.1): a short-range IR missile (AIM-9-like).
+        LaunchMass = 88,
+        PropellantMass = 60,
+        BoostThrust = 50_000,
+        BoostTime = 2.0,
+        SustainThrust = 12_000,
+        SustainTime = 4.0,
+        ReferenceArea = 0.02,
+        Cd0 = 0.15,
+        ClMax = 3.0,
     };
 
     /// <summary>
@@ -144,6 +189,16 @@ public static class MissileTypes
         Proximity = 20,
         SeekerRange = 15_000,
         SeekerError = 25,
+        // Energy model (T2.1): a medium-range SARH missile.
+        LaunchMass = 110,
+        PropellantMass = 70,
+        BoostThrust = 80_000,
+        BoostTime = 2.0,
+        SustainThrust = 20_000,
+        SustainTime = 5.0,
+        ReferenceArea = 0.025,
+        Cd0 = 0.18,
+        ClMax = 3.0,
     };
 
     /// <summary>
@@ -168,6 +223,16 @@ public static class MissileTypes
         SeekerRange = 20_000,
         SeekerError = 30,
         ReacquireDelay = 3.0,   // modern ARH seekers re-lock once the chaff burns out
+        // Energy model (T2.1): a long-range ARH missile (AIM-120-like).
+        LaunchMass = 160,
+        PropellantMass = 100,
+        BoostThrust = 100_000,
+        BoostTime = 2.0,
+        SustainThrust = 25_000,
+        SustainTime = 6.0,
+        ReferenceArea = 0.03,
+        Cd0 = 0.2,
+        ClMax = 3.0,
     };
 
     /// <summary>
@@ -190,6 +255,16 @@ public static class MissileTypes
         Proximity = 30,
         SeekerRange = 20_000,  // radar seekers track from much further out
         SeekerError = 20,
+        // Energy model (T2.1): a surface-to-air missile (heavier, higher thrust).
+        LaunchMass = 200,
+        PropellantMass = 120,
+        BoostThrust = 150_000,
+        BoostTime = 2.5,
+        SustainThrust = 40_000,
+        SustainTime = 8.0,
+        ReferenceArea = 0.04,
+        Cd0 = 0.2,
+        ClMax = 3.0,
     };
 
     /// <summary>All built-in missile types (the default <see cref="MissileCatalog"/>).</summary>
@@ -405,8 +480,15 @@ public sealed class Missile : IEntity
     /// <summary>Always 0 — a missile has no angle of attack.</summary>
     public double AngleOfAttack => 0.0;
 
-    /// <summary>Remaining propellant as a 0..1 fraction of the missile's energy budget.</summary>
-    public double Fuel => Math.Max(0.0, 1.0 - Travelled / Math.Max(1.0, Type.MaxRange));
+    /// <summary>
+    /// Remaining propellant as a 0..1 fraction. With the energy model (T2.1) this is the
+    /// propellant fraction (1 until the burn starts, 0 at burnout); without it (the legacy
+    /// constant-speed model) it is the range-budget fraction (1 − Travelled/MaxRange).
+    /// </summary>
+    public double Fuel =>
+        MissileKinematics.HasEnergyModel(Type)
+            ? Math.Max(0.0, 1.0 - Math.Min(1.0, Age / Math.Max(1e-9, Type.TotalBurnTime)))
+            : Math.Max(0.0, 1.0 - Travelled / Math.Max(1.0, Type.MaxRange));
 
     /// <summary>A radar-guided missile in its seek phase is tracking; otherwise no radar.</summary>
     public RadarState RadarState =>

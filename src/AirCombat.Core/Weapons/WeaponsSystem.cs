@@ -473,14 +473,23 @@ public sealed class WeaponsSystem
                 }
             }
 
+            // T2.1: integrate the energy (thrust − drag − gravity) after the guidance has
+            // set the direction and load factor, so the drag sees the turn. A no-op for the
+            // legacy constant-speed model. This runs before the position update so the
+            // missile moves at its new speed this tick.
+            MissileKinematics.StepSpeed(m, dt, _sim.Weather);
+
             var prev = m.Pos;
             m.Pos = m.Pos + m.Vel * dt;
-            // The range budget is consumed at the *design* speed (L14): right after an
-            // air launch the missile's real speed is higher (it inherits the launcher's
-            // velocity) until Steer snaps it back, but the energy budget burns at the
-            // design rate, so the flight lasts the MaxRange/Speed the data implies
-            // instead of ending early.
-            m.Travelled += m.Type.Speed * dt;
+            // The range budget is consumed at the *actual* speed (T2.1): with the energy
+            // model the missile's speed varies (it accelerates under thrust, decays under
+            // drag and gravity), so the distance travelled is the real speed, not the
+            // design value. The legacy constant-speed model still burns the budget at the
+            // design rate (L14): right after an air launch the missile's real speed is
+            // higher (it inherits the launcher's velocity) until Steer snaps it back, but
+            // the energy budget burns at the design rate, so the flight lasts the
+            // MaxRange/Speed the data implies instead of ending early.
+            m.Travelled += (MissileKinematics.HasEnergyModel(m.Type) ? m.Speed : m.Type.Speed) * dt;
 
             // X13: a missile that strikes the ground is destroyed (it can't fly through a
             // mountain). Aircraft get this terrain check in the flight model; projectiles
@@ -501,10 +510,17 @@ public sealed class WeaponsSystem
                 continue;
             }
 
-            if (m.Travelled > m.Type.MaxRange)
+            // T2.1: the end condition. With the energy model a missile is "out of energy"
+            // when its propellant is exhausted and its speed has fallen below the floor —
+            // the physical replacement for the range timer. The MaxRange is kept as a hard
+            // cap (a missile can't fly further than its energy budget implies). The legacy
+            // constant-speed model (IsExhausted is false) uses the range timer alone.
+            var outOfEnergy = MissileKinematics.IsExhausted(m);
+            if (outOfEnergy || m.Travelled > m.Type.MaxRange)
             {
                 m.State = MissileState.Dead;
-                _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} from {LauncherName(m)} expired");
+                _sim.RaiseEvent(SimEventType.Miss,
+                    $"{m.Type.Name} from {LauncherName(m)} {(outOfEnergy ? "ran out of energy" : "expired")}");
                 continue;
             }
 
@@ -565,8 +581,14 @@ public sealed class WeaponsSystem
     /// with zero velocity/acceleration). When <paramref name="record"/> is true (the
     /// default) the estimate is stored as the missile's last guidance estimate — the
     /// pitbull's starting point; the pitbull passes false so it does not overwrite it.
+    ///
+    /// <para>T2.1: the turn is capped by the <b>aerodynamic g limit</b> at the missile's
+    /// current altitude (the air can only support so many g), and the speed is preserved —
+    /// the energy is integrated by <see cref="MissileKinematics.StepSpeed"/>. For the legacy
+    /// constant-speed model (a type without the energy fields) the turn is capped by the
+    /// type's limit and the speed is reset to the design value with a small R6 bleed.</para>
     /// </summary>
-    private static void Steer(Missile m, Vec3 estPos, Vec3 estVel, Vec3 estAcc, double dt, bool record = true)
+    private void Steer(Missile m, Vec3 estPos, Vec3 estVel, Vec3 estAcc, double dt, bool record = true)
     {
         // Record the last guidance estimate so the missile can go pitbull (inertial flight
         // to the intercept point) when the datalink picture is lost. The pitbull branch
@@ -589,9 +611,20 @@ public sealed class WeaponsSystem
         var wanted = (predicted - m.Pos).Normalized;
         var cosA = MathUtil.Clamp(Vec3.Dot(current, wanted), -1, 1);
         var angle = Math.Acos(cosA);
+
+        // T2.1: the energy model (boost/sustain/coast) vs the legacy constant-speed model.
+        // The energy model has a physical speed (integrated by MissileKinematics.StepSpeed)
+        // and an aero-g limit (the air can only support so many g at this altitude). The
+        // legacy model has a constant design speed and no aero-g limit (the R6 bleed is
+        // the only energy model).
+        var hasEnergy = MissileKinematics.HasEnergyModel(m.Type);
+        var maxG = hasEnergy
+            ? Math.Min(m.Type.MaxTurnG, MissileKinematics.AeroG(m.Type, m.Speed, m.Pos.Z, _sim.Weather))
+            : m.Type.MaxTurnG;
+
         if (angle < 1e-6)
         {
-            m.Vel = wanted * m.Type.Speed;
+            m.Vel = wanted * (hasEnergy ? m.Speed : m.Type.Speed);
             m.LoadFactor = 1.0; // flying straight
             return;
         }
@@ -601,29 +634,29 @@ public sealed class WeaponsSystem
         // capped by ω_max·dt (a fast missile is less agile in degrees per second than a slow
         // one with the same airframe limit), which is what lets a hard-turning target
         // out-turn a low-g missile and beat it kinematically.
-        var maxOmega = m.Type.MaxTurnRate(m.Speed);
+        var maxOmega = maxG * FlightModel.G / Math.Max(1.0, m.Speed);
         var t = Math.Min(1.0, maxOmega * dt / angle);
         var sinA = Math.Sin(angle);
         var direction = current * (Math.Sin((1 - t) * angle) / sinA) + wanted * (Math.Sin(t * angle) / sinA);
 
         // The guidance load factor: how hard the missile is turning, in g. Capped at the
-        // type's limit — when the whole correction fits in one tick (t == 1) the raw
-        // angle/dt is a discretisation artifact, not a sustained load.
+        // type's limit (or the aero-g limit for the energy model) — when the whole
+        // correction fits in one tick (t == 1) the raw angle/dt is a discretisation
+        // artifact, not a sustained load.
         // (Guarded: the turn rate is a per-second quantity, undefined at dt = 0.)
         m.LoadFactor = dt > 0
-            ? Math.Min(m.Type.MaxTurnG, (t * angle / dt) * m.Speed / FlightModel.G)
+            ? Math.Min(maxG, (t * angle / dt) * m.Speed / FlightModel.G)
             : 1.0;
 
-        // The induced drag from the turn bleeds energy (R6): the speed is set each tick
-        // to the *design* speed reduced by a factor proportional to the excess load (a
-        // proxy for the induced drag). A quadratic (the true induced drag ∝ L²) would
-        // collapse the speed for a full-rate turn and break the tGo-based prediction; the
-        // linear form is bounded (a real rocket motor still has thrust, so the speed never
-        // collapses to zero). Now that the load factor is a physical g (≤ ~60) the bleed is
-        // deliberately gentle — a full-rate turn costs a few percent of speed. The real
-        // boost/coast energy model is Tier 2 (T2.1); this stays a bounded stopgap.
-        var excessLoad = Math.Max(0.0, m.LoadFactor - 1.0);
-        var speed = m.Type.Speed / (1.0 + 0.0005 * excessLoad);
+        // The speed. T2.1: the energy model preserves the current speed — the energy is
+        // integrated by MissileKinematics.StepSpeed (thrust − drag − gravity), which runs
+        // after this in StepMissiles. The legacy constant-speed model resets to the design
+        // speed each tick, with a small R6 bleed for the turn (a bounded stopgap for the
+        // induced drag: a real rocket motor still has thrust, so the speed never collapses
+        // to zero; a full-rate turn costs a few percent).
+        var speed = hasEnergy
+            ? m.Speed
+            : m.Type.Speed / (1.0 + 0.0005 * Math.Max(0.0, m.LoadFactor - 1.0));
         m.Vel = direction * speed;
     }
 

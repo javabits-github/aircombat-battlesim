@@ -10,9 +10,14 @@ namespace AirCombat.Core.Weapons;
 ///   "name": "IR", "foxNumber": 1, "isRadarGuided": false,
 ///   "speed": 850, "maxRange": 28000, "launchRange": 8000, "lockRange": 4000,
 ///   "maxAspect": 1.2, "maxTurnG": 45, "pk": 0.75, "proximity": 18,
-///   "seekerRange": 4000, "seekerError": 15
+///   "seekerRange": 4000, "seekerError": 15,
+///   "launchMass": 88, "propellantMass": 60, "boostThrust": 50000, "boostTime": 2.0,
+///   "sustainThrust": 12000, "sustainTime": 4.0, "referenceArea": 0.02, "cd0": 0.15,
+///   "clMax": 3.0, "loftAngle": 0.0
 /// }
 /// </code>
+/// The energy fields (launchMass … loftAngle) are optional; a file without them uses the
+/// legacy constant-speed model.
 /// </summary>
 public sealed class MissileTypeFile
 {
@@ -54,6 +59,32 @@ public sealed class MissileTypeFile
     /// </summary>
     public double ReacquireDelay { get; set; }
 
+    // --- Energy model (T2.1) -------------------------------------------------------
+    // All optional; 0 = absent (the legacy constant-speed model). A file that declares
+    // launchMass, propellantMass, referenceArea and cd0 (all > 0) gets the physical
+    // boost/sustain/coast energy model (see MissileKinematics).
+
+    /// <summary>Total mass at launch, propellant included (kg).</summary>
+    public double LaunchMass { get; set; }
+    /// <summary>Propellant mass (kg); burns over boostTime + sustainTime.</summary>
+    public double PropellantMass { get; set; }
+    /// <summary>Thrust during the boost phase (N).</summary>
+    public double BoostThrust { get; set; }
+    /// <summary>Boost-phase duration (s).</summary>
+    public double BoostTime { get; set; }
+    /// <summary>Thrust during the sustain phase (N).</summary>
+    public double SustainThrust { get; set; }
+    /// <summary>Sustain-phase duration (s).</summary>
+    public double SustainTime { get; set; }
+    /// <summary>Reference area for the drag calculation (m²).</summary>
+    public double ReferenceArea { get; set; }
+    /// <summary>Zero-lift drag coefficient (dimensionless).</summary>
+    public double Cd0 { get; set; }
+    /// <summary>Maximum lift coefficient (dimensionless); bounds the available aero g.</summary>
+    public double ClMax { get; set; }
+    /// <summary>Loft climb angle (rad) for long shots; 0 = fly level.</summary>
+    public double LoftAngle { get; set; }
+
     /// <summary>Convert this JSON file into a runtime <see cref="MissileType"/>.</summary>
     public MissileType ToType()
     {
@@ -78,6 +109,16 @@ public sealed class MissileTypeFile
             SeekerRange = SeekerRange,
             SeekerError = SeekerError,
             ReacquireDelay = ReacquireDelay,
+            LaunchMass = LaunchMass,
+            PropellantMass = PropellantMass,
+            BoostThrust = BoostThrust,
+            BoostTime = BoostTime,
+            SustainThrust = SustainThrust,
+            SustainTime = SustainTime,
+            ReferenceArea = ReferenceArea,
+            Cd0 = Cd0,
+            ClMax = ClMax,
+            LoftAngle = LoftAngle,
         };
     }
 }

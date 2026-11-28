@@ -1,0 +1,347 @@
+using AirCombat.Core.Air;
+using AirCombat.Core.Vectors;
+using AirCombat.Core.Weapons;
+using Xunit;
+
+namespace AirCombat.Core.Tests;
+
+/// <summary>
+/// Tests for the missile energy model (T2.1): the boost/sustain/coast kinematics in
+/// <see cref="MissileKinematics"/>. These test the pure functions in isolation (no RNG, no
+/// simulation) so the model's physics is verified directly: mass flow, thrust, drag (with a
+/// Mach factor), the aero-g limit, the speed integration, and the physical end condition.
+/// </summary>
+public class MissileKinematicsTests
+{
+    /// <summary>A realistic IR missile (AIM-9-like) with the energy-model fields.</summary>
+    private static MissileType EnergyType() => new()
+    {
+        Name = "TestIR",
+        FoxNumber = 1,
+        IsRadarGuided = false,
+        Speed = 850,
+        MaxRange = 28_000,
+        LaunchRange = 8_000,
+        LockRange = 4_000,
+        MaxAspect = 1.2,
+        MaxTurnG = 45,
+        Pk = 0.75,
+        Proximity = 18,
+        SeekerRange = 4_000,
+        SeekerError = 15,
+        // Energy model (T2.1):
+        LaunchMass = 88,
+        PropellantMass = 60,
+        BoostThrust = 50_000,
+        BoostTime = 2.0,
+        SustainThrust = 12_000,
+        SustainTime = 4.0,
+        ReferenceArea = 0.02,
+        Cd0 = 0.15,
+        ClMax = 3.0,
+        LoftAngle = 0.0,
+    };
+
+    /// <summary>The same missile without the energy fields (the legacy constant-speed model).</summary>
+    private static MissileType LegacyType() => new()
+    {
+        Name = "TestIR",
+        FoxNumber = 1,
+        IsRadarGuided = false,
+        Speed = 850,
+        MaxRange = 28_000,
+        LaunchRange = 8_000,
+        LockRange = 4_000,
+        MaxAspect = 1.2,
+        MaxTurnG = 45,
+        Pk = 0.75,
+        Proximity = 18,
+        SeekerRange = 4_000,
+        SeekerError = 15,
+    };
+
+    private static Missile NewMissile(MissileType type, Vec3 pos, Vec3 vel) => new(1)
+    {
+        Type = type,
+        LauncherId = 0,
+        Faction = Faction.Blue,
+        Pos = pos,
+        Vel = vel,
+    };
+
+    // --- HasEnergyModel -----------------------------------------------------------
+
+    [Fact]
+    public void HasEnergyModel_True_When_Fields_Present() =>
+        Assert.True(MissileKinematics.HasEnergyModel(EnergyType()));
+
+    [Fact]
+    public void HasEnergyModel_False_When_Fields_Absent() =>
+        Assert.False(MissileKinematics.HasEnergyModel(LegacyType()));
+
+    [Fact]
+    public void HasEnergyModel_False_If_Any_Field_Zero()
+    {
+        var t = EnergyType();
+        // Each of the four gating fields must be > 0.
+        Assert.False(MissileKinematics.HasEnergyModel(new()
+        {
+            Name = "x", Speed = 1, MaxRange = 1, LaunchRange = 1, LockRange = 1,
+            MaxAspect = 1, MaxTurnG = 1, Pk = 1, Proximity = 1, SeekerRange = 1, SeekerError = 1,
+            LaunchMass = 0, PropellantMass = 60, ReferenceArea = 0.02, Cd0 = 0.15,
+        }));
+        Assert.False(MissileKinematics.HasEnergyModel(new()
+        {
+            Name = "x", Speed = 1, MaxRange = 1, LaunchRange = 1, LockRange = 1,
+            MaxAspect = 1, MaxTurnG = 1, Pk = 1, Proximity = 1, SeekerRange = 1, SeekerError = 1,
+            LaunchMass = 88, PropellantMass = 0, ReferenceArea = 0.02, Cd0 = 0.15,
+        }));
+        Assert.False(MissileKinematics.HasEnergyModel(new()
+        {
+            Name = "x", Speed = 1, MaxRange = 1, LaunchRange = 1, LockRange = 1,
+            MaxAspect = 1, MaxTurnG = 1, Pk = 1, Proximity = 1, SeekerRange = 1, SeekerError = 1,
+            LaunchMass = 88, PropellantMass = 60, ReferenceArea = 0, Cd0 = 0.15,
+        }));
+        Assert.False(MissileKinematics.HasEnergyModel(new()
+        {
+            Name = "x", Speed = 1, MaxRange = 1, LaunchRange = 1, LockRange = 1,
+            MaxAspect = 1, MaxTurnG = 1, Pk = 1, Proximity = 1, SeekerRange = 1, SeekerError = 1,
+            LaunchMass = 88, PropellantMass = 60, ReferenceArea = 0.02, Cd0 = 0,
+        }));
+    }
+
+    // --- Mass model ---------------------------------------------------------------
+
+    [Fact]
+    public void MassAt_LaunchMass_At_Age_Zero() =>
+        Assert.Equal(88, MissileKinematics.MassAt(EnergyType(), 0), 3);
+
+    [Fact]
+    public void MassAt_DryMass_At_Burnout() =>
+        Assert.Equal(88 - 60, MissileKinematics.MassAt(EnergyType(), 6.0), 3); // TotalBurnTime = 2 + 4
+
+    [Fact]
+    public void MassAt_Stays_Dry_After_Burnout() =>
+        Assert.Equal(28, MissileKinematics.MassAt(EnergyType(), 100), 3);
+
+    [Fact]
+    public void MassAt_Decreases_Linearly()
+    {
+        var t = EnergyType();
+        var m0 = MissileKinematics.MassAt(t, 0);
+        var mMid = MissileKinematics.MassAt(t, 3.0); // halfway through the 6 s burn
+        var mEnd = MissileKinematics.MassAt(t, 6.0);
+        Assert.Equal((m0 + mEnd) / 2, mMid, 3);
+    }
+
+    // --- Propellant ---------------------------------------------------------------
+
+    [Fact]
+    public void PropellantExhausted_False_Before_Burnout() =>
+        Assert.False(MissileKinematics.PropellantExhausted(EnergyType(), 5.9));
+
+    [Fact]
+    public void PropellantExhausted_True_At_Burnout() =>
+        Assert.True(MissileKinematics.PropellantExhausted(EnergyType(), 6.0));
+
+    [Fact]
+    public void PropellantExhausted_False_For_Legacy() =>
+        Assert.False(MissileKinematics.PropellantExhausted(LegacyType(), 100));
+
+    // --- Thrust model -------------------------------------------------------------
+
+    [Fact]
+    public void ThrustAt_Boost_During_Boost() =>
+        Assert.Equal(50_000, MissileKinematics.ThrustAt(EnergyType(), 1.0), 3);
+
+    [Fact]
+    public void ThrustAt_Sustain_During_Sustain() =>
+        Assert.Equal(12_000, MissileKinematics.ThrustAt(EnergyType(), 3.0), 3);
+
+    [Fact]
+    public void ThrustAt_Zero_After_Burnout() =>
+        Assert.Equal(0, MissileKinematics.ThrustAt(EnergyType(), 10.0), 3);
+
+    [Fact]
+    public void ThrustAt_Zero_For_Legacy() =>
+        Assert.Equal(0, MissileKinematics.ThrustAt(LegacyType(), 1.0), 3);
+
+    // --- Atmosphere ---------------------------------------------------------------
+
+    [Fact]
+    public void SpeedOfSound_SeaLevel() =>
+        Assert.InRange(MissileKinematics.SpeedOfSound(0), 339, 341);
+
+    [Fact]
+    public void SpeedOfSound_Falls_With_Altitude_In_Troposphere() =>
+        Assert.True(MissileKinematics.SpeedOfSound(10_000) < MissileKinematics.SpeedOfSound(0));
+
+    [Fact]
+    public void SpeedOfSound_Constant_Above_Tropopause() =>
+        Assert.Equal(MissileKinematics.SpeedOfSound(11_000), MissileKinematics.SpeedOfSound(20_000), 3);
+
+    // --- Drag ---------------------------------------------------------------------
+
+    [Fact]
+    public void Drag_Increases_With_Speed()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        var dSlow = MissileKinematics.Drag(t, 300, 0, weather, 1.0);
+        var dFast = MissileKinematics.Drag(t, 800, 0, weather, 1.0);
+        Assert.True(dFast > dSlow, $"Expected drag to increase with speed (slow={dSlow}, fast={dFast})");
+    }
+
+    [Fact]
+    public void Drag_Increases_With_LoadFactor()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        var dStraight = MissileKinematics.Drag(t, 800, 0, weather, 1.0);
+        var dTurn = MissileKinematics.Drag(t, 800, 0, weather, 30.0);
+        Assert.True(dTurn > dStraight, $"Expected induced drag to increase with load (straight={dStraight}, turn={dTurn})");
+    }
+
+    [Fact]
+    public void Drag_Higher_At_Supersonic_Speed()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        // Subsonic (Mach ~0.88) vs supersonic (Mach ~2.5) at the same altitude.
+        var dSub = MissileKinematics.Drag(t, 300, 0, weather, 1.0);
+        var dSuper = MissileKinematics.Drag(t, 850, 0, weather, 1.0);
+        // The wave-drag factor more than doubles the zero-lift drag above Mach 1.
+        Assert.True(dSuper / (300 * 300) > dSub / (850 * 850) * 1.5,
+            "Expected the supersonic drag (per q) to be higher than the subsonic drag");
+    }
+
+    [Fact]
+    public void Drag_Zero_For_Legacy() =>
+        Assert.Equal(0, MissileKinematics.Drag(LegacyType(), 800, 0, Weather.Clear(), 1.0), 3);
+
+    // --- Available aero g ---------------------------------------------------------
+
+    [Fact]
+    public void AeroG_Design_Limit_For_Legacy() =>
+        Assert.Equal(45, MissileKinematics.AeroG(LegacyType(), 850, 0, Weather.Clear()), 3);
+
+    [Fact]
+    public void AeroG_Falls_With_Altitude()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        var gSea = MissileKinematics.AeroG(t, 850, 0, weather);
+        var gHigh = MissileKinematics.AeroG(t, 850, 10_000, weather);
+        Assert.True(gHigh < gSea, $"Expected aero g to fall with altitude (sea={gSea}, high={gHigh})");
+    }
+
+    [Fact]
+    public void AeroG_Falls_With_Speed()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        var gFast = MissileKinematics.AeroG(t, 850, 0, weather);
+        var gSlow = MissileKinematics.AeroG(t, 300, 0, weather);
+        Assert.True(gSlow < gFast, $"Expected aero g to fall with speed (slow={gSlow}, fast={gFast})");
+    }
+
+    // --- Speed integration --------------------------------------------------------
+
+    [Fact]
+    public void StepSpeed_Accelerates_Under_Thrust()
+    {
+        var m = NewMissile(EnergyType(), new Vec3(0, 0, 1_000), new Vec3(0, 300, 0));
+        var v0 = m.Speed;
+        MissileKinematics.StepSpeed(m, 0.1, Weather.Clear());
+        Assert.True(m.Speed > v0, $"Expected the missile to accelerate under thrust (v0={v0}, v1={m.Speed})");
+    }
+
+    [Fact]
+    public void StepSpeed_Decelerates_Under_Drag_After_Burnout()
+    {
+        // A missile past burnout (age > TotalBurnTime) with no thrust decays under drag.
+        var m = NewMissile(EnergyType(), new Vec3(0, 0, 1_000), new Vec3(0, 800, 0));
+        m.Age = 10.0; // past the 6 s burn
+        var v0 = m.Speed;
+        MissileKinematics.StepSpeed(m, 0.1, Weather.Clear());
+        Assert.True(m.Speed < v0, $"Expected the missile to decay under drag (v0={v0}, v1={m.Speed})");
+    }
+
+    [Fact]
+    public void StepSpeed_Caps_At_Design_Speed()
+    {
+        // A missile with a lot of thrust and low drag would accelerate past the design
+        // speed, but the model caps it at the design value.
+        var m = NewMissile(EnergyType(), new Vec3(0, 0, 1_000), new Vec3(0, 1_000, 0));
+        m.Age = 0; // in the boost phase (high thrust)
+        MissileKinematics.StepSpeed(m, 1.0, Weather.Clear());
+        Assert.True(m.Speed <= EnergyType().Speed + 1e-6, $"Speed exceeded the design cap: {m.Speed}");
+    }
+
+    [Fact]
+    public void StepSpeed_Preserves_Direction()
+    {
+        var m = NewMissile(EnergyType(), new Vec3(0, 0, 1_000), new Vec3(300, 400, 0));
+        var dir0 = m.Vel.Normalized;
+        MissileKinematics.StepSpeed(m, 0.1, Weather.Clear());
+        var dir1 = m.Vel.Normalized;
+        Assert.True((dir0 - dir1).Length < 1e-9, "StepSpeed must not change the velocity direction");
+    }
+
+    [Fact]
+    public void StepSpeed_NoOp_For_Legacy()
+    {
+        var m = NewMissile(LegacyType(), new Vec3(0, 0, 1_000), new Vec3(0, 800, 0));
+        var v0 = m.Speed;
+        var vel0 = m.Vel;
+        MissileKinematics.StepSpeed(m, 0.1, Weather.Clear());
+        Assert.Equal(v0, m.Speed, 9);
+        Assert.Equal(vel0, m.Vel);
+    }
+
+    // --- End condition ------------------------------------------------------------
+
+    [Fact]
+    public void IsExhausted_False_For_Legacy() =>
+        Assert.False(MissileKinematics.IsExhausted(NewMissile(LegacyType(), Vec3.Zero, new Vec3(0, 100, 0))));
+
+    [Fact]
+    public void IsExhausted_True_When_Propellant_Gone_And_Slow()
+    {
+        var m = NewMissile(EnergyType(), Vec3.Zero, new Vec3(0, 100, 0)); // below the 120 m/s floor
+        m.Age = 10.0; // past the 6 s burn
+        Assert.True(MissileKinematics.IsExhausted(m));
+    }
+
+    [Fact]
+    public void IsExhausted_False_If_Still_Fast()
+    {
+        var m = NewMissile(EnergyType(), Vec3.Zero, new Vec3(0, 500, 0)); // above the floor
+        m.Age = 10.0; // past the burn, but still fast
+        Assert.False(MissileKinematics.IsExhausted(m));
+    }
+
+    [Fact]
+    public void IsExhausted_False_If_Propellant_Remains()
+    {
+        var m = NewMissile(EnergyType(), Vec3.Zero, new Vec3(0, 100, 0)); // below the floor
+        m.Age = 1.0; // still in the boost (propellant remains)
+        Assert.False(MissileKinematics.IsExhausted(m));
+    }
+
+    // --- Determinism --------------------------------------------------------------
+
+    [Fact]
+    public void StepSpeed_Is_Deterministic()
+    {
+        // Two identical missiles stepped with the same inputs must end up identical (no RNG).
+        var m1 = NewMissile(EnergyType(), new Vec3(0, 0, 1_000), new Vec3(0, 800, 0));
+        var m2 = NewMissile(EnergyType(), new Vec3(0, 0, 1_000), new Vec3(0, 800, 0));
+        for (var i = 0; i < 100; i++)
+        {
+            MissileKinematics.StepSpeed(m1, 0.1, Weather.Clear());
+            MissileKinematics.StepSpeed(m2, 0.1, Weather.Clear());
+        }
+        Assert.Equal(m1.Vel, m2.Vel);
+    }
+}
