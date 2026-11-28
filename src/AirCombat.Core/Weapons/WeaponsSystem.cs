@@ -592,26 +592,32 @@ public sealed class WeaponsSystem
             return;
         }
 
-        var t = Math.Min(1.0, m.Type.TurnRate * dt / angle);
+        // Guidance authority is a load-factor limit, not an angular rate: a 40 g missile
+        // at 850 m/s can turn ~0.46 rad/s (26°/s). The angle turned this tick is therefore
+        // capped by ω_max·dt (a fast missile is less agile in degrees per second than a slow
+        // one with the same airframe limit), which is what lets a hard-turning target
+        // out-turn a low-g missile and beat it kinematically.
+        var maxOmega = m.Type.MaxTurnRate(m.Speed);
+        var t = Math.Min(1.0, maxOmega * dt / angle);
         var sinA = Math.Sin(angle);
         var direction = current * (Math.Sin((1 - t) * angle) / sinA) + wanted * (Math.Sin(t * angle) / sinA);
 
-        // The guidance load factor: how hard the missile is turning, in g.
+        // The guidance load factor: how hard the missile is turning, in g. Capped at the
+        // type's limit — when the whole correction fits in one tick (t == 1) the raw
+        // angle/dt is a discretisation artifact, not a sustained load.
         // (Guarded: the turn rate is a per-second quantity, undefined at dt = 0.)
-        m.LoadFactor = dt > 0 ? (t * angle / dt) * m.Speed / FlightModel.G : 1.0;
+        m.LoadFactor = dt > 0
+            ? Math.Min(m.Type.MaxTurnG, (t * angle / dt) * m.Speed / FlightModel.G)
+            : 1.0;
 
         // The induced drag from the turn bleeds energy (R6): the speed is set each tick
         // to the *design* speed reduced by a factor proportional to the excess load (a
         // proxy for the induced drag). A quadratic (the true induced drag ∝ L²) would
-        // collapse the speed to ~0 for a full-rate turn (~1900 g for the IR) and break the
-        // tGo-based prediction; the linear form is bounded (a real rocket motor still has
-        // thrust, so the speed never collapses to zero). A high-G chase — an IR missile
-        // after a hard-evading target — bleeds hard and loses the energy to keep up,
-        // matching a real missile fighting its own turn. The speed is recomputed from the
-        // *design* speed each tick (not integrated), so a missile that flies straight snaps
-        // straight back to full speed; and because the load factor scales with the current
-        // speed, a bled missile turns at a lower G and the bleed eases — bounded, not a
-        // collapse.
+        // collapse the speed for a full-rate turn and break the tGo-based prediction; the
+        // linear form is bounded (a real rocket motor still has thrust, so the speed never
+        // collapses to zero). Now that the load factor is a physical g (≤ ~60) the bleed is
+        // deliberately gentle — a full-rate turn costs a few percent of speed. The real
+        // boost/coast energy model is Tier 2 (T2.1); this stays a bounded stopgap.
         var excessLoad = Math.Max(0.0, m.LoadFactor - 1.0);
         var speed = m.Type.Speed / (1.0 + 0.0005 * excessLoad);
         m.Vel = direction * speed;

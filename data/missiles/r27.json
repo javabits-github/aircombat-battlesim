@@ -7,7 +7,7 @@
   "launchRange": 60000,
   "lockRange": 40000,
   "maxAspect": 1.0,
-  "turnRate": 12,
+  "maxTurnG": 25,
   "pk": 0.55,
   "proximity": 25,
   "seekerRange": 30000,

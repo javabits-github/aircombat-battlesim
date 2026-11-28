@@ -9,7 +9,7 @@ namespace AirCombat.Core.Weapons;
 /// {
 ///   "name": "IR", "foxNumber": 1, "isRadarGuided": false,
 ///   "speed": 850, "maxRange": 28000, "launchRange": 8000, "lockRange": 4000,
-///   "maxAspect": 1.2, "turnRate": 22, "pk": 0.75, "proximity": 18,
+///   "maxAspect": 1.2, "maxTurnG": 45, "pk": 0.75, "proximity": 18,
 ///   "seekerRange": 4000, "seekerError": 15
 /// }
 /// </code>
@@ -32,8 +32,14 @@ public sealed class MissileTypeFile
     public double LockRange { get; set; }
     /// <summary>Maximum aspect for lock (rad).</summary>
     public double MaxAspect { get; set; }
-    /// <summary>Guidance authority (rad/s turn rate).</summary>
-    public double TurnRate { get; set; }
+    /// <summary>Maximum guidance load factor (g).</summary>
+    public double MaxTurnG { get; set; }
+    /// <summary>
+    /// Legacy guidance-authority field (pre-T1.2). It was documented as rad/s but its
+    /// values (8–28) were load factors in g; it is now read as <see cref="MaxTurnG"/> so
+    /// old data files keep working. Prefer <c>maxTurnG</c> in new files.
+    /// </summary>
+    public double? TurnRate { get; set; }
     /// <summary>Base hit probability (0..1).</summary>
     public double Pk { get; set; }
     /// <summary>Proximity fuse radius (m).</summary>
@@ -49,23 +55,31 @@ public sealed class MissileTypeFile
     public double ReacquireDelay { get; set; }
 
     /// <summary>Convert this JSON file into a runtime <see cref="MissileType"/>.</summary>
-    public MissileType ToType() => new()
+    public MissileType ToType()
     {
-        Name = Name,
-        FoxNumber = FoxNumber,
-        IsRadarGuided = IsRadarGuided,
-        Speed = Speed,
-        MaxRange = MaxRange,
-        LaunchRange = LaunchRange,
-        LockRange = LockRange,
-        MaxAspect = MaxAspect,
-        TurnRate = TurnRate,
-        Pk = Pk,
-        Proximity = Proximity,
-        SeekerRange = SeekerRange,
-        SeekerError = SeekerError,
-        ReacquireDelay = ReacquireDelay,
-    };
+        // maxTurnG wins; the legacy turnRate is read as g (the unit its values were in).
+        var maxTurnG = MaxTurnG > 0 ? MaxTurnG : TurnRate ?? 0;
+        if (maxTurnG <= 0)
+            throw new InvalidDataException(
+                $"Missile '{Name}' has no guidance limit: set maxTurnG (g).");
+        return new()
+        {
+            Name = Name,
+            FoxNumber = FoxNumber,
+            IsRadarGuided = IsRadarGuided,
+            Speed = Speed,
+            MaxRange = MaxRange,
+            LaunchRange = LaunchRange,
+            LockRange = LockRange,
+            MaxAspect = MaxAspect,
+            MaxTurnG = maxTurnG,
+            Pk = Pk,
+            Proximity = Proximity,
+            SeekerRange = SeekerRange,
+            SeekerError = SeekerError,
+            ReacquireDelay = ReacquireDelay,
+        };
+    }
 }
 
 /// <summary>Loads <see cref="MissileType"/> definitions from JSON files into a <see cref="MissileCatalog"/>.</summary>

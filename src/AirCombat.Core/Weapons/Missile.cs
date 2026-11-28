@@ -40,8 +40,26 @@ public sealed class MissileType
     public required double LockRange { get; init; }
     /// <summary>Maximum aspect for lock (rad, tail-chase limit).</summary>
     public required double MaxAspect { get; init; }
-    /// <summary>Guidance authority (rad/s turn rate).</summary>
-    public required double TurnRate { get; init; }
+    /// <summary>
+    /// Maximum guidance load factor (g): the hardest the missile's control surfaces can
+    /// pull. The achievable *turn rate* follows from this and the current speed (see
+    /// <see cref="MaxTurnRate"/>), so a fast missile turns through a smaller angle per
+    /// second than a slow one for the same airframe limit. Real values run ~10–20 g for
+    /// early IR/SARH seekers, 40–60 g for modern imaging-IR seekers, and 20–40 g for
+    /// modern radar missiles.
+    /// </summary>
+    public required double MaxTurnG { get; init; }
+
+    /// <summary>
+    /// The maximum turn rate (rad/s) at <paramref name="speed"/> (m/s): a load-factor
+    /// limit converts to an angular rate as ω = <c>MaxTurnG · g / speed</c>. At 850 m/s
+    /// and 40 g that is ~0.46 rad/s (26°/s) — physical control-surface authority. (Before
+    /// T1.2 this quantity was stored directly as rad/s with values of 8–28, implying
+    /// ~1 900 g at 850 m/s, so guidance authority was effectively infinite and no target
+    /// could out-turn a missile.)
+    /// </summary>
+    public double MaxTurnRate(double speed) => MaxTurnG * FlightModel.G / Math.Max(1.0, speed);
+
     /// <summary>Base hit probability (0..1).</summary>
     public required double Pk { get; init; }
     /// <summary>Proximity fuse radius (m).</summary>
@@ -79,7 +97,7 @@ public sealed class MissileType
 public static class MissileTypes
 {
     /// <summary>
-    /// Short-range infrared homing missile: fast lock, tight turn, big aspect limit.
+    /// Short-range infrared homing missile: fast lock, tight turn (45 g), big aspect limit.
     /// <b>Speed is ~Mach 2 (700 m/s)</b> — deliberately faster than a fighter's afterburner
     /// speed (~590 m/s). An IR missile that is slower than its target can never close on one
     /// that turns directly away and lights the afterburner (the standard evade), so it would
@@ -98,7 +116,7 @@ public static class MissileTypes
         LaunchRange = 8_000,
         LockRange = 4_000,
         MaxAspect = 1.2,      // ~69°
-        TurnRate = 22,
+        MaxTurnG = 45,
         Pk = 0.75,
         Proximity = 18,
         SeekerRange = 4_000,   // IR seekers have a short acquisition range
@@ -121,7 +139,7 @@ public static class MissileTypes
         LaunchRange = 12_000,
         LockRange = 10_000,
         MaxAspect = 0.9,
-        TurnRate = 14,
+        MaxTurnG = 22,
         Pk = 0.6,
         Proximity = 20,
         SeekerRange = 15_000,
@@ -131,7 +149,8 @@ public static class MissileTypes
     /// <summary>
     /// Long-range active radar homing (ARH) air-to-air missile — Fox 3. Fire-and-forget
     /// beyond visual range: the missile carries its own radar. The longest reach of the AAMs
-    /// and the least agile; countered by chaff and jamming rather than hard maneuvers.
+    /// with a lower turn limit than a short-range IR missile (35 g vs 45 g); countered by
+    /// chaff and jamming as well as by hard turns at the endgame.
     /// </summary>
     public static MissileType Arh { get; } = new()
     {
@@ -143,7 +162,7 @@ public static class MissileTypes
         LaunchRange = 18_000,
         LockRange = 18_000,
         MaxAspect = 1.0,
-        TurnRate = 11,
+        MaxTurnG = 35,
         Pk = 0.55,
         Proximity = 25,
         SeekerRange = 20_000,
@@ -152,9 +171,9 @@ public static class MissileTypes
     };
 
     /// <summary>
-    /// Surface-to-air missile (radar-guided): fast, launched from a SAM site. Hard to
-    /// evade with maneuvers — chaff is the countermeasure. Short/medium range so the
-    /// site's envelope is a zone to avoid rather than the whole map.
+    /// Surface-to-air missile (radar-guided): fast, launched from a SAM site. A 25 g limit
+    /// makes a hard, late turn a real (if risky) counter, with chaff as the primary one.
+    /// Short/medium range so the site's envelope is a zone to avoid rather than the whole map.
     /// </summary>
     public static MissileType Sam { get; } = new()
     {
@@ -166,7 +185,7 @@ public static class MissileTypes
         LaunchRange = 25_000,
         LockRange = 20_000,
         MaxAspect = 1.5,      // ground can engage most aspects
-        TurnRate = 8,
+        MaxTurnG = 25,
         Pk = 0.6,
         Proximity = 30,
         SeekerRange = 20_000,  // radar seekers track from much further out

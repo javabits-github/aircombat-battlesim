@@ -260,11 +260,82 @@ public class WeaponsSystemTests
             $"The IR missile should close on the turning target (closest approach {minDist:F0} m)");
     }
 
+    // --- T1.2: guidance authority is a load-factor limit, not an angular rate ----
+    // A missile's turn rate follows from its g limit and its speed (ω = n·g/V), so a
+    // low-g missile cannot follow a hard-turning target through the endgame while a
+    // high-g one can. This is the kinematic-evasion mechanism the old rad/s field
+    // (~1 900 g) had erased.
+
+    private static MissileType Interceptor(double maxTurnG) => new()
+    {
+        Name = $"BVR-{maxTurnG}G", FoxNumber = 3, IsRadarGuided = true,
+        Speed = 850, MaxRange = 60_000, LaunchRange = 60_000, LockRange = 60_000,
+        MaxAspect = 1.6, MaxTurnG = maxTurnG, Pk = 0.55, Proximity = 25,
+        SeekerRange = 20_000, SeekerError = 1, // a clean seeker: isolate the turn limit
+    };
+
+    /// <summary>
+    /// Fly one beam-crossing shot at a 7 g circling target and return the closest approach
+    /// (m). The target is driven along its circle by hand (as in the P3 test), so the only
+    /// variable between the two runs is the missile's load-factor limit.
+    /// </summary>
+    private static double ClosestApproachAgainstAHardTurn(double maxTurnG)
+    {
+        var sim = NewSim();
+        var center = new Vec3(20_000, 20_000, 8_000);
+        const double V = 300, R = 1_300; // ~7 g sustained turn
+        var omega = V / R;
+
+        var type = Interceptor(maxTurnG);
+        var target = NewAircraft(sim, Faction.Red, center + new Vec3(R, 0, 0));
+        target.Bank = 1.0;
+        sim.Aircraft.Add(target);
+
+        // Launcher 5 km west of the target, heading east: the target crosses the nose at 90°.
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(16_000, 20_000, 8_000),
+            new Loadout().WithMissile(type, 4));
+        launcher.Heading = Math.PI / 2; // east
+        sim.Aircraft.Add(launcher);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), type));
+        var m = Assert.Single(sim.Missiles);
+
+        var t = 0.0;
+        var minDist = double.MaxValue;
+        for (var i = 0; i < 200 && m.State != MissileState.Dead; i++)
+        {
+            t += 0.1;
+            var prev = target.Pos;
+            target.Pos = center + new Vec3(R * Math.Cos(omega * t), R * Math.Sin(omega * t), 0);
+            target.PrevPos = prev;
+            sim.Weapons.StepMissiles(0.1);
+            minDist = Math.Min(minDist, (m.Pos - target.Pos).Length);
+        }
+        return minDist;
+    }
+
+    [Fact]
+    public void A_Hard_Turning_Target_Defeats_A_Low_G_Missile_But_Not_A_High_G_One()
+    {
+        var lowG = ClosestApproachAgainstAHardTurn(15);
+        var highG = ClosestApproachAgainstAHardTurn(50);
+
+        Assert.True(lowG > highG,
+            $"The low-g missile should miss by more than the high-g one (low {lowG:F0} m vs high {highG:F0} m)");
+        Assert.True(highG < 60,
+            $"A 50 g missile should track a 7 g target closely (high {highG:F0} m, low {lowG:F0} m)");
+        Assert.True(lowG > 100,
+            $"A 15 g missile should be out-turned by a 7 g target (low {lowG:F0} m, high {highG:F0} m)");
+    }
+
     // --- R6: the missile bleeds energy in a hard turn ----------------------------
     // A missile sustaining a hard turn loses energy to induced drag: it slows below its
     // cruise speed and recovers toward it when it flies straight. This test pins the
     // energy-bleed behaviour (R6): a missile in a hard turn is slower than one flying
-    // straight, and it recovers when the turn ends.
+    // straight, and it recovers when the turn ends. (Since T1.2 the load factor is a
+    // physical g, so the bleed is gentle — a few percent at full rate — rather than the
+    // ~50% the old ~1 900 g interpretation produced. T2.1 replaces it with a real drag
+    // model; the bounded linear proxy is what Tier 1 keeps.)
 
     [Fact]
     public void A_Missile_Bleeds_Energy_In_A_Hard_Turn_And_Recovers_When_Straight()
@@ -288,12 +359,16 @@ public class WeaponsSystemTests
         for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1);
         var turnSpeed = m.Speed; // < straightSpeed (it bled energy)
 
+        Assert.True(m.LoadFactor > 10,
+            $"Expected a hard guidance load during the turn, got {m.LoadFactor:F1} g");
         Assert.True(turnSpeed < straightSpeed,
             $"Expected the missile to bleed energy in a hard turn (straight {straightSpeed:F0} m/s -> turn {turnSpeed:F0} m/s)");
 
-        // Move the target in front of the missile (in the direction it is now heading) so
-        // the missile flies straight again. The missile should recover toward cruise speed.
-        target.Pos = m.Pos + m.Vel.Normalized * 2_000; // 2 km in front of the missile
+        // Put the target 2 km dead ahead along the missile's current heading and drop the
+        // seeker's (now stale) track: a real seeker re-acquiring a target straight ahead
+        // does not demand a turn. The missile should recover to cruise speed.
+        target.Pos = m.Pos + m.Vel.Normalized * 2_000;
+        m.SeekerTrack = null;
         for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1);
         var recoveredSpeed = m.Speed; // ~straightSpeed (it recovered)
 
@@ -363,7 +438,7 @@ public class WeaponsSystemTests
     {
         Name = "BVR", FoxNumber = 3, IsRadarGuided = true,
         Speed = 1_372, MaxRange = 90_000, LaunchRange = 90_000, LockRange = 90_000,
-        MaxAspect = 1.5, TurnRate = 12, Pk = 0.55, Proximity = 25,
+        MaxAspect = 1.5, MaxTurnG = 30, Pk = 0.55, Proximity = 25,
         SeekerRange = 40_000, SeekerError = 8,
     };
 

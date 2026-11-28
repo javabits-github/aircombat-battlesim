@@ -207,7 +207,7 @@ public class JsonLoadingTests
         {
           "name": "IR", "foxNumber": 1, "isRadarGuided": false,
           "speed": 850, "maxRange": 28000, "launchRange": 8000, "lockRange": 4000,
-          "maxAspect": 1.2, "turnRate": 22, "pk": 0.75, "proximity": 18,
+          "maxAspect": 1.2, "maxTurnG": 45, "pk": 0.75, "proximity": 18,
           "seekerRange": 4000, "seekerError": 15
         }
         """;
@@ -222,11 +222,43 @@ public class JsonLoadingTests
         Assert.Equal(8_000, m.LaunchRange, 6);
         Assert.Equal(4_000, m.LockRange, 6);
         Assert.Equal(1.2, m.MaxAspect, 9);
-        Assert.Equal(22, m.TurnRate, 6);
+        Assert.Equal(45, m.MaxTurnG, 6);
         Assert.Equal(0.75, m.Pk, 9);
         Assert.Equal(18, m.Proximity, 6);
         Assert.Equal(4_000, m.SeekerRange, 6);
         Assert.Equal(15, m.SeekerError, 6);
+    }
+
+    [Fact]
+    public void MissileTypeLoader_Reads_The_Legacy_TurnRate_Field_As_G()
+    {
+        // Pre-T1.2 files wrote "turnRate" and documented it as rad/s, but the values
+        // (8–28) were load factors in g. A legacy file must therefore load as that many g,
+        // not be reinterpreted as a (physically absurd) rad/s rate.
+        const string json = """
+        {
+          "name": "Legacy", "foxNumber": 1, "isRadarGuided": false,
+          "speed": 850, "maxRange": 28000, "launchRange": 8000, "lockRange": 4000,
+          "maxAspect": 1.2, "turnRate": 22, "pk": 0.75, "proximity": 18,
+          "seekerRange": 4000, "seekerError": 15
+        }
+        """;
+
+        var m = MissileTypeLoader.LoadJson(json);
+
+        Assert.Equal(22, m.MaxTurnG, 6);
+    }
+
+    [Fact]
+    public void MissileTypeLoader_Rejects_A_Missile_With_No_Guidance_Limit()
+    {
+        // A missing/zero limit would otherwise produce a missile that cannot turn at all
+        // (it would fly straight past every target) — fail loudly instead.
+        const string json = """
+        { "name": "NoGuidance", "speed": 850, "maxRange": 28000 }
+        """;
+
+        Assert.Throws<InvalidDataException>(() => MissileTypeLoader.LoadJson(json));
     }
 
     [Fact]
@@ -265,7 +297,7 @@ public class JsonLoadingTests
             Assert.True(m.LaunchRange <= m.MaxRange, $"{m.Name}: launch range must not exceed max range");
             CheckRange(m.LockRange, 100, 100_000, $"{m.Name} lock range (m)");
             CheckRange(m.MaxAspect, 0.1, Math.PI, $"{m.Name} max aspect (rad)");
-            CheckRange(m.TurnRate, 1, 50, $"{m.Name} turn rate (rad/s)");
+            CheckRange(m.MaxTurnG, 5, 60, $"{m.Name} max guidance load (g)");
             CheckRange(m.Pk, 0.05, 1.0, $"{m.Name} pk");
             CheckRange(m.Proximity, 5, 100, $"{m.Name} proximity fuse (m)");
             CheckRange(m.SeekerRange, 100, 100_000, $"{m.Name} seeker range (m)");
@@ -275,6 +307,28 @@ public class JsonLoadingTests
         // The catalog must resolve by name (case-insensitive) and find an IR missile.
         Assert.Same(catalog.Missiles[0], catalog.Find(catalog.Missiles[0].Name));
         Assert.NotNull(catalog.FindIr());
+    }
+
+    [Fact]
+    public void Every_Shipped_Missile_Has_A_Physical_Turn_Rate_At_Its_Design_Speed()
+    {
+        // The guidance limit is a load factor (g); the *turn rate* it implies at the
+        // missile's design speed must be a physical control-surface rate. The old rad/s
+        // interpretation of the same numbers (8–28) implied ~700–4 000 g, which made
+        // guidance authority effectively infinite and kinematic evasion impossible.
+        var catalog = MissileTypeLoader.LoadDirectory(TestData.MissilesDataDir());
+
+        foreach (var m in catalog.Missiles)
+        {
+            var omega = m.MaxTurnRate(m.Speed);
+            // The implied load factor at design speed is exactly MaxTurnG (the definition).
+            Assert.Equal(m.MaxTurnG, omega * m.Speed / 9.81, 6);
+            // A real missile turns at a few tens of degrees per second: 0.05–1.2 rad/s
+            // covers a slow 11 g early seeker through a 60 g imaging-IR seeker at Mach 3.
+            Assert.InRange(omega, 0.05, 1.2);
+            Assert.True(m.MaxTurnG <= 60,
+                $"{m.Name}: {m.MaxTurnG} g exceeds the structural limit of any air-to-air missile");
+        }
     }
 
     // --- MapLoader: string round-trip -------------------------------------------

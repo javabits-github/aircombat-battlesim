@@ -1,6 +1,6 @@
 {
   "name": "AIM-9B", "foxNumber": 1, "isRadarGuided": false,
   "speed": 680, "maxRange": 8000, "launchRange": 5000, "lockRange": 3000,
-  "maxAspect": 1.2, "turnRate": 20, "pk": 0.6, "proximity": 15,
+  "maxAspect": 1.2, "maxTurnG": 11, "pk": 0.6, "proximity": 15,
   "seekerRange": 3000, "seekerError": 10, "reacquireDelay": 0
 }

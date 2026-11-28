@@ -110,7 +110,7 @@ the file count, so a dropped file is caught.
 | `launchRange` | number | Maximum launch range, m. |
 | `lockRange` | number | Maximum lock range, m. |
 | `maxAspect` | number | Maximum aspect for lock, rad. |
-| `turnRate` | number | Guidance authority, rad/s. |
+| `maxTurnG` | number | Maximum guidance load factor, g. The turn rate follows from this and the current speed (ω = `maxTurnG · g / speed`), so a fast missile turns through fewer degrees per second than a slow one at the same limit. Real values: ~10–20 g early IR/SARH, 40–60 g modern imaging-IR, 20–40 g modern radar. (The legacy `turnRate` field is still accepted and read as g — its old values were load factors, not rad/s — but new files should use `maxTurnG`.) |
 | `pk` | number | Base hit probability, 0..1. |
 | `proximity` | number | Proximity fuse radius, m. |
 | `seekerRange` | number | Seeker acquisition range, m. |
@@ -123,7 +123,7 @@ the file count, so a dropped file is caught.
 {
   "name": "AIM-120D", "foxNumber": 3, "isRadarGuided": true,
   "speed": 1100, "maxRange": 160000, "launchRange": 120000, "lockRange": 80000,
-  "maxAspect": 1.2, "turnRate": 0.35, "pk": 0.6, "proximity": 20,
+  "maxAspect": 1.2, "maxTurnG": 40, "pk": 0.6, "proximity": 20,
   "seekerRange": 30000, "seekerError": 25, "reacquireDelay": 0
 }
 ```
@@ -135,7 +135,9 @@ The four guidance categories map onto `foxNumber` + `isRadarGuided`: **IR** (Fox
 ### What guards it
 
 `JsonLoadingTests` loads every file in `data/missiles` and checks the name, Fox number,
-radar-vs-IR flag, and plausible ranges.
+radar-vs-IR flag, and plausible ranges — including that the guidance limit implies a
+physical turn rate at the missile's design speed (0.05–1.2 rad/s) and never exceeds
+60 g.
 
 ## Adding a map
 
