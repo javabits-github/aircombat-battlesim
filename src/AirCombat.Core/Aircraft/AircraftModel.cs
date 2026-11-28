@@ -42,6 +42,13 @@ public sealed class AircraftModel
     /// <summary>Military (dry) thrust in N, sea level.</summary>
     public required double MilitaryThrust { get; init; }
 
+    /// <summary>
+    /// Whether this airframe is propeller-driven (true) or a jet (false, the default).
+    /// The flight model currently treats both the same (Tier 2 adds a propeller model);
+    /// this flag lets it branch later without a data migration.
+    /// </summary>
+    public bool Propeller { get; init; }
+
     /// <summary>Sustained max load factor (g).</summary>
     public required double MaxG { get; init; }
 

@@ -39,6 +39,8 @@ public sealed class AircraftModelFile
     public double MaxThrust { get; set; }
     /// <summary>Military (dry) thrust in N, sea level.</summary>
     public double MilitaryThrust { get; set; }
+    /// <summary>Whether this airframe is propeller-driven (true) or a jet (false, the default).</summary>
+    public bool Propeller { get; set; }
     /// <summary>Sustained max load factor (g).</summary>
     public double MaxG { get; set; }
     /// <summary>Max airspeed in m/s (drag-divergence cap).</summary>
@@ -72,35 +74,62 @@ public sealed class AircraftModelFile
     /// <summary>Default chaff carried (counter radar missiles).</summary>
     public int Chaff { get; set; } = 200;
 
-    /// <summary>Convert this JSON file into a runtime <see cref="AircraftModel"/>.</summary>
-    public AircraftModel ToModel() => new()
+    /// <summary>
+    /// Convert this JSON file into a runtime <see cref="AircraftModel"/>, validating the
+    /// values first. Non-positive mass / wing area / thrust / speed are rejected (they would
+    /// produce a non-physical airframe that the flight model would drive to a stall or a
+    /// divide-by-zero); a stall speed at or above the max speed, or a non-positive ceiling,
+    /// is suspicious but loadable, so it is reported as a warning instead.
+    /// </summary>
+    public AircraftModel ToModel()
     {
-        Name = Name,
-        Mass = Mass,
-        WingArea = WingArea,
-        Cd0 = Cd0,
-        KInduced = KInduced,
-        ClAlpha = ClAlpha,
-        StallAoA = StallAoA,
-        MaxThrust = MaxThrust,
-        MilitaryThrust = MilitaryThrust,
-        MaxG = MaxG,
-        MaxSpeed = MaxSpeed,
-        StallSpeed = StallSpeed,
-        FuelCapacity = FuelCapacity,
-        FuelBurn = FuelBurn,
-        FuelReserve = FuelReserve,
-        MaxAltitude = MaxAltitude,
-        RadarRange = RadarRange,
-        VisualRange = VisualRange,
-        Rcs = Rcs,
-        JammerRange = JammerRange,
-        HasDataLink = HasDataLink,
-        GunAmmo = GunAmmo,
-        Missiles = new List<MissileLoadSpec>(Missiles),
-        Flares = Flares,
-        Chaff = Chaff,
-    };
+        // Hard rejects: these would make the airframe non-functional (a zero mass divides
+        // the flight model; a zero thrust/speed can never fly). Fail loudly, like the
+        // missile loader's missing-guidance-limit check.
+        if (Mass <= 0)
+            throw new InvalidDataException($"Aircraft '{Name}': mass must be positive (got {Mass}).");
+        if (WingArea <= 0)
+            throw new InvalidDataException($"Aircraft '{Name}': wing area must be positive (got {WingArea}).");
+        if (MaxThrust <= 0)
+            throw new InvalidDataException($"Aircraft '{Name}': max thrust must be positive (got {MaxThrust}).");
+        if (MaxSpeed <= 0)
+            throw new InvalidDataException($"Aircraft '{Name}': max speed must be positive (got {MaxSpeed}).");
+        // Soft warnings: loadable, but a data error is likely.
+        if (StallSpeed >= MaxSpeed)
+            AircraftModelLoader.Warning($"Aircraft '{Name}': stall speed ({StallSpeed} m/s) is not below max speed ({MaxSpeed} m/s).");
+        if (MaxAltitude <= 0)
+            AircraftModelLoader.Warning($"Aircraft '{Name}': max altitude ({MaxAltitude} m) is non-positive.");
+
+        return new()
+        {
+            Name = Name,
+            Mass = Mass,
+            WingArea = WingArea,
+            Cd0 = Cd0,
+            KInduced = KInduced,
+            ClAlpha = ClAlpha,
+            StallAoA = StallAoA,
+            MaxThrust = MaxThrust,
+            MilitaryThrust = MilitaryThrust,
+            Propeller = Propeller,
+            MaxG = MaxG,
+            MaxSpeed = MaxSpeed,
+            StallSpeed = StallSpeed,
+            FuelCapacity = FuelCapacity,
+            FuelBurn = FuelBurn,
+            FuelReserve = FuelReserve,
+            MaxAltitude = MaxAltitude,
+            RadarRange = RadarRange,
+            VisualRange = VisualRange,
+            Rcs = Rcs,
+            JammerRange = JammerRange,
+            HasDataLink = HasDataLink,
+            GunAmmo = GunAmmo,
+            Missiles = new List<MissileLoadSpec>(Missiles),
+            Flares = Flares,
+            Chaff = Chaff,
+        };
+    }
 }
 
 /// <summary>Loads <see cref="AircraftModel"/> definitions from JSON files.</summary>
@@ -112,6 +141,13 @@ public static class AircraftModelLoader
         AllowTrailingCommas = true,
         PropertyNameCaseInsensitive = true,
     };
+
+    /// <summary>
+    /// Where the loader reports suspicious (but loadable) values, e.g. a stall speed at or
+    /// above the max speed. Defaults to <see cref="Console.Error"/>; a test or host can
+    /// redirect it to observe or suppress the warnings.
+    /// </summary>
+    public static Action<string> Warning { get; set; } = Console.Error.WriteLine;
 
     /// <summary>Load a single aircraft model from a JSON file.</summary>
     public static AircraftModel Load(string path) => LoadJson(File.ReadAllText(path));

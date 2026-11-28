@@ -1,6 +1,6 @@
 {
   "name": "MiG-23ML",
-  "mass": 10000,
+  "mass": 9000,
   "wingArea": 23.0,
   "cd0": 0.025,
   "kInduced": 0.10,

@@ -27,6 +27,7 @@ every `*.json` file by its `name` field.
 | `stallAoA` | number | Stall angle of attack, rad (default 0.35). |
 | `maxThrust` | number | Max thrust, N (afterburner, sea level). |
 | `militaryThrust` | number | Military (dry) thrust, N, sea level. Must be ≤ `maxThrust` (equal for a prop — no afterburner, so the pilot's AB logic is a no-op). |
+| `propeller` | bool | `true` = propeller-driven, `false` (default) = jet. The flight model currently treats both the same; the flag exists so a propeller model can branch on it later without a data migration. |
 | `maxG` | number | Sustained max load factor, g. |
 | `maxSpeed` | number | Max airspeed, m/s (drag-divergence cap). |
 | `stallSpeed` | number | Stall speed, m/s. Must be < `maxSpeed`. |
@@ -66,7 +67,9 @@ every `*.json` file by its `name` field.
 ### Realism guidance
 
 - Use the airframe's **real** published figures where they exist (the shipped files do).
-  The test suite range-checks every field, so a wildly wrong value fails the build.
+  The test suite range-checks every field, so a wildly wrong value fails the build — and
+  the plausibility gate (below) compares top speed, thrust-to-weight, and wing loading
+  against the real airframe, so a value that is *in range* but far from reality also fails.
 - `gunAmmo` is the real cannon capacity for the real cannon (20 mm M61 ≈ 480–920,
   25 mm GAU-22/A ≈ 200, 27 mm ≈ 100–120, 30 mm ≈ 120–150, 23 mm ≈ 200–260). A gunless
   airframe is `0` — it simply can't do gun attacks but still fights with missiles.
@@ -83,10 +86,21 @@ fixed to the fictional Fencer and does not pick up new types.
 
 ### What guards it
 
-`JsonLoadingTests.Every_Shipped_Aircraft_File_Loads_With_Plausible_Values` loads every
-file in `data/aircraft` and range-checks each field, and asserts the airframe carries gun
-rounds **or** at least one air-to-air missile (a weaponless airframe fails). It also pins
-the file count, so a dropped file is caught.
+Three layers, from loose to strict:
+
+1. **Loader sanity checks** (`AircraftModelLoader.ToModel`): a non-positive mass, wing
+   area, thrust, or speed is rejected with an `InvalidDataException` (the airframe would
+   be non-physical); a stall speed at or above the max speed, or a non-positive ceiling,
+   is reported as a warning (on `AircraftModelLoader.Warning`, default `Console.Error`)
+   but still loads.
+2. **Range checks** (`JsonLoadingTests`): every shipped file loads and each field sits in
+   a sane band; the airframe carries gun rounds **or** at least one air-to-air missile
+   (a weaponless airframe fails); the file count is pinned, so a dropped file is caught.
+3. **Plausibility gate** (`AircraftDataTests`): every real airframe is compared against a
+   reference table of published top speed, thrust-to-weight, and wing loading, with
+   tolerance bands (±15% speed, ±20% T/W, ±25% wing loading). A new *real* airframe must
+   get a row in that table (or be added to the exemption list, like the fictional Fencer)
+   or the gate fails — so a data file that drifts far from the real type can't ship.
 
 > **Note for the web viewer:** `AirCombat.Web` embeds `data/aircraft`, `data/missiles` and
 > `data/maps` as resources. A new/changed file shows up in the browser only after a web

@@ -1,0 +1,237 @@
+using AirCombat.Core.Air;
+
+namespace AirCombat.Core.Tests;
+
+/// <summary>
+/// The plausibility gate for the shipped aircraft data (T1.3). The range checks in
+/// <see cref="JsonLoadingTests"/> only prove a value is *somewhere* in a sane band; this
+/// checks it is close to the *real* airframe. Each non-fictional airframe is compared
+/// against a table of reference values (top speed, thrust-to-weight, wing loading) with
+/// tolerance bands (±15% speed, ±20% T/W, ±25% wing loading). A data file that drifts
+/// outside a band — e.g. a MiG-15 with a 2× thrust or a Zero at 55% too fast — fails here
+/// instead of silently inverting an era's balance.
+///
+/// The fictional <c>Fencer</c> (the skirmish default and physics-test fixture) is exempt:
+/// it is deliberately "in the ballpark of modern 4th/5th gen fighters", not a real type,
+/// so it has no real-world reference to be checked against.
+/// </summary>
+public class AircraftDataTests
+{
+    /// <summary>
+    /// A real airframe's reference values: <see cref="TopSpeed"/> (m/s), <see cref="Tw"/>
+    /// (thrust-to-weight, the ratio of max thrust to weight), and <see cref="WingLoading"/>
+    /// (kg/m²). These are the published figures for the type, independent of the sim data.
+    /// </summary>
+    private sealed record Ref(double TopSpeed, double Tw, double WingLoading);
+
+    /// <summary>
+    /// Reference values for every real (non-fictional) shipped airframe, keyed by the name
+    /// each data file declares. The fictional Fencer is deliberately absent (it is exempt).
+    /// </summary>
+    private static readonly Dictionary<string, Ref> References = new()
+    {
+        // --- Modern (seventeen) ---
+        ["F-35C Lightning II"] = new(540, 0.90, 500),
+        ["F-35A Lightning II"] = new(540, 1.00, 500),
+        ["F-22 Raptor"]        = new(760, 1.20, 330),
+        ["F-15EX Eagle II"]    = new(850, 1.50, 350),
+        ["F-16 Fighting Falcon"] = new(680, 1.50, 350),
+        ["F/A-18F Super Hornet"] = new(610, 1.50, 360),
+        ["Eurofighter Typhoon"] = new(680, 1.40, 380),
+        ["Su-35S Flanker-E"]   = new(760, 1.30, 380),
+        ["J-20 Mighty Dragon"] = new(680, 1.00, 420),
+        ["Rafale C"]           = new(610, 1.90, 300),
+        ["Gripen E"]           = new(540, 1.50, 270),
+        ["MiG-29 Fulcrum"]     = new(700, 1.50, 360),
+        ["J-10C Vigorous Dragon"] = new(620, 1.30, 280),
+        ["Su-30SM Flanker-H"]  = new(680, 1.50, 270),
+        ["Su-34 Fullback"]     = new(680, 1.10, 350),
+        ["MiG-31 Foxhound"]    = new(950, 1.10, 380),
+        ["MiG-35 Fulcrum-E"]   = new(680, 2.00, 360),
+        // --- Cold-war early jets (eight) ---
+        ["F-86F Sabre"]        = new(310, 0.40, 280),
+        ["F-4C Phantom II"]    = new(650, 1.40, 440),
+        ["F-5E Tiger II"]      = new(545, 0.60, 400),
+        ["F-104S Starfighter"] = new(650, 1.10, 320),
+        ["MiG-15bis"]          = new(300, 0.42, 280),
+        ["MiG-21bis"]          = new(650, 1.00, 480),
+        ["Su-15"]              = new(700, 1.50, 270),
+        ["MiG-23ML"]           = new(700, 1.30, 390),
+        // --- WWII props (eight) ---
+        ["P-51D Mustang"]      = new(195, 0.27, 225),
+        ["Spitfire Mk IX"]     = new(182, 0.27, 145),
+        ["F4U-4 Corsair"]      = new(230, 0.28, 190),
+        ["Yak-9"]              = new(194, 0.23, 210),
+        ["Bf 109 G-6"]         = new(210, 0.26, 240),
+        ["Fw 190 A-8"]         = new(210, 0.26, 340),
+        ["A6M5 Zero"]          = new(148, 0.30, 135),
+        ["Bf 110 C-4"]         = new(210, 0.40, 130),
+    };
+
+    /// <summary>The fictional types with no real-world reference (exempt from the gate).</summary>
+    private static readonly HashSet<string> Exempt = new() { "Fencer" };
+
+    // Tolerance bands (fractions): the sim approximates the real airframe, so small
+    // deviations are expected, but a large factor (the bug this gate catches) is not.
+    private const double SpeedTol = 0.15;
+    private const double TwTol = 0.20;
+    private const double WingLoadingTol = 0.25;
+
+    private const double G = 9.81;
+
+    /// <summary>Assert a value is within <paramref name="tol"/> (a fraction) of the reference.</summary>
+    private static void Within(double value, double reference, double tol, string what)
+    {
+        var rel = Math.Abs(value - reference) / reference;
+        Assert.True(rel <= tol,
+            $"{what}: {value:0.###} is {rel * 100:0}#% from the reference {reference:0.###} (band ±{tol * 100:0}%)");
+    }
+
+    [Fact]
+    public void Every_Real_Airframe_Matches_Its_Reference_Values()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+
+        // The gate must cover every non-exempt airframe: a new real type added without a
+        // reference (or a renamed file) would otherwise slip past the check silently.
+        foreach (var name in roster.Keys)
+        {
+            if (Exempt.Contains(name)) continue;
+            Assert.True(References.ContainsKey(name),
+                $"no reference values for airframe '{name}' — add them to the table or exempt it");
+        }
+
+        foreach (var (name, m) in roster)
+        {
+            if (Exempt.Contains(name)) continue;
+            var r = References[name];
+
+            // Top speed (the drag-divergence cap).
+            Within(m.MaxSpeed, r.TopSpeed, SpeedTol, $"{name} top speed");
+
+            // Thrust-to-weight: the sim's max thrust over its mass.
+            var tw = m.MaxThrust / (m.Mass * G);
+            Within(tw, r.Tw, TwTol, $"{name} thrust-to-weight");
+
+            // Wing loading: the sim's mass over its wing area.
+            var wingLoading = m.Mass / m.WingArea;
+            Within(wingLoading, r.WingLoading, WingLoadingTol, $"{name} wing loading");
+        }
+    }
+
+    [Fact]
+    public void The_Era_Is_Not_Inverted()
+    {
+        // The point of correcting the data: a cold-war jet must not out-accelerate a modern
+        // one, and a WWII prop must not out-accelerate a cold-war jet. (Before the fix, the
+        // MiG-15's 480 m/s beat the F-16's 680 m/s only because the MiG-15 was 55% too fast
+        // and the F-86F's 500 m/s was 55% too fast — both now corrected.)
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+
+        var mig15 = roster["MiG-15bis"].MaxSpeed;
+        var f16 = roster["F-16 Fighting Falcon"].MaxSpeed;
+        Assert.True(mig15 < f16, $"MiG-15 ({mig15} m/s) must not out-accelerate the F-16 ({f16} m/s)");
+
+        // The fastest WWII prop (the Corsair) must not out-accelerate the slowest cold-war
+        // jet (the MiG-15).
+        var fastestProp = roster.Values.Where(m => m.Propeller).Max(m => m.MaxSpeed);
+        var slowestJet = roster.Values.Where(m => !m.Propeller && !Exempt.Contains(m.Name)).Min(m => m.MaxSpeed);
+        Assert.True(fastestProp < slowestJet,
+            $"fastest prop ({fastestProp} m/s) must not out-accelerate the slowest jet ({slowestJet} m/s)");
+    }
+
+    [Fact]
+    public void The_Propeller_Flag_Marks_The_Wwii_Props_And_Only_Them()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+
+        var props = roster.Values.Where(m => m.Propeller).Select(m => m.Name).OrderBy(n => n).ToArray();
+        // Exactly the eight WWII props are propeller-driven; every jet (and the Fencer) is not.
+        Assert.Equal(
+            new[]
+            {
+                "A6M5 Zero", "Bf 109 G-6", "Bf 110 C-4", "F4U-4 Corsair",
+                "Fw 190 A-8", "P-51D Mustang", "Spitfire Mk IX", "Yak-9",
+            },
+            props);
+    }
+
+    // --- Loader sanity checks ------------------------------------------------------
+
+    /// <summary>A minimal, fully-specified airframe JSON (the Fencer's shape) for the sanity checks.</summary>
+    private const string ValidJson = """
+        { "name": "Test", "mass": 10000, "wingArea": 40, "cd0": 0.02, "kInduced": 0.1,
+          "maxThrust": 100000, "militaryThrust": 60000, "maxG": 7, "maxSpeed": 500,
+          "stallSpeed": 120, "fuelCapacity": 3000, "fuelBurn": 1.0, "fuelReserve": 400,
+          "maxAltitude": 15000, "radarRange": 40000, "visualRange": 5000 }
+        """;
+
+    [Theory]
+    [InlineData("mass", "10000")]
+    [InlineData("wingArea", "40")]
+    [InlineData("maxThrust", "100000")]
+    [InlineData("maxSpeed", "500")]
+    public void The_Loader_Rejects_Non_Positive_Mass_Area_Thrust_Or_Speed(string field, string originalValue)
+    {
+        // Zero the field (using its exact original value so the replace is unambiguous —
+        // e.g. 10000 is a prefix of 100000, so a loose pattern would corrupt the JSON).
+        var json = ValidJson.Replace($"\"{field}\": {originalValue}", $"\"{field}\": 0");
+        Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson(json));
+    }
+
+    [Fact]
+    public void The_Loader_Warns_When_The_Stall_Speed_Is_Not_Below_The_Max_Speed()
+    {
+        var warnings = new List<string>();
+        var original = AircraftModelLoader.Warning;
+        AircraftModelLoader.Warning = warnings.Add;
+        try
+        {
+            // stallSpeed (120) >= maxSpeed (100): suspicious, but loadable.
+            var json = ValidJson.Replace("\"maxSpeed\": 500", "\"maxSpeed\": 100");
+            var m = AircraftModelLoader.LoadJson(json);
+            Assert.Equal(100, m.MaxSpeed, 6); // it still loads
+            Assert.Contains(warnings, w => w.Contains("stall speed"));
+        }
+        finally
+        {
+            AircraftModelLoader.Warning = original;
+        }
+    }
+
+    [Fact]
+    public void The_Loader_Warns_On_A_Non_Positive_Ceiling()
+    {
+        var warnings = new List<string>();
+        var original = AircraftModelLoader.Warning;
+        AircraftModelLoader.Warning = warnings.Add;
+        try
+        {
+            var json = ValidJson.Replace("\"maxAltitude\": 15000", "\"maxAltitude\": 0");
+            var m = AircraftModelLoader.LoadJson(json);
+            Assert.Equal(0, m.MaxAltitude, 6); // it still loads
+            Assert.Contains(warnings, w => w.Contains("max altitude"));
+        }
+        finally
+        {
+            AircraftModelLoader.Warning = original;
+        }
+    }
+
+    [Fact]
+    public void The_Loader_Is_Silent_On_A_Well_Formed_Airframe()
+    {
+        var warnings = new List<string>();
+        var original = AircraftModelLoader.Warning;
+        AircraftModelLoader.Warning = warnings.Add;
+        try
+        {
+            AircraftModelLoader.LoadJson(ValidJson);
+            Assert.Empty(warnings);
+        }
+        finally
+        {
+            AircraftModelLoader.Warning = original;
+        }
+    }
+}

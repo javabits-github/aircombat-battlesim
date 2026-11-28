@@ -1,6 +1,6 @@
 {
   "name": "Su-15",
-  "mass": 10000,
+  "mass": 8000,
   "wingArea": 30.0,
   "cd0": 0.025,
   "kInduced": 0.10,
