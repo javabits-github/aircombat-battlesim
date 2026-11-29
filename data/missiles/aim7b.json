@@ -13,14 +13,14 @@
   "seekerRange": 10000,
   "seekerError": 15,
   "reacquireDelay": 0,
-  "launchMass": 110,
-  "propellantMass": 70,
+  "launchMass": 228,
+  "propellantMass": 80,
   "boostThrust": 32000.0,
   "boostTime": 2.0,
   "sustainThrust": 8000.0,
   "sustainTime": 5.0,
-  "referenceArea": 0.025,
+  "referenceArea": 0.032,
   "cd0": 0.18,
-  "clMax": 3.0,
+  "clMax": 4.0,
   "loftAngle": 0.0
 }
