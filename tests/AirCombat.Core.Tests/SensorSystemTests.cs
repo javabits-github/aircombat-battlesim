@@ -108,6 +108,73 @@ public class SensorSystemTests
         return (sim, observer, target);
     }
 
+    // --- Doppler notch + low-altitude clutter (T2.3) ------------------------------
+
+    /// <summary>
+    /// Observer at the origin, target at (x, 0, z) with the given heading, conventional
+    /// airframe, 45 km radar. (The target is ~15.1 km away at x = 15 km / z = 6 km.)
+    /// </summary>
+    private static (BattleSimulation sim, Aircraft observer, Aircraft target) NotchPair(double targetX, double targetZ, double targetHeading)
+    {
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(targetX, 0, targetZ), model: ConvModel(), heading: targetHeading);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+        return (sim, observer, target);
+    }
+
+    [Fact]
+    public void A_Notched_Target_Escapes_A_Look_Down_Radar()
+    {
+        // The target sits 2 km below the observer (look-down) and flies due north, so its
+        // motion is purely tangential to the line of sight: radial velocity 0, inside the
+        // ±30 m/s notch. The clutter/MTI processing cuts the radar range to a quarter
+        // (45 km → 11.25 km), and the target at 15.1 km is outside that — it escapes.
+        // (Visual is 6 km and the IR lock 4 km, so nothing else can reach it.)
+        var (sim, obs, tgt) = NotchPair(15_000, 6_000, targetHeading: 0); // crossing
+        sim.Sensors.UpdateContacts();
+        Assert.DoesNotContain(obs.OwnContacts, c => c.TargetId == tgt.Id);
+    }
+
+    [Fact]
+    public void A_Hot_Target_Is_Seen_By_The_Same_Look_Down_Radar()
+    {
+        // Same geometry, but the target flies east — directly away from the observer — so
+        // its radial velocity is ~300 m/s, far outside the notch. The full 45 km range
+        // applies and the target at 15.1 km is seen: same RCS, same range, opposite fate
+        // (the roadmap's "notched target escapes where a hot target is seen").
+        var (sim, obs, tgt) = NotchPair(15_000, 6_000, targetHeading: Math.PI / 2); // opening
+        sim.Sensors.UpdateContacts();
+        Assert.Contains(obs.OwnContacts, c => c.TargetId == tgt.Id);
+    }
+
+    [Fact]
+    public void A_Crossing_Target_At_The_Same_Altitude_Is_Not_Notched()
+    {
+        // The notch is look-down-gated: at the observer's own altitude the beam is
+        // horizontal, out of the ground-clutter region, so a crossing (radial 0) target
+        // is still detected at the full range.
+        var (sim, obs, tgt) = NotchPair(15_000, 8_000, targetHeading: 0); // crossing, level
+        sim.Sensors.UpdateContacts();
+        Assert.Contains(obs.OwnContacts, c => c.TargetId == tgt.Id);
+    }
+
+    [Fact]
+    public void Low_Altitude_Clutter_Shrinks_Air_Radar_Range()
+    {
+        // Both targets fly east (hot — no notch), 30 km out; only their AGL differs. The
+        // high target (8 km AGL) is in a clutter-free beam and is seen; the low target
+        // (100 m AGL) sits in the ground clutter, which cuts the range to
+        // 45 km × 0.575 ≈ 25.9 km — and at 31 km slant it escapes.
+        var (simHigh, obsHigh, tgtHigh) = NotchPair(30_000, 8_000, targetHeading: Math.PI / 2);
+        simHigh.Sensors.UpdateContacts();
+        Assert.Contains(obsHigh.OwnContacts, c => c.TargetId == tgtHigh.Id);
+
+        var (simLow, obsLow, tgtLow) = NotchPair(30_000, 100, targetHeading: Math.PI / 2);
+        simLow.Sensors.UpdateContacts();
+        Assert.DoesNotContain(obsLow.OwnContacts, c => c.TargetId == tgtLow.Id);
+    }
+
     // --- No god-view -------------------------------------------------------------
 
     [Fact]

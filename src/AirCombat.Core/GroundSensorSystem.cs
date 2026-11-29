@@ -169,6 +169,19 @@ public sealed class GroundSensorSystem
                 // Terrain line-of-sight.
                 if (!HasLineOfSight(g.Position, a.Pos)) continue;
 
+                // T2.3(b): Doppler notch, AGL-scaled — a target crossing the beam
+                // (|radial| ≤ 30 m/s) is rejected by the clutter/MTI processing in
+                // proportion to the ground clutter in the beam, which scales with the
+                // target's AGL: a low target sits in the clutter (× 0.4 at 30 m AGL), a
+                // high target has none to justify a cut (≈ 1 above ~1 km AGL). The ground
+                // radar's notch is therefore the clutter factor itself, not the flat
+                // air-radar cut — a high crossing target is still seen. (The horizon and
+                // the hard < 30 m AGL clutter gate above are unchanged.)
+                var notchRadial = Vec3.Dot(a.Velocity, (a.Pos - g.Position).Normalized);
+                if (RadarPhysics.InNotch(notchRadial)
+                    && dist > baseRange * stealthFactor * RadarPhysics.ClutterFactor(agl))
+                    continue;
+
                 // Jamming degrades ground radars strongly. (X12: this reads the *previous*
                 // tick's jammer state — the EW suites that set it run later in the tick —
                 // a deliberate one-tick lag, not a bug to "fix" by reordering.)
