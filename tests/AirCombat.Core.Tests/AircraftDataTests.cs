@@ -156,6 +156,75 @@ public class AircraftDataTests
             props);
     }
 
+    // --- Aspect-dependent RCS (T2.3) -------------------------------------------------
+
+    /// <summary>
+    /// The aspect values the seven shipped stealth / semi-stealth types declare (front,
+    /// side, rear — relative, 1.0 = conventional). Pinned here so a data edit that breaks
+    /// the aspect set (or drops a field to the scalar fallback) fails the gate.
+    /// </summary>
+    private static readonly Dictionary<string, (double Front, double Side, double Rear)> AspectData = new()
+    {
+        // True stealth (published RCS < 0.1 relative): nose-on is an order of magnitude
+        // smaller than broadside.
+        ["F-22 Raptor"]        = (0.0025, 0.025, 0.02),
+        ["F-35C Lightning II"] = (0.0025, 0.075, 0.025),
+        ["F-35A Lightning II"] = (0.002, 0.07, 0.02),
+        ["J-20 Mighty Dragon"] = (0.005, 0.05, 0.04),
+        // Semi-stealth (shaped but not low-observable): the front lobe is smaller, but
+        // the contrast is a few times, not an order of magnitude.
+        ["Rafale C"]           = (0.05, 0.2, 0.15),
+        ["Gripen E"]           = (0.25, 0.6, 0.5),
+        ["J-10C Vigorous Dragon"] = (0.25, 0.6, 0.5),
+    };
+
+    [Fact]
+    public void Stealth_Types_Are_Smaller_Nose_On_Than_Broadside()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+
+        foreach (var (name, (front, side, rear)) in AspectData)
+        {
+            var m = roster[name];
+            // Pin the declared values (a data drift fails here, not in a battle).
+            Assert.Equal(front, m.RcsFront, 6);
+            Assert.Equal(side, m.RcsSide, 6);
+            Assert.Equal(rear, m.RcsRear, 6);
+
+            // The defining signature of stealth shaping: the nose-on lobe is the smallest.
+            Assert.True(m.RcsFront < m.RcsSide,
+                $"{name}: the front aspect ({m.RcsFront}) must be smaller than the side aspect ({m.RcsSide})");
+            // And for the true-stealth quartet it is *much* smaller (≥ 5×): the roadmap's
+            // "stealth front aspect ≪ side aspect".
+            if (m.Rcs < 0.1)
+                Assert.True(m.RcsFront <= m.RcsSide / 5,
+                    $"{name}: a true-stealth front aspect ({m.RcsFront}) should be at least 5× smaller than its side aspect ({m.RcsSide})");
+        }
+    }
+
+    [Fact]
+    public void Conventional_Types_Keep_The_Scalar_From_Every_Aspect()
+    {
+        // Every type *without* published aspect data (the other 27, incl. the fictional
+        // Fencer) falls back to the nominal scalar for all three anchors — the loader
+        // fills unset aspects with it, so detection is exactly the pre-T2.3 behavior.
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+
+        var uniform = 0;
+        foreach (var m in roster.Values)
+        {
+            if (AspectData.ContainsKey(m.Name)) continue;
+            // (xUnit's double Assert.Equal has no string-message overload with a precision,
+            // so a failing aspect would otherwise be opaque.)
+            Assert.True(Math.Abs(m.RcsFront - m.Rcs) <= 1e-9, $"{m.Name}: front aspect {m.RcsFront} should fall back to the scalar {m.Rcs}");
+            Assert.True(Math.Abs(m.RcsSide - m.Rcs) <= 1e-9, $"{m.Name}: side aspect {m.RcsSide} should fall back to the scalar {m.Rcs}");
+            Assert.True(Math.Abs(m.RcsRear - m.Rcs) <= 1e-9, $"{m.Name}: rear aspect {m.RcsRear} should fall back to the scalar {m.Rcs}");
+            uniform++;
+        }
+        // Exactly the seven aspect-bearing types are non-uniform; the rest are uniform.
+        Assert.Equal(34 - AspectData.Count, uniform);
+    }
+
     // --- Loader sanity checks ------------------------------------------------------
 
     /// <summary>A minimal, fully-specified airframe JSON (the Fencer's shape) for the sanity checks.</summary>

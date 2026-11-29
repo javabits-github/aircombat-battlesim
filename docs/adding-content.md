@@ -125,6 +125,20 @@ contrast. The aspect uses the target's true geometry (RCS is a physical property
 the jammer read); the reported position stays an honest noisy estimate. Air and ground
 radars both apply it; the LockLoss analysis records the aspect-based value.
 
+Detection also applies two clutter/MTI terms (T2.3(b)), both pure geometry: a
+**Doppler notch** (a target crossing the beam, |radial| ≤ 30 m/s, is rejected — × 0.25
+range for a look-down air radar; AGL-scaled for a ground radar, so a high crossing
+target is still seen) and **ground clutter** (a range factor that falls to × 0.3 at the
+surface and ≈ 1 above ~1 km AGL).
+
+**Shipped types with aspect data:** the seven stealth/semi-stealth airframes declare
+`rcsFront`/`rcsSide`/`rcsRear` — true stealth (F-22, F-35C, F-35A, J-20: nose-on is an
+order of magnitude smaller than broadside) and semi-stealth (Rafale, Gripen, J-10C: a
+few times). The other 27 types (and the fictional Fencer) omit them: a conventional
+airframe's RCS is roughly aspect-independent, so the scalar `rcs` from every aspect is
+the honest approximation. `AircraftDataTests` pins the seven aspect sets and checks the
+stealth ordering (front < side; ≥ 5× for true stealth).
+
 ## Adding a missile
 
 **Where:** `data/missiles/<name>.json` — one file per type. The catalog is built with
