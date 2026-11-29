@@ -66,17 +66,36 @@ internal sealed class ConsoleScreen : IScreen
 {
     public bool IsOutputRedirected => Console.IsOutputRedirected;
 
-    // Console.WindowWidth/Height throw on redirected output; fall back to a sensible size
-    // (the width matches Program.FrameWidth). In practice these are only read on a real
-    // terminal, so the fallback is purely defensive.
+    // Console.WindowWidth/Height are unreliable off a real terminal, and they fail
+    // differently per platform: on Windows they throw (no console), while on Linux they
+    // return 0 (no terminal to query, and no terminfo data to fall back on — e.g. in CI).
+    // Treat both as "unreadable" and fall back to a sensible size (the width matches
+    // Program.FrameWidth). In practice these are only read on a real terminal, so the
+    // fallback is purely defensive.
     public int WindowWidth
     {
-        get { try { return Console.WindowWidth; } catch { return 110; } }
+        get
+        {
+            try
+            {
+                var width = Console.WindowWidth;
+                return width > 0 ? width : 110;
+            }
+            catch { return 110; }
+        }
     }
 
     public int WindowHeight
     {
-        get { try { return Console.WindowHeight; } catch { return 24; } }
+        get
+        {
+            try
+            {
+                var height = Console.WindowHeight;
+                return height > 0 ? height : 24;
+            }
+            catch { return 24; }
+        }
     }
 
     public void Write(string text) => Console.Write(text);
