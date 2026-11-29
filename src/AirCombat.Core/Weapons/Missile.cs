@@ -60,10 +60,29 @@ public sealed class MissileType
     /// </summary>
     public double MaxTurnRate(double speed) => MaxTurnG * FlightModel.G / Math.Max(1.0, speed);
 
-    /// <summary>Base hit probability (0..1).</summary>
+    /// <summary>
+    /// Base hit probability (0..1): the *maximum* Pk (at a 0 m miss). The actual terminal Pk
+    /// is this scaled down by the miss distance (the warhead's lethal radius) and, for IR, the
+    /// approach aspect — see <c>WeaponsSystem</c> (T2.2).
+    /// </summary>
     public required double Pk { get; init; }
-    /// <summary>Proximity fuse radius (m).</summary>
+    /// <summary>Proximity fuse radius (m): the distance at which the proximity fuze detonates.</summary>
     public required double Proximity { get; init; }
+    /// <summary>
+    /// The warhead's lethal radius (m): the miss distance at which the Pk is halved. Optional —
+    /// if 0, a default is derived from the proximity fuse radius (the blast is lethal well
+    /// inside the fuze's detonation radius). See <see cref="EffectiveLethalRadius"/> (T2.2).
+    /// </summary>
+    public double LethalRadius { get; init; }
+
+    /// <summary>
+    /// The effective lethal radius (m): the declared <see cref="LethalRadius"/> if set, else a
+    /// default of 70% of the proximity fuse radius (floored at 1 m so a degenerate 0 m fuse
+    /// cannot produce a NaN geometry term). The miss-distance lethality model (T2.2) falls
+    /// the terminal Pk off with the miss distance relative to this radius.
+    /// </summary>
+    public double EffectiveLethalRadius =>
+        LethalRadius > 0 ? LethalRadius : Math.Max(Proximity * 0.7, 1.0);
 
     /// <summary>
     /// Seeker acquisition range (m): the seeker can only track the target while it is

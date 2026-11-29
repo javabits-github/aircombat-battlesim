@@ -585,7 +585,7 @@ public sealed class WeaponsSystem
             if (fuseDist < m.Type.Proximity)
             {
                 m.State = MissileState.Dead;
-                var pk = m.Type.Pk * EvasionFactor(target, m) * _sim.Weather.MissileFactor;
+                var pk = TerminalPk(m, target, fuseDist);
                 if (_sim.Rng.NextDouble() < pk)
                 {
                     ApplyDamage(target, 0.5 + _sim.Rng.NextDouble() * 0.4, LauncherName(m));
@@ -703,12 +703,39 @@ public sealed class WeaponsSystem
         m.Vel = direction * speed;
     }
 
-    /// <summary>Hard-evading targets are harder to hit with IR missiles.</summary>
-    private static double EvasionFactor(Aircraft target, Missile m)
+    /// <summary>
+    /// The terminal hit probability (T2.2): a function of the <b>miss distance</b> and the
+    /// warhead's lethal radius, not a flat coin flip. The geometry term is
+    /// <c>L²/(L² + d²)</c> (1.0 at a 0 m miss, 0.5 at one lethal radius, 0.2 at two) —
+    /// monotonic in the miss distance — scaled by the type's base Pk (the max Pk at a 0 m
+    /// miss, encoding warhead power × target fragility) and the weather. A hard-maneuvering
+    /// target no longer gets a separate evasion multiplier: it acts through the miss distance
+    /// (T2.1 kinematics — a target that out-turns the missile widens it) and track quality
+    /// (T1.5). For IR, a rear-aspect (tail-chase) shot is a good kill and gets a boost.
+    /// </summary>
+    internal double TerminalPk(Missile m, Aircraft target, double missDistance)
     {
-        if (m.Type.IsRadarGuided) return 1.0;
-        var evading = target.LoadFactor > 3.5 || Math.Abs(target.Bank) > 0.9;
-        if (!evading) return 1.0;
-        return Math.Max(0.3, 1.0 - 0.5 * Math.Min(1.0, m.Age / 3.0));
+        var lethal = m.Type.EffectiveLethalRadius;
+        var geometry = lethal * lethal / (lethal * lethal + missDistance * missDistance);
+        var pk = m.Type.Pk * geometry * _sim.Weather.MissileFactor;
+        if (!m.Type.IsRadarGuided)
+            pk *= IrRearHemisphereFactor(target, m);
+        return MathUtil.Clamp(pk, 0.0, 1.0);
+    }
+
+    /// <summary>
+    /// The IR rear-hemisphere factor (T2.2): an IR missile approaching from behind the target
+    /// (a tail chase) has a clear view of the target's high-IR-signature tail/engines, so it
+    /// is a good kill. The factor boosts the Pk when the missile is in the target's rear
+    /// hemisphere (the angle between the target's heading and the direction to the missile is
+    /// &gt; 90°). Radar missiles are aspect-insensitive (their seeker sees the whole target),
+    /// so they get no such factor.
+    /// </summary>
+    internal static double IrRearHemisphereFactor(Aircraft target, Missile m)
+    {
+        var toMissile = m.Pos - target.Pos;
+        if (toMissile.Length < 1e-6) return 1.0;
+        var cosA = MathUtil.Clamp(Vec3.Dot(Vec3.FromHeading(target.Heading), toMissile.Normalized), -1, 1);
+        return cosA < 0 ? 1.25 : 1.0;
     }
 }

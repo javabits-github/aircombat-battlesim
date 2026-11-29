@@ -125,8 +125,9 @@ Three layers, from loose to strict:
 | `lockRange` | number | Maximum lock range, m. |
 | `maxAspect` | number | Maximum aspect for lock, rad. |
 | `maxTurnG` | number | Maximum guidance load factor, g. The turn rate follows from this and the current speed (ω = `maxTurnG · g / speed`), so a fast missile turns through fewer degrees per second than a slow one at the same limit. Real values: ~10–20 g early IR/SARH, 40–60 g modern imaging-IR, 20–40 g modern radar. (The legacy `turnRate` field is still accepted and read as g — its old values were load factors, not rad/s — but new files should use `maxTurnG`.) |
-| `pk` | number | Base hit probability, 0..1. |
-| `proximity` | number | Proximity fuse radius, m. |
+| `pk` | number | Base hit probability, 0..1: the *maximum* Pk (at a 0 m miss). The terminal Pk is this scaled down by the miss distance relative to `lethalRadius` and, for IR, the approach aspect (see below). |
+| `proximity` | number | Proximity fuse radius, m: the distance within which the fuze detonates. |
+| `lethalRadius` | number | The warhead's lethal radius, m: the miss distance at which the terminal Pk is halved. **Optional** — if 0, it defaults to 70% of `proximity` (the blast is lethal well inside the fuze's detonation radius). |
 | `seekerRange` | number | Seeker acquisition range, m. |
 | `seekerError` | number | Base seeker position error, m. |
 | `reacquireDelay` | number | Seconds after a decoy before the seeker re-acquires the true target; `0` = a decoy is permanent. Optional, default 0. |
@@ -151,13 +152,28 @@ floor (or when it passes `maxRange`). A file without them (or with any of those 
 zero) falls back to the legacy constant-speed / range-timer model, so old files keep
 working unchanged.
 
+### Terminal Pk (miss-distance lethality)
+
+When the proximity fuze fires, the kill probability is derived from the **miss
+distance** — the closest-approach distance between the missile and the target at that
+instant — and the warhead's lethal radius:
+
+`Pk = pk × lethalRadius² / (lethalRadius² + missDistance²) × weather`
+
+The geometry term is 1.0 at a 0 m miss, 0.5 at one lethal radius, and 0.2 at two, so a
+near hit is a good kill and a wide miss is a miss. A hard-maneuvering target does not
+get a separate evasion multiplier: it acts through the miss distance (a target that
+out-turns the missile widens it) and through the track quality the seeker is flying on.
+For IR missiles, a rear-aspect (tail-chase) approach gets a 1.25× boost — the seeker has
+a clear view of the target's high-IR-signature tail.
+
 ### Example
 
 ```json
 {
   "name": "AIM-120D", "foxNumber": 3, "isRadarGuided": true,
   "speed": 1100, "maxRange": 160000, "launchRange": 120000, "lockRange": 80000,
-  "maxAspect": 1.2, "maxTurnG": 40, "pk": 0.6, "proximity": 20,
+  "maxAspect": 1.2, "maxTurnG": 40, "pk": 0.6, "proximity": 20, "lethalRadius": 14,
   "seekerRange": 30000, "seekerError": 25, "reacquireDelay": 0,
   "launchMass": 161, "propellantMass": 55, "boostThrust": 86000, "boostTime": 2.0,
   "sustainThrust": 22000, "sustainTime": 6.0, "referenceArea": 0.032, "cd0": 0.2,
@@ -182,9 +198,11 @@ The four guidance categories map onto `foxNumber` + `isRadarGuided`: **IR** (Fox
 `JsonLoadingTests` loads every file in `data/missiles` and checks the name, Fox number,
 radar-vs-IR flag, and plausible ranges — including that the guidance limit implies a
 physical turn rate at the missile's design speed (0.05–1.2 rad/s) and never exceeds
-60 g. The energy fields are optional and not range-checked yet; a file that sets them
-gets the physical energy model, one that omits them keeps the legacy constant-speed
-model.
+60 g, that the energy fields (when present) are physically plausible (mass 50–400 kg,
+propellant a positive fraction of the mass, area 0.01–0.1 m², Cd0 0.05–0.5, ClMax 1–8),
+and that a declared lethal radius does not exceed the proximity fuse radius. A file that
+sets the energy fields gets the physical energy model; one that omits them keeps the
+legacy constant-speed model.
 
 ## Adding a map
 
