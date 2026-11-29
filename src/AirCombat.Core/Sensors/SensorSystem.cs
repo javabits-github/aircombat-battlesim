@@ -179,9 +179,16 @@ public sealed class SensorSystem
                 if (dist > radarRange && dist > visualRange && dist > irLockRange) continue;
                 if (!HasLineOfSight(a, e)) continue;
 
-                // Stealth shrinks the range at which radar sees the target. X7: clamp Rcs
-                // to ≥ 0 so a negative (invalid) value can't make Math.Pow return NaN.
-                var stealthFactor = Math.Pow(Math.Max(0, e.Model.Rcs), 0.25);
+                // Stealth shrinks the range at which radar sees the target. The RCS is
+                // aspect-dependent (T2.3): the angle between the target's nose and the
+                // line from the target to us selects the front/side/rear lobe, so a
+                // stealth airframe presents a very different cross-section nose-on than
+                // broadside. The aspect uses the true geometry — like the jammer read,
+                // RCS is a physical property of the target, not a measurement; what is
+                // *reported* (the noisy position) stays honest. RcsAt clamps to ≥ 0, so
+                // invalid data cannot make the ¼-power scale NaN (X7).
+                var aspect = MathUtil.WrapAngle(Vec3.HeadingOf(a.Pos - e.Pos) - e.Heading);
+                var stealthFactor = Math.Pow(e.Model.RcsAt(aspect), 0.25);
                 var effectiveRadarRange = radarRange * stealthFactor;
 
                 // A jamming target degrades our radar. (X12: this reads the *previous*
@@ -190,6 +197,26 @@ public sealed class SensorSystem
                 var ew = _sim.GetEwSuite(e.Id);
                 var jammed = ew != null && ew.Jamming && dist < e.Model.JammerRange;
                 if (jammed) effectiveRadarRange *= 0.5;
+
+                // T2.3(b): low-altitude clutter — a target close to the ground is masked
+                // by ground clutter: the beam to it passes through the clutter region near
+                // the surface, and the clutter/MTI processing that suppresses it shrinks
+                // the detection range. The factor is a pure function of the target's AGL
+                // (× 0.3 at the surface, ≈ 1 above ~1 km) and applies unconditionally —
+                // a low target sits in the clutter whether or not we also look down.
+                var agl = e.Altitude - _sim.Area.Terrain.HeightAt(e.Pos.X, e.Pos.Y);
+                effectiveRadarRange *= RadarPhysics.ClutterFactor(agl);
+
+                // T2.3(b): Doppler notch — a target crossing the beam (|radial| ≤ 30 m/s)
+                // while the radar looks down (the target below us, so the beam passes
+                // through ground clutter) is rejected by the same clutter/MTI processing:
+                // it cuts the detection range to a quarter. A target at or above our
+                // altitude is out of the clutter region, so no notch. The radial velocity
+                // is the true line-of-sight component of the target's velocity — a physical
+                // property of the geometry, like the RCS aspect, not a measurement.
+                var radial = Vec3.Dot(e.Velocity, (e.Pos - a.Pos).Normalized);
+                if (e.Pos.Z < a.Pos.Z && RadarPhysics.InNotch(radial))
+                    effectiveRadarRange *= RadarPhysics.NotchFactor;
 
                 // Keep the best (highest quality) sensor contact for this target.
                 Contact? best = null;

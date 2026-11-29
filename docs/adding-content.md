@@ -37,7 +37,10 @@ every `*.json` file by its `name` field.
 | `maxAltitude` | number | Max service ceiling, m. |
 | `radarRange` | number | Radar detection range, m (for a conventional, non-stealth target). |
 | `visualRange` | number | Visual detection range, m. |
-| `rcs` | number | Relative radar cross-section (1.0 = conventional; stealth < 1). |
+| `rcs` | number | Nominal relative radar cross-section (1.0 = conventional; stealth < 1). The fallback for any aspect value that is not set. |
+| `rcsFront` | number | Relative RCS from the front (0° off the nose). Optional — falls back to `rcs`. |
+| `rcsSide` | number | Relative RCS from the side (90° off the nose). Optional — falls back to `rcs`. |
+| `rcsRear` | number | Relative RCS from the rear (180° off the nose). Optional — falls back to `rcs`. |
 | `jammerRange` | number | ECM jammer range, m (0 = no jammer). |
 | `hasDataLink` | bool | Whether the airframe has a tactical data link. |
 | `gunAmmo` | int | Default gun rounds. Use the **real** cannon capacity (0 if the airframe has no gun — e.g. the J-20). |
@@ -75,6 +78,10 @@ every `*.json` file by its `name` field.
   airframe is `0` — it simply can't do gun attacks but still fights with missiles.
 - `missiles` must name missiles that exist in `data/missiles/` (or the built-in catalog),
   or the load won't resolve.
+- **Aspect RCS:** set `rcsFront`/`rcsSide`/`rcsRear` for stealth and semi-stealth types
+  (their published RCS varies a lot with aspect — an F-35C is ~30× smaller nose-on than
+  broadside). Conventional types can omit them: the scalar `rcs` is the honest
+  approximation for an airframe whose RCS is roughly aspect-independent.
 
 ### Fielding it
 
@@ -106,6 +113,31 @@ Three layers, from loose to strict:
 > `data/maps` as resources. A new/changed file shows up in the browser only after a web
 > rebuild (`dotnet run --project src/AirCombat.Web`). The terminal and tests pick it up
 > directly from disk.
+
+### Aspect-dependent RCS (how detection uses it)
+
+Radar detection range scales with the target's RCS to the ¼ power. Since T2.3 the RCS is
+**aspect-dependent**: the sensor computes the angle between the target's nose and the line
+from the target to the radar, and interpolates linearly between the three anchors
+(front 0°, side 90°, rear 180°). A stealth airframe is therefore detected much closer
+nose-on than broadside — the ¼-power law turns a ~30× RCS contrast into a ~1.8× range
+contrast. The aspect uses the target's true geometry (RCS is a physical property, like
+the jammer read); the reported position stays an honest noisy estimate. Air and ground
+radars both apply it; the LockLoss analysis records the aspect-based value.
+
+Detection also applies two clutter/MTI terms (T2.3(b)), both pure geometry: a
+**Doppler notch** (a target crossing the beam, |radial| ≤ 30 m/s, is rejected — × 0.25
+range for a look-down air radar; AGL-scaled for a ground radar, so a high crossing
+target is still seen) and **ground clutter** (a range factor that falls to × 0.3 at the
+surface and ≈ 1 above ~1 km AGL).
+
+**Shipped types with aspect data:** the seven stealth/semi-stealth airframes declare
+`rcsFront`/`rcsSide`/`rcsRear` — true stealth (F-22, F-35C, F-35A, J-20: nose-on is an
+order of magnitude smaller than broadside) and semi-stealth (Rafale, Gripen, J-10C: a
+few times). The other 27 types (and the fictional Fencer) omit them: a conventional
+airframe's RCS is roughly aspect-independent, so the scalar `rcs` from every aspect is
+the honest approximation. `AircraftDataTests` pins the seven aspect sets and checks the
+stealth ordering (front < side; ≥ 5× for true stealth).
 
 ## Adding a missile
 

@@ -143,9 +143,12 @@ public sealed class GroundSensorSystem
                 var dist = (a.Pos - g.Position).Length;
                 if (dist > baseRange) continue;
 
-                // Stealth shrinks radar range (¼ power law). X7: clamp Rcs to ≥ 0 so a
-                // negative (invalid) value can't make Math.Pow return NaN.
-                var stealthFactor = Math.Pow(Math.Max(0, a.Model.Rcs), 0.25);
+                // Stealth shrinks radar range (¼ power law). The RCS is aspect-dependent
+                // (T2.3): the angle between the target's nose and the line from the
+                // target to the radar selects the front/side/rear lobe. RcsAt clamps to
+                // ≥ 0, so invalid data cannot make the ¼-power scale NaN (X7).
+                var aspect = MathUtil.WrapAngle(Vec3.HeadingOf(g.Position - a.Pos) - a.Heading);
+                var stealthFactor = Math.Pow(a.Model.RcsAt(aspect), 0.25);
                 if (dist > baseRange * stealthFactor) continue;
 
                 // Radar horizon (Earth curvature). The horizon is a *horizontal* distance,
@@ -165,6 +168,19 @@ public sealed class GroundSensorSystem
 
                 // Terrain line-of-sight.
                 if (!HasLineOfSight(g.Position, a.Pos)) continue;
+
+                // T2.3(b): Doppler notch, AGL-scaled — a target crossing the beam
+                // (|radial| ≤ 30 m/s) is rejected by the clutter/MTI processing in
+                // proportion to the ground clutter in the beam, which scales with the
+                // target's AGL: a low target sits in the clutter (× 0.4 at 30 m AGL), a
+                // high target has none to justify a cut (≈ 1 above ~1 km AGL). The ground
+                // radar's notch is therefore the clutter factor itself, not the flat
+                // air-radar cut — a high crossing target is still seen. (The horizon and
+                // the hard < 30 m AGL clutter gate above are unchanged.)
+                var notchRadial = Vec3.Dot(a.Velocity, (a.Pos - g.Position).Normalized);
+                if (RadarPhysics.InNotch(notchRadial)
+                    && dist > baseRange * stealthFactor * RadarPhysics.ClutterFactor(agl))
+                    continue;
 
                 // Jamming degrades ground radars strongly. (X12: this reads the *previous*
                 // tick's jammer state — the EW suites that set it run later in the tick —

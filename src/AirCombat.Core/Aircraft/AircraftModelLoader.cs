@@ -13,7 +13,8 @@ namespace AirCombat.Core.Air;
 ///   "maxThrust": 115000, "militaryThrust": 70000, "maxG": 8, "maxSpeed": 590,
 ///   "stallSpeed": 130, "fuelCapacity": 3200, "fuelBurn": 0.85, "fuelReserve": 400,
 ///   "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000,
-///   "rcs": 0.05, "jammerRange": 35000, "hasDataLink": true,
+///   "rcs": 0.05, "rcsFront": 0.01, "rcsSide": 0.05, "rcsRear": 0.04,
+///   "jammerRange": 35000, "hasDataLink": true,
 ///   "gunAmmo": 600,
 ///   "missiles": [ { "name": "IR", "count": 4 }, { "name": "SARH", "count": 2 }, { "name": "ARH", "count": 2 } ]
 /// }
@@ -59,8 +60,14 @@ public sealed class AircraftModelFile
     public double RadarRange { get; set; }
     /// <summary>Visual detection range in m.</summary>
     public double VisualRange { get; set; }
-    /// <summary>Relative radar cross-section (1.0 = conventional).</summary>
+    /// <summary>Relative radar cross-section (1.0 = conventional). The fallback for any aspect value that is not set.</summary>
     public double Rcs { get; set; } = 1.0;
+    /// <summary>Relative RCS from the front (0 = not set; falls back to <see cref="Rcs"/>).</summary>
+    public double RcsFront { get; set; }
+    /// <summary>Relative RCS from the side (0 = not set; falls back to <see cref="Rcs"/>).</summary>
+    public double RcsSide { get; set; }
+    /// <summary>Relative RCS from the rear (0 = not set; falls back to <see cref="Rcs"/>).</summary>
+    public double RcsRear { get; set; }
     /// <summary>Effective range of the ECM jammer in m (0 = no jammer).</summary>
     public double JammerRange { get; set; }
     /// <summary>Whether this airframe has a tactical data link.</summary>
@@ -122,6 +129,12 @@ public sealed class AircraftModelFile
             RadarRange = RadarRange,
             VisualRange = VisualRange,
             Rcs = Rcs,
+            // Unset aspect values fall back to the nominal scalar, so a file that only
+            // declares "rcs" (every pre-T2.3 file) keeps exactly its old behavior: the
+            // same RCS from every aspect.
+            RcsFront = RcsFront > 0 ? RcsFront : Rcs,
+            RcsSide = RcsSide > 0 ? RcsSide : Rcs,
+            RcsRear = RcsRear > 0 ? RcsRear : Rcs,
             JammerRange = JammerRange,
             HasDataLink = HasDataLink,
             GunAmmo = GunAmmo,

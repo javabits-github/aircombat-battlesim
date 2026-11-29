@@ -90,6 +90,27 @@ public class JsonLoadingTests
     }
 
     [Fact]
+    public void LoadJson_Parses_Aspect_Rcs_Values_And_Falls_Back_To_The_Scalar()
+    {
+        const string json = """
+        { "name": "Aspect", "mass": 10000, "wingArea": 40, "cd0": 0.02, "kInduced": 0.1,
+          "maxThrust": 100000, "militaryThrust": 60000, "maxG": 7, "maxSpeed": 500,
+          "stallSpeed": 120, "fuelCapacity": 3000, "fuelBurn": 1.0, "fuelReserve": 400,
+          "maxAltitude": 15000, "radarRange": 40000, "visualRange": 5000,
+          "rcs": 0.03, "rcsFront": 0.0025, "rcsRear": 0.025 }
+        """;
+
+        var m = AircraftModelLoader.LoadJson(json);
+        Assert.Equal(0.03, m.Rcs, 9);
+        Assert.Equal(0.0025, m.RcsFront, 9);
+        Assert.Equal(0.025, m.RcsRear, 9);
+        // An omitted aspect falls back to the nominal scalar (T2.3): a pre-T2.3 file
+        // that only declares "rcs" keeps exactly its old behavior (the same RCS from
+        // every aspect).
+        Assert.Equal(0.03, m.RcsSide, 9);
+    }
+
+    [Fact]
     public void LoadJson_Empty_Throws()
     {
         Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson("null"));
@@ -147,6 +168,16 @@ public class JsonLoadingTests
             // WWII props have no radar (0) — they fight by visual/IR only.
             CheckRange(m.RadarRange, 0, 250_000, $"{label} radar range (m)");
             CheckRange(m.VisualRange, 1_000, 10_000, $"{label} visual range (m)");
+
+            // RCS (T2.3): the loader fills unset aspect values with the nominal scalar,
+            // so all three must be positive (a zero would mean a schema drift dropped
+            // the fields) and bounded (10× conventional is a data error).
+            Assert.True(m.RcsFront > 0 && m.RcsSide > 0 && m.RcsRear > 0,
+                $"{label}: aspect RCS values must be positive (the loader falls back to the nominal scalar)");
+            CheckRange(m.Rcs, 0, 10, $"{label} nominal RCS");
+            CheckRange(m.RcsFront, 0, 10, $"{label} front RCS");
+            CheckRange(m.RcsSide, 0, 10, $"{label} side RCS");
+            CheckRange(m.RcsRear, 0, 10, $"{label} rear RCS");
 
             // Every shipped fighter must be able to fight: it carries gun rounds and/or
             // at least one air-to-air missile. The J-20 is the documented exception to
