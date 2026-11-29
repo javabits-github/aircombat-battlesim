@@ -9,7 +9,7 @@ namespace AirCombat.Core.Weapons;
 /// {
 ///   "name": "IR", "foxNumber": 1, "isRadarGuided": false,
 ///   "speed": 850, "maxRange": 28000, "launchRange": 8000, "lockRange": 4000,
-///   "maxAspect": 1.2, "maxTurnG": 45, "pk": 0.75, "proximity": 18,
+///   "maxAspect": 1.2, "maxTurnG": 45, "pk": 0.95, "proximity": 18, "lethalRadius": 4.5,
 ///   "seekerRange": 4000, "seekerError": 15,
 ///   "launchMass": 88, "propellantMass": 60, "boostThrust": 50000, "boostTime": 2.0,
 ///   "sustainThrust": 12000, "sustainTime": 4.0, "referenceArea": 0.02, "cd0": 0.15,
@@ -45,10 +45,15 @@ public sealed class MissileTypeFile
     /// old data files keep working. Prefer <c>maxTurnG</c> in new files.
     /// </summary>
     public double? TurnRate { get; set; }
-    /// <summary>Base hit probability (0..1).</summary>
+    /// <summary>Base hit probability (0..1): the maximum Pk (at a 0 m miss).</summary>
     public double Pk { get; set; }
     /// <summary>Proximity fuse radius (m).</summary>
     public double Proximity { get; set; }
+    /// <summary>
+    /// The warhead's lethal radius (m): the miss distance at which the Pk is halved. Optional —
+    /// if 0, a default is derived from the proximity fuse radius (T2.2).
+    /// </summary>
+    public double LethalRadius { get; set; }
     /// <summary>Seeker acquisition range (m).</summary>
     public double SeekerRange { get; set; }
     /// <summary>Base seeker position error (m).</summary>
@@ -106,6 +111,7 @@ public sealed class MissileTypeFile
             MaxTurnG = maxTurnG,
             Pk = Pk,
             Proximity = Proximity,
+            LethalRadius = LethalRadius,
             SeekerRange = SeekerRange,
             SeekerError = SeekerError,
             ReacquireDelay = ReacquireDelay,

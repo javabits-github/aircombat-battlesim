@@ -201,7 +201,7 @@ public sealed class ElectronicWarfareSuite
             // Pop a burst of up to BurstSize countermeasures; one success roll for the burst.
             var count = Math.Min(BurstSize, cm);
             if (isIr) a.Loadout.Flares -= count; else a.Loadout.Chaff -= count;
-            if (sim.Rng.NextDouble() < 0.30 + 0.45 * a.Skill)
+            if (sim.Rng.NextDouble() < DecoyProbability(m, a, est))
             {
                 m.Decoyed = true;
                 m.TargetId = null;
@@ -209,6 +209,49 @@ public sealed class ElectronicWarfareSuite
                 sim.RaiseEvent(SimEventType.Decoy, $"{a.Callsign} decoys {m.Type.Name} with {(isIr ? "flares" : "chaff")}");
             }
         }
+    }
+
+    /// <summary>
+    /// The probability that a countermeasure burst decoys an inbound missile (T2.2b): a
+    /// function of the engagement <b>geometry</b>, not a flat skill roll. Three factors,
+    /// all read from what the suite can know (the MAW estimate <paramref name="est"/> and
+    /// the missile's flight direction, its bearing-rate measurement):
+    /// <list type="bullet">
+    /// <item><b>Aspect</b> — where the missile is relative to the aircraft's nose. Flares
+    /// work best from <i>behind</i> (the seeker sees the bright flare ahead of the
+    /// target's engines); chaff works best from <i>ahead</i> (the cloud sits between the
+    /// seeker and the target). ×1.5 in the favorable hemisphere, ×0.5 in the other.</item>
+    /// <item><b>Angle-off</b> — how directly the missile is closing. A head-on missile
+    /// leaves the least time for the decoy to separate from the target (×0.75); a crossing
+    /// missile gets no penalty.</item>
+    /// <item><b>Range</b> — the closer the missile, the less time the seeker has to re-lock
+    /// onto the decoy (×1.0 at ≥ 500 m, falling to 0 as it closes to zero).</item>
+    /// </list>
+    /// The base burst success rate is 0.55 and skill multiplies the result modestly
+    /// (×1.0…1.2): a good pilot times the burst better, but geometry dominates. The result
+    /// is clamped to [0, 1]. No RNG here — the one success roll stays where it was, so the
+    /// determinism contract (fixed RNG stream) is preserved.
+    /// </summary>
+    internal static double DecoyProbability(Missile m, Aircraft a, Vec3 est)
+    {
+        var toMissile = est - a.Pos;
+        if (toMissile.Length < 1e-6) return 0.0;
+        var los = toMissile.Normalized;
+
+        // Aspect: where the missile is relative to the aircraft's nose (+1 dead ahead).
+        var cosAspect = MathUtil.Clamp(Vec3.Dot(Vec3.FromHeading(a.Heading), los), -1, 1);
+
+        // Angle-off: how directly the missile is closing (1 = dead ahead, 0 = crossing).
+        var closing = Math.Max(0.0, -MathUtil.Clamp(Vec3.Dot(m.Vel.Normalized, los), -1, 1));
+
+        // Flares prefer the rear hemisphere; chaff prefers the front. +1 = fully favorable.
+        var aspectPref = m.Type.IsRadarGuided ? cosAspect : -cosAspect;
+        var aspectFactor = 1.0 + 0.5 * aspectPref;                  // 0.5 .. 1.5
+        var angleOffFactor = 1.0 - 0.25 * closing;                  // 0.75 .. 1.0
+        var rangeFactor = Math.Min(1.0, toMissile.Length / 500.0);  // 0 .. 1
+        var skillFactor = 1.0 + 0.2 * a.Skill;                      // 1.0 .. 1.2
+
+        return MathUtil.Clamp(0.55 * aspectFactor * angleOffFactor * rangeFactor * skillFactor, 0.0, 1.0);
     }
 
     /// <summary>
