@@ -203,6 +203,16 @@ public sealed class Pilot
     // expires (skill-scaled 0.5–2.0 s, set in DoAttack). This is a weapon-employment limit,
     // not the decision reaction gate below — the two are deliberately separate.
     private double _launchCooldown;
+    // Post-launch afterburner (seconds): after firing, the pilot cranks (afterburner) for a
+    // short window to gain the speed/energy to out-run a counter-attack (T2.1c). Set on a
+    // successful launch in DoAttack; decremented each tick in UpdateBody so it expires
+    // regardless of state. Applied in DoAttack (crank after the intercept navigation) while
+    // the pilot still has the fuel for it.
+    private double _postLaunchCrank;
+    // How long the post-launch afterburner runs (seconds). A fighter cranks for a few
+    // seconds after a launch to build the energy to escape a counter-attack; 15 s is a
+    // generous window that covers the post-launch spread + the first counter-attack.
+    private const double PostLaunchCrankDuration = 15.0;
     // The reaction gate (see <see cref="ReactionTime"/>): a countdown (seconds) plus the
     // discrete decision it is holding. While armed (> 0) the pilot keeps flying its current
     // plan and applies no new discrete decision; on expiry the pending decision is
@@ -257,6 +267,11 @@ public sealed class Pilot
     // pulls up hard (see the terrain-avoidance check in UpdateBody) so a pursuit dive, a
     // maneuver, or a navigation leg never carries it into the ground.
     private const double MinSafeAltitude = 500;
+    // The minimum (MAW-estimated) missile speed (m/s) at which the F-pole is reliable (T2.1c).
+    // The MAW's velocity estimate converges to the true speed over a few ticks; a fresh fix
+    // reads ~0, so below this threshold the MAW has not converged and the pilot falls back
+    // to the usual (aspect/range/speed/altitude) evasion selection.
+    private const double MinReliableMissileSpeed = 100.0;
 
     /// <summary>React to a new squadron order by entering the appropriate state.</summary>
     public void OnNewOrder(BattleSimulation sim)
@@ -563,6 +578,7 @@ public sealed class Pilot
 
         StateTime += dt;
         if (_launchCooldown > 0) _launchCooldown -= dt;
+        if (_postLaunchCrank > 0) _postLaunchCrank -= dt; // expires regardless of state
         TickGate(sim, dt); // an expired reaction decision applies before the branches run
         // Reset the roll each tick; only an active roll-based maneuver re-sets it.
         RollCommand = 0;
@@ -590,7 +606,7 @@ public sealed class Pilot
                 // (The fallback to the true position only applies to a pilot-less-of-EW-suite
                 // aircraft, which the built-in scenarios never create.)
                 var estimate = ew?.InboundMissileEstimate ?? threat.Pos;
-                DoEvade(sim, estimate, dt);
+                DoEvade(sim, estimate, threat, dt);
                 ApplyAltitudeSafety(sim); // a low evasion must not dive into the ground
                 return;
             }
@@ -1077,6 +1093,7 @@ public sealed class Pilot
             if (sim.Weapons.TryLaunchMissile(a, contact, type, LaunchRangePct))
             {
                 _launchCooldown = Math.Max(0.5, 2.0 - a.Skill * 1.5);
+                _postLaunchCrank = PostLaunchCrankDuration; // crank to out-run the counter-attack
                 _radio.SetLaunched(type); // the radio step turns this into a "Fox N" call
                 // After a launch, spread away to dodge the counter-attack. BFM (the combat
                 // spread) only starts at WVR / after the merge: at WVR the element runs a
@@ -1118,29 +1135,61 @@ public sealed class Pilot
             return;
 
         NavigateTo(InterceptPoint(contact), dt);
+
+        // Post-launch crank (T2.1c): after a launch the pilot cranks (afterburner) for a
+        // short window to gain the speed/energy to out-run a counter-attack. NavigateTo
+        // only cranks when the target is > 10 km away, so this closes that gap: a close-in
+        // launch (the common case) still gets the afterburner. Gated on the same fuel
+        // reserve the navigation uses, so a fuel-critical pilot does not burn its reserve.
+        if (_postLaunchCrank > 0 && a.Fuel > a.Model.FuelReserve * 3)
+            a.Afterburner = true;
     }
 
     /// <summary>
     /// Evade an inbound missile with a combat maneuver. <paramref name="threatPos"/> is the
     /// MAW's *estimated* missile position (X10) — a bearing + rough range, not the missile's
-    /// true position — so the evasion is honest and carries the MAW's error. The pilot picks
-    /// a defensive maneuver for the situation (see <see cref="SelectEvadeManeuver"/>) and
-    /// runs it; if none is active it falls back to the classic hard break.
+    /// true position — so the evasion is honest and carries the MAW's error. <paramref
+    /// name="threat"/> is the true missile (read for its pitbull state, consistent with
+    /// reading its seeker type for the radio call). The pilot picks a defensive maneuver for
+    /// the situation (see <see cref="SelectEvadeManeuver"/>) and runs it; if none is active
+    /// it falls back to the classic hard break.
     /// </summary>
-    private void DoEvade(BattleSimulation sim, Vec3 threatPos, double dt)
+    private void DoEvade(BattleSimulation sim, Vec3 threatPos, Missile? threat, double dt)
     {
         var a = Aircraft;
         if (_maneuver == ManeuverKind.None)
         {
-            // If a live mate is also evading, the element splits in opposite directions
-            // (coordinated defensive split) so the missile cannot cover both; otherwise
-            // pick the usual solo defensive maneuver for the situation.
-            var mateEvading = Squadron.Members.Any(m => m.Alive && m.Id != a.Id &&
-                sim.GetPilot(m.Id) is { State: PilotState.Evade });
-            if (mateEvading)
-                StartManeuver(ManeuverKind.DefensiveSplit, threatPos, RoleSide());
+            // A missile in pitbull mode (datalink lost) is committed to a fixed intercept
+            // point — it cannot re-aim. The best defense is to turn away from that point:
+            // a hard break the missile cannot follow (T2.1c).
+            if (threat is { PitbullActive: true })
+            {
+                StartManeuver(ManeuverKind.Break, threatPos);
+            }
             else
-                SelectEvadeManeuver(threatPos);
+            {
+                // If a live mate is also evading, the element splits in opposite directions
+                // (coordinated defensive split) so the missile cannot cover both; otherwise
+                // pick the usual solo defensive maneuver for the situation.
+                var mateEvading = Squadron.Members.Any(m => m.Alive && m.Id != a.Id &&
+                    sim.GetPilot(m.Id) is { State: PilotState.Evade });
+                if (mateEvading)
+                    StartManeuver(ManeuverKind.DefensiveSplit, threatPos, RoleSide());
+                else
+                {
+                    // The F-pole (T2.1c): the MAW's estimated missile speed, and (if the MAW
+                    // has converged) the missile's turn capability. The pilot uses this to
+                    // decide whether a turning maneuver is effective (see SelectEvadeManeuver).
+                    var mawSpeed = sim.GetEwSuite(a.Id)?.InboundMissileVelocity?.Length ?? 0.0;
+                    double? missileTurnRate = null;
+                    if (mawSpeed > MinReliableMissileSpeed && threat is { } t)
+                    {
+                        var aeroG = MissileKinematics.AeroG(t.Type, mawSpeed, t.Pos.Z, sim.Weather);
+                        missileTurnRate = Math.Min(t.Type.MaxTurnG, aeroG) * FlightModel.G / mawSpeed;
+                    }
+                    SelectEvadeManeuver(threatPos, missileTurnRate);
+                }
+            }
         }
         if (_maneuver != ManeuverKind.None && StepManeuver(threatPos, dt))
             return;
@@ -1334,7 +1383,7 @@ public sealed class Pilot
     /// unloaded extension) if we are slow (a wings-level turn when too low to dive),
     /// a split or scissors at mid range, else a defensive spiral to bleed energy.
     /// </summary>
-    private void SelectEvadeManeuver(Vec3 threatPos)
+    private void SelectEvadeManeuver(Vec3 threatPos, double? missileTurnRate)
     {
         var a = Aircraft;
         var dist = (a.Pos - threatPos).Length;
@@ -1357,6 +1406,19 @@ public sealed class Pilot
                     ManeuverKind.UnloadedExtension)) :                     // slow + far: pure dive to gain speed
             dist < 5_000 ? (onSide ? ManeuverKind.Scissors : ManeuverKind.DefensiveSplit) :
             ManeuverKind.DefensiveSpiral;                                 // far: bleed energy
+
+        // F-pole (T2.1c): the missile's turn capability (the F-pole) is the boundary of how
+        // hard it can turn. If the MAW has converged (a non-null turn rate) and the pilot
+        // cannot out-turn the missile (its own turn authority is below the missile's), a
+        // turning maneuver is futile — the missile will follow the pilot's turn. In that
+        // case the pilot uses energy to escape instead: a dive to gain the speed to out-run
+        // the missile (an unloaded extension if it is too low to yo-yo, a low yo-yo if not).
+        // The turn rates share the same aero-g model (MissileKinematics.AeroG, in g), so
+        // the comparison is honest: it fires for genuinely agile missiles (high ClMax·S/m
+        // in dense air) and not for fast ones in thin air, whose turn is aero-limited.
+        if (missileTurnRate is { } mtr && a.InstantaneousTurnRate <= mtr)
+            maneuver = a.Altitude < 3_000 ? ManeuverKind.UnloadedExtension : ManeuverKind.LowYoYo;
+
         StartManeuver(maneuver, threatPos);
     }
 

@@ -653,6 +653,42 @@ public class PilotTests
         Assert.Equal(ManeuverKind.OffensiveSplit, lpilot.ActiveManeuver);
     }
 
+    [Fact]
+    public void A_Pilot_Cranks_After_A_Launch_To_Outrun_A_Counterattack()
+    {
+        var sim = NewSim();
+        // A single IR missile: the pilot fires it once and cannot re-launch (no gate stops
+        // a re-shot at the same WVR target), so the post-launch spread runs to completion.
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 1));
+        sim.Aircraft.Add(a);
+        // 5 km ahead: inside the IR envelope (8 km) and inside visual range (6 km) — WVR.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 25_000, 8_000));
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1); // in envelope → Attack → launch (Fox 1) → combat spread
+        Assert.Equal(PilotState.Attack, pilot.State);
+        Assert.Equal(ManeuverKind.CombatSpread, pilot.ActiveManeuver);
+
+        // Run the 5 s combat spread to completion, then a few more ticks: the maneuver is
+        // over, so the pilot navigates to the intercept point (5 km away — close enough
+        // that NavigateTo drops the afterburner).
+        for (var i = 0; i < 55; i++)
+            pilot.Update(sim, 0.1);
+
+        // The post-launch crank (T2.1c) keeps the afterburner on for a short window after
+        // the launch, closing the NavigateTo gap (it only cranks for a > 10 km target).
+        // The maneuver is over, so this is the crank, not the spread.
+        Assert.Equal(ManeuverKind.None, pilot.ActiveManeuver);
+        Assert.True(a.Afterburner, "The post-launch crank should keep the afterburner on");
+    }
+
     // --- Pre-engagement combat spread ----------------------------------------------
 
     [Fact]
@@ -1570,6 +1606,137 @@ public class PilotTests
             pilot.Update(sim, 0.1);
         Assert.True(pilot.State != PilotState.Evade,
             "The pilot should not evade a missile that was destroyed during the reaction window");
+    }
+
+    [Fact]
+    public void A_Pitbull_Missile_Is_Evaded_With_A_Hard_Break()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        // ReactionTime = 0 (the default): the evade reflex applies immediately.
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // A live enemy missile inbound, in pitbull mode (datalink lost — committed to a
+        // fixed intercept point, cannot re-aim), within the 7 km missile-approach band.
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(21_000, 20_000, 8_000), // 1 km ahead
+            Vel = new Vec3(-100, 0, 0),
+            PitbullActive = true,
+        };
+        sim.Missiles.Add(m);
+
+        pilot.Update(sim, 0.1); // MAW → evade (immediate) → DoEvade
+
+        Assert.Equal(PilotState.Evade, pilot.State);
+        // A pitbull missile is committed to a fixed point and cannot re-aim, so the pilot
+        // turns away with a hard break (the missile cannot follow) rather than the usual
+        // situation-dependent defensive maneuver.
+        Assert.Equal(ManeuverKind.Break, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_Pilot_That_Cannot_Outturn_The_Missile_Escapes_With_Energy_The_Fpole()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), heading: 0);
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        // ReactionTime = 0 (the default): the missile-approach reflex applies immediately.
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        var ew = new ElectronicWarfareSuite { Aircraft = a };
+        sim.AddEwSuite(ew);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // A live enemy missile inbound from 6 km ahead (inside the 7 km MAW band): a very
+        // agile type (high ClMax·S/m) whose available aero g exceeds the pilot's turn
+        // authority even in the thin air at 8000 m.
+        var m = new Missile(sim.NextId())
+        {
+            Type = new MissileType
+            {
+                Name = "Agile IR", FoxNumber = 1, IsRadarGuided = false,
+                Speed = 850, MaxRange = 28_000, LaunchRange = 8_000, LockRange = 4_000,
+                MaxAspect = 1.2, MaxTurnG = 45, Pk = 0.75, Proximity = 18,
+                SeekerRange = 4_000, SeekerError = 15,
+                LaunchMass = 80, PropellantMass = 50, BoostThrust = 50_000, BoostTime = 2.0,
+                SustainThrust = 12_000, SustainTime = 4.0,
+                ReferenceArea = 0.05, Cd0 = 0.15, ClMax = 6.0,
+            },
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(20_000, 26_000, 8_000), // 6 km ahead (north)
+            Vel = new Vec3(0, -850, 0),            // closing at 850 m/s
+        };
+        sim.Missiles.Add(m);
+
+        // Drive the MAW's estimated missile velocity directly (a testability seam that
+        // sidesteps the noisy MAW track, which would otherwise need many ticks to converge).
+        // At 850 m/s in the thin air at 8000 m this missile's available aero g is ~63 g,
+        // above its 45 g design cap: it turns at ~0.52 rad/s, faster than the pilot
+        // (300 m/s, 8 g airframe: ~0.42 rad/s). The F-pole says a turning maneuver is
+        // futile; the pilot must escape with energy instead.
+        ew.InboundMissileVelocity = new Vec3(0, -850, 0);
+
+        pilot.Update(sim, 0.1); // MAW → evade (immediate) → DoEvade → F-pole
+
+        Assert.Equal(PilotState.Evade, pilot.State);
+        // The F-pole: the pilot cannot out-turn the missile, so it escapes with energy — a
+        // dive to gain the speed to out-run it. At 8000 m it has the altitude for a low
+        // yo-yo (a dive, then a pull-up); below 3000 m it would be an unloaded extension.
+        Assert.Equal(ManeuverKind.LowYoYo, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_Pilot_That_Can_Outturn_The_Missile_Uses_The_Usual_Defensive_Maneuver()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), heading: 0);
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        var ew = new ElectronicWarfareSuite { Aircraft = a };
+        sim.AddEwSuite(ew);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // A fast enemy IR missile inbound from 6 km ahead.
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(20_000, 26_000, 8_000), // 6 km ahead (north)
+            Vel = new Vec3(0, -850, 0),            // closing at its design speed
+        };
+        sim.Missiles.Add(m);
+
+        // A fast missile (850 m/s) in the thin air at 8000 m is aero-limited: it can only
+        // pull ~11 g, a turn rate (~0.13 rad/s) the pilot (300 m/s, 8 g airframe: ~0.42
+        // rad/s) easily out-turns. The F-pole does NOT fire (the pilot is not below the
+        // missile's turn capability): a turning maneuver is effective, so the pilot uses
+        // the usual situation-dependent defensive maneuver (a defensive spiral at this
+        // range), not the energy escape.
+        ew.InboundMissileVelocity = new Vec3(0, -850, 0);
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Evade, pilot.State);
+        Assert.Equal(ManeuverKind.DefensiveSpiral, pilot.ActiveManeuver);
     }
 
     [Fact]

@@ -137,11 +137,17 @@ public static class MissileKinematics
     // --- Available aero g ---------------------------------------------------------
 
     /// <summary>
-    /// The available aero g (the maximum load factor the missile can sustain) at a given
-    /// speed and altitude: <c>q·S·ClMax / m</c>. At high altitude (low dynamic pressure) or
-    /// low speed this falls below the design <see cref="MissileType.MaxTurnG"/>, so the
-    /// missile cannot turn as hard — the physical "F-pole" / energy limit that a real
+    /// The available aero g (the maximum load factor the missile can sustain, in g) at a
+    /// given speed and altitude: <c>q·S·ClMax / (m·g₀)</c>. At high altitude (low dynamic
+    /// pressure) or low speed this falls below the design <see cref="MissileType.MaxTurnG"/>,
+    /// so the missile cannot turn as hard — the physical "F-pole" / energy limit that a real
     /// missile hits. The turn is clamped to <c>min(MaxTurnG, aeroG)</c>.
+    ///
+    /// <para>The result is a load factor in g (not m/s²): it is compared directly against
+    /// <see cref="MissileType.MaxTurnG"/> (also in g), so both sides of the clamp share a
+    /// unit. Dividing by <see cref="FlightModel.G"/> is what makes the altitude/speed
+    /// falloff actually bind — without it the raw <c>q·S·ClMax/m</c> (m/s²) numerically
+    /// exceeds MaxTurnG almost everywhere and the clamp would be a no-op.</para>
     /// </summary>
     public static double AeroG(MissileType t, double speed, double altitude, Weather weather)
     {
@@ -149,7 +155,7 @@ public static class MissileKinematics
         var rho = FlightModel.AirDensity(altitude, weather.SeaLevelDensity);
         var q = 0.5 * rho * speed * speed;
         var mass = MassAt(t, 0);
-        return q * t.ReferenceArea * t.ClMax / mass;
+        return q * t.ReferenceArea * t.ClMax / (mass * FlightModel.G);
     }
 
     // --- Speed integration --------------------------------------------------------

@@ -72,6 +72,12 @@ public sealed class WeaponsSystem
         launcher.Loadout.Consume(type);
 
         var fwd = Vec3.FromHeading(launcher.Heading);
+        // T2.1c: a long shot (beyond half the missile's max range) from a loft-capable type
+        // (LoftAngle > 0) lofts — it climbs during boost to trade speed for altitude, then
+        // dives down on the target. The high-altitude coast is in thinner air (less drag), so
+        // a lofted long shot out-ranges a direct one. A short shot or a no-loft type flies
+        // direct. Honest: the decision uses the sensor-estimated range, not the true one.
+        var lofting = type.LoftAngle > 0 && dist > 0.5 * type.MaxRange;
         var m = new Missile(_sim.NextId())
         {
             Type = type,
@@ -81,6 +87,7 @@ public sealed class WeaponsSystem
             OriginalTargetId = target.Id,
             Pos = launcher.Pos,
             Vel = fwd * (type.Speed + launcher.Speed) + new Vec3(0, 0, launcher.ClimbRate),
+            Lofting = lofting,
         };
         _sim.Missiles.Add(m);
         _sim.RaiseEvent(SimEventType.Launch, $"{launcher.Callsign} launches {type.Name} at {target.Callsign}");
@@ -488,6 +495,23 @@ public sealed class WeaponsSystem
                     }
                     // else: no midcourse updates and no estimate yet — coast straight (Vel unchanged).
                 }
+            }
+
+            // T2.1c: loft — a long shot climbs at LoftAngle through the whole burn (boost +
+            // sustain) to trade speed for altitude, reaching a high apex, then dives down on
+            // the target once the motor burns out. The high-altitude flight is in thinner air
+            // (less drag), so a lofted long shot out-ranges a direct one. The climb preserves
+            // the horizontal heading and the current speed (the energy is integrated by
+            // StepSpeed below, which sees the climb via the gravity term); a decoyed missile
+            // coasts straight (no loft).
+            if (m.Lofting && !m.Decoyed && m.Type.LoftAngle > 0 && m.Age < m.Type.TotalBurnTime)
+            {
+                var v = Math.Max(1.0, m.Speed);
+                var hLen = Math.Sqrt(m.Vel.X * m.Vel.X + m.Vel.Y * m.Vel.Y);
+                var hDir = hLen > 1e-6
+                    ? new Vec3(m.Vel.X / hLen, m.Vel.Y / hLen, 0)
+                    : Vec3.FromHeading(0);
+                m.Vel = (hDir * Math.Cos(m.Type.LoftAngle) + new Vec3(0, 0, Math.Sin(m.Type.LoftAngle))) * v;
             }
 
             // T2.1: integrate the energy (thrust − drag − gravity) after the guidance has

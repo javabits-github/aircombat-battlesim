@@ -290,25 +290,54 @@ public class WeaponsSystemTests
     // turning, the missile must still close in and reach the proximity fuse. A
     // constant-velocity seeker lags the turn and misses by ~300 m; the CA Kalman filter
     // tracks the turn, so the closest approach is small.
+    //
+    // This test isolates *seeker quality* from the missile's turn authority. It uses an
+    // agile (high ClMax·S/m) missile whose available aero g exceeds its 45 g design cap at
+    // this altitude (T2.1), so its turn authority is design-limited — the same ~0.5 rad/s
+    // the pre-T2.1 constant-45 g missile had. A built-in IR would be aero-limited here and
+    // could not out-turn a fast evader, which is a (correct) T2.1 result but would
+    // confound the seeker assertion this test exists to make.
 
     [Fact]
-    public void Ir_Missile_Closes_On_A_Turning_Target()
+    public void An_Agile_Missile_Closes_On_A_Turning_Target()
     {
         var sim = NewSim();
-        var center = new Vec3(20_000, 20_000, 8_000);
-        const double R = 1_000, V = 300, omega = V / R; // a hard ~3 g evading turn
+        // An agile short-range missile: its high ClMax·S/m keeps the available aero g (T2.1)
+        // above the 45 g design cap, so it turns at the (design) limit — enough authority to
+        // track the evading turn and let the seeker, not the airframe, decide the hit.
+        var agile = new MissileType
+        {
+            Name = "Agile IR", FoxNumber = 1, IsRadarGuided = false,
+            Speed = 850, MaxRange = 28_000, LaunchRange = 8_000, LockRange = 4_000,
+            MaxAspect = 1.2, MaxTurnG = 45, Pk = 0.75, Proximity = 18,
+            SeekerRange = 4_000, SeekerError = 15,
+            LaunchMass = 80, PropellantMass = 50, BoostThrust = 50_000, BoostTime = 2.0,
+            SustainThrust = 12_000, SustainTime = 6.0,
+            ReferenceArea = 0.05, Cd0 = 0.15, ClMax = 6.0,
+        };
+
+        // Low altitude (dense air): for a given load factor the induced drag scales as
+        // 1/(q·S), so in dense air the agile missile bleeds less speed while pulling its
+        // 45 g design limit — it sustains the turn long enough to close in. (Also more
+        // realistic: IR missiles are short-range weapons that engage low.)
+        var center = new Vec3(20_000, 20_000, 1_000);
+        // A sustained evading turn (~2 g): a clear turn a constant-velocity seeker lags and
+        // misses on, but gentle enough that the agile missile tracks it without bleeding so
+        // much speed (to high-g induced drag) that it decays out of the turn before the fuse.
+        const double R = 2_000, V = 200, omega = V / R;
+        const double gap = 2_000;
 
         // Target flying a circle (continuously turning).
         var target = NewAircraft(sim, Faction.Red, center + new Vec3(R, 0, 0));
         target.Bank = 1.0; // hard turn → counts as evading
         sim.Aircraft.Add(target);
 
-        // Launcher 3 km west, facing east toward the target.
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(17_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
+        // Launcher `gap` west of the target, facing east toward it.
+        var launcher = NewAircraft(sim, Faction.Blue, center + new Vec3(R - gap, 0, 0), new Loadout().WithMissile(agile, 4));
         launcher.Heading = Math.PI / 2; // east
         sim.Aircraft.Add(launcher);
 
-        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), agile));
         var m = Assert.Single(sim.Missiles);
 
         // Fly the target in a circle, step the missile, and track the closest approach.
@@ -325,7 +354,7 @@ public class WeaponsSystemTests
         }
 
         Assert.True(minDist < 100,
-            $"The IR missile should close on the turning target (closest approach {minDist:F0} m)");
+            $"The agile missile should close on the turning target (closest approach {minDist:F0} m)");
     }
 
     // --- T1.2: guidance authority is a load-factor limit, not an angular rate ----
@@ -427,8 +456,12 @@ public class WeaponsSystemTests
         for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1); // 1 s of hard turn
         var turnSpeed = m.Speed; // < straightSpeed (the induced drag from the turn bled energy)
 
-        Assert.True(m.LoadFactor > 10,
-            $"Expected a hard guidance load during the turn, got {m.LoadFactor:F1} g");
+        // The missile is demand-limited at its available aero g (the thin air at 8000 m
+        // supports only a few g at this coasting speed), so the "hard" turn is a turn at
+        // that limit — well above the ~1 g of straight flight, which is what makes the
+        // induced-drag comparison below meaningful.
+        Assert.True(m.LoadFactor > 2,
+            $"Expected a turn at the available aero g during the turn, got {m.LoadFactor:F1} g");
         Assert.True(turnSpeed < straightSpeed,
             $"Expected the missile to bleed energy in a hard turn (straight {straightSpeed:F0} m/s -> turn {turnSpeed:F0} m/s)");
 
@@ -609,6 +642,75 @@ public class WeaponsSystemTests
         // design launch range.
         Assert.False(sim.Weapons.TryLaunchMissile(launcher, launcher.Contacts[0], type));
         Assert.Empty(sim.Missiles);
+    }
+
+    // --- Loft: a long shot climbs through the burn, then dives (T2.1c) -----------------
+    // A lofted missile trades speed for altitude through the boost + sustain burn, reaching
+    // a high apex where the air is thinner (less drag), then dives down on the target once
+    // the motor burns out. The thin-air coast is what lets a lofted long shot out-range a
+    // direct (level) one.
+
+    /// <summary>A long-range missile with the energy model; <paramref name="loftAngle"/> selects loft vs direct.</summary>
+    private static MissileType LoftMissile(double loftAngle) => new()
+    {
+        Name = "LOFT", FoxNumber = 3, IsRadarGuided = true,
+        Speed = 1_500, MaxRange = 200_000, LaunchRange = 200_000, LockRange = 200_000,
+        MaxAspect = 1.5, MaxTurnG = 35, Pk = 0.55, Proximity = 25,
+        SeekerRange = 40_000, SeekerError = 8,
+        // Energy model (like the ARH built-in):
+        LaunchMass = 160, PropellantMass = 100, BoostThrust = 100_000, BoostTime = 2.0,
+        SustainThrust = 25_000, SustainTime = 6.0, ReferenceArea = 0.03, Cd0 = 0.2, ClMax = 3.0,
+        LoftAngle = loftAngle,
+    };
+
+    [Fact]
+    public void Lofted_Long_Shot_Out_Ranges_A_Direct_One()
+    {
+        var sim = NewBigSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 20_000, 8_000), new Loadout());
+        launcher.Heading = 0; // north
+        // A stationary target far north: the missile flies toward it and expires short, so
+        // the target only sets the flight direction (a pure range comparison).
+        var target = NewAircraft(sim, Faction.Red, new Vec3(100_000, 190_000, 8_000));
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+        launcher.Contacts.Add(new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = target.Pos,
+            EstimatedVelocity = Vec3.Zero, // stationary: a pure range test
+            Range = 170_000, Quality = 1.0, Source = SensorType.Radar,
+        });
+
+        double MaxNorthDistance(bool lofting)
+        {
+            var type = LoftMissile(lofting ? 0.6 : 0.0);
+            var fwd = Vec3.FromHeading(launcher.Heading);
+            var m = new Missile(sim.NextId())
+            {
+                Type = type,
+                LauncherId = launcher.Id,
+                Faction = launcher.Faction,
+                TargetId = target.Id,
+                OriginalTargetId = target.Id,
+                Pos = launcher.Pos,
+                Vel = fwd * (type.Speed + launcher.Speed) + new Vec3(0, 0, launcher.ClimbRate),
+                Lofting = lofting,
+            };
+            sim.Missiles.Add(m);
+            var maxNorth = 0.0;
+            for (var i = 0; i < 3_000 && m.State != MissileState.Dead; i++)
+            {
+                sim.Weapons.StepMissiles(0.1);
+                maxNorth = Math.Max(maxNorth, m.Pos.Y - launcher.Pos.Y);
+            }
+            sim.Missiles.Clear();
+            return maxNorth;
+        }
+
+        var direct = MaxNorthDistance(lofting: false);
+        var lofted = MaxNorthDistance(lofting: true);
+        Assert.True(lofted > direct,
+            $"Expected the lofted shot to out-range the direct one (lofted {lofted:F0} m vs direct {direct:F0} m)");
     }
 
     // --- Pitbull: the missile flies to the last intercept solution after the datalink drops ---

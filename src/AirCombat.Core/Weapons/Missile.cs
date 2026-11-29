@@ -233,6 +233,7 @@ public static class MissileTypes
         ReferenceArea = 0.03,
         Cd0 = 0.2,
         ClMax = 3.0,
+        LoftAngle = 0.6,   // ~34°: a long shot climbs during boost, then dives (T2.1c)
     };
 
     /// <summary>
@@ -431,6 +432,15 @@ public sealed class Missile : IEntity
     /// <see cref="PitbullPoint"/>). Cleared when the seeker activates or the datalink
     /// re-acquires.</summary>
     public bool PitbullActive { get; set; }
+
+    /// <summary>
+    /// Whether this missile is lofting (T2.1c): it was launched at a long-range target and
+    /// climbs at <see cref="MissileType.LoftAngle"/> during the boost phase to trade speed
+    /// for altitude, then dives down on the target after boost. The high-altitude coast is
+    /// in thinner air (less drag), so a lofted long shot out-ranges a direct one. Set at
+    /// launch; a no-loft type (<c>LoftAngle == 0</c>) or a short shot never sets it.
+    /// </summary>
+    public bool Lofting { get; set; }
 
     /// <summary>Current guidance load factor in g (set by the weapons system while steering).</summary>
     public double LoadFactor { get; set; } = 1.0;
