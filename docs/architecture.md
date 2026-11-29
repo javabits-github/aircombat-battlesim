@@ -179,7 +179,15 @@ the same estimate, so the decision and the gate agree; the pilot's launch aggres
 (`LaunchRangePct`) scales the usable range so a conservative pilot waits until the target is
 closer than the full envelope.
 
-## The unified entity model
+Countermeasures are deployed on the MAW's *estimated* range (a passive bearing+range
+measurement, not the missile's true position), one burst per missile. The burst's decoy
+probability (T2.2b) is a function of the engagement **geometry**, not a flat skill roll:
+the aspect (flares work best from *behind* — the seeker sees the bright flare ahead of the
+target's engines; chaff works best from *ahead* — the cloud sits between the seeker and the
+target), the angle-off (a head-on closing missile leaves less time for the decoy to
+separate), and the range (the closer the missile, the less time the seeker has to re-lock
+onto the decoy). Skill is a modest multiplier on top — a good pilot times the burst better,
+but geometry dominates.
 
 Every dynamic object — aircraft, missiles, ground units (stations + vehicles), ships, and
 bullets — implements `IEntity` (`src/AirCombat.Core/Entities/IEntity.cs`):

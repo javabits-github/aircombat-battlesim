@@ -142,6 +142,122 @@ public class ElectronicWarfareTests
         Assert.Equal(100 - 3, a.Loadout.Flares); // exactly one burst of 3 flares
     }
 
+    // --- Decoy probability (T2.2b: geometry-based) ----------------------------------
+    // The decoy roll is a function of the engagement geometry (aspect, angle-off, range),
+    // not a flat skill roll. The tests pin each factor: flares prefer the rear hemisphere,
+    // chaff the front; a closing missile is harder to decoy than a crossing one; the
+    // closer the missile, the harder; and skill is a modest multiplier.
+
+    private static Aircraft NewDefender(BattleSimulation sim, double skill = 0.5)
+    {
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), skill: skill);
+        sim.Aircraft.Add(a);
+        return a;
+    }
+
+    private static Missile InboundMissile(BattleSimulation sim, MissileType type, Vec3 pos, Vec3 vel, int targetId) => new(sim.NextId())
+    {
+        Type = type,
+        LauncherId = 999,
+        Faction = Faction.Red,
+        TargetId = targetId,
+        Pos = pos,
+        Vel = vel,
+    };
+
+    [Fact]
+    public void Ir_Decoys_More_Easily_From_Behind()
+    {
+        var sim = NewSim();
+        var a = NewDefender(sim);
+        // Same range (800 m), same closing velocity, mirrored aspect.
+        var mFront = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0), a.Id);
+        var mRear = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, -800, 8_000), new Vec3(0, 100, 0), a.Id);
+        var front = ElectronicWarfareSuite.DecoyProbability(mFront, a, mFront.Pos);
+        var rear = ElectronicWarfareSuite.DecoyProbability(mRear, a, mRear.Pos);
+        Assert.True(rear > front,
+            $"Expected the rear-aspect IR shot to be easier to decoy (rear {rear:F3} ≤ front {front:F3})");
+        Assert.Equal(3.0 * front, rear, 9); // the aspect factor is ×1.5 / ×0.5
+    }
+
+    [Fact]
+    public void Radar_Decoys_More_Easily_From_Ahead()
+    {
+        var sim = NewSim();
+        var a = NewDefender(sim);
+        var mFront = InboundMissile(sim, MissileTypes.Sarh, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0), a.Id);
+        var mRear = InboundMissile(sim, MissileTypes.Sarh, new Vec3(0, -800, 8_000), new Vec3(0, 100, 0), a.Id);
+        var front = ElectronicWarfareSuite.DecoyProbability(mFront, a, mFront.Pos);
+        var rear = ElectronicWarfareSuite.DecoyProbability(mRear, a, mRear.Pos);
+        Assert.True(front > rear,
+            $"Expected the front-aspect radar shot to be easier to decoy (front {front:F3} ≤ rear {rear:F3})");
+        Assert.Equal(3.0 * rear, front, 9); // the aspect factor is ×1.5 / ×0.5
+    }
+
+    [Fact]
+    public void DecoyProbability_Falls_As_The_Missile_Closes()
+    {
+        var sim = NewSim();
+        var a = NewDefender(sim);
+        // Same aspect (dead ahead) and same closing velocity; only the range differs.
+        var far = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0), a.Id);
+        var near = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, 250, 8_000), new Vec3(0, -100, 0), a.Id);
+        var pFar = ElectronicWarfareSuite.DecoyProbability(far, a, far.Pos);
+        var pNear = ElectronicWarfareSuite.DecoyProbability(near, a, near.Pos);
+        Assert.True(pNear < pFar, $"Expected the closer missile to be harder to decoy (near {pNear:F3} ≥ far {pFar:F3})");
+        Assert.Equal(0.5 * pFar, pNear, 9); // range factor: min(1, 250/500) = 0.5 vs 1.0
+    }
+
+    [Fact]
+    public void A_Closing_Missile_Is_Harder_To_Decoy_Than_A_Crossing_One()
+    {
+        var sim = NewSim();
+        var a = NewDefender(sim);
+        // Same position (dead ahead), same speed: one flies at the defender, one across.
+        var closing = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0), a.Id);
+        var crossing = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, 800, 8_000), new Vec3(100, 0, 0), a.Id);
+        var pClosing = ElectronicWarfareSuite.DecoyProbability(closing, a, closing.Pos);
+        var pCrossing = ElectronicWarfareSuite.DecoyProbability(crossing, a, crossing.Pos);
+        Assert.True(pCrossing > pClosing,
+            $"Expected the crossing missile to be easier to decoy (crossing {pCrossing:F3} ≤ closing {pClosing:F3})");
+        Assert.Equal(pClosing / 0.75, pCrossing, 9); // the angle-off factor is ×0.75 / ×1.0
+    }
+
+    [Fact]
+    public void DecoyProbability_Scales_With_Skill()
+    {
+        var sim = NewSim();
+        var aLow = NewDefender(sim, skill: 0.0);
+        var aHigh = NewDefender(sim, skill: 1.0);
+        // Same geometry for both (dead side, crossing): only the skill differs.
+        var mLow = InboundMissile(sim, MissileTypes.Ir, new Vec3(800, 0, 8_000), new Vec3(100, 0, 0), aLow.Id);
+        var mHigh = InboundMissile(sim, MissileTypes.Ir, new Vec3(800, 0, 8_000), new Vec3(100, 0, 0), aHigh.Id);
+        var pLow = ElectronicWarfareSuite.DecoyProbability(mLow, aLow, mLow.Pos);
+        var pHigh = ElectronicWarfareSuite.DecoyProbability(mHigh, aHigh, mHigh.Pos);
+        Assert.Equal(1.2 * pLow, pHigh, 9); // the skill factor is ×1.0 / ×1.2
+    }
+
+    [Fact]
+    public void DecoyProbability_Stays_Within_Probability_Bounds()
+    {
+        var sim = NewSim();
+        var a = NewDefender(sim, skill: 1.0);
+        var cases = new (MissileType type, Vec3 pos, Vec3 vel)[]
+        {
+            (MissileTypes.Ir, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0)),   // head-on, closing
+            (MissileTypes.Ir, new Vec3(0, -800, 8_000), new Vec3(0, 100, 0)),   // rear, closing
+            (MissileTypes.Sarh, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0)), // front, closing
+            (MissileTypes.Sarh, new Vec3(10, 0, 8_000), new Vec3(0, -100, 0)),  // 10 m away
+            (MissileTypes.Ir, new Vec3(0, -1000, 8_000), new Vec3(100, 0, 0)),  // rear, crossing, far
+        };
+        foreach (var (type, pos, vel) in cases)
+        {
+            var m = InboundMissile(sim, type, pos, vel, a.Id);
+            var p = ElectronicWarfareSuite.DecoyProbability(m, a, m.Pos);
+            Assert.InRange(p, 0.0, 1.0); // the failure message prints the value and bounds
+        }
+    }
+
     // --- X10: the MAW / RWR position estimates (R8) --------------------------------
     // The MAW and RWR are passive sensors: they measure a bearing + rough range, not the
     // exact position. The pilot's evade (MAW) and SAM-site avoidance (RWR) steer on these
