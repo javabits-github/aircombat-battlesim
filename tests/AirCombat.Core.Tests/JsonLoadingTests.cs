@@ -301,14 +301,19 @@ public class JsonLoadingTests
             CheckRange(m.LockRange, 100, 100_000, $"{m.Name} lock range (m)");
             CheckRange(m.MaxAspect, 0.1, Math.PI, $"{m.Name} max aspect (rad)");
             CheckRange(m.MaxTurnG, 5, 60, $"{m.Name} max guidance load (g)");
-            CheckRange(m.Pk, 0.05, 1.0, $"{m.Name} pk");
+            // T2.2(c): every shipped missile is calibrated to a near-certain kill at a
+            // 0 m miss (pk = 0.95). The band catches a file that drifted from the
+            // calibration (the old flat 0.5–0.8 values are gone).
+            CheckRange(m.Pk, 0.9, 1.0, $"{m.Name} pk");
             CheckRange(m.Proximity, 5, 100, $"{m.Name} proximity fuse (m)");
-            // The lethal radius (T2.2) is optional, but if declared it must fit inside the
-            // proximity fuze's detonation radius: the blast cannot be lethal outside the
-            // range in which the fuze can even fire.
-            if (m.LethalRadius > 0)
-                Assert.True(m.LethalRadius <= m.Proximity,
-                    $"{m.Name}: lethal radius ({m.LethalRadius} m) must not exceed the proximity fuse radius ({m.Proximity} m)");
+            // The lethal radius (T2.2) is optional in the loader (0 = a default derived
+            // from the proximity fuse), but every shipped missile declares one, and it
+            // must fit inside the proximity fuze's detonation radius: the blast cannot be
+            // lethal outside the range in which the fuze can even fire.
+            Assert.True(m.LethalRadius > 0,
+                $"{m.Name}: every shipped missile declares a lethal radius (T2.2(c))");
+            Assert.True(m.LethalRadius <= m.Proximity,
+                $"{m.Name}: lethal radius ({m.LethalRadius} m) must not exceed the proximity fuse radius ({m.Proximity} m)");
             CheckRange(m.SeekerRange, 100, 100_000, $"{m.Name} seeker range (m)");
             CheckRange(m.SeekerError, 1, 100, $"{m.Name} seeker error (m)");
 

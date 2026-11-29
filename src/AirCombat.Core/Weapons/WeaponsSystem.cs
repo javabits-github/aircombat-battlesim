@@ -365,6 +365,17 @@ public sealed class WeaponsSystem
             var target = m.TargetId.HasValue ? _sim.GetAircraft(m.TargetId.Value) : null;
             var targetAlive = target is { Alive: true };
 
+            // T2.2(c): track the peak load factor the target has pulled since launch.
+            // The terminal Pk is scaled by this (TerminalPk). A peak — not the
+            // instantaneous g at the fuze — because a pilot's defensive burst (a 3–8 s
+            // hard turn) usually ends before the intercept: at the moment the fuze fires
+            // the target is often flying straight again, but it was a hard-maneuvering
+            // defender during the engagement. The flight model rate-limits bank, so a
+            // sub-second spike cannot inflate the peak; the 10 g cap is a safety margin
+            // (no aircraft sustains more than its structural limit, ~7–9 g).
+            if (targetAlive)
+                m.TargetG = Math.Max(m.TargetG, Math.Min(10.0, target!.LoadFactor));
+
             if (m.State == MissileState.Coast)
             {
                 m.CoastTime -= dt;
@@ -704,20 +715,29 @@ public sealed class WeaponsSystem
     }
 
     /// <summary>
-    /// The terminal hit probability (T2.2): a function of the <b>miss distance</b> and the
-    /// warhead's lethal radius, not a flat coin flip. The geometry term is
-    /// <c>L²/(L² + d²)</c> (1.0 at a 0 m miss, 0.5 at one lethal radius, 0.2 at two) —
-    /// monotonic in the miss distance — scaled by the type's base Pk (the max Pk at a 0 m
-    /// miss, encoding warhead power × target fragility) and the weather. A hard-maneuvering
-    /// target no longer gets a separate evasion multiplier: it acts through the miss distance
-    /// (T2.1 kinematics — a target that out-turns the missile widens it) and track quality
-    /// (T1.5). For IR, a rear-aspect (tail-chase) shot is a good kill and gets a boost.
+    /// The terminal hit probability (T2.2): a function of the <b>miss distance</b>, the
+    /// warhead's lethal radius, and the target's defensive effort — not a flat coin flip.
+    /// The geometry term is <c>L²/(L² + d²)</c> (1.0 at a 0 m miss, 0.5 at one lethal
+    /// radius, 0.2 at two) — monotonic in the miss distance — scaled by the type's base Pk
+    /// (the max Pk at a 0 m miss, encoding warhead power × target fragility) and the
+    /// weather. For IR, a rear-aspect (tail-chase) shot is a good kill and gets a boost.
+    ///
+    /// <para>T2.2(c): the target's defensive effort acts through its <b>peak load factor</b>
+    /// since launch (<see cref="Missile.TargetG"/>): <c>exp(−0.14 · max(0, g − 2))</c> —
+    /// 1.0 at ≤ 2 g (a gentle turn is not a defensive maneuver), 0.57 at 6 g, 0.38 at 9 g.
+    /// This is the demoted <c>EvasionFactor</c> (deleted in T2.2(a), which had returned 1.0
+    /// for every radar missile): a hard-maneuvering target is a harder kill even when the
+    /// miss distance barely widens, because the seeker's CA track follows a smooth turn
+    /// well. The peak (not the instantaneous g at the fuze) is used because a pilot's
+    /// defensive burst usually ends before the intercept. Monotonic in both the miss
+    /// distance and the target g, as the roadmap requires.</para>
     /// </summary>
     internal double TerminalPk(Missile m, Aircraft target, double missDistance)
     {
         var lethal = m.Type.EffectiveLethalRadius;
         var geometry = lethal * lethal / (lethal * lethal + missDistance * missDistance);
-        var pk = m.Type.Pk * geometry * _sim.Weather.MissileFactor;
+        var gFactor = Math.Exp(-0.14 * Math.Max(0.0, m.TargetG - 2.0));
+        var pk = m.Type.Pk * geometry * gFactor * _sim.Weather.MissileFactor;
         if (!m.Type.IsRadarGuided)
             pk *= IrRearHemisphereFactor(target, m);
         return MathUtil.Clamp(pk, 0.0, 1.0);

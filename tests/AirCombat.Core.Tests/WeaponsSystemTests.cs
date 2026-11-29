@@ -887,7 +887,9 @@ public class WeaponsSystemTests
         var sim = NewSim(); // clear weather → MissileFactor 1.0
         var type = MissileTypes.Sarh; // radar-guided → no aspect factor
         var prev = double.MaxValue;
-        foreach (var d in new[] { 0.0, 2.0, 5.0, 10.0, type.EffectiveLethalRadius, 20.0, 30.0, 50.0 })
+        // Distinct: the declared lethal radius (T2.2(c)) may coincide with a fixed value.
+        foreach (var d in new[] { 0.0, 2.0, 5.0, 10.0, type.EffectiveLethalRadius, 20.0, 30.0, 50.0 }
+            .Distinct().OrderBy(x => x))
         {
             var (m, t) = TerminalPair(sim, type, d);
             var pk = sim.Weapons.TerminalPk(m, t, d);
@@ -914,7 +916,7 @@ public class WeaponsSystemTests
     public void Pk_Is_Half_At_One_Lethal_Radius()
     {
         var sim = NewSim();
-        var type = MissileTypes.Sarh; // no declared lethal radius → 0.7 × 20 m = 14 m
+        var type = MissileTypes.Sarh; // the geometry term is 0.5 at one lethal radius, whatever it is
         var d = type.EffectiveLethalRadius;
         var (m, t) = TerminalPair(sim, type, d);
         Assert.Equal(0.5 * type.Pk, sim.Weapons.TerminalPk(m, t, d), 9);
@@ -981,7 +983,16 @@ public class WeaponsSystemTests
     [Fact]
     public void EffectiveLethalRadius_Defaults_To_70pct_Of_The_Fuse_Radius()
     {
-        Assert.Equal(18 * 0.7, MissileTypes.Ir.EffectiveLethalRadius, 9); // proximity 18, none declared
+        // The built-ins all declare a lethal radius (T2.2(c)), so the default is exercised
+        // with a type that does not.
+        var undeclared = new MissileType
+        {
+            Name = "NoLethal", FoxNumber = 1, IsRadarGuided = false,
+            Speed = 850, MaxRange = 28_000, LaunchRange = 8_000, LockRange = 4_000,
+            MaxAspect = 1.2, MaxTurnG = 45, Pk = 0.95, Proximity = 18,
+            SeekerRange = 4_000, SeekerError = 15,
+        };
+        Assert.Equal(18 * 0.7, undeclared.EffectiveLethalRadius, 9); // proximity 18, none declared
         var declared = new MissileType
         {
             Name = "Test", FoxNumber = 3, IsRadarGuided = true,

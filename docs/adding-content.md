@@ -125,9 +125,9 @@ Three layers, from loose to strict:
 | `lockRange` | number | Maximum lock range, m. |
 | `maxAspect` | number | Maximum aspect for lock, rad. |
 | `maxTurnG` | number | Maximum guidance load factor, g. The turn rate follows from this and the current speed (ω = `maxTurnG · g / speed`), so a fast missile turns through fewer degrees per second than a slow one at the same limit. Real values: ~10–20 g early IR/SARH, 40–60 g modern imaging-IR, 20–40 g modern radar. (The legacy `turnRate` field is still accepted and read as g — its old values were load factors, not rad/s — but new files should use `maxTurnG`.) |
-| `pk` | number | Base hit probability, 0..1: the *maximum* Pk (at a 0 m miss). The terminal Pk is this scaled down by the miss distance relative to `lethalRadius` and, for IR, the approach aspect (see below). |
+| `pk` | number | Base hit probability, 0..1: the *maximum* Pk (at a 0 m miss). A warhead that detonates against the airframe is a near-certain kill, so every shipped missile is calibrated to 0.95 (T2.2(c)). The terminal Pk is this scaled down by the miss distance relative to `lethalRadius`, the target's peak load factor, the weather, and — for IR — the approach aspect (see below). |
 | `proximity` | number | Proximity fuse radius, m: the distance within which the fuze detonates. |
-| `lethalRadius` | number | The warhead's lethal radius, m: the miss distance at which the terminal Pk is halved. **Optional** — if 0, it defaults to 70% of `proximity` (the blast is lethal well inside the fuze's detonation radius). |
+| `lethalRadius` | number | The warhead's lethal radius, m: the miss distance at which the geometry term is halved (0.5). **Optional** — if 0, it defaults to 70% of `proximity` (the blast is lethal well inside the fuze's detonation radius) — but every shipped missile declares one, calibrated to its measured miss distance (below). |
 | `seekerRange` | number | Seeker acquisition range, m. |
 | `seekerError` | number | Base seeker position error, m. |
 | `reacquireDelay` | number | Seconds after a decoy before the seeker re-acquires the true target; `0` = a decoy is permanent. Optional, default 0. |
@@ -156,25 +156,79 @@ working unchanged.
 
 When the proximity fuze fires, the kill probability is derived from the **miss
 distance** — the closest-approach distance between the missile and the target at that
-instant — and the warhead's lethal radius:
+instant — the warhead's lethal radius, and the target's defensive effort:
 
-`Pk = pk × lethalRadius² / (lethalRadius² + missDistance²) × weather`
+`Pk = pk × L² / (L² + d²) × exp(−0.14 · max(0, g − 2)) × weather`   (× 1.25 for an IR rear-aspect approach)
 
-The geometry term is 1.0 at a 0 m miss, 0.5 at one lethal radius, and 0.2 at two, so a
-near hit is a good kill and a wide miss is a miss. A hard-maneuvering target does not
-get a separate evasion multiplier: it acts through the miss distance (a target that
-out-turns the missile widens it) and through the track quality the seeker is flying on.
-For IR missiles, a rear-aspect (tail-chase) approach gets a 1.25× boost — the seeker has
-a clear view of the target's high-IR-signature tail.
+where `L` is the lethal radius, `d` the miss distance, and `g` the **peak load factor**
+the target has pulled since launch (tracked on the missile by the weapons system, capped
+at 10 g).
+
+- **The geometry term** `L²/(L² + d²)` is 1.0 at a 0 m miss, 0.5 at one lethal radius,
+  and 0.2 at two — monotonic in the miss distance. A near hit is a good kill; a wide
+  miss (two lethal radii off) is a miss.
+- **The g-factor** `exp(−0.14·max(0, g−2))` is 1.0 at ≤ 2 g (a gentle turn is not a
+  defensive maneuver), 0.57 at 6 g, and 0.38 at 9 g — monotonic in the target's g. This
+  is the demoted `EvasionFactor` (deleted in T2.2(a), which had returned 1.0 for every
+  radar missile): a hard-maneuvering target is a harder kill even when the miss distance
+  barely widens, because a radar seeker's CA track follows a smooth turn well.
+- **`pk`** is the max Pk at a 0 m miss — a warhead that detonates against the airframe
+  is a near-certain kill, so every shipped missile is calibrated to 0.95.
+- **Weather** multiplies on top (`Weather.MissileFactor`).
+- For **IR**, a rear-aspect (tail-chase) approach gets a 1.25× boost — the seeker has a
+  clear view of the target's high-IR-signature tail.
+
+The Pk is a pure function of the fuze-time state (miss distance, peak g, aspect,
+weather) — it draws no RNG; the kill/miss roll against it uses the battle's seeded RNG
+exactly as before, so the determinism contract is untouched.
+
+#### Why peak g, not the g at the fuze
+
+A pilot's defensive burst (a 2–3 s hard turn — a break or scissors) usually *ends
+before the intercept*: at the moment the fuze fires the target is often flying straight
+again, so the instantaneous g at the fuze would read ~1 g and see no evasion at all. A
+short endgame window would have the same problem, just less of it. The **peak over the
+missile's flight** captures the defensive effort wherever it happened. It cannot be
+gamed by a sub-second spike: the flight model rate-limits bank (`maxBankStep`), so the
+peak is always a *sustained* pull — which is what a defensive maneuver is.
+
+#### Calibration
+
+The lethal radius is calibrated per missile from the seeker: `L = d_s·√(Pk_m/(0.95−Pk_m))`,
+where `d_s` is the miss distance a tail-chase shot at a fleeing 300 m/s target measures
+and `Pk_m` the Pk that should result at that miss distance (the roadmap band's
+non-maneuvering value). This preserves the measured Pk at the measured miss distance
+while giving the warhead a physically sensible lethal radius. Missiles whose seeker
+never converged in the test (a 0 m miss distance) get a physical warhead radius instead
+(15 m for a modern BVR warhead, 10 m for a SARH). Every resulting `L` fits inside its
+proximity fuse, so no caps were needed.
+
+The calibrated roadmap bands (clear sky, a 300 m/s tail-chase target):
+
+| Shot | Pk | Roadmap band |
+|---|---|---|
+| AIM-120D vs non-maneuvering (5.2 m miss, 1 g) | 0.85 | 0.7–0.9 ✓ |
+| AIM-120D vs hard-maneuvering (5.2 m miss, 9 g peak) | 0.32 | 0.2–0.4 ✓ |
+| AIM-9X from the rear (2.5 m miss, 1 g) | 0.70 | 0.6–0.8 ✓ |
+
+The two loss terms are tuned **together**, not independently: for a radar missile the CA
+track follows a smooth turn well, so the g-factor carries the band and the miss distance
+barely widens; for an IR missile both terms act (the seeker lags a turning target, so
+the geometry widens *and* the g-factor drops). In a compressed engagement where the
+target turns 9 g for the *entire* terminal phase, both terms act at once and the Pk
+drops below the band — a harder case than the roadmap's burst, and a better one for the
+defender. The g-sensitivity (0.14 per g above 2 g) is a single **global** constant in
+v1; if a specific missile's band drifts, the natural next step is to make it (or the
+2 g threshold) a per-missile parameter.
 
 ### Example
 
 ```json
 {
   "name": "AIM-120D", "foxNumber": 3, "isRadarGuided": true,
-  "speed": 1100, "maxRange": 160000, "launchRange": 120000, "lockRange": 80000,
-  "maxAspect": 1.2, "maxTurnG": 40, "pk": 0.6, "proximity": 20, "lethalRadius": 14,
-  "seekerRange": 30000, "seekerError": 25, "reacquireDelay": 0,
+  "speed": 1372, "maxRange": 150000, "launchRange": 90000, "lockRange": 60000,
+  "maxAspect": 1.0, "maxTurnG": 40, "pk": 0.95, "proximity": 25, "lethalRadius": 15.2,
+  "seekerRange": 40000, "seekerError": 8, "reacquireDelay": 3.0,
   "launchMass": 161, "propellantMass": 55, "boostThrust": 86000, "boostTime": 2.0,
   "sustainThrust": 22000, "sustainTime": 6.0, "referenceArea": 0.032, "cd0": 0.2,
   "clMax": 4.0, "loftAngle": 0.6
@@ -198,11 +252,15 @@ The four guidance categories map onto `foxNumber` + `isRadarGuided`: **IR** (Fox
 `JsonLoadingTests` loads every file in `data/missiles` and checks the name, Fox number,
 radar-vs-IR flag, and plausible ranges — including that the guidance limit implies a
 physical turn rate at the missile's design speed (0.05–1.2 rad/s) and never exceeds
-60 g, that the energy fields (when present) are physically plausible (mass 50–400 kg,
-propellant a positive fraction of the mass, area 0.01–0.1 m², Cd0 0.05–0.5, ClMax 1–8),
-and that a declared lethal radius does not exceed the proximity fuse radius. A file that
-sets the energy fields gets the physical energy model; one that omits them keeps the
-legacy constant-speed model.
+60 g, that every shipped missile is calibrated to a near-certain kill at a 0 m miss
+(pk 0.9–1.0; T2.2(c)) and declares a lethal radius that does not exceed the proximity
+fuse radius, and that the energy fields (when present) are physically plausible (mass
+50–400 kg, propellant a positive fraction of the mass, area 0.01–0.1 m², Cd0 0.05–0.5,
+ClMax 1–8). `PkModelTests` pins the Pk model itself: monotonic in the miss distance and
+the target's peak g, a 0 m miss ≈ 0.95, a wide miss < 0.5, the calibrated roadmap
+bands, and the peak-g tracking in `StepMissiles`. A file that sets the energy fields
+gets the physical energy model; one that omits them keeps the legacy constant-speed
+model.
 
 ## Adding a map
 

@@ -9,7 +9,7 @@ namespace AirCombat.Core.Weapons;
 /// {
 ///   "name": "IR", "foxNumber": 1, "isRadarGuided": false,
 ///   "speed": 850, "maxRange": 28000, "launchRange": 8000, "lockRange": 4000,
-///   "maxAspect": 1.2, "maxTurnG": 45, "pk": 0.75, "proximity": 18, "lethalRadius": 12,
+///   "maxAspect": 1.2, "maxTurnG": 45, "pk": 0.95, "proximity": 18, "lethalRadius": 4.5,
 ///   "seekerRange": 4000, "seekerError": 15,
 ///   "launchMass": 88, "propellantMass": 60, "boostThrust": 50000, "boostTime": 2.0,
 ///   "sustainThrust": 12000, "sustainTime": 4.0, "referenceArea": 0.02, "cd0": 0.15,

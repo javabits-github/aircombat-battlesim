@@ -61,9 +61,12 @@ public sealed class MissileType
     public double MaxTurnRate(double speed) => MaxTurnG * FlightModel.G / Math.Max(1.0, speed);
 
     /// <summary>
-    /// Base hit probability (0..1): the *maximum* Pk (at a 0 m miss). The actual terminal Pk
-    /// is this scaled down by the miss distance (the warhead's lethal radius) and, for IR, the
-    /// approach aspect — see <c>WeaponsSystem</c> (T2.2).
+    /// Base hit probability (0..1): the *maximum* Pk (at a 0 m miss — a warhead that
+    /// detonates against the airframe is a near-certain kill, so the shipped missiles are
+    /// all calibrated to 0.95; T2.2(c)). The actual terminal Pk is this scaled down by the
+    /// miss distance (the warhead's lethal radius), the target's peak load factor (a
+    /// hard-maneuvering defender is a harder kill; T2.2(c)), the weather, and — for IR —
+    /// the approach aspect; see <c>WeaponsSystem.TerminalPk</c>.
     /// </summary>
     public required double Pk { get; init; }
     /// <summary>Proximity fuse radius (m): the distance at which the proximity fuze detonates.</summary>
@@ -171,8 +174,9 @@ public static class MissileTypes
         LockRange = 4_000,
         MaxAspect = 1.2,      // ~69°
         MaxTurnG = 45,
-        Pk = 0.75,
+        Pk = 0.95,            // T2.2(c): max Pk at a 0 m miss (a near-certain kill)
         Proximity = 18,
+        LethalRadius = 4.8,   // T2.2(c): mirrors the calibrated data file (ir.json)
         SeekerRange = 4_000,   // IR seekers have a short acquisition range
         SeekerError = 15,
         // Energy model (T2.1): a short-range IR missile (AIM-9-like).
@@ -204,8 +208,9 @@ public static class MissileTypes
         LockRange = 10_000,
         MaxAspect = 0.9,
         MaxTurnG = 22,
-        Pk = 0.6,
+        Pk = 0.95,            // T2.2(c): max Pk at a 0 m miss (a near-certain kill)
         Proximity = 20,
+        LethalRadius = 10,    // T2.2(c): mirrors the calibrated data file (sarh.json)
         SeekerRange = 15_000,
         SeekerError = 25,
         // Energy model (T2.1): a medium-range SARH missile.
@@ -237,8 +242,9 @@ public static class MissileTypes
         LockRange = 18_000,
         MaxAspect = 1.0,
         MaxTurnG = 35,
-        Pk = 0.55,
+        Pk = 0.95,            // T2.2(c): max Pk at a 0 m miss (a near-certain kill)
         Proximity = 25,
+        LethalRadius = 8.8,   // T2.2(c): mirrors the calibrated data file (arh.json)
         SeekerRange = 20_000,
         SeekerError = 30,
         ReacquireDelay = 3.0,   // modern ARH seekers re-lock once the chaff burns out
@@ -271,8 +277,9 @@ public static class MissileTypes
         LockRange = 20_000,
         MaxAspect = 1.5,      // ground can engage most aspects
         MaxTurnG = 25,
-        Pk = 0.6,
+        Pk = 0.95,            // T2.2(c): max Pk at a 0 m miss (a near-certain kill)
         Proximity = 30,
+        LethalRadius = 15,    // T2.2(c): mirrors the calibrated data file (sam.json)
         SeekerRange = 20_000,  // radar seekers track from much further out
         SeekerError = 20,
         // Energy model (T2.1): a surface-to-air missile (heavier, higher thrust).
@@ -396,6 +403,16 @@ public sealed class Missile : IEntity
     public double CoastTime { get; set; } = 1.2;
     /// <summary>Whether a countermeasure decoyed this missile.</summary>
     public bool Decoyed { get; set; }
+
+    /// <summary>
+    /// The peak load factor (g) the target has pulled since launch, capped at 10 (T2.2(c)).
+    /// The weapons system updates it every tick while the target is alive; the terminal Pk
+    /// is scaled down by it (<c>WeaponsSystem.TerminalPk</c>): a target that pulled hard g
+    /// anywhere during the engagement is a hard-maneuvering defender, even if it is flying
+    /// straight at the moment the fuze fires (a pilot's defensive burst usually ends before
+    /// the intercept). 1.0 until the missile has observed a live target.
+    /// </summary>
+    public double TargetG { get; set; } = 1.0;
 
     /// <summary>
     /// The target this missile was launched at. Unlike <see cref="TargetId"/> (which a
