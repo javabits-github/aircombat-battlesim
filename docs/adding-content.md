@@ -159,11 +159,19 @@ working unchanged.
   "speed": 1100, "maxRange": 160000, "launchRange": 120000, "lockRange": 80000,
   "maxAspect": 1.2, "maxTurnG": 40, "pk": 0.6, "proximity": 20,
   "seekerRange": 30000, "seekerError": 25, "reacquireDelay": 0,
-  "launchMass": 160, "propellantMass": 100, "boostThrust": 100000, "boostTime": 2.0,
-  "sustainThrust": 25000, "sustainTime": 6.0, "referenceArea": 0.03, "cd0": 0.2,
-  "clMax": 3.0, "loftAngle": 0.0
+  "launchMass": 161, "propellantMass": 55, "boostThrust": 86000, "boostTime": 2.0,
+  "sustainThrust": 22000, "sustainTime": 6.0, "referenceArea": 0.032, "cd0": 0.2,
+  "clMax": 4.0, "loftAngle": 0.6
 }
 ```
+
+The ten bundled missile families are calibrated to realistic per-missile values (T2.1d):
+a real total mass, a real frontal area from the real body diameter, a propellant fraction
+of roughly 30–55% of the total mass, and `clMax` 4.0 (a realistic available aero-g).
+The boost/sustain structure, the design max-speed cap, and the loft angle are the
+per-missile *design* choices that set the speed profile. When you add a new missile,
+start from a real spec sheet: measure the body diameter for `referenceArea`
+(π/4·d²), take the total mass and a propellant fraction, and keep `clMax` near 4.0.
 
 The four guidance categories map onto `foxNumber` + `isRadarGuided`: **IR** (Fox 1,
 `isRadarGuided: false`), **SARH** (Fox 2, `true`), **ARH** (Fox 3, `true`), and **SAM**

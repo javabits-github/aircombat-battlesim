@@ -303,6 +303,21 @@ public class JsonLoadingTests
             CheckRange(m.Proximity, 5, 100, $"{m.Name} proximity fuse (m)");
             CheckRange(m.SeekerRange, 100, 100_000, $"{m.Name} seeker range (m)");
             CheckRange(m.SeekerError, 1, 100, $"{m.Name} seeker error (m)");
+
+            // The energy fields (T2.1d): every shipped missile uses the energy model, so
+            // validate the calibration. Gated on HasEnergyModel so a legacy file (no energy
+            // fields) still loads — the fields stay optional, but when present they must be
+            // physically plausible. A regression to a zero/placeholder value is caught here.
+            if (MissileKinematics.HasEnergyModel(m))
+            {
+                CheckRange(m.LaunchMass, 50, 400, $"{m.Name} launch mass (kg)");
+                Assert.True(m.PropellantMass > 0 && m.PropellantMass < m.LaunchMass,
+                    $"{m.Name}: propellant mass must be a positive fraction of the launch mass");
+                CheckRange(m.ReferenceArea, 0.01, 0.1, $"{m.Name} reference area (m2)");
+                CheckRange(m.Cd0, 0.05, 0.5, $"{m.Name} zero-lift drag coefficient");
+                CheckRange(m.ClMax, 1.0, 8.0, $"{m.Name} max lift coefficient");
+                Assert.True(m.BoostThrust > 0, $"{m.Name}: boost thrust must be positive");
+            }
         }
 
         // The catalog must resolve by name (case-insensitive) and find an IR missile.
