@@ -18,8 +18,8 @@
   "boostTime": 2.5,
   "sustainThrust": 22000.0,
   "sustainTime": 8.0,
-  "referenceArea": 0.04,
+  "referenceArea": 0.049,
   "cd0": 0.2,
-  "clMax": 3.0,
+  "clMax": 4.0,
   "loftAngle": 0.0
 }
