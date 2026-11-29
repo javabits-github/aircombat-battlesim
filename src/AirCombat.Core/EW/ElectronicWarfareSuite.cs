@@ -45,6 +45,16 @@ public sealed class ElectronicWarfareSuite
     public Vec3? InboundMissileEstimate { get; private set; }
 
     /// <summary>
+    /// MAW: the *estimated* velocity of the inbound missile (X10) — the smoothed track
+    /// velocity, not the missile's true velocity. The pilot uses it to estimate the
+    /// missile's speed, hence its turn capability (the F-pole: a faster missile turns
+    /// through a smaller angle per second), so the evasion is honest (T2.1c). The setter is
+    /// internal (a testability seam): a focused unit test can drive the F-pole with a known
+    /// MAW velocity instead of running the noisy track to convergence.
+    /// </summary>
+    public Vec3? InboundMissileVelocity { get; internal set; }
+
+    /// <summary>
     /// RWR: the *estimated* position of the enemy ground radar tracking us (X10). A real
     /// RWR measures a bearing + rough range to the emitter, not its exact position. The
     /// pilot's SAM-site avoidance uses this estimate, not the site's true position.
@@ -86,6 +96,7 @@ public sealed class ElectronicWarfareSuite
             GroundRwrTrackerId = null;
             InboundMissile = null;
             InboundMissileEstimate = null;
+            InboundMissileVelocity = null;
             GroundRwrEstimate = null;
             _mawTrack = null;
             _rwrTrack = null;
@@ -106,11 +117,13 @@ public sealed class ElectronicWarfareSuite
             _mawTrack ??= new Track(velocityGain: 0.3);
             _mawTrack.Update(EstimateInboundMissile(sim, inbound, a), sim.Time);
             InboundMissileEstimate = _mawTrack.Position;
+            InboundMissileVelocity = _mawTrack.Velocity;
         }
         else
         {
             _mawTrack = null;
             InboundMissileEstimate = null;
+            InboundMissileVelocity = null;
         }
 
         // Make sure the shared RWR tracking maps reflect the latest sensor pictures.

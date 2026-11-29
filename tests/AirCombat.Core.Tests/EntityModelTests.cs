@@ -79,12 +79,15 @@ public class EntityModelTests
     [Fact]
     public void Missile_Fuel_Is_Remaining_Fraction()
     {
+        // T2.1: with the energy model, Fuel is the propellant fraction (1 until the burn
+        // starts, 0 at burnout). The IR missile's total burn is 6 s, so at Age = 3 s the
+        // fuel is half.
         var m = new Missile(7)
         {
             Type = MissileTypes.Ir,
             LauncherId = 1,
             Faction = Faction.Blue,
-            Travelled = 14_000, // half of the 28 km max range
+            Age = 3.0, // halfway through the 6 s burn
         };
         var e = (IEntity)m;
         Assert.Equal(0.5, e.Fuel, 6);

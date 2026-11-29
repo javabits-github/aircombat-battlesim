@@ -119,9 +119,9 @@ Three layers, from loose to strict:
 | `name` | string | Display name (also the catalog key). |
 | `foxNumber` | int | The Fox call number: **1** = IR, **2** = SARH, **3** = ARH. `0` = no Fox call (a SAM). |
 | `isRadarGuided` | bool | `true` = radar-guided (SARH/ARH/SAM), `false` = IR/heat-seeking. |
-| `speed` | number | Flight speed, m/s. |
+| `speed` | number | Design **maximum** flight speed, m/s. With the energy model (below) this is a cap: the missile accelerates under thrust and bleeds speed to drag, so its actual speed is usually below it. |
 | `maxRange` | number | Maximum range, m (energy-limited). |
-| `launchRange` | number | Maximum launch range, m. |
+| `launchRange` | number | Maximum launch range, m — a hard cap. With the energy model the launch gate also enforces the *no-escape range* (the range within which the missile can still close on a fleeing target, estimated from the energy model); the usable range is the lesser of the two. |
 | `lockRange` | number | Maximum lock range, m. |
 | `maxAspect` | number | Maximum aspect for lock, rad. |
 | `maxTurnG` | number | Maximum guidance load factor, g. The turn rate follows from this and the current speed (ω = `maxTurnG · g / speed`), so a fast missile turns through fewer degrees per second than a slow one at the same limit. Real values: ~10–20 g early IR/SARH, 40–60 g modern imaging-IR, 20–40 g modern radar. (The legacy `turnRate` field is still accepted and read as g — its old values were load factors, not rad/s — but new files should use `maxTurnG`.) |
@@ -130,6 +130,26 @@ Three layers, from loose to strict:
 | `seekerRange` | number | Seeker acquisition range, m. |
 | `seekerError` | number | Base seeker position error, m. |
 | `reacquireDelay` | number | Seconds after a decoy before the seeker re-acquires the true target; `0` = a decoy is permanent. Optional, default 0. |
+| `launchMass` | number | Total mass at launch, propellant included, kg. **Optional** — energy model (below). |
+| `propellantMass` | number | Propellant mass, kg; burns at a constant rate over `boostTime` + `sustainTime`. |
+| `boostThrust` | number | Thrust during the boost phase, N. |
+| `boostTime` | number | Boost-phase duration, s. |
+| `sustainThrust` | number | Thrust during the sustain phase, N. |
+| `sustainTime` | number | Sustain-phase duration, s. |
+| `referenceArea` | number | Reference area for the drag calculation, m². |
+| `cd0` | number | Zero-lift drag coefficient (dimensionless). |
+| `clMax` | number | Maximum lift coefficient (dimensionless); bounds the available aero g. |
+| `loftAngle` | number | Loft climb angle, rad, for long shots; `0` = fly level. |
+
+The ten energy fields (`launchMass` … `loftAngle`) are all **optional and default to 0**.
+A file that sets `launchMass`, `propellantMass`, `referenceArea`, and `cd0` (all > 0)
+gets the physical **boost/sustain/coast energy model** (`MissileKinematics`): the missile
+accelerates under boost, sustains, then coasts on — its speed is integrated from thrust
+and drag each tick, its turn is capped by the lower of `maxTurnG` and the available
+aero g, and it exhausts when the propellant is gone *and* it has bled below the speed
+floor (or when it passes `maxRange`). A file without them (or with any of those four
+zero) falls back to the legacy constant-speed / range-timer model, so old files keep
+working unchanged.
 
 ### Example
 
@@ -138,9 +158,20 @@ Three layers, from loose to strict:
   "name": "AIM-120D", "foxNumber": 3, "isRadarGuided": true,
   "speed": 1100, "maxRange": 160000, "launchRange": 120000, "lockRange": 80000,
   "maxAspect": 1.2, "maxTurnG": 40, "pk": 0.6, "proximity": 20,
-  "seekerRange": 30000, "seekerError": 25, "reacquireDelay": 0
+  "seekerRange": 30000, "seekerError": 25, "reacquireDelay": 0,
+  "launchMass": 161, "propellantMass": 55, "boostThrust": 86000, "boostTime": 2.0,
+  "sustainThrust": 22000, "sustainTime": 6.0, "referenceArea": 0.032, "cd0": 0.2,
+  "clMax": 4.0, "loftAngle": 0.6
 }
 ```
+
+The ten bundled missile families are calibrated to realistic per-missile values (T2.1d):
+a real total mass, a real frontal area from the real body diameter, a propellant fraction
+of roughly 30–55% of the total mass, and `clMax` 4.0 (a realistic available aero-g).
+The boost/sustain structure, the design max-speed cap, and the loft angle are the
+per-missile *design* choices that set the speed profile. When you add a new missile,
+start from a real spec sheet: measure the body diameter for `referenceArea`
+(π/4·d²), take the total mass and a propellant fraction, and keep `clMax` near 4.0.
 
 The four guidance categories map onto `foxNumber` + `isRadarGuided`: **IR** (Fox 1,
 `isRadarGuided: false`), **SARH** (Fox 2, `true`), **ARH** (Fox 3, `true`), and **SAM**
@@ -151,7 +182,9 @@ The four guidance categories map onto `foxNumber` + `isRadarGuided`: **IR** (Fox
 `JsonLoadingTests` loads every file in `data/missiles` and checks the name, Fox number,
 radar-vs-IR flag, and plausible ranges — including that the guidance limit implies a
 physical turn rate at the missile's design speed (0.05–1.2 rad/s) and never exceeds
-60 g.
+60 g. The energy fields are optional and not range-checked yet; a file that sets them
+gets the physical energy model, one that omits them keeps the legacy constant-speed
+model.
 
 ## Adding a map
 

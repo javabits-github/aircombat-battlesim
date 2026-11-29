@@ -9,4 +9,10 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
+  <!-- Expose internals to the core test assembly (a testability seam, e.g. to drive a
+       derived EW-suite value directly in a focused unit test). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="AirCombat.Core.Tests" />
+  </ItemGroup>
+
 </Project>

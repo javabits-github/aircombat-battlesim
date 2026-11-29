@@ -112,6 +112,15 @@ the single most important design rule in the project.
   held by the battle (defaulting to the built-ins, or loaded from `data/missiles/*.json`).
   An airframe *names* its missiles in its JSON; the names are resolved against the
   catalog at load time, so each airframe (in any era) fields its own realistic load.
+  The flight model is a **boost/sustain/coast energy model** (T2.1): the type declares a
+  mass, a propellant, a thrust profile, and an aerodynamic drag/lift, and
+  `MissileKinematics` integrates the speed (thrust − drag − gravity) and bounds the turn
+  by the available aero g (`q·S·ClMax/m`). A type without those fields falls back to the
+  legacy constant-speed model, so old data keeps working. The same model is integrated over
+  a straight flight to estimate the **launch envelope** (T2.1b): the maximum range and the
+  *no-escape range* (the range within which the missile can still close on a fleeing
+  target), both as a function of launch altitude/speed and target altitude. The launch gate
+  and the pilot's weapon selection use that estimate (see [Honest sensing](#honest-sensing)).
 - **Maneuvers.** Combat maneuvers are data too: a `ManeuverKind` + a profile in
   `Maneuvers` (24 named profiles — combat spread, break, scissors, yo-yos, immelmann,
   split S, lag displacement roll, …). A pilot runs a maneuver as a timed profile; there is
@@ -151,6 +160,24 @@ The quality bar scales with skill (`Contact.MinQualityForSkill`: 0.55 at skill 0
 skill 1, 0.45 at the default 0.5) — a better pilot will shoot on a worse track. The gate
 lives in both the pilot's `InEnvelope` (weapon selection) and `WeaponsSystem.TryLaunchMissile`
 (the fire gate), so the decision and the gate agree.
+
+The launch gate also enforces the **launch envelope** (T2.1b): a missile is only fired if
+the target is within its *no-escape range* — the range within which the missile can still
+close on the target before it runs out of energy. That range is estimated on the fly from
+the energy model (the same one that steps the live missile) as a function of the launch
+altitude and speed (the missile inherits the launcher's velocity, so a faster launch has a
+longer envelope) and the target's altitude (climbing to a higher target costs energy, so the
+envelope shrinks) and the target's radial velocity (a fleeing target shrinks it further). The
+target's escape is modeled honestly (the T1.4 evade reflex, T2.1c): it flies straight on its
+current heading for the reflex (a representative 0.5 s — the median of the skill-scaled
+0.25–0.75 s; the launcher does not know the target's skill), then breaks to flee radially at
+its full speed, so a target that is not already fleeing shrinks the range further; a shot
+whose fly-out is shorter than the reflex is effectively unavoidable. A target already fleeing
+radially (a tail-chase) keeps running, so the reflex is a no-op for it. The design
+`LaunchRange` is kept as a hard cap on top. The pilot's `InEnvelope` and the fire gate use
+the same estimate, so the decision and the gate agree; the pilot's launch aggressiveness
+(`LaunchRangePct`) scales the usable range so a conservative pilot waits until the target is
+closer than the full envelope.
 
 ## The unified entity model
 
