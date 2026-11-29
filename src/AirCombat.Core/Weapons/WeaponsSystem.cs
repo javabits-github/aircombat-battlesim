@@ -63,9 +63,11 @@ public sealed class WeaponsSystem
         // the pilot's InEnvelope decision (a conservative pilot waits until the target is
         // closer than the full envelope before firing).
         var toTarget = estPos - launcher.Pos;
-        var fleeing = Math.Max(0.0, Vec3.Dot(targetContact.EstimatedVelocity, toTarget.Normalized));
+        var targetVel = targetContact.EstimatedVelocity;
+        var fleeing = Math.Max(0.0, Vec3.Dot(targetVel, toTarget.Normalized));
+        var targetSpeed = targetVel.Length; // the estimated airspeed (the post-break radial speed)
         var launchSpeed = type.Speed + launcher.Speed;
-        var rne = MissileKinematics.NoEscapeRange(type, launcher.Pos.Z, launchSpeed, estPos.Z, fleeing, _sim.Weather);
+        var rne = MissileKinematics.NoEscapeRange(type, launcher.Pos.Z, launchSpeed, estPos.Z, fleeing, targetSpeed, MissileKinematics.EvadeReactionTime, _sim.Weather);
         var maxLaunch = Math.Min(type.LaunchRange, Math.Max(0.0, rne)) * launchPct;
         if (dist > maxLaunch) return false;
 

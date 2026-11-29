@@ -381,17 +381,21 @@ public class MissileKinematicsTests
         var t = EnergyType();
         var weather = Weather.Clear();
         var rmax = MissileKinematics.MaxRange(t, 1_000, 850, 1_000, weather);
-        var rne = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 300, weather); // fleeing at 300 m/s
+        // A tail-chase (fleeing directly away, so radial == speed): the evade reflex is a
+        // no-op (the target keeps running), so the no-escape range is the straight-fleeing one.
+        var rne = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 300, 300, MissileKinematics.EvadeReactionTime, weather);
         Assert.True(rne < rmax, $"Expected the no-escape range to be less than the max range for a fleeing target (rne={rne}, rmax={rmax})");
     }
 
     [Fact]
-    public void NoEscapeRange_Equals_MaxRange_For_NonFleeing_Target()
+    public void NoEscapeRange_Equals_MaxRange_For_Stationary_Target()
     {
         var t = EnergyType();
         var weather = Weather.Clear();
         var rmax = MissileKinematics.MaxRange(t, 1_000, 850, 1_000, weather);
-        var rne = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 0, weather); // not fleeing
+        // A stationary target (not fleeing and not moving) cannot break away, so the full
+        // max range applies.
+        var rne = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 0, 0, MissileKinematics.EvadeReactionTime, weather);
         Assert.Equal(rmax, rne, 3);
     }
 
@@ -400,8 +404,9 @@ public class MissileKinematicsTests
     {
         var t = EnergyType();
         var weather = Weather.Clear();
-        var rneSlow = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 100, weather);
-        var rneFast = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 400, weather);
+        // Tail-chases (radial == speed): the reflex is a no-op, so only the radial speed varies.
+        var rneSlow = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 100, 100, MissileKinematics.EvadeReactionTime, weather);
+        var rneFast = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 400, 400, MissileKinematics.EvadeReactionTime, weather);
         Assert.True(rneFast < rneSlow, $"Expected the no-escape range to decrease with the target's radial speed (slow={rneSlow}, fast={rneFast})");
     }
 
@@ -412,9 +417,49 @@ public class MissileKinematicsTests
     [Fact]
     public void NoEscapeRange_Legacy_Scales_With_Fleeing()
     {
-        // The legacy no-escape range is MaxRange * (1 - fleeing/Speed).
-        var rne = MissileKinematics.NoEscapeRange(LegacyType(), 1_000, 850, 1_000, 425, Weather.Clear()); // fleeing at half speed
+        // The legacy no-escape range is MaxRange * (1 - fleeing/Speed). The target speed and
+        // reaction time are ignored for a legacy (non-energy-model) missile.
+        var rne = MissileKinematics.NoEscapeRange(LegacyType(), 1_000, 850, 1_000, 425, 425, MissileKinematics.EvadeReactionTime, Weather.Clear()); // fleeing at half speed
         Assert.Equal(28_000 * 0.5, rne, 3);
+    }
+
+    // --- Evade reflex (T1.4, T2.1c) -------------------------------------------------
+
+    [Fact]
+    public void NoEscapeRange_Crossing_Target_Escapes_After_The_Reflex()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        var rmax = MissileKinematics.MaxRange(t, 1_000, 850, 1_000, weather);
+        // A crossing target: not fleeing radially (radial = 0) but moving at full speed.
+        // After the evade reflex it breaks to flee radially, gaining distance and shrinking
+        // the no-escape range (the missile must close on a target that is now running away).
+        var rne = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 0, 300, MissileKinematics.EvadeReactionTime, weather);
+        Assert.True(rne < rmax, $"Expected a crossing target to shrink the no-escape range (rne={rne}, rmax={rmax})");
+    }
+
+    [Fact]
+    public void NoEscapeRange_TailChase_Unaffected_By_The_Reflex()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        // A tail-chase (fleeing directly away, radial == speed) keeps running, so the evade
+        // reflex is a no-op: the no-escape range is identical with and without the delay.
+        var rneInstant = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 300, 300, 0.0, weather);
+        var rneDelayed = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 300, 300, MissileKinematics.EvadeReactionTime, weather);
+        Assert.Equal(rneInstant, rneDelayed, 3);
+    }
+
+    [Fact]
+    public void NoEscapeRange_Crossing_Target_Escapes_More_When_Faster()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        // A faster crossing target breaks to a higher radial speed after the reflex, gaining
+        // more distance and shrinking the no-escape range further.
+        var rneSlow = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 0, 200, MissileKinematics.EvadeReactionTime, weather);
+        var rneFast = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 0, 400, MissileKinematics.EvadeReactionTime, weather);
+        Assert.True(rneFast < rneSlow, $"Expected a faster crossing target to shrink the no-escape range more (slow={rneSlow}, fast={rneFast})");
     }
 
     [Fact]

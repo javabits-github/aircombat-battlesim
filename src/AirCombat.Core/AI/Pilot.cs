@@ -1543,13 +1543,18 @@ public sealed class Pilot
         // velocity (honest sensing). A target that is not fleeing (radial ≤ 0) imposes no
         // extra constraint — the full launch range applies.
         var toTarget = c.EstimatedPosition - Aircraft.Pos;
-        var fleeing = Math.Max(0.0, Vec3.Dot(c.EstimatedVelocity, toTarget.Normalized));
+        var targetVel = c.EstimatedVelocity;
+        var fleeing = Math.Max(0.0, Vec3.Dot(targetVel, toTarget.Normalized));
+        var targetSpeed = targetVel.Length; // the estimated airspeed (the post-break radial speed)
         // T2.1(b): the no-escape range from the energy model (launch altitude/speed + target
         // altitude + the target's radial velocity), not the scalar MaxRange. The missile
         // inherits the launcher's velocity, so a faster launch has more energy and a longer
         // no-escape range; a higher target altitude (the missile must climb) shortens it.
+        // T2.1(c): the target's escape is delayed by its evade reflex (T1.4) — it flies
+        // straight during the reflex, then breaks to flee at its full speed, so a target that
+        // is not already fleeing shrinks the range (a short-fly-out shot is unavoidable).
         var launchSpeed = type.Speed + Aircraft.Speed;
-        var noEscape = MissileKinematics.NoEscapeRange(type, Aircraft.Pos.Z, launchSpeed, c.EstimatedPosition.Z, fleeing, _weather);
+        var noEscape = MissileKinematics.NoEscapeRange(type, Aircraft.Pos.Z, launchSpeed, c.EstimatedPosition.Z, fleeing, targetSpeed, MissileKinematics.EvadeReactionTime, _weather);
         // The pilot's launch aggressiveness scales the usable range: a conservative pilot
         // (LaunchRangePct < 1) waits until the target is closer than the full envelope
         // before firing, trading reach for a better shot. The usable range is the lesser of

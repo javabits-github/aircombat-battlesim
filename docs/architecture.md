@@ -168,10 +168,16 @@ the energy model (the same one that steps the live missile) as a function of the
 altitude and speed (the missile inherits the launcher's velocity, so a faster launch has a
 longer envelope) and the target's altitude (climbing to a higher target costs energy, so the
 envelope shrinks) and the target's radial velocity (a fleeing target shrinks it further). The
-design `LaunchRange` is kept as a hard cap on top. The pilot's `InEnvelope` and the fire
-gate use the same estimate, so the decision and the gate agree; the pilot's launch
-aggressiveness (`LaunchRangePct`) scales the usable range so a conservative pilot waits until
-the target is closer than the full envelope.
+target's escape is modeled honestly (the T1.4 evade reflex, T2.1c): it flies straight on its
+current heading for the reflex (a representative 0.5 s — the median of the skill-scaled
+0.25–0.75 s; the launcher does not know the target's skill), then breaks to flee radially at
+its full speed, so a target that is not already fleeing shrinks the range further; a shot
+whose fly-out is shorter than the reflex is effectively unavoidable. A target already fleeing
+radially (a tail-chase) keeps running, so the reflex is a no-op for it. The design
+`LaunchRange` is kept as a hard cap on top. The pilot's `InEnvelope` and the fire gate use
+the same estimate, so the decision and the gate agree; the pilot's launch aggressiveness
+(`LaunchRangePct`) scales the usable range so a conservative pilot waits until the target is
+closer than the full envelope.
 
 ## The unified entity model
 

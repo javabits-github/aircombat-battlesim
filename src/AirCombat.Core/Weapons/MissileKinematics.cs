@@ -216,6 +216,19 @@ public static class MissileKinematics
     private const double RangeDt = 0.5;
 
     /// <summary>
+    /// The representative evade reflex (s): the delay between a missile-approach warning and
+    /// the target's defensive break. The T1.4 reaction gate holds the Evade decision for 25%
+    /// of the skill-scaled reaction time (0.25–0.75 s); the envelope uses the median of that
+    /// range (a typical, mid-skill pilot) as a coarse, honest model parameter — the launcher
+    /// does not know the target's skill. The launch envelope models the reflex honestly: the
+    /// target flies straight on its current heading during it, then breaks to flee radially at
+    /// its full speed. A shot whose fly-out is shorter than the reflex is effectively
+    /// unavoidable (the missile arrives before the target can break); a longer one lets the
+    /// target break away.
+    /// </summary>
+    public const double EvadeReactionTime = 0.5;
+
+    /// <summary>
     /// Integrate the missile's energy model over a straight flight following a constant
     /// flight-path angle, and return the total path distance covered (<c>range</c>) and the
     /// maximum net gap closed on a radially-fleeing target (<c>maxClosure</c>). This is the
@@ -232,7 +245,7 @@ public static class MissileKinematics
     /// </summary>
     private static (double range, double maxClosure) IntegrateFlight(
         MissileType t, double launchAltitude, double launchSpeed, double pathAngle,
-        double targetRadialSpeed, Weather weather)
+        double targetRadialSpeed, double targetSpeed, double reactionTime, Weather weather)
     {
         var dt = RangeDt;
         var v = Math.Max(1.0, launchSpeed);
@@ -249,9 +262,17 @@ public static class MissileKinematics
             v = MathUtil.Clamp(v + dvDt * dt, 0.0, t.Speed);
             dist += v * dt;
             age += dt;
-            // The net gap closed on a target fleeing radially at targetRadialSpeed: the
-            // missile's path distance minus the distance the target has gained.
-            var closure = dist - targetRadialSpeed * age;
+            // The net gap closed on the target: the missile's path distance minus the
+            // distance the target has gained (T1.4 evade reflex). The target flies straight
+            // on its current heading (its present radial speed) during the reflex, then
+            // breaks to flee radially at its full speed. A shot whose fly-out is shorter than
+            // the reflex closes the full gap (unavoidable); a longer one lets the target break
+            // away. A target already fleeing radially (targetRadialSpeed == targetSpeed, a
+            // tail-chase) keeps running, so the reflex is a no-op and this reduces to the
+            // straight-fleeing model.
+            var targetGained = targetRadialSpeed * Math.Min(age, reactionTime)
+                             + targetSpeed * Math.Max(0.0, age - reactionTime);
+            var closure = dist - targetGained;
             if (closure > maxClosure) maxClosure = closure;
             if (PropellantExhausted(t, age) && v < SpeedFloor) break;
         }
@@ -266,17 +287,17 @@ public static class MissileKinematics
     /// </summary>
     private static (double range, double maxClosure) IterateFlight(
         MissileType t, double launchAltitude, double launchSpeed, double targetAltitude,
-        double targetRadialSpeed, Weather weather)
+        double targetRadialSpeed, double targetSpeed, double reactionTime, Weather weather)
     {
         var radial = Math.Max(0.0, targetRadialSpeed);
-        var (range, maxClosure) = IntegrateFlight(t, launchAltitude, launchSpeed, 0.0, radial, weather);
+        var (range, maxClosure) = IntegrateFlight(t, launchAltitude, launchSpeed, 0.0, radial, targetSpeed, reactionTime, weather);
         // A few damped iterations (the map is a contraction, so this converges fast): the
         // path angle to the target depends on the range, which is what the integration
         // solves for. Kept small — the range estimate is a coarse gate called often.
         for (var i = 0; i < 4; i++)
         {
             var pathAngle = Math.Atan2(targetAltitude - launchAltitude, Math.Max(1.0, range));
-            var (r, c) = IntegrateFlight(t, launchAltitude, launchSpeed, pathAngle, radial, weather);
+            var (r, c) = IntegrateFlight(t, launchAltitude, launchSpeed, pathAngle, radial, targetSpeed, reactionTime, weather);
             var next = 0.5 * range + 0.5 * r; // damped (the map is a contraction)
             if (Math.Abs(next - range) < 1.0) return (next, c);
             range = next;
@@ -298,23 +319,29 @@ public static class MissileKinematics
     public static double MaxRange(MissileType t, double launchAltitude, double launchSpeed, double targetAltitude, Weather weather)
     {
         if (!HasEnergyModel(t)) return t.MaxRange;
-        return IterateFlight(t, launchAltitude, launchSpeed, targetAltitude, 0.0, weather).range;
+        // The target params (radial speed, airspeed, reaction time) only affect the no-escape
+        // closure, not the missile's own range, so MaxRange passes zeros (a non-fleeing target).
+        return IterateFlight(t, launchAltitude, launchSpeed, targetAltitude, 0.0, 0.0, 0.0, weather).range;
     }
 
     /// <summary>
     /// The no-escape range (m): the maximum range from which a missile of type
-    /// <paramref name="t"/> can still close on a target that is fleeing radially at
-    /// <paramref name="targetRadialSpeed"/> m/s (a tail-chase). Beyond it the missile runs out
-    /// of energy before it closes the gap, so the launch is a waste. A target that is not
-    /// fleeing (radial ≤ 0) imposes no extra constraint — the full <see cref="MaxRange"/>
-    /// applies. For a missile without the energy model, returns the legacy estimate
-    /// (<c>MaxRange · (1 − radial/Speed)</c>).
+    /// <paramref name="t"/> can still close on a target. The target's escape is modeled
+    /// honestly (the T1.4 evade reflex): it flies straight on its current heading — its present
+    /// radial speed <paramref name="targetRadialSpeed"/> — for <paramref name="reactionTime"/>
+    /// seconds after the warning, then breaks to flee radially at its full
+    /// <paramref name="targetSpeed"/>. Beyond the no-escape range the missile runs out of
+    /// energy before it closes the gap, so the launch is a waste. A target already fleeing
+    /// radially (a tail-chase, radial == speed) keeps running, so the reflex is a no-op; a
+    /// target that is not fleeing (radial ≤ 0) but moving breaks away after the reflex and
+    /// shrinks the range. For a missile without the energy model, returns the legacy estimate
+    /// (<c>MaxRange · (1 − radial/Speed)</c>) — the reflex is a feature of the energy model.
     /// </summary>
-    public static double NoEscapeRange(MissileType t, double launchAltitude, double launchSpeed, double targetAltitude, double targetRadialSpeed, Weather weather)
+    public static double NoEscapeRange(MissileType t, double launchAltitude, double launchSpeed, double targetAltitude, double targetRadialSpeed, double targetSpeed, double reactionTime, Weather weather)
     {
         if (!HasEnergyModel(t))
             return t.MaxRange * (1.0 - Math.Max(0.0, targetRadialSpeed) / Math.Max(1.0, t.Speed));
-        var (range, maxClosure) = IterateFlight(t, launchAltitude, launchSpeed, targetAltitude, targetRadialSpeed, weather);
+        var (range, maxClosure) = IterateFlight(t, launchAltitude, launchSpeed, targetAltitude, targetRadialSpeed, targetSpeed, reactionTime, weather);
         return Math.Min(range, maxClosure);
     }
 }
