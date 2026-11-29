@@ -1,3 +1,4 @@
+using AirCombat.Core.Vectors;
 using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core.Air;
@@ -77,11 +78,45 @@ public sealed class AircraftModel
     public required double VisualRange { get; init; }
 
     /// <summary>
-    /// Relative radar cross-section. 1.0 = conventional. Radar detection range scales
-    /// with RCS to the 1/4 power, so a stealth airframe (RCS 0.05) is detected at
-    /// roughly half the range of a conventional one.
+    /// Nominal relative radar cross-section. 1.0 = conventional. Radar detection range
+    /// scales with RCS to the 1/4 power, so a stealth airframe (RCS 0.05) is detected at
+    /// roughly half the range of a conventional one. This is the fallback used for every
+    /// aspect when no aspect values are set — a conventional airframe's RCS is roughly
+    /// aspect-independent, so the single scalar is the honest approximation for it.
     /// </summary>
     public double Rcs { get; init; } = 1.0;
+
+    /// <summary>Relative RCS seen from the front (0° off the nose). 0 = not set (use <see cref="Rcs"/>).</summary>
+    public double RcsFront { get; init; }
+
+    /// <summary>Relative RCS seen from the side (90° off the nose). 0 = not set (use <see cref="Rcs"/>).</summary>
+    public double RcsSide { get; init; }
+
+    /// <summary>Relative RCS seen from the rear (180° off the nose). 0 = not set (use <see cref="Rcs"/>).</summary>
+    public double RcsRear { get; init; }
+
+    /// <summary>
+    /// The RCS for a given aspect angle (rad, 0 = dead ahead, ±π = dead astern): linear
+    /// interpolation between the front (0°), side (90°), and rear (180°) anchors. A radar
+    /// sees a stealth airframe very differently nose-on than broadside, and the ¼-power
+    /// range law turns that RCS contrast into a detection-range contrast (T2.3). When no
+    /// aspect values are set (all zero) the nominal scalar <see cref="Rcs"/> is returned
+    /// for every aspect. The result is clamped to ≥ 0 so invalid data cannot make the
+    /// ¼-power range scale NaN.
+    /// </summary>
+    public double RcsAt(double aspect)
+    {
+        if (RcsFront <= 0 && RcsSide <= 0 && RcsRear <= 0)
+            return Math.Max(0, Rcs);
+
+        var theta = Math.Abs(MathUtil.WrapAngle(aspect)); // 0..π
+        var halfPi = Math.PI / 2;
+        var t = theta < halfPi ? theta / halfPi : (theta - halfPi) / halfPi;
+        var r = theta < halfPi
+            ? RcsFront + (RcsSide - RcsFront) * t
+            : RcsSide + (RcsRear - RcsSide) * t;
+        return Math.Max(0, r);
+    }
 
     /// <summary>Effective range of the ECM jammer in m. 0 = no jammer fitted.</summary>
     public double JammerRange { get; init; } = 0;

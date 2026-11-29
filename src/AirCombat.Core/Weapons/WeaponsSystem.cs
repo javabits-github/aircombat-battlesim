@@ -191,8 +191,11 @@ public sealed class WeaponsSystem
             launcherPos = air?.Pos ?? Vec3.Zero;
         }
 
-        var rcs = target.Model.Rcs;
-        var stealthFactor = Math.Pow(Math.Max(0, rcs), 0.25);
+        // The RCS the launcher's radar sees: aspect-dependent (T2.3) — the angle between
+        // the target's nose and the line from the target to the launcher.
+        var aspect = MathUtil.WrapAngle(Vec3.HeadingOf(launcherPos - target.Pos) - target.Heading);
+        var rcs = target.Model.RcsAt(aspect);
+        var stealthFactor = Math.Pow(rcs, 0.25);
         var distToLauncher = (target.Pos - launcherPos).Length;
         var ew = _sim.GetEwSuite(target.Id);
         var jammed = ew != null && ew.Jamming && distToLauncher < target.Model.JammerRange;

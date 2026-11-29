@@ -143,9 +143,12 @@ public sealed class GroundSensorSystem
                 var dist = (a.Pos - g.Position).Length;
                 if (dist > baseRange) continue;
 
-                // Stealth shrinks radar range (¼ power law). X7: clamp Rcs to ≥ 0 so a
-                // negative (invalid) value can't make Math.Pow return NaN.
-                var stealthFactor = Math.Pow(Math.Max(0, a.Model.Rcs), 0.25);
+                // Stealth shrinks radar range (¼ power law). The RCS is aspect-dependent
+                // (T2.3): the angle between the target's nose and the line from the
+                // target to the radar selects the front/side/rear lobe. RcsAt clamps to
+                // ≥ 0, so invalid data cannot make the ¼-power scale NaN (X7).
+                var aspect = MathUtil.WrapAngle(Vec3.HeadingOf(g.Position - a.Pos) - a.Heading);
+                var stealthFactor = Math.Pow(a.Model.RcsAt(aspect), 0.25);
                 if (dist > baseRange * stealthFactor) continue;
 
                 // Radar horizon (Earth curvature). The horizon is a *horizontal* distance,

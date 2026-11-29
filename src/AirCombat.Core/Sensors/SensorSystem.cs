@@ -179,9 +179,16 @@ public sealed class SensorSystem
                 if (dist > radarRange && dist > visualRange && dist > irLockRange) continue;
                 if (!HasLineOfSight(a, e)) continue;
 
-                // Stealth shrinks the range at which radar sees the target. X7: clamp Rcs
-                // to ≥ 0 so a negative (invalid) value can't make Math.Pow return NaN.
-                var stealthFactor = Math.Pow(Math.Max(0, e.Model.Rcs), 0.25);
+                // Stealth shrinks the range at which radar sees the target. The RCS is
+                // aspect-dependent (T2.3): the angle between the target's nose and the
+                // line from the target to us selects the front/side/rear lobe, so a
+                // stealth airframe presents a very different cross-section nose-on than
+                // broadside. The aspect uses the true geometry — like the jammer read,
+                // RCS is a physical property of the target, not a measurement; what is
+                // *reported* (the noisy position) stays honest. RcsAt clamps to ≥ 0, so
+                // invalid data cannot make the ¼-power scale NaN (X7).
+                var aspect = MathUtil.WrapAngle(Vec3.HeadingOf(a.Pos - e.Pos) - e.Heading);
+                var stealthFactor = Math.Pow(e.Model.RcsAt(aspect), 0.25);
                 var effectiveRadarRange = radarRange * stealthFactor;
 
                 // A jamming target degrades our radar. (X12: this reads the *previous*

@@ -141,6 +141,49 @@ public class GroundTests
             $"Expected the reported (radial) velocity to be within the ~3 m/s Doppler noise for tangential motion, got {contact.EstimatedVelocity.Length:F1} m/s (true speed {a.Speed} m/s)");
     }
 
+    // --- Aspect-dependent RCS (T2.3) ----------------------------------------------
+
+    [Fact]
+    public void A_Ground_Radar_Sees_Stealth_From_The_Aspect_Not_The_Scalar()
+    {
+        // The radar sits due west of the target, so a target flying west (toward the
+        // radar) presents its nose, and one flying north presents its side. At 20 km the
+        // broadside range (80 km × 0.075^0.25 ≈ 41.9 km) detects it, but the nose-on
+        // range (80 km × 0.0025^0.25 ≈ 17.9 km) does not.
+        var (simFront, radarFront, tgtFront) = GroundAspectPair(targetHeading: -Math.PI / 2); // nose-on
+        simFront.GroundSensors.Update();
+        Assert.DoesNotContain(radarFront.Contacts, c => c.TargetId == tgtFront.Id);
+
+        var (simSide, radarSide, tgtSide) = GroundAspectPair(targetHeading: 0); // broadside
+        simSide.GroundSensors.Update();
+        Assert.Contains(radarSide.Contacts, c => c.TargetId == tgtSide.Id);
+    }
+
+    private static (BattleSimulation sim, GroundRadar radar, Aircraft target) GroundAspectPair(double targetHeading)
+    {
+        var sim = NewSim();
+        var radar = new GroundRadar(sim.NextId())
+        {
+            Name = "EW Radar",
+            Faction = Faction.Red,
+            Position = new Vec3(0, 0, 0),
+            Range = 80_000,
+            Height = 100,
+        };
+        sim.AddGroundUnit(radar);
+        var stealth = new AircraftModel
+        {
+            Name = "Stealth", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
+            MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
+            StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
+            MaxAltitude = 16_000, RadarRange = 45_000, VisualRange = 6_000,
+            Rcs = 0.03, RcsFront = 0.0025, RcsSide = 0.075, RcsRear = 0.025,
+        };
+        var target = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 0, 8_000), model: stealth, heading: targetHeading);
+        sim.Aircraft.Add(target);
+        return (sim, radar, target);
+    }
+
     // --- Track persistence / coasting (X11) --------------------------------------
 
     [Fact]

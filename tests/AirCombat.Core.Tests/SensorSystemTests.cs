@@ -67,6 +67,47 @@ public class SensorSystemTests
         return (sim, observer, target);
     }
 
+    // --- Aspect-dependent RCS (T2.3) ----------------------------------------------
+
+    /// <summary>
+    /// A stealth airframe with published-style aspect values (F-35C-ish): a ~30× RCS
+    /// contrast nose-on vs broadside, which the ¼-power law turns into a 1.78× range
+    /// contrast.
+    /// </summary>
+    private static AircraftModel StealthModel() => new()
+    {
+        Name = "Stealth", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
+        MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
+        StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
+        MaxAltitude = 16_000, RadarRange = 45_000, VisualRange = 6_000,
+        Rcs = 0.03, RcsFront = 0.0025, RcsSide = 0.075, RcsRear = 0.025,
+    };
+
+    [Fact]
+    public void Stealth_Front_Aspect_Is_Detected_Later_Than_Side_Aspect()
+    {
+        // The target sits 15 km east of the observer — between the two shrunken ranges:
+        //   broadside: 45 km × 0.075^0.25  ≈ 23.5 km  → detected
+        //   nose-on:   45 km × 0.0025^0.25 ≈ 10.1 km  → not detected
+        // (Visual is 6 km and the IR lock 4 km, so only the radar can reach it.)
+        var (simFront, obsFront, tgtFront) = AspectPair(targetHeading: -Math.PI / 2); // nose-on
+        simFront.Sensors.UpdateContacts();
+        Assert.DoesNotContain(obsFront.OwnContacts, c => c.TargetId == tgtFront.Id);
+
+        var (simSide, obsSide, tgtSide) = AspectPair(targetHeading: 0); // broadside
+        simSide.Sensors.UpdateContacts();
+        Assert.Contains(obsSide.OwnContacts, c => c.TargetId == tgtSide.Id);
+    }
+
+    private static (BattleSimulation sim, Aircraft observer, Aircraft target) AspectPair(double targetHeading)
+    {
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(15_000, 0, 8_000), model: StealthModel(), heading: targetHeading);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+        return (sim, observer, target);
+    }
+
     // --- No god-view -------------------------------------------------------------
 
     [Fact]
