@@ -12,9 +12,9 @@ namespace AirCombat.Core.Air;
 ///   "clAlpha": 6.0, "stallAoA": 0.35,
 ///   "maxThrust": 115000, "militaryThrust": 70000, "maxG": 8, "maxSpeed": 590,
 ///   "stallSpeed": 130, "fuelCapacity": 3200, "fuelBurn": 0.85, "fuelReserve": 400,
-///   "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000,
+///   "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000, "irstRange": 0,
 ///   "rcs": 0.05, "rcsFront": 0.01, "rcsSide": 0.05, "rcsRear": 0.04,
-///   "jammerRange": 35000, "hasDataLink": true,
+///   "jammerRange": 35000, "hasDataLink": true, "stealth": false,
 ///   "gunAmmo": 600,
 ///   "missiles": [ { "name": "IR", "count": 4 }, { "name": "SARH", "count": 2 }, { "name": "ARH", "count": 2 } ]
 /// }
@@ -60,6 +60,8 @@ public sealed class AircraftModelFile
     public double RadarRange { get; set; }
     /// <summary>Visual detection range in m.</summary>
     public double VisualRange { get; set; }
+    /// <summary>Infrared search (IRST) range in m (0 = no IRST fitted).</summary>
+    public double IrstRange { get; set; }
     /// <summary>Relative radar cross-section (1.0 = conventional). The fallback for any aspect value that is not set.</summary>
     public double Rcs { get; set; } = 1.0;
     /// <summary>Relative RCS from the front (0 = not set; falls back to <see cref="Rcs"/>).</summary>
@@ -72,6 +74,8 @@ public sealed class AircraftModelFile
     public double JammerRange { get; set; }
     /// <summary>Whether this airframe has a tactical data link.</summary>
     public bool HasDataLink { get; set; }
+    /// <summary>Whether this airframe is a true-stealth design (emission control: radar off except in attack).</summary>
+    public bool Stealth { get; set; }
     /// <summary>Default gun rounds carried.</summary>
     public int GunAmmo { get; set; }
     /// <summary>The missiles carried by default (name references, resolved against the battle's catalog).</summary>
@@ -128,6 +132,8 @@ public sealed class AircraftModelFile
             MaxAltitude = MaxAltitude,
             RadarRange = RadarRange,
             VisualRange = VisualRange,
+            // 0 is a meaningful value (no IRST fitted), so no fallback is needed.
+            IrstRange = IrstRange,
             Rcs = Rcs,
             // Unset aspect values fall back to the nominal scalar, so a file that only
             // declares "rcs" (every pre-T2.3 file) keeps exactly its old behavior: the
@@ -137,6 +143,7 @@ public sealed class AircraftModelFile
             RcsRear = RcsRear > 0 ? RcsRear : Rcs,
             JammerRange = JammerRange,
             HasDataLink = HasDataLink,
+            Stealth = Stealth,
             GunAmmo = GunAmmo,
             Missiles = new List<MissileLoadSpec>(Missiles),
             Flares = Flares,

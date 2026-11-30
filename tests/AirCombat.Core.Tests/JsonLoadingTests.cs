@@ -27,8 +27,8 @@ public class JsonLoadingTests
           "name": "Fencer", "mass": 9500, "wingArea": 42, "cd0": 0.02, "kInduced": 0.10,
           "maxThrust": 115000, "militaryThrust": 70000, "maxG": 8, "maxSpeed": 590,
           "stallSpeed": 130, "fuelCapacity": 3200, "fuelBurn": 0.85, "fuelReserve": 400,
-          "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000,
-          "rcs": 0.05, "jammerRange": 35000, "hasDataLink": true,
+          "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000, "irstRange": 15000,
+          "rcs": 0.05, "jammerRange": 35000, "hasDataLink": true, "stealth": true,
           "gunAmmo": 600,
           "missiles": [ { "name": "IR", "count": 4 }, { "name": "SARH", "count": 2 }, { "name": "ARH", "count": 2 } ],
           "flares": 150, "chaff": 150
@@ -53,9 +53,11 @@ public class JsonLoadingTests
         Assert.Equal(16_000, m.MaxAltitude, 6);
         Assert.Equal(45_000, m.RadarRange, 6);
         Assert.Equal(6_000, m.VisualRange, 6);
+        Assert.Equal(15_000, m.IrstRange, 6);
         Assert.Equal(0.05, m.Rcs, 9);
         Assert.Equal(35_000, m.JammerRange, 6);
         Assert.True(m.HasDataLink);
+        Assert.True(m.Stealth);
         // Default weapons (the airframe's standard load).
         Assert.Equal(600, m.GunAmmo);
         Assert.Equal(4, m.Missiles.Single(s => s.Name == "IR").Count);
@@ -81,6 +83,8 @@ public class JsonLoadingTests
         Assert.Equal(1.0, m.Rcs, 9);       // conventional, not stealth
         Assert.Equal(0, m.JammerRange, 9); // no jammer fitted
         Assert.False(m.HasDataLink);
+        Assert.Equal(0, m.IrstRange, 9);   // no IRST fitted (the pre-IRST default)
+        Assert.False(m.Stealth);           // emission control is opt-in (the default is on-radar)
         // Omitted weapons default to a weaponless airframe (no missiles); countermeasures
         // default to 200 each, matching Loadout — not a misleading "fully loaded".
         Assert.Equal(0, m.GunAmmo);
@@ -168,6 +172,9 @@ public class JsonLoadingTests
             // WWII props have no radar (0) — they fight by visual/IR only.
             CheckRange(m.RadarRange, 0, 250_000, $"{label} radar range (m)");
             CheckRange(m.VisualRange, 1_000, 10_000, $"{label} visual range (m)");
+            // IRST: 0 = no IRST (the pre-IRST eras); the fitted modern sensors are
+            // 10–18 km, so 25 km leaves headroom while still catching a data error.
+            CheckRange(m.IrstRange, 0, 25_000, $"{label} IRST range (m)");
 
             // RCS (T2.3): the loader fills unset aspect values with the nominal scalar,
             // so all three must be positive (a zero would mean a schema drift dropped

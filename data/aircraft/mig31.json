@@ -15,6 +15,7 @@
   "maxAltitude": 19000,
   "radarRange": 200000,
   "visualRange": 6000,
+  "irstRange": 15000,
   "rcs": 2.0,
   "jammerRange": 30000,
   "hasDataLink": true,

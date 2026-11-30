@@ -37,12 +37,14 @@ every `*.json` file by its `name` field.
 | `maxAltitude` | number | Max service ceiling, m. |
 | `radarRange` | number | Radar detection range, m (for a conventional, non-stealth target). |
 | `visualRange` | number | Visual detection range, m. |
+| `irstRange` | number | Infrared search (IRST) detection range, m. `0` = no IRST fitted (the pre-IRST eras). The effective range is scaled by the target's aspect (rear = exhaust plume, hottest), altitude, and weather; it is independent of RCS, so a stealth target is visible to it. |
 | `rcs` | number | Nominal relative radar cross-section (1.0 = conventional; stealth < 1). The fallback for any aspect value that is not set. |
 | `rcsFront` | number | Relative RCS from the front (0° off the nose). Optional — falls back to `rcs`. |
 | `rcsSide` | number | Relative RCS from the side (90° off the nose). Optional — falls back to `rcs`. |
 | `rcsRear` | number | Relative RCS from the rear (180° off the nose). Optional — falls back to `rcs`. |
 | `jammerRange` | number | ECM jammer range, m (0 = no jammer). |
 | `hasDataLink` | bool | Whether the airframe has a tactical data link. |
+| `stealth` | bool | Whether the airframe is a true-stealth design that flies under **emission control** (T2.4b): its pilot keeps the radar off (silent running) except while actually attacking, so it is absent from the enemy's RWR until it commits. `false` (default) = radar on at all times. This is the emission discipline, distinct from `rcs` (which governs how hard the airframe is to *see* when something does emit at it) — see the "Emission control" section below. |
 | `gunAmmo` | int | Default gun rounds. Use the **real** cannon capacity (0 if the airframe has no gun — e.g. the J-20). |
 | `missiles` | array | Default missiles: `[{ "name": …, "count": … }]`, names resolved against the battle's `MissileCatalog`. |
 | `flares` | int | Default flares (counter IR missiles). Default 200. |
@@ -57,8 +59,8 @@ every `*.json` file by its `name` field.
   "maxThrust": 147000, "militaryThrust": 85000, "maxG": 9.0,
   "maxSpeed": 680, "stallSpeed": 140,
   "fuelCapacity": 3000, "fuelBurn": 0.9, "fuelReserve": 400,
-  "maxAltitude": 18000, "radarRange": 120000, "visualRange": 6000,
-  "rcs": 0.9, "jammerRange": 25000, "hasDataLink": true,
+  "maxAltitude": 18000, "radarRange": 120000, "visualRange": 6000, "irstRange": 12000,
+  "rcs": 0.9, "jammerRange": 25000, "hasDataLink": true, "stealth": false,
   "gunAmmo": 480,
   "missiles": [
     { "name": "AIM-9X", "count": 4 },
@@ -82,6 +84,18 @@ every `*.json` file by its `name` field.
   (their published RCS varies a lot with aspect — an F-35C is ~30× smaller nose-on than
   broadside). Conventional types can omit them: the scalar `rcs` is the honest
   approximation for an airframe whose RCS is roughly aspect-independent.
+- **IRST:** set `irstRange` for every airframe that carries an infrared search sensor —
+  all modern fighters do; the pre-IRST eras (WWII props, early cold-war jets) are `0`.
+  Real IRSTs detect fighter-sized targets at roughly 10–20 km depending on the IR band,
+  the target, and conditions; the shipped modern types declare 10–18 km. The effective
+  range is further scaled by the target's aspect (rear = plume, × 1.0; nose-on, × 0.4),
+  altitude (× 0.6 near the ground), and weather (× 0.1 in a full storm) — see the
+  "IRST" section below.
+- **Emission control:** set `stealth: true` for the four true-stealth designs (F-22,
+  F-35C, F-35A, J-20) and leave it `false` for everything else — including the
+  semi-stealth Rafale / Gripen / J-10C, which are shaped but not low-observable and
+  would not fly silent in practice. `AircraftDataTests` pins the exact set, so a data
+  edit that adds or drops the flag fails the gate.
 
 ### Fielding it
 
@@ -138,6 +152,66 @@ few times). The other 27 types (and the fictional Fencer) omit them: a conventio
 airframe's RCS is roughly aspect-independent, so the scalar `rcs` from every aspect is
 the honest approximation. `AircraftDataTests` pins the seven aspect sets and checks the
 stealth ordering (front < side; ≥ 5× for true stealth).
+
+### IRST (how detection uses it)
+
+IRST is a passive infrared search sensor (T2.4). It detects the engine exhaust plume,
+not the radar cross-section, so **stealth does not hide from it** — this is the sensor
+that "sees through" stealth. The effective range is the airframe's `irstRange` scaled
+by three target/condition factors:
+
+- **Aspect** — the angle between the target's nose and the line from the target to the
+  observer, interpolated between the front (× 0.4), side (× 0.7), and rear (× 1.0)
+  anchors. The plume points astern, so a target is hottest from behind and coolest
+  nose-on — the mirror image of stealth shaping.
+- **Altitude** — a target near the ground blends into the warm ground background
+  (× 0.6 at the surface, ≈ 1 above ~10 km).
+- **Weather** — clouds and precipitation absorb infrared (`Weather.IrFactor`: × 1 clear,
+  × 0.1 in a fully overcast, precipitating storm).
+
+Like radar, IRST is line-of-sight (terrain blocks it) and reports a noisy position
+estimate (no god-view). Unlike radar, it is **passive**: it never appears on the
+target's RWR. It is also coarser and lower-quality than radar, so where both reach the
+same target the radar contact wins the per-target best — IRST fills the gaps (stealth,
+jamming, beyond radar range). And an IRST contact is **not launch-worthy**: it tells
+the pilot a target is out there, but the pilot launches on its radar/IR/visual fix.
+`AircraftDataTests` pins the seventeen modern IRST ranges (10–18 km) and checks that
+the pre-IRST eras declare 0.
+
+### Emission control (how `stealth` is used)
+
+A `stealth: true` airframe flies under **emission control** (T2.4b): its pilot keeps
+the radar **off** (silent running) at all times except while in `Attack`, when it turns
+the radar on to get a fire-control fix and launch. The runtime state is
+`Aircraft.RadarOn`, set by the pilot each tick; the sensors, the RWR picture, and the
+jammer gate read it with a one-tick lag (they run earlier in the tick). The effects:
+
+- **No radar fixes while silent** — the sensor system makes no radar contacts for an
+  aircraft with the radar off, and reports `RadarState.Off`. Its passive sensors
+  (visual, IR, IRST) are unaffected: a silent stealth jet is blind at long range but
+  not at close range.
+- **Absent from the enemy's RWR** — the RWR picture skips a radar-off airframe
+  entirely, so a silent stealth jet is invisible to the target's RWR (the roadmap's
+  headline). The moment it turns the radar on, the RWR alerts. This also covers
+  *coasted* contacts: a track last updated by the radar coasts (still labelled
+  `Source = Radar`) for up to 3 s after the radar switches off, but the RWR drops it
+  immediately rather than alerting for the whole coast window.
+- **Jammer stays dark while silent** — jamming is an active emission, so a silent
+  stealth jet also keeps its jammer off. The one exception is an inbound missile:
+  self-protection beats stealth, so a silent jet still jams when attacked. For
+  non-stealth airframes (radar always on) the extra gate term is a no-op.
+- **The launch stays strict** — a stealth jet may *enter* `Attack` on a fresh passive
+  (IRST) picture, but it cannot *launch* on one: the launch gate re-applies the full
+  quality gate, so the jet enters Attack, turns its radar on, and fires on the live
+  radar fix that appears the next tick. Silent until launch.
+- **Data link is unaffected** — a silent jet still receives its allies' tracks over
+  the data link (the datalink is independent of its own radar), so networked fire
+  control works even while flying silent.
+
+The emission discipline is a property of the airframe (`AircraftModel.Stealth`), not
+of the RCS: a stealth target is *hard to see* (RCS, aspect) and *silent* (emission
+control) — the two are independent, which is why IRST is the sensor that "sees
+through" stealth. `AircraftDataTests` pins the exact four-airframe stealth set.
 
 ## Adding a missile
 

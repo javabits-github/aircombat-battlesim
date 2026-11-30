@@ -28,6 +28,7 @@ public class WeatherTests
                 (w.Visibility, w.CloudCover, w.Precipitation, w.WindSpeed, w.Temperature);
             var sensor = w.SensorFactor;
             var missile = w.MissileFactor;
+            var ir = w.IrFactor;
             var windVec = w.WindVector;
 
             w.Advance(10_000); // advance a long way
@@ -39,6 +40,7 @@ public class WeatherTests
             Assert.Equal(temp, w.Temperature);
             Assert.Equal(sensor, w.SensorFactor);
             Assert.Equal(missile, w.MissileFactor);
+            Assert.Equal(ir, w.IrFactor);
             Assert.Equal(windVec, w.WindVector);
         }
     }
@@ -146,17 +148,38 @@ public class WeatherTests
         var w = Weather.StormVarying();
         var sensorMin = 2.0; var sensorMax = -1.0;
         var missileMin = 2.0; var missileMax = -1.0;
+        var irMin = 2.0; var irMax = -1.0;
         var windMin = double.MaxValue; var windMax = double.MinValue;
         for (var i = 0; i < 400; i++)
         {
             w.Advance(10);
             sensorMin = Math.Min(sensorMin, w.SensorFactor); sensorMax = Math.Max(sensorMax, w.SensorFactor);
             missileMin = Math.Min(missileMin, w.MissileFactor); missileMax = Math.Max(missileMax, w.MissileFactor);
+            irMin = Math.Min(irMin, w.IrFactor); irMax = Math.Max(irMax, w.IrFactor);
             windMin = Math.Min(windMin, w.WindSpeed); windMax = Math.Max(windMax, w.WindSpeed);
         }
         Assert.True(sensorMax > sensorMin, "sensor factor should vary with the weather");
         Assert.True(missileMax > missileMin, "missile factor should vary with the weather");
+        Assert.True(irMax > irMin, "IR factor should vary with the weather");
         Assert.True(windMax > windMin, "wind vector magnitude should gust");
+    }
+
+    [Fact]
+    public void The_Ir_Factor_Is_1_When_Clear_And_0p16_In_A_Storm()
+    {
+        Assert.Equal(1.0, Weather.Clear().IrFactor, 9);
+        // Storm: full cloud (1.0) + heavy precipitation (0.85):
+        // 1 − 0.5·1.0 − 0.4·0.85 = 0.16.
+        Assert.Equal(0.16, Weather.Storm().IrFactor, 9);
+    }
+
+    [Fact]
+    public void The_Ir_Factor_Never_Drops_Below_0p1()
+    {
+        // Even a degenerate fully-clouded, fully-precipitating sky is clamped to the
+        // 0.1 floor — IRST is degraded in a whiteout, but never gone entirely.
+        var w = new Weather { CloudCover = 1.0, Precipitation = 1.0 };
+        Assert.Equal(0.1, w.IrFactor, 9); // 1 − 0.5 − 0.4 = exactly the floor
     }
 
     // --- Simulation wiring -------------------------------------------------------

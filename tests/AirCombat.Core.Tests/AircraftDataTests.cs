@@ -225,6 +225,92 @@ public class AircraftDataTests
         Assert.Equal(34 - AspectData.Count, uniform);
     }
 
+    // --- IRST (T2.4) -----------------------------------------------------------------
+
+    /// <summary>
+    /// The IRST range (m) each of the seventeen modern airframes declares. Pinned here so
+    /// a data edit that breaks the IRST set (or drops a field to 0) fails the gate. The
+    /// pre-IRST eras (WWII props, early cold-war jets) and the fictional Fencer declare
+    /// 0 (no IRST fitted) and are checked in the companion test.
+    /// </summary>
+    private static readonly Dictionary<string, double> IrstData = new()
+    {
+        ["F-22 Raptor"]        = 18_000,
+        ["F-35C Lightning II"] = 15_000,
+        ["F-35A Lightning II"] = 15_000,
+        ["F-15EX Eagle II"]    = 15_000,
+        ["F-16 Fighting Falcon"] = 12_000,
+        ["F/A-18F Super Hornet"] = 12_000,
+        ["Eurofighter Typhoon"] = 15_000,
+        ["Rafale C"]           = 15_000,
+        ["Gripen E"]           = 10_000,
+        ["Su-35S Flanker-E"]   = 12_000,
+        ["Su-30SM Flanker-H"]  = 12_000,
+        ["Su-34 Fullback"]     = 15_000,
+        ["MiG-29 Fulcrum"]     = 10_000,
+        ["MiG-31 Foxhound"]    = 15_000,
+        ["MiG-35 Fulcrum-E"]   = 10_000,
+        ["J-20 Mighty Dragon"] = 15_000,
+        ["J-10C Vigorous Dragon"] = 12_000,
+    };
+
+    [Fact]
+    public void Modern_Types_Field_Their_Announced_IRST_Ranges()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+
+        foreach (var (name, range) in IrstData)
+        {
+            var m = roster[name];
+            // Pin the declared value (a data drift fails here, not in a battle).
+            Assert.Equal(range, m.IrstRange, 6);
+            // Real IRSTs detect fighter-sized targets at roughly 10–20 km (depending on
+            // the IR band, the target, and conditions); the shipped values sit in that band.
+            Assert.True(m.IrstRange >= 10_000 && m.IrstRange <= 18_000,
+                $"{name}: IRST range {m.IrstRange} m is outside the plausible 10–18 km band");
+        }
+    }
+
+    [Fact]
+    public void Pre_IRST_Eras_Have_No_IRST()
+    {
+        // Every type *without* an IRST entry (the eight WWII props, the eight early
+        // cold-war jets, and the fictional Fencer) declares 0 — no IRST fitted, so the
+        // sensor is exactly off rather than silently degraded.
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+
+        var none = 0;
+        foreach (var m in roster.Values)
+        {
+            if (IrstData.ContainsKey(m.Name)) continue;
+            Assert.True(Math.Abs(m.IrstRange) <= 1e-9,
+                $"{m.Name}: a pre-IRST airframe must declare 0 (no IRST), got {m.IrstRange}");
+            none++;
+        }
+        // Exactly the seventeen modern types field an IRST; the rest do not.
+        Assert.Equal(34 - IrstData.Count, none);
+    }
+
+    // --- Emission control (T2.4b) ----------------------------------------------------
+
+    [Fact]
+    public void Only_The_True_Stealth_Quartet_Flies_Under_Emission_Control()
+    {
+        // Exactly the four true-stealth airframes (the T2.3c low-RCS set: F-22, F-35C,
+        // F-35A, J-20) declare the emission-control flag; every other type — including
+        // the semi-stealth Rafale / Gripen / J-10, which are shaped but not
+        // low-observable — does not, so their radar behaviour is exactly the pre-T2.4b
+        // one. Pinned here so a data edit that adds (or drops) the flag fails the gate.
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+
+        var stealth = roster.Values.Where(m => m.Stealth).Select(m => m.Name)
+            .OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        Assert.Equal(
+            new[] { "F-22 Raptor", "F-35A Lightning II", "F-35C Lightning II", "J-20 Mighty Dragon" }
+                .OrderBy(n => n, StringComparer.Ordinal).ToArray(),
+            stealth);
+    }
+
     // --- Loader sanity checks ------------------------------------------------------
 
     /// <summary>A minimal, fully-specified airframe JSON (the Fencer's shape) for the sanity checks.</summary>

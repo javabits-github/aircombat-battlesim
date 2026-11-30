@@ -60,14 +60,14 @@ determinism (a stable order is a stable result):
 | # | Step | What it does |
 |---|------|--------------|
 | 0 | **Clock + weather** | `Time += dt`, then `Weather.Advance(dt)` — the weather clock tracks the sim clock, so every consumer below reads the same current conditions this tick (a no-op on the values for static weather). |
-| 1 | **Air sensors** | `Sensors.UpdateContacts()` — each aircraft's radar/IR/visual sensors build its contact picture. |
+| 1 | **Air sensors** | `Sensors.UpdateContacts()` — each aircraft's radar/visual/IR-lock/IRST sensors build its contact picture. An aircraft with its radar off (a silent stealth jet, T2.4b) makes no radar fixes and reports `RadarState.Off`; its passive sensors are unaffected. |
 | 2 | **Ground sensors** | `GroundSensors.Update()` — ground radars and SAM fire-control radars update their tracks. |
-| 3 | **Data link** | `DataLink.Update()` — aircraft share contacts with same-faction peers. |
-| 3b | **RWR pictures** | `BuildRwrPictures()` — an inverted sensor scan so EW suites can read "who is tracking me" in O(1). |
-| 4 | **EW / self-protection** | Each `ElectronicWarfareSuite.Update()` — RWR/MAW warnings, flares, chaff, jamming. |
+| 3 | **Data link** | `DataLink.Update()` — aircraft share contacts with same-faction peers (independent of the sharer's own radar state). |
+| 3b | **RWR pictures** | `BuildRwrPictures()` — an inverted sensor scan so EW suites can read "who is tracking me" in O(1). A radar-off aircraft is skipped entirely: it is not an emitter, and the skip also drops its *coasted* radar contacts (which would otherwise keep the RWR alerting for the 3 s coast window after the radar went quiet). |
+| 4 | **EW / self-protection** | Each `ElectronicWarfareSuite.Update()` — RWR/MAW warnings, flares, chaff, jamming. The jammer respects emission control: a silent stealth jet (radar off) keeps its jammer dark, except when a missile is inbound (self-protection beats stealth). |
 | 5 | **Ground AI + movement** | Mobile ground units drive; SAM sites run fire control. |
 | 5b | **Ships** | Surface ships steam. |
-| 6 | **Pilots decide** | Each `Pilot.Update()` — the AI state machine picks a maneuver and issues turn/climb/roll/launch commands. Discrete decisions are held for a skill-scaled reaction time before they apply (see below). |
+| 6 | **Pilots decide** | Each `Pilot.Update()` — the AI state machine picks a maneuver and issues turn/climb/roll/launch commands, and sets `Aircraft.RadarOn` (a stealth airframe flies silent — radar off — except in `Attack`; non-stealth keeps it on). Discrete decisions are held for a skill-scaled reaction time before they apply (see below). |
 | 7 | **Physics** | `FlightModel.Step()` per aircraft — integrates the energy model (speed, turn, climb, roll, stall, fuel) against weather + terrain. A terrain impact kills here. |
 | 8 | **Weapons** | `Weapons.StepMissiles()` then `StepBullets()` — missiles fly, seekers track, fuses arm, hits are resolved. |
 | 9 | **Wipeouts / battle end** | Reports squadron wipeouts; a faction is done when it has no jets flying. |
@@ -188,6 +188,23 @@ target), the angle-off (a head-on closing missile leaves less time for the decoy
 separate), and the range (the closer the missile, the less time the seeker has to re-lock
 onto the decoy). Skill is a modest multiplier on top — a good pilot times the burst better,
 but geometry dominates.
+
+**Emission control.** A true-stealth airframe (`AircraftModel.Stealth` — the F-22, F-35C,
+F-35A, and J-20) flies silent: the pilot keeps its radar **off** except while in `Attack`,
+when it turns it on to get a fire-control fix and launch. The runtime state is
+`Aircraft.RadarOn`, set by the pilot at the end of each tick; the sensors, the RWR
+picture, and the jammer gate read it with a **one-tick lag** (they run earlier in the
+tick), the same deliberate-lag pattern as the jammer read. The consequence is the
+roadmap's headline: a stealth jet with its radar off makes no radar fixes, is absent
+from the enemy's RWR (a radar that is off emits nothing — including its *coasted*
+tracks, which the RWR picture skips), and keeps its jammer dark; yet it still detects
+the target with its passive IRST and still receives its allies' tracks over the data
+link. The launch stays strict: a stealth jet may *enter* `Attack` on a fresh passive
+picture (the in-envelope gate is relaxed for fresh, non-coasted contacts on stealth
+airframes only — otherwise a silent jet could never attack a BVR target at all), but it
+*fires* only on a live radar/IR/visual fix, so it turns the radar on and launches on
+the next tick. Silent until launch. For non-stealth airframes every one of these terms
+is a no-op (their radar is always on), so their behaviour is exactly the pre-T2.4 one.
 
 Every dynamic object — aircraft, missiles, ground units (stations + vehicles), ships, and
 bullets — implements `IEntity` (`src/AirCombat.Core/Entities/IEntity.cs`):

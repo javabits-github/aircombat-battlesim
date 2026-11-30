@@ -347,6 +347,7 @@ public sealed class Pilot
         if (!a.Alive || a.Landed)
         {
             State = PilotState.Dead;
+            a.RadarOn = false; // a grounded or destroyed jet does not transmit
             return;
         }
 
@@ -354,6 +355,13 @@ public sealed class Pilot
         _radio.BeginTick(); // reset the per-tick radio edges; DoAttack records this tick's actions
         _maneuverStartedThisTick = null; // reset; StartManeuver sets it if a maneuver begins
         UpdateBody(sim, dt);
+        // Emission control (T2.4b): a stealth airframe flies silent — radar off — except
+        // while actually attacking, when the pilot turns it on to get a fire-control fix
+        // and launch. Non-stealth airframes keep the radar on at all times (the
+        // expression is a no-op for them). The sensors, the RWR picture, and the jammer
+        // gate read this with a one-tick lag (they run earlier in the tick), the same
+        // deliberate-lag pattern as the jammer read.
+        a.RadarOn = !a.Model.Stealth || State == PilotState.Attack;
         // If the jet left the Rtb state mid-flare-down (e.g. an inbound missile triggered
         // an evade), cancel the landing so the terrain-avoidance pull-up is restored — a
         // jet that is not on a controlled approach must not be allowed to reach the ground.
@@ -1507,7 +1515,23 @@ public sealed class Pilot
         // Track-quality gate: a coasted (predicted) or low-quality track is not
         // launch-worthy — firing on a stale or jammed track wastes the missile. Better
         // pilots shoot on worse tracks (the threshold scales with skill).
-        if (!c.IsLaunchWorthy(Contact.MinQualityForSkill(Aircraft.Skill))) return false;
+        if (!c.IsLaunchWorthy(Contact.MinQualityForSkill(Aircraft.Skill)))
+        {
+            // Emission-control relaxation (T2.4b): a stealth airframe flying silent
+            // (radar off) may hold only a passive (IRST) picture of its target, and a
+            // passive picture is never launch-worthy — so without this the pilot could
+            // never enter Attack on a BVR target at all (a deadlock: silent ⇒ no radar
+            // fix ⇒ never launch-worthy ⇒ never Attack ⇒ never turns the radar on). A
+            // *fresh* (non-coasted) contact that is geometrically in envelope therefore
+            // counts for the Attack *decision* on a stealth airframe. The actual launch
+            // stays strict: <c>WeaponsSystem.TryLaunchMissile</c> re-applies the full
+            // quality gate, so the pilot enters Attack, turns the radar on, and fires on
+            // the live fix that appears the next tick — silent until launch. Coasted
+            // contacts never qualify (a pure prediction is not even a passive fix), and
+            // non-stealth airframes are unchanged.
+            if (!(Aircraft.Model.Stealth && !c.IsCoasted))
+                return false;
+        }
         // Sensor-range gate for radar-guided missiles: a contact at the edge of the
         // sensor picture is easy to lose (a maneuvering target can leave the whole
         // faction's sensor coverage, and the coast window is short), so a conservative

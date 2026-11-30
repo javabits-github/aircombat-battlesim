@@ -1,4 +1,5 @@
 using AirCombat.Core.Air;
+using AirCombat.Core.Entities;
 using AirCombat.Core.EW;
 using AirCombat.Core.Geo;
 using AirCombat.Core.Sensors;
@@ -173,6 +174,285 @@ public class SensorSystemTests
         var (simLow, obsLow, tgtLow) = NotchPair(30_000, 100, targetHeading: Math.PI / 2);
         simLow.Sensors.UpdateContacts();
         Assert.DoesNotContain(obsLow.OwnContacts, c => c.TargetId == tgtLow.Id);
+    }
+
+    // --- IRST (T2.4) ---------------------------------------------------------------
+
+    /// <summary>
+    /// Observer at the origin with no radar (radarRange 0) and the given IRST range;
+    /// target 15 km east at 8 km altitude, flying east (directly away → rear aspect,
+    /// the hottest infrared signature). With the radar removed from the picture, only
+    /// the IRST (and the 6 km visual / ~4 km IR lock) can reach it.
+    /// </summary>
+    private static (BattleSimulation sim, Aircraft observer, Aircraft target) IrstPair(
+        double irstRange, Weather? weather = null)
+    {
+        var sim = NewSim(weather: weather);
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 0, irstRange: irstRange));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(15_000, 0, 8_000), model: ConvModel(), heading: Math.PI / 2);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+        return (sim, observer, target);
+    }
+
+    [Fact]
+    public void Irst_Sees_A_Target_That_Radar_Cannot()
+    {
+        // An observer with no radar at all still sees a target at 15 km through its
+        // 18 km IRST (rear aspect, high altitude: ≈ 17.5 km effective) — the passive
+        // sensor works on its own.
+        var (sim, obs, tgt) = IrstPair(18_000);
+        sim.Sensors.UpdateContacts();
+        var contact = Assert.Single(obs.OwnContacts, c => c.TargetId == tgt.Id);
+        Assert.Equal(SensorType.InfraredSearch, contact.Source);
+    }
+
+    [Fact]
+    public void Irst_Sees_Stealth_And_Conventional_Targets_Equally()
+    {
+        // Two targets at the same geometry: one conventional (RCS 1.0), one stealth
+        // (RCS 0.01). The observer's 20 km radar sees only the conventional one (the
+        // stealth RCS shrinks it to 20 km × 0.01^0.25 ≈ 6.3 km); the IRST sees both —
+        // it measures heat, not radar cross-section, so stealth is invisible to it.
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 20_000, irstRange: 18_000));
+        var conv = NewAircraft(sim, Faction.Red, new Vec3(15_000, 0, 8_000), model: ConvModel(rcs: 1.0), heading: Math.PI / 2);
+        var stealth = NewAircraft(sim, Faction.Red, new Vec3(15_000, 0, 8_000), model: ConvModel(rcs: 0.01), heading: Math.PI / 2);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(conv); sim.Aircraft.Add(stealth);
+
+        sim.Sensors.UpdateContacts();
+
+        var convContact = Assert.Single(observer.OwnContacts, c => c.TargetId == conv.Id);
+        Assert.Equal(SensorType.Radar, convContact.Source); // radar beats the IRST on quality
+        var stealthContact = Assert.Single(observer.OwnContacts, c => c.TargetId == stealth.Id);
+        Assert.Equal(SensorType.InfraredSearch, stealthContact.Source); // only the IRST reaches it
+    }
+
+    [Fact]
+    public void Irst_Sees_The_Rear_Of_A_Target_But_Not_Its_Front()
+    {
+        // The target sits 12 km east of the observer (visual is 6 km, so only the IRST
+        // is in play). Flying east — directly away — it presents its exhaust plume:
+        // 18 km × 1.0 (rear) ≈ 17.5 km → seen. Flying west — directly toward the
+        // observer — it presents its nose: 18 km × 0.4 (front) ≈ 7 km → not seen.
+        // Same airframe, same range, opposite fate (the roadmap's "rear is hot").
+        var simRear = NewSim();
+        var obsRear = NewAircraft(simRear, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 0, irstRange: 18_000));
+        var tgtRear = NewAircraft(simRear, Faction.Red, new Vec3(12_000, 0, 8_000), model: ConvModel(), heading: Math.PI / 2); // away
+        simRear.Aircraft.Add(obsRear); simRear.Aircraft.Add(tgtRear);
+        simRear.Sensors.UpdateContacts();
+        Assert.Contains(obsRear.OwnContacts, c => c.TargetId == tgtRear.Id);
+
+        var simFront = NewSim();
+        var obsFront = NewAircraft(simFront, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 0, irstRange: 18_000));
+        var tgtFront = NewAircraft(simFront, Faction.Red, new Vec3(12_000, 0, 8_000), model: ConvModel(), heading: -Math.PI / 2); // toward
+        simFront.Aircraft.Add(obsFront); simFront.Aircraft.Add(tgtFront);
+        simFront.Sensors.UpdateContacts();
+        Assert.DoesNotContain(obsFront.OwnContacts, c => c.TargetId == tgtFront.Id);
+    }
+
+    [Fact]
+    public void Clouds_And_Rain_Shrink_The_IRST_Range()
+    {
+        // The target sits 15 km out: inside the 18 km IRST range in clear air, but a
+        // storm (IrFactor 1 − 0.5·1.0 − 0.4·0.85 = 0.16 → ≈ 2.8 km effective) hides it.
+        var (simClear, obsClear, tgtClear) = IrstPair(18_000, weather: Weather.Clear());
+        simClear.Sensors.UpdateContacts();
+        Assert.Contains(obsClear.OwnContacts, c => c.TargetId == tgtClear.Id);
+
+        var (simStorm, obsStorm, tgtStorm) = IrstPair(18_000, weather: Weather.Storm());
+        simStorm.Sensors.UpdateContacts();
+        Assert.DoesNotContain(obsStorm.OwnContacts, c => c.TargetId == tgtStorm.Id);
+    }
+
+    [Fact]
+    public void A_Near_Ground_Target_Is_Harder_For_IRST_To_See()
+    {
+        // Both targets sit 15 km east, flying east (rear aspect, hottest), at the same
+        // range — only their altitude differs. The high one (8 km AGL) is against the
+        // clean cold sky (× 0.97); the low one (100 m AGL) blends into the warm ground
+        // background (× 0.61): 18 km × 0.61 ≈ 11 km < 15 km, so it escapes.
+        var simHigh = NewSim();
+        var obsHigh = NewAircraft(simHigh, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 0, irstRange: 18_000));
+        var tgtHigh = NewAircraft(simHigh, Faction.Red, new Vec3(15_000, 0, 8_000), model: ConvModel(), heading: Math.PI / 2);
+        simHigh.Aircraft.Add(obsHigh); simHigh.Aircraft.Add(tgtHigh);
+        simHigh.Sensors.UpdateContacts();
+        Assert.Contains(obsHigh.OwnContacts, c => c.TargetId == tgtHigh.Id);
+
+        var simLow = NewSim();
+        var obsLow = NewAircraft(simLow, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 0, irstRange: 18_000));
+        var tgtLow = NewAircraft(simLow, Faction.Red, new Vec3(15_000, 0, 100), model: ConvModel(), heading: Math.PI / 2);
+        simLow.Aircraft.Add(obsLow); simLow.Aircraft.Add(tgtLow);
+        simLow.Sensors.UpdateContacts();
+        Assert.DoesNotContain(obsLow.OwnContacts, c => c.TargetId == tgtLow.Id);
+    }
+
+    [Fact]
+    public void A_Radar_Contact_Wins_The_Per_Target_Best_Where_Both_Reach()
+    {
+        // The target sits 10 km out, inside both the 20 km radar and the 18 km IRST.
+        // The radar fix is higher-quality (0.6–1.0 vs 0.5–0.8), so the picture carries
+        // the radar contact, not the IRST one — IRST fills the gaps, it does not
+        // displace the primary sensor.
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 20_000, irstRange: 18_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), model: ConvModel(), heading: Math.PI / 2);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+
+        sim.Sensors.UpdateContacts();
+        var contact = Assert.Single(observer.OwnContacts, c => c.TargetId == target.Id);
+        Assert.Equal(SensorType.Radar, contact.Source);
+    }
+
+    [Fact]
+    public void An_Irst_Contact_Is_A_Noisy_Estimate_Not_The_Truth()
+    {
+        // The IRST is a sensor like any other: it reports an estimate with error, never
+        // the truth (no god-view), and its error is bounded by the range-scaled bound.
+        var (sim, obs, tgt) = IrstPair(18_000);
+        sim.Sensors.UpdateContacts();
+        var contact = Assert.Single(obs.OwnContacts, c => c.TargetId == tgt.Id);
+
+        var err = (contact.EstimatedPosition - tgt.Pos).Length;
+        Assert.True(err > 0, "The estimate must not be the exact true position (no god-view)");
+        Assert.True(err < 1_000, $"The estimate should be a bounded estimate of the truth, got {err:F0} m off");
+    }
+
+    [Fact]
+    public void An_Irst_Detection_Does_Not_Appear_On_The_Targets_Rwr()
+    {
+        // The observer has no radar — only an IRST — so it detects the target purely
+        // passively. A passive sensor emits nothing: the target's RWR must stay silent,
+        // even though the IRST contact sits in the observer's picture. (This is what
+        // makes a silent IRST intercept invisible to the target until it closes.)
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 0, irstRange: 18_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), model: ConvModel(), heading: Math.PI / 2);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+        var ew = new ElectronicWarfareSuite { Aircraft = target };
+        sim.AddEwSuite(ew);
+
+        sim.Sensors.UpdateContacts(); // the IRST detects the target (10 km < 18 km)
+        Assert.Contains(observer.OwnContacts, c => c.TargetId == target.Id);
+        ew.Update(sim);               // rebuilds the RWR picture from the new sensor state
+
+        Assert.False(ew.RwrAlert, "a passive IRST detection must not trip the target's RWR");
+        Assert.Null(ew.RwrTrackerId);
+    }
+
+    [Fact]
+    public void Terrain_Masks_The_IRST_Like_It_Masks_Radar()
+    {
+        // The 5000 m central plateau blocks the 2000 m line of sight between the pair,
+        // so the IRST — a line-of-sight sensor — cannot see through it either.
+        var sim = NewSim(terrain: MountainTerrain());
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(5_000, 20_000, 2_000), model: ConvModel(radarRange: 0, irstRange: 40_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(35_000, 20_000, 2_000), model: ConvModel(), heading: Math.PI / 2);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+
+        sim.Sensors.UpdateContacts();
+        Assert.DoesNotContain(observer.OwnContacts, c => c.TargetId == target.Id);
+    }
+
+    // --- Emission control (T2.4b) --------------------------------------------------
+
+    [Fact]
+    public void A_Radar_Off_Aircraft_Makes_No_Radar_Fixes_And_Reports_Its_Radar_Off()
+    {
+        // The observer's 45 km radar reaches the target at 10 km, but with the radar
+        // switched off (a silent stealth jet) it makes no radar fixes at all and reports
+        // itself as off; switching it back on restores the track (and the Track state).
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000, stealth: true));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), heading: Math.PI / 2);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+
+        observer.RadarOn = false;
+        sim.Sensors.UpdateContacts();
+        Assert.Empty(observer.OwnContacts); // 10 km is beyond visual (6 km) and IRST (none) too
+        Assert.Equal(RadarState.Off, observer.RadarState);
+
+        observer.RadarOn = true;
+        sim.Sensors.UpdateContacts();
+        Assert.Contains(observer.OwnContacts, c => c.TargetId == target.Id && c.Source == SensorType.Radar);
+        Assert.Equal(RadarState.Track, observer.RadarState);
+    }
+
+    [Fact]
+    public void A_Radar_Off_Aircraft_Still_Sees_Through_Visual_And_IRST()
+    {
+        // Turning the radar off silences only the radar: the passive sensors keep working,
+        // so a silent stealth jet is blind at long range but not at close range.
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000, irstRange: 18_000, stealth: true));
+        var near = NewAircraft(sim, Faction.Red, new Vec3(4_000, 0, 8_000), heading: Math.PI / 2);   // 4 km: inside the 6 km visual
+        var far = NewAircraft(sim, Faction.Red, new Vec3(12_000, 0, 8_000), heading: Math.PI / 2); // 12 km: only the IRST reaches it
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(near); sim.Aircraft.Add(far);
+
+        observer.RadarOn = false;
+        sim.Sensors.UpdateContacts();
+
+        // Both targets fly directly away (rear aspect, the hottest infrared signature),
+        // so the 18 km IRST reaches both; at 4 km the sharp visual fix wins the per-target
+        // best, at 12 km only the IRST is in play.
+        var nearContact = Assert.Single(observer.OwnContacts, c => c.TargetId == near.Id);
+        Assert.Equal(SensorType.Visual, nearContact.Source);
+        var farContact = Assert.Single(observer.OwnContacts, c => c.TargetId == far.Id);
+        Assert.Equal(SensorType.InfraredSearch, farContact.Source);
+    }
+
+    [Fact]
+    public void A_Silent_Aircraft_Does_Not_Appear_On_The_Targets_Rwr()
+    {
+        // The roadmap's headline: a stealth jet with its radar off is absent from the
+        // enemy's RWR (a radar that is off emits nothing); the moment it turns the radar
+        // on, the RWR alerts.
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 200_000, stealth: true));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), heading: Math.PI / 2);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+        var ew = new ElectronicWarfareSuite { Aircraft = target };
+        sim.AddEwSuite(ew);
+
+        observer.RadarOn = false; // silent running
+        sim.Sensors.UpdateContacts();
+        ew.Update(sim);
+        Assert.False(ew.RwrAlert, "a silent (radar-off) aircraft must not appear on the target's RWR");
+
+        observer.RadarOn = true;
+        sim.Sensors.UpdateContacts();
+        ew.Update(sim);
+        Assert.True(ew.RwrAlert, "switching the radar on must alert the target's RWR");
+        Assert.Equal(observer.Id, ew.RwrTrackerId);
+    }
+
+    [Fact]
+    public void Coasted_Contacts_Drop_From_The_Rwr_When_The_Radar_Goes_Off()
+    {
+        // A track last updated by the radar coasts (labelled Source = Radar) for up to
+        // 3 s after the radar switches off. The RWR picture must skip a radar-off
+        // airframe entirely, so the target's RWR goes quiet immediately — not after the
+        // coast window expires.
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000, stealth: true));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), heading: Math.PI / 2);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+        var ew = new ElectronicWarfareSuite { Aircraft = target };
+        sim.AddEwSuite(ew);
+
+        // The radar is on: the target's RWR alerts. (Full ticks, so the sim clock
+        // advances and the coast window below can elapse.)
+        sim.Tick(0.1);
+        Assert.True(ew.RwrAlert, "Expected the RWR to alert while the enemy radar tracks");
+
+        // The observer goes silent. Its track on the target now coasts (the target is
+        // outside visual / IR / IRST range), still labelled Source = Radar…
+        observer.RadarOn = false;
+        sim.Tick(0.1);
+        var coasted = Assert.Single(observer.OwnContacts, c => c.TargetId == target.Id);
+        Assert.True(coasted.IsCoasted);
+        Assert.Equal(SensorType.Radar, coasted.Source);
+        // …but the RWR picture skips the silent airframe, so the alert drops at once.
+        Assert.False(ew.RwrAlert, "a coasted (predicted) contact must not keep the RWR alerting once the radar is off");
     }
 
     // --- No god-view -------------------------------------------------------------
@@ -442,6 +722,16 @@ public class SensorSystemTests
         // regardless of the (radar) quality bar.
         Assert.True(Track(0.1, SensorType.Infrared, coasted: false).IsLaunchWorthy(0.45));
         Assert.True(Track(0.1, SensorType.Visual, coasted: false).IsLaunchWorthy(0.45));
+    }
+
+    [Fact]
+    public void An_Irst_Track_Is_Never_Launch_Worthy()
+    {
+        // Even a fresh, high-quality IRST track is a passive awareness picture, not a
+        // fire-control solution (it is coarse and RCS-independent) — the pilot uses it
+        // to find and track a target, then launches on its radar/IR/visual fix.
+        Assert.False(Track(0.8, SensorType.InfraredSearch, coasted: false).IsLaunchWorthy(0.35));
+        Assert.False(Track(0.8, SensorType.InfraredSearch, coasted: true).IsLaunchWorthy(0.35));
     }
 
     [Fact]

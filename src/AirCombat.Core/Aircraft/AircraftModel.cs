@@ -78,6 +78,16 @@ public sealed class AircraftModel
     public required double VisualRange { get; init; }
 
     /// <summary>
+    /// Infrared search (IRST) detection range in m for a target of average signature:
+    /// the effective range is scaled down by the target's aspect (rear = exhaust plume,
+    /// hottest; nose-on, coolest), altitude (near-ground blends into the warm ground
+    /// background), and weather (clouds/rain absorb IR) — see <c>IrPhysics</c>. It is
+    /// independent of RCS, so a stealth target is visible to it. 0 = no IRST fitted
+    /// (the pre-IRST eras: WWII props and early cold-war jets).
+    /// </summary>
+    public double IrstRange { get; init; } = 0;
+
+    /// <summary>
     /// Nominal relative radar cross-section. 1.0 = conventional. Radar detection range
     /// scales with RCS to the 1/4 power, so a stealth airframe (RCS 0.05) is detected at
     /// roughly half the range of a conventional one. This is the fallback used for every
@@ -126,6 +136,18 @@ public sealed class AircraftModel
     /// the whole faction). Modern networked fighters do; older types do not.
     /// </summary>
     public bool HasDataLink { get; init; } = false;
+
+    /// <summary>
+    /// Whether this airframe is a true-stealth design (T2.4b). A stealth airframe flies
+    /// under emission control: its pilot keeps the radar off (silent running) except
+    /// while actually attacking, so it is absent from the enemy's RWR picture until it
+    /// commits — see <see cref="Aircraft.RadarOn"/> for the runtime state and
+    /// <c>AI.Pilot.Update</c> for the discipline. Non-stealth airframes keep their radar
+    /// on at all times (the flag is a no-op for them). This is the emission-control
+    /// behaviour, distinct from the RCS values, which govern how hard the airframe is to
+    /// *see* when something does emit at it.
+    /// </summary>
+    public bool Stealth { get; init; } = false;
 
     // --- Default weapons (the airframe's standard load) -------------------------
     //
