@@ -1,0 +1,383 @@
+using AirCombat.Core.AI;
+using AirCombat.Core.Air;
+using AirCombat.Core.Vectors;
+using static AirCombat.Core.Tests.SimFixture;
+
+namespace AirCombat.Core.Tests;
+
+/// <summary>
+/// Tests for the closed-loop BFM controller (<see cref="BfmController"/>, T2.5b). The
+/// controller computes its commands from the live <see cref="BfmState"/> — the geometry
+/// and energy of the engagement — instead of a fixed-duration profile, so these tests
+/// pin the guidance laws: pursuit/lead/lag aim (the proportional turn and the intercept
+/// lead angle), the climb law, the energy-managed afterburner policy, and the per-maneuver
+/// mapping. The controller is a pure function of its inputs (no RNG, no sim access), so
+/// every expected value below is computed by hand from the geometry.
+/// </summary>
+public class BfmControllerTests
+{
+    /// <summary>
+    /// A conventional jet at <paramref name="pos"/>. <see cref="BfmState.Of"/> and the
+    /// controller read only the aircraft's own state, so no sim is needed.
+    /// </summary>
+    private static Aircraft NewAircraft(Vec3 pos, double heading = 0,
+        double speed = 300, double climbRate = 0) => new(1)
+    {
+        Callsign = "Test",
+        Faction = Faction.Blue,
+        Model = ConvModel(),
+        Loadout = new Loadout(),
+        Pos = pos,
+        Heading = heading,
+        Speed = speed,
+        ClimbRate = climbRate,
+        Fuel = 3_000,
+        Integrity = 1.0,
+        EngineOn = true,
+    };
+
+    // --- Pursuit / lead / lag (the Aim law) ----------------------------------------
+
+    [Fact]
+    public void Pursuit_Turns_Toward_The_Reference_And_Saturates_On_The_Beam()
+    {
+        var a = NewAircraft(new Vec3(0, 0, 8_000)); // facing north, 300 m/s
+
+        // On the right beam: a 90° error saturates the proportional turn at the max.
+        var right = BfmState.Of(a, new Vec3(5_000, 0, 8_000), new Vec3(0, -300, 0));
+        Assert.Equal(BfmController.MaxTurn, BfmController.Aim(a, right, leadFactor: 0).Turn, 6);
+
+        // On the left beam: the mirror image.
+        var left = BfmState.Of(a, new Vec3(-5_000, 0, 8_000), new Vec3(0, -300, 0));
+        Assert.Equal(-BfmController.MaxTurn, BfmController.Aim(a, left, leadFactor: 0).Turn, 6);
+
+        // Due ahead: no error, no turn.
+        var ahead = BfmState.Of(a, new Vec3(0, 5_000, 8_000), new Vec3(0, -300, 0));
+        Assert.Equal(0.0, BfmController.Aim(a, ahead, leadFactor: 0).Turn, 6);
+    }
+
+    [Fact]
+    public void A_Small_Angle_Off_Turns_Proportionally_Not_At_Max()
+    {
+        // The reference 10° off the nose, moving with own (no closing, no cross-track):
+        // the turn is TurnGain × the error — well below the max, so a small error turns
+        // gently instead of at full G (the closed loop the open-loop profiles lacked).
+        var a = NewAircraft(new Vec3(0, 0, 8_000));
+        var pos = new Vec3(Math.Sin(10 * Math.PI / 180), Math.Cos(10 * Math.PI / 180), 0) * 5_000;
+        var s = BfmState.Of(a, a.Pos + pos, a.Velocity);
+
+        var expected = BfmController.TurnGain * 10 * Math.PI / 180; // ≈ 0.349 rad/s
+        var cmds = BfmController.Aim(a, s, leadFactor: 0);
+        Assert.Equal(expected, cmds.Turn, 3);
+        Assert.True(Math.Abs(cmds.Turn) < BfmController.MaxTurn);
+    }
+
+    [Fact]
+    public void Lead_Aims_Ahead_Of_A_Crossing_Reference()
+    {
+        // The reference 45° off the nose, crossing the line of sight (zero closing) at
+        // 300 m/s: the intercept lead is Atan2(424, 1) ≈ 90° — aim at its future
+        // position. The three guidance laws must differ: pursuit aims at the current
+        // position (45° error → 1.57 rad/s), lead aims 90° further (saturates at the
+        // max), and lag aims behind (−45° error → −1.57 rad/s).
+        var a = NewAircraft(new Vec3(0, 0, 8_000)); // facing north
+        var s = BfmState.Of(a, new Vec3(3_535.5, 3_535.5, 8_000), new Vec3(300, 0, 0));
+
+        Assert.Equal(Math.PI / 4, s.Aspect, 6);          // 45° off the nose
+        Assert.Equal(0.0, s.ClosingRate, 6);            // crossing, not closing
+        Assert.Equal(424.26, s.CrossTrackRate, 1);      // sweeping to the right
+
+        var lead = BfmController.LeadAngle(s);
+        Assert.Equal(Math.PI / 2 - Math.Atan(1.0 / 424.26), lead, 6); // ≈ 89.9°
+
+        var pursuit = BfmController.Aim(a, s, leadFactor: 0);
+        var leadCmds = BfmController.Aim(a, s, leadFactor: +1);
+        var lag = BfmController.Aim(a, s, leadFactor: -1);
+
+        Assert.Equal(2.0 * Math.PI / 4, pursuit.Turn, 3);   // 1.57 rad/s
+        Assert.Equal(BfmController.MaxTurn, leadCmds.Turn, 6); // saturated
+        Assert.Equal(2.0 * (Math.PI / 4 - lead), lag.Turn, 3); // ≈ −1.57 rad/s
+    }
+
+    [Fact]
+    public void A_Fleeing_Reference_Gets_Pure_Pursuit_No_Lead()
+    {
+        // The reference 45° off the nose, fleeing (negative closing): no intercept
+        // exists, so the lead angle is zero and "lead" degrades to pure pursuit —
+        // aiming behind a fleeing target would be wrong.
+        var a = NewAircraft(new Vec3(0, 0, 8_000));
+        var s = BfmState.Of(a, new Vec3(3_535.5, 3_535.5, 8_000), new Vec3(0, 500, 0)); // fleeing north
+
+        Assert.True(s.ClosingRate < -1.0);
+        Assert.Equal(0.0, BfmController.LeadAngle(s), 9);
+
+        var pursuit = BfmController.Aim(a, s, leadFactor: 0);
+        var lead = BfmController.Aim(a, s, leadFactor: +1);
+        Assert.Equal(pursuit.Turn, lead.Turn, 9); // identical: the lead is zero
+    }
+
+    // --- Climb (the vertical law) ----------------------------------------------------
+
+    [Fact]
+    public void Climb_Points_The_Velocity_Vector_At_The_Reference_S_Altitude()
+    {
+        var a = NewAircraft(new Vec3(0, 0, 8_000)); // 300 m/s level
+
+        // 45° above: the climb component of a velocity aimed at it is 300·sin(45°) ≈
+        // 212 m/s — clamped to the max.
+        var above = BfmState.Of(a, new Vec3(0, 5_000, 13_000), a.Velocity);
+        Assert.Equal(BfmController.MaxClimb, BfmController.Aim(a, above, 0).Climb, 3);
+
+        // 45° below: the mirror image (a dive).
+        var below = BfmState.Of(a, new Vec3(0, 5_000, 3_000), a.Velocity);
+        Assert.Equal(-BfmController.MaxClimb, BfmController.Aim(a, below, 0).Climb, 3);
+
+        // Level: no vertical error, no climb.
+        var level = BfmState.Of(a, new Vec3(0, 5_000, 8_000), a.Velocity);
+        Assert.Equal(0.0, BfmController.Aim(a, level, 0).Climb, 6);
+    }
+
+    [Fact]
+    public void A_Climb_Bias_Shapes_The_Pass_High_Side()
+    {
+        // A level reference with a +80 m/s bias (the high-side guns pass): the climb is
+        // the bias even with no vertical geometry.
+        var a = NewAircraft(new Vec3(0, 0, 8_000));
+        var s = BfmState.Of(a, new Vec3(0, 5_000, 8_000), a.Velocity);
+        Assert.Equal(80.0, BfmController.Aim(a, s, 0, climbBias: +80).Climb, 6);
+    }
+
+    // --- Energy management (the afterburner policy) ----------------------------------
+
+    [Fact]
+    public void An_Energy_Poor_Jet_Lights_The_Afterburner_An_Energy_Rich_One_Does_Not()
+    {
+        // At 8 km the conventional test airframe's corner speed is ≈ 188 m/s: at 150 m/s
+        // the jet is below it (PsMargin < 0) and at 300 m/s above it (PsMargin > 0).
+        var poor = NewAircraft(new Vec3(0, 0, 8_000), speed: 150);
+        var rich = NewAircraft(new Vec3(0, 0, 8_000), speed: 300);
+        var sPoor = BfmState.Of(poor, new Vec3(0, 5_000, 8_000), poor.Velocity);
+        var sRich = BfmState.Of(rich, new Vec3(0, 5_000, 8_000), rich.Velocity);
+
+        Assert.True(sPoor.PsMargin < 0);
+        Assert.True(sRich.PsMargin > 0);
+
+        // The afterburner is lit only when the jet must regain energy. (Through the
+        // flight model's excess-energy check this is also what unlocks the
+        // instantaneous turn: the energy-poor jet buys a hard turn with the AB.)
+        Assert.True(BfmController.Aim(poor, sPoor, 0).Afterburner);
+        Assert.False(BfmController.Aim(rich, sRich, 0).Afterburner);
+    }
+
+    // --- The maneuver mapping (Commands) ---------------------------------------------
+
+    [Fact]
+    public void YoYos_Convert_Energy_Wings_Level()
+    {
+        var a = NewAircraft(new Vec3(0, 0, 8_000));
+        var s = BfmState.Of(a, new Vec3(5_000, 5_000, 8_000), a.Velocity);
+
+        var high = BfmController.Commands(a, s, ManeuverKind.HighYoYo);
+        Assert.Equal(BfmController.MaxClimb, high.Climb, 6);
+        Assert.Equal(0.5, high.Throttle, 6);
+        Assert.False(high.Afterburner);
+
+        var low = BfmController.Commands(a, s, ManeuverKind.LowYoYo);
+        Assert.Equal(-BfmController.MaxClimb, low.Climb, 6);
+        Assert.Equal(1.0, low.Throttle, 6);
+        Assert.True(low.Afterburner);
+    }
+
+    [Fact]
+    public void A_Break_Turns_Away_From_The_Threat()
+    {
+        var a = NewAircraft(new Vec3(0, 0, 8_000)); // 8 km: the break dives out
+
+        // The threat on the right beam: break to the left, full power.
+        var s = BfmState.Of(a, new Vec3(5_000, 0, 8_000), new Vec3(0, -300, 0));
+        var cmds = BfmController.Commands(a, s, ManeuverKind.Break);
+        Assert.Equal(-BfmController.MaxTurn, cmds.Turn, 6);
+        Assert.True(cmds.Afterburner);
+
+        // An element-assigned side overrides the geometry: +1 breaks right even with the
+        // threat on the right.
+        Assert.Equal(BfmController.MaxTurn, BfmController.BreakAway(a, s, side: +1).Turn, 6);
+    }
+
+    [Fact]
+    public void Scissors_Turn_Hard_Away_At_Part_Power()
+    {
+        var a = NewAircraft(new Vec3(0, 0, 8_000));
+        var s = BfmState.Of(a, new Vec3(5_000, 0, 8_000), new Vec3(0, -300, 0)); // threat on the right
+
+        var cmds = BfmController.Commands(a, s, ManeuverKind.Scissors);
+        Assert.Equal(-BfmController.MaxTurn, cmds.Turn, 6); // away (left)
+        Assert.Equal(0.5, cmds.Throttle, 6);                // part power: the bleed is the point
+        Assert.False(cmds.Afterburner);
+
+        // Flat scissors: the same turn, wings level.
+        Assert.Equal(0.0, BfmController.Commands(a, s, ManeuverKind.FlatScissors).Climb, 6);
+    }
+
+    [Fact]
+    public void The_Dispatcher_Maps_The_Attack_And_Formation_Kinds()
+    {
+        var a = NewAircraft(new Vec3(0, 0, 8_000));
+        var s = BfmState.Of(a, new Vec3(0, 5_000, 8_000), a.Velocity); // level reference ahead
+
+        // High-side guns pass: no turn (on the nose) but the +80 m/s high-side bias.
+        var pass = BfmController.Commands(a, s, ManeuverKind.HighSideGunsPass);
+        Assert.Equal(0.0, pass.Turn, 6);
+        Assert.Equal(80.0, pass.Climb, 6);
+
+        // Thach weave: the breaker (+1) breaks away; the straight (-1) flies on to draw
+        // the attacker.
+        Assert.Equal(-BfmController.MaxTurn, BfmController.Commands(a, s, ManeuverKind.ThachWeave, side: +1).Turn, 6);
+        Assert.Equal(0.0, BfmController.Commands(a, s, ManeuverKind.ThachWeave, side: -1).Turn, 6);
+
+        // None: the idle cruise.
+        var none = BfmController.Commands(a, s, ManeuverKind.None);
+        Assert.Equal(ControlCommands.None, none);
+    }
+
+    // --- Exit conditions (T2.5c: the closed loop ends a maneuver on geometry, not a clock) ---
+
+    /// <summary>A BfmState with the given fields (the rest at neutral defaults).</summary>
+    private static BfmState State(double range, double aspect, double closing = 0,
+        double crossTrack = 0, double psMargin = 0, double heading = 0) => new()
+    {
+        Range = range,
+        Aspect = aspect,
+        ClosingRate = closing,
+        CrossTrackRate = crossTrack,
+        PsMargin = psMargin,
+        Heading = heading,
+    };
+
+    [Fact]
+    public void Energy_Maneuvers_Exit_When_The_Speed_Goal_Is_Met()
+    {
+        // ConvModel: MaxSpeed 590, stall 130. The DoEngage merge yo-yo fires at
+        // > 0.8·MaxSpeed (= 472); the DoEvade shed at > 0.7·MaxSpeed (= 413); the gain
+        // (low yo-yo / extension) at < 1.5·stall (= 195). Each exit is the complement of
+        // its trigger, so a finished maneuver is not re-started on the next tick.
+        var fast = NewAircraft(new Vec3(0, 0, 8_000), speed: 500);
+        var moderate = NewAircraft(new Vec3(0, 0, 8_000), speed: 470);
+        var shed = NewAircraft(new Vec3(0, 0, 8_000), speed: 400);
+        var slow = NewAircraft(new Vec3(0, 0, 8_000), speed: 150);
+        var recovered = NewAircraft(new Vec3(0, 0, 8_000), speed: 200);
+        var s = State(3_000, 0.5);
+
+        // Still too fast (both triggers hold): keep shedding.
+        Assert.False(BfmController.ShouldExit(fast, s, ManeuverKind.HighYoYo, 0, s));
+        Assert.False(BfmController.ShouldExit(fast, s, ManeuverKind.HighYoYoDefense, 0, s));
+        // Shed below the merge line: done.
+        Assert.True(BfmController.ShouldExit(moderate, s, ManeuverKind.HighYoYo, 0, s));
+        // 470 is still above the DoEvade shed line (413): that maneuver keeps running,
+        // while the merge yo-yo (line 472) is done.
+        Assert.False(BfmController.ShouldExit(moderate, s, ManeuverKind.HighYoYoDefense, 0, s));
+        Assert.True(BfmController.ShouldExit(shed, s, ManeuverKind.HighYoYoDefense, 0, s));
+        // Still too slow (the gain trigger holds): keep gaining.
+        Assert.False(BfmController.ShouldExit(slow, s, ManeuverKind.LowYoYo, 0, s));
+        // Back above the gain line: done.
+        Assert.True(BfmController.ShouldExit(recovered, s, ManeuverKind.LowYoYo, 0, s));
+        Assert.True(BfmController.ShouldExit(recovered, s, ManeuverKind.UnloadedExtension, 0, s));
+    }
+
+    [Fact]
+    public void Defensive_Turns_Exit_When_The_Reference_Swings_Around()
+    {
+        var a = NewAircraft(new Vec3(0, 0, 8_000)); // facing north
+        // The threat started on the right beam (+90°). After a 90° left turn it is due
+        // behind (+180°): the aspect has rotated 90° — the turn has paid off.
+        var start = State(2_000, Math.PI / 2);
+        var onBeam = State(2_500, Math.PI / 2 + 0.3);  // 17° of rotation: not yet
+        var behind = State(3_000, Math.PI);            // 90° of rotation: exit
+
+        foreach (var kind in new[] { ManeuverKind.Scissors, ManeuverKind.FlatScissors,
+            ManeuverKind.RollingScissors, ManeuverKind.DefensiveSpiral,
+            ManeuverKind.DefensiveSplit, ManeuverKind.CombatSpread,
+            ManeuverKind.OffensiveSplit, ManeuverKind.ThachWeave })
+        {
+            Assert.False(BfmController.ShouldExit(a, onBeam, kind, 0, start), $"{kind}: 17° is not 90°");
+            Assert.True(BfmController.ShouldExit(a, behind, kind, 0, start), $"{kind}: 90° should exit");
+        }
+    }
+
+    [Fact]
+    public void A_Break_Also_Exits_When_The_Range_Opens_Up()
+    {
+        var a = NewAircraft(new Vec3(0, 0, 8_000));
+        var start = State(1_000, Math.PI / 2);
+        var opened = State(2_600, Math.PI / 2); // +1.6 km of separation, same aspect
+        var notYet = State(2_000, Math.PI / 2); // +1.0 km: not enough
+        Assert.True(BfmController.ShouldExit(a, opened, ManeuverKind.Break, 0, start));
+        Assert.True(BfmController.ShouldExit(a, opened, ManeuverKind.GunsDefense, 0, start));
+        Assert.False(BfmController.ShouldExit(a, notYet, ManeuverKind.Break, 0, start));
+    }
+
+    [Fact]
+    public void Attack_Maneuvers_Exit_When_The_Pass_Is_Flown_Through_Or_The_Target_Leaves()
+    {
+        var a = NewAircraft(new Vec3(0, 0, 8_000));
+        // On solution (aim error 0: the reference ahead, no cross-track) at 800 m — the
+        // pass is developing: no exit.
+        var onSolution = State(800, 0.0, closing: 300);
+        foreach (var kind in new[] { ManeuverKind.HighSideGunsPass, ManeuverKind.BarrelRollAttack,
+            ManeuverKind.Sandwich, ManeuverKind.Pincer })
+            Assert.False(BfmController.ShouldExit(a, onSolution, kind, 0, onSolution), $"{kind}: still developing");
+
+        // Flown through (inside the guns envelope): exit.
+        var through = State(400, 0.0, closing: 300);
+        Assert.True(BfmController.ShouldExit(a, through, ManeuverKind.HighSideGunsPass, 0, onSolution));
+
+        // The target has left the solution (aim error > 28°): exit — pursuit re-converges.
+        var left = State(800, 0.6, closing: 300);
+        Assert.True(BfmController.ShouldExit(a, left, ManeuverKind.BarrelRollAttack, 0, onSolution));
+    }
+
+    [Fact]
+    public void Repositioning_Exits_When_The_Heading_Has_Turned_Around()
+    {
+        var turned90 = NewAircraft(new Vec3(0, 0, 8_000), heading: Math.PI / 2);
+        var turned135 = NewAircraft(new Vec3(0, 0, 8_000), heading: 3 * Math.PI / 4);
+        var start = State(5_000, 0.5, heading: 0);
+
+        foreach (var kind in new[] { ManeuverKind.Immelmann, ManeuverKind.SplitS,
+            ManeuverKind.Wingover, ManeuverKind.HighGBarrelRoll })
+        {
+            Assert.False(BfmController.ShouldExit(turned90, start, kind, 0, start), $"{kind}: 90° is not 135°");
+            Assert.True(BfmController.ShouldExit(turned135, start, kind, 0, start), $"{kind}: 135° should exit");
+        }
+    }
+
+    [Fact]
+    public void The_Durations_Extend_The_Energy_Family_And_Keep_A_Minimum()
+    {
+        // The old profile's time is the safety cap, doubled for the energy family (a speed
+        // shed/gain can legitimately take longer); every maneuver is committed to at
+        // least 1 s so an already-true exit cannot make it flap.
+        Assert.Equal((1.0, 12.0), BfmController.Durations(ManeuverKind.HighYoYo));
+        Assert.Equal((1.0, 12.0), BfmController.Durations(ManeuverKind.LowYoYo));
+        Assert.Equal((1.0, 3.0), BfmController.Durations(ManeuverKind.Break));
+        Assert.Equal((1.0, 8.0), BfmController.Durations(ManeuverKind.Scissors));
+    }
+
+    // --- Contract ----------------------------------------------------------------------
+
+    [Fact]
+    public void The_Controller_Is_Deterministic()
+    {
+        var a = NewAircraft(new Vec3(1_000, 2_000, 8_000), heading: 1.2, speed: 350, climbRate: 40);
+        var s = BfmState.Of(a, new Vec3(6_000, 9_000, 10_500), new Vec3(-120, 80, -5));
+
+        var c1 = BfmController.Commands(a, s, ManeuverKind.Scissors);
+        var c2 = BfmController.Commands(a, s, ManeuverKind.Scissors);
+
+        Assert.Equal(c1.Turn, c2.Turn);
+        Assert.Equal(c1.Climb, c2.Climb);
+        Assert.Equal(c1.Roll, c2.Roll);
+        Assert.Equal(c1.Throttle, c2.Throttle);
+        Assert.Equal(c1.Afterburner, c2.Afterburner);
+    }
+}

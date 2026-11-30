@@ -121,10 +121,26 @@ the single most important design rule in the project.
   *no-escape range* (the range within which the missile can still close on a fleeing
   target), both as a function of launch altitude/speed and target altitude. The launch gate
   and the pilot's weapon selection use that estimate (see [Honest sensing](#honest-sensing)).
-- **Maneuvers.** Combat maneuvers are data too: a `ManeuverKind` + a profile in
-  `Maneuvers` (24 named profiles — combat spread, break, scissors, yo-yos, immelmann,
-  split S, lag displacement roll, …). A pilot runs a maneuver as a timed profile; there is
-  no per-maneuver class.
+- **Maneuvers.** Combat maneuvers are data too: a `ManeuverKind` plus its metadata in
+  `Maneuvers` (24 named CFMs — combat spread, break, scissors, yo-yos, immelmann, split
+  S, lag displacement roll, … — each with a scope, purpose, and duration). There is no
+  per-maneuver class, and the fixed-duration profiles are retired (T2.5d): the duration
+  survives only as a safety cap. The closed-loop BFM (T2.5) decides *when* and *how
+  hard*: `BfmState` (`AI/BfmState.cs`) is a pure snapshot of the engagement between a jet
+  and a target *estimate* — angle-off, range, closing/cross-track rates, aspect,
+  elevation, specific energy (Ps), corner speed, and the energy margin above the corner
+  state — and `BfmController` (`AI/BfmController.cs`) maps each maneuver onto a guidance
+  law (pursuit/lead/lag aim, break, scissors, yo-yo, roll, reposition) that computes its
+  commands from that state each tick, so the turn effort and the afterburner follow the
+  geometry and energy instead of a clock. Each maneuver has a trigger (it fires only when
+  its geometry/energy condition holds — including the defensive trigger, which makes a
+  chased jet run break/scissors/extension by energy instead of orbiting its pursuer) and
+  an exit condition (the maneuver ends once that condition no longer holds — a yo-yo ends
+  when its speed goal is met, a scissors when the reference has swung around or the
+  defensive trigger no longer holds, a guns pass when the pass is flown through); the old
+  fixed duration is kept only as a safety cap, and a 1 s minimum commitment keeps a
+  just-started maneuver from flapping. `ManeuverKind` stays the label for events and
+  TacView; the commands come from the controller.
 - **`MapFile` and `Weather`** are plain data as well (see
   [`adding-content.md`](adding-content.md)). `Weather` is also *time-varying*: each parameter
   is a base value that can oscillate over the battle clock (`base + amplitude·sin(2π·t/period +
@@ -255,7 +271,7 @@ canaries are tagged `[Trait("Category", "Slow")]`).
 |---|---|
 | Simulation loop + state | `src/AirCombat.Core/BattleSimulation.cs` |
 | Flight physics | `src/AirCombat.Core/FlightModel.cs` |
-| AI pilots | `src/AirCombat.Core/AI/Pilot.cs` (state machine), `AI/Maneuvers.cs` (21 profiles), `AI/Radio.cs` (radio calls) |
+| AI pilots | `src/AirCombat.Core/AI/Pilot.cs` (state machine), `AI/Maneuvers.cs` (maneuver metadata — durations are safety caps), `AI/BfmState.cs` + `AI/BfmController.cs` (closed-loop BFM: laws, triggers, exits), `AI/Radio.cs` (radio calls) |
 | Sensors / EW | `src/AirCombat.Core/Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs` |
 | Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`) |
 | Ground / naval | `src/AirCombat.Core/Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs` |

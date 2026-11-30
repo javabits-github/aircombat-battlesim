@@ -229,6 +229,33 @@ public sealed class Aircraft : IEntity
     }
 
     /// <summary>
+    /// Corner speed (m/s) at the current altitude: the airspeed at which the aircraft can
+    /// pull its full (damage-adjusted) max G without stalling — the speed at which the
+    /// lift required for a max-G turn equals the wing's maximum lift coefficient. Above
+    /// this speed a max-G turn is limited by energy (induced drag bleeds it); below it,
+    /// the wing cannot hold the load factor and the turn stalls out. This is the energy
+    /// threshold for the BFM logic (T2.5): a jet flying above its corner speed has excess
+    /// energy to spend on turns and yo-yos; one at or below it must manage its energy
+    /// before it can turn hard. Uses the standard-atmosphere density at the current
+    /// altitude (the weather's sea-level density variation is a second-order effect on
+    /// this threshold).
+    /// </summary>
+    public double CornerSpeed
+    {
+        get
+        {
+            var m = Model;
+            // The saturated lift curve (as in FlightModel.Step: the induced-drag term is
+            // capped at ClAlpha·StallAoA) is the wing's maximum lift coefficient.
+            var clMax = m.ClAlpha * m.StallAoA;
+            var rho = FlightModel.AirDensity(Altitude);
+            // Lift for a max-G turn: q·S·clMax = m·g·nMax → solve for q, then v.
+            var qCorner = m.Mass * FlightModel.G * EffectiveMaxG / (clMax * m.WingArea);
+            return Math.Sqrt(Math.Max(0.0, 2.0 * qCorner / rho));
+        }
+    }
+
+    /// <summary>
     /// Effective thrust after damage. <paramref name="densityRatio"/> is the local air
     /// density relative to standard sea level (weather/altitude already folded in).
     /// </summary>

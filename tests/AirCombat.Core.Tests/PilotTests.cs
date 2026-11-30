@@ -199,10 +199,14 @@ public class PilotTests
         pilot.Update(sim, 0.1);
 
         Assert.Equal(PilotState.Attack, pilot.State);
-        // Same altitude as the target → a barrel-roll attack: a roll + afterburners.
+        // Same altitude as the target → a barrel-roll attack: a roll while driving in.
         Assert.True(Math.Abs(pilot.RollCommand) > 1.0,
             $"Expected a barrel-roll attack, got RollCommand {pilot.RollCommand:F2}");
-        Assert.True(a.Afterburner, "Expected afterburners during the guns attack");
+        // Energy-managed afterburner (T2.5): the jet is at 300 m/s at 8 km — well above
+        // its ~180 m/s corner speed — so it punches through at full military power without
+        // cranking (the afterburner is saved for the break; the closed-loop controller
+        // lights it only at or below the corner state).
+        Assert.False(a.Afterburner, "An energy-rich jet does not crank during the guns attack");
     }
 
     [Fact]
@@ -574,6 +578,87 @@ public class PilotTests
 
         Assert.Equal(PilotState.Engage, pilot.State);
         Assert.Equal(ManeuverKind.None, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_Fast_Jet_Merging_Gently_Does_Not_YoYo()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        a.Speed = 500; // > 0.8 * MaxSpeed (472)
+        sim.Aircraft.Add(a);
+        // 2 km out, 70° off the nose: inside visual range, but closing only ~171 m/s
+        // (500·cos 70°) — a gentle merge at guns range, not an overshoot risk. The
+        // high yo-yo's trigger (T2.5c) is the complement of its exit, so a merge that
+        // is no longer a problem does not fire it — no 1 s yo-yo bursts.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(21_879, 20_684, 8_000));
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Engage, pilot.State);
+        Assert.Equal(ManeuverKind.None, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_Maneuver_Whose_Exit_Is_Already_True_Runs_Its_Minimum_Duration_Then_Ends_On_Geometry()
+    {
+        var sim = NewSim();
+        // A slow jet (180 m/s) at 5 km: below the 195 m/s "too slow" line, but above
+        // its ~158 m/s corner speed — so the low yo-yo's exit condition (PsMargin > 0)
+        // is already true on the very tick it starts. The 1 s minimum duration (T2.5c)
+        // keeps it committed instead of flapping (start → exit → re-start every tick),
+        // and the closed-loop exit then ends it as soon as the minimum elapses — on
+        // geometry, long before the 12 s safety cap.
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 5_000));
+        a.Speed = 180;
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // A live enemy missile on the right beam, 3 km out: not behind (no lag roll),
+        // not very close (no break) — the "slow" branch selects a low yo-yo.
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(23_000, 20_000, 5_000),
+            Vel = new Vec3(-100, 0, 0),
+        };
+        sim.Missiles.Add(m);
+
+        pilot.Update(sim, 0.1);
+        Assert.Equal(PilotState.Evade, pilot.State);
+        Assert.Equal(ManeuverKind.LowYoYo, pilot.ActiveManeuver);
+
+        // 0.5 s in: the exit condition has been true since the first tick, but the
+        // minimum duration keeps the maneuver committed (no flapping).
+        for (var i = 0; i < 4; i++)
+            pilot.Update(sim, 0.1);
+        Assert.Equal(ManeuverKind.LowYoYo, pilot.ActiveManeuver);
+
+        // Over the next few seconds the exit must fire once the minimum has elapsed,
+        // ending the maneuver well before the 12 s safety cap would have.
+        var sawEnd = false;
+        for (var i = 0; i < 40; i++)
+        {
+            pilot.Update(sim, 0.1);
+            if (pilot.ActiveManeuver != ManeuverKind.LowYoYo)
+                sawEnd = true;
+        }
+        Assert.True(sawEnd, "The low yo-yo should end on its exit condition, not run to the safety cap");
     }
 
     // --- Post-launch spread (BFM only at WVR) ------------------------------------
