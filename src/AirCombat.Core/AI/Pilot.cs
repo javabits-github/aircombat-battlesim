@@ -79,19 +79,23 @@ internal readonly struct PendingDecision
     public readonly ManeuverKind Maneuver;
     /// <summary>The maneuver's reference point (for the Maneuver kind).</summary>
     public readonly Vec3? ManeuverRef;
+    /// <summary>The maneuver's reference velocity estimate (for the Maneuver kind).</summary>
+    public readonly Vec3 ManeuverRefVel;
     /// <summary>The maneuver's side (for the Maneuver kind).</summary>
     public readonly int ManeuverSide;
     /// <summary>The target to adopt (for the EnterAttack kind; null = keep the current target).</summary>
     public readonly int? TargetId;
 
     public PendingDecision(PendingKind kind, PilotState toState, PilotState fromState,
-        ManeuverKind maneuver, Vec3? maneuverRef, int maneuverSide, int? targetId = null)
+        ManeuverKind maneuver, Vec3? maneuverRef, int maneuverSide, int? targetId = null,
+        Vec3? maneuverRefVel = null)
     {
         Kind = kind;
         ToState = toState;
         FromState = fromState;
         Maneuver = maneuver;
         ManeuverRef = maneuverRef;
+        ManeuverRefVel = maneuverRefVel ?? Vec3.Zero;
         ManeuverSide = maneuverSide;
         TargetId = targetId;
     }
@@ -187,6 +191,12 @@ public sealed class Pilot
     /// joining the leader's combat spread or offensive split).
     /// </summary>
     public Vec3? ManeuverReference => _maneuverRef;
+    /// <summary>
+    /// The reference's velocity estimate (the sensor/MAW picture) of the active maneuver.
+    /// Exposed alongside <see cref="ManeuverReference"/> so a mate joining an element
+    /// tactic builds its BFM state on the same (estimated) reference.
+    /// </summary>
+    public Vec3 ManeuverReferenceVelocity => _maneuverRefVel;
 
     // Control commands consumed by the flight model.
     /// <summary>Desired yaw rate (rad/s, + = right) for this tick.</summary>
@@ -237,13 +247,20 @@ public sealed class Pilot
     // in Build) is still sound.
     private Weather _weather = Weather.Clear();
 
-    // Active combat-maneuver execution state (see <see cref="Maneuvers"/>). The pilot
-    // selects a maneuver for the current tactical situation, runs it for its duration,
-    // then returns to the normal state logic.
+    // Active combat-maneuver execution state (see <see cref="BfmController"/>). The pilot
+    // selects a maneuver for the current tactical situation; the closed-loop controller
+    // computes its commands from the live BFM state and ends it when the geometry/energy
+    // condition that triggered it no longer holds (the old fixed duration is a safety cap),
+    // then the pilot returns to the normal state logic.
     private ManeuverKind _maneuver = ManeuverKind.None;
     private Vec3? _maneuverRef;
+    // The reference's velocity estimate (honest sensing: the sensor/MAW picture at start).
+    private Vec3 _maneuverRefVel;
     private int _maneuverSide;
     private double _maneuverTime;
+    // The BFM state at the maneuver's first tick — the geometry it was started against,
+    // which the exit rules measure the change from (T2.5c).
+    private BfmState _maneuverStart;
 
     // Radio / communications state (Q5: split into <see cref="PilotRadio"/>). The pilot
     // reports only what its own sensors + data link show (honest sensing); the calls are a
@@ -521,7 +538,7 @@ public sealed class Pilot
                 ClearManeuver();
                 break;
             case PendingKind.Maneuver:
-                BeginManeuver(d.Maneuver, d.ManeuverRef, d.ManeuverSide);
+                BeginManeuver(d.Maneuver, d.ManeuverRef, d.ManeuverSide, d.ManeuverRefVel);
                 break;
         }
     }
@@ -738,7 +755,9 @@ public sealed class Pilot
                 // of a plain turn; otherwise fly straight to the slot.
                 if (_maneuver == ManeuverKind.None)
                     SelectReformManeuver(slot);
-                if (_maneuver != ManeuverKind.None && StepManeuver(slot, dt))
+                // The slot is a static point (no velocity): the BFM state sees a
+                // non-moving reference, so the lead angle is zero (pure pursuit).
+                if (_maneuver != ManeuverKind.None && StepManeuver(slot, Vec3.Zero, dt))
                     return;
                 NavigateTo(slot, dt);
                 break;
@@ -1051,17 +1070,25 @@ public sealed class Pilot
         // while the yo-yo can start on any tick while fast.
         if (_maneuver == ManeuverKind.None && wvr && !_wasInVisualRange &&
             HasLiveMate() && dist >= 1_500)
-            StartManeuver(ManeuverKind.CombatSpread, contact.EstimatedPosition, RoleSide());
+            StartManeuver(ManeuverKind.CombatSpread, contact.EstimatedPosition, RoleSide(),
+                contact.EstimatedVelocity);
 
         // Once inside visual range, shed excess speed with a high yo-yo (climb to
         // convert speed into altitude) so we don't overshoot the merge into the guns
-        // envelope.
-        if (_maneuver == ManeuverKind.None && wvr &&
-            a.Airspeed > a.Model.MaxSpeed * 0.8)
-            StartManeuver(ManeuverKind.HighYoYo, null);
+        // envelope. The trigger (T2.5c) is the complement of the closed-loop exit: it
+        // fires only when the merge is still a problem — fast, with the energy to shed
+        // it, and closing hard or still far. A gentle close at guns range is not an
+        // overshoot risk, so no yo-yo (and none re-starts after one exits).
+        if (_maneuver == ManeuverKind.None && wvr)
+        {
+            var state = BfmState.Of(a, contact.EstimatedPosition, contact.EstimatedVelocity);
+            if (BfmController.HighYoYoTrigger(a, state))
+                StartManeuver(ManeuverKind.HighYoYo, contact.EstimatedPosition, 0,
+                    contact.EstimatedVelocity);
+        }
 
         _wasInVisualRange = wvr; // remember for next tick's pre-engagement spread edge
-        if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, dt))
+        if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, contact.EstimatedVelocity, dt))
             return;
         NavigateTo(InterceptPoint(contact), dt);
     }
@@ -1112,7 +1139,7 @@ public sealed class Pilot
                 var mate = HasLiveMate();
                 StartManeuver(wvr ? ManeuverKind.CombatSpread
                                   : (mate ? ManeuverKind.OffensiveSplit : ManeuverKind.Break),
-                    contact.EstimatedPosition, mate ? RoleSide() : 0);
+                    contact.EstimatedPosition, mate ? RoleSide() : 0, contact.EstimatedVelocity);
             }
         }
 
@@ -1131,7 +1158,9 @@ public sealed class Pilot
         }
 
         // Offensive maneuver: at guns range, run a guns attack (sandwich, high-side
-        // guns pass, or barrel roll) instead of plain pursuit.
+        // guns pass, or barrel roll) instead of plain pursuit. The closed-loop exit
+        // (T2.5c) ends the attack when the pass is flown through or the target leaves the
+        // solution, so the maneuver runs exactly while the attack is developing.
         if (_maneuver == ManeuverKind.None && dist < 1_500)
             SelectAttackManeuver(sim, contact);
 
@@ -1139,7 +1168,7 @@ public sealed class Pilot
         // BVR shot that missed and the target closing into visual range), so the
         // pre-engagement combat spread in DoEngage fires once per WVR entry.
         _wasInVisualRange = wvr;
-        if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, dt))
+        if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, contact.EstimatedVelocity, dt))
             return;
 
         NavigateTo(InterceptPoint(contact), dt);
@@ -1165,6 +1194,9 @@ public sealed class Pilot
     private void DoEvade(BattleSimulation sim, Vec3 threatPos, Missile? threat, double dt)
     {
         var a = Aircraft;
+        // The MAW's estimated missile velocity (honest sensing) feeds the BFM state's
+        // lead angle and exit rules; zero when the MAW has not converged.
+        var threatVel = sim.GetEwSuite(a.Id)?.InboundMissileVelocity ?? Vec3.Zero;
         if (_maneuver == ManeuverKind.None)
         {
             // A missile in pitbull mode (datalink lost) is committed to a fixed intercept
@@ -1172,7 +1204,7 @@ public sealed class Pilot
             // a hard break the missile cannot follow (T2.1c).
             if (threat is { PitbullActive: true })
             {
-                StartManeuver(ManeuverKind.Break, threatPos);
+                StartManeuver(ManeuverKind.Break, threatPos, 0, threatVel);
             }
             else
             {
@@ -1182,7 +1214,7 @@ public sealed class Pilot
                 var mateEvading = Squadron.Members.Any(m => m.Alive && m.Id != a.Id &&
                     sim.GetPilot(m.Id) is { State: PilotState.Evade });
                 if (mateEvading)
-                    StartManeuver(ManeuverKind.DefensiveSplit, threatPos, RoleSide());
+                    StartManeuver(ManeuverKind.DefensiveSplit, threatPos, RoleSide(), threatVel);
                 else
                 {
                     // The F-pole (T2.1c): the MAW's estimated missile speed, and (if the MAW
@@ -1195,11 +1227,11 @@ public sealed class Pilot
                         var aeroG = MissileKinematics.AeroG(t.Type, mawSpeed, t.Pos.Z, sim.Weather);
                         missileTurnRate = Math.Min(t.Type.MaxTurnG, aeroG) * FlightModel.G / mawSpeed;
                     }
-                    SelectEvadeManeuver(threatPos, missileTurnRate);
+                    SelectEvadeManeuver(threatPos, missileTurnRate, threatVel);
                 }
             }
         }
-        if (_maneuver != ManeuverKind.None && StepManeuver(threatPos, dt))
+        if (_maneuver != ManeuverKind.None && StepManeuver(threatPos, threatVel, dt))
             return;
         // Fallback: the classic hard break away from the threat.
         var away = Vec3.HeadingOf(a.Pos - threatPos);
@@ -1255,10 +1287,10 @@ public sealed class Pilot
         if (_maneuver == ManeuverKind.None)
         {
             StartManeuver(ManeuverKind.ThachWeave, contact.EstimatedPosition,
-                Squadron.RoleOf(a) == 0 ? 1 : -1);
+                Squadron.RoleOf(a) == 0 ? 1 : -1, contact.EstimatedVelocity);
             sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} runs a Thach weave");
         }
-        if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, dt))
+        if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, contact.EstimatedVelocity, dt))
             return;
         // The weave just completed; the caller returns, so no further action this tick.
     }
@@ -1274,7 +1306,7 @@ public sealed class Pilot
     /// (Evade/Attack) start immediately to avoid a double delay. Re-starting an
     /// already-active maneuver is not a new start, so it is never gated.
     /// </summary>
-    private void StartManeuver(ManeuverKind kind, Vec3? reference, int side = 0)
+    private void StartManeuver(ManeuverKind kind, Vec3? reference, int side = 0, Vec3? refVel = null)
     {
         var wasNone = _maneuver == ManeuverKind.None;
         if (wasNone && kind != ManeuverKind.None && ReactionTime > 0 &&
@@ -1287,11 +1319,12 @@ public sealed class Pilot
             // it is already committed to — the pending one starts on expiry if still valid.
             if (_pending is { } p && Priority(PendingKind.Maneuver) >= Priority(p.Kind))
                 return; // already holding something at least as urgent
-            _pending = new PendingDecision(PendingKind.Maneuver, State, State, kind, reference, side);
+            _pending = new PendingDecision(PendingKind.Maneuver, State, State, kind, reference, side,
+                maneuverRefVel: refVel);
             _reactionGate = ReactionDelay(PendingKind.Maneuver);
             return; // do not start yet
         }
-        BeginManeuver(kind, reference, side);
+        BeginManeuver(kind, reference, side, refVel);
     }
 
     /// <summary>
@@ -1299,11 +1332,12 @@ public sealed class Pilot
     /// (Evade/Attack) response maneuvers and for applying a pending (gated) maneuver on the
     /// gate's expiry.
     /// </summary>
-    private void BeginManeuver(ManeuverKind kind, Vec3? reference, int side)
+    private void BeginManeuver(ManeuverKind kind, Vec3? reference, int side, Vec3? refVel = null)
     {
         var wasNone = _maneuver == ManeuverKind.None;
         _maneuver = kind;
         _maneuverRef = reference;
+        _maneuverRefVel = refVel ?? Vec3.Zero;
         _maneuverSide = side;
         _maneuverTime = 0;
         // Rising edge: a maneuver that was not running now is. Record it so Update logs a
@@ -1320,28 +1354,49 @@ public sealed class Pilot
         _maneuver = ManeuverKind.None;
         _maneuverTime = 0;
         _maneuverRef = null;
+        _maneuverRefVel = Vec3.Zero;
         _maneuverSide = 0;
         RollCommand = 0;
     }
 
     /// <summary>
     /// Advance the active maneuver by one tick, writing its commands to the control outputs.
-    /// Returns true if the maneuver is still active after this tick, false if it just
-    /// completed (and was cleared).
+    /// <paramref name="reference"/> is the reference position (target/threat estimate);
+    /// <paramref name="refVel"/> its velocity estimate (zero for static references such as
+    /// a formation slot). Returns true if the maneuver is still active after this tick,
+    /// false if it just completed (and was cleared).
+    ///
+    /// <para>The closed loop (T2.5c): the commands come from the <see cref="BfmController"/>
+    /// on the live <see cref="BfmState"/>, not from a fixed-duration profile — the turn and
+    /// climb follow the geometry and energy each tick. The maneuver ends when its exit
+    /// condition is met (the geometry/energy that triggered it no longer holds) or when the
+    /// safety cap is reached; a minimum duration keeps a just-started maneuver committed so
+    /// an already-true exit condition cannot make it flap.</para>
     /// </summary>
-    private bool StepManeuver(Vec3? reference, double dt)
+    private bool StepManeuver(Vec3? reference, Vec3 refVel, double dt)
     {
         if (_maneuver == ManeuverKind.None) return false;
+        var firstTick = _maneuverTime == 0;
         _maneuverTime += dt;
-        var duration = Maneuvers.Duration(_maneuver);
-        var phase = MathUtil.Clamp(_maneuverTime / Math.Max(0.1, duration), 0, 1);
-        var cmds = Maneuvers.Commands(_maneuver, Aircraft, phase, reference, _maneuverSide);
+        var a = Aircraft;
+        // A self-contained maneuver (null reference) gets a neutral reference a body-length
+        // ahead of own: the laws that use it (none do — they are wings-level) see a level,
+        // non-closing picture, and the state stays well-defined.
+        var refPos = reference ?? a.Pos + a.Velocity;
+        var state = BfmState.Of(a, refPos, refVel);
+        if (firstTick)
+            _maneuverStart = state; // the geometry the maneuver was started against
+        var cmds = BfmController.Commands(a, state, _maneuver, _maneuverSide);
         TurnCommand = cmds.Turn;
         ClimbCommand = cmds.Climb;
         RollCommand = cmds.Roll;
-        Aircraft.Throttle = cmds.Throttle;
-        Aircraft.Afterburner = cmds.Afterburner;
-        if (_maneuverTime >= duration)
+        a.Throttle = cmds.Throttle;
+        a.Afterburner = cmds.Afterburner;
+        var (minDuration, maxDuration) = BfmController.Durations(_maneuver);
+        var exited = _maneuverTime >= maxDuration ||
+            (_maneuverTime >= minDuration &&
+             BfmController.ShouldExit(a, state, _maneuver, _maneuverSide, _maneuverStart));
+        if (exited)
         {
             ClearManeuver();
             return false;
@@ -1376,8 +1431,11 @@ public sealed class Pilot
             if (matePilot is null || matePilot.ManeuverReference is null) continue;
             if (matePilot.ActiveManeuver != ManeuverKind.CombatSpread &&
                 matePilot.ActiveManeuver != ManeuverKind.OffensiveSplit) continue;
-            StartManeuver(matePilot.ActiveManeuver, matePilot.ManeuverReference, RoleSide());
-            return StepManeuver(matePilot.ManeuverReference, dt);
+            // Join on the mate's (estimated) reference — position *and* velocity — so the
+            // element flies the same closed-loop picture.
+            StartManeuver(matePilot.ActiveManeuver, matePilot.ManeuverReference, RoleSide(),
+                matePilot.ManeuverReferenceVelocity);
+            return StepManeuver(matePilot.ManeuverReference, matePilot.ManeuverReferenceVelocity, dt);
         }
         return false;
     }
@@ -1391,7 +1449,7 @@ public sealed class Pilot
     /// unloaded extension) if we are slow (a wings-level turn when too low to dive),
     /// a split or scissors at mid range, else a defensive spiral to bleed energy.
     /// </summary>
-    private void SelectEvadeManeuver(Vec3 threatPos, double? missileTurnRate)
+    private void SelectEvadeManeuver(Vec3 threatPos, double? missileTurnRate, Vec3? threatVel = null)
     {
         var a = Aircraft;
         var dist = (a.Pos - threatPos).Length;
@@ -1427,7 +1485,7 @@ public sealed class Pilot
         if (missileTurnRate is { } mtr && a.InstantaneousTurnRate <= mtr)
             maneuver = a.Altitude < 3_000 ? ManeuverKind.UnloadedExtension : ManeuverKind.LowYoYo;
 
-        StartManeuver(maneuver, threatPos);
+        StartManeuver(maneuver, threatPos, 0, threatVel);
     }
 
     /// <summary>
@@ -1456,7 +1514,7 @@ public sealed class Pilot
             // (converging from opposite flanks) — the defender cannot cover both.
             var kind = targetLevel ? ManeuverKind.Pincer : ManeuverKind.Sandwich;
             StartManeuver(kind, contact.EstimatedPosition,
-                Squadron.RoleOf(a) == 0 ? 1 : -1);
+                Squadron.RoleOf(a) == 0 ? 1 : -1, contact.EstimatedVelocity);
             return;
         }
 
@@ -1467,7 +1525,8 @@ public sealed class Pilot
             (m.Pos - a.Pos).Length < 3_000);
         if (mateFree)
         {
-            StartManeuver(ManeuverKind.OffensiveSplit, contact.EstimatedPosition, RoleSide());
+            StartManeuver(ManeuverKind.OffensiveSplit, contact.EstimatedPosition, RoleSide(),
+                contact.EstimatedVelocity);
             return;
         }
 
@@ -1475,7 +1534,7 @@ public sealed class Pilot
             ? ManeuverKind.HighSideGunsPass
             : (a.Airspeed > a.Model.MaxSpeed * 0.7 ? ManeuverKind.HighGBarrelRoll
                                                    : ManeuverKind.BarrelRollAttack);
-        StartManeuver(maneuver, contact.EstimatedPosition);
+        StartManeuver(maneuver, contact.EstimatedPosition, 0, contact.EstimatedVelocity);
     }
 
     /// <summary>

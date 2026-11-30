@@ -240,6 +240,129 @@ public class BfmControllerTests
         Assert.Equal(ControlCommands.None, none);
     }
 
+    // --- Exit conditions (T2.5c: the closed loop ends a maneuver on geometry, not a clock) ---
+
+    /// <summary>A BfmState with the given fields (the rest at neutral defaults).</summary>
+    private static BfmState State(double range, double aspect, double closing = 0,
+        double crossTrack = 0, double psMargin = 0, double heading = 0) => new()
+    {
+        Range = range,
+        Aspect = aspect,
+        ClosingRate = closing,
+        CrossTrackRate = crossTrack,
+        PsMargin = psMargin,
+        Heading = heading,
+    };
+
+    [Fact]
+    public void Energy_Maneuvers_Exit_When_The_Speed_Goal_Is_Met()
+    {
+        // ConvModel: MaxSpeed 590, stall 130. The DoEngage merge yo-yo fires at
+        // > 0.8·MaxSpeed (= 472); the DoEvade shed at > 0.7·MaxSpeed (= 413); the gain
+        // (low yo-yo / extension) at < 1.5·stall (= 195). Each exit is the complement of
+        // its trigger, so a finished maneuver is not re-started on the next tick.
+        var fast = NewAircraft(new Vec3(0, 0, 8_000), speed: 500);
+        var moderate = NewAircraft(new Vec3(0, 0, 8_000), speed: 470);
+        var shed = NewAircraft(new Vec3(0, 0, 8_000), speed: 400);
+        var slow = NewAircraft(new Vec3(0, 0, 8_000), speed: 150);
+        var recovered = NewAircraft(new Vec3(0, 0, 8_000), speed: 200);
+        var s = State(3_000, 0.5);
+
+        // Still too fast (both triggers hold): keep shedding.
+        Assert.False(BfmController.ShouldExit(fast, s, ManeuverKind.HighYoYo, 0, s));
+        Assert.False(BfmController.ShouldExit(fast, s, ManeuverKind.HighYoYoDefense, 0, s));
+        // Shed below the merge line: done.
+        Assert.True(BfmController.ShouldExit(moderate, s, ManeuverKind.HighYoYo, 0, s));
+        // 470 is still above the DoEvade shed line (413): that maneuver keeps running,
+        // while the merge yo-yo (line 472) is done.
+        Assert.False(BfmController.ShouldExit(moderate, s, ManeuverKind.HighYoYoDefense, 0, s));
+        Assert.True(BfmController.ShouldExit(shed, s, ManeuverKind.HighYoYoDefense, 0, s));
+        // Still too slow (the gain trigger holds): keep gaining.
+        Assert.False(BfmController.ShouldExit(slow, s, ManeuverKind.LowYoYo, 0, s));
+        // Back above the gain line: done.
+        Assert.True(BfmController.ShouldExit(recovered, s, ManeuverKind.LowYoYo, 0, s));
+        Assert.True(BfmController.ShouldExit(recovered, s, ManeuverKind.UnloadedExtension, 0, s));
+    }
+
+    [Fact]
+    public void Defensive_Turns_Exit_When_The_Reference_Swings_Around()
+    {
+        var a = NewAircraft(new Vec3(0, 0, 8_000)); // facing north
+        // The threat started on the right beam (+90°). After a 90° left turn it is due
+        // behind (+180°): the aspect has rotated 90° — the turn has paid off.
+        var start = State(2_000, Math.PI / 2);
+        var onBeam = State(2_500, Math.PI / 2 + 0.3);  // 17° of rotation: not yet
+        var behind = State(3_000, Math.PI);            // 90° of rotation: exit
+
+        foreach (var kind in new[] { ManeuverKind.Scissors, ManeuverKind.FlatScissors,
+            ManeuverKind.RollingScissors, ManeuverKind.DefensiveSpiral,
+            ManeuverKind.DefensiveSplit, ManeuverKind.CombatSpread,
+            ManeuverKind.OffensiveSplit, ManeuverKind.ThachWeave })
+        {
+            Assert.False(BfmController.ShouldExit(a, onBeam, kind, 0, start), $"{kind}: 17° is not 90°");
+            Assert.True(BfmController.ShouldExit(a, behind, kind, 0, start), $"{kind}: 90° should exit");
+        }
+    }
+
+    [Fact]
+    public void A_Break_Also_Exits_When_The_Range_Opens_Up()
+    {
+        var a = NewAircraft(new Vec3(0, 0, 8_000));
+        var start = State(1_000, Math.PI / 2);
+        var opened = State(2_600, Math.PI / 2); // +1.6 km of separation, same aspect
+        var notYet = State(2_000, Math.PI / 2); // +1.0 km: not enough
+        Assert.True(BfmController.ShouldExit(a, opened, ManeuverKind.Break, 0, start));
+        Assert.True(BfmController.ShouldExit(a, opened, ManeuverKind.GunsDefense, 0, start));
+        Assert.False(BfmController.ShouldExit(a, notYet, ManeuverKind.Break, 0, start));
+    }
+
+    [Fact]
+    public void Attack_Maneuvers_Exit_When_The_Pass_Is_Flown_Through_Or_The_Target_Leaves()
+    {
+        var a = NewAircraft(new Vec3(0, 0, 8_000));
+        // On solution (aim error 0: the reference ahead, no cross-track) at 800 m — the
+        // pass is developing: no exit.
+        var onSolution = State(800, 0.0, closing: 300);
+        foreach (var kind in new[] { ManeuverKind.HighSideGunsPass, ManeuverKind.BarrelRollAttack,
+            ManeuverKind.Sandwich, ManeuverKind.Pincer })
+            Assert.False(BfmController.ShouldExit(a, onSolution, kind, 0, onSolution), $"{kind}: still developing");
+
+        // Flown through (inside the guns envelope): exit.
+        var through = State(400, 0.0, closing: 300);
+        Assert.True(BfmController.ShouldExit(a, through, ManeuverKind.HighSideGunsPass, 0, onSolution));
+
+        // The target has left the solution (aim error > 28°): exit — pursuit re-converges.
+        var left = State(800, 0.6, closing: 300);
+        Assert.True(BfmController.ShouldExit(a, left, ManeuverKind.BarrelRollAttack, 0, onSolution));
+    }
+
+    [Fact]
+    public void Repositioning_Exits_When_The_Heading_Has_Turned_Around()
+    {
+        var turned90 = NewAircraft(new Vec3(0, 0, 8_000), heading: Math.PI / 2);
+        var turned135 = NewAircraft(new Vec3(0, 0, 8_000), heading: 3 * Math.PI / 4);
+        var start = State(5_000, 0.5, heading: 0);
+
+        foreach (var kind in new[] { ManeuverKind.Immelmann, ManeuverKind.SplitS,
+            ManeuverKind.Wingover, ManeuverKind.HighGBarrelRoll })
+        {
+            Assert.False(BfmController.ShouldExit(turned90, start, kind, 0, start), $"{kind}: 90° is not 135°");
+            Assert.True(BfmController.ShouldExit(turned135, start, kind, 0, start), $"{kind}: 135° should exit");
+        }
+    }
+
+    [Fact]
+    public void The_Durations_Extend_The_Energy_Family_And_Keep_A_Minimum()
+    {
+        // The old profile's time is the safety cap, doubled for the energy family (a speed
+        // shed/gain can legitimately take longer); every maneuver is committed to at
+        // least 1 s so an already-true exit cannot make it flap.
+        Assert.Equal((1.0, 12.0), BfmController.Durations(ManeuverKind.HighYoYo));
+        Assert.Equal((1.0, 12.0), BfmController.Durations(ManeuverKind.LowYoYo));
+        Assert.Equal((1.0, 3.0), BfmController.Durations(ManeuverKind.Break));
+        Assert.Equal((1.0, 8.0), BfmController.Durations(ManeuverKind.Scissors));
+    }
+
     // --- Contract ----------------------------------------------------------------------
 
     [Fact]

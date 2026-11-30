@@ -75,6 +75,10 @@ public readonly struct BfmState
     /// </summary>
     public double PsMargin { get; init; }
 
+    /// <summary>Own heading at the snapshot (rad, 0 = north, clockwise). For exit rules
+    /// that measure how far the aircraft itself has turned (repositioning).</summary>
+    public double Heading { get; init; }
+
     /// <summary>
     /// Compute the BFM state of <paramref name="self"/> relative to a target reference.
     /// <paramref name="targetPos"/> / <paramref name="targetVel"/> are the caller's
@@ -140,6 +144,7 @@ public readonly struct BfmState
             Ps = ps,
             CornerSpeed = corner,
             PsMargin = psMargin,
+            Heading = self.Heading,
         };
     }
 }

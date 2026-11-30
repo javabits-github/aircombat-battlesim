@@ -29,6 +29,13 @@ namespace AirCombat.Core.AI;
 /// unlocks the instantaneous (harder) turn, while an energy-rich jet turns at the
 /// sustained rate and bleeds. That is the closed loop the open-loop profiles lacked.</para>
 ///
+/// <para><b>The closed loop (T2.5c).</b> The pilot runs a maneuver while the condition
+/// that triggered it holds and ends it when its <see cref="ShouldExit"/> condition no
+/// longer does (the geometry/energy has resolved): a minimum committed duration keeps a
+/// just-started maneuver from flapping, and the old fixed profile duration is a safety
+/// cap. Each family's trigger and exit are complements, so a finished maneuver is never
+/// re-started on the next tick.</para>
+///
 /// <para><b>Honest sensing + determinism.</b> The state carries the caller's *estimates*
 /// of the reference (a sensor contact's or a MAW's position/velocity), never truth; the
 /// controller is a pure function of its inputs (no RNG, no sim access).</para>
@@ -56,6 +63,19 @@ public static class BfmController
     public const double MaxRoll = 2.0;
 
     /// <summary>
+    /// The guns envelope the attack maneuvers fly through (m): within this of the target
+    /// the pass is flown through and the attack maneuver ends (the state machine takes
+    /// over — disengage or re-attack).
+    /// </summary>
+    public const double GunsEnvelopeRange = 500.0;
+
+    /// <summary>
+    /// The aim error (rad, ~28°) at which the target has left the guns/missile solution:
+    /// the attack maneuver ends and plain pursuit re-converges on it.
+    /// </summary>
+    public const double OffSolutionTolerance = 0.5;
+
+    /// <summary>
     /// Map a <see cref="ManeuverKind"/> (the label for events/TacView) onto its guidance
     /// law, computing the commands from the live <paramref name="s"/>. This is the
     /// closed-loop replacement for <see cref="Maneuvers.Commands"/> (whose fixed-duration
@@ -67,7 +87,10 @@ public static class BfmController
         // --- Offensive: drive at the target on the guns/missile solution (lead it). ---
         ManeuverKind.HighSideGunsPass => Aim(a, s, leadFactor: +1, climbBias: +80),
         ManeuverKind.BarrelRollAttack => BarrelRollAttack(a, s),
-        ManeuverKind.Sandwich => Aim(a, s, leadFactor: +1, climbBias: side >= 0 ? +100 : -100),
+        // The high/low separation is the point: a pure ±100 m/s bias, no elevation
+        // following (the target's altitude must not pull both attackers to the same side).
+        ManeuverKind.Sandwich => Aim(a, s, leadFactor: +1, climbBias: side >= 0 ? +100 : -100,
+            followElevation: false),
         ManeuverKind.OffensiveSplit => Aim(a, s, leadFactor: +1, climbBias: +50),
         ManeuverKind.Pincer => Aim(a, s, leadFactor: +1),
 
@@ -124,18 +147,21 @@ public static class BfmController
     /// (0 = pure pursuit, +1 = full lead, -1 = full lag). The turn rate is proportional
     /// to the signed angle from the nose to the aim point, saturating at
     /// <see cref="MaxTurn"/>; the climb points the velocity vector at the reference's
-    /// altitude (plus <paramref name="climbBias"/> for high/low side). The afterburner
-    /// is lit only when the jet is at or below its corner state.
+    /// altitude (plus <paramref name="climbBias"/> for high/low side) — unless
+    /// <paramref name="followElevation"/> is false, in which case the climb is the pure
+    /// bias (the sandwich's high/low separation must hold regardless of the target's
+    /// altitude). The afterburner is lit only when the jet is at or below its corner state.
     /// </summary>
-    public static ControlCommands Aim(Aircraft a, BfmState s, double leadFactor, double climbBias = 0)
+    public static ControlCommands Aim(Aircraft a, BfmState s, double leadFactor,
+        double climbBias = 0, bool followElevation = true)
     {
         var error = MathUtil.WrapAngle(s.Aspect + leadFactor * LeadAngle(s));
         var turn = MathUtil.Clamp(TurnGain * error, -MaxTurn, MaxTurn);
-        var climb = MathUtil.Clamp(a.Airspeed * Math.Sin(s.Elevation) + climbBias, -MaxClimb, MaxClimb);
+        var climb = followElevation ? a.Airspeed * Math.Sin(s.Elevation) + climbBias : climbBias;
         return new()
         {
             Turn = turn,
-            Climb = climb,
+            Climb = MathUtil.Clamp(climb, -MaxClimb, MaxClimb),
             Throttle = 1.0,
             Afterburner = s.PsMargin < 0, // energy-poor: burn fuel to keep up
         };
@@ -213,16 +239,20 @@ public static class BfmController
 
     /// <summary>
     /// A rolling guns attack: <see cref="Aim"/> (lead the target) plus a 360° roll in
-    /// the direction of the turn — the roll changes aspect while driving in.
+    /// the direction of the turn — the roll changes aspect while driving in. With a zero
+    /// turn (the target dead ahead) the roll defaults to the aspect side.
     /// </summary>
     public static ControlCommands BarrelRollAttack(Aircraft a, BfmState s)
     {
         var aim = Aim(a, s, leadFactor: +1);
+        // The roll follows the turn; with a zero turn (target dead ahead) it defaults to
+        // the aspect side, matching the profile's convention (a zero aspect rolls right).
+        var rollDir = aim.Turn != 0 ? Math.Sign(aim.Turn) : (s.Aspect >= 0 ? 1.0 : -1.0);
         return new()
         {
             Turn = aim.Turn,
             Climb = aim.Climb,
-            Roll = Math.Sign(aim.Turn) * MaxRoll,
+            Roll = rollDir * MaxRoll,
             Throttle = aim.Throttle,
             Afterburner = aim.Afterburner,
         };
@@ -263,4 +293,108 @@ public static class BfmController
             Afterburner = true,
         };
     }
+
+    // --- Triggers and exits (T2.5c) --------------------------------------------------
+
+    /// <summary>
+    /// Whether the merge is still a problem for a fast jet — the high yo-yo's trigger
+    /// (T2.5c): the jet is fast (above the 0.8·MaxSpeed line), has the energy to shed it
+    /// (at or above its corner state — an energy-poor jet must extend, not climb out), and
+    /// the merge is aggressive (closing ≥ 250 m/s or still far — a slow close at guns
+    /// range is not an overshoot risk). This is the exact complement of the high yo-yo's
+    /// <see cref="ShouldExit"/>, so a finished maneuver is never re-started on the next
+    /// tick and no maneuver fires when its condition is false.
+    /// </summary>
+    public static bool HighYoYoTrigger(Aircraft a, BfmState s) =>
+        a.Airspeed > a.Model.MaxSpeed * 0.8 &&
+        s.PsMargin >= 0 &&
+        !(s.ClosingRate < 250 && s.Range < 3_000);
+
+    /// <summary>
+    /// How long a maneuver runs before the pilot must re-think: the minimum time a
+    /// maneuver is committed to once started (s), and the safety cap on its duration (s).
+    /// The minimum prevents a maneuver whose exit condition is already true at start from
+    /// flapping (start → end → re-start every tick); the pilot does not re-think a
+    /// maneuver it is already committed to. The cap is the old fixed-duration profile's
+    /// time (the profile it supersedes), doubled for the energy family — a speed shed/gain
+    /// can legitimately take longer than the old profile, and the exit condition (not the
+    /// clock) is the primary terminator.
+    /// </summary>
+    public static (double MinDuration, double MaxDuration) Durations(ManeuverKind kind)
+    {
+        var cap = Maneuvers.Duration(kind);
+        if (Maneuvers.Purpose(kind) == ManeuverPurpose.Energy) cap *= 2;
+        return (1.0, Math.Max(1.0, cap));
+    }
+
+    /// <summary>
+    /// Whether a running maneuver should end (T2.5c): the closed-loop replacement for the
+    /// fixed-duration clock. A maneuver runs while the geometry/energy condition that
+    /// triggered it holds, and ends when it no longer does:
+    /// <list type="bullet">
+    /// <item><b>Energy</b> (yo-yos, pitchback, extension): the speed goal is met — the
+    /// jet is no longer too fast (a shed) or no longer too slow (a gain), matching the
+    /// trigger that started it (the complement, so a finished maneuver is not re-started
+    /// on the next tick).</item>
+    /// <item><b>Defensive turns</b> (break, guns defense, scissors, splits): the reference
+    /// has swung around — the aspect has rotated ≥ 90° from the start, so the reference is
+    /// on the beam/behind and the turn has paid off (a break also ends once the range has
+    /// opened up).</item>
+    /// <item><b>Offensive aim</b> (guns passes, sandwich, pincer, barrel roll): the pass
+    /// is flown through (inside the guns envelope) or the target has left the guns/missile
+    /// solution (the aim error exceeds ~28°), where plain pursuit re-converges on it.</item>
+    /// <item><b>Repositioning</b> (imelmann, split S, wingover): the heading has turned ≥
+    /// 135° from the start — the 180° turn is essentially made.</item>
+    /// </list>
+    /// <paramref name="start"/> is the <see cref="BfmState"/> at the maneuver's first
+    /// tick (the geometry it was started against). Pure function of its inputs.
+    /// </summary>
+    public static bool ShouldExit(Aircraft a, BfmState s, ManeuverKind kind, int side, BfmState start)
+        => kind switch
+    {
+        // --- Energy: the speed goal is met (the trigger no longer holds). The speed
+        // threshold matches the trigger that started the maneuver (the DoEngage merge
+        // yo-yo fires at > 0.8·MaxSpeed; the DoEvade shed at > 0.7·MaxSpeed), so a
+        // finished maneuver is not re-started on the next tick. The PsMargin disjunct is
+        // a backstop for airframes whose corner speed lies outside the speed band. ---
+        ManeuverKind.HighYoYo => !HighYoYoTrigger(a, s), // the merge is no longer a problem
+        ManeuverKind.HighYoYoDefense or ManeuverKind.Pitchback =>
+            a.Airspeed < a.Model.MaxSpeed * 0.7 || s.PsMargin < 0,
+        ManeuverKind.LowYoYo or ManeuverKind.UnloadedExtension =>
+            a.Airspeed > a.Model.StallSpeed * 1.5 || s.PsMargin > 0,
+
+        // --- Defensive turns: the reference has swung around (or the range opened). ---
+        ManeuverKind.Break or ManeuverKind.GunsDefense =>
+            AwayFromStart(s, start) || s.Range - start.Range > 1_500,
+        ManeuverKind.Scissors or ManeuverKind.FlatScissors or ManeuverKind.RollingScissors
+            or ManeuverKind.DefensiveSpiral or ManeuverKind.DefensiveSplit
+            or ManeuverKind.CombatSpread or ManeuverKind.OffensiveSplit =>
+            AwayFromStart(s, start),
+
+        // --- Offensive aim: the pass is flown through, or the target has left the ---
+        // guns/missile solution (plain pursuit re-converges on it).
+        ManeuverKind.HighSideGunsPass or ManeuverKind.BarrelRollAttack
+            or ManeuverKind.Sandwich or ManeuverKind.Pincer =>
+            s.Range < GunsEnvelopeRange ||
+            Math.Abs(MathUtil.WrapAngle(s.Aspect + LeadAngle(s))) > OffSolutionTolerance,
+
+        // --- Repositioning: the 180° turn is essentially made. ---
+        ManeuverKind.Immelmann or ManeuverKind.SplitS or ManeuverKind.Wingover
+            or ManeuverKind.HighGBarrelRoll =>
+            Math.Abs(MathUtil.WrapAngle(a.Heading - start.Heading)) >= 3 * Math.PI / 4,
+
+        // --- Thach weave: the break is made / the attacker has passed. ---
+        ManeuverKind.ThachWeave => AwayFromStart(s, start),
+
+        // Lag-displacement roll: no geometry exit — the duration cap ends it (a full 360°
+        // roll is what the profile's time provides).
+        _ => false,
+    };
+
+    /// <summary>
+    /// Whether the reference has swung ≥ 90° around own nose since <paramref name="start"/>
+    /// (the turn has paid off: the reference is on the beam or behind).
+    /// </summary>
+    private static bool AwayFromStart(BfmState s, BfmState start) =>
+        Math.Abs(MathUtil.WrapAngle(s.Aspect - start.Aspect)) >= Math.PI / 2;
 }
