@@ -60,7 +60,7 @@ determinism (a stable order is a stable result):
 | # | Step | What it does |
 |---|------|--------------|
 | 0 | **Clock + weather** | `Time += dt`, then `Weather.Advance(dt)` — the weather clock tracks the sim clock, so every consumer below reads the same current conditions this tick (a no-op on the values for static weather). |
-| 1 | **Air sensors** | `Sensors.UpdateContacts()` — each aircraft's radar/IR/visual sensors build its contact picture. |
+| 1 | **Air sensors** | `Sensors.UpdateContacts()` — each aircraft's radar/visual/IR-lock/IRST sensors build its contact picture. |
 | 2 | **Ground sensors** | `GroundSensors.Update()` — ground radars and SAM fire-control radars update their tracks. |
 | 3 | **Data link** | `DataLink.Update()` — aircraft share contacts with same-faction peers. |
 | 3b | **RWR pictures** | `BuildRwrPictures()` — an inverted sensor scan so EW suites can read "who is tracking me" in O(1). |

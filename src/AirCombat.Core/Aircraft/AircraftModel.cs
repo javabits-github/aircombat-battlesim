@@ -78,6 +78,16 @@ public sealed class AircraftModel
     public required double VisualRange { get; init; }
 
     /// <summary>
+    /// Infrared search (IRST) detection range in m for a target of average signature:
+    /// the effective range is scaled down by the target's aspect (rear = exhaust plume,
+    /// hottest; nose-on, coolest), altitude (near-ground blends into the warm ground
+    /// background), and weather (clouds/rain absorb IR) — see <c>IrPhysics</c>. It is
+    /// independent of RCS, so a stealth target is visible to it. 0 = no IRST fitted
+    /// (the pre-IRST eras: WWII props and early cold-war jets).
+    /// </summary>
+    public double IrstRange { get; init; } = 0;
+
+    /// <summary>
     /// Nominal relative radar cross-section. 1.0 = conventional. Radar detection range
     /// scales with RCS to the 1/4 power, so a stealth airframe (RCS 0.05) is detected at
     /// roughly half the range of a conventional one. This is the fallback used for every

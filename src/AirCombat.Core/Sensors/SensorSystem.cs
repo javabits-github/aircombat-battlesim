@@ -16,6 +16,13 @@ public enum SensorType
     Visual,
     /// <summary>Infrared (heat-seeking) — detects engine heat, unaffected by stealth.</summary>
     Infrared,
+    /// <summary>
+    /// Infrared search (IRST) — passive engine-heat detection at medium range. Scales with
+    /// the target's aspect (rear = plume, hottest) and altitude, and with weather; unlike
+    /// radar it is independent of RCS, so a stealth target is visible to it. Being passive,
+    /// it never appears on the target's RWR.
+    /// </summary>
+    InfraredSearch,
 }
 
 /// <summary>
@@ -53,10 +60,14 @@ public sealed class Contact
     /// <summary>
     /// Whether this contact is trustworthy enough to launch a weapon at: a coasted (purely
     /// predicted) track never is; a fresh IR or visual lock always is (short-range, high
-    /// confidence); a radar track must clear the <paramref name="minQuality"/> bar.
+    /// confidence); a radar track must clear the <paramref name="minQuality"/> bar; an
+    /// IRST track never is (it is a passive awareness picture — coarse and RCS-independent,
+    /// so it tells the pilot a stealth target is out there, but it is not a fire-control
+    /// solution; the pilot launches on its radar/IR/visual fix instead).
     /// </summary>
     public bool IsLaunchWorthy(double minQuality) =>
-        !IsCoasted && (Source is SensorType.Infrared or SensorType.Visual || Quality >= minQuality);
+        !IsCoasted && Source is not SensorType.InfraredSearch &&
+        (Source is SensorType.Infrared or SensorType.Visual || Quality >= minQuality);
 
     /// <summary>
     /// The minimum track quality a pilot of the given skill will launch on (0..1). Better
@@ -126,12 +137,14 @@ public sealed class Track
 }
 
 /// <summary>
-/// Models each aircraft's radar, visual and IR sensors. Every tick it rebuilds each
-/// aircraft's <see cref="Aircraft.OwnContacts"/>, applying:
-///  - range limits (radar / visual / IR lock),
-///  - stealth (target RCS shrinks radar range by the ¼ power),
-///  - jamming (a jamming target degrades our radar),
+/// Models each aircraft's radar, visual, IR and IRST sensors. Every tick it rebuilds
+/// each aircraft's <see cref="Aircraft.OwnContacts"/>, applying:
+///  - range limits (radar / visual / IR lock / IRST),
+///  - stealth (target RCS shrinks radar range by the ¼ power; IRST is RCS-independent),
+///  - jamming (a jamming target degrades our radar; IRST is unaffected),
 ///  - weather degradation (clouds, rain, low visibility),
+///  - target aspect and altitude (the IRST infrared signature: rear = plume, hottest;
+///    near-ground blends into the warm ground background),
 ///  - terrain masking (line-of-sight ray-march over the map),
 ///  - sensor position error (scaled by range).
 /// </summary>
@@ -170,13 +183,18 @@ public sealed class SensorSystem
             var visualRange = a.Model.VisualRange * w.Visibility * (1.0 - 0.5 * w.Precipitation);
             var ir = _sim.MissileCatalog.FindIr();
             var irLockRange = ir != null ? ir.LockRange * w.MissileFactor : 0;
+            // IRST (T2.4): the observer's passive infrared search. Clouds and precipitation
+            // absorb IR, so the weather factor applies up front; the target's aspect and
+            // altitude factors are applied per target below (they are properties of the
+            // target, like RCS). 0 = no IRST fitted (the pre-IRST eras).
+            var irstRange = a.Model.IrstRange * w.IrFactor;
 
             foreach (var e in _sim.Aircraft)
             {
                 if (!e.Alive || e.Faction == a.Faction) continue;
 
                 var dist = a.DistanceTo(e);
-                if (dist > radarRange && dist > visualRange && dist > irLockRange) continue;
+                if (dist > radarRange && dist > visualRange && dist > irLockRange && dist > irstRange) continue;
                 if (!HasLineOfSight(a, e)) continue;
 
                 // Stealth shrinks the range at which radar sees the target. The RCS is
@@ -218,6 +236,13 @@ public sealed class SensorSystem
                 if (e.Pos.Z < a.Pos.Z && RadarPhysics.InNotch(radial))
                     effectiveRadarRange *= RadarPhysics.NotchFactor;
 
+                // T2.4(a): IRST — the infrared signature scales with the target's aspect
+                // (rear = exhaust plume, hottest; nose-on, coolest — the mirror image of
+                // stealth shaping) and its altitude (near the ground it blends into the
+                // warm ground background). Like the RCS aspect, these are properties of
+                // the target: true geometry in, honest (noisy) estimate out.
+                var effectiveIrstRange = irstRange * IrPhysics.AspectFactor(aspect) * IrPhysics.AltitudeFactor(agl);
+
                 // Keep the best (highest quality) sensor contact for this target.
                 Contact? best = null;
 
@@ -247,6 +272,17 @@ public sealed class SensorSystem
                             quality: 0.7 + 0.3 * (1 - dist / irLockRange),
                             error: 60 + dist * 0.006));
                 }
+
+                // IRST (T2.4): passive infrared search of the engine plume. It sees heat,
+                // not radar cross-section, so a stealth target is fully visible to it —
+                // this is the sensor that "sees through" stealth. It is coarser and
+                // lower-quality than radar (so where a live radar fix reaches, the radar
+                // contact still wins the per-target best), and — being passive — it never
+                // appears on the target's RWR.
+                if (dist < effectiveIrstRange)
+                    best = Better(best, MakeContact(a, e, dist, effectiveIrstRange, SensorType.InfraredSearch,
+                        quality: 0.5 + 0.3 * (1 - dist / effectiveIrstRange),
+                        error: 150 + dist * 0.02));
 
                 if (best == null) continue;
 

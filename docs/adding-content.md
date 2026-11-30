@@ -37,6 +37,7 @@ every `*.json` file by its `name` field.
 | `maxAltitude` | number | Max service ceiling, m. |
 | `radarRange` | number | Radar detection range, m (for a conventional, non-stealth target). |
 | `visualRange` | number | Visual detection range, m. |
+| `irstRange` | number | Infrared search (IRST) detection range, m. `0` = no IRST fitted (the pre-IRST eras). The effective range is scaled by the target's aspect (rear = exhaust plume, hottest), altitude, and weather; it is independent of RCS, so a stealth target is visible to it. |
 | `rcs` | number | Nominal relative radar cross-section (1.0 = conventional; stealth < 1). The fallback for any aspect value that is not set. |
 | `rcsFront` | number | Relative RCS from the front (0° off the nose). Optional — falls back to `rcs`. |
 | `rcsSide` | number | Relative RCS from the side (90° off the nose). Optional — falls back to `rcs`. |
@@ -57,7 +58,7 @@ every `*.json` file by its `name` field.
   "maxThrust": 147000, "militaryThrust": 85000, "maxG": 9.0,
   "maxSpeed": 680, "stallSpeed": 140,
   "fuelCapacity": 3000, "fuelBurn": 0.9, "fuelReserve": 400,
-  "maxAltitude": 18000, "radarRange": 120000, "visualRange": 6000,
+  "maxAltitude": 18000, "radarRange": 120000, "visualRange": 6000, "irstRange": 12000,
   "rcs": 0.9, "jammerRange": 25000, "hasDataLink": true,
   "gunAmmo": 480,
   "missiles": [
@@ -82,6 +83,13 @@ every `*.json` file by its `name` field.
   (their published RCS varies a lot with aspect — an F-35C is ~30× smaller nose-on than
   broadside). Conventional types can omit them: the scalar `rcs` is the honest
   approximation for an airframe whose RCS is roughly aspect-independent.
+- **IRST:** set `irstRange` for every airframe that carries an infrared search sensor —
+  all modern fighters do; the pre-IRST eras (WWII props, early cold-war jets) are `0`.
+  Real IRSTs detect fighter-sized targets at roughly 10–20 km depending on the IR band,
+  the target, and conditions; the shipped modern types declare 10–18 km. The effective
+  range is further scaled by the target's aspect (rear = plume, × 1.0; nose-on, × 0.4),
+  altitude (× 0.6 near the ground), and weather (× 0.1 in a full storm) — see the
+  "IRST" section below.
 
 ### Fielding it
 
@@ -138,6 +146,31 @@ few times). The other 27 types (and the fictional Fencer) omit them: a conventio
 airframe's RCS is roughly aspect-independent, so the scalar `rcs` from every aspect is
 the honest approximation. `AircraftDataTests` pins the seven aspect sets and checks the
 stealth ordering (front < side; ≥ 5× for true stealth).
+
+### IRST (how detection uses it)
+
+IRST is a passive infrared search sensor (T2.4). It detects the engine exhaust plume,
+not the radar cross-section, so **stealth does not hide from it** — this is the sensor
+that "sees through" stealth. The effective range is the airframe's `irstRange` scaled
+by three target/condition factors:
+
+- **Aspect** — the angle between the target's nose and the line from the target to the
+  observer, interpolated between the front (× 0.4), side (× 0.7), and rear (× 1.0)
+  anchors. The plume points astern, so a target is hottest from behind and coolest
+  nose-on — the mirror image of stealth shaping.
+- **Altitude** — a target near the ground blends into the warm ground background
+  (× 0.6 at the surface, ≈ 1 above ~10 km).
+- **Weather** — clouds and precipitation absorb infrared (`Weather.IrFactor`: × 1 clear,
+  × 0.1 in a fully overcast, precipitating storm).
+
+Like radar, IRST is line-of-sight (terrain blocks it) and reports a noisy position
+estimate (no god-view). Unlike radar, it is **passive**: it never appears on the
+target's RWR. It is also coarser and lower-quality than radar, so where both reach the
+same target the radar contact wins the per-target best — IRST fills the gaps (stealth,
+jamming, beyond radar range). And an IRST contact is **not launch-worthy**: it tells
+the pilot a target is out there, but the pilot launches on its radar/IR/visual fix.
+`AircraftDataTests` pins the seventeen modern IRST ranges (10–18 km) and checks that
+the pre-IRST eras declare 0.
 
 ## Adding a missile
 

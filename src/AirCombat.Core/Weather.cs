@@ -218,6 +218,14 @@ public sealed class Weather
     public double MissileFactor =>
         MathUtil.Clamp(1.0 - 0.4 * Precipitation - 0.2 * CloudCover, 0.2, 1.0);
 
+    /// <summary>
+    /// Infrared attenuation 0..1 for the IRST: cloud droplets and rain absorb mid-wave
+    /// infrared, so a fully overcast, heavily precipitating sky cuts the range to 0.1×
+    /// (clear sky = 1).
+    /// </summary>
+    public double IrFactor =>
+        MathUtil.Clamp(1.0 - 0.5 * CloudCover - 0.4 * Precipitation, 0.1, 1.0);
+
     /// <summary>A one-line human-readable description of the current conditions (for the HUD/log).</summary>
     public string Summary =>
         $"wind {WindSpeed:F0}m/s, vis {Visibility:P0}, cloud {CloudCover:P0}, precip {Precipitation:P0}, {Temperature:F0}°C";
