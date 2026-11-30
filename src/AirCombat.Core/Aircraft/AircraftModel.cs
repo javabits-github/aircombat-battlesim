@@ -137,6 +137,18 @@ public sealed class AircraftModel
     /// </summary>
     public bool HasDataLink { get; init; } = false;
 
+    /// <summary>
+    /// Whether this airframe is a true-stealth design (T2.4b). A stealth airframe flies
+    /// under emission control: its pilot keeps the radar off (silent running) except
+    /// while actually attacking, so it is absent from the enemy's RWR picture until it
+    /// commits — see <see cref="Aircraft.RadarOn"/> for the runtime state and
+    /// <c>AI.Pilot.Update</c> for the discipline. Non-stealth airframes keep their radar
+    /// on at all times (the flag is a no-op for them). This is the emission-control
+    /// behaviour, distinct from the RCS values, which govern how hard the airframe is to
+    /// *see* when something does emit at it.
+    /// </summary>
+    public bool Stealth { get; init; } = false;
+
     // --- Default weapons (the airframe's standard load) -------------------------
     //
     // These are the weapons an aircraft of this type fields by default. A scenario may

@@ -179,7 +179,14 @@ public sealed class SensorSystem
             var contacts = new List<Contact>(8);
             var w = _sim.Weather;
 
-            var radarRange = a.Model.RadarRange * w.SensorFactor;
+            // Emission control (T2.4b): an aircraft with its radar off (a silent stealth
+            // jet) makes no radar fixes — the effective range is zero, so the radar branch
+            // below never fires (the `dist < effectiveRadarRange` guard precedes the
+            // quality formula, so nothing divides by zero). Visual / IR / IRST are
+            // unaffected: they do not emit. Note the one-tick lag: this reads the RadarOn
+            // the pilot set at the end of the *previous* tick (the sensors run before the
+            // pilots in the tick), the same deliberate-lag pattern as the jammer read.
+            var radarRange = a.RadarOn ? a.Model.RadarRange * w.SensorFactor : 0;
             var visualRange = a.Model.VisualRange * w.Visibility * (1.0 - 0.5 * w.Precipitation);
             var ir = _sim.MissileCatalog.FindIr();
             var irLockRange = ir != null ? ir.LockRange * w.MissileFactor : 0;
@@ -302,10 +309,13 @@ public sealed class SensorSystem
 
             a.OwnContacts = contacts;
 
-            // The aircraft's own radar is searching, or tracking if it holds a radar track.
-            a.RadarState = a.OwnContacts.Any(c => c.Source == SensorType.Radar)
-                ? RadarState.Track
-                : RadarState.Search;
+            // The aircraft's own radar state (T2.4b): off when the pilot has it off (a
+            // silent stealth jet — a radar that is off is not searching or tracking),
+            // searching otherwise, tracking if it holds a radar track.
+            a.RadarState = !a.RadarOn ? RadarState.Off
+                : a.OwnContacts.Any(c => c.Source == SensorType.Radar)
+                    ? RadarState.Track
+                    : RadarState.Search;
         }
 
         // A new sensor picture is available; invalidate any cached RWR tracking maps.

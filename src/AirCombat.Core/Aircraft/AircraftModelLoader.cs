@@ -14,7 +14,7 @@ namespace AirCombat.Core.Air;
 ///   "stallSpeed": 130, "fuelCapacity": 3200, "fuelBurn": 0.85, "fuelReserve": 400,
 ///   "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000, "irstRange": 0,
 ///   "rcs": 0.05, "rcsFront": 0.01, "rcsSide": 0.05, "rcsRear": 0.04,
-///   "jammerRange": 35000, "hasDataLink": true,
+///   "jammerRange": 35000, "hasDataLink": true, "stealth": false,
 ///   "gunAmmo": 600,
 ///   "missiles": [ { "name": "IR", "count": 4 }, { "name": "SARH", "count": 2 }, { "name": "ARH", "count": 2 } ]
 /// }
@@ -74,6 +74,8 @@ public sealed class AircraftModelFile
     public double JammerRange { get; set; }
     /// <summary>Whether this airframe has a tactical data link.</summary>
     public bool HasDataLink { get; set; }
+    /// <summary>Whether this airframe is a true-stealth design (emission control: radar off except in attack).</summary>
+    public bool Stealth { get; set; }
     /// <summary>Default gun rounds carried.</summary>
     public int GunAmmo { get; set; }
     /// <summary>The missiles carried by default (name references, resolved against the battle's catalog).</summary>
@@ -141,6 +143,7 @@ public sealed class AircraftModelFile
             RcsRear = RcsRear > 0 ? RcsRear : Rcs,
             JammerRange = JammerRange,
             HasDataLink = HasDataLink,
+            Stealth = Stealth,
             GunAmmo = GunAmmo,
             Missiles = new List<MissileLoadSpec>(Missiles),
             Flares = Flares,

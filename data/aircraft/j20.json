@@ -17,6 +17,7 @@
   "visualRange": 6000,
   "irstRange": 15000,
   "rcs": 0.05, "rcsFront": 0.005, "rcsSide": 0.05, "rcsRear": 0.04,
+  "stealth": true,
   "jammerRange": 35000,
   "hasDataLink": true,
   "gunAmmo": 0,

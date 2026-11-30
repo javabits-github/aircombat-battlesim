@@ -1,4 +1,5 @@
 using AirCombat.Core.Air;
+using AirCombat.Core.Entities;
 using AirCombat.Core.EW;
 using AirCombat.Core.Geo;
 using AirCombat.Core.Sensors;
@@ -350,6 +351,108 @@ public class SensorSystemTests
 
         sim.Sensors.UpdateContacts();
         Assert.DoesNotContain(observer.OwnContacts, c => c.TargetId == target.Id);
+    }
+
+    // --- Emission control (T2.4b) --------------------------------------------------
+
+    [Fact]
+    public void A_Radar_Off_Aircraft_Makes_No_Radar_Fixes_And_Reports_Its_Radar_Off()
+    {
+        // The observer's 45 km radar reaches the target at 10 km, but with the radar
+        // switched off (a silent stealth jet) it makes no radar fixes at all and reports
+        // itself as off; switching it back on restores the track (and the Track state).
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000, stealth: true));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), heading: Math.PI / 2);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+
+        observer.RadarOn = false;
+        sim.Sensors.UpdateContacts();
+        Assert.Empty(observer.OwnContacts); // 10 km is beyond visual (6 km) and IRST (none) too
+        Assert.Equal(RadarState.Off, observer.RadarState);
+
+        observer.RadarOn = true;
+        sim.Sensors.UpdateContacts();
+        Assert.Contains(observer.OwnContacts, c => c.TargetId == target.Id && c.Source == SensorType.Radar);
+        Assert.Equal(RadarState.Track, observer.RadarState);
+    }
+
+    [Fact]
+    public void A_Radar_Off_Aircraft_Still_Sees_Through_Visual_And_IRST()
+    {
+        // Turning the radar off silences only the radar: the passive sensors keep working,
+        // so a silent stealth jet is blind at long range but not at close range.
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000, irstRange: 18_000, stealth: true));
+        var near = NewAircraft(sim, Faction.Red, new Vec3(4_000, 0, 8_000), heading: Math.PI / 2);   // 4 km: inside the 6 km visual
+        var far = NewAircraft(sim, Faction.Red, new Vec3(12_000, 0, 8_000), heading: Math.PI / 2); // 12 km: only the IRST reaches it
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(near); sim.Aircraft.Add(far);
+
+        observer.RadarOn = false;
+        sim.Sensors.UpdateContacts();
+
+        // Both targets fly directly away (rear aspect, the hottest infrared signature),
+        // so the 18 km IRST reaches both; at 4 km the sharp visual fix wins the per-target
+        // best, at 12 km only the IRST is in play.
+        var nearContact = Assert.Single(observer.OwnContacts, c => c.TargetId == near.Id);
+        Assert.Equal(SensorType.Visual, nearContact.Source);
+        var farContact = Assert.Single(observer.OwnContacts, c => c.TargetId == far.Id);
+        Assert.Equal(SensorType.InfraredSearch, farContact.Source);
+    }
+
+    [Fact]
+    public void A_Silent_Aircraft_Does_Not_Appear_On_The_Targets_Rwr()
+    {
+        // The roadmap's headline: a stealth jet with its radar off is absent from the
+        // enemy's RWR (a radar that is off emits nothing); the moment it turns the radar
+        // on, the RWR alerts.
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 200_000, stealth: true));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), heading: Math.PI / 2);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+        var ew = new ElectronicWarfareSuite { Aircraft = target };
+        sim.AddEwSuite(ew);
+
+        observer.RadarOn = false; // silent running
+        sim.Sensors.UpdateContacts();
+        ew.Update(sim);
+        Assert.False(ew.RwrAlert, "a silent (radar-off) aircraft must not appear on the target's RWR");
+
+        observer.RadarOn = true;
+        sim.Sensors.UpdateContacts();
+        ew.Update(sim);
+        Assert.True(ew.RwrAlert, "switching the radar on must alert the target's RWR");
+        Assert.Equal(observer.Id, ew.RwrTrackerId);
+    }
+
+    [Fact]
+    public void Coasted_Contacts_Drop_From_The_Rwr_When_The_Radar_Goes_Off()
+    {
+        // A track last updated by the radar coasts (labelled Source = Radar) for up to
+        // 3 s after the radar switches off. The RWR picture must skip a radar-off
+        // airframe entirely, so the target's RWR goes quiet immediately — not after the
+        // coast window expires.
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000, stealth: true));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), heading: Math.PI / 2);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+        var ew = new ElectronicWarfareSuite { Aircraft = target };
+        sim.AddEwSuite(ew);
+
+        // The radar is on: the target's RWR alerts. (Full ticks, so the sim clock
+        // advances and the coast window below can elapse.)
+        sim.Tick(0.1);
+        Assert.True(ew.RwrAlert, "Expected the RWR to alert while the enemy radar tracks");
+
+        // The observer goes silent. Its track on the target now coasts (the target is
+        // outside visual / IR / IRST range), still labelled Source = Radar…
+        observer.RadarOn = false;
+        sim.Tick(0.1);
+        var coasted = Assert.Single(observer.OwnContacts, c => c.TargetId == target.Id);
+        Assert.True(coasted.IsCoasted);
+        Assert.Equal(SensorType.Radar, coasted.Source);
+        // …but the RWR picture skips the silent airframe, so the alert drops at once.
+        Assert.False(ew.RwrAlert, "a coasted (predicted) contact must not keep the RWR alerting once the radar is off");
     }
 
     // --- No god-view -------------------------------------------------------------

@@ -155,6 +155,17 @@ public sealed class Aircraft : IEntity
     /// <summary>State of the aircraft's own radar; updated by the sensor system.</summary>
     public RadarState RadarState { get; set; } = RadarState.Search;
 
+    /// <summary>
+    /// Whether the aircraft's radar is transmitting (T2.4b emission control). The pilot
+    /// sets it each tick: a stealth airframe (<see cref="AircraftModel.Stealth"/>) flies
+    /// silent — radar off — except while in <c>Attack</c>, when it turns the radar on to
+    /// get a fire-control fix and launch; a non-stealth airframe keeps it on at all
+    /// times. The sensor system, the RWR picture, and the jammer gate read it with a
+    /// one-tick lag (the pilots run after them in the tick), the same deliberate-lag
+    /// pattern as the jammer read.
+    /// </summary>
+    public bool RadarOn { get; set; } = true;
+
     /// <summary>Create an aircraft with the given id. The <c>required</c> properties are set in the object initializer.</summary>
     public Aircraft(int id) => Id = id;
     // Note: Fuel is set in the object initializer (Model is a required init property,

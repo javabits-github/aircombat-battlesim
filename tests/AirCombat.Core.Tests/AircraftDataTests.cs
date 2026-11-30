@@ -291,6 +291,26 @@ public class AircraftDataTests
         Assert.Equal(34 - IrstData.Count, none);
     }
 
+    // --- Emission control (T2.4b) ----------------------------------------------------
+
+    [Fact]
+    public void Only_The_True_Stealth_Quartet_Flies_Under_Emission_Control()
+    {
+        // Exactly the four true-stealth airframes (the T2.3c low-RCS set: F-22, F-35C,
+        // F-35A, J-20) declare the emission-control flag; every other type — including
+        // the semi-stealth Rafale / Gripen / J-10, which are shaped but not
+        // low-observable — does not, so their radar behaviour is exactly the pre-T2.4b
+        // one. Pinned here so a data edit that adds (or drops) the flag fails the gate.
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+
+        var stealth = roster.Values.Where(m => m.Stealth).Select(m => m.Name)
+            .OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        Assert.Equal(
+            new[] { "F-22 Raptor", "F-35A Lightning II", "F-35C Lightning II", "J-20 Mighty Dragon" }
+                .OrderBy(n => n, StringComparer.Ordinal).ToArray(),
+            stealth);
+    }
+
     // --- Loader sanity checks ------------------------------------------------------
 
     /// <summary>A minimal, fully-specified airframe JSON (the Fencer's shape) for the sanity checks.</summary>

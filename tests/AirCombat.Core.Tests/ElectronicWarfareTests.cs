@@ -329,4 +329,94 @@ public class ElectronicWarfareTests
         Assert.True(dist < 1_000,
             $"The RWR estimate should be close to the site's true position (got {dist:F0} m off)");
     }
+
+    // --- Emission control (T2.4b): the jammer respects the radar state --------------
+    // A stealth airframe flying silent (radar off) also keeps its jammer dark: jamming is
+    // an active emission, and a pilot who went silent to stay undetected does not switch
+    // on a louder transmitter than the radar. The one exception is a life-threatening
+    // inbound missile (self-protection beats stealth). For non-stealth airframes (radar
+    // always on) the new gate term is a no-op.
+
+    /// <summary>
+    /// A blue radar observer that tracks <paramref name="a"/> (a red airframe with a
+    /// jammer) at 10 km, with the EW suite registered on <paramref name="a"/>.
+    /// </summary>
+    private static (BattleSimulation sim, Aircraft observer, Aircraft a) JammingPair(AircraftModel model)
+    {
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var a = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), model: model, heading: Math.PI / 2);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(a);
+        var ew = new ElectronicWarfareSuite { Aircraft = a };
+        sim.AddEwSuite(ew);
+        return (sim, observer, a);
+    }
+
+    [Fact]
+    public void A_Silent_Stealth_Jet_Does_Not_Jam_On_A_Rwr_Alone()
+    {
+        // The enemy radar still tracks the jet (its RCS is conventional here — stealth
+        // shaping and emission control are independent), so the RWR alerts; but a jet
+        // flying silent keeps its jammer dark, and a silent jet is not jamming.
+        var (sim, observer, a) = JammingPair(ConvModel(jammerRange: 35_000, stealth: true));
+
+        a.RadarOn = false; // silent running
+        sim.Sensors.UpdateContacts();
+        var ew = sim.GetEwSuite(a.Id)!;
+        ew.Update(sim);
+
+        Assert.True(ew.RwrAlert, "the enemy radar still tracks the jet");
+        Assert.False(ew.Jamming, "a silent stealth jet must not jam on a RWR alert alone");
+
+        a.RadarOn = true; // committed: the radar (and the jammer) come back
+        sim.Sensors.UpdateContacts();
+        ew.Update(sim);
+
+        Assert.True(ew.Jamming, "a radar-on jet jams when tracked (as before)");
+    }
+
+    [Fact]
+    public void A_Silent_Stealth_Jet_Jams_When_A_Missile_Is_Inbound()
+    {
+        // Self-protection beats stealth: a silent stealth jet with an inbound missile
+        // still turns its jammer on (the one exception to the emission discipline).
+        var (sim, observer, a) = JammingPair(ConvModel(jammerRange: 35_000, stealth: true));
+
+        // A radar-guided missile inbound on the silent jet, 1 km behind it (inside the
+        // 7 km MAW range).
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Sarh,
+            LauncherId = observer.Id,
+            Faction = Faction.Blue,
+            TargetId = a.Id,
+            Pos = new Vec3(9_000, 0, 8_000),
+            Vel = new Vec3(100, 0, 0),
+        };
+        sim.Missiles.Add(m);
+
+        a.RadarOn = false; // silent, but under attack
+        sim.Sensors.UpdateContacts();
+        var ew = sim.GetEwSuite(a.Id)!;
+        ew.Update(sim);
+
+        Assert.NotNull(ew.InboundMissile); // the MAW sees the inbound missile
+        Assert.True(ew.Jamming, "an inbound missile overrides the emission discipline");
+    }
+
+    [Fact]
+    public void Non_Stealth_Jamming_Is_Unchanged_By_Emission_Control()
+    {
+        // For a non-stealth airframe the radar is always on, so the emission-control term
+        // in the jammer gate is a no-op: jam while tracked, quiet when not — exactly the
+        // pre-T2.4b behaviour.
+        var (sim, observer, a) = JammingPair(ConvModel(jammerRange: 35_000));
+
+        sim.Sensors.UpdateContacts();
+        var ew = sim.GetEwSuite(a.Id)!;
+        ew.Update(sim);
+
+        Assert.True(ew.RwrAlert, "the enemy radar tracks the non-stealth jet");
+        Assert.True(ew.Jamming, "a tracked non-stealth jet jams (as before)");
+    }
 }

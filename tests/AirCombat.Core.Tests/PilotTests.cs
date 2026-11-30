@@ -1155,6 +1155,166 @@ public class PilotTests
         Assert.Contains(RadioCalls(sim), m => m.Contains("Fox 1"));
     }
 
+    // --- Emission control (T2.4b): silent stealth attack entry ----------------------
+
+    /// <summary>
+    /// A leader with one ARH, an enemy <paramref name="targetDist"/> m dead ahead with a
+    /// fabricated <paramref name="source"/> contact, and an Engage order — the shape of
+    /// the gate tests, with a stealth-flagged airframe and a configurable contact.
+    /// </summary>
+    private static (BattleSimulation sim, Pilot pilot, Aircraft a, Aircraft b) StealthSetup(
+        bool stealth, SensorType source, double targetDist, bool coasted = false)
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout().WithMissile(MissileTypes.Arh, 4), heading: 0,
+            model: ConvModel(radarRange: 100_000, irstRange: 18_000, stealth: stealth));
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 20_000 + targetDist, 8_000), heading: Math.PI / 2);
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(new Contact
+        {
+            TargetId = b.Id,
+            EstimatedPosition = b.Pos,
+            Range = targetDist,
+            Quality = 0.7,
+            Source = source,
+            IsCoasted = coasted,
+        });
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+        return (sim, pilot, a, b);
+    }
+
+    [Fact]
+    public void A_Stealth_Pilot_Enters_Attack_On_A_Fresh_Passive_Irst_Contact()
+    {
+        // The deadlock breaker: a stealth jet flying silent (radar off) may hold only a
+        // passive (IRST) picture, which is never launch-worthy — yet it must still be able
+        // to enter Attack on a fresh in-envelope contact. The launch itself stays strict:
+        // the passive picture is not fire-control, so no missile fires on it.
+        var (sim, pilot, a, b) = StealthSetup(stealth: true, SensorType.InfraredSearch, 15_000);
+        a.RadarOn = false; // silent running
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Attack, pilot.State);
+        Assert.True(a.RadarOn, "entering Attack turns the radar on");
+        Assert.Empty(sim.Missiles); // the passive picture is not launch-worthy — no missile fires on it
+    }
+
+    [Fact]
+    public void A_Non_Stealth_Pilot_Does_Not_Attack_On_A_Passive_Irst_Contact()
+    {
+        // The relaxation is stealth-only: a non-stealth airframe with the same passive
+        // picture keeps the pre-T2.4b behaviour (the quality gate blocks the attack).
+        var (sim, pilot, a, b) = StealthSetup(stealth: false, SensorType.InfraredSearch, 15_000);
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Engage, pilot.State);
+        Assert.Empty(sim.Missiles);
+    }
+
+    [Fact]
+    public void A_Stealth_Pilot_Does_Not_Attack_On_A_Coasted_Contact()
+    {
+        // Even for a stealth airframe, a coasted (purely predicted) contact never counts
+        // as in-envelope — the relaxation is for fresh passive fixes only.
+        var (sim, pilot, a, b) = StealthSetup(stealth: true, SensorType.InfraredSearch, 15_000, coasted: true);
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Engage, pilot.State);
+        Assert.Empty(sim.Missiles);
+    }
+
+    [Fact]
+    public void A_Silent_Stealth_Intercept_Turns_The_Radar_On_And_Fires_On_The_Live_Fix()
+    {
+        // The roadmap's end-to-end acceptance: a stealth jet flying silent is absent from
+        // the enemy's RWR (its IRST picture emits nothing) but still detects the target;
+        // it enters Attack on the passive picture, turns its radar on, and fires on the
+        // live radar fix that appears the next tick — silent until launch.
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout().WithMissile(MissileTypes.Arh, 4), heading: 0,
+            model: ConvModel(radarRange: 100_000, irstRange: 18_000, stealth: true));
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000), heading: Math.PI / 2);
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        var ew = new ElectronicWarfareSuite { Aircraft = b };
+        sim.AddEwSuite(ew);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // The jet is already flying silent (the pilot's discipline keeps it so: stealth +
+        // Engage). The target sits 10 km dead ahead — inside the 18 km IRST (side aspect,
+        // high altitude) but outside the visual/IR-lock ranges.
+        a.RadarOn = false;
+
+        sim.Tick(0.1); // the IRST sees the target; the radar is off
+
+        Assert.Equal(PilotState.Attack, pilot.State); // entered Attack on the passive picture
+        Assert.True(a.RadarOn);                      // …and turned the radar on to get a fix
+        Assert.Empty(sim.Missiles);                  // …but did not fire on the passive picture
+        Assert.False(ew.RwrAlert, "while silent, the stealth jet must be absent from the target's RWR");
+
+        sim.Tick(0.1); // the live radar fix appears → launch
+
+        var m = Assert.Single(sim.Missiles);
+        Assert.Equal(a.Id, m.LauncherId);
+        Assert.Equal(b.Id, m.TargetId);
+        Assert.True(ew.RwrAlert, "the target's RWR alerts once the stealth jet's radar is on");
+        Assert.Equal(a.Id, ew.RwrTrackerId);
+    }
+
+    [Fact]
+    public void A_Silent_Stealth_Intercept_Still_Receives_Datalink_Tracks()
+    {
+        // The roadmap's third criterion: a silent stealth jet (radar off) still receives
+        // its allies' tracks over the data link — the datalink is independent of its own
+        // radar, so networked fire control works even while flying silent. And it stays
+        // absent from the target's RWR: the alert comes from the mate's radar, not from
+        // the silent jet.
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout().WithMissile(MissileTypes.Arh, 4), heading: 0,
+            model: ConvModel(radarRange: 100_000, irstRange: 18_000, stealth: true));
+        var mate = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 8_000), heading: 0);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 45_000, 8_000), heading: Math.PI / 2);
+        sim.Aircraft.Add(a); sim.Aircraft.Add(mate); sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a); sq.Members.Add(mate);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        var ew = new ElectronicWarfareSuite { Aircraft = b };
+        sim.AddEwSuite(ew);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // The silent jet's own sensors do not reach the target at 25 km (beyond the
+        // 18 km IRST at this aspect); the mate's 45 km radar does. The target is beyond
+        // the ARH's 18 km launch range, so the jet keeps closing silently instead of
+        // attacking.
+        a.RadarOn = false;
+
+        for (var i = 0; i < 5; i++) sim.Tick(0.1);
+
+        var contact = Assert.Single(a.Contacts, c => c.TargetId == b.Id);
+        Assert.Equal(SensorType.Radar, contact.Source); // the mate's fix, shared over the datalink
+        Assert.False(a.RadarOn, "the silent jet must keep its radar off");
+        Assert.True(pilot.State == PilotState.Engage,
+            $"out of the missile envelope: the jet keeps closing (state {pilot.State})");
+        Assert.True(ew.RwrAlert);
+        Assert.True(ew.RwrTrackerId == mate.Id,
+            $"the target's RWR must see the mate's radar, not the silent jet's (tracker {ew.RwrTrackerId})");
+    }
+
     // --- Data-link fire-control coordination -------------------------------------
 
     /// <summary>

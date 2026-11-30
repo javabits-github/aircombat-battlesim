@@ -221,6 +221,12 @@ public sealed class BattleSimulation
         foreach (var e in Aircraft)
         {
             if (!e.Alive) continue;
+            // Emission control (T2.4b): an aircraft with its radar off is not an emitter.
+            // This matters for coasted contacts: a track last updated by the radar coasts
+            // (labelled Source = Radar) for up to 3 s after the radar switches off, so
+            // without this a silent stealth jet would keep appearing on the target's RWR
+            // for the whole coast window after it went quiet.
+            if (!e.RadarOn) continue;
             foreach (var c in e.OwnContacts)
             {
                 if (c.Source != SensorType.Radar) continue;

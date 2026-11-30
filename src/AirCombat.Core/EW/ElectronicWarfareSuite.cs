@@ -170,7 +170,15 @@ public sealed class ElectronicWarfareSuite
         }
 
         // Jammer: transmit while there is a radar threat (tracked or missile inbound).
-        Jamming = a.Model.JammerRange > 0 && (RwrAlert || GroundRwrAlert || InboundMissile != null);
+        // Emission control (T2.4b): a stealth airframe flying silent (radar off) also
+        // keeps its jammer dark — jamming is an active emission, and a pilot who went
+        // silent to stay undetected does not switch on a louder transmitter than the
+        // radar. The one exception is a life-threatening inbound missile: self-protection
+        // beats stealth, so a silent jet still jams when attacked. For non-stealth
+        // airframes (RadarOn always true) the extra term is a no-op — their behaviour is
+        // exactly as before.
+        Jamming = a.Model.JammerRange > 0 && (RwrAlert || GroundRwrAlert || InboundMissile != null)
+                 && (a.RadarOn || InboundMissile != null);
 
         // Countermeasures: deploy when a missile is close.
         DeployCountermeasures(sim);
