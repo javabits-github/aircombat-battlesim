@@ -124,12 +124,15 @@ the single most important design rule in the project.
 - **Maneuvers.** Combat maneuvers are data too: a `ManeuverKind` + a profile in
   `Maneuvers` (24 named profiles — combat spread, break, scissors, yo-yos, immelmann,
   split S, lag displacement roll, …). A pilot runs a maneuver as a timed profile; there is
-  no per-maneuver class. The closed-loop BFM (T2.5) will decide *when* and *how hard*:
+  no per-maneuver class. The closed-loop BFM (T2.5) decides *when* and *how hard*:
   `BfmState` (`AI/BfmState.cs`) is a pure snapshot of the engagement between a jet and a
-  target *estimate* — angle-off, range, closing rate, aspect, elevation, specific energy
-  (Ps), corner speed, and the energy margin above the corner state — the shared input the
-  pursuit controller (T2.5b) and the maneuver triggers (T2.5c) will read, so a maneuver
-  fires only when its geometry/energy condition actually holds.
+  target *estimate* — angle-off, range, closing/cross-track rates, aspect, elevation,
+  specific energy (Ps), corner speed, and the energy margin above the corner state — and
+  `BfmController` (`AI/BfmController.cs`) maps each maneuver onto a guidance law
+  (pursuit/lead/lag aim, break, scissors, yo-yo, roll, reposition) that computes its
+  commands from that state, so the turn effort and the afterburner follow the geometry
+  and energy instead of a clock. The maneuver triggers (T2.5c) fire each law only when
+  its geometry/energy condition holds.
 - **`MapFile` and `Weather`** are plain data as well (see
   [`adding-content.md`](adding-content.md)). `Weather` is also *time-varying*: each parameter
   is a base value that can oscillate over the battle clock (`base + amplitude·sin(2π·t/period +
@@ -260,7 +263,7 @@ canaries are tagged `[Trait("Category", "Slow")]`).
 |---|---|
 | Simulation loop + state | `src/AirCombat.Core/BattleSimulation.cs` |
 | Flight physics | `src/AirCombat.Core/FlightModel.cs` |
-| AI pilots | `src/AirCombat.Core/AI/Pilot.cs` (state machine), `AI/Maneuvers.cs` (24 profiles), `AI/BfmState.cs` (BFM geometry/energy state), `AI/Radio.cs` (radio calls) |
+| AI pilots | `src/AirCombat.Core/AI/Pilot.cs` (state machine), `AI/Maneuvers.cs` (24 profiles), `AI/BfmState.cs` + `AI/BfmController.cs` (closed-loop BFM), `AI/Radio.cs` (radio calls) |
 | Sensors / EW | `src/AirCombat.Core/Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs` |
 | Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`) |
 | Ground / naval | `src/AirCombat.Core/Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs` |

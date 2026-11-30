@@ -135,6 +135,37 @@ public class BfmStateTests
         Assert.Equal(Math.PI / 2, s.Aspect, 9); // the reference is on the right beam
     }
 
+    [Fact]
+    public void CrossTrackRate_Is_Signed_With_Right_Of_The_Line_Positive()
+    {
+        // Own jet flies north; the reference is 3 km ahead (a northward line of sight,
+        // whose right side is east). The cross-track rate is the reference's motion
+        // relative to own across that line.
+        var a = NewAircraft(new Vec3(0, 0, 8_000)); // 300 m/s north
+        var ahead = new Vec3(0, 3_000, 8_000);
+
+        // Moving east (300 m/s): relative motion across the line is 300 m/s to the right.
+        Assert.Equal(300.0, BfmState.Of(a, ahead, new Vec3(300, 0, 0)).CrossTrackRate, 6);
+
+        // Moving west: 300 m/s to the left.
+        Assert.Equal(-300.0, BfmState.Of(a, ahead, new Vec3(-300, 0, 0)).CrossTrackRate, 6);
+
+        // Head-on (flying south at 300): the relative motion is along the line of sight,
+        // so there is no cross-track component.
+        Assert.Equal(0.0, BfmState.Of(a, ahead, new Vec3(0, -300, 0)).CrossTrackRate, 6);
+    }
+
+    [Fact]
+    public void CrossTrackRate_Uses_Own_Right_Vector_For_A_Vertical_Line()
+    {
+        // The reference directly above has no horizontal line of sight; the "right of the
+        // line" falls back to the aircraft's own right vector (own jet faces north, so
+        // east is right). A reference moving east reports +300.
+        var a = NewAircraft(new Vec3(0, 0, 8_000)); // facing north
+        var above = new Vec3(0, 0, 11_000); // 3 km straight up
+        Assert.Equal(300.0, BfmState.Of(a, above, new Vec3(300, 0, 0)).CrossTrackRate, 6);
+    }
+
     // --- Specific energy -----------------------------------------------------------
 
     [Fact]

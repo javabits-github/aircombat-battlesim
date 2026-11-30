@@ -52,6 +52,15 @@ public readonly struct BfmState
     /// </summary>
     public double ClosingRate { get; init; }
 
+    /// <summary>
+    /// Cross-track rate, m/s: the component of the relative velocity perpendicular to the
+    /// line of sight (in the horizontal plane), positive when the reference moves to the
+    /// *right* of the line. Together with <see cref="ClosingRate"/> it sets the intercept
+    /// lead angle (Atan2(cross-track, closing)) — how far ahead of the reference's current
+    /// position the pilot must aim.
+    /// </summary>
+    public double CrossTrackRate { get; init; }
+
     /// <summary>Specific energy Ps = v²/2 + g·h, J/kg (altitude above the origin).</summary>
     public double Ps { get; init; }
 
@@ -100,6 +109,17 @@ public readonly struct BfmState
         var relVel = targetVel - self.Velocity;
         var closingRate = -Vec3.Dot(toTarget.Normalized, relVel);
 
+        // Cross-track rate: the horizontal component of the relative velocity perpendicular
+        // to the line of sight, + = the reference moving to the right of the line. The
+        // line's right vector is the horizontal line direction rotated 90° clockwise
+        // ((x, y) → (y, -x): a northward line has east on its right). A (near-)vertical
+        // line has no horizontal direction; fall back to the aircraft's own right vector
+        // so the quantity stays well-defined directly above/below.
+        var right = hDist > 1e-6
+            ? new Vec3(horiz.Y / hDist, -horiz.X / hDist, 0)
+            : Vec3.FromHeading(self.Heading + Math.PI / 2);
+        var crossTrackRate = Vec3.Dot(relVel, right);
+
         // Specific energy: kinetic + potential (the BFM energy state).
         var v = self.Airspeed;
         var ps = 0.5 * v * v + FlightModel.G * self.Altitude;
@@ -116,6 +136,7 @@ public readonly struct BfmState
             AngleOff = angleOff,
             Elevation = elevation,
             ClosingRate = closingRate,
+            CrossTrackRate = crossTrackRate,
             Ps = ps,
             CornerSpeed = corner,
             PsMargin = psMargin,
