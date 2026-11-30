@@ -77,10 +77,9 @@ public static class BfmController
 
     /// <summary>
     /// Map a <see cref="ManeuverKind"/> (the label for events/TacView) onto its guidance
-    /// law, computing the commands from the live <paramref name="s"/>. This is the
-    /// closed-loop replacement for <see cref="Maneuvers.Commands"/> (whose fixed-duration
-    /// profiles it supersedes): same <see cref="ControlCommands"/> shape, but the
-    /// commands follow the fight instead of a clock.
+    /// law, computing the <see cref="ControlCommands"/> from the live <paramref name="s"/>.
+    /// This is the closed loop: the commands follow the fight (geometry + energy) instead
+    /// of a clock, so a "high yo-yo" climbs only while the jet is actually too fast.
     /// </summary>
     public static ControlCommands Commands(Aircraft a, BfmState s, ManeuverKind mode, int side = 0) => mode switch
     {
@@ -311,6 +310,39 @@ public static class BfmController
         !(s.ClosingRate < 250 && s.Range < 3_000);
 
     /// <summary>
+    /// The defensive trigger (T2.5d): the reference is in our <b>rear hemisphere</b>
+    /// (angle-off past ~100° — behind the beam, i.e. we are being chased) and close enough
+    /// to be a guns/missile threat (within ~3 km). When it holds we are the <i>defender</i>,
+    /// not the attacker: a plain pursuit of a reference behind us orbits (both pilots chase
+    /// each other and neither breaks the gun solution), so the pilot runs a defensive
+    /// maneuver (<see cref="DefensiveManeuver"/>) instead. The complement of the offensive
+    /// aim (reference ahead) — together they partition the geometry so a pilot is always
+    /// either driving at the reference or breaking from it, never orbiting it. A scissors
+    /// started on this trigger ends when it no longer holds (<see cref="ShouldExit"/>):
+    /// the reference swings out of the rear hemisphere or the range opens, so a finished
+    /// defense is never re-started on the next tick.
+    /// </summary>
+    public static bool DefenseTrigger(Aircraft a, BfmState s) =>
+        s.AngleOff > Math.PI * 0.55 && s.Range < 3_000;
+
+    /// <summary>
+    /// Pick the defensive maneuver for a threat from behind (T2.5d): the energy-aware guns
+    /// defense. An energy-poor jet (at/below its corner state) cannot turn hard without
+    /// stalling, so it extends (dives to gain the speed to defend) — or runs a flat
+    /// scissors if it is too low to dive. An energy-rich jet can afford a hard turn: a
+    /// <b>break</b> against a close threat (spend energy to open separation and break the
+    /// gun solution) or <b>scissors</b> against a far one (the classic guns defense — trade
+    /// energy for angle until the attacker overshoots). The selection is a pure function of
+    /// the <see cref="BfmState"/> (honest sensing, deterministic).
+    /// </summary>
+    public static ManeuverKind DefensiveManeuver(Aircraft a, BfmState s)
+    {
+        if (s.PsMargin < 0)
+            return a.Altitude < 3_000 ? ManeuverKind.FlatScissors : ManeuverKind.UnloadedExtension;
+        return s.Range < 1_500 ? ManeuverKind.Break : ManeuverKind.Scissors;
+    }
+
+    /// <summary>
     /// How long a maneuver runs before the pilot must re-think: the minimum time a
     /// maneuver is committed to once started (s), and the safety cap on its duration (s).
     /// The minimum prevents a maneuver whose exit condition is already true at start from
@@ -339,7 +371,11 @@ public static class BfmController
     /// <item><b>Defensive turns</b> (break, guns defense, scissors, splits): the reference
     /// has swung around — the aspect has rotated ≥ 90° from the start, so the reference is
     /// on the beam/behind and the turn has paid off (a break also ends once the range has
-    /// opened up).</item>
+    /// opened up). A scissors started by the <see cref="DefenseTrigger"/> additionally ends
+    /// when that trigger no longer holds: in a mutual scissors both aircraft turn, so the
+    /// reference barely swings around own nose (the 90° rotation is unreachable within the
+    /// safety cap) while the pair separates — the range opening, or the reference swinging
+    /// out of the rear hemisphere, is the honest resolution.</item>
     /// <item><b>Offensive aim</b> (guns passes, sandwich, pincer, barrel roll): the pass
     /// is flown through (inside the guns envelope) or the target has left the guns/missile
     /// solution (the aim error exceeds ~28°), where plain pursuit re-converges on it.</item>
@@ -347,9 +383,13 @@ public static class BfmController
     /// 135° from the start — the 180° turn is essentially made.</item>
     /// </list>
     /// <paramref name="start"/> is the <see cref="BfmState"/> at the maneuver's first
-    /// tick (the geometry it was started against). Pure function of its inputs.
+    /// tick (the geometry it was started against). <paramref name="defense"/> marks a
+    /// maneuver started by the <see cref="DefenseTrigger"/> (an aircraft in our rear
+    /// hemisphere, not an inbound missile); the scissors family reads it (see below).
+    /// Pure function of its inputs.
     /// </summary>
-    public static bool ShouldExit(Aircraft a, BfmState s, ManeuverKind kind, int side, BfmState start)
+    public static bool ShouldExit(Aircraft a, BfmState s, ManeuverKind kind, int side,
+        BfmState start, bool defense = false)
         => kind switch
     {
         // --- Energy: the speed goal is met (the trigger no longer holds). The speed
@@ -366,9 +406,18 @@ public static class BfmController
         // --- Defensive turns: the reference has swung around (or the range opened). ---
         ManeuverKind.Break or ManeuverKind.GunsDefense =>
             AwayFromStart(s, start) || s.Range - start.Range > 1_500,
+        // The solo scissors family also ends when the defensive trigger no longer holds
+        // (the reference has swung out of the rear hemisphere, or the range has opened):
+        // in a mutual scissors both aircraft turn, so the reference stays behind and the
+        // 90° rotation above is unreachable within the safety cap — the pair separating
+        // is the resolution. `defense` limits this to maneuvers started by the defensive
+        // trigger (an aircraft threat): a missile on the side (the evasion path) keeps the
+        // pure swing-around exit, so a just-behind-the-beam missile cannot end the turn
+        // after the minimum duration and make it flap.
         ManeuverKind.Scissors or ManeuverKind.FlatScissors or ManeuverKind.RollingScissors
-            or ManeuverKind.DefensiveSpiral or ManeuverKind.DefensiveSplit
-            or ManeuverKind.CombatSpread or ManeuverKind.OffensiveSplit =>
+            or ManeuverKind.DefensiveSpiral =>
+            AwayFromStart(s, start) || (defense && !DefenseTrigger(a, s)),
+        ManeuverKind.DefensiveSplit or ManeuverKind.CombatSpread or ManeuverKind.OffensiveSplit =>
             AwayFromStart(s, start),
 
         // --- Offensive aim: the pass is flown through, or the target has left the ---

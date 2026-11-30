@@ -83,12 +83,14 @@ internal readonly struct PendingDecision
     public readonly Vec3 ManeuverRefVel;
     /// <summary>The maneuver's side (for the Maneuver kind).</summary>
     public readonly int ManeuverSide;
+    /// <summary>Whether the maneuver was started by the defensive trigger (for the Maneuver kind).</summary>
+    public readonly bool ManeuverIsDefense;
     /// <summary>The target to adopt (for the EnterAttack kind; null = keep the current target).</summary>
     public readonly int? TargetId;
 
     public PendingDecision(PendingKind kind, PilotState toState, PilotState fromState,
         ManeuverKind maneuver, Vec3? maneuverRef, int maneuverSide, int? targetId = null,
-        Vec3? maneuverRefVel = null)
+        Vec3? maneuverRefVel = null, bool maneuverIsDefense = false)
     {
         Kind = kind;
         ToState = toState;
@@ -97,6 +99,7 @@ internal readonly struct PendingDecision
         ManeuverRef = maneuverRef;
         ManeuverRefVel = maneuverRefVel ?? Vec3.Zero;
         ManeuverSide = maneuverSide;
+        ManeuverIsDefense = maneuverIsDefense;
         TargetId = targetId;
     }
 }
@@ -261,6 +264,12 @@ public sealed class Pilot
     // The BFM state at the maneuver's first tick — the geometry it was started against,
     // which the exit rules measure the change from (T2.5c).
     private BfmState _maneuverStart;
+    // Whether this maneuver was started by the defensive trigger (T2.5d) — the reference
+    // is an aircraft in our rear hemisphere, not an inbound missile. The scissors family's
+    // exit rule uses this to apply the trigger-complement exit only in that context (a
+    // missile on the side keeps the pure swing-around exit, so a just-behind-the-beam
+    // missile cannot end the turn after the minimum duration and make it flap).
+    private bool _maneuverIsDefense;
 
     // Radio / communications state (Q5: split into <see cref="PilotRadio"/>). The pilot
     // reports only what its own sensors + data link show (honest sensing); the calls are a
@@ -538,7 +547,8 @@ public sealed class Pilot
                 ClearManeuver();
                 break;
             case PendingKind.Maneuver:
-                BeginManeuver(d.Maneuver, d.ManeuverRef, d.ManeuverSide, d.ManeuverRefVel);
+                BeginManeuver(d.Maneuver, d.ManeuverRef, d.ManeuverSide, d.ManeuverRefVel,
+                    d.ManeuverIsDefense);
                 break;
         }
     }
@@ -1085,6 +1095,17 @@ public sealed class Pilot
             if (BfmController.HighYoYoTrigger(a, state))
                 StartManeuver(ManeuverKind.HighYoYo, contact.EstimatedPosition, 0,
                     contact.EstimatedVelocity);
+            // T2.5d: aspect-aware defense. If the reference is behind us (in our rear
+            // hemisphere) and close, we are the defender — a plain pursuit of a reference
+            // behind us orbits (both pilots chase each other and neither breaks the gun
+            // solution). Run a defensive maneuver (break/scissors/extension by energy) to
+            // break its solution instead. The closed loop ends it when the geometry
+            // resolves — the reference swings out of the rear hemisphere or the range opens
+            // (the trigger's complement, flagged so the exit rule knows this is an aircraft
+            // threat, not an inbound missile) — and the pilot re-evaluates from there.
+            else if (BfmController.DefenseTrigger(a, state))
+                StartManeuver(BfmController.DefensiveManeuver(a, state),
+                    contact.EstimatedPosition, 0, contact.EstimatedVelocity, defense: true);
         }
 
         _wasInVisualRange = wvr; // remember for next tick's pre-engagement spread edge
@@ -1306,7 +1327,8 @@ public sealed class Pilot
     /// (Evade/Attack) start immediately to avoid a double delay. Re-starting an
     /// already-active maneuver is not a new start, so it is never gated.
     /// </summary>
-    private void StartManeuver(ManeuverKind kind, Vec3? reference, int side = 0, Vec3? refVel = null)
+    private void StartManeuver(ManeuverKind kind, Vec3? reference, int side = 0, Vec3? refVel = null,
+        bool defense = false)
     {
         var wasNone = _maneuver == ManeuverKind.None;
         if (wasNone && kind != ManeuverKind.None && ReactionTime > 0 &&
@@ -1320,19 +1342,21 @@ public sealed class Pilot
             if (_pending is { } p && Priority(PendingKind.Maneuver) >= Priority(p.Kind))
                 return; // already holding something at least as urgent
             _pending = new PendingDecision(PendingKind.Maneuver, State, State, kind, reference, side,
-                maneuverRefVel: refVel);
+                maneuverRefVel: refVel, maneuverIsDefense: defense);
             _reactionGate = ReactionDelay(PendingKind.Maneuver);
             return; // do not start yet
         }
-        BeginManeuver(kind, reference, side, refVel);
+        BeginManeuver(kind, reference, side, refVel, defense);
     }
 
     /// <summary>
     /// Begin running <paramref name="kind"/> without the reaction gate — for the immediate
     /// (Evade/Attack) response maneuvers and for applying a pending (gated) maneuver on the
-    /// gate's expiry.
+    /// gate's expiry. <paramref name="defense"/> marks a maneuver started by the defensive
+    /// trigger (T2.5d), which the scissors family's exit rule reads.
     /// </summary>
-    private void BeginManeuver(ManeuverKind kind, Vec3? reference, int side, Vec3? refVel = null)
+    private void BeginManeuver(ManeuverKind kind, Vec3? reference, int side, Vec3? refVel = null,
+        bool defense = false)
     {
         var wasNone = _maneuver == ManeuverKind.None;
         _maneuver = kind;
@@ -1340,6 +1364,7 @@ public sealed class Pilot
         _maneuverRefVel = refVel ?? Vec3.Zero;
         _maneuverSide = side;
         _maneuverTime = 0;
+        _maneuverIsDefense = defense;
         // Rising edge: a maneuver that was not running now is. Record it so Update logs a
         // single Maneuver event for the start (not one per tick while it runs). Re-starting
         // an already-active maneuver (e.g. a launch superseding a guns attack) is not a new
@@ -1356,6 +1381,7 @@ public sealed class Pilot
         _maneuverRef = null;
         _maneuverRefVel = Vec3.Zero;
         _maneuverSide = 0;
+        _maneuverIsDefense = false;
         RollCommand = 0;
     }
 
@@ -1395,7 +1421,8 @@ public sealed class Pilot
         var (minDuration, maxDuration) = BfmController.Durations(_maneuver);
         var exited = _maneuverTime >= maxDuration ||
             (_maneuverTime >= minDuration &&
-             BfmController.ShouldExit(a, state, _maneuver, _maneuverSide, _maneuverStart));
+             BfmController.ShouldExit(a, state, _maneuver, _maneuverSide, _maneuverStart,
+                 _maneuverIsDefense));
         if (exited)
         {
             ClearManeuver();

@@ -49,8 +49,9 @@ model, the determinism contract, and the front-end contract) is in
 - **Data-driven, no per-type classes.** `AircraftModel`, `MissileType`, `MapFile`,
   `Weather` are plain data. New aircraft/weapons/maps are added as data or JSON, not
   subclasses. `Aircraft` is runtime state; `AircraftModel` is the static definition.
-  Combat maneuvers are the same: `ManeuverKind` + `Maneuvers` profiles, not per-maneuver
-  classes. Missiles are self-describing (their own Fox number + radar-vs-IR flag) and
+  Combat maneuvers are the same: `ManeuverKind` + metadata in `Maneuvers`, the commands
+  from the closed-loop `BfmController` — not per-maneuver classes. Missiles are
+  self-describing (their own Fox number + radar-vs-IR flag) and
   live in a `MissileCatalog` held by the battle (`BattleSimulation.MissileCatalog`,
   defaulting to the four built-ins); airframes *name* their missiles in JSON, resolved
   against the catalog at load time.
@@ -84,7 +85,7 @@ model, the determinism contract, and the front-end contract) is in
 ## Where things live
 
 - Flight physics: `FlightModel.cs` (energy model, sustained/instantaneous turn, excess-power climb, roll channel, stall, fuel, terrain).
-- AI: `AI/Pilot.cs` (state machine: Inbound/Engage/Attack/Evade/Reform/Loiter/Escort/Rtb), `AI/Maneuvers.cs` (24 data-driven combat-maneuver profiles: combat spread, break, scissors, yo-yos, immelmann, split S, lag displacement roll, …).
+- AI: `AI/Pilot.cs` (state machine: Inbound/Engage/Attack/Evade/Reform/Loiter/Escort/Rtb), `AI/Maneuvers.cs` (maneuver metadata — durations are safety caps), `AI/BfmState.cs` + `AI/BfmController.cs` (closed-loop BFM: laws, triggers, exits).
 - Sensors/EW: `Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs`.
 - Weapons: `Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`).
 - Ground/naval: `Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs`.
