@@ -166,6 +166,19 @@ public sealed class Aircraft : IEntity
     /// </summary>
     public bool RadarOn { get; set; } = true;
 
+    /// <summary>
+    /// Whether the aircraft's ECM jammer is transmitting (T3.2(b) jammer scheduling).
+    /// The pilot sets it each tick: a jet jams while a radar threat is present (RWR /
+    /// ground-RWR alert or an inbound missile) and keeps jamming briefly after the last
+    /// alert (a quiet window), then goes dark. Emission discipline applies as for the
+    /// radar: a silent stealth jet (radar off) keeps its jammer dark, except when a
+    /// missile is inbound (self-protection beats stealth). The EW suite reads it with a
+    /// one-tick lag (the pilots run after the suites in the tick), the same deliberate-
+    /// lag pattern as <see cref="RadarOn"/>. Default off: a jammer transmits only when
+    /// the pilot turns it on.
+    /// </summary>
+    public bool JammerOn { get; set; } = false;
+
     /// <summary>Create an aircraft with the given id. The <c>required</c> properties are set in the object initializer.</summary>
     public Aircraft(int id) => Id = id;
     // Note: Fuel is set in the object initializer (Model is a required init property,

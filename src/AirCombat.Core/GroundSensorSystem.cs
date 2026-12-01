@@ -154,8 +154,9 @@ public sealed class GroundSensorSystem
                 // hard as an air radar (a large ground dish gathers more of the noise)
                 // and shortens its detection range to the burn-through radius. (X12:
                 // this reads the *previous* tick's jammer state — the EW suites that
-                // set it run later in the tick — a deliberate one-tick lag, not a bug
-                // to "fix" by reordering.)
+                // set it run later in the tick, and the suites themselves read the
+                // pilot's previous-tick scheduling decision — so this is two ticks
+                // behind the pilot. A deliberate lag, not a bug to "fix" by reordering.)
                 var ew = _sim.GetEwSuite(a.Id);
                 var jammed = ew != null && ew.Jamming && dist < a.Model.JammerRange;
                 var jamPower = jammed ? a.Model.JammerPower : 0.0;

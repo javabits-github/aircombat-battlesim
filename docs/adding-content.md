@@ -42,7 +42,7 @@ every `*.json` file by its `name` field.
 | `rcsFront` | number | Relative RCS from the front (0° off the nose). Optional — falls back to `rcs`. |
 | `rcsSide` | number | Relative RCS from the side (90° off the nose). Optional — falls back to `rcs`. |
 | `rcsRear` | number | Relative RCS from the rear (180° off the nose). Optional — falls back to `rcs`. |
-| `jammerRange` | number | ECM jammer range, m (0 = no jammer) — the envelope within which the jammer transmits. |
+| `jammerRange` | number | ECM jammer range, m (0 = no jammer) — the envelope within which the jammer transmits. The jammer is pilot-scheduled (T3.2(b)): it transmits while a radar threat is present plus a quiet window after the last warning, then goes dark — a new airframe with a jammer gets that behaviour automatically. |
 | `jammerPower` | number | ECM jammer radiated power, W (T3.2(a)). Unset (0) with a jammer declared falls back to the standard airborne noise jammer (3000 W); without a jammer it stays 0. The power sets how hard the jammer loads enemy radars — the burn-through range and the track-quality degradation (see the "Jamming and burn-through" section in `architecture.md`). |
 | `hasDataLink` | bool | Whether the airframe has a tactical data link. |
 | `stealth` | bool | Whether the airframe is a true-stealth design that flies under **emission control** (T2.4b): its pilot keeps the radar off (silent running) except while actually attacking, so it is absent from the enemy's RWR until it commits. `false` (default) = radar on at all times. This is the emission discipline, distinct from `rcs` (which governs how hard the airframe is to *see* when something does emit at it) — see the "Emission control" section below. |
@@ -183,9 +183,11 @@ the pre-IRST eras declare 0.
 
 A `stealth: true` airframe flies under **emission control** (T2.4b): its pilot keeps
 the radar **off** (silent running) at all times except while in `Attack`, when it turns
-the radar on to get a fire-control fix and launch. The runtime state is
-`Aircraft.RadarOn`, set by the pilot each tick; the sensors, the RWR picture, and the
-jammer gate read it with a one-tick lag (they run earlier in the tick). The effects:
+the radar on to get a fire-control fix and launch. The runtime states are
+`Aircraft.RadarOn` and `Aircraft.JammerOn` (T3.2(b): the pilot also schedules the
+jammer — on while a radar threat is present, plus a quiet window after the last
+warning), both set by the pilot each tick; the sensors, the RWR picture, and the jammer
+gate read them with a one-tick lag (they run earlier in the tick). The effects:
 
 - **No radar fixes while silent** — the sensor system makes no radar contacts for an
   aircraft with the radar off, and reports `RadarState.Off`. Its passive sensors
@@ -197,10 +199,13 @@ jammer gate read it with a one-tick lag (they run earlier in the tick). The effe
   *coasted* contacts: a track last updated by the radar coasts (still labelled
   `Source = Radar`) for up to 3 s after the radar switches off, but the RWR drops it
   immediately rather than alerting for the whole coast window.
-- **Jammer stays dark while silent** — jamming is an active emission, so a silent
-  stealth jet also keeps its jammer off. The one exception is an inbound missile:
-  self-protection beats stealth, so a silent jet still jams when attacked. For
-  non-stealth airframes (radar always on) the extra gate term is a no-op.
+- **Jammer stays dark while silent** — the pilot *schedules* the jammer (T3.2(b): it
+  turns on while a radar threat is present and holds for a quiet window after the last
+  warning), but the suite applies the discipline on top: jamming is an active emission,
+  so a silent stealth jet keeps the jammer dark even when the pilot has it scheduled on.
+  The one exception is an inbound missile: self-protection beats stealth, so a silent
+  jet still jams when attacked. For non-stealth airframes (radar always on) the extra
+  gate term is a no-op — their jammer simply follows the pilot's schedule.
 - **The launch stays strict** — a stealth jet may *enter* `Attack` on a fresh passive
   (IRST) picture, but it cannot *launch* on one: the launch gate re-applies the full
   quality gate, so the jet enters Attack, turns its radar on, and fires on the live

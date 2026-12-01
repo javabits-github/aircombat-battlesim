@@ -284,6 +284,16 @@ public sealed class Pilot
     // clear so a gate check that runs before the first tick (e.g. during order processing
     // in Build) is still sound.
     private Weather _weather = Weather.Clear();
+    // Jammer scheduling (T3.2(b)): the quiet window. While a radar threat is present
+    // (an RWR alert, a ground-RWR alert, or an inbound missile) the pilot keeps the
+    // jammer on; after the last warning it stays on for <see cref="JammerHoldTime"/>,
+    // then goes dark. The window bridges the 3 s coast gap of the RWR picture (a track
+    // coasts for up to 3 s after its last fix): without it the jammer would blink off in
+    // the coast gap and let the enemy radar re-acquire unjammed. A pure function of the
+    // warning history and dt — no RNG, so the battle stays deterministic.
+    private double _jammerHold;
+    // How long (s) the pilot keeps the jammer on after the last radar warning.
+    private const double JammerHoldTime = 5.0;
 
     // Active combat-maneuver execution state (see <see cref="BfmController"/>). The pilot
     // selects a maneuver for the current tactical situation; the closed-loop controller
@@ -433,6 +443,7 @@ public sealed class Pilot
         {
             State = PilotState.Dead;
             a.RadarOn = false; // a grounded or destroyed jet does not transmit
+            a.JammerOn = false; // ... and it stops jamming
             return;
         }
 
@@ -447,6 +458,21 @@ public sealed class Pilot
         // gate read this with a one-tick lag (they run earlier in the tick), the same
         // deliberate-lag pattern as the jammer read.
         a.RadarOn = !a.Model.Stealth || State == PilotState.Attack;
+        // Jammer scheduling (T3.2(b)): the pilot drives the jammer — it transmits while
+        // a radar threat is present (an RWR alert, a ground-RWR alert, or an inbound
+        // missile) and keeps transmitting for a quiet window after the last warning,
+        // then goes dark. The EW suite applies the emission discipline on top (a silent
+        // stealth jet keeps its jammer dark; an inbound missile overrides it) and reads
+        // this decision with a one-tick lag (the suites run earlier in the tick), the
+        // same deliberate-lag pattern as RadarOn. Like the countermeasures, the
+        // scheduling runs even while the pilot is unconscious: the jammer is a
+        // semi-automatic defense, and an unconscious pilot's last intent decays via the
+        // quiet window rather than latching on forever.
+        var ew = sim.GetEwSuite(a.Id);
+        var threat = (ew?.RwrAlert ?? false) || (ew?.GroundRwrAlert ?? false)
+                     || (ew?.InboundMissile ?? null) != null;
+        _jammerHold = threat ? JammerHoldTime : Math.Max(0.0, _jammerHold - dt);
+        a.JammerOn = a.Model.JammerRange > 0 && _jammerHold > 0;
         // If the jet left the Rtb state mid-flare-down (e.g. an inbound missile triggered
         // an evade), cancel the landing so the terrain-avoidance pull-up is restored — a
         // jet that is not on a controlled approach must not be allowed to reach the ground.

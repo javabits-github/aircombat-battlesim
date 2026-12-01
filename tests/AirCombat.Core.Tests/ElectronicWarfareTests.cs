@@ -1,8 +1,10 @@
+using AirCombat.Core.AI;
 using AirCombat.Core.Air;
 using AirCombat.Core.EW;
 using AirCombat.Core.Geo;
 using AirCombat.Core.Ground;
 using AirCombat.Core.Sensors;
+using AirCombat.Core.Squadrons;
 using AirCombat.Core.Vectors;
 using AirCombat.Core.Weapons;
 using static AirCombat.Core.Tests.SimFixture;
@@ -339,13 +341,17 @@ public class ElectronicWarfareTests
 
     /// <summary>
     /// A blue radar observer that tracks <paramref name="a"/> (a red airframe with a
-    /// jammer) at 10 km, with the EW suite registered on <paramref name="a"/>.
+    /// jammer) at 10 km, with the EW suite registered on <paramref name="a"/>. The
+    /// airframe's <c>JammerOn</c> is preset to the pilot's intent (T3.2(b): the pilot
+    /// schedules the jammer) — these unit tests drive the suite directly, without a
+    /// pilot; the pilot-driven scheduling itself is pinned in the section below.
     /// </summary>
     private static (BattleSimulation sim, Aircraft observer, Aircraft a) JammingPair(AircraftModel model)
     {
         var sim = NewSim();
         var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
         var a = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), model: model, heading: Math.PI / 2);
+        a.JammerOn = true; // the pilot's intent: the jammer is scheduled on
         sim.Aircraft.Add(observer); sim.Aircraft.Add(a);
         var ew = new ElectronicWarfareSuite { Aircraft = a };
         sim.AddEwSuite(ew);
@@ -442,11 +448,12 @@ public class ElectronicWarfareTests
         var obsIn = NewAircraft(simIn, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
         var tgtIn = NewAircraft(simIn, Faction.Red, new Vec3(rbt * 0.8, 0, 8_000),
             model: ConvModel(jammerRange: 60_000, jammerPower: power));
+        tgtIn.JammerOn = true; // the pilot's intent: the jammer is scheduled on
         simIn.Aircraft.Add(obsIn); simIn.Aircraft.Add(tgtIn);
         simIn.AddEwSuite(new ElectronicWarfareSuite { Aircraft = tgtIn });
 
         simIn.Sensors.UpdateContacts();
-        simIn.GetEwSuite(tgtIn.Id)!.Update(simIn); // RWR alerts → jammer on
+        simIn.GetEwSuite(tgtIn.Id)!.Update(simIn); // the pilot's intent → jammer transmits
         simIn.Sensors.UpdateContacts();
         Assert.Contains(obsIn.OwnContacts, c => c.TargetId == tgtIn.Id);
 
@@ -455,11 +462,12 @@ public class ElectronicWarfareTests
         var obsOut = NewAircraft(simOut, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
         var tgtOut = NewAircraft(simOut, Faction.Red, new Vec3(rbt * 1.2, 0, 8_000),
             model: ConvModel(jammerRange: 60_000, jammerPower: power));
+        tgtOut.JammerOn = true; // the pilot's intent: the jammer is scheduled on
         simOut.Aircraft.Add(obsOut); simOut.Aircraft.Add(tgtOut);
         simOut.AddEwSuite(new ElectronicWarfareSuite { Aircraft = tgtOut });
 
         simOut.Sensors.UpdateContacts();
-        simOut.GetEwSuite(tgtOut.Id)!.Update(simOut); // RWR alerts → jammer on
+        simOut.GetEwSuite(tgtOut.Id)!.Update(simOut); // the pilot's intent → jammer transmits
         simOut.Sensors.UpdateContacts();
         Assert.DoesNotContain(obsOut.OwnContacts, c => c.TargetId == tgtOut.Id);
     }
@@ -476,6 +484,7 @@ public class ElectronicWarfareTests
         var sim = NewSim();
         var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
         var target = NewAircraft(sim, Faction.Red, new Vec3(30_000, 0, 8_000), model: ConvModel(jammerRange: 45_000));
+        target.JammerOn = true; // the pilot's intent: the jammer is scheduled on
         sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
         sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = target });
 
@@ -486,7 +495,7 @@ public class ElectronicWarfareTests
         var unjammed = observer.OwnContacts.Single(c => c.TargetId == target.Id).Quality;
         Assert.Equal((0.6 + 0.4 * (1 - 30_000.0 / 45_000.0)) * skill, unjammed, 6);
 
-        sim.GetEwSuite(target.Id)!.Update(sim); // jammer on
+        sim.GetEwSuite(target.Id)!.Update(sim); // the pilot's intent → jammer transmits
         sim.Sensors.UpdateContacts();
         var jammed = observer.OwnContacts.Single(c => c.TargetId == target.Id).Quality;
         var rbt = JammingPhysics.BurnThroughRange(45_000, JammingPhysics.StandardPower, JammingPhysics.AirSensitivity);
@@ -510,6 +519,7 @@ public class ElectronicWarfareTests
             var a = NewAircraft(sim, Faction.Red, new Vec3(70_000, 0, 8_000),
                 model: jamming ? ConvModel(jammerRange: 80_000) : ConvModel(),
                 heading: Math.PI / 2);
+            if (jamming) a.JammerOn = true; // the pilot's intent: the jammer is scheduled on
             sim.Aircraft.Add(a);
             if (jamming) sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = a });
             var radar = new GroundRadar(sim.NextId())
@@ -523,7 +533,7 @@ public class ElectronicWarfareTests
             sim.AddGroundUnit(radar);
 
             sim.GroundSensors.Update(); // jammer still dark
-            if (jamming) sim.GetEwSuite(a.Id)!.Update(sim); // ground RWR alerts → jammer on
+            if (jamming) sim.GetEwSuite(a.Id)!.Update(sim); // the pilot's intent → jammer transmits
             sim.GroundSensors.Update();
             return radar.Contacts.Count(c => c.TargetId == a.Id);
         }
@@ -541,6 +551,7 @@ public class ElectronicWarfareTests
         var sim = NewSim();
         var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 60_000));
         var target = NewAircraft(sim, Faction.Red, new Vec3(50_000, 0, 8_000), model: ConvModel(jammerRange: 40_000));
+        target.JammerOn = true; // the pilot's intent: the jammer is scheduled on
         sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
         sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = target });
 
@@ -552,9 +563,181 @@ public class ElectronicWarfareTests
         Assert.Equal(baseQ * skill, before, 6);
 
         sim.GetEwSuite(target.Id)!.Update(sim);
-        Assert.True(sim.GetEwSuite(target.Id)!.Jamming, "the RWR is lit, so the jammer is on");
+        Assert.True(sim.GetEwSuite(target.Id)!.Jamming, "the pilot's intent is on, so the suite is jamming");
         sim.Sensors.UpdateContacts();
         var after = observer.OwnContacts.Single(c => c.TargetId == target.Id).Quality;
         Assert.Equal(before, after, 6); // 50 km ≥ 40 km envelope → no jamming at this range
+    }
+
+    // --- Jammer scheduling (T3.2(b)): the pilot drives the jammer -------------------
+    // The pilot turns the jammer on while a radar threat is present (an RWR alert, a
+    // ground-RWR alert, or an inbound missile) and keeps it on for a quiet window after
+    // the last warning, then goes dark. The EW suite applies the emission discipline on
+    // top. These tests run real ticks, so the full pipeline is exercised: sensors → RWR
+    // picture → EW suite → pilot.
+
+    /// <summary>
+    /// A red jet (<paramref name="model"/>, a pilot, and an EW suite) 50 km from a blue
+    /// radar observer whose 80 km radar tracks it. The jet's own 45 km radar cannot see
+    /// the observer, so the pilot never engages it — the test is about the jammer only.
+    /// The 80×80 km arena keeps both aircraft inside the map boundary for the whole run.
+    /// </summary>
+    private static (BattleSimulation sim, Aircraft a, Aircraft observer, Pilot pilot) JammingSquad(AircraftModel model)
+    {
+        var sim = NewSim(width: 80_000, depth: 80_000);
+        var a = NewAircraft(sim, Faction.Red, new Vec3(50_000, 0, 8_000), model: model);
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 80_000));
+        sim.Aircraft.Add(a); sim.Aircraft.Add(observer);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Red };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = a });
+        return (sim, a, observer, pilot);
+    }
+
+    [Fact]
+    public void A_Jet_With_No_Radar_Threat_Keeps_Its_Jammer_Dark()
+    {
+        // No enemy radar tracks the jet and no missile is inbound: the pilot keeps the
+        // jammer dark (a jammer that transmitted for the whole battle would be a
+        // permanent emission with no threat to justify it).
+        var (sim, a, observer, pilot) = JammingSquad(ConvModel(jammerRange: 35_000));
+        observer.RadarOn = false; // the observer does not look — no threat for our jet
+
+        for (var i = 0; i < 20; i++) sim.Tick(0.1);
+
+        Assert.False(a.JammerOn, "no radar threat → the pilot keeps the jammer dark");
+        Assert.False(sim.GetEwSuite(a.Id)!.Jamming);
+    }
+
+    [Fact]
+    public void A_Jet_Turns_Its_Jammer_On_When_A_Radar_Tracks_It()
+    {
+        // The enemy radar has a track on the jet (RWR alert): the pilot schedules the
+        // jammer on, and the suite transmits the intent.
+        var (sim, a, observer, pilot) = JammingSquad(ConvModel(jammerRange: 35_000));
+
+        for (var i = 0; i < 10; i++) sim.Tick(0.1);
+
+        var ew = sim.GetEwSuite(a.Id)!;
+        Assert.True(ew.RwrAlert, "the enemy radar tracks the jet");
+        Assert.True(a.JammerOn, "the pilot turns the jammer on while tracked");
+        Assert.True(ew.Jamming, "the suite transmits the pilot's intent");
+    }
+
+    [Fact]
+    public void The_Jammer_Holds_For_A_Quiet_Window_After_The_Last_Alert()
+    {
+        // The enemy radar tracks the jet, then goes dark (the observer is pilotless, so
+        // nothing re-arms it). The jet's RWR picture coasts the last track for 3 s
+        // (X11), so the alert persists through the coast; the pilot's quiet window then
+        // keeps the jammer on for 5 s after the alert finally drops. In total the jammer
+        // stays on ~8 s after the last real fix — long enough that the enemy radar
+        // cannot re-acquire the jet in the coast gap (the pre-T3.2(b) jammer blinked off
+        // with the alert and gave the enemy a free unjammed fix every ~3 s).
+        var (sim, a, observer, pilot) = JammingSquad(ConvModel(jammerRange: 35_000));
+
+        for (var i = 0; i < 20; i++) sim.Tick(0.1); // 2 s of being tracked
+        Assert.True(a.JammerOn, "the jet jams while tracked");
+
+        observer.RadarOn = false; // the enemy radar goes dark (t = 2 s)
+
+        // 4 s later: the 3 s coast has expired (the alert dropped) but the quiet window
+        // is still running — the jammer stays on.
+        for (var i = 0; i < 40; i++) sim.Tick(0.1);
+        var ew = sim.GetEwSuite(a.Id)!;
+        Assert.False(ew.RwrAlert, "the coasted track is gone after 3 s");
+        Assert.True(a.JammerOn, "the quiet window keeps the jammer on after the last alert");
+
+        // 12 s later: coast (3 s) + window (5 s) have both expired — the jet is quiet.
+        for (var i = 0; i < 80; i++) sim.Tick(0.1);
+        Assert.False(a.JammerOn, "the quiet window has expired — the jammer goes dark");
+        Assert.False(ew.Jamming);
+    }
+
+    [Fact]
+    public void A_Silent_Stealth_Jet_Keeps_Its_Jammer_Dark_Until_A_Missile_Is_Inbound()
+    {
+        // The full pipeline with a real pilot: a silent stealth jet (radar off) is
+        // tracked by a ground radar. The pilot schedules the jammer (a radar threat is
+        // present), but the suite's emission discipline keeps it dark — a silent jet
+        // does not switch on a louder transmitter than the radar. When a missile is
+        // inbound, self-protection beats stealth: the same intent now transmits.
+        var sim = NewSim(width: 80_000, depth: 80_000);
+        var a = NewAircraft(sim, Faction.Red, new Vec3(50_000, 0, 8_000),
+            model: ConvModel(jammerRange: 35_000, stealth: true));
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Red };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        var ew = sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = a });
+        var radar = new GroundRadar(sim.NextId())
+        {
+            Name = "Ground Radar", Faction = Faction.Blue,
+            Position = new Vec3(0, 0, 0), Range = 80_000, Height = 100,
+        };
+        sim.AddGroundUnit(radar);
+        // One-sided battle (air vs. ground defense): Blue has no aircraft, so record the
+        // starting strength or the L5 rule would end the battle on tick one.
+        sim.RecordStartingAircraft();
+
+        for (var i = 0; i < 20; i++) sim.Tick(0.1);
+        Assert.True(ew.GroundRwrAlert, "the ground radar tracks the jet");
+        Assert.True(a.JammerOn, "the pilot schedules the jammer (a radar threat is present)");
+        Assert.False(ew.Jamming, "emission discipline: a silent stealth jet keeps its jammer dark");
+
+        // A radar-guided missile inbound on the silent jet, 1.5 km behind it (inside the
+        // MAW range, outside the 1 km countermeasure burst shell). Placed relative to the
+        // jet's current position so it stays inside the battle area.
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Sarh,
+            LauncherId = radar.Id,
+            Faction = Faction.Blue,
+            TargetId = a.Id,
+            Pos = new Vec3(a.Pos.X - 1_500, a.Pos.Y, a.Pos.Z),
+            Vel = new Vec3(100, 0, 0),
+        };
+        sim.Missiles.Add(m);
+
+        sim.Tick(0.1);
+        Assert.True(ew.InboundMissile != null, "the MAW sees the inbound missile");
+        Assert.True(ew.Jamming, "self-protection beats stealth: the silent jet jams when attacked");
+    }
+
+    [Fact]
+    public void An_Airframe_Without_A_Jammer_Never_Jams()
+    {
+        // A jet without a jammer has nothing to schedule: the pilot keeps JammerOn dark
+        // even while tracked, and the suite has no jammer to run.
+        var (sim, a, observer, pilot) = JammingSquad(ConvModel()); // no jammer fitted
+
+        for (var i = 0; i < 10; i++) sim.Tick(0.1);
+
+        var ew = sim.GetEwSuite(a.Id)!;
+        Assert.True(ew.RwrAlert, "the enemy radar tracks the jet");
+        Assert.False(a.JammerOn, "no jammer fitted → nothing to schedule");
+        Assert.False(ew.Jamming);
+    }
+
+    [Fact]
+    public void A_Destroyed_Jet_Stops_Jamming()
+    {
+        // A destroyed (or landed) jet stops transmitting: the pilot darks the radar and
+        // the jammer together — a wreck does not keep an emitter hot.
+        var (sim, a, observer, pilot) = JammingSquad(ConvModel(jammerRange: 35_000));
+
+        for (var i = 0; i < 10; i++) sim.Tick(0.1);
+        Assert.True(a.JammerOn, "the jet is jamming while tracked");
+
+        a.Alive = false; // destroyed
+        pilot.Update(sim, 0.1);
+        sim.GetEwSuite(a.Id)!.Update(sim);
+
+        Assert.False(a.JammerOn, "a destroyed jet stops jamming");
+        Assert.False(a.RadarOn, "a destroyed jet stops transmitting (as before)");
+        Assert.False(sim.GetEwSuite(a.Id)!.Jamming, "the suite stops jamming with the jet");
     }
 }

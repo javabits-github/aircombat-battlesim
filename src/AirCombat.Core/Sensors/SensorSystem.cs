@@ -227,9 +227,12 @@ public sealed class SensorSystem
 
                 // A jamming target degrades our radar (T3.2(a): the burn-through model).
                 // (X12: this reads the *previous* tick's jammer state — the EW suites
-                // that set it run later in the tick — a deliberate one-tick lag, not a
-                // bug to "fix" by reordering.) The jammer's *power* sets how hard it
-                // loads the radar; its envelope is the range within which it transmits.
+                // that set it run later in the tick, and the suites themselves read the
+                // pilot's previous-tick scheduling decision — so this is two ticks behind
+                // the pilot. A deliberate lag, not a bug to "fix" by reordering: the RWR
+                // depends on the sensor picture, which depends on the jamming, which
+                // depends on the RWR.) The jammer's *power* sets how hard it loads the
+                // radar; its envelope is the range within which it transmits.
                 var ew = _sim.GetEwSuite(e.Id);
                 var jammed = ew != null && ew.Jamming && dist < e.Model.JammerRange;
                 var jamPower = jammed ? e.Model.JammerPower : 0.0;

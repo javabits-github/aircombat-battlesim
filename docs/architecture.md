@@ -64,10 +64,10 @@ determinism (a stable order is a stable result):
 | 2 | **Ground sensors** | `GroundSensors.Update()` — ground radars and SAM fire-control radars update their tracks. |
 | 3 | **Data link** | `DataLink.Update()` — aircraft share contacts with same-faction peers (independent of the sharer's own radar state). |
 | 3b | **RWR pictures** | `BuildRwrPictures()` — an inverted sensor scan so EW suites can read "who is tracking me" in O(1). A radar-off aircraft is skipped entirely: it is not an emitter, and the skip also drops its *coasted* radar contacts (which would otherwise keep the RWR alerting for the 3 s coast window after the radar went quiet). |
-| 4 | **EW / self-protection** | Each `ElectronicWarfareSuite.Update()` — RWR/MAW warnings, flares, chaff, jamming. The jammer respects emission control: a silent stealth jet (radar off) keeps its jammer dark, except when a missile is inbound (self-protection beats stealth). Its *effect* on enemy radars is the range-dependent burn-through model (T3.2(a), below). |
+| 4 | **EW / self-protection** | Each `ElectronicWarfareSuite.Update()` — RWR/MAW warnings, flares, chaff, jamming. The jammer transmits while the pilot's `Aircraft.JammerOn` is set (T3.2(b) scheduling, step 6 — read with a one-tick lag, as `RadarOn` is) and respects emission control: a silent stealth jet (radar off) keeps its jammer dark, except when a missile is inbound (self-protection beats stealth). Its *effect* on enemy radars is the range-dependent burn-through model (T3.2(a), below). |
 | 5 | **Ground AI + movement** | Mobile ground units drive; SAM sites run fire control. |
 | 5b | **Ships** | Surface ships steam. |
-| 6 | **Pilots decide** | Each `Pilot.Update()` — the AI state machine picks a maneuver and issues turn/climb/roll/launch commands, and sets `Aircraft.RadarOn` (a stealth airframe flies silent — radar off — except in `Attack`; non-stealth keeps it on). Discrete decisions are held for a skill-scaled reaction time before they apply (see below). |
+| 6 | **Pilots decide** | Each `Pilot.Update()` — the AI state machine picks a maneuver and issues turn/climb/roll/launch commands, and sets `Aircraft.RadarOn` (a stealth airframe flies silent — radar off — except in `Attack`; non-stealth keeps it on) and `Aircraft.JammerOn` (T3.2(b): jam while a radar threat is present, plus a quiet window after the last warning). Discrete decisions are held for a skill-scaled reaction time before they apply (see below). |
 | 7 | **Physics** | `FlightModel.Step()` per aircraft — integrates the energy model (speed, turn, climb, roll, stall, fuel) against weather + terrain. A terrain impact kills here. |
 | 8 | **Weapons** | `Weapons.StepMissiles()` then `StepBullets()` — missiles fly, seekers track, fuses arm, hits are resolved. |
 | 9 | **Wipeouts / battle end** | Reports squadron wipeouts; a faction is done when it has no jets flying. |
@@ -241,11 +241,16 @@ the radar's clutter/MTI processing resisting the jamming (confidence falls slowe
 raw SNR) — and the base quality ramp is normalized by the burn-through radius, so a jammed
 track is worst close in, exactly where the jammer's signal is strongest. The jammer's
 *power* (watts, `AircraftModel.JammerPower`) sets the load; its `JammerRange` is the
-envelope within which it transmits. Ground radars are twice as jamming-sensitive as air
-radars (a large dish gathers more of the noise), so the same jammer burns through a ground
-picture more deeply. The practical consequence: a jamming target's radar track sits below
-the launch bar at close range, so radar-guided missiles rarely fire on it — the jammer
-defends the close-in fight (and motivates the SEAD response, T3.2(d)).
+envelope within which it transmits. **The pilot schedules the jammer (T3.2(b))**: it
+transmits while a radar threat is present (an RWR alert, a ground-RWR alert, or an inbound
+missile) and keeps transmitting for a 5 s quiet window after the last warning, then goes
+dark. The window bridges the 3 s coast gap of the RWR picture (a track coasts for up to 3 s
+after its last fix): without it the jammer would blink off in the coast gap and let the
+enemy radar re-acquire the jet unjammed. Ground radars are twice as jamming-sensitive as
+air radars (a large dish gathers more of the noise), so the same jammer burns through a
+ground picture more deeply. The practical consequence: a jamming target's radar track sits
+below the launch bar at close range, so radar-guided missiles rarely fire on it — the
+jammer defends the close-in fight (and motivates the SEAD response, T3.2(d)).
 
 The launch gate also enforces the **launch envelope** (T2.1b): a missile is only fired if
 the target is within its *no-escape range* — the range within which the missile can still
@@ -277,15 +282,18 @@ but geometry dominates.
 
 **Emission control.** A true-stealth airframe (`AircraftModel.Stealth` — the F-22, F-35C,
 F-35A, and J-20) flies silent: the pilot keeps its radar **off** except while in `Attack`,
-when it turns it on to get a fire-control fix and launch. The runtime state is
-`Aircraft.RadarOn`, set by the pilot at the end of each tick; the sensors, the RWR
-picture, and the jammer gate read it with a **one-tick lag** (they run earlier in the
-tick), the same deliberate-lag pattern as the jammer read. The consequence is the
-roadmap's headline: a stealth jet with its radar off makes no radar fixes, is absent
-from the enemy's RWR (a radar that is off emits nothing — including its *coasted*
-tracks, which the RWR picture skips), and keeps its jammer dark; yet it still detects
-the target with its passive IRST and still receives its allies' tracks over the data
-link. The launch stays strict: a stealth jet may *enter* `Attack` on a fresh passive
+when it turns it on to get a fire-control fix and launch. The runtime states are
+`Aircraft.RadarOn` and `Aircraft.JammerOn` (T3.2(b): the pilot schedules the jammer — on
+while a radar threat is present, plus a quiet window after the last warning), both set by
+the pilot at the end of each tick; the sensors, the RWR picture, and the jammer gate read
+them with a **one-tick lag** (they run earlier in the tick), the same deliberate-lag
+pattern as the jammer read. The consequence is the roadmap's headline: a stealth jet with
+its radar off makes no radar fixes, is absent from the enemy's RWR (a radar that is off
+emits nothing — including its *coasted* tracks, which the RWR picture skips), and keeps
+its jammer dark — the jammer gate applies the same discipline to the pilot's scheduling
+intent, so a silent jet does not switch on a louder transmitter (the one exception is an
+inbound missile: self-protection beats stealth); yet it still detects the target with its
+passive IRST and still receives its allies' tracks over the data link. The launch stays strict: a stealth jet may *enter* `Attack` on a fresh passive
 picture (the in-envelope gate is relaxed for fresh, non-coasted contacts on stealth
 airframes only — otherwise a silent jet could never attack a BVR target at all), but it
 *fires* only on a live radar/IR/visual fix, so it turns the radar on and launches on
