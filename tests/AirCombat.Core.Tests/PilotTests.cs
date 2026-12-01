@@ -2424,4 +2424,195 @@ public class PilotTests
         Assert.Contains(false, timelineA.Skip(60)); // …and the pilot recovers (and re-blacks-out)
         Assert.Equal(timelineA, timelineB);
     }
+
+    // --- SA (T3.1b): situational awareness under workload -----------------------------
+    //
+    // A pilot who has been evading inbound missiles loses the picture: their situational
+    // awareness (SA) decays, and they react more slowly. High workload (an inbound
+    // missile being evaded) decays SA fully over 45 s; when the threat is gone it
+    // recovers over 15 s. (The sustained-G cost of hard turns is the G-LOC model's; SA
+    // is the cognitive cost of threat overload.) The effect on the reaction gate (T1.4)
+    // is per-kind: trained reflexes degrade mildly (×1.5 at zero SA), deliberate
+    // decisions more strongly (×2). At full SA the delays are exactly the T1.4 values.
+    // The SA dynamics tests drive the workload through real states (an inbound missile);
+    // the delay-formula tests set SA directly.
+
+    /// <summary>A standard single-aircraft test battle with a pilot on an Engage order.</summary>
+    private static (BattleSimulation sim, Aircraft a, Pilot pilot) NewSaBattle(double reactionTime = 0.0)
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq, ReactionTime = reactionTime };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+        return (sim, a, pilot);
+    }
+
+    /// <summary>A live enemy missile inbound from 1 km ahead (inside the MAW band).</summary>
+    private static Missile NewInboundMissile(BattleSimulation sim, Aircraft a) => new(sim.NextId())
+    {
+        Type = MissileTypes.Ir,
+        LauncherId = 999,
+        Faction = Faction.Red,
+        TargetId = a.Id,
+        Pos = new Vec3(21_000, 20_000, 8_000), // 1 km to the east
+        Vel = new Vec3(-100, 0, 0),
+    };
+
+    [Fact]
+    public void Situational_Awareness_Decays_Under_High_Workload_And_Recovers_At_Low()
+    {
+        var (sim, a, pilot) = NewSaBattle();
+        // 10 s of low workload (engaging, no threat, no maneuver): SA stays full.
+        for (var i = 0; i < 100; i++)
+            pilot.Update(sim, 0.1);
+        Assert.Equal(1.0, pilot.SituationalAwareness, 3);
+
+        // A live inbound missile: the pilot evades (high workload) for 46 s — SA fully
+        // decays. (46 s, not 45: the workload is sampled at the top of the tick, so the
+        // first tick of the evade still counts the previous state's low workload.)
+        var m = NewInboundMissile(sim, a);
+        sim.Missiles.Add(m);
+        for (var i = 0; i < 460; i++)
+            pilot.Update(sim, 0.1);
+        Assert.Equal(0.0, pilot.SituationalAwareness, 3);
+
+        // The missile is destroyed: the pilot reforms (low workload) and recovers in 15 s.
+        // (16 s, not 15: the first tick of the reform still counts the evade's high
+        // workload, so a full 15 s of recovery needs one extra tick.)
+        m.State = MissileState.Dead;
+        for (var i = 0; i < 160; i++)
+            pilot.Update(sim, 0.1);
+        Assert.Equal(1.0, pilot.SituationalAwareness, 3);
+    }
+
+    [Fact]
+    public void A_Fresh_Pilot_Keeps_The_T14_Reaction_Delays()
+    {
+        var (_, _, pilot) = NewSaBattle(reactionTime: 2.0);
+        pilot.SituationalAwareness = 1.0; // full SA: the T1.4 behaviour, unchanged
+        Assert.Equal(0.5, pilot.ReactionDelay(PendingKind.Evade), 3);     // 25% reflex
+        Assert.Equal(0.7, pilot.ReactionDelay(PendingKind.SamBreak), 3);  // 35% reflex
+        Assert.Equal(2.0, pilot.ReactionDelay(PendingKind.Rtb), 3);       // full (deliberate)
+        Assert.Equal(2.0, pilot.ReactionDelay(PendingKind.EnterAttack), 3);
+        Assert.Equal(2.0, pilot.ReactionDelay(PendingKind.Maneuver), 3);
+    }
+
+    [Fact]
+    public void A_Fatigued_Pilot_Reacts_More_Slowly_And_Reflexes_Degrade_Less_Than_Deliberate_Decisions()
+    {
+        var (_, _, pilot) = NewSaBattle(reactionTime: 2.0);
+        pilot.SituationalAwareness = 0.0; // fully degraded (45 s of sustained high workload)
+        // Trained reflexes degrade mildly (×1.5): the missile-break reflex goes 0.5 s → 0.75 s,
+        // the SAM break 0.7 s → 1.05 s.
+        Assert.Equal(0.75, pilot.ReactionDelay(PendingKind.Evade), 3);
+        Assert.Equal(1.05, pilot.ReactionDelay(PendingKind.SamBreak), 3);
+        // Deliberate decisions degrade more strongly (×2): a 2 s decision takes 4 s.
+        Assert.Equal(4.0, pilot.ReactionDelay(PendingKind.Rtb), 3);
+        Assert.Equal(4.0, pilot.ReactionDelay(PendingKind.Maneuver), 3);
+        // The reflex stays far faster than the deliberate decision, even at zero SA — the
+        // per-kind extension (not a single scaled number).
+        Assert.True(pilot.ReactionDelay(PendingKind.Evade) < pilot.ReactionDelay(PendingKind.Rtb) / 4,
+            "A fatigued pilot's reflex must stay much faster than their deliberate decisions");
+    }
+
+    [Fact]
+    public void A_Fatigued_Pilot_Takes_Longer_To_Make_A_Deliberate_Decision_End_To_End()
+    {
+        // End to end, through the reaction gate: the same RTB trigger takes nearly twice
+        // as long for a fatigued pilot (degraded SA) as for a fresh one.
+        var (sim, a, pilot) = NewSaBattle(reactionTime: 2.0);
+        // Fatigue: 30 s of high workload (evading an inbound missile) degrades SA to ~0.35.
+        var m = NewInboundMissile(sim, a);
+        sim.Missiles.Add(m);
+        for (var i = 0; i < 300; i++)
+            pilot.Update(sim, 0.1);
+        Assert.True(pilot.SituationalAwareness < 0.5, "SA must still be degraded");
+
+        // The missile dies and the fuel is far below bingo: the pilot exits the evade and
+        // the RTB decision arms with the fatigued delay (2 s × ~1.66 ≈ 3.3 s — a fresh
+        // pilot's would be 2 s), so the RTB has not applied at 2.5 s (a fresh pilot would
+        // have RTB'd by now) ...
+        m.State = MissileState.Dead;
+        a.Fuel = 100;
+        for (var i = 0; i < 25; i++)
+            pilot.Update(sim, 0.1);
+        Assert.True(pilot.State != PilotState.Rtb,
+            "A fatigued pilot must not RTB on the fresh 2 s delay");
+        // ... but has by 4.0 s (the fatigued delay has elapsed).
+        for (var i = 0; i < 15; i++)
+            pilot.Update(sim, 0.1);
+        Assert.True(pilot.State == PilotState.Rtb,
+            "The RTB should have applied once the fatigued delay elapsed");
+    }
+
+    [Fact]
+    public void An_Unconscious_Pilot_Sa_Recovers_While_Out()
+    {
+        // A pilot who blacks out (G-LOC) is out of control — not working — so their SA
+        // recovers while they are out, instead of staying degraded.
+        var (sim, a, pilot) = NewSaBattle();
+        var m = NewInboundMissile(sim, a);
+        sim.Missiles.Add(m);
+        // 5.5 s of 9 g while evading (high workload): SA decays 1 → ~0.88 over the 5.4 s
+        // of conscious work, and the pilot blacks out at 5 s (sustained over-threshold
+        // load) and stays out (still pulling). (Short enough that the SA has not yet had
+        // time to recover while the pilot is out — recovery takes 15 s.)
+        HoldLoad(sim, a, pilot, 55, 9.0);
+        Assert.True(pilot.IsUnconscious);
+        var saWhileOut = pilot.SituationalAwareness;
+        Assert.True(saWhileOut < 1.0, "SA must have degraded under the sustained workload");
+
+        // The missile dies and the load drops to 1 g: the pilot wakes after the 3 s
+        // recovery (at skill 0.5) — and their SA has risen while they were out.
+        m.State = MissileState.Dead;
+        HoldLoad(sim, a, pilot, 40, 1.0);
+        Assert.False(pilot.IsUnconscious, "The pilot should have regained consciousness");
+        var saAtWake = pilot.SituationalAwareness;
+        Assert.True(saAtWake > saWhileOut,
+            "SA must recover while the pilot is unconscious (an out-of-control pilot is not working)");
+
+        // ... and finishes recovering at low workload.
+        HoldLoad(sim, a, pilot, 120, 1.0);
+        Assert.Equal(1.0, pilot.SituationalAwareness, 3);
+    }
+
+    [Fact]
+    public void The_Sa_Is_Deterministic()
+    {
+        // Two identical battles (same seed, same missile timeline): the SA trajectory and
+        // the state timeline must be identical — the SA model is a pure function of the
+        // workload history (no RNG).
+        var (simA, aA, pilotA) = NewSaBattle();
+        var (simB, aB, pilotB) = NewSaBattle();
+        var mA = NewInboundMissile(simA, aA);
+        simA.Missiles.Add(mA);
+        var mB = NewInboundMissile(simB, aB);
+        simB.Missiles.Add(mB);
+
+        var saA = new List<double>();
+        var saB = new List<double>();
+        var statesA = new List<PilotState>();
+        var statesB = new List<PilotState>();
+        for (var i = 0; i < 400; i++)
+        {
+            if (i == 300)
+            {
+                mA.State = MissileState.Dead;
+                mB.State = MissileState.Dead;
+            }
+            pilotA.Update(simA, 0.1);
+            pilotB.Update(simB, 0.1);
+            saA.Add(pilotA.SituationalAwareness);
+            saB.Add(pilotB.SituationalAwareness);
+            statesA.Add(pilotA.State);
+            statesB.Add(pilotB.State);
+        }
+        Assert.True(saA.Min() < 0.5, "The sustained workload must really degrade SA");
+        Assert.Equal(saA, saB);
+        Assert.Equal(statesA, statesB);
+    }
 }

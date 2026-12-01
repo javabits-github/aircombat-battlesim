@@ -110,6 +110,21 @@ resetting) when the load drops, so a pilot who has been pulling hard is closer t
 when the next turn comes. The whole model is a pure function of the load history and dt (no
 RNG), so the battle stays deterministic.
 
+**SA / workload (T3.1b).** A pilot who has been evading inbound missiles for a while loses
+the picture: their situational awareness (`Pilot.SituationalAwareness`, 0..1) decays under
+high workload — flying an evade of an inbound missile — fully over 45 s, and recovers over
+15 s once the threat is gone. (The physiological cost of sustained load is the G-LOC
+model's; SA is the *cognitive* cost of threat overload.) A degraded SA stretches the
+reaction gate's delay (above) **per kind**: trained reflexes (evade, SAM break) degrade only
+mildly (×1.5 at zero SA) while deliberate decisions (attack entry/disengage, RTB, a state
+change, a new maneuver) degrade more strongly (×2) — a fatigued pilot thinks about tactics
+about twice as slowly, but the trained missile-break reflex stays mostly sharp. The SA at
+the moment a decision is *armed* sets its delay (a pending decision keeps the fatigued
+delay even if SA recovers while it waits). At full SA every factor is 1 (the T1.4
+behaviour, unchanged), and an unconscious (G-LOC) pilot is out of control — not working —
+so their SA recovers while they are out. The whole model is a pure function of the workload
+history and dt (no RNG), so the battle stays deterministic.
+
 ## Data-driven design
 
 The core has **no per-type classes**. Aircraft, missiles, maps and weather are plain data;
