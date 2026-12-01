@@ -96,6 +96,53 @@ stall recovery, altitude hold, map-boundary) and navigation are never gated, so 
 risk is introduced. The reaction time is a pure function of skill (no RNG), so the battle stays
 deterministic.
 
+**G-LOC (T3.1a).** A pilot is a human, not a machine: sustained high load blacks them out.
+Above the pilot's (skill-scaled) G-LOC threshold — 9 g for a top-skill pilot, 7 g for a poor
+one (`Pilot.GLocThreshold`) — an exposure clock accumulates; after 5 s of sustained
+over-threshold load the pilot loses consciousness and is **out of control**: they fly level
+flight only (no tactics, no reaction gate — a pending decision waits for the pilot to wake —
+and no safety overrides; an unconscious pilot does not pull up, so a G-LOC at low altitude
+can still end in a crash via the flight model's own stall dive and terrain rules). While
+unconscious the pilot recovers only while the load is comfortably low (< 4 g) for the
+recovery time (4 s for a poor pilot, 2 s for a top-skill one, `Pilot.GLocRecoveryTime`);
+pulling up again before the recovery completes restarts it. The exposure decays (rather than
+resetting) when the load drops, so a pilot who has been pulling hard is closer to the edge
+when the next turn comes. The whole model is a pure function of the load history and dt (no
+RNG), so the battle stays deterministic.
+
+**SA / workload (T3.1b).** A pilot who has been evading inbound missiles for a while loses
+the picture: their situational awareness (`Pilot.SituationalAwareness`, 0..1) decays under
+high workload — flying an evade of an inbound missile — fully over 45 s, and recovers over
+15 s once the threat is gone. (The physiological cost of sustained load is the G-LOC
+model's; SA is the *cognitive* cost of threat overload.) A degraded SA stretches the
+reaction gate's delay (above) **per kind**: trained reflexes (evade, SAM break) degrade only
+mildly (×1.5 at zero SA) while deliberate decisions (attack entry/disengage, RTB, a state
+change, a new maneuver) degrade more strongly (×2) — a fatigued pilot thinks about tactics
+about twice as slowly, but the trained missile-break reflex stays mostly sharp. The SA at
+the moment a decision is *armed* sets its delay (a pending decision keeps the fatigued
+delay even if SA recovers while it waits). At full SA every factor is 1 (the T1.4
+behaviour, unchanged), and an unconscious (G-LOC) pilot is out of control — not working —
+so their SA recovers while they are out. The whole model is a pure function of the workload
+history and dt (no RNG), so the battle stays deterministic.
+
+**Skill effects (T3.1c).** Skill shapes how a pilot works the fight, in three places:
+*Track quality* — a better pilot gets a better track out of the same sensor: the observer's
+skill scales their radar contact quality (×0.85 at skill 0 .. ×1.15 at skill 1, 1.0 at the
+default 0.5, so a default-skill pilot is unchanged); the quality is the observer's
+*effective* track quality (sensor × pilot), which is what the launch gate, the per-target
+best-contact selection, and the data-link merge consume. *Shot discipline* — the T1.5
+quality bar is inverted per skill: `MinQualityForSkill = 0.35 + 0.20·skill`, so a poor
+pilot fires on whatever track it has (0.35 at skill 0) while a top-skill pilot holds fire
+until the track is good (0.55 at skill 1; 0.45 at the default 0.5 — the same bar as
+before). Unjammed radar tracks are always ≥ 0.6, so the bar only really bites on jammed
+tracks (0.3–0.5): a sloppy pilot will fire on a marginal jammed track, an expert waits for
+the jam to weaken. *Reaction variance* — a poor pilot is not only slow but inconsistent:
+when the reaction gate arms a decision it stretches the delay by a uniform draw from the
+battle RNG, ±30% on a deliberate decision and ±15% on a trained reflex at skill 0,
+shrinking linearly to zero at skill 1 (a top-skill pilot is exactly on time). The draw
+happens once per armed decision (a re-trigger of what is already pending consumes none),
+so same seed ⇒ same draws ⇒ same battle.
+
 ## Data-driven design
 
 The core has **no per-type classes**. Aircraft, missiles, maps and weather are plain data;

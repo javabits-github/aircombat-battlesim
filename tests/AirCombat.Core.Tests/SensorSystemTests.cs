@@ -683,9 +683,10 @@ public class SensorSystemTests
         Assert.Equal(ids.OrderBy(i => i).ToList(), ids);
     }
 
-    // --- Track-quality launch gate (T1.5) ----------------------------------------
+    // --- Track-quality launch gate (T1.5, inverted per T3.1c) ---------------------
     // A coasted (predicted) or low-quality track is not launch-worthy; a fresh radar
-    // contact is. The threshold scales with skill (better pilots shoot on worse tracks).
+    // contact is. Shot discipline scales with skill (T3.1c): a poor pilot fires on
+    // whatever track it has, a top-skill pilot holds fire until the track is good.
 
     /// <summary>A synthetic contact with the given quality / source / coasted flag.</summary>
     private static Contact Track(double quality, SensorType source, bool coasted) => new()
@@ -737,11 +738,46 @@ public class SensorSystemTests
     [Fact]
     public void The_Quality_Threshold_Scales_With_Skill()
     {
-        // Better pilots shoot on worse tracks: the threshold decreases with skill.
-        Assert.Equal(0.55, Contact.MinQualityForSkill(0.0), 3);
+        // Shot discipline scales with skill (T3.1c): a poor pilot fires on whatever track
+        // it has, a top-skill pilot holds fire until the track is good.
+        Assert.Equal(0.35, Contact.MinQualityForSkill(0.0), 3);
         Assert.Equal(0.45, Contact.MinQualityForSkill(0.5), 3);
-        Assert.Equal(0.35, Contact.MinQualityForSkill(1.0), 3);
-        // Monotonic: a higher-skill pilot has a lower (more permissive) threshold.
-        Assert.True(Contact.MinQualityForSkill(0.9) < Contact.MinQualityForSkill(0.1));
+        Assert.Equal(0.55, Contact.MinQualityForSkill(1.0), 3);
+        // Monotonic: a higher-skill pilot has a higher (stricter) threshold.
+        Assert.True(Contact.MinQualityForSkill(0.9) > Contact.MinQualityForSkill(0.1));
+    }
+
+    [Fact]
+    public void A_Low_Skill_Pilot_Fires_On_A_Poor_Track_While_A_Top_Skill_Pilot_Holds()
+    {
+        // A jammed radar track of quality 0.4: below a top-skill pilot's bar (0.55) but
+        // above a poor pilot's (0.35) — the poor pilot fires on it, the expert holds.
+        var jammed = Track(0.4, SensorType.Radar, coasted: false);
+        Assert.True(jammed.IsLaunchWorthy(Contact.MinQualityForSkill(0.0)),
+            "a low-skill pilot should fire on a poor (jammed) track");
+        Assert.False(jammed.IsLaunchWorthy(Contact.MinQualityForSkill(1.0)),
+            "a top-skill pilot should hold fire until the track is good");
+    }
+
+    [Fact]
+    public void Skill_Scales_The_Observers_Radar_Track_Quality()
+    {
+        // Two observers with the same radar at the same position see the same target: the
+        // better pilot's track has higher quality (T3.1c — a better pilot works the radar
+        // better). Same geometry, so only the skill differs.
+        var sim = NewSim();
+        var poor = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 20_000), skill: 0.0);
+        var expert = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 20_000), skill: 1.0);
+        var target = NewAircraft(sim, Faction.Red, new Vec3(10_000, 0, 8_000), model: ConvModel());
+        sim.Aircraft.Add(poor);
+        sim.Aircraft.Add(expert);
+        sim.Aircraft.Add(target);
+
+        sim.Sensors.UpdateContacts();
+
+        var cPoor = poor.OwnContacts.Single(c => c.TargetId == target.Id);
+        var cExpert = expert.OwnContacts.Single(c => c.TargetId == target.Id);
+        Assert.True(cExpert.Quality > cPoor.Quality,
+            $"the better pilot's track should be higher quality ({cExpert.Quality:F3} vs {cPoor.Quality:F3})");
     }
 }
