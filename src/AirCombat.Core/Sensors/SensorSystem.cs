@@ -70,12 +70,14 @@ public sealed class Contact
         (Source is SensorType.Infrared or SensorType.Visual || Quality >= minQuality);
 
     /// <summary>
-    /// The minimum track quality a pilot of the given skill will launch on (0..1). Better
-    /// pilots shoot on worse tracks: a skill-0 pilot needs 0.55, a skill-1 pilot will fire
-    /// on 0.35 (0.45 at the default 0.5 skill).
+    /// The minimum track quality a pilot of the given skill will launch on (0..1). Shot
+    /// discipline scales with skill (T3.1c): a poor pilot fires on whatever track it has
+    /// (0.35 at skill 0), a top-skill pilot holds fire until the track is good (0.55 at
+    /// skill 1; 0.45 at the default 0.5 skill — the same bar as before, so a
+    /// default-skill pilot is unchanged).
     /// </summary>
     public static double MinQualityForSkill(double skill) =>
-        MathUtil.Clamp(0.55 - 0.20 * skill, 0.0, 1.0);
+        MathUtil.Clamp(0.35 + 0.20 * skill, 0.0, 1.0);
 }
 
 /// <summary>
@@ -196,6 +198,13 @@ public sealed class SensorSystem
             // target, like RCS). 0 = no IRST fitted (the pre-IRST eras).
             var irstRange = a.Model.IrstRange * w.IrFactor;
 
+            // T3.1c: a better pilot gets a better track out of the same sensor — skill
+            // scales the radar contact quality (0.85 at skill 0 .. 1.15 at skill 1, 1.0
+            // at the default 0.5, so a default-skill pilot is unchanged). The quality is
+            // the observer's *effective* track quality (sensor × pilot): what the launch
+            // gate, the per-target best-contact selection, and the data-link merge consume.
+            var skillFactor = 0.85 + 0.3 * a.Skill;
+
             foreach (var e in _sim.Aircraft)
             {
                 if (!e.Alive || e.Faction == a.Faction) continue;
@@ -253,10 +262,12 @@ public sealed class SensorSystem
                 // Keep the best (highest quality) sensor contact for this target.
                 Contact? best = null;
 
-                // Radar contact (long range, coarser).
+                // Radar contact (long range, coarser). The skill factor (T3.1c) scales the
+                // quality: a better pilot works the radar better (0.85..1.15, 1.0 at the
+                // default skill).
                 if (dist < effectiveRadarRange)
                     best = Better(best, MakeContact(a, e, dist, effectiveRadarRange, SensorType.Radar,
-                        quality: (0.6 + 0.4 * (1 - dist / effectiveRadarRange)) * (jammed ? 0.5 : 1.0),
+                        quality: (0.6 + 0.4 * (1 - dist / effectiveRadarRange)) * (jammed ? 0.5 : 1.0) * skillFactor,
                         error: 120 + dist * 0.012));
 
                 // Visual contact (short range, sharp; stealth coatings barely matter).

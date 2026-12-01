@@ -173,8 +173,10 @@ public sealed class Pilot
     ///
     /// <para>Defaults to <c>0</c> (no delay) so a directly-constructed pilot behaves exactly
     /// as before; <see cref="Scenario.Build"/> derives a skill-scaled 1–3 s value for real
-    /// battles (a top-skill pilot reacts in ~1 s, a poor one in ~3 s). Pure function of
-    /// skill, no RNG, so the battle stays deterministic.</para>
+    /// battles (a top-skill pilot reacts in ~1 s, a poor one in ~3 s). The base value is a
+    /// pure function of skill; at arm time the gate stretches it by the workload factor
+    /// (T3.1b) and the reaction-time variance (T3.1c) — both deterministic for a given
+    /// seed, so the battle stays reproducible.</para>
     /// </summary>
     public double ReactionTime { get; init; } = 0.0;
 
@@ -490,7 +492,9 @@ public sealed class Pilot
     /// deliberate decisions and use the full value. A degraded SA (T3.1b) stretches the
     /// delay — reflexes only mildly, deliberate decisions more. A pure function of the
     /// pilot's <see cref="ReactionTime"/>, the decision kind, and the current SA (no RNG),
-    /// so the battle stays deterministic. Internal for tests.
+    /// so the battle stays deterministic. <see cref="ArmGate"/> then stretches the delay
+    /// by the pilot's reaction-time variance (T3.1c, <see cref="ReactionVariance"/>) at
+    /// arm time. Internal for tests.
     /// </summary>
     internal double ReactionDelay(PendingKind kind) =>
         ReactionTime * KindFraction(kind) * SaFactor(kind);
@@ -524,26 +528,54 @@ public sealed class Pilot
         return 1.0 + saLoss * (kind is PendingKind.Evade or PendingKind.SamBreak ? 0.5 : 1.0);
     }
 
+    // Reaction variance (T3.1c): a poor pilot is not only slow but inconsistent — their
+    // reaction time varies from decision to decision. The max spread at skill 0; the
+    // spread shrinks linearly to zero at skill 1 (a top-skill pilot is exactly on time).
+    // Trained reflexes vary half as much as deliberate decisions.
+    private const double ReactionVarianceDeliberate = 0.30;
+    private const double ReactionVarianceReflex = 0.15;
+
+    /// <summary>
+    /// The reaction-time variance factor (T3.1c): a uniform draw from the battle RNG
+    /// (<see cref="BattleSimulation.Rng"/>) in [1 − spread, 1 + spread], where the spread
+    /// is (1 − skill) times the kind's max variance — a skill-0 pilot varies by up to
+    /// ±30% on a deliberate decision (±15% on a trained reflex); a top-skill pilot is
+    /// exactly on time (no variance, and no RNG draw). <see cref="ArmGate"/> multiplies
+    /// the delay by this once per armed decision, so the battle stays deterministic
+    /// (same seed ⇒ same draws ⇒ same battle). Internal for tests.
+    /// </summary>
+    internal double ReactionVariance(BattleSimulation sim, PendingKind kind)
+    {
+        var spread = (1.0 - Aircraft.Skill) * (kind is PendingKind.Evade or PendingKind.SamBreak
+            ? ReactionVarianceReflex
+            : ReactionVarianceDeliberate);
+        if (spread <= 0) return 1.0; // a top-skill pilot is exactly on time
+        return 1.0 + (sim.Rng.NextDouble() * 2 - 1) * spread;
+    }
+
     /// <summary>
     /// Arm the reaction gate with <paramref name="d"/>. If the decision's delay (see
     /// <see cref="ReactionDelay"/>) is zero the decision applies immediately (the pre-delay
-    /// behaviour); otherwise it is held for that delay. A pending decision is replaced only by
-    /// a strictly more urgent one (see <see cref="Priority"/>); an equally- or less-urgent
-    /// decision is ignored (the pilot is already "thinking" about something at least as
-    /// important). Re-triggering the same decision does not reset its timer.
+    /// behaviour); otherwise it is held for that delay, stretched by the pilot's
+    /// reaction-time variance (see <see cref="ReactionVariance"/>). A pending decision is
+    /// replaced only by a strictly more urgent one (see <see cref="Priority"/>); an
+    /// equally- or less-urgent decision is ignored (the pilot is already "thinking" about
+    /// something at least as important) — the check runs before the variance draw, so a
+    /// re-trigger of what is already pending consumes no RNG. Re-triggering the same
+    /// decision does not reset its timer.
     /// </summary>
     private void ArmGate(BattleSimulation sim, PendingDecision d)
     {
+        if (_pending is { } p && Priority(d.Kind) >= Priority(p.Kind))
+            return; // already holding something at least as urgent — no new decision, no draw
         var delay = ReactionDelay(d.Kind);
         if (delay <= 0)
         {
             Apply(sim, d);
             return;
         }
-        if (_pending is { } p && Priority(d.Kind) >= Priority(p.Kind))
-            return; // already holding something at least as urgent
         _pending = d;
-        _reactionGate = delay;
+        _reactionGate = delay * ReactionVariance(sim, d.Kind);
     }
 
     /// <summary>
@@ -1804,8 +1836,9 @@ public sealed class Pilot
         if (Aircraft.Loadout.Count(type) <= 0) return false;
         if (aspect > type.MaxAspect) return false;
         // Track-quality gate: a coasted (predicted) or low-quality track is not
-        // launch-worthy — firing on a stale or jammed track wastes the missile. Better
-        // pilots shoot on worse tracks (the threshold scales with skill).
+        // launch-worthy — firing on a stale or jammed track wastes the missile. Shot
+        // discipline scales with skill (T3.1c): a poor pilot fires on a marginal track,
+        // a top-skill pilot holds fire until it is good.
         if (!c.IsLaunchWorthy(Contact.MinQualityForSkill(Aircraft.Skill)))
         {
             // Emission-control relaxation (T2.4b): a stealth airframe flying silent

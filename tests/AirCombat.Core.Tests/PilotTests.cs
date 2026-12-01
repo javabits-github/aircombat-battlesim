@@ -2533,17 +2533,18 @@ public class PilotTests
         Assert.True(pilot.SituationalAwareness < 0.5, "SA must still be degraded");
 
         // The missile dies and the fuel is far below bingo: the pilot exits the evade and
-        // the RTB decision arms with the fatigued delay (2 s × ~1.66 ≈ 3.3 s — a fresh
-        // pilot's would be 2 s), so the RTB has not applied at 2.5 s (a fresh pilot would
-        // have RTB'd by now) ...
+        // the RTB decision arms with the fatigued delay (2 s × ~1.66 ≈ 3.3 s, ±15% skill
+        // variance → 2.8–3.8 s — a fresh pilot's 2 s base, ±15% → 1.7–2.3 s; the bands do
+        // not overlap), so the RTB has not applied at 2.5 s (the fatigued delay alone is
+        // ≥ 2.8 s) ...
         m.State = MissileState.Dead;
         a.Fuel = 100;
         for (var i = 0; i < 25; i++)
             pilot.Update(sim, 0.1);
         Assert.True(pilot.State != PilotState.Rtb,
             "A fatigued pilot must not RTB on the fresh 2 s delay");
-        // ... but has by 4.0 s (the fatigued delay has elapsed).
-        for (var i = 0; i < 15; i++)
+        // ... but has by 5.0 s (the fatigued delay, at most ~3.8 s, has elapsed).
+        for (var i = 0; i < 25; i++)
             pilot.Update(sim, 0.1);
         Assert.True(pilot.State == PilotState.Rtb,
             "The RTB should have applied once the fatigued delay elapsed");
@@ -2613,6 +2614,85 @@ public class PilotTests
         }
         Assert.True(saA.Min() < 0.5, "The sustained workload must really degrade SA");
         Assert.Equal(saA, saB);
+        Assert.Equal(statesA, statesB);
+    }
+
+    // --- Reaction variance (T3.1c): a poor pilot is slow *and* inconsistent ---------
+    //
+    // A poor pilot's reaction time varies from decision to decision: up to ±30% on a
+    // deliberate decision, ±15% on a trained reflex (at skill 0); the spread shrinks
+    // linearly to zero at skill 1 (a top-skill pilot is exactly on time). The draw comes
+    // from the battle RNG, so the battle stays deterministic (same seed ⇒ same draws).
+
+    [Fact]
+    public void A_Poor_Pilots_Reaction_Time_Varies_But_A_Top_Skill_Pilots_Does_Not()
+    {
+        var (sim, a, pilot) = NewSaBattle(reactionTime: 2.0);
+
+        // A skill-0 pilot (full variance): 200 draws on a deliberate decision stay within
+        // the ±30% band and really spread; a trained reflex stays within the ±15% band
+        // and spreads less.
+        a.Skill = 0.0;
+        var dMin = double.MaxValue;
+        var dMax = 0.0;
+        var rMin = double.MaxValue;
+        var rMax = 0.0;
+        for (var i = 0; i < 200; i++)
+        {
+            var d = pilot.ReactionVariance(sim, PendingKind.Rtb);
+            var r = pilot.ReactionVariance(sim, PendingKind.Evade);
+            dMin = Math.Min(dMin, d);
+            dMax = Math.Max(dMax, d);
+            rMin = Math.Min(rMin, r);
+            rMax = Math.Max(rMax, r);
+        }
+        Assert.InRange(dMin, 0.7 - 1e-9, 1.3 + 1e-9);
+        Assert.InRange(dMax, 0.7 - 1e-9, 1.3 + 1e-9);
+        Assert.True(dMax - dMin > 0.4,
+            $"a poor pilot's deliberate reaction time must vary (observed {dMin:F3}..{dMax:F3})");
+        Assert.InRange(rMin, 0.85 - 1e-9, 1.15 + 1e-9);
+        Assert.InRange(rMax, 0.85 - 1e-9, 1.15 + 1e-9);
+        Assert.True(rMax - rMin > 0.1,
+            $"a poor pilot's reflex must vary too (observed {rMin:F3}..{rMax:F3})");
+        Assert.True(rMax - rMin < dMax - dMin, "trained reflexes vary less than deliberate decisions");
+
+        // A top-skill pilot: exactly on time, every time (no variance, no draw).
+        a.Skill = 1.0;
+        for (var i = 0; i < 20; i++)
+        {
+            Assert.Equal(1.0, pilot.ReactionVariance(sim, PendingKind.Rtb), 9);
+            Assert.Equal(1.0, pilot.ReactionVariance(sim, PendingKind.Evade), 9);
+        }
+    }
+
+    [Fact]
+    public void The_Reaction_Variance_Is_Deterministic()
+    {
+        // Two identical battles (same seed, same missile timeline, a non-zero reaction
+        // time so the gate really draws): the variance draws come from the battle RNG,
+        // so the state trajectory must be identical across runs.
+        var (simA, aA, pilotA) = NewSaBattle(reactionTime: 2.0);
+        var (simB, aB, pilotB) = NewSaBattle(reactionTime: 2.0);
+        var mA = NewInboundMissile(simA, aA);
+        simA.Missiles.Add(mA);
+        var mB = NewInboundMissile(simB, aB);
+        simB.Missiles.Add(mB);
+
+        var statesA = new List<PilotState>();
+        var statesB = new List<PilotState>();
+        for (var i = 0; i < 400; i++)
+        {
+            if (i == 300)
+            {
+                mA.State = MissileState.Dead;
+                mB.State = MissileState.Dead;
+            }
+            pilotA.Update(simA, 0.1);
+            pilotB.Update(simB, 0.1);
+            statesA.Add(pilotA.State);
+            statesB.Add(pilotB.State);
+        }
+        Assert.Contains(PilotState.Evade, statesA); // sanity: the gate must have been exercised
         Assert.Equal(statesA, statesB);
     }
 }

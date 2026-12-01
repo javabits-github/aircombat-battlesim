@@ -125,6 +125,24 @@ behaviour, unchanged), and an unconscious (G-LOC) pilot is out of control — no
 so their SA recovers while they are out. The whole model is a pure function of the workload
 history and dt (no RNG), so the battle stays deterministic.
 
+**Skill effects (T3.1c).** Skill shapes how a pilot works the fight, in three places:
+*Track quality* — a better pilot gets a better track out of the same sensor: the observer's
+skill scales their radar contact quality (×0.85 at skill 0 .. ×1.15 at skill 1, 1.0 at the
+default 0.5, so a default-skill pilot is unchanged); the quality is the observer's
+*effective* track quality (sensor × pilot), which is what the launch gate, the per-target
+best-contact selection, and the data-link merge consume. *Shot discipline* — the T1.5
+quality bar is inverted per skill: `MinQualityForSkill = 0.35 + 0.20·skill`, so a poor
+pilot fires on whatever track it has (0.35 at skill 0) while a top-skill pilot holds fire
+until the track is good (0.55 at skill 1; 0.45 at the default 0.5 — the same bar as
+before). Unjammed radar tracks are always ≥ 0.6, so the bar only really bites on jammed
+tracks (0.3–0.5): a sloppy pilot will fire on a marginal jammed track, an expert waits for
+the jam to weaken. *Reaction variance* — a poor pilot is not only slow but inconsistent:
+when the reaction gate arms a decision it stretches the delay by a uniform draw from the
+battle RNG, ±30% on a deliberate decision and ±15% on a trained reflex at skill 0,
+shrinking linearly to zero at skill 1 (a top-skill pilot is exactly on time). The draw
+happens once per armed decision (a re-trigger of what is already pending consumes none),
+so same seed ⇒ same draws ⇒ same battle.
+
 ## Data-driven design
 
 The core has **no per-type classes**. Aircraft, missiles, maps and weather are plain data;

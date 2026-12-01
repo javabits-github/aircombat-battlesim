@@ -114,9 +114,10 @@ public class WeaponsSystemTests
         Assert.Equal(MissileTypes.Arh, Assert.Single(sim.Missiles).Type);
     }
 
-    // --- T1.5: the launch gate on track quality ----------------------------------
+    // --- T1.5: the launch gate on track quality (inverted per T3.1c) --------------
     // A coasted (predicted) or low-quality track is not launch-worthy; a fresh radar
-    // contact is. Better pilots shoot on worse tracks (the threshold scales with skill).
+    // contact is. Shot discipline scales with skill (T3.1c): a poor pilot fires on
+    // whatever track it has, a top-skill pilot holds fire until the track is good.
 
     [Fact]
     public void A_Coasted_Contact_Does_Not_Launch_But_A_Fresh_Radar_Contact_Does()
@@ -154,11 +155,12 @@ public class WeaponsSystemTests
     }
 
     [Fact]
-    public void A_High_Skill_Pilot_Launches_On_A_Worse_Track_Than_A_Low_Skill_One()
+    public void A_Low_Skill_Pilot_Launches_On_A_Poor_Track_That_A_Top_Skill_Pilot_Would_Reject()
     {
-        // A radar track of quality 0.40: below the low-skill bar (0.55) but above the
-        // high-skill bar (0.35). The same track is launch-worthy for a top-skill pilot and
-        // not for a poor one — better pilots shoot on worse tracks.
+        // A radar track of quality 0.40: above the low-skill bar (0.35) but below the
+        // high-skill bar (0.55). The same track is launch-worthy for a poor pilot and not
+        // for a top-skill one — shot discipline scales with skill (T3.1c): the poor pilot
+        // fires on the marginal track, the expert holds fire until it is good.
         var sim = NewSim();
         var target = NewAircraft(sim, Faction.Red, new Vec3(0, 5_000, 8_000)); // 5 km ahead
         sim.Aircraft.Add(target);
@@ -176,10 +178,10 @@ public class WeaponsSystemTests
         var highSkill = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Sarh, 4), skill: 1.0);
         sim.Aircraft.Add(lowSkill); sim.Aircraft.Add(highSkill);
 
-        Assert.False(sim.Weapons.TryLaunchMissile(lowSkill, contact, MissileTypes.Sarh),
-            "A low-skill pilot should not launch on a 0.40-quality track (bar 0.55)");
-        Assert.True(sim.Weapons.TryLaunchMissile(highSkill, contact, MissileTypes.Sarh),
-            "A high-skill pilot should launch on a 0.40-quality track (bar 0.35)");
+        Assert.True(sim.Weapons.TryLaunchMissile(lowSkill, contact, MissileTypes.Sarh),
+            "A low-skill pilot should launch on a 0.40-quality track (bar 0.35)");
+        Assert.False(sim.Weapons.TryLaunchMissile(highSkill, contact, MissileTypes.Sarh),
+            "A top-skill pilot should hold fire on a 0.40-quality track (bar 0.55)");
     }
 
     [Fact]
