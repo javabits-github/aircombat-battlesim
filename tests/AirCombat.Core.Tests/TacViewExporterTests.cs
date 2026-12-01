@@ -206,12 +206,14 @@ public class TacViewExporterTests
         // 10000 ticks (1000 s): long enough that missiles/bullets die and some aircraft are
         // lost, so this reliably includes both projectile ends and platform deaths. (The
         // improved seeker changed the RNG stream, so the battle plays out differently; a
-        // longer run is more robust to the exact kill timing.) Seed 11 is chosen for robust
-        // lethality: G-LOC (T3.1a) and SA (T3.1b) reshape every battle — the previous seed
-        // 12 now ends 0 kills, while seed 11 reliably produces six platform deaths (a
-        // 40-seed sweep: 28/40 still produce a kill or crash, so lethality is reduced, not
-        // collapsed; verified deterministic across runs).
-        var (_, output) = Run(Scenarios.ModernBattle(roster, seed: 11).WithMissileCatalog(TestData.MissileCatalog()), 10_000);
+        // longer run is more robust to the exact kill timing.) Seed 7 is chosen for robust
+        // lethality: the burn-through model (T3.2(a)) reshaped every battle — jamming
+        // degrades the tracks a radar missile would fire on, so BVR kills are rarer and
+        // battles lean on close-in IR/gun fights. The previous seed 11 now ends 0 kills,
+        // while seed 7 reliably produces five platform deaths (a 40-seed sweep: 36/40 still
+        // produce a kill, so lethality is reduced, not collapsed; verified deterministic
+        // across runs).
+        var (_, output) = Run(Scenarios.ModernBattle(roster, seed: 7).WithMissileCatalog(TestData.MissileCatalog()), 10_000);
         var lines = Lines(output);
 
         // Collect each object id by type, from its position records.

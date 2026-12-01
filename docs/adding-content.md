@@ -42,7 +42,8 @@ every `*.json` file by its `name` field.
 | `rcsFront` | number | Relative RCS from the front (0° off the nose). Optional — falls back to `rcs`. |
 | `rcsSide` | number | Relative RCS from the side (90° off the nose). Optional — falls back to `rcs`. |
 | `rcsRear` | number | Relative RCS from the rear (180° off the nose). Optional — falls back to `rcs`. |
-| `jammerRange` | number | ECM jammer range, m (0 = no jammer). |
+| `jammerRange` | number | ECM jammer range, m (0 = no jammer) — the envelope within which the jammer transmits. |
+| `jammerPower` | number | ECM jammer radiated power, W (T3.2(a)). Unset (0) with a jammer declared falls back to the standard airborne noise jammer (3000 W); without a jammer it stays 0. The power sets how hard the jammer loads enemy radars — the burn-through range and the track-quality degradation (see the "Jamming and burn-through" section in `architecture.md`). |
 | `hasDataLink` | bool | Whether the airframe has a tactical data link. |
 | `stealth` | bool | Whether the airframe is a true-stealth design that flies under **emission control** (T2.4b): its pilot keeps the radar off (silent running) except while actually attacking, so it is absent from the enemy's RWR until it commits. `false` (default) = radar on at all times. This is the emission discipline, distinct from `rcs` (which governs how hard the airframe is to *see* when something does emit at it) — see the "Emission control" section below. |
 | `gunAmmo` | int | Default gun rounds. Use the **real** cannon capacity (0 if the airframe has no gun — e.g. the J-20). |
@@ -60,7 +61,7 @@ every `*.json` file by its `name` field.
   "maxSpeed": 680, "stallSpeed": 140,
   "fuelCapacity": 3000, "fuelBurn": 0.9, "fuelReserve": 400,
   "maxAltitude": 18000, "radarRange": 120000, "visualRange": 6000, "irstRange": 12000,
-  "rcs": 0.9, "jammerRange": 25000, "hasDataLink": true, "stealth": false,
+  "rcs": 0.9, "jammerRange": 25000, "jammerPower": 3000, "hasDataLink": true, "stealth": false,
   "gunAmmo": 480,
   "missiles": [
     { "name": "AIM-9X", "count": 4 },

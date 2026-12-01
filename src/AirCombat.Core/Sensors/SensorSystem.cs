@@ -225,12 +225,14 @@ public sealed class SensorSystem
                 var stealthFactor = Math.Pow(e.Model.RcsAt(aspect), 0.25);
                 var effectiveRadarRange = radarRange * stealthFactor;
 
-                // A jamming target degrades our radar. (X12: this reads the *previous*
-                // tick's jammer state — the EW suites that set it run later in the tick —
-                // a deliberate one-tick lag, not a bug to "fix" by reordering.)
+                // A jamming target degrades our radar (T3.2(a): the burn-through model).
+                // (X12: this reads the *previous* tick's jammer state — the EW suites
+                // that set it run later in the tick — a deliberate one-tick lag, not a
+                // bug to "fix" by reordering.) The jammer's *power* sets how hard it
+                // loads the radar; its envelope is the range within which it transmits.
                 var ew = _sim.GetEwSuite(e.Id);
                 var jammed = ew != null && ew.Jamming && dist < e.Model.JammerRange;
-                if (jammed) effectiveRadarRange *= 0.5;
+                var jamPower = jammed ? e.Model.JammerPower : 0.0;
 
                 // T2.3(b): low-altitude clutter — a target close to the ground is masked
                 // by ground clutter: the beam to it passes through the clutter region near
@@ -252,6 +254,15 @@ public sealed class SensorSystem
                 if (e.Pos.Z < a.Pos.Z && RadarPhysics.InNotch(radial))
                     effectiveRadarRange *= RadarPhysics.NotchFactor;
 
+                // T3.2(a): burn-through — the return must beat the combined floor
+                // (noise + jamming), which shortens the effective range to the burn-
+                // through radius. Applied after the clutter/notch factors so the
+                // physics sees the radar's full unjammed range against this target.
+                // (The load is a pure function of the geometry — no RNG, so the
+                // determinism contract holds: same seed ⇒ same picture.)
+                if (jamPower > 0)
+                    effectiveRadarRange = JammingPhysics.BurnThroughRange(effectiveRadarRange, jamPower, JammingPhysics.AirSensitivity);
+
                 // T2.4(a): IRST — the infrared signature scales with the target's aspect
                 // (rear = exhaust plume, hottest; nose-on, coolest — the mirror image of
                 // stealth shaping) and its altitude (near the ground it blends into the
@@ -267,7 +278,7 @@ public sealed class SensorSystem
                 // default skill).
                 if (dist < effectiveRadarRange)
                     best = Better(best, MakeContact(a, e, dist, effectiveRadarRange, SensorType.Radar,
-                        quality: (0.6 + 0.4 * (1 - dist / effectiveRadarRange)) * (jammed ? 0.5 : 1.0) * skillFactor,
+                        quality: (0.6 + 0.4 * (1 - dist / effectiveRadarRange)) * JammingPhysics.QualityFactor(dist, jamPower, JammingPhysics.AirSensitivity) * skillFactor,
                         error: 120 + dist * 0.012));
 
                 // Visual contact (short range, sharp; stealth coatings barely matter).

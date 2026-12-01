@@ -1,5 +1,6 @@
 using AirCombat.Core;
 using AirCombat.Core.Air;
+using AirCombat.Core.EW;
 using AirCombat.Core.Ground;
 using AirCombat.Core.Sensors;
 using AirCombat.Core.Vectors;
@@ -201,7 +202,11 @@ public sealed class WeaponsSystem
         var distToLauncher = (target.Pos - launcherPos).Length;
         var ew = _sim.GetEwSuite(target.Id);
         var jammed = ew != null && ew.Jamming && distToLauncher < target.Model.JammerRange;
-        var effectiveRadarRange = radarRange * stealthFactor * (jammed ? 0.5 : 1.0);
+        // T3.2(a): the launcher's effective range against a jamming target is the
+        // burn-through radius (the return must beat the noise + jamming floor).
+        var effectiveRadarRange = radarRange * stealthFactor;
+        if (jammed)
+            effectiveRadarRange = JammingPhysics.BurnThroughRange(effectiveRadarRange, target.Model.JammerPower, JammingPhysics.AirSensitivity);
 
         // Who else (allied air sensors) still holds the target? The datalink shares the
         // faction picture, so the lock is lost only when no allied sensor holds it either.

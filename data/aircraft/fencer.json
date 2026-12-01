@@ -17,6 +17,7 @@
   "visualRange": 6000,
   "rcs": 0.05,
   "jammerRange": 35000,
+  "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 600,
   "missiles": [

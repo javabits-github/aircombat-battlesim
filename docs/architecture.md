@@ -64,7 +64,7 @@ determinism (a stable order is a stable result):
 | 2 | **Ground sensors** | `GroundSensors.Update()` — ground radars and SAM fire-control radars update their tracks. |
 | 3 | **Data link** | `DataLink.Update()` — aircraft share contacts with same-faction peers (independent of the sharer's own radar state). |
 | 3b | **RWR pictures** | `BuildRwrPictures()` — an inverted sensor scan so EW suites can read "who is tracking me" in O(1). A radar-off aircraft is skipped entirely: it is not an emitter, and the skip also drops its *coasted* radar contacts (which would otherwise keep the RWR alerting for the 3 s coast window after the radar went quiet). |
-| 4 | **EW / self-protection** | Each `ElectronicWarfareSuite.Update()` — RWR/MAW warnings, flares, chaff, jamming. The jammer respects emission control: a silent stealth jet (radar off) keeps its jammer dark, except when a missile is inbound (self-protection beats stealth). |
+| 4 | **EW / self-protection** | Each `ElectronicWarfareSuite.Update()` — RWR/MAW warnings, flares, chaff, jamming. The jammer respects emission control: a silent stealth jet (radar off) keeps its jammer dark, except when a missile is inbound (self-protection beats stealth). Its *effect* on enemy radars is the range-dependent burn-through model (T3.2(a), below). |
 | 5 | **Ground AI + movement** | Mobile ground units drive; SAM sites run fire control. |
 | 5b | **Ships** | Surface ships steam. |
 | 6 | **Pilots decide** | Each `Pilot.Update()` — the AI state machine picks a maneuver and issues turn/climb/roll/launch commands, and sets `Aircraft.RadarOn` (a stealth airframe flies silent — radar off — except in `Attack`; non-stealth keeps it on). Discrete decisions are held for a skill-scaled reaction time before they apply (see below). |
@@ -135,8 +135,9 @@ quality bar is inverted per skill: `MinQualityForSkill = 0.35 + 0.20·skill`, so
 pilot fires on whatever track it has (0.35 at skill 0) while a top-skill pilot holds fire
 until the track is good (0.55 at skill 1; 0.45 at the default 0.5 — the same bar as
 before). Unjammed radar tracks are always ≥ 0.6, so the bar only really bites on jammed
-tracks (0.3–0.5): a sloppy pilot will fire on a marginal jammed track, an expert waits for
-the jam to weaken. *Reaction variance* — a poor pilot is not only slow but inconsistent:
+tracks: under the burn-through model (T3.2(a)) a jammed track's quality is typically well
+below the bar, so a radar missile on a jamming target is a rare, long-range shot rather
+than the norm. *Reaction variance* — a poor pilot is not only slow but inconsistent:
 when the reaction gate arms a decision it stretches the delay by a uniform draw from the
 battle RNG, ±30% on a deliberate decision and ±15% on a trained reflex at skill 0,
 shrinking linearly to zero at skill 1 (a top-skill pilot is exactly on time). The draw
@@ -223,6 +224,28 @@ The quality bar scales with skill (`Contact.MinQualityForSkill`: 0.55 at skill 0
 skill 1, 0.45 at the default 0.5) — a better pilot will shoot on a worse track. The gate
 lives in both the pilot's `InEnvelope` (weapon selection) and `WeaponsSystem.TryLaunchMissile`
 (the fire gate), so the decision and the gate agree.
+
+**Jamming and burn-through (T3.2(a)).** A jamming target degrades a radar's picture in a
+*range-dependent* way, modeled by `JammingPhysics` (pure functions — no RNG, so the
+determinism contract holds). The jammer sits on the target, so its noise and the target's
+radar return arrive at the radar together: the return decays as 1/R⁴, the jamming as 1/R²,
+and the radar's noise floor is range-independent. Detection requires the return to beat the
+*combined* floor (noise + jamming), which yields a single **burn-through radius**: the radar
+sees the jamming target only inside it — the return "burns through" the jamming as the
+target closes. The radius is `R₀/√x`, where `R₀` is the radar's unjammed range against that
+target (RCS aspect, clutter, notch, and weather already folded in) and `x` is the positive
+root of `x² = 1 + c·x`, with `c` the jamming load at `R₀`. Without a jammer it is the
+identity; in the strong-jamming limit it approaches `R₀/√c`. Track *quality* degrades with
+the jamming load at the contact's range — `1/√(1+load)`, where the square root reflects
+the radar's clutter/MTI processing resisting the jamming (confidence falls slower than the
+raw SNR) — and the base quality ramp is normalized by the burn-through radius, so a jammed
+track is worst close in, exactly where the jammer's signal is strongest. The jammer's
+*power* (watts, `AircraftModel.JammerPower`) sets the load; its `JammerRange` is the
+envelope within which it transmits. Ground radars are twice as jamming-sensitive as air
+radars (a large dish gathers more of the noise), so the same jammer burns through a ground
+picture more deeply. The practical consequence: a jamming target's radar track sits below
+the launch bar at close range, so radar-guided missiles rarely fire on it — the jammer
+defends the close-in fight (and motivates the SEAD response, T3.2(d)).
 
 The launch gate also enforces the **launch envelope** (T2.1b): a missile is only fired if
 the target is within its *no-escape range* — the range within which the missile can still

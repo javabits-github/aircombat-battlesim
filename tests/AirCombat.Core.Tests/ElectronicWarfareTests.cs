@@ -419,4 +419,142 @@ public class ElectronicWarfareTests
         Assert.True(ew.RwrAlert, "the enemy radar tracks the non-stealth jet");
         Assert.True(ew.Jamming, "a tracked non-stealth jet jams (as before)");
     }
+
+    // --- Burn-through (T3.2(a)): range-dependent jamming ---------------------------
+    // The jammer's effect now depends on the geometry: the radar's effective range against
+    // a jamming target is the burn-through radius, and the track quality degrades with the
+    // jamming load. The one-tick lag is exercised by every test below: detect (jammer
+    // still dark) → EW update (jammer on) → detect (jammed).
+
+    [Fact]
+    public void BurnThrough_At_The_Predicted_Range()
+    {
+        // Roadmap T3.2: the radar must lose the jamming target exactly where the model
+        // predicts — at the burn-through radius. A 30 kW jammer on a conventional (1 m²)
+        // target against a 45 km radar: the return must beat noise + jamming, and the
+        // predicted radius sits strictly inside the unjammed range.
+        const double power = 30_000;
+        var rbt = JammingPhysics.BurnThroughRange(45_000, power, JammingPhysics.AirSensitivity);
+        Assert.InRange(rbt, 10_000, 44_999);
+
+        // Inside the predicted radius: the return still wins, the target stays in the picture.
+        var simIn = NewSim();
+        var obsIn = NewAircraft(simIn, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var tgtIn = NewAircraft(simIn, Faction.Red, new Vec3(rbt * 0.8, 0, 8_000),
+            model: ConvModel(jammerRange: 60_000, jammerPower: power));
+        simIn.Aircraft.Add(obsIn); simIn.Aircraft.Add(tgtIn);
+        simIn.AddEwSuite(new ElectronicWarfareSuite { Aircraft = tgtIn });
+
+        simIn.Sensors.UpdateContacts();
+        simIn.GetEwSuite(tgtIn.Id)!.Update(simIn); // RWR alerts → jammer on
+        simIn.Sensors.UpdateContacts();
+        Assert.Contains(obsIn.OwnContacts, c => c.TargetId == tgtIn.Id);
+
+        // Outside the predicted radius: the jamming wins, the target is lost.
+        var simOut = NewSim();
+        var obsOut = NewAircraft(simOut, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var tgtOut = NewAircraft(simOut, Faction.Red, new Vec3(rbt * 1.2, 0, 8_000),
+            model: ConvModel(jammerRange: 60_000, jammerPower: power));
+        simOut.Aircraft.Add(obsOut); simOut.Aircraft.Add(tgtOut);
+        simOut.AddEwSuite(new ElectronicWarfareSuite { Aircraft = tgtOut });
+
+        simOut.Sensors.UpdateContacts();
+        simOut.GetEwSuite(tgtOut.Id)!.Update(simOut); // RWR alerts → jammer on
+        simOut.Sensors.UpdateContacts();
+        Assert.DoesNotContain(obsOut.OwnContacts, c => c.TargetId == tgtOut.Id);
+    }
+
+    [Fact]
+    public void Jammed_Track_Quality_Falls_With_The_Jammer_Load()
+    {
+        // At 30 km a standard 3 kW jammer imposes a load of 3 on an air radar, so the
+        // quality factor is 1/√4 = 0.5 — the same magnitude as the pre-T3.2 flat factor,
+        // applied at the contact's range instead of everywhere. The base quality term is
+        // normalized by the radar's *effective* range against the target (the burn-
+        // through radius once jamming), so a target near the edge of what is visible
+        // starts from the low end of the quality ramp.
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(30_000, 0, 8_000), model: ConvModel(jammerRange: 45_000));
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+        sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = target });
+
+        var skill = 0.85 + 0.3 * 0.5; // the default-skill factor (1.0)
+        var qf = JammingPhysics.QualityFactor(30_000, JammingPhysics.StandardPower, JammingPhysics.AirSensitivity);
+
+        sim.Sensors.UpdateContacts(); // jammer still dark (effective range = 45 km)
+        var unjammed = observer.OwnContacts.Single(c => c.TargetId == target.Id).Quality;
+        Assert.Equal((0.6 + 0.4 * (1 - 30_000.0 / 45_000.0)) * skill, unjammed, 6);
+
+        sim.GetEwSuite(target.Id)!.Update(sim); // jammer on
+        sim.Sensors.UpdateContacts();
+        var jammed = observer.OwnContacts.Single(c => c.TargetId == target.Id).Quality;
+        var rbt = JammingPhysics.BurnThroughRange(45_000, JammingPhysics.StandardPower, JammingPhysics.AirSensitivity);
+        var expected = (0.6 + 0.4 * (1 - 30_000.0 / rbt)) * qf * skill;
+        Assert.Equal(expected, jammed, 6);
+        Assert.True(jammed < unjammed, "the jammed track must be of lower quality");
+    }
+
+    [Fact]
+    public void A_Ground_Radar_Loses_A_Jamming_Target_Sooner_Than_An_Air_Radar()
+    {
+        // A ground radar is twice as jamming-sensitive (a large dish gathers more of the
+        // noise), so the same standard jammer burns through it closer in: against an
+        // 80 km ground radar the burn-through radius is ≈ 65 km, and a target at 70 km
+        // — inside the unjammed range — drops out once it jams. (The target flies east,
+        // so its radial velocity is well outside the Doppler notch and the loss is the
+        // burn-through alone, not the clutter/MTI processing.)
+        double RunGround(bool jamming)
+        {
+            var sim = NewSim();
+            var a = NewAircraft(sim, Faction.Red, new Vec3(70_000, 0, 8_000),
+                model: jamming ? ConvModel(jammerRange: 80_000) : ConvModel(),
+                heading: Math.PI / 2);
+            sim.Aircraft.Add(a);
+            if (jamming) sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = a });
+            var radar = new GroundRadar(sim.NextId())
+            {
+                Name = "Ground Radar",
+                Faction = Faction.Blue,
+                Position = new Vec3(0, 0, 0),
+                Range = 80_000,
+                Height = 100,
+            };
+            sim.AddGroundUnit(radar);
+
+            sim.GroundSensors.Update(); // jammer still dark
+            if (jamming) sim.GetEwSuite(a.Id)!.Update(sim); // ground RWR alerts → jammer on
+            sim.GroundSensors.Update();
+            return radar.Contacts.Count(c => c.TargetId == a.Id);
+        }
+
+        Assert.True(RunGround(jamming: false) == 1, "the unjammed target at 70 km is inside the 80 km range");
+        Assert.True(RunGround(jamming: true) == 0, "the jamming target at 70 km is outside the ≈ 65 km burn-through radius");
+    }
+
+    [Fact]
+    public void A_Target_Outside_The_Jammer_Envelope_Is_Not_Jammed()
+    {
+        // The jammer only transmits inside its envelope: a target beyond it degrades the
+        // radar's picture no more than a silent one, even though its EW suite is jamming
+        // (the RWR is lit — the jammer is on, just out of reach at this range).
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 60_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(50_000, 0, 8_000), model: ConvModel(jammerRange: 40_000));
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+        sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = target });
+
+        var baseQ = 0.6 + 0.4 * (1 - 50_000.0 / 60_000.0);
+        var skill = 0.85 + 0.3 * 0.5;
+
+        sim.Sensors.UpdateContacts(); // jammer still dark
+        var before = observer.OwnContacts.Single(c => c.TargetId == target.Id).Quality;
+        Assert.Equal(baseQ * skill, before, 6);
+
+        sim.GetEwSuite(target.Id)!.Update(sim);
+        Assert.True(sim.GetEwSuite(target.Id)!.Jamming, "the RWR is lit, so the jammer is on");
+        sim.Sensors.UpdateContacts();
+        var after = observer.OwnContacts.Single(c => c.TargetId == target.Id).Quality;
+        Assert.Equal(before, after, 6); // 50 km ≥ 40 km envelope → no jamming at this range
+    }
 }

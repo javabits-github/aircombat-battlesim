@@ -585,17 +585,19 @@ public class SensorSystemTests
         sim1.Sensors.UpdateContacts();
         Assert.Contains(obs1.OwnContacts, c => c.TargetId == tgt1.Id);
 
-        // A jamming target at 30 km: once its jammer is on, the effective range halves
-        // (45 → 22.5 km), so the target at 30 km drops out of the picture.
+        // A jamming target at 40 km: once its jammer is on, the standard 3 kW jammer
+        // loads the radar and the effective range shrinks to the burn-through radius
+        // (≈ 33 km for this geometry — T3.2(a)), so the target at 40 km, inside the
+        // unjammed 45 km range, drops out of the picture.
         var sim2 = NewSim();
         var obs2 = NewAircraft(sim2, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 45_000));
-        var tgt2 = NewAircraft(sim2, Faction.Red, new Vec3(30_000, 0, 8_000), model: ConvModel(jammerRange: 40_000));
+        var tgt2 = NewAircraft(sim2, Faction.Red, new Vec3(40_000, 0, 8_000), model: ConvModel(jammerRange: 45_000));
         sim2.Aircraft.Add(obs2); sim2.Aircraft.Add(tgt2);
         sim2.AddEwSuite(new ElectronicWarfareSuite { Aircraft = tgt2 });
 
         sim2.Sensors.UpdateContacts();              // observer detects the (not-yet-jamming) target
         sim2.GetEwSuite(tgt2.Id)!.Update(sim2);    // target's RWR alerts → jammer transmits
-        sim2.Sensors.UpdateContacts();             // now jammed → range halved → target lost
+        sim2.Sensors.UpdateContacts();             // now jammed → burn-through → target lost
         Assert.DoesNotContain(obs2.OwnContacts, c => c.TargetId == tgt2.Id);
     }
 

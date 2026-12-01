@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AirCombat.Core.EW;
 using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core.Air;
@@ -14,7 +15,7 @@ namespace AirCombat.Core.Air;
 ///   "stallSpeed": 130, "fuelCapacity": 3200, "fuelBurn": 0.85, "fuelReserve": 400,
 ///   "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000, "irstRange": 0,
 ///   "rcs": 0.05, "rcsFront": 0.01, "rcsSide": 0.05, "rcsRear": 0.04,
-///   "jammerRange": 35000, "hasDataLink": true, "stealth": false,
+///   "jammerRange": 35000, "jammerPower": 3000, "hasDataLink": true, "stealth": false,
 ///   "gunAmmo": 600,
 ///   "missiles": [ { "name": "IR", "count": 4 }, { "name": "SARH", "count": 2 }, { "name": "ARH", "count": 2 } ]
 /// }
@@ -72,6 +73,12 @@ public sealed class AircraftModelFile
     public double RcsRear { get; set; }
     /// <summary>Effective range of the ECM jammer in m (0 = no jammer).</summary>
     public double JammerRange { get; set; }
+    /// <summary>
+    /// Radiated power of the ECM jammer in watts (T3.2(a)). Unset (0) with a jammer
+    /// declared falls back to the standard airborne noise jammer; without a jammer it
+    /// stays 0 whatever the field says.
+    /// </summary>
+    public double JammerPower { get; set; }
     /// <summary>Whether this airframe has a tactical data link.</summary>
     public bool HasDataLink { get; set; }
     /// <summary>Whether this airframe is a true-stealth design (emission control: radar off except in attack).</summary>
@@ -142,6 +149,10 @@ public sealed class AircraftModelFile
             RcsSide = RcsSide > 0 ? RcsSide : Rcs,
             RcsRear = RcsRear > 0 ? RcsRear : Rcs,
             JammerRange = JammerRange,
+            // An airframe with no jammer range has no jammer power either (whatever the
+            // field says); with a jammer declared, an unset power falls back to the
+            // standard airborne noise jammer, so pre-T3.2 files keep jamming.
+            JammerPower = JammerRange > 0 ? (JammerPower > 0 ? JammerPower : JammingPhysics.StandardPower) : 0.0,
             HasDataLink = HasDataLink,
             Stealth = Stealth,
             GunAmmo = GunAmmo,
