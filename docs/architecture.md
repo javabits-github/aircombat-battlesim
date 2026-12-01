@@ -96,6 +96,20 @@ stall recovery, altitude hold, map-boundary) and navigation are never gated, so 
 risk is introduced. The reaction time is a pure function of skill (no RNG), so the battle stays
 deterministic.
 
+**G-LOC (T3.1a).** A pilot is a human, not a machine: sustained high load blacks them out.
+Above the pilot's (skill-scaled) G-LOC threshold — 9 g for a top-skill pilot, 7 g for a poor
+one (`Pilot.GLocThreshold`) — an exposure clock accumulates; after 5 s of sustained
+over-threshold load the pilot loses consciousness and is **out of control**: they fly level
+flight only (no tactics, no reaction gate — a pending decision waits for the pilot to wake —
+and no safety overrides; an unconscious pilot does not pull up, so a G-LOC at low altitude
+can still end in a crash via the flight model's own stall dive and terrain rules). While
+unconscious the pilot recovers only while the load is comfortably low (< 4 g) for the
+recovery time (4 s for a poor pilot, 2 s for a top-skill one, `Pilot.GLocRecoveryTime`);
+pulling up again before the recovery completes restarts it. The exposure decays (rather than
+resetting) when the load drops, so a pilot who has been pulling hard is closer to the edge
+when the next turn comes. The whole model is a pure function of the load history and dt (no
+RNG), so the battle stays deterministic.
+
 ## Data-driven design
 
 The core has **no per-type classes**. Aircraft, missiles, maps and weather are plain data;

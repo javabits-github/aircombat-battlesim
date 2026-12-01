@@ -189,6 +189,13 @@ public sealed class Pilot
     /// <summary>The combat maneuver currently being executed (None if none active).</summary>
     public ManeuverKind ActiveManeuver => _maneuver;
     /// <summary>
+    /// Whether the pilot is unconscious (G-LOC, T3.1a) — blacked out under sustained high
+    /// g and out of control. While unconscious the pilot flies level flight only: no
+    /// tactics, no reaction gate, no safety overrides — until the load drops and the pilot
+    /// regains consciousness.
+    /// </summary>
+    public bool IsUnconscious => _gloc;
+    /// <summary>
     /// The reference point (target/threat position) of the active maneuver, or null. Exposed
     /// so a mate can join an element tactic on the same reference (e.g. a free wingman
     /// joining the leader's combat spread or offensive split).
@@ -237,6 +244,14 @@ public sealed class Pilot
     // rising edge into the break-away so the reaction gate is armed once, not every tick the
     // RWR stays alerting.
     private bool _samBreakEngaged;
+    // G-LOC (T3.1a): the pilot's physiological g-limit. _gloc is true while the pilot is
+    // unconscious (blacked out under sustained high g); _gExposure accumulates the seconds
+    // the load has been above the pilot's (skill-scaled) G-LOC threshold; _glocRecovery
+    // accumulates the seconds of comfortable (low) load while unconscious. All pure
+    // functions of the load history and dt — no RNG, so the battle stays deterministic.
+    private bool _gloc;
+    private double _gExposure;
+    private double _glocRecovery;
     // The current weather sensor factor (updated each tick from the sim's weather). The
     // pilot's own radar range is Model.RadarRange * this; it is the reference for the
     // sensor-range launch gate (honest sensing: the pilot knows its own radar, not the
@@ -298,6 +313,20 @@ public sealed class Pilot
     // reads ~0, so below this threshold the MAW has not converged and the pilot falls back
     // to the usual (aspect/range/speed/altitude) evasion selection.
     private const double MinReliableMissileSpeed = 100.0;
+    // G-LOC (T3.1a): sustained load above the pilot's threshold for this long (s) blacks
+    // the pilot out. A trained pilot can ride out a single hard maneuver (a 3 s break is
+    // ~3 s of over-threshold load) without blacking out; this is the exposure that finally
+    // takes them — a sustained 8 s scissors, or a few hard turns in a row with little
+    // recovery between. (Real G-LOC at 9 g takes ~5–10 s for an untrained pilot.)
+    private const double GLocBlackoutTime = 5.0;
+    // The load (g) below which an unconscious pilot recovers consciousness. Comfortable
+    // flight — while the load is above this the pilot is still pulling and stays out.
+    private const double GLocRecoveryG = 4.0;
+    // The time constant (s) of the exposure decay when the load is below the threshold:
+    // a pilot who stops pulling regains their tolerance over a couple of seconds (the
+    // exposure decays rather than resetting, so a pilot who has been pulling hard is
+    // closer to the edge when the next turn comes).
+    private const double GLocExposureDecayTau = 2.0;
 
     /// <summary>React to a new squadron order by entering the appropriate state.</summary>
     public void OnNewOrder(BattleSimulation sim)
@@ -479,6 +508,82 @@ public sealed class Pilot
             Apply(sim, decision);
     }
 
+    // --- G-LOC (T3.1a): the pilot's physiological g-limit ----------------------------
+    //
+    // Sustained high load blacks the pilot out. Above the pilot's (skill-scaled) G-LOC
+    // threshold an exposure clock accumulates; after <see cref="GLocBlackoutTime"/> of
+    // sustained over-threshold load the pilot loses consciousness and is out of control
+    // (level flight only) until the load has been comfortably low for the recovery time.
+    // The whole model is a pure function of the load history and dt (no RNG), so the
+    // battle stays deterministic. The threshold spans the untrained-pilot G-LOC range:
+    // 9 g for a top-skill pilot, 7 g for a poor one.
+
+    /// <summary>
+    /// The sustained load factor (g) above which this pilot's G-LOC exposure accumulates:
+    /// 9 g for a top-skill pilot down to 7 g for a poor one (the untrained G-LOC range).
+    /// A pure function of skill, no RNG.
+    /// </summary>
+    public double GLocThreshold => 9.0 - 2.0 * (1.0 - Aircraft.Skill);
+
+    /// <summary>
+    /// How long (s) an unconscious pilot stays out of control once the load drops to a
+    /// comfortable level: 4 s for a poor pilot, 2 s for a top-skill one ("a few seconds").
+    /// A pure function of skill, no RNG.
+    /// </summary>
+    public double GLocRecoveryTime => 4.0 - 2.0 * Aircraft.Skill;
+
+    /// <summary>
+    /// Advance the G-LOC state by one tick: accumulate exposure while the load is above
+    /// the threshold (blackout after <see cref="GLocBlackoutTime"/> of sustained load),
+    /// or accumulate recovery while unconscious under a comfortable load (wake up after
+    /// <see cref="GLocRecoveryTime"/>). Called at the top of <see cref="UpdateBody"/>; the
+    /// caller issues level flight while <see cref="IsUnconscious"/>.
+    /// </summary>
+    private void UpdateGLoc(BattleSimulation sim, double dt)
+    {
+        var a = Aircraft;
+        var g = a.LoadFactor;
+        if (_gloc)
+        {
+            // Unconscious: consciousness returns only while the load is comfortably low.
+            // Pulling up again before the recovery completes restarts the recovery (a
+            // real G-LOC re-blacks-out on a second pull).
+            if (g < GLocRecoveryG)
+            {
+                _glocRecovery += dt;
+                if (_glocRecovery >= GLocRecoveryTime)
+                {
+                    _gloc = false;
+                    _gExposure = 0;
+                    _glocRecovery = 0;
+                    sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} regains consciousness");
+                }
+            }
+            else
+            {
+                _glocRecovery = 0;
+            }
+            return;
+        }
+        if (g > GLocThreshold)
+        {
+            _gExposure += dt;
+            if (_gExposure >= GLocBlackoutTime)
+            {
+                _gloc = true;
+                _glocRecovery = 0;
+                sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} blacks out (G-LOC)");
+            }
+        }
+        else
+        {
+            // The tolerance recovers when the load drops: the exposure decays (it does
+            // not reset, so a pilot who has been pulling hard is closer to the edge when
+            // the next turn comes).
+            _gExposure *= Math.Exp(-dt / GLocExposureDecayTau);
+        }
+    }
+
     /// <summary>
     /// Re-validate a pending decision against the current sensor picture: the pilot applies
     /// it only if its trigger still holds (it will not evade a missile that was destroyed
@@ -614,6 +719,19 @@ public sealed class Pilot
         StateTime += dt;
         if (_launchCooldown > 0) _launchCooldown -= dt;
         if (_postLaunchCrank > 0) _postLaunchCrank -= dt; // expires regardless of state
+        // G-LOC (T3.1a): track the pilot's g-exposure before any decision this tick.
+        // While unconscious the pilot is out of control: it flies level flight only — no
+        // tactics, no reaction gate (a pending decision waits for the pilot to wake), no
+        // safety overrides (an unconscious pilot does not pull up; the flight model's own
+        // stall dive and terrain rules still apply).
+        UpdateGLoc(sim, dt);
+        if (_gloc)
+        {
+            TurnCommand = 0;   // wings level
+            ClimbCommand = 0;  // level flight
+            RollCommand = 0;   // no roll
+            return;
+        }
         TickGate(sim, dt); // an expired reaction decision applies before the branches run
         // Reset the roll each tick; only an active roll-based maneuver re-sets it.
         RollCommand = 0;

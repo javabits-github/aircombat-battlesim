@@ -2219,4 +2219,209 @@ public class PilotTests
             pilot.Update(sim, 0.1);
         Assert.Equal(ManeuverKind.CombatSpread, pilot.ActiveManeuver);
     }
+
+    // --- G-LOC (T3.1a): the pilot's physiological g-limit ---------------------------
+    //
+    // A pilot held above their (skill-scaled) G-LOC threshold blacks out: sustained
+    // over-threshold load for 5 s takes them out, and while unconscious they fly level
+    // flight only (no tactics, no reaction gate, no safety overrides) until the load has
+    // been comfortably low for the recovery time. The tests drive the aircraft's bank
+    // directly (the load factor is 1/cos(bank)) and step the pilot without physics, so
+    // they pin the pilot's physiology in isolation.
+
+    /// <summary>A standard single-aircraft test battle with a pilot on an Engage order.</summary>
+    private static (BattleSimulation sim, Aircraft a, Pilot pilot) NewGlocBattle(double skill = 0.5)
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), skill: skill);
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+        return (sim, a, pilot);
+    }
+
+    /// <summary>
+    /// Run <paramref name="ticks"/> pilot steps, forcing the aircraft to a coordinated-turn
+    /// bank producing <paramref name="loadG"/> g before each step (the harness holds the
+    /// load; the pilot's own commands do not change it while physics is not running).
+    /// </summary>
+    private static void HoldLoad(BattleSimulation sim, Aircraft a, Pilot pilot, int ticks, double loadG)
+    {
+        for (var i = 0; i < ticks; i++)
+        {
+            a.Bank = loadG > 1.0 ? Math.Acos(1.0 / loadG) : 0.0;
+            pilot.Update(sim, 0.1);
+        }
+    }
+
+    [Fact]
+    public void A_Pilot_Held_At_9G_Blacks_Out()
+    {
+        var (sim, a, pilot) = NewGlocBattle(skill: 0.5); // threshold 8.0 g, recovery 3.0 s
+        Assert.Equal(8.0, pilot.GLocThreshold, 3);
+
+        // 40 ticks (4 s) at 9 g: the 5 s blackout exposure has not accumulated.
+        HoldLoad(sim, a, pilot, 40, 9.0);
+        Assert.False(pilot.IsUnconscious, "4 s of 9 g is short of the 5 s blackout exposure");
+
+        // 15 more ticks (5.5 s total): the pilot has blacked out and is out of control —
+        // level flight only (hands off the controls).
+        HoldLoad(sim, a, pilot, 15, 9.0);
+        Assert.True(pilot.IsUnconscious, "5.5 s of sustained 9 g must black the pilot out");
+        Assert.Equal(0.0, pilot.TurnCommand);
+        Assert.Equal(0.0, pilot.ClimbCommand);
+        Assert.Equal(0.0, pilot.RollCommand);
+
+        // Still pulling (9 g is above the 4 g recovery load): the pilot stays out.
+        HoldLoad(sim, a, pilot, 20, 9.0);
+        Assert.True(pilot.IsUnconscious, "A pilot still pulling above the recovery load cannot wake");
+
+        // Released to wings level: 2 s of comfortable load is short of the 3 s recovery.
+        HoldLoad(sim, a, pilot, 20, 1.0);
+        Assert.True(pilot.IsUnconscious, "Recovery needs the full recovery time at comfortable load");
+
+        // 1.5 s more (3.5 s total): the pilot regains consciousness.
+        HoldLoad(sim, a, pilot, 15, 1.0);
+        Assert.False(pilot.IsUnconscious, "The pilot should have regained consciousness");
+
+        // The blackout and the recovery are logged.
+        Assert.Contains(sim.Events, e => e.Type == SimEventType.Info && e.Message.Contains("blacks out"));
+        Assert.Contains(sim.Events, e => e.Type == SimEventType.Info && e.Message.Contains("regains consciousness"));
+    }
+
+    [Fact]
+    public void Below_The_Gloc_Threshold_The_Pilot_Stays_Awake()
+    {
+        var (sim, a, pilot) = NewGlocBattle(skill: 0.5); // threshold 8.0 g
+        // 20 s of 6 g (a hard but tolerable turn): below the threshold, so no exposure
+        // accumulates and the pilot never blacks out.
+        HoldLoad(sim, a, pilot, 200, 6.0);
+        Assert.False(pilot.IsUnconscious, "6 g is below the 8 g threshold; the pilot must stay conscious");
+    }
+
+    [Fact]
+    public void The_Gloc_Threshold_Spans_The_Untrained_Range_7_To_9()
+    {
+        var (sim1, a1, pilot1) = NewGlocBattle(skill: 1.0);
+        var (sim0, a0, pilot0) = NewGlocBattle(skill: 0.0);
+        var (simHalf, aHalf, pilotHalf) = NewGlocBattle(skill: 0.5);
+        // A top-skill pilot tolerates 9 g; a poor one blacks out at 7 g; the default 0.5
+        // sits in between at 8 g.
+        Assert.Equal(9.0, pilot1.GLocThreshold, 3);
+        Assert.Equal(7.0, pilot0.GLocThreshold, 3);
+        Assert.Equal(8.0, pilotHalf.GLocThreshold, 3);
+
+        // 5.5 s of 7.5 g: over the poor pilot's 7 g threshold (blackout), under the
+        // top-skill pilot's 9 g threshold (awake).
+        HoldLoad(sim1, a1, pilot1, 55, 7.5);
+        Assert.False(pilot1.IsUnconscious, "7.5 g is below the top-skill pilot's 9 g threshold");
+        HoldLoad(sim0, a0, pilot0, 55, 7.5);
+        Assert.True(pilot0.IsUnconscious, "7.5 g is above the poor pilot's 7 g threshold");
+    }
+
+    [Fact]
+    public void Gloc_Exposure_Decays_When_The_Load_Drops()
+    {
+        var (sim, a, pilot) = NewGlocBattle(skill: 0.5); // threshold 8.0 g
+        // 3 s of 9 g (exposure 3 s — short of the 5 s blackout), then 10 s of wings level
+        // (the exposure decays to ~0), then another 3 s of 9 g: the decayed exposure plus
+        // the new 3 s is still short of 5 s, so the pilot stays awake. Without the decay
+        // the accumulated 6 s would have blacked them out.
+        HoldLoad(sim, a, pilot, 30, 9.0);
+        HoldLoad(sim, a, pilot, 100, 1.0);
+        HoldLoad(sim, a, pilot, 30, 9.0);
+        Assert.False(pilot.IsUnconscious, "Decayed exposure must not re-trigger the blackout");
+    }
+
+    [Fact]
+    public void Recovery_Restarts_If_The_Pilot_Pulls_Up_Again()
+    {
+        var (sim, a, pilot) = NewGlocBattle(skill: 0.5); // recovery 3.0 s at < 4 g
+        HoldLoad(sim, a, pilot, 55, 9.0); // blacked out (5.5 s of 9 g)
+        Assert.True(pilot.IsUnconscious);
+
+        // 2 s of comfortable load (recovery 2.0 < 3.0), then a pull to 5 g (above the
+        // 4 g recovery load): the recovery restarts from zero.
+        HoldLoad(sim, a, pilot, 20, 1.0);
+        Assert.True(pilot.IsUnconscious, "2 s of comfortable load is short of the 3 s recovery");
+        HoldLoad(sim, a, pilot, 10, 5.0); // pulling up again
+        HoldLoad(sim, a, pilot, 20, 1.0); // 2 s more — without the reset this would have recovered
+        Assert.True(pilot.IsUnconscious, "Pulling up again must restart the recovery");
+    }
+
+    [Fact]
+    public void An_Unconscious_Pilot_Flies_Level_And_Does_Not_React()
+    {
+        var (sim, a, pilot) = NewGlocBattle(skill: 0.5);
+        // A live enemy missile inbound from 1 km ahead (inside the MAW band).
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(21_000, 20_000, 8_000), // 1 km to the east
+            Vel = new Vec3(-100, 0, 0),
+        };
+        sim.Missiles.Add(m);
+
+        // 5 ticks (0.5 s): the default pilot (ReactionTime 0) reacts immediately and is
+        // evading — and the pull blacks them out.
+        HoldLoad(sim, a, pilot, 5, 9.0);
+        Assert.Equal(PilotState.Evade, pilot.State);
+        HoldLoad(sim, a, pilot, 50, 9.0); // 5.5 s total at 9 g
+        Assert.True(pilot.IsUnconscious);
+
+        // Out of control: even though the missile is still inbound and the pilot is in
+        // Evade, the commands are level flight (an unconscious pilot does not evade).
+        for (var i = 0; i < 20; i++)
+        {
+            HoldLoad(sim, a, pilot, 1, 9.0);
+            Assert.Equal(0.0, pilot.TurnCommand);
+            Assert.Equal(0.0, pilot.ClimbCommand);
+        }
+
+        // Released to wings level: the pilot wakes after the 3 s recovery, is still in
+        // Evade (the state was intact through the blackout), and resumes the evasion
+        // (a non-level command) — the pending plan is not lost.
+        HoldLoad(sim, a, pilot, 35, 1.0);
+        Assert.False(pilot.IsUnconscious, "The pilot should have regained consciousness");
+        Assert.Equal(PilotState.Evade, pilot.State);
+        Assert.True(pilot.TurnCommand != 0.0 || pilot.ClimbCommand != 0.0,
+            "The recovered pilot must resume the evasion, not keep flying level");
+    }
+
+    [Fact]
+    public void The_Gloc_Is_Deterministic()
+    {
+        // Two identical battles (same seed): the blackout/recovery timeline must be
+        // identical — the G-LOC model is a pure function of state (no RNG).
+        var (simA, aA, pilotA) = NewGlocBattle(skill: 0.5);
+        var (simB, aB, pilotB) = NewGlocBattle(skill: 0.5);
+        // 6 s of 9 g (blackout at 5 s), 10 s of wings level (recovery at 3 s), 6 s of
+        // 9 g again (re-blackout at 5 s) — a timeline with all three transitions.
+        var loads = new[] {
+            Enumerable.Repeat(9.0, 60).ToArray(),
+            Enumerable.Repeat(1.0, 100).ToArray(),
+            Enumerable.Repeat(9.0, 60).ToArray(),
+        }.SelectMany(l => l).ToArray();
+        var timelineA = new List<bool>();
+        var timelineB = new List<bool>();
+        for (var i = 0; i < loads.Length; i++)
+        {
+            var g = loads[i];
+            aA.Bank = g > 1.0 ? Math.Acos(1.0 / g) : 0.0;
+            aB.Bank = g > 1.0 ? Math.Acos(1.0 / g) : 0.0;
+            pilotA.Update(simA, 0.1);
+            pilotB.Update(simB, 0.1);
+            timelineA.Add(pilotA.IsUnconscious);
+            timelineB.Add(pilotB.IsUnconscious);
+        }
+        Assert.Contains(true, timelineA); // sanity: the pattern does black the pilot out
+        Assert.Contains(false, timelineA.Skip(60)); // …and the pilot recovers (and re-blacks-out)
+        Assert.Equal(timelineA, timelineB);
+    }
 }
