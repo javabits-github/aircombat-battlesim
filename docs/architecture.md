@@ -395,6 +395,17 @@ The contract is pinned by tests: `BattleSmokeTests` runs full battles twice with
 seed and asserts the trajectories, events, and outcomes are identical (the 80k-tick
 canaries are tagged `[Trait("Category", "Slow")]`).
 
+**Cross-platform (T3.4).** Determinism is not only *within* a platform — the same seed
+must give the same battle on Windows and Linux. `BattleFingerprint` (Core) reduces a
+battle to a stable SHA-256: the sequence of event types (exact enums) plus the durable
+final state (every aircraft / ground / ship, sorted by id, positions rounded to 1 m,
+invariant culture) plus the result. The coarse, culture-invariant serialization is immune
+to ulp-level floating-point drift and to the machine's culture, so the same battle hashes
+identically on every platform. `DeterminismTests` asserts a fixed-seed modern battle
+hashes to a committed golden constant (computed on Windows) — run in CI, it fails if any
+platform diverges — and that the fingerprint is stable for a fixed seed and distinct
+across seeds.
+
 ## The front-ends
 
 - **`AirCombat.Terminal`** — an isometric ASCII renderer + keyboard commands + game loop.
@@ -422,6 +433,7 @@ canaries are tagged `[Trait("Category", "Slow")]`).
 | Setup / maps | `src/AirCombat.Core/Scenario.cs`, `BattleArea.cs`, `MapLoader.cs`, `Terrain.cs`, `Weather.cs` |
 | Unified entity / geo / math | `Entities/IEntity.cs`, `Geo/GeoTransform.cs`, `Vectors/Vec3.cs` + `MathUtil.cs` |
 | TacView export | `src/AirCombat.Core/TacView/TacViewExporter.cs` |
+| Determinism fingerprint | `src/AirCombat.Core/BattleFingerprint.cs` (a stable, culture-invariant SHA-256 of a battle's outcome; the cross-platform canary + T3.5 validation harness) |
 | Data | `data/aircraft/` (34: modern + WWII + cold war), `data/missiles/` (24), `data/maps/` (9) |
 
 For the contributor's conventions and gotchas (namespaces, `init`-property timing, the
