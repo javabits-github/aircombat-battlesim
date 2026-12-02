@@ -95,6 +95,18 @@ public static class JammingPhysics
     }
 
     /// <summary>
+    /// The quality factor for a total jamming <paramref name="load"/> on the receiver
+    /// (1.0 = no degradation). The radar's clutter/MTI processing resists the jamming,
+    /// so the confidence falls with the square root of the load — more slowly than the
+    /// raw SNR. (The load is a power ratio, so it is clamped to ≥ 0: invalid inputs
+    /// cannot push the factor above 1.0 or make it NaN.)
+    /// </summary>
+    public static double QualityFactor(double load)
+    {
+        return 1.0 / Math.Sqrt(1.0 + Math.Max(0.0, load));
+    }
+
+    /// <summary>
     /// The quality factor: how much the jamming degrades the *quality* of a track at
     /// <paramref name="range"/> (1.0 = no degradation). The radar's clutter/MTI
     /// processing resists the jamming, so the confidence falls with the square root
@@ -104,6 +116,6 @@ public static class JammingPhysics
     /// </summary>
     public static double QualityFactor(double range, double jammerPower, double sensitivity)
     {
-        return 1.0 / Math.Sqrt(1.0 + Load(range, jammerPower, sensitivity));
+        return QualityFactor(Load(range, jammerPower, sensitivity));
     }
 }

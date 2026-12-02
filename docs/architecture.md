@@ -62,7 +62,7 @@ determinism (a stable order is a stable result):
 | 0 | **Clock + weather** | `Time += dt`, then `Weather.Advance(dt)` — the weather clock tracks the sim clock, so every consumer below reads the same current conditions this tick (a no-op on the values for static weather). |
 | 1 | **Air sensors** | `Sensors.UpdateContacts()` — each aircraft's radar/visual/IR-lock/IRST sensors build its contact picture. An aircraft with its radar off (a silent stealth jet, T2.4b) makes no radar fixes and reports `RadarState.Off`; its passive sensors are unaffected. |
 | 2 | **Ground sensors** | `GroundSensors.Update()` — ground radars and SAM fire-control radars update their tracks. |
-| 3 | **Data link** | `DataLink.Update()` — aircraft share contacts with same-faction peers (independent of the sharer's own radar state). |
+| 3 | **Data link** | `DataLink.Update()` — aircraft share contacts with same-faction peers (independent of the sharer's own radar state). The link is not ideal (T3.2(e)): a receiver merges the faction's picture from `DatalinkPhysics.Latency` (1 s) ago, each shared contact's quality falls with the receiver→target range, and enemy jamming near the receiver loads the link (degrading the whole shared picture). The engagement picture is shared without delay. |
 | 3b | **RWR pictures** | `BuildRwrPictures()` — an inverted sensor scan so EW suites can read "who is tracking me" in O(1). A radar-off aircraft is skipped entirely: it is not an emitter, and the skip also drops its *coasted* radar contacts (which would otherwise keep the RWR alerting for the 3 s coast window after the radar went quiet). |
 | 4 | **EW / self-protection** | Each `ElectronicWarfareSuite.Update()` — RWR/MAW warnings, flares, chaff, jamming. The jammer transmits while the pilot's `Aircraft.JammerOn` is set (T3.2(b) scheduling, step 6 — read with a one-tick lag, as `RadarOn` is) and respects emission control: a silent stealth jet (radar off) keeps its jammer dark, except when a missile is inbound (self-protection beats stealth). Its *effect* on enemy radars is the range-dependent burn-through model (T3.2(a), below). |
 | 5 | **Ground AI + movement** | Mobile ground units drive; SAM sites run fire control. |
@@ -228,6 +228,23 @@ The quality bar scales with skill (`Contact.MinQualityForSkill`: 0.55 at skill 0
 skill 1, 0.45 at the default 0.5) — a better pilot will shoot on a worse track. The gate
 lives in both the pilot's `InEnvelope` (weapon selection) and `WeaponsSystem.TryLaunchMissile`
 (the fire gate), so the decision and the gate agree.
+
+**The data link is not ideal (T3.2(e)).** The shared picture a receiver merges is not the
+sharer's *current* picture: it is the faction's picture from `DatalinkPhysics.Latency` (1 s)
+ago — the link's one-way latency — so a shared track's position is stale by that much (a
+target has moved on by v·Latency since the snapshot was taken). Each shared contact's
+quality also falls with the range from the *receiver* to the target
+(`DatalinkPhysics.QualityFactor`, ≈ ×0.5 at 200 km) — a far track is a faint one — and enemy
+jamming near the receiver loads the link (the sum of the loads of every transmitting enemy
+jammer inside its own envelope, mapped through `JammingPhysics.QualityFactor`), degrading the
+whole shared picture: in the merge zone, where the nearest enemy is jamming, a receiver's
+shared picture can fall far below the launch bar even though the sharer's own picture is
+fine. A receiver's *own* sensor contacts never cross the link, so they are untouched by it;
+the degradation applies only to what arrives over the link. The engagement picture (who has
+a live long-range missile on whom) is shared *without* delay: it is a coarse coordination
+signal, and a missile's flight time dwarfs the link latency. None of this draws RNG — the
+latency, the range falloff, and the jamming load are pure functions of the geometry — so the
+determinism contract holds.
 
 **Jamming and burn-through (T3.2(a)).** A jamming target degrades a radar's picture in a
 *range-dependent* way, modeled by `JammingPhysics` (pure functions — no RNG, so the
