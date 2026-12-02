@@ -169,16 +169,19 @@ public sealed class ElectronicWarfareSuite
             GroundRwrEstimate = null;
         }
 
-        // Jammer: transmit while there is a radar threat (tracked or missile inbound).
-        // Emission control (T2.4b): a stealth airframe flying silent (radar off) also
-        // keeps its jammer dark — jamming is an active emission, and a pilot who went
-        // silent to stay undetected does not switch on a louder transmitter than the
-        // radar. The one exception is a life-threatening inbound missile: self-protection
-        // beats stealth, so a silent jet still jams when attacked. For non-stealth
-        // airframes (RadarOn always true) the extra term is a no-op — their behaviour is
-        // exactly as before.
-        Jamming = a.Model.JammerRange > 0 && (RwrAlert || GroundRwrAlert || InboundMissile != null)
-                 && (a.RadarOn || InboundMissile != null);
+        // Jammer (T3.2(b)): the pilot schedules the jammer — <c>a.JammerOn</c> is set by
+        // the pilot each tick (transmit while a radar threat is present, plus a quiet
+        // window after the last warning; dark for an airframe without a jammer). We run
+        // before the pilots in the tick, so we read the *previous* tick's decision — the
+        // same deliberate-lag pattern as <c>RadarOn</c>.
+        //
+        // Emission control (T2.4b) still applies on top: a stealth airframe flying silent
+        // (radar off) keeps its jammer dark — jamming is an active emission, and a pilot
+        // who went silent to stay undetected does not switch on a louder transmitter than
+        // the radar. The one exception is a life-threatening inbound missile: self-
+        // protection beats stealth, so a silent jet still jams when attacked. For
+        // non-stealth airframes (RadarOn always true) the extra term is a no-op.
+        Jamming = a.Model.JammerRange > 0 && a.JammerOn && (a.RadarOn || InboundMissile != null);
 
         // Countermeasures: deploy when a missile is close.
         DeployCountermeasures(sim);

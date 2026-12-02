@@ -1,5 +1,7 @@
 using AirCombat.Core;
 using AirCombat.Core.Air;
+using AirCombat.Core.Entities;
+using AirCombat.Core.EW;
 using AirCombat.Core.Ground;
 using AirCombat.Core.Sensors;
 using AirCombat.Core.Vectors;
@@ -133,6 +135,46 @@ public sealed class WeaponsSystem
         return true;
     }
 
+    /// <summary>
+    /// Launch an ARM (air-launched anti-radiation missile, T3.2(c)) at a ground emitter, if
+    /// the launcher carries one and the emitter is within the ARM's launch envelope. The fire
+    /// gate and the initial aim use the RWR's <i>estimated</i> emitter position (honest
+    /// sensing) — the pilot never reads the emitter's true state. The ARM is fire-and-forget:
+    /// its seeker homes on the emitter's own radiation (and re-selects the best emitter each
+    /// tick), so there is no midcourse guidance and no no-escape-range gate — the seeker, not
+    /// the launcher's radar, tracks the target.
+    /// </summary>
+    public bool TryLaunchArm(Aircraft launcher, int emitterId, Vec3 emitterEstimate, MissileType type)
+    {
+        if (!type.IsAntiRadiation) return false; // only an anti-radiation type is an ARM
+        var emitter = _sim.GetGroundUnit(emitterId);
+        if (emitter is not { Alive: true } || emitter.Faction == launcher.Faction) return false;
+        if (!launcher.Alive) return false;
+        if (launcher.Loadout.Count(type) <= 0) return false;
+
+        var dist = (emitterEstimate - launcher.Pos).Length;
+        if (dist < 100) return false; // too close to launch
+        if (dist > type.LaunchRange) return false;
+        var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(emitterEstimate - launcher.Pos) - launcher.Heading));
+        if (aspect > type.MaxAspect) return false;
+
+        launcher.Loadout.Consume(type);
+
+        var m = new Missile(_sim.NextId())
+        {
+            Type = type,
+            LauncherId = launcher.Id,
+            Faction = launcher.Faction,
+            TargetId = emitterId,
+            OriginalTargetId = emitterId,
+            Pos = launcher.Pos,
+            Vel = (emitterEstimate - launcher.Pos).Normalized * type.Speed,
+        };
+        _sim.Missiles.Add(m);
+        _sim.RaiseEvent(SimEventType.Launch, $"{launcher.Callsign} launches {type.Name} at {emitter.Name}");
+        return true;
+    }
+
     /// <summary>Display name of a missile's launcher (aircraft callsign or ground unit name).</summary>
     public string LauncherName(Missile m) =>
         m.LauncherIsGround
@@ -201,7 +243,11 @@ public sealed class WeaponsSystem
         var distToLauncher = (target.Pos - launcherPos).Length;
         var ew = _sim.GetEwSuite(target.Id);
         var jammed = ew != null && ew.Jamming && distToLauncher < target.Model.JammerRange;
-        var effectiveRadarRange = radarRange * stealthFactor * (jammed ? 0.5 : 1.0);
+        // T3.2(a): the launcher's effective range against a jamming target is the
+        // burn-through radius (the return must beat the noise + jamming floor).
+        var effectiveRadarRange = radarRange * stealthFactor;
+        if (jammed)
+            effectiveRadarRange = JammingPhysics.BurnThroughRange(effectiveRadarRange, target.Model.JammerPower, JammingPhysics.AirSensitivity);
 
         // Who else (allied air sensors) still holds the target? The datalink shares the
         // faction picture, so the lock is lost only when no allied sensor holds it either.
@@ -367,7 +413,21 @@ public sealed class WeaponsSystem
             if (m.State == MissileState.Dead) continue;
             m.Age += dt;
 
-            var target = m.TargetId.HasValue ? _sim.GetAircraft(m.TargetId.Value) : null;
+            // T3.2(c) ARM: a pure ARM (air-launched, anti-radiation) homes on the best
+            // radiating emitter (a ground SAM site, or a radiating aircraft) — ground-first,
+            // then nearest. It keeps its current target while that is still a live emitter of
+            // the opposing faction; otherwise it re-selects (or goes dark and coasts if none
+            // is in range). This runs before the target is resolved so the seeker sees the
+            // (possibly new) target. A ground-launched anti-radiation missile (a SAM) does
+            // not re-select — its target is fixed; it only gains the home-on-jam lock below.
+            if (m.Type.IsAntiRadiation && !m.LauncherIsGround)
+                UpdateArmTarget(m);
+
+            // T3.2(c): the target resolves to an aircraft OR a ground unit (a SAM site). An
+            // anti-radiation missile (an ARM) can home on a ground emitter; a normal
+            // missile's target is always an aircraft, for which the ground lookup returns
+            // null and the behaviour is unchanged.
+            var target = GetMissileTarget(m);
             var targetAlive = target is { Alive: true };
 
             // T2.2(c): track the peak load factor the target has pulled since launch.
@@ -396,7 +456,10 @@ public sealed class WeaponsSystem
                 // and semi-active seekers that lock onto the decoy and are lost.
                 if (m.Type.ReacquireDelay > 0 && m.Age - m.DecoyAge >= m.Type.ReacquireDelay)
                 {
-                    var orig = m.OriginalTargetId.HasValue ? _sim.GetAircraft(m.OriginalTargetId.Value) : null;
+                    // T3.2(c): resolve through the unified lookup — an ARM that re-selected
+                    // onto a ground emitter re-acquires it; the aircraft-only lookup of
+                    // before would have failed for a ground target.
+                    var orig = m.OriginalTargetId is { } oid ? GetMissileTargetById(oid) : null;
                     if (orig is { Alive: true })
                     {
                         // Q4: the seeker re-locks the original target if its *predicted*
@@ -449,6 +512,13 @@ public sealed class WeaponsSystem
                     // factors are the missile's turn-rate limit and the target's evasion, not
                     // seeker noise — matching how real shots are lost.
                     var err = m.Type.SeekerError + dist * 0.0002;
+                    // T3.2(c): a radiating emitter is a strong, bright signal — the seeker
+                    // locks onto it tightly (a fixed, range-independent error) instead of the
+                    // noisy RCS return that degrades with distance. For a ground-launched
+                    // missile this is home-on-jam (the target's jammer beacons it); for an
+                    // ARM it is the clean lock on the emitter it is homing on.
+                    if (IsBeacon(m, target!))
+                        err = m.Type.SeekerError * 0.5;
                     if (m.SeekerTrack == null) m.SeekerTrack = new KalmanTrack(err);
                     else if (m.Age - m.SeekerTrack.LastTime > StaleTrackGap)
                         // The target was out of range for a while; the track's last fix is
@@ -467,7 +537,15 @@ public sealed class WeaponsSystem
                     // advances in StepMissiles whether the sim is driven by Tick or stepped
                     // directly, so the velocity estimate stays well-defined in both (P3).
                     m.SeekerTrack.Update(measurement, m.Age);
-                    Steer(m, m.SeekerTrack.Position, m.SeekerTrack.Velocity, m.SeekerTrack.Acceleration, dt);
+                    // T3.2(c): a fixed ground asset (SAM site, radar) does not maneuver, so the
+                    // intercept solution is its current position — no velocity/acceleration lead.
+                    // Leading a stationary target on the filter's vel/acc estimates (which wobble
+                    // around zero and are amplified by the time-to-go) would aim the missile tens
+                    // of metres off. Aircraft and mobile ground vehicles still get the full lead.
+                    var stationary = target!.Kind == EntityKind.GroundStation;
+                    var leadVel = stationary ? Vec3.Zero : m.SeekerTrack.Velocity;
+                    var leadAcc = stationary ? Vec3.Zero : m.SeekerTrack.Acceleration;
+                    Steer(m, m.SeekerTrack.Position, leadVel, leadAcc, dt);
                 }
                 else
                 {
@@ -500,7 +578,12 @@ public sealed class WeaponsSystem
                         // while an off-course shot turns once toward the intercept solution.
                         if (!m.PitbullActive)
                         {
-                            RecordLockLoss(m, target!); // diagnostic: record why the datalink picture was lost (target is non-null: this branch is under `targetAlive`)
+                            // Diagnostic: record why the datalink picture was lost. The record's
+                            // RCS/jamming terms are defined for an aircraft target; a ground
+                            // target (an ARM that re-selected onto an emitter) has no RCS
+                            // return to report, so it is not recorded.
+                            if (target is Aircraft lockTarget)
+                                RecordLockLoss(m, lockTarget);
                             var dtSince = m.Age - m.LastEstTime;
                             var estPos = m.LastEstPos + m.LastEstVel * dtSince + m.LastEstAcc * (dtSince * dtSince * 0.5);
                             var tGo = Math.Max(1.0, (estPos - m.Pos).Length) / Math.Max(1.0, m.Speed);
@@ -585,31 +668,45 @@ public sealed class WeaponsSystem
 
             if (!targetAlive) continue; // coast until fuel runs out
 
-            // Swept proximity fuse: test the missile's path segment this tick against the
-            // target's *swept path* (its start→end segment this tick), so a fast missile
-            // (a SAM moves ~140 m per 0.1 s tick against a 30 m fuse) cannot tunnel
-            // through the target between ticks, and a missile crossing the target's path
-            // (not just its endpoint) still scores (L16). The four endpoint-to-segment
-            // distances approximate the segment-segment distance well at these lengths.
-            var fuseDist = Math.Min(
-                Math.Min(
-                    PointToSegment(target!.PrevPos, prev, m.Pos),
-                    PointToSegment(target!.Pos, prev, m.Pos)),
-                Math.Min(
-                    PointToSegment(prev, target!.PrevPos, target!.Pos),
-                    PointToSegment(m.Pos, target!.PrevPos, target!.Pos)));
+            // Swept proximity fuse. For an aircraft target, test the missile's path segment
+            // this tick against the target's *swept path* (its start→end segment), so a fast
+            // missile (a SAM moves ~140 m per 0.1 s tick against a 30 m fuse) cannot tunnel
+            // through it between ticks, and a crossing still scores (L16). The four
+            // endpoint-to-segment distances approximate the segment-segment distance well.
+            // For a ground unit (a SAM site) — static or slowly mobile — a path-vs-point
+            // check against its position suffices (T3.2(c): an ARM can hit a ground emitter).
+            double fuseDist;
+            if (target is Aircraft a)
+            {
+                fuseDist = Math.Min(
+                    Math.Min(
+                        PointToSegment(a.PrevPos, prev, m.Pos),
+                        PointToSegment(a.Pos, prev, m.Pos)),
+                    Math.Min(
+                        PointToSegment(prev, a.PrevPos, a.Pos),
+                        PointToSegment(m.Pos, a.PrevPos, a.Pos)));
+            }
+            else
+            {
+                fuseDist = PointToSegment(target!.Pos, prev, m.Pos);
+            }
+
             if (fuseDist < m.Type.Proximity)
             {
                 m.State = MissileState.Dead;
-                var pk = TerminalPk(m, target, fuseDist);
+                var displayName = target is Aircraft ac ? ac.Callsign : target!.Name;
+                var pk = target is Aircraft a2 ? TerminalPk(m, a2, fuseDist) : TerminalPkStatic(m, fuseDist);
                 if (_sim.Rng.NextDouble() < pk)
                 {
-                    ApplyDamage(target, 0.5 + _sim.Rng.NextDouble() * 0.4, LauncherName(m));
-                    _sim.RaiseEvent(SimEventType.Hit, $"{m.Type.Name} hit {target.Callsign}");
+                    if (target is Aircraft a3)
+                        ApplyDamage(a3, 0.5 + _sim.Rng.NextDouble() * 0.4, LauncherName(m));
+                    else if (target is GroundUnit g3)
+                        ApplyDamageToGround(g3, 0.5 + _sim.Rng.NextDouble() * 0.4, LauncherName(m));
+                    _sim.RaiseEvent(SimEventType.Hit, $"{m.Type.Name} hit {displayName}");
                 }
                 else
                 {
-                    _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} missed {target.Callsign}");
+                    _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} missed {displayName}");
                 }
             }
         }
@@ -626,6 +723,126 @@ public sealed class WeaponsSystem
             FlightModel.Destroy(target, sourceName);
             _sim.RaiseEvent(SimEventType.Kill, $"{target.Callsign} destroyed by {sourceName}");
         }
+    }
+
+    private void ApplyDamageToGround(GroundUnit target, double amount, string sourceName)
+    {
+        if (!target.Alive) return;
+        target.Integrity -= amount;
+        if (target.Integrity <= 0)
+        {
+            target.Alive = false;
+            target.Integrity = 0.0;
+            target.RadarState = RadarState.Off; // a destroyed emitter goes dark
+            _sim.RaiseEvent(SimEventType.Kill, $"{target.Name} destroyed by {sourceName}");
+        }
+    }
+
+    // --- T3.2(c): anti-radiation seeking (home-on-jam + ARM/SEAD) ---------------------
+    // A missile's target id resolves to an aircraft OR a ground unit. A normal missile
+    // always targets an aircraft (the ground lookup then returns null and every code path
+    // behaves exactly as before); an anti-radiation missile (an ARM) can target a ground
+    // emitter, which is what lets one kill a SAM site.
+
+    /// <summary>
+    /// Resolve a missile's target id to the entity it names: an aircraft, else a ground
+    /// unit (a SAM site), else null (the id is stale — the target was destroyed and the
+    /// id was never reused, or the missile has no target).
+    /// </summary>
+    private IEntity? GetMissileTarget(Missile m) =>
+        m.TargetId is { } id ? GetMissileTargetById(id) : null;
+
+    private IEntity? GetMissileTargetById(int id)
+    {
+        var aircraft = _sim.GetAircraft(id);
+        return aircraft ?? (IEntity?)_sim.GetGroundUnit(id);
+    }
+
+    /// <summary>
+    /// Whether an entity is currently a <b>radiating emitter</b> — transmitting
+    /// electromagnetic energy a passive receiver can home on:
+    /// <list type="bullet">
+    /// <item>An <b>aircraft</b> radiates while its radar is on (emission control, T2.4b)
+    /// or its jammer is transmitting (T3.2(b)).</item>
+    /// <item>A <b>ground unit</b> with a radar (a SAM site's fire-control radar or an
+    /// early-warning radar) radiates continuously while operational — ground radars do not
+    /// switch off; the sensor system holds them in Search/Track and only sets them Off when
+    /// they are destroyed (mirrors the emission discipline in <c>BuildRwrPictures</c>, plus
+    /// the jammer term for aircraft).</item>
+    /// </list>
+    /// Ships and projectiles are not emitters in this model. Pure function of state (no
+    /// RNG), so it is safe to call every tick without disturbing determinism.
+    /// </summary>
+    private bool IsRadiating(IEntity e) => e switch
+    {
+        Aircraft a => a.Alive && (a.RadarOn || _sim.GetEwSuite(a.Id) is { Jamming: true }),
+        GroundUnit g => g.RadarState != RadarState.Off,
+        _ => false,
+    };
+
+    /// <summary>
+    /// Whether the missile's anti-radiation channel has a <b>clean beacon</b> on its
+    /// target (T3.2(c)): a strong, bright emitter the seeker locks onto tightly (a fixed,
+    /// range-independent error) instead of the noisy RCS return that degrades with
+    /// distance.
+    /// <list type="bullet">
+    /// <item>A <b>ground-launched</b> anti-radiation missile (a SAM): the target's
+    /// <i>jammer</i>, while it transmits, is the beacon — <b>home-on-jam</b>. The target's
+    /// own radar does not count: an aircraft with its radar on already presents a strong
+    /// RCS return to the active seeker, so the anti-radiation channel adds value only
+    /// against the much brighter jammer. (No range gate: within the SAM's engagement
+    /// envelope the jammer signal is far above the passive channel's noise floor.)</item>
+    /// <item>An <b>air-launched</b> ARM: any radiating emitter is a clean beacon — the
+    /// seeker exists to home on emitters.</item>
+    /// </list>
+    /// A normal (non-anti-radiation) seeker never beacons.
+    /// </summary>
+    private bool IsBeacon(Missile m, IEntity target)
+    {
+        if (!m.Type.IsAntiRadiation) return false;
+        if (m.LauncherIsGround)
+            return target is Aircraft a && a.Model.JammerRange > 0
+                && _sim.GetEwSuite(a.Id) is { Jamming: true };
+        return IsRadiating(target);
+    }
+
+    /// <summary>
+    /// ARM target selection (T3.2(c)): keep the current target while it is still a live
+    /// opposing emitter; otherwise re-select the best radiating emitter in seeker range —
+    /// SAM sites first (the priority SEAD targets), then other emitters (early-warning
+    /// radars, radiating aircraft), nearest within a tier. With no emitter in range the
+    /// missile goes dark (TargetId null) and coasts until one appears or its fuel runs
+    /// out. Pure function of state (a fixed scan of <see cref="BattleSimulation.AllEntities"/>,
+    /// whose snapshot order is stable) — no RNG, so determinism holds.
+    /// </summary>
+    private void UpdateArmTarget(Missile m)
+    {
+        var current = GetMissileTarget(m);
+        if (current is { Alive: true } c && c.Faction != m.Faction && IsRadiating(c))
+            return; // still a live opposing emitter — keep it
+
+        int? bestId = null;
+        var bestScore = double.MaxValue;
+        foreach (var e in _sim.AllEntities)
+        {
+            if (!e.Alive || e.Faction == m.Faction) continue;
+            if (!IsRadiating(e)) continue;
+            var dist = (e.Pos - m.Pos).Length;
+            if (dist > m.Type.SeekerRange) continue;
+            // SAM sites are the priority SEAD targets; other emitters next; nearest within a tier.
+            var score = (e is Ground.SamSite ? 0.0 : 1e6) + dist;
+            if (score < bestScore)
+            {
+                bestScore = score;
+                bestId = e.Id;
+            }
+        }
+
+        if (bestId == m.TargetId) return; // unchanged (covers "no emitter in range")
+        m.TargetId = bestId;
+        m.OriginalTargetId = bestId;
+        if (bestId.HasValue)
+            m.SeekerTrack = null; // a fresh track on the new emitter (a stale one would steer wildly)
     }
 
     /// <summary>
@@ -746,6 +963,21 @@ public sealed class WeaponsSystem
         if (!m.Type.IsRadarGuided)
             pk *= IrRearHemisphereFactor(target, m);
         return MathUtil.Clamp(pk, 0.0, 1.0);
+    }
+
+    /// <summary>
+    /// The terminal hit probability against a (non-maneuvering) ground target (T3.2(c):
+    /// an ARM hitting a SAM site). The same geometry × base-Pk × weather model as
+    /// <see cref="TerminalPk"/>, without the defensive-g term (a SAM site does not pull G —
+    /// <c>TargetG</c> stays 1.0, so the factor would be a no-op anyway) and without the IR
+    /// rear-hemisphere boost (the ARM is radar-guided; aspect does not matter to its seeker).
+    /// </summary>
+    internal double TerminalPkStatic(Missile m, double missDistance)
+    {
+        var lethal = m.Type.EffectiveLethalRadius;
+        var geometry = lethal * lethal / (lethal * lethal + missDistance * missDistance);
+        var gFactor = Math.Exp(-0.14 * Math.Max(0.0, m.TargetG - 2.0));
+        return MathUtil.Clamp(m.Type.Pk * geometry * gFactor * _sim.Weather.MissileFactor, 0.0, 1.0);
     }
 
     /// <summary>

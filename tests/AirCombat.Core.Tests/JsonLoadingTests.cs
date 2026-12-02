@@ -1,5 +1,6 @@
 using AirCombat.Core;
 using AirCombat.Core.Air;
+using AirCombat.Core.EW;
 using AirCombat.Core.Geo;
 using AirCombat.Core.Vectors;
 using AirCombat.Core.Weapons;
@@ -28,7 +29,7 @@ public class JsonLoadingTests
           "maxThrust": 115000, "militaryThrust": 70000, "maxG": 8, "maxSpeed": 590,
           "stallSpeed": 130, "fuelCapacity": 3200, "fuelBurn": 0.85, "fuelReserve": 400,
           "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000, "irstRange": 15000,
-          "rcs": 0.05, "jammerRange": 35000, "hasDataLink": true, "stealth": true,
+          "rcs": 0.05, "jammerRange": 35000, "jammerPower": 3000, "hasDataLink": true, "stealth": true,
           "gunAmmo": 600,
           "missiles": [ { "name": "IR", "count": 4 }, { "name": "SARH", "count": 2 }, { "name": "ARH", "count": 2 } ],
           "flares": 150, "chaff": 150
@@ -56,6 +57,7 @@ public class JsonLoadingTests
         Assert.Equal(15_000, m.IrstRange, 6);
         Assert.Equal(0.05, m.Rcs, 9);
         Assert.Equal(35_000, m.JammerRange, 6);
+        Assert.Equal(3_000, m.JammerPower, 6);
         Assert.True(m.HasDataLink);
         Assert.True(m.Stealth);
         // Default weapons (the airframe's standard load).
@@ -76,12 +78,14 @@ public class JsonLoadingTests
         { "name": "Bare", "mass": 10000, "wingArea": 40, "cd0": 0.02, "kInduced": 0.1,
           "maxThrust": 100000, "militaryThrust": 60000, "maxG": 7, "maxSpeed": 500,
           "stallSpeed": 120, "fuelCapacity": 3000, "fuelBurn": 1.0, "fuelReserve": 400,
-          "maxAltitude": 15000, "radarRange": 40000, "visualRange": 5000 }
+          "maxAltitude": 15000, "radarRange": 40000, "visualRange": 5000,
+          "jammerPower": 5000 }
         """;
 
         var m = AircraftModelLoader.LoadJson(json);
         Assert.Equal(1.0, m.Rcs, 9);       // conventional, not stealth
         Assert.Equal(0, m.JammerRange, 9); // no jammer fitted
+        Assert.Equal(0, m.JammerPower, 9); // no jammer → no power, whatever the field says
         Assert.False(m.HasDataLink);
         Assert.Equal(0, m.IrstRange, 9);   // no IRST fitted (the pre-IRST default)
         Assert.False(m.Stealth);           // emission control is opt-in (the default is on-radar)
@@ -91,6 +95,24 @@ public class JsonLoadingTests
         Assert.Empty(m.Missiles);
         Assert.Equal(200, m.Flares);
         Assert.Equal(200, m.Chaff);
+    }
+
+    [Fact]
+    public void LoadJson_Falls_Back_To_The_Standard_Jammer_When_Power_Is_Omitted()
+    {
+        // A jammer is declared (jammerRange > 0) but no power: the loader falls back to
+        // the standard airborne noise jammer, so pre-T3.2 files keep jamming.
+        const string json = """
+        { "name": "JammerNoPower", "mass": 10000, "wingArea": 40, "cd0": 0.02, "kInduced": 0.1,
+          "maxThrust": 100000, "militaryThrust": 60000, "maxG": 7, "maxSpeed": 500,
+          "stallSpeed": 120, "fuelCapacity": 3000, "fuelBurn": 1.0, "fuelReserve": 400,
+          "maxAltitude": 15000, "radarRange": 40000, "visualRange": 5000,
+          "jammerRange": 30000 }
+        """;
+
+        var m = AircraftModelLoader.LoadJson(json);
+        Assert.Equal(30_000, m.JammerRange, 6);
+        Assert.Equal(JammingPhysics.StandardPower, m.JammerPower, 6);
     }
 
     [Fact]
@@ -234,6 +256,10 @@ public class JsonLoadingTests
             Assert.Equal(name, m.Name);
             Assert.True(m.Mass > 0, $"{name}: mass must be positive");
             Assert.True(m.MaxThrust > 0, $"{name}: max thrust must be positive");
+            // T3.2(a): a jammer that transmits must radiate (the loader falls back to the
+            // standard 3 kW jammer when the power is omitted, so this holds either way).
+            if (m.JammerRange > 0)
+                Assert.True(m.JammerPower > 0, $"{name}: a jammer must have radiated power");
         }
     }
 
@@ -313,15 +339,15 @@ public class JsonLoadingTests
     {
         var dir = TestData.MissilesDataDir();
         var files = Directory.GetFiles(dir, "*.json");
-        // The repo ships 24 missile types (four generic + twenty named, incl. five
+        // The repo ships 25 missile types (four generic + twenty-one named, incl. five
         // cold-war early missiles); pin the set so a dropped file is caught.
         var catalog = MissileTypeLoader.LoadDirectory(dir);
-        Assert.Equal(24, catalog.Missiles.Count);
-        Assert.Equal(24, files.Length);
+        Assert.Equal(25, catalog.Missiles.Count);
+        Assert.Equal(25, files.Length);
         var names = catalog.Missiles.Select(m => m.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
         var expected = new[]
         {
-            "AIM-120D", "AIM-7", "AIM-9X", "ARH", "ASRAAM", "IR", "IRIS-T", "MICA-EM",
+            "AIM-120D", "AIM-7", "AIM-9X", "ARH", "ARM", "ASRAAM", "IR", "IRIS-T", "MICA-EM",
             "MICA-IR", "Meteor", "PL-10", "PL-15", "R-27", "R-33", "R-35", "R-73", "R-77",
             "SAM", "SARH",
             // Cold-war early missiles (no re-acquire: 0 = a decoy is permanent).
@@ -334,7 +360,10 @@ public class JsonLoadingTests
             Assert.False(string.IsNullOrWhiteSpace(m.Name), "missile name is empty");
             CheckRange(m.Speed, 100, 3_000, $"{m.Name} speed (m/s)");
             CheckRange(m.MaxRange, 1_000, 200_000, $"{m.Name} max range (m)");
-            CheckRange(m.LaunchRange, 1_000, 120_000, $"{m.Name} launch range (m)");
+            // The 160 km upper bound admits the long-range anti-radiation stand-in (arm.json,
+            // 150 km — T3.2(c) SEAD); a real HARM is far shorter, so this is generous by
+            // design (the named real-world ARMs, when added, will sit well below it).
+            CheckRange(m.LaunchRange, 1_000, 160_000, $"{m.Name} launch range (m)");
             Assert.True(m.LaunchRange <= m.MaxRange, $"{m.Name}: launch range must not exceed max range");
             CheckRange(m.LockRange, 100, 100_000, $"{m.Name} lock range (m)");
             CheckRange(m.MaxAspect, 0.1, Math.PI, $"{m.Name} max aspect (rad)");

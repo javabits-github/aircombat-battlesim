@@ -18,6 +18,7 @@
   "irstRange": 10000,
   "rcs": 1.0,
   "jammerRange": 30000,
+  "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 150,
   "missiles": [

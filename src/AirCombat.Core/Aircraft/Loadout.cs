@@ -54,6 +54,15 @@ public sealed class Loadout
     /// </summary>
     public bool HasAirToAirWeapons => GunAmmo > 0 || Missiles.Any(ml => ml.Count > 0);
 
+    /// <summary>
+    /// The first anti-radiation missile type (an ARM) with rounds left, or null if the
+    /// aircraft carries none (T3.2(c): the SEAD role). The loadout stays agnostic about
+    /// specific types — this just filters on the <see cref="MissileType.IsAntiRadiation"/>
+    /// flag, so a new ARM is a data file.
+    /// </summary>
+    public MissileType? GetAntiRadiation() =>
+        Missiles.FirstOrDefault(ml => ml.Count > 0 && ml.Type.IsAntiRadiation)?.Type;
+
     /// <summary>Copy this loadout (countermeasures and missile counts are consumed in place, so pilots clone before spending).</summary>
     public Loadout Clone()
     {

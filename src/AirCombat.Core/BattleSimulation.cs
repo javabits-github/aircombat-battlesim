@@ -25,13 +25,15 @@ namespace AirCombat.Core;
 ///   8. weapons          → missile guidance + proximity fuse
 ///   9. wipeouts / end
 ///
-/// One-tick jamming lag (X12): the sensors (steps 1-2) read each target's jammer state
-/// (<c>ew.Jamming</c>), but the EW suites that *set* that state run later (step 4). So the
-/// sensors act on the *previous* tick's jamming — a one-tick lag. This is deliberate and
-/// acceptable for a fixed-step sim (a jammer's state changes slowly). Do NOT "fix" it by
-/// reordering the EW suites to run before the sensors: the RWR depends on the sensor
-/// picture (step 3b), which depends on the jamming, which depends on the RWR — reordering
-/// would close a feedback loop.
+/// Jamming lag (X12, two ticks since T3.2(b)): the sensors (steps 1-2) read each target's
+/// jammer state (<c>ew.Jamming</c>), but the EW suites that *set* that state run later
+/// (step 4); and since T3.2(b) the suites set it from the pilot's jammer-scheduling
+/// decision (<c>a.JammerOn</c>), which the pilots (step 6) write even later. So the
+/// sensors act on the pilot's decision from *two* ticks ago. This is deliberate and
+/// acceptable for a fixed-step sim (a jammer's state changes over seconds, not ticks).
+/// Do NOT "fix" it by reordering the EW suites to run before the sensors: the RWR depends
+/// on the sensor picture (step 3b), which depends on the jamming, which depends on the
+/// RWR — reordering would close a feedback loop.
 /// </summary>
 public sealed class BattleSimulation
 {

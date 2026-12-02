@@ -18,10 +18,12 @@
   "irstRange": 15000,
   "rcs": 0.8,
   "jammerRange": 30000,
+  "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 920,
   "missiles": [
     { "name": "AIM-9X", "count": 4 },
-    { "name": "AIM-120D", "count": 8 }
+    { "name": "AIM-120D", "count": 8 },
+    { "name": "ARM", "count": 2 }
   ]
 }

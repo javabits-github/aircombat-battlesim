@@ -2,6 +2,7 @@ using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Entities;
 using AirCombat.Core.EW;
+using AirCombat.Core.Ground;
 using AirCombat.Core.Vectors;
 using AirCombat.Core.Weapons;
 
@@ -174,6 +175,7 @@ public sealed class SensorSystem
             if (!a.Alive)
             {
                 a.OwnContacts.Clear();
+                a.GroundContacts.Clear();
                 a.RadarState = RadarState.Off;
                 continue;
             }
@@ -225,12 +227,17 @@ public sealed class SensorSystem
                 var stealthFactor = Math.Pow(e.Model.RcsAt(aspect), 0.25);
                 var effectiveRadarRange = radarRange * stealthFactor;
 
-                // A jamming target degrades our radar. (X12: this reads the *previous*
-                // tick's jammer state — the EW suites that set it run later in the tick —
-                // a deliberate one-tick lag, not a bug to "fix" by reordering.)
+                // A jamming target degrades our radar (T3.2(a): the burn-through model).
+                // (X12: this reads the *previous* tick's jammer state — the EW suites
+                // that set it run later in the tick, and the suites themselves read the
+                // pilot's previous-tick scheduling decision — so this is two ticks behind
+                // the pilot. A deliberate lag, not a bug to "fix" by reordering: the RWR
+                // depends on the sensor picture, which depends on the jamming, which
+                // depends on the RWR.) The jammer's *power* sets how hard it loads the
+                // radar; its envelope is the range within which it transmits.
                 var ew = _sim.GetEwSuite(e.Id);
                 var jammed = ew != null && ew.Jamming && dist < e.Model.JammerRange;
-                if (jammed) effectiveRadarRange *= 0.5;
+                var jamPower = jammed ? e.Model.JammerPower : 0.0;
 
                 // T2.3(b): low-altitude clutter — a target close to the ground is masked
                 // by ground clutter: the beam to it passes through the clutter region near
@@ -252,6 +259,15 @@ public sealed class SensorSystem
                 if (e.Pos.Z < a.Pos.Z && RadarPhysics.InNotch(radial))
                     effectiveRadarRange *= RadarPhysics.NotchFactor;
 
+                // T3.2(a): burn-through — the return must beat the combined floor
+                // (noise + jamming), which shortens the effective range to the burn-
+                // through radius. Applied after the clutter/notch factors so the
+                // physics sees the radar's full unjammed range against this target.
+                // (The load is a pure function of the geometry — no RNG, so the
+                // determinism contract holds: same seed ⇒ same picture.)
+                if (jamPower > 0)
+                    effectiveRadarRange = JammingPhysics.BurnThroughRange(effectiveRadarRange, jamPower, JammingPhysics.AirSensitivity);
+
                 // T2.4(a): IRST — the infrared signature scales with the target's aspect
                 // (rear = exhaust plume, hottest; nose-on, coolest — the mirror image of
                 // stealth shaping) and its altitude (near the ground it blends into the
@@ -267,7 +283,7 @@ public sealed class SensorSystem
                 // default skill).
                 if (dist < effectiveRadarRange)
                     best = Better(best, MakeContact(a, e, dist, effectiveRadarRange, SensorType.Radar,
-                        quality: (0.6 + 0.4 * (1 - dist / effectiveRadarRange)) * (jammed ? 0.5 : 1.0) * skillFactor,
+                        quality: (0.6 + 0.4 * (1 - dist / effectiveRadarRange)) * JammingPhysics.QualityFactor(dist, jamPower, JammingPhysics.AirSensitivity) * skillFactor,
                         error: 120 + dist * 0.012));
 
                 // Visual contact (short range, sharp; stealth coatings barely matter).
@@ -327,6 +343,41 @@ public sealed class SensorSystem
                 : a.OwnContacts.Any(c => c.Source == SensorType.Radar)
                     ? RadarState.Track
                     : RadarState.Search;
+
+            // SEAD (T3.2(c)): the aircraft's own radar detects radiating ground emitters
+            // (SAM sites, fire-control and early-warning radars) within range + line of
+            // sight. This is a separate picture from the aircraft contacts: ground units
+            // are not aircraft, so they never feed the air-to-air logic (target
+            // acquisition, weapon selection) or the data link — only the SEAD trigger
+            // reads GroundContacts. The detection is a pure function of geometry (range +
+            // LOS; no sensor-noise draw), so it keeps the battle deterministic. A ground
+            // unit is only detectable while it radiates (its radar is on): a silent or
+            // destroyed emitter gives no return. Crucially this works even while the
+            // aircraft is jamming — its jamming degrades how the GROUND radar sees IT, not
+            // how IT sees the (non-jamming) ground emitters — which is what lets a SEAD
+            // platform find the threat it is there to suppress.
+            var groundContacts = new List<Contact>(4);
+            if (a.RadarOn)
+            {
+                var groundRange = a.Model.RadarRange * w.SensorFactor;
+                foreach (var g in _sim.GroundUnits)
+                {
+                    if (!g.Alive || g.Faction == a.Faction) continue;
+                    if (g.RadarState == RadarState.Off) continue; // not radiating: no return
+                    var gdist = (g.Position - a.Pos).Length;
+                    if (gdist > groundRange) continue;
+                    if (!HasLineOfSight(a.Pos, g.Position)) continue;
+                    groundContacts.Add(new Contact
+                    {
+                        TargetId = g.Id,
+                        EstimatedPosition = g.Position, // stationary + fixed: the radar pins it (no noise draw)
+                        Range = gdist,
+                        Quality = 0.6 + 0.4 * (1 - gdist / groundRange),
+                        Source = SensorType.Radar,
+                    });
+                }
+            }
+            a.GroundContacts = groundContacts;
         }
 
         // A new sensor picture is available; invalidate any cached RWR tracking maps.
@@ -476,10 +527,15 @@ public sealed class SensorSystem
     ///  - On real (heightmap) terrain the march step is capped so a very distant pair
     ///    can't force hundreds of samples; the step grows with range to bound the work.
     /// </summary>
-    private bool HasLineOfSight(Aircraft a, Aircraft e)
+    private bool HasLineOfSight(Aircraft a, Aircraft e) => HasLineOfSight(a.Pos, e.Pos);
+
+    /// <summary>
+    /// Line-of-sight test between two points (see the aircraft overload for the terrain
+    /// ray-march and its performance guards). Exposed on raw points so the SEAD ground-
+    /// emitter detection (T3.2(c)) can test a line from the aircraft to a ground unit.
+    /// </summary>
+    private bool HasLineOfSight(Vec3 from, Vec3 to)
     {
-        var from = a.Pos;
-        var to = e.Pos;
         var dist = (to - from).Length;
         if (dist < 1) return true;
 

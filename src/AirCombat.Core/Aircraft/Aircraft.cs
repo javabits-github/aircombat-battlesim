@@ -93,6 +93,18 @@ public sealed class Aircraft : IEntity
     public List<Sensors.Contact> Contacts { get; set; } = new();
 
     /// <summary>
+    /// Ground emitters (radiating ground stations: SAM sites, fire-control and early-warning
+    /// radars) the aircraft's own radar detects (T3.2(c), SEAD). Kept <i>separate</i> from
+    /// <see cref="OwnContacts"/>/<see cref="Contacts"/> on purpose: those hold aircraft and
+    /// feed the air-to-air logic (target acquisition, weapon selection, data-link sharing),
+    /// which must not see ground units. Only the SEAD trigger reads this list. A detected
+    /// ground unit is stationary and fixed, so its contact holds the true position (no
+    /// sensor-noise draw — the detection is a pure function of geometry, keeping the battle
+    /// deterministic).
+    /// </summary>
+    public List<Sensors.Contact> GroundContacts { get; set; } = new();
+
+    /// <summary>
     /// The ids of enemy aircraft that have a live long-range (radar-guided, air-launched)
     /// missile this aircraft launched at. Rebuilt every tick by the data link from the live
     /// missile list, so it can never drift out of sync with the world. A target leaves the
@@ -165,6 +177,19 @@ public sealed class Aircraft : IEntity
     /// pattern as the jammer read.
     /// </summary>
     public bool RadarOn { get; set; } = true;
+
+    /// <summary>
+    /// Whether the aircraft's ECM jammer is transmitting (T3.2(b) jammer scheduling).
+    /// The pilot sets it each tick: a jet jams while a radar threat is present (RWR /
+    /// ground-RWR alert or an inbound missile) and keeps jamming briefly after the last
+    /// alert (a quiet window), then goes dark. Emission discipline applies as for the
+    /// radar: a silent stealth jet (radar off) keeps its jammer dark, except when a
+    /// missile is inbound (self-protection beats stealth). The EW suite reads it with a
+    /// one-tick lag (the pilots run after the suites in the tick), the same deliberate-
+    /// lag pattern as <see cref="RadarOn"/>. Default off: a jammer transmits only when
+    /// the pilot turns it on.
+    /// </summary>
+    public bool JammerOn { get; set; } = false;
 
     /// <summary>Create an aircraft with the given id. The <c>required</c> properties are set in the object initializer.</summary>
     public Aircraft(int id) => Id = id;

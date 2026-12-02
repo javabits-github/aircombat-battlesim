@@ -128,8 +128,16 @@ public sealed class AircraftModel
         return Math.Max(0, r);
     }
 
-    /// <summary>Effective range of the ECM jammer in m. 0 = no jammer fitted.</summary>
+    /// <summary>Effective range of the ECM jammer in m (the envelope within which it transmits). 0 = no jammer fitted.</summary>
     public double JammerRange { get; init; } = 0;
+
+    /// <summary>
+    /// Radiated power of the ECM jammer in watts (T3.2(a)). 0 = no jammer fitted. The
+    /// power sets how hard the jammer loads the enemy radar — see
+    /// <see cref="EW.JammingPhysics"/> for the burn-through range and quality factor it
+    /// produces; <see cref="JammerRange"/> is the envelope within which it transmits.
+    /// </summary>
+    public double JammerPower { get; init; } = 0;
 
     /// <summary>
     /// Whether this airframe has a tactical data link (shares its sensor picture with

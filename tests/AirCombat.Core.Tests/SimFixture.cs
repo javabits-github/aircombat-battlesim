@@ -1,4 +1,5 @@
 using AirCombat.Core.Air;
+using AirCombat.Core.EW;
 using AirCombat.Core.Geo;
 using AirCombat.Core.Sensors;
 using AirCombat.Core.Vectors;
@@ -22,18 +23,25 @@ public static class SimFixture
     /// <summary>
     /// A conventional (non-stealth) airframe. <paramref name="radarRange"/> is the full
     /// model value by default; <paramref name="rcs"/>/ <paramref name="jammerRange"/> /
-    /// <paramref name="dataLink"/> / <paramref name="irstRange"/> / <paramref name="stealth"/>
-    /// let a test express a stealth, jamming, no-datalink, IRST, or emission-control
-    /// variant without a separate model.
+    /// <paramref name="jammerPower"/> / <paramref name="dataLink"/> /
+    /// <paramref name="irstRange"/> / <paramref name="stealth"/> let a test express a
+    /// stealth, jamming, no-datalink, IRST, or emission-control variant without a
+    /// separate model. An unset <paramref name="jammerPower"/> falls back to the standard
+    /// airborne jammer when a jammer range is declared (mirroring the JSON loader), so a
+    /// model with <c>jammerRange &gt; 0</c> jams for real; a model without a jammer range
+    /// has no power either, whatever <paramref name="jammerPower"/> says.
     /// </summary>
     public static AircraftModel ConvModel(double radarRange = 45_000, double rcs = 1.0,
-        double jammerRange = 0, bool dataLink = true, double irstRange = 0, bool stealth = false) => new()
+        double jammerRange = 0, bool dataLink = true, double irstRange = 0, bool stealth = false,
+        double jammerPower = 0) => new()
     {
         Name = "Conv", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
         MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
         StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
         MaxAltitude = 16_000, RadarRange = radarRange, VisualRange = 6_000,
-        Rcs = rcs, JammerRange = jammerRange, HasDataLink = dataLink, IrstRange = irstRange,
+        Rcs = rcs, JammerRange = jammerRange,
+        JammerPower = jammerRange > 0 ? (jammerPower > 0 ? jammerPower : JammingPhysics.StandardPower) : 0.0,
+        HasDataLink = dataLink, IrstRange = irstRange,
         Stealth = stealth,
     };
 

@@ -284,6 +284,23 @@ public sealed class Pilot
     // clear so a gate check that runs before the first tick (e.g. during order processing
     // in Build) is still sound.
     private Weather _weather = Weather.Clear();
+    // Jammer scheduling (T3.2(b)): the quiet window. While a radar threat is present
+    // (an RWR alert, a ground-RWR alert, or an inbound missile) the pilot keeps the
+    // jammer on; after the last warning it stays on for <see cref="JammerHoldTime"/>,
+    // then goes dark. The window bridges the 3 s coast gap of the RWR picture (a track
+    // coasts for up to 3 s after its last fix): without it the jammer would blink off in
+    // the coast gap and let the enemy radar re-acquire unjammed. A pure function of the
+    // warning history and dt — no RNG, so the battle stays deterministic.
+    private double _jammerHold;
+    // How long (s) the pilot keeps the jammer on after the last radar warning.
+    private const double JammerHoldTime = 5.0;
+    // SEAD (T3.2(c)): per-emitter ARM launch cooldown. After the pilot launches an ARM at a
+    // ground emitter, it does not re-launch at that same emitter until this expires (enough
+    // time for the ARM to reach it and hit or miss). Keyed by emitter id; pure bookkeeping
+    // (no RNG), so the battle stays deterministic.
+    private readonly Dictionary<int, double> _seadCooldown = new();
+    // How long (s) the pilot waits before re-launching an ARM at the same emitter.
+    private const double SeadCooldown = 20.0;
 
     // Active combat-maneuver execution state (see <see cref="BfmController"/>). The pilot
     // selects a maneuver for the current tactical situation; the closed-loop controller
@@ -433,6 +450,7 @@ public sealed class Pilot
         {
             State = PilotState.Dead;
             a.RadarOn = false; // a grounded or destroyed jet does not transmit
+            a.JammerOn = false; // ... and it stops jamming
             return;
         }
 
@@ -447,6 +465,26 @@ public sealed class Pilot
         // gate read this with a one-tick lag (they run earlier in the tick), the same
         // deliberate-lag pattern as the jammer read.
         a.RadarOn = !a.Model.Stealth || State == PilotState.Attack;
+        // Jammer scheduling (T3.2(b)): the pilot drives the jammer — it transmits while
+        // a radar threat is present (an RWR alert, a ground-RWR alert, or an inbound
+        // missile) and keeps transmitting for a quiet window after the last warning,
+        // then goes dark. The EW suite applies the emission discipline on top (a silent
+        // stealth jet keeps its jammer dark; an inbound missile overrides it) and reads
+        // this decision with a one-tick lag (the suites run earlier in the tick), the
+        // same deliberate-lag pattern as RadarOn. Like the countermeasures, the
+        // scheduling runs even while the pilot is unconscious: the jammer is a
+        // semi-automatic defense, and an unconscious pilot's last intent decays via the
+        // quiet window rather than latching on forever.
+        var ew = sim.GetEwSuite(a.Id);
+        var threat = (ew?.RwrAlert ?? false) || (ew?.GroundRwrAlert ?? false)
+                     || (ew?.InboundMissile ?? null) != null;
+        _jammerHold = threat ? JammerHoldTime : Math.Max(0.0, _jammerHold - dt);
+        a.JammerOn = a.Model.JammerRange > 0 && _jammerHold > 0;
+        // SEAD (T3.2(c)): a side action — if the RWR reports a ground emitter tracking us and
+        // we carry an ARM, launch one at it (per-emitter cooldown). It does not change the
+        // pilot's state or target; the air task continues. Runs even mid-engagement, like a
+        // real SEAD aircraft that carries ARMs alongside its air-to-air load.
+        TrySead(sim);
         // If the jet left the Rtb state mid-flare-down (e.g. an inbound missile triggered
         // an evade), cancel the landing so the terrain-avoidance pull-up is restored — a
         // jet that is not on a controlled approach must not be allowed to reach the ground.
@@ -803,6 +841,51 @@ public sealed class Pilot
         if ((a.Pos - est).Length >= site.Missile.LaunchRange)
             return null;
         return (site, est);
+    }
+
+    /// <summary>
+    /// SEAD (T3.2(c)): if the aircraft's own radar detects an enemy ground emitter (a radiating
+    /// SAM site or radar) inside the ARM's launch envelope and we carry an ARM, launch one at
+    /// it — subject to a per-emitter cooldown so we do not spam. The ARM is fire-and-forget:
+    /// its seeker homes on the emitter's own radiation (and re-selects the best emitter each
+    /// tick), so this is a <i>side action</i> that does not interrupt the pilot's air task (it
+    /// keeps its current state and target). The fire gate uses the <i>detected</i> emitter
+    /// position (honest sensing: the pilot acts on its radar picture, never on truth).
+    ///
+    /// The picture is <see cref="Aircraft.GroundContacts"/> — ground emitters the radar
+    /// detects — rather than the RWR: this works even while the aircraft is jamming (its
+    /// jamming blinds the GROUND radar to it, not the other way round), so a SEAD platform
+    /// finds the threat it is there to suppress. Among in-envelope emitters it prefers a SAM
+    /// site (the high-value target) over a radar, then the nearest. An unconscious pilot
+    /// (G-LOC) does not launch offensive weapons.
+    /// </summary>
+    private void TrySead(BattleSimulation sim)
+    {
+        if (IsUnconscious) return;
+        var a = Aircraft;
+        var type = a.Loadout.GetAntiRadiation();
+        if (type is null) return; // no ARM carried — not a SEAD platform
+
+        Contact? best = null;
+        var bestScore = double.MaxValue;
+        foreach (var c in a.GroundContacts)
+        {
+            var g = sim.GetGroundUnit(c.TargetId);
+            if (g is not { Alive: true } || g.Faction == a.Faction) continue;
+            var dist = (c.EstimatedPosition - a.Pos).Length;
+            if (dist < 100 || dist > type.LaunchRange) continue; // outside the launch envelope
+            var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(c.EstimatedPosition - a.Pos) - a.Heading));
+            if (aspect > type.MaxAspect) continue;
+            var score = (g is SamSite ? 0.0 : 1e6) + dist; // SAM priority, then nearest
+            if (score < bestScore) { best = c; bestScore = score; }
+        }
+        if (best is null) return;
+
+        var emitterId = best.TargetId;
+        if (_seadCooldown.TryGetValue(emitterId, out var until) && sim.Time < until)
+            return; // still cooling down on this emitter
+        if (sim.Weapons.TryLaunchArm(a, emitterId, best.EstimatedPosition, type))
+            _seadCooldown[emitterId] = sim.Time + SeadCooldown;
     }
 
     /// <summary>
@@ -1920,8 +2003,13 @@ public sealed class Pilot
     private MissileType? ChooseWeapon(Contact c, double dist)
     {
         var aspect = AspectToContact(c);
+        // Anti-radiation missiles (ARMs) are SEAD weapons: they home on a ground emitter's
+        // own radiation, not an aircraft's RCS, so they are never a candidate for the
+        // air-to-air shot. The pilot fires them at ground emitters via TrySead (T3.2(c)),
+        // not here — an ARM aimed at a manoeuvring aircraft would have no radiation to home
+        // on (a non-jamming bandit is silent) and would coast uselessly.
         return Aircraft.Loadout.Missiles
-            .Where(ml => InEnvelope(ml.Type, c, dist, aspect))
+            .Where(ml => !ml.Type.IsAntiRadiation && InEnvelope(ml.Type, c, dist, aspect))
             .OrderByDescending(ml => ml.Type.LaunchRange)
             .Select(ml => ml.Type)
             .FirstOrDefault();
@@ -1933,7 +2021,9 @@ public sealed class Pilot
         var a = Aircraft;
         var dist = (c.EstimatedPosition - a.Pos).Length;
         var aspect = AspectToContact(c);
-        return a.Loadout.Missiles.Any(ml => InEnvelope(ml.Type, c, dist, aspect))
+        // Anti-radiation missiles are SEAD (ground) weapons, not air-to-air: they do not
+        // put an aircraft target "in weapon envelope" for the air fight (see ChooseWeapon).
+        return a.Loadout.Missiles.Any(ml => !ml.Type.IsAntiRadiation && InEnvelope(ml.Type, c, dist, aspect))
             || (a.Loadout.GunAmmo > 0 && dist < 1_500 && aspect < 0.55);
     }
 

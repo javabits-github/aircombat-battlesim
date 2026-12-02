@@ -149,7 +149,21 @@ public sealed class GroundSensorSystem
                 // ≥ 0, so invalid data cannot make the ¼-power scale NaN (X7).
                 var aspect = MathUtil.WrapAngle(Vec3.HeadingOf(g.Position - a.Pos) - a.Heading);
                 var stealthFactor = Math.Pow(a.Model.RcsAt(aspect), 0.25);
-                if (dist > baseRange * stealthFactor) continue;
+
+                // Jamming (T3.2(a)): a jamming target loads a ground radar twice as
+                // hard as an air radar (a large ground dish gathers more of the noise)
+                // and shortens its detection range to the burn-through radius. (X12:
+                // this reads the *previous* tick's jammer state — the EW suites that
+                // set it run later in the tick, and the suites themselves read the
+                // pilot's previous-tick scheduling decision — so this is two ticks
+                // behind the pilot. A deliberate lag, not a bug to "fix" by reordering.)
+                var ew = _sim.GetEwSuite(a.Id);
+                var jammed = ew != null && ew.Jamming && dist < a.Model.JammerRange;
+                var jamPower = jammed ? a.Model.JammerPower : 0.0;
+                var effectiveRange = baseRange * stealthFactor;
+                if (jamPower > 0)
+                    effectiveRange = JammingPhysics.BurnThroughRange(effectiveRange, jamPower, JammingPhysics.GroundSensitivity);
+                if (dist > effectiveRange) continue;
 
                 // Radar horizon (Earth curvature). The horizon is a *horizontal* distance,
                 // so compare it against the horizontal (X-Y) range, not the 3-D slant (X4):
@@ -179,15 +193,13 @@ public sealed class GroundSensorSystem
                 // the hard < 30 m AGL clutter gate above are unchanged.)
                 var notchRadial = Vec3.Dot(a.Velocity, (a.Pos - g.Position).Normalized);
                 if (RadarPhysics.InNotch(notchRadial)
-                    && dist > baseRange * stealthFactor * RadarPhysics.ClutterFactor(agl))
+                    && dist > effectiveRange * RadarPhysics.ClutterFactor(agl))
                     continue;
 
-                // Jamming degrades ground radars strongly. (X12: this reads the *previous*
-                // tick's jammer state — the EW suites that set it run later in the tick —
-                // a deliberate one-tick lag, not a bug to "fix" by reordering.)
-                var ew = _sim.GetEwSuite(a.Id);
-                var jammed = ew != null && ew.Jamming && dist < a.Model.JammerRange;
-                var quality = (0.7 + 0.3 * (1 - dist / baseRange)) * (jammed ? 0.35 : 1.0);
+                // T3.2(a): the jamming degrades the track quality with the load (the
+                // ground sensitivity is applied in the factor; see JammingPhysics).
+                var quality = (0.7 + 0.3 * (1 - dist / baseRange))
+                    * JammingPhysics.QualityFactor(dist, jamPower, JammingPhysics.GroundSensitivity);
 
                 // Ground radars report a *coarse* position (range + bearing error scaled by
                 // range), not the true position. This picture flows into the data link, so a

@@ -19,6 +19,7 @@
   "rcs": 0.01, "rcsFront": 0.0025, "rcsSide": 0.025, "rcsRear": 0.02,
   "stealth": true,
   "jammerRange": 35000,
+  "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 480,
   "missiles": [

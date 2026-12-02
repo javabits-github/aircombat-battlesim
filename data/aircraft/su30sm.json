@@ -18,10 +18,12 @@
   "irstRange": 12000,
   "rcs": 1.0,
   "jammerRange": 30000,
+  "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 150,
   "missiles": [
     { "name": "R-73", "count": 6 },
-    { "name": "R-77", "count": 4 }
+    { "name": "R-77", "count": 4 },
+    { "name": "ARM", "count": 2 }
   ]
 }

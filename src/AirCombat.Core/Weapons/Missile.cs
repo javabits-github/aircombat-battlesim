@@ -30,6 +30,24 @@ public sealed class MissileType
     /// </summary>
     public bool IsRadarGuided { get; init; }
 
+    /// <summary>
+    /// Whether this missile's seeker is an <b>anti-radiation</b> seeker (T3.2(c)): it can
+    /// home on a <i>radiating emitter</i> (a strong passive signal) rather than relying
+    /// only on its target's radar cross-section. Two roles share the flag:
+    /// <list type="bullet">
+    /// <item>A <b>ground-launched</b> anti-radiation missile (a SAM) homes on its target's
+    /// <i>jammer</i> when the target is jamming — <b>home-on-jam</b>. The jammer is a bright
+    /// beacon, so the seeker holds a tighter lock than the RCS return alone: jamming is a
+    /// double-edged sword (it blinds the enemy's <i>sensors</i> but beacons its <i>missiles</i>).</item>
+    /// <item>An <b>air-launched</b> anti-radiation missile (an ARM, e.g. a HARM) <i>selects</i>
+    /// and homes on the best radiating emitter (a ground SAM site, or a radiating aircraft) —
+    /// the <b>SEAD</b> role. It prefers ground emitters, then the nearest.</item>
+    /// </list>
+    /// A normal radar-guided missile (SARH, ARH) is <c>false</c>: its seeker tracks the
+    /// target's RCS return and is not affected by the target's own emissions.
+    /// </summary>
+    public bool IsAntiRadiation { get; init; }
+
     /// <summary>Flight speed (m/s).</summary>
     public required double Speed { get; init; }
     /// <summary>Maximum range (m, energy-limited).</summary>
@@ -271,6 +289,9 @@ public static class MissileTypes
         Name = "SAM",
         FoxNumber = 0,
         IsRadarGuided = true,
+        // T3.2(c) home-on-jam: when its (aircraft) target is jamming, the seeker locks onto
+        // the jammer — a bright beacon — for a tighter lock than the RCS return alone.
+        IsAntiRadiation = true,
         Speed = 1_400,
         MaxRange = 30_000,
         LaunchRange = 25_000,

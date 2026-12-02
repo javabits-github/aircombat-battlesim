@@ -42,8 +42,9 @@ every `*.json` file by its `name` field.
 | `rcsFront` | number | Relative RCS from the front (0° off the nose). Optional — falls back to `rcs`. |
 | `rcsSide` | number | Relative RCS from the side (90° off the nose). Optional — falls back to `rcs`. |
 | `rcsRear` | number | Relative RCS from the rear (180° off the nose). Optional — falls back to `rcs`. |
-| `jammerRange` | number | ECM jammer range, m (0 = no jammer). |
-| `hasDataLink` | bool | Whether the airframe has a tactical data link. |
+| `jammerRange` | number | ECM jammer range, m (0 = no jammer) — the envelope within which the jammer transmits. The jammer is pilot-scheduled (T3.2(b)): it transmits while a radar threat is present plus a quiet window after the last warning, then goes dark — a new airframe with a jammer gets that behaviour automatically. |
+| `jammerPower` | number | ECM jammer radiated power, W (T3.2(a)). Unset (0) with a jammer declared falls back to the standard airborne noise jammer (3000 W); without a jammer it stays 0. The power sets how hard the jammer loads enemy radars — the burn-through range and the track-quality degradation (see the "Jamming and burn-through" section in `architecture.md`). |
+| `hasDataLink` | bool | Whether the airframe has a tactical data link. The link's latency (1 s), its range quality-falloff, and the jamming degradation of the shared picture (T3.2(e)) are **code constants** in `DatalinkPhysics` / `JammingPhysics`, not per-airframe data — a new airframe with `hasDataLink: true` gets that behaviour automatically. |
 | `stealth` | bool | Whether the airframe is a true-stealth design that flies under **emission control** (T2.4b): its pilot keeps the radar off (silent running) except while actually attacking, so it is absent from the enemy's RWR until it commits. `false` (default) = radar on at all times. This is the emission discipline, distinct from `rcs` (which governs how hard the airframe is to *see* when something does emit at it) — see the "Emission control" section below. |
 | `gunAmmo` | int | Default gun rounds. Use the **real** cannon capacity (0 if the airframe has no gun — e.g. the J-20). |
 | `missiles` | array | Default missiles: `[{ "name": …, "count": … }]`, names resolved against the battle's `MissileCatalog`. |
@@ -60,7 +61,7 @@ every `*.json` file by its `name` field.
   "maxSpeed": 680, "stallSpeed": 140,
   "fuelCapacity": 3000, "fuelBurn": 0.9, "fuelReserve": 400,
   "maxAltitude": 18000, "radarRange": 120000, "visualRange": 6000, "irstRange": 12000,
-  "rcs": 0.9, "jammerRange": 25000, "hasDataLink": true, "stealth": false,
+  "rcs": 0.9, "jammerRange": 25000, "jammerPower": 3000, "hasDataLink": true, "stealth": false,
   "gunAmmo": 480,
   "missiles": [
     { "name": "AIM-9X", "count": 4 },
@@ -182,9 +183,11 @@ the pre-IRST eras declare 0.
 
 A `stealth: true` airframe flies under **emission control** (T2.4b): its pilot keeps
 the radar **off** (silent running) at all times except while in `Attack`, when it turns
-the radar on to get a fire-control fix and launch. The runtime state is
-`Aircraft.RadarOn`, set by the pilot each tick; the sensors, the RWR picture, and the
-jammer gate read it with a one-tick lag (they run earlier in the tick). The effects:
+the radar on to get a fire-control fix and launch. The runtime states are
+`Aircraft.RadarOn` and `Aircraft.JammerOn` (T3.2(b): the pilot also schedules the
+jammer — on while a radar threat is present, plus a quiet window after the last
+warning), both set by the pilot each tick; the sensors, the RWR picture, and the jammer
+gate read them with a one-tick lag (they run earlier in the tick). The effects:
 
 - **No radar fixes while silent** — the sensor system makes no radar contacts for an
   aircraft with the radar off, and reports `RadarState.Off`. Its passive sensors
@@ -196,10 +199,13 @@ jammer gate read it with a one-tick lag (they run earlier in the tick). The effe
   *coasted* contacts: a track last updated by the radar coasts (still labelled
   `Source = Radar`) for up to 3 s after the radar switches off, but the RWR drops it
   immediately rather than alerting for the whole coast window.
-- **Jammer stays dark while silent** — jamming is an active emission, so a silent
-  stealth jet also keeps its jammer off. The one exception is an inbound missile:
-  self-protection beats stealth, so a silent jet still jams when attacked. For
-  non-stealth airframes (radar always on) the extra gate term is a no-op.
+- **Jammer stays dark while silent** — the pilot *schedules* the jammer (T3.2(b): it
+  turns on while a radar threat is present and holds for a quiet window after the last
+  warning), but the suite applies the discipline on top: jamming is an active emission,
+  so a silent stealth jet keeps the jammer dark even when the pilot has it scheduled on.
+  The one exception is an inbound missile: self-protection beats stealth, so a silent
+  jet still jams when attacked. For non-stealth airframes (radar always on) the extra
+  gate term is a no-op — their jammer simply follows the pilot's schedule.
 - **The launch stays strict** — a stealth jet may *enter* `Attack` on a fresh passive
   (IRST) picture, but it cannot *launch* on one: the launch gate re-applies the full
   quality gate, so the jet enters Attack, turns its radar on, and fires on the live
@@ -225,6 +231,7 @@ through" stealth. `AircraftDataTests` pins the exact four-airframe stealth set.
 | `name` | string | Display name (also the catalog key). |
 | `foxNumber` | int | The Fox call number: **1** = IR, **2** = SARH, **3** = ARH. `0` = no Fox call (a SAM). |
 | `isRadarGuided` | bool | `true` = radar-guided (SARH/ARH/SAM), `false` = IR/heat-seeking. |
+| `isAntiRadiation` | bool | `true` = an anti-radiation seeker that homes on *radiation* (T3.2(c)). Two roles share the flag: a ground-launched one (the generic SAM) **home-ons-jam** — it locks onto its target's jammer while it transmits, a tighter beacon than the RCS return; an air-launched one (the ARM) is a **SEAD** weapon — it selects and homes on the best radiating emitter (a ground SAM site, or a radiating aircraft), SAM-priority then nearest, and re-selects/goes-dark if the target stops radiating. It is excluded from the air-to-air weapon selection (it is a ground/SEAD weapon, not an air-to-air candidate). Optional, default `false`. |
 | `speed` | number | Design **maximum** flight speed, m/s. With the energy model (below) this is a cap: the missile accelerates under thrust and bleeds speed to drag, so its actual speed is usually below it. |
 | `maxRange` | number | Maximum range, m (energy-limited). |
 | `launchRange` | number | Maximum launch range, m — a hard cap. With the energy model the launch gate also enforces the *no-escape range* (the range within which the missile can still close on a fleeing target, estimated from the energy model); the usable range is the lesser of the two. |
