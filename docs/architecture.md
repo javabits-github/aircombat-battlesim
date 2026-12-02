@@ -257,6 +257,15 @@ signal, and a missile's flight time dwarfs the link latency. None of this draws 
 latency, the range falloff, and the jamming load are pure functions of the geometry — so the
 determinism contract holds.
 
+**The picture order is explicit (T3.4).** The merge itself is an order-independent "best
+quality per target" reduction, so *which* contact a target has does not depend on merge
+order. But the *order of the resulting list* is a contract: consumers break ties by list
+position (a pilot's "first head-on threat", a SAM's nearest-target tie, the squadron's
+nearest-contact point). That order used to be whatever the backing `Dictionary` happened to
+enumerate — an implementation detail, not a guarantee. Every contact list the link (and the
+ground picture it draws on) now emits is **sorted by target id**, a total, stable,
+platform-independent order.
+
 **Jamming and burn-through (T3.2(a)).** A jamming target degrades a radar's picture in a
 *range-dependent* way, modeled by `JammingPhysics` (pure functions — no RNG, so the
 determinism contract holds). The jammer sits on the target, so its noise and the target's
@@ -374,6 +383,10 @@ them:
 - **Fixed timestep.** 0.1 s ticks; no variable `dt`, no wall clock.
 - **Fixed tick order.** The sense → decide → move → fire order above, over stably-ordered
   collections.
+- **Explicit collection order (T3.4).** Where a consumer reads a list in an order-sensitive
+  way (tie-breaks), the list's order is set by an explicit sort (e.g. contact pictures are
+  sorted by target id), never left to a `Dictionary`'s enumeration — an implementation
+  detail that is not part of the contract.
 - **No async, no concurrency, no DI.** Nothing can introduce a non-deterministic ordering.
 - **Observers are read-only.** The TacView exporter (and any future front-end) reads sim
   state and never mutates it or touches the RNG, so observing a battle cannot change it.

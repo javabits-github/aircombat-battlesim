@@ -194,4 +194,42 @@ public class DataLinkTests
         var jammed = ObserverSharedQuality(targetJams: true, targetX: 15_000);
         Assert.Equal(control, jammed, 2); // no degradation: the jammer is out of range
     }
+
+    // --- Explicit ordering (T3.4) ----------------------------------------------------
+
+    [Fact]
+    public void Contact_Pictures_Are_Sorted_By_Target_Id()
+    {
+        // The merge is a "best quality per target" reduction, so the *contact a target
+        // has* is order-independent; but the *order of the list* is a contract — consumers
+        // break ties by list position (a pilot's first head-on threat, a SAM's nearest-
+        // target tie). T3.4 makes that order explicit: sorted by target id, not whatever
+        // the backing Dictionary happened to enumerate. Fabricate the sharer's contacts in
+        // a deliberately non-id order (ids are assigned in creation order, so this is
+        // [4, 2, 3]) and check the receiver's picture comes out sorted ([2, 3, 4]). On the
+        // pre-T3.4 code this list came out in insertion order and the assertion would fail.
+        var sim = NewSim();
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 20_000, 8_000),
+            model: ConvModel(radarRange: 1_000)); // its own radar reaches nothing
+        var ally = NewAircraft(sim, Faction.Blue, new Vec3(10_000, 20_000, 8_000));
+        var t0 = NewAircraft(sim, Faction.Red, new Vec3(20_000, 20_000, 8_000));
+        var t1 = NewAircraft(sim, Faction.Red, new Vec3(25_000, 20_000, 8_000));
+        var t2 = NewAircraft(sim, Faction.Red, new Vec3(30_000, 20_000, 8_000));
+        sim.Aircraft.Add(observer);
+        sim.Aircraft.Add(ally);
+        sim.Aircraft.Add(t0);
+        sim.Aircraft.Add(t1);
+        sim.Aircraft.Add(t2);
+
+        // The sharer's own picture, highest id first (the observer's 1 km radar sees none
+        // of them, so the observer's picture is purely the shared one).
+        ally.OwnContacts.Add(ContactOn(t2, ally.Pos));
+        ally.OwnContacts.Add(ContactOn(t0, ally.Pos));
+        ally.OwnContacts.Add(ContactOn(t1, ally.Pos));
+
+        sim.DataLink.Update(); // at t=0 the buffer holds only the current picture
+
+        var ids = observer.Contacts.Select(c => c.TargetId).ToList();
+        Assert.Equal(new[] { t0.Id, t1.Id, t2.Id }, ids); // sorted ascending, not [t2, t0, t1]
+    }
 }
