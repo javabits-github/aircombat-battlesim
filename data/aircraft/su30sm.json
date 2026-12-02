@@ -23,6 +23,7 @@
   "gunAmmo": 150,
   "missiles": [
     { "name": "R-73", "count": 6 },
-    { "name": "R-77", "count": 4 }
+    { "name": "R-77", "count": 4 },
+    { "name": "ARM", "count": 2 }
   ]
 }

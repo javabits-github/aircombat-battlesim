@@ -135,6 +135,46 @@ public sealed class WeaponsSystem
         return true;
     }
 
+    /// <summary>
+    /// Launch an ARM (air-launched anti-radiation missile, T3.2(c)) at a ground emitter, if
+    /// the launcher carries one and the emitter is within the ARM's launch envelope. The fire
+    /// gate and the initial aim use the RWR's <i>estimated</i> emitter position (honest
+    /// sensing) — the pilot never reads the emitter's true state. The ARM is fire-and-forget:
+    /// its seeker homes on the emitter's own radiation (and re-selects the best emitter each
+    /// tick), so there is no midcourse guidance and no no-escape-range gate — the seeker, not
+    /// the launcher's radar, tracks the target.
+    /// </summary>
+    public bool TryLaunchArm(Aircraft launcher, int emitterId, Vec3 emitterEstimate, MissileType type)
+    {
+        if (!type.IsAntiRadiation) return false; // only an anti-radiation type is an ARM
+        var emitter = _sim.GetGroundUnit(emitterId);
+        if (emitter is not { Alive: true } || emitter.Faction == launcher.Faction) return false;
+        if (!launcher.Alive) return false;
+        if (launcher.Loadout.Count(type) <= 0) return false;
+
+        var dist = (emitterEstimate - launcher.Pos).Length;
+        if (dist < 100) return false; // too close to launch
+        if (dist > type.LaunchRange) return false;
+        var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(emitterEstimate - launcher.Pos) - launcher.Heading));
+        if (aspect > type.MaxAspect) return false;
+
+        launcher.Loadout.Consume(type);
+
+        var m = new Missile(_sim.NextId())
+        {
+            Type = type,
+            LauncherId = launcher.Id,
+            Faction = launcher.Faction,
+            TargetId = emitterId,
+            OriginalTargetId = emitterId,
+            Pos = launcher.Pos,
+            Vel = (emitterEstimate - launcher.Pos).Normalized * type.Speed,
+        };
+        _sim.Missiles.Add(m);
+        _sim.RaiseEvent(SimEventType.Launch, $"{launcher.Callsign} launches {type.Name} at {emitter.Name}");
+        return true;
+    }
+
     /// <summary>Display name of a missile's launcher (aircraft callsign or ground unit name).</summary>
     public string LauncherName(Missile m) =>
         m.LauncherIsGround

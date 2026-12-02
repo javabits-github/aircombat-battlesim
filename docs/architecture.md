@@ -206,6 +206,10 @@ faction's data link tell it:
 - `Aircraft.Contacts` — the pilot's contact picture: its own radar/IR/visual detections
   **plus** contacts shared by same-faction aircraft over the data link.
 - `Aircraft.OwnContacts` — only its own sensors (used by the RWR/MAW logic).
+- `Aircraft.GroundContacts` — ground emitters (radiating SAM sites / radars) the aircraft's
+  own radar detects (T3.2(c), SEAD). Kept *separate* from `Contacts`/`OwnContacts` on
+  purpose: those hold aircraft and feed the air-to-air logic + the data link, which must not
+  see ground units. Only the SEAD trigger reads this list.
 - `BattleSimulation.GroundPicture(faction)` — the faction's combined ground-radar picture
   (best contact per target), used by SAM sites for target selection and shared with
   friendly aircraft.
@@ -250,7 +254,27 @@ enemy radar re-acquire the jet unjammed. Ground radars are twice as jamming-sens
 air radars (a large dish gathers more of the noise), so the same jammer burns through a
 ground picture more deeply. The practical consequence: a jamming target's radar track sits
 below the launch bar at close range, so radar-guided missiles rarely fire on it — the
-jammer defends the close-in fight (and motivates the SEAD response, T3.2(d)).
+jammer defends the close-in fight (and motivates the SEAD response, T3.2(c)).
+
+**Anti-radiation seeking (T3.2(c)).** A missile whose `MissileType.IsAntiRadiation` is set
+homes on *radiation* rather than an RCS/IR return, in two roles that share the flag.
+**Home-on-jam**: a ground-launched anti-radiation missile (the generic SAM) locks onto its
+target's *jammer* while it transmits — a bright beacon that gives the seeker a tighter,
+range-independent lock than the noisy RCS return. This is the double-edged sword of
+jamming made concrete: jamming blinds the enemy's sensors (above) but beacons the jet to
+the enemy's anti-radiation missiles; a non-jamming target gives no beacon, so the quiet
+window (T3.2(b)) is what keeps the jet's missiles from getting that bright lock.
+**ARM/SEAD**: an air-launched anti-radiation missile (the ARM) selects and homes on the
+best *radiating* emitter — a ground SAM site, or a radiating aircraft — SAM-priority, then
+nearest, and re-selects (or goes dark) if its target stops radiating. The missile's target
+resolves to an aircraft **or** a ground unit, with a ground-aware proximity fuse and a
+static-target terminal Pk; a fixed ground asset does not maneuver, so the seeker applies no
+velocity/acceleration lead to it. The pilot's `TrySead` fires the ARM when its own radar
+detects an enemy ground emitter inside the ARM's launch envelope (the picture is
+`GroundContacts`, above) — which works even while the jet is jamming, because its jamming
+blinds the *ground* radar to it, not the reverse. The air-to-air weapon selection
+(`ChooseWeapon`/`InEnvelope`) excludes anti-radiation missiles: the ARM is a SEAD/ground
+weapon, not an air-to-air candidate.
 
 The launch gate also enforces the **launch envelope** (T2.1b): a missile is only fired if
 the target is within its *no-escape range* — the range within which the missile can still

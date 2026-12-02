@@ -231,6 +231,7 @@ through" stealth. `AircraftDataTests` pins the exact four-airframe stealth set.
 | `name` | string | Display name (also the catalog key). |
 | `foxNumber` | int | The Fox call number: **1** = IR, **2** = SARH, **3** = ARH. `0` = no Fox call (a SAM). |
 | `isRadarGuided` | bool | `true` = radar-guided (SARH/ARH/SAM), `false` = IR/heat-seeking. |
+| `isAntiRadiation` | bool | `true` = an anti-radiation seeker that homes on *radiation* (T3.2(c)). Two roles share the flag: a ground-launched one (the generic SAM) **home-ons-jam** — it locks onto its target's jammer while it transmits, a tighter beacon than the RCS return; an air-launched one (the ARM) is a **SEAD** weapon — it selects and homes on the best radiating emitter (a ground SAM site, or a radiating aircraft), SAM-priority then nearest, and re-selects/goes-dark if the target stops radiating. It is excluded from the air-to-air weapon selection (it is a ground/SEAD weapon, not an air-to-air candidate). Optional, default `false`. |
 | `speed` | number | Design **maximum** flight speed, m/s. With the energy model (below) this is a cap: the missile accelerates under thrust and bleeds speed to drag, so its actual speed is usually below it. |
 | `maxRange` | number | Maximum range, m (energy-limited). |
 | `launchRange` | number | Maximum launch range, m — a hard cap. With the energy model the launch gate also enforces the *no-escape range* (the range within which the missile can still close on a fleeing target, estimated from the energy model); the usable range is the lesser of the two. |

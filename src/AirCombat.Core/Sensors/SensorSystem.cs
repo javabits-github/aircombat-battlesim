@@ -2,6 +2,7 @@ using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Entities;
 using AirCombat.Core.EW;
+using AirCombat.Core.Ground;
 using AirCombat.Core.Vectors;
 using AirCombat.Core.Weapons;
 
@@ -174,6 +175,7 @@ public sealed class SensorSystem
             if (!a.Alive)
             {
                 a.OwnContacts.Clear();
+                a.GroundContacts.Clear();
                 a.RadarState = RadarState.Off;
                 continue;
             }
@@ -341,6 +343,41 @@ public sealed class SensorSystem
                 : a.OwnContacts.Any(c => c.Source == SensorType.Radar)
                     ? RadarState.Track
                     : RadarState.Search;
+
+            // SEAD (T3.2(c)): the aircraft's own radar detects radiating ground emitters
+            // (SAM sites, fire-control and early-warning radars) within range + line of
+            // sight. This is a separate picture from the aircraft contacts: ground units
+            // are not aircraft, so they never feed the air-to-air logic (target
+            // acquisition, weapon selection) or the data link — only the SEAD trigger
+            // reads GroundContacts. The detection is a pure function of geometry (range +
+            // LOS; no sensor-noise draw), so it keeps the battle deterministic. A ground
+            // unit is only detectable while it radiates (its radar is on): a silent or
+            // destroyed emitter gives no return. Crucially this works even while the
+            // aircraft is jamming — its jamming degrades how the GROUND radar sees IT, not
+            // how IT sees the (non-jamming) ground emitters — which is what lets a SEAD
+            // platform find the threat it is there to suppress.
+            var groundContacts = new List<Contact>(4);
+            if (a.RadarOn)
+            {
+                var groundRange = a.Model.RadarRange * w.SensorFactor;
+                foreach (var g in _sim.GroundUnits)
+                {
+                    if (!g.Alive || g.Faction == a.Faction) continue;
+                    if (g.RadarState == RadarState.Off) continue; // not radiating: no return
+                    var gdist = (g.Position - a.Pos).Length;
+                    if (gdist > groundRange) continue;
+                    if (!HasLineOfSight(a.Pos, g.Position)) continue;
+                    groundContacts.Add(new Contact
+                    {
+                        TargetId = g.Id,
+                        EstimatedPosition = g.Position, // stationary + fixed: the radar pins it (no noise draw)
+                        Range = gdist,
+                        Quality = 0.6 + 0.4 * (1 - gdist / groundRange),
+                        Source = SensorType.Radar,
+                    });
+                }
+            }
+            a.GroundContacts = groundContacts;
         }
 
         // A new sensor picture is available; invalidate any cached RWR tracking maps.
@@ -490,10 +527,15 @@ public sealed class SensorSystem
     ///  - On real (heightmap) terrain the march step is capped so a very distant pair
     ///    can't force hundreds of samples; the step grows with range to bound the work.
     /// </summary>
-    private bool HasLineOfSight(Aircraft a, Aircraft e)
+    private bool HasLineOfSight(Aircraft a, Aircraft e) => HasLineOfSight(a.Pos, e.Pos);
+
+    /// <summary>
+    /// Line-of-sight test between two points (see the aircraft overload for the terrain
+    /// ray-march and its performance guards). Exposed on raw points so the SEAD ground-
+    /// emitter detection (T3.2(c)) can test a line from the aircraft to a ground unit.
+    /// </summary>
+    private bool HasLineOfSight(Vec3 from, Vec3 to)
     {
-        var from = a.Pos;
-        var to = e.Pos;
         var dist = (to - from).Length;
         if (dist < 1) return true;
 

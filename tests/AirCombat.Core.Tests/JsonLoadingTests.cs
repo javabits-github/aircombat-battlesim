@@ -360,7 +360,10 @@ public class JsonLoadingTests
             Assert.False(string.IsNullOrWhiteSpace(m.Name), "missile name is empty");
             CheckRange(m.Speed, 100, 3_000, $"{m.Name} speed (m/s)");
             CheckRange(m.MaxRange, 1_000, 200_000, $"{m.Name} max range (m)");
-            CheckRange(m.LaunchRange, 1_000, 120_000, $"{m.Name} launch range (m)");
+            // The 160 km upper bound admits the long-range anti-radiation stand-in (arm.json,
+            // 150 km — T3.2(c) SEAD); a real HARM is far shorter, so this is generous by
+            // design (the named real-world ARMs, when added, will sit well below it).
+            CheckRange(m.LaunchRange, 1_000, 160_000, $"{m.Name} launch range (m)");
             Assert.True(m.LaunchRange <= m.MaxRange, $"{m.Name}: launch range must not exceed max range");
             CheckRange(m.LockRange, 100, 100_000, $"{m.Name} lock range (m)");
             CheckRange(m.MaxAspect, 0.1, Math.PI, $"{m.Name} max aspect (rad)");

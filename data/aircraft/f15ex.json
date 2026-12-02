@@ -23,6 +23,7 @@
   "gunAmmo": 920,
   "missiles": [
     { "name": "AIM-9X", "count": 4 },
-    { "name": "AIM-120D", "count": 8 }
+    { "name": "AIM-120D", "count": 8 },
+    { "name": "ARM", "count": 2 }
   ]
 }
