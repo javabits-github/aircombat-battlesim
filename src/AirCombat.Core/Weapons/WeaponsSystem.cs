@@ -71,7 +71,7 @@ public sealed class WeaponsSystem
         var fleeing = Math.Max(0.0, Vec3.Dot(targetVel, toTarget.Normalized));
         var targetSpeed = targetVel.Length; // the estimated airspeed (the post-break radial speed)
         var launchSpeed = type.Speed + launcher.Speed;
-        var rne = MissileKinematics.NoEscapeRange(type, launcher.Pos.Z, launchSpeed, estPos.Z, fleeing, targetSpeed, MissileKinematics.EvadeReactionTime, _sim.Weather);
+        var rne = MissileKinematics.NoEscapeRange(type, launcher.Pos.Z, launchSpeed, estPos.Z, fleeing, targetSpeed, MissileKinematics.EvadeReactionTime, _sim.WeatherAt(launcher.Pos));
         var maxLaunch = Math.Min(type.LaunchRange, Math.Max(0.0, rne)) * launchPct;
         if (dist > maxLaunch) return false;
 
@@ -225,14 +225,14 @@ public sealed class WeaponsSystem
         if (m.LauncherIsGround)
         {
             var site = _sim.GetGroundUnit(m.LauncherId);
-            radarRange = site is SamSite s ? s.RadarRange * _sim.Weather.SensorFactor : 0;
             launcherPos = site?.Pos ?? Vec3.Zero;
+            radarRange = site is SamSite s ? s.RadarRange * _sim.WeatherAt(launcherPos).SensorFactor : 0;
         }
         else
         {
             var air = _sim.GetAircraft(m.LauncherId);
-            radarRange = (air?.Model.RadarRange ?? 0) * _sim.Weather.SensorFactor;
             launcherPos = air?.Pos ?? Vec3.Zero;
+            radarRange = (air?.Model.RadarRange ?? 0) * _sim.WeatherAt(launcherPos).SensorFactor;
         }
 
         // The RCS the launcher's radar sees: aspect-dependent (T2.3) — the angle between
@@ -619,7 +619,7 @@ public sealed class WeaponsSystem
             // set the direction and load factor, so the drag sees the turn. A no-op for the
             // legacy constant-speed model. This runs before the position update so the
             // missile moves at its new speed this tick.
-            MissileKinematics.StepSpeed(m, dt, _sim.Weather);
+            MissileKinematics.StepSpeed(m, dt, _sim.WeatherAt(m.Pos));
 
             var prev = m.Pos;
             m.Pos = m.Pos + m.Vel * dt;
@@ -895,7 +895,7 @@ public sealed class WeaponsSystem
         // the only energy model).
         var hasEnergy = MissileKinematics.HasEnergyModel(m.Type);
         var maxG = hasEnergy
-            ? Math.Min(m.Type.MaxTurnG, MissileKinematics.AeroG(m.Type, m.Speed, m.Pos.Z, _sim.Weather))
+            ? Math.Min(m.Type.MaxTurnG, MissileKinematics.AeroG(m.Type, m.Speed, m.Pos.Z, _sim.WeatherAt(m.Pos)))
             : m.Type.MaxTurnG;
 
         if (angle < 1e-6)
@@ -959,7 +959,7 @@ public sealed class WeaponsSystem
         var lethal = m.Type.EffectiveLethalRadius;
         var geometry = lethal * lethal / (lethal * lethal + missDistance * missDistance);
         var gFactor = Math.Exp(-0.14 * Math.Max(0.0, m.TargetG - 2.0));
-        var pk = m.Type.Pk * geometry * gFactor * _sim.Weather.MissileFactor;
+        var pk = m.Type.Pk * geometry * gFactor * _sim.WeatherAt(m.Pos).MissileFactor;
         if (!m.Type.IsRadarGuided)
             pk *= IrRearHemisphereFactor(target, m);
         return MathUtil.Clamp(pk, 0.0, 1.0);
@@ -977,7 +977,7 @@ public sealed class WeaponsSystem
         var lethal = m.Type.EffectiveLethalRadius;
         var geometry = lethal * lethal / (lethal * lethal + missDistance * missDistance);
         var gFactor = Math.Exp(-0.14 * Math.Max(0.0, m.TargetG - 2.0));
-        return MathUtil.Clamp(m.Type.Pk * geometry * gFactor * _sim.Weather.MissileFactor, 0.0, 1.0);
+        return MathUtil.Clamp(m.Type.Pk * geometry * gFactor * _sim.WeatherAt(m.Pos).MissileFactor, 0.0, 1.0);
     }
 
     /// <summary>

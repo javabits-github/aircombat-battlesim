@@ -937,8 +937,9 @@ public sealed class Pilot
         TickGate(sim, dt); // an expired reaction decision applies before the branches run
         // Reset the roll each tick; only an active roll-based maneuver re-sets it.
         RollCommand = 0;
-        _sensorFactor = sim.Weather.SensorFactor; // keep the sensor-range gate current
-        _weather = sim.Weather; // keep the launch-envelope range estimate current (T2.1b)
+        var w = sim.WeatherAt(a.Pos); // T3.3: the field at the jet's own position/altitude
+        _sensorFactor = w.SensorFactor; // keep the sensor-range gate current
+        _weather = w; // keep the launch-envelope range estimate current (T2.1b)
 
         var ew = sim.GetEwSuite(a.Id);
 
@@ -1338,7 +1339,7 @@ public sealed class Pilot
     private bool InVisualRange(BattleSimulation sim, Contact c)
     {
         var a = Aircraft;
-        var w = sim.Weather;
+        var w = sim.WeatherAt(a.Pos); // T3.3: visual range at the jet's own location (the front)
         var visualRange = a.Model.VisualRange * w.Visibility * (1.0 - 0.5 * w.Precipitation);
         return (c.EstimatedPosition - a.Pos).Length < visualRange;
     }
@@ -1565,7 +1566,9 @@ public sealed class Pilot
                     double? missileTurnRate = null;
                     if (mawSpeed > MinReliableMissileSpeed && threat is { } t)
                     {
-                        var aeroG = MissileKinematics.AeroG(t.Type, mawSpeed, t.Pos.Z, sim.Weather);
+                        // T3.3: the field at the MAW's *estimated* threat position (honest:
+                        // the pilot infers the weather where it thinks the missile is).
+                        var aeroG = MissileKinematics.AeroG(t.Type, mawSpeed, t.Pos.Z, sim.WeatherAt(threatPos));
                         missileTurnRate = Math.Min(t.Type.MaxTurnG, aeroG) * FlightModel.G / mawSpeed;
                     }
                     SelectEvadeManeuver(threatPos, missileTurnRate, threatVel);

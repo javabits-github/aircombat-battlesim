@@ -181,7 +181,10 @@ public sealed class SensorSystem
             }
 
             var contacts = new List<Contact>(8);
-            var w = _sim.Weather;
+            // T3.3: the sensor feels the weather at the observer's own position (the front's
+            // cloud/rain/visibility band here). With no spatial variation this is the global
+            // weather itself, so existing battles are bit-for-bit unchanged.
+            var w = _sim.WeatherAt(a.Pos);
 
             // Emission control (T2.4b): an aircraft with its radar off (a silent stealth
             // jet) makes no radar fixes — the effective range is zero, so the radar branch
