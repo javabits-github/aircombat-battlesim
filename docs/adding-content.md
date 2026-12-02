@@ -450,6 +450,53 @@ the battle to opposite corners instead of clustering both teams in one.
 round-trip, elevation sources, preview); `TerrainTests` loads the shipped sample maps and
 checks their heightmaps; `JsonLoadingTests` round-trips the map format.
 
+## Adding weather
+
+Weather is plain data (`Weather`, a `Scenario` property) — a new weather is a new preset
+method on `Weather` (or a `new Weather { … }` in a scenario), not a new type. The
+parameters are base values, each of which can oscillate over the battle clock
+(`<base> + <amplitude>·sin(2π·t/period + phase)`; a zero amplitude is static), and the
+derived factors (`SensorFactor`, `MissileFactor`, `IrFactor`, `WindVector`,
+`SeaLevelDensity`) follow from them:
+
+- **Static presets** — `Clear()`, `Overcast()`, `Storm()` (the historical fixed
+  conditions).
+- **Time-varying presets** — `ClearVarying()`, `OvercastVarying()`, `StormVarying()`
+  (D1: the conditions oscillate over the battle clock, e.g. a storm that surges and
+  lulls).
+- **Spatial presets (T3.3)** — `FrontalPassage(mapWidth?)` (mostly clear air + a cold
+  front sweeping east across the map: extra cloud/rain, reduced visibility, cooler air,
+  a wind shift; the band scales to 10% of the theater, minimum 10 km) and `Shear()`
+  (calm clear air whose wind veers and strengthens with altitude — a low-level jet).
+
+The spatial presets make the weather a **field**: conditions vary by *location* (the
+front) and *altitude* (the wind shear), so every consumer (sensors, flight model,
+missiles, pilots) samples the field at its own position via `sim.WeatherAt(pos)` — a
+jet inside the front's band has shorter sensor ranges and a shifted wind, and pilots at
+different altitudes fly in different winds. With every spatial parameter at zero the
+field is constant and `WeatherAt` returns the weather itself, so a battle without
+spatial parameters is bit-for-bit the historical single-condition behaviour.
+
+The global `Weather` properties keep reporting the **reference conditions** (the HUD
+header and the TacView weather line show them, annotated with a `+ front` / `+ shear`
+marker when present); the local effects are per-position and not part of the summary.
+
+### Using it
+
+- **Terminal:** `dotnet run --project src/AirCombat.Terminal -- --scenario modern
+  --weather front` (or `shear`; the historical names: `clear`, `overcast`, `storm`,
+  `clear-varying`, `overcast-varying`, `storm-varying`). The front's band scales to the
+  scenario's map (or the `--map` override, if given).
+
+### What guards it
+
+`WeatherTests` pins the time-varying contract (static = historical values, oscillation
+bounded, determinism); `WeatherFieldTests` pins the spatial contract (constant field =
+the weather itself, shear profile with altitude, front sweep over time, blend bounds,
+clamping, determinism); `SpatialWeatherSimTests` pins the sim-level wiring (a fronted
+battle diverges from its no-front twin, spatial battles are deterministic);
+`ProgramTests` covers the CLI presets.
+
 ## Verification checklist
 
 After adding any content:

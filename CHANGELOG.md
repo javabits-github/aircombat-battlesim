@@ -3,6 +3,15 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **T3.3(c) — the terminal can fight in spatial weather: `--weather front` / `shear`** (2026-12-02). The final sub-part of T3.3, completing the task (the *spatial* half of D1). The terminal's `--weather` option now accepts the two spatial presets:
+  - **`front`** — a cold front sweeping across the map (mostly clear air + a band of heavy cloud, rain, reduced visibility, cooler air and a wind shift moving east from the west edge, plus low-level shear). The front's band scales to the theater: 10% of the map width, minimum 10 km — so the same preset reads plausibly on a 40 km skirmish box or a 400 km era map (and scales to a `--map` override, if given).
+  - **`shear`** — calm, mostly clear air whose wind veers and strengthens with altitude (a 15 m/s low-level jet over 3 km): isolates the altitude-shear mechanism.
+  - `ResolveWeather` gains the battle area (the map override now runs before the weather override in `CreateSim`, so a `--map` + `--weather front` combination scales the band to the map that will actually be used). The `Cli` docs and the usage line (which was missing `--weather` entirely) now list the full preset set.
+  - **Tests (5 new; Terminal 106 → 111, suite 782 → 787)**: the known-presets theory gains `front`/`shear`; the front's band scales with the area (10 km / 40 km / fixed 20 km without one); the spatial presets are spatial (the front has a front, the shear does not); and `CreateSim("skirmish", …, "front")` builds a battle whose weather is spatial with the 10 km band.
+  - **Verification**: `dotnet build` 0 warnings; full suite green; headless smoke runs (`--non-interactive --ticks 300 --scenario skirmish --weather front|shear`) play out cleanly.
+  - **Docs**: `docs/adding-content.md` — a new "Adding weather" section (the three preset families, the spatial field + `sim.WeatherAt`, the reference-conditions convention, CLI usage, guards).
+  - **T3.3 is complete**: conditions now vary by time (D1, 2026-11-26), location, and altitude; every consumer samples the field at its own position; a zero-spatial-variation battle is bit-for-bit the historical behaviour. Next on the roadmap: T3.4 (engineering hardening).
+
 - [x] **T3.3(b) — every consumer samples the weather field at its own position** (2026-12-02). The second sub-part of T3.3: the field from T3.3(a) now drives the battle. New `BattleSimulation.WeatherAt(pos)` (`Weather.At(pos, Area.Width, Area.Depth)`) replaces the single global `sim.Weather` read in every per-entity consumer:
   - **Flight model** (the sim's physics step): `WeatherAt(a.Pos)` — the jet feels the wind shear at its own altitude (wind drift) and the local temperature/density where the front is.
   - **Air sensors** (`SensorSystem.UpdateContacts`): sampled at the observer's position — a jet inside the front's band has shorter radar/visual/IR/IRST ranges.

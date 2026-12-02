@@ -66,9 +66,10 @@ public sealed record CliOptions
     public double? SensorPct { get; init; }
 
     /// <summary>
-    /// Optional weather preset name (<c>clear</c>, <c>overcast</c>, <c>storm</c>, or the
-    /// time-varying <c>clear-varying</c> / <c>overcast-varying</c> / <c>storm-varying</c>);
-    /// null = keep the scenario's default weather (clear).
+    /// Optional weather preset name (<c>clear</c>, <c>overcast</c>, <c>storm</c>, the
+    /// time-varying <c>clear-varying</c> / <c>overcast-varying</c> / <c>storm-varying</c>,
+    /// or the spatial <c>front</c> / <c>shear</c>); null = keep the scenario's default
+    /// weather (clear).
     /// </summary>
     public string? WeatherName { get; init; }
 }
