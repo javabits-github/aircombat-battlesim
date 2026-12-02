@@ -162,11 +162,31 @@ internal static class Program
         if (sensorPct is { } pct)
             scenario = scenario.WithSensorPct(pct);
 
+        // Optional map override: load a map file and use it as the battle area. The
+        // scenario's unit placements scale proportionally to the map's size (see
+        // Scenario.WithArea), so a 400×400 map spreads the battle out instead of
+        // clustering both teams in one corner. This runs before the weather override so a
+        // spatial preset (a front) scales its band to the map that will actually be used.
+        if (mapPath != null)
+        {
+            try
+            {
+                scenario = scenario.WithArea(MapLoader.Load(ResolveMapPath(mapPath)));
+            }
+            catch (Exception ex) when (ex is InvalidDataException or FileNotFoundException)
+            {
+                error = $"could not load map '{mapPath}': {ex.Message}";
+                return null!;
+            }
+        }
+
         // Optional weather override (a --weather preset). Null = keep the scenario's default
-        // (clear). A *-varying* preset makes the conditions change over the battle.
+        // (clear). A *-varying* preset makes the conditions change over the battle; the
+        // spatial presets (front, shear) scale to the battle area (the front's band is
+        // 10% of the map, minimum 10 km).
         if (weatherName is { } wn)
         {
-            var weather = ResolveWeather(wn, out var weatherError);
+            var weather = ResolveWeather(wn, scenario.Area, out var weatherError);
             if (weather is null)
             {
                 error = weatherError;
@@ -186,23 +206,6 @@ internal static class Program
             Console.Error.WriteLine($"warning: could not load the missile data directory ({ex.Message}); using built-in missiles");
         }
 
-        // Optional map override: load a map file and use it as the battle area. The
-        // scenario's unit placements scale proportionally to the map's size (see
-        // Scenario.WithArea), so a 400×400 map spreads the battle out instead of
-        // clustering both teams in one corner.
-        if (mapPath != null)
-        {
-            try
-            {
-                scenario = scenario.WithArea(MapLoader.Load(ResolveMapPath(mapPath)));
-            }
-            catch (Exception ex) when (ex is InvalidDataException or FileNotFoundException)
-            {
-                error = $"could not load map '{mapPath}': {ex.Message}";
-                return null!;
-            }
-        }
-
         error = null;
         return scenario.Build();
     }
@@ -210,10 +213,13 @@ internal static class Program
     /// <summary>
     /// Resolve a <c>--weather</c> preset name to a <see cref="Weather"/>. The static presets
     /// (<c>clear</c>, <c>overcast</c>, <c>storm</c>) are the historical fixed conditions; the
-    /// <c>*-varying</c> presets make the conditions oscillate over the battle clock. Returns
-    /// null and an error message for an unknown name.
+    /// <c>*-varying</c> presets make the conditions oscillate over the battle clock; the
+    /// spatial presets (<c>front</c>, <c>shear</c>) make the conditions vary across the map
+    /// and with altitude (T3.3). <paramref name="area"/> (the battle area) scales the
+    /// front's band to the theater; null = a fixed 20 km band. Returns null and an error
+    /// message for an unknown name.
     /// </summary>
-    internal static Weather? ResolveWeather(string name, out string? error)
+    internal static Weather? ResolveWeather(string name, BattleArea? area, out string? error)
     {
         switch (name.ToLowerInvariant())
         {
@@ -223,8 +229,10 @@ internal static class Program
             case "clear-varying": error = null; return Weather.ClearVarying();
             case "overcast-varying": error = null; return Weather.OvercastVarying();
             case "storm-varying": error = null; return Weather.StormVarying();
+            case "front": error = null; return Weather.FrontalPassage(area?.Width);
+            case "shear": error = null; return Weather.Shear();
             default:
-                error = $"unknown weather '{name}' (expected clear, overcast, storm, or a *-varying variant)";
+                error = $"unknown weather '{name}' (expected clear, overcast, storm, a *-varying variant, front, or shear)";
                 return null;
         }
     }
@@ -362,7 +370,7 @@ internal static class Program
     internal static int Fail(string message)
     {
         Console.Error.WriteLine($"error: {message}");
-        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--lockloss <file>] [--events <file>] [--map <file>] [--scenario <name>] [--scale <n>] [--launch-pct <0..1>] [--sensor-pct <0..1>]");
+        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--lockloss <file>] [--events <file>] [--map <file>] [--scenario <name>] [--scale <n>] [--launch-pct <0..1>] [--sensor-pct <0..1>] [--weather <name>]");
         return 1;
     }
 

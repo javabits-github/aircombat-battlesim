@@ -116,7 +116,6 @@ public sealed class GroundSensorSystem
     /// <summary>Rebuild the contact picture for every operational ground radar.</summary>
     public void Update()
     {
-        var w = _sim.Weather;
         foreach (var g in _sim.GroundUnits)
         {
             if (!g.Alive)
@@ -132,6 +131,11 @@ public sealed class GroundSensorSystem
                 _ => (0.0, 0.0),
             };
             if (range <= 0) continue;
+
+            // T3.3: the radar feels the weather at its own location (the front's band here;
+            // a ground antenna sits at the surface, so the wind shear adds nothing). With no
+            // spatial variation this is the global weather itself.
+            var w = _sim.WeatherAt(g.Position);
 
             var contacts = new List<Contact>(8);
             var baseRange = range * w.SensorFactor;

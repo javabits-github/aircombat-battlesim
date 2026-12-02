@@ -59,7 +59,7 @@ determinism (a stable order is a stable result):
 
 | # | Step | What it does |
 |---|------|--------------|
-| 0 | **Clock + weather** | `Time += dt`, then `Weather.Advance(dt)` — the weather clock tracks the sim clock, so every consumer below reads the same current conditions this tick (a no-op on the values for static weather). |
+| 0 | **Clock + weather** | `Time += dt`, then `Weather.Advance(dt)` — the weather clock tracks the sim clock, so every consumer below reads the same current conditions this tick (a no-op on the values for static weather). Consumers that need *local* conditions (physics, sensors, missiles) sample the spatial field at their own position via `sim.WeatherAt(pos)` (T3.3). |
 | 1 | **Air sensors** | `Sensors.UpdateContacts()` — each aircraft's radar/visual/IR-lock/IRST sensors build its contact picture. An aircraft with its radar off (a silent stealth jet, T2.4b) makes no radar fixes and reports `RadarState.Off`; its passive sensors are unaffected. |
 | 2 | **Ground sensors** | `GroundSensors.Update()` — ground radars and SAM fire-control radars update their tracks. |
 | 3 | **Data link** | `DataLink.Update()` — aircraft share contacts with same-faction peers (independent of the sharer's own radar state). The link is not ideal (T3.2(e)): a receiver merges the faction's picture from `DatalinkPhysics.Latency` (1 s) ago, each shared contact's quality falls with the receiver→target range, and enemy jamming near the receiver loads the link (degrading the whole shared picture). The engagement picture is shared without delay. |
@@ -194,6 +194,17 @@ the single most important design rule in the project.
   is a base value that can oscillate over the battle clock (`base + amplitude·sin(2π·t/period +
   phase)`); a zero amplitude is static, so the historical fixed weather is unchanged. The
   oscillation is a pure function of the sim clock (no RNG, no wall clock) → deterministic.
+  It is also a *spatial field* (T3.3): conditions can vary by location and altitude through
+  two mechanisms, both pure functions of (position, time) — a **wind shear** (the wind
+  veers and strengthens with altitude, building over its scale height: 0 at the surface,
+  → full at altitude) and a **moving front** (a line of bad weather — extra cloud, rain,
+  cooler air, a wind shift — that sweeps across the map at its speed; the transition is a
+  linear blend over the front's width, and the t = 0 anchor is a fraction of the map).
+  Consumers that need local conditions sample the field at the entity's position
+  (`sim.WeatherAt(pos)` → `Weather.At`); with every spatial parameter at zero (the default)
+  the field is constant and `At` returns the weather itself, so existing battles are
+  bit-for-bit unchanged. The global `Weather` properties (the HUD summary, the TacView
+  line, the battle-start event) keep reporting the reference conditions.
 
 The payoff: adding a new airframe, missile, or map is a **data change**, not a code
 change, and it needs no per-type special cases anywhere in the sim.

@@ -68,9 +68,11 @@ public class ProgramTests
     [InlineData("clear-varying")]
     [InlineData("overcast-varying")]
     [InlineData("storm-varying")]
+    [InlineData("front")]
+    [InlineData("shear")]
     public void ResolveWeather_Known_Presets_Return_A_Weather(string name)
     {
-        var weather = Program.ResolveWeather(name, out var error);
+        var weather = Program.ResolveWeather(name, null, out var error);
         Assert.Null(error);
         Assert.NotNull(weather);
     }
@@ -78,18 +80,53 @@ public class ProgramTests
     [Fact]
     public void ResolveWeather_Storm_Is_Wetter_Than_Clear()
     {
-        var storm = Program.ResolveWeather("storm", out _)!;
-        var clear = Program.ResolveWeather("clear", out _)!;
+        var storm = Program.ResolveWeather("storm", null, out _)!;
+        var clear = Program.ResolveWeather("clear", null, out _)!;
         Assert.True(storm.Precipitation > clear.Precipitation);
     }
 
     [Fact]
     public void ResolveWeather_Unknown_Name_Is_An_Error()
     {
-        var weather = Program.ResolveWeather("bogus", out var error);
+        var weather = Program.ResolveWeather("bogus", null, out var error);
         Assert.Null(weather);
         Assert.NotNull(error);
         Assert.Contains("bogus", error);
+    }
+
+    [Fact]
+    public void ResolveWeather_Front_Scales_Its_Band_To_The_Area()
+    {
+        // The front's band is 10% of the theater (minimum 10 km): the same preset reads
+        // plausibly on a 40 km skirmish box or a 400 km era map. Without an area, a fixed
+        // 20 km band.
+        var small = new BattleArea { Name = "small", Width = 40_000, Depth = 40_000, BlueBase = Vec3.Zero, RedBase = new Vec3(40_000, 40_000, 0) };
+        var large = new BattleArea { Name = "large", Width = 400_000, Depth = 400_000, BlueBase = Vec3.Zero, RedBase = new Vec3(400_000, 400_000, 0) };
+        Assert.Equal(10_000, Program.ResolveWeather("front", small, out _)!.FrontWidth, 9);
+        Assert.Equal(40_000, Program.ResolveWeather("front", large, out _)!.FrontWidth, 9);
+        Assert.Equal(20_000, Program.ResolveWeather("front", null, out _)!.FrontWidth, 9);
+    }
+
+    [Fact]
+    public void ResolveWeather_The_Spatial_Presets_Are_Spatial()
+    {
+        var front = Program.ResolveWeather("front", null, out _)!;
+        Assert.True(front.HasSpatialVariation);
+        Assert.True(front.HasFront);
+        var shear = Program.ResolveWeather("shear", null, out _)!;
+        Assert.True(shear.HasSpatialVariation);
+        Assert.False(shear.HasFront);
+    }
+
+    [Fact]
+    public void CreateSim_Front_Weather_Builds_A_Spatial_Battle()
+    {
+        var sim = Program.CreateSim("skirmish", 1234, null, 1.0, 1.0, null, "front", out var error);
+        Assert.Null(error);
+        Assert.NotNull(sim);
+        Assert.True(sim!.Weather.HasSpatialVariation);
+        // The skirmish box is 40 km, so the front's band scales to 10 km.
+        Assert.Equal(10_000, sim.Weather.FrontWidth, 9);
     }
 
     // --- ResolveMapPath ----------------------------------------------------------------

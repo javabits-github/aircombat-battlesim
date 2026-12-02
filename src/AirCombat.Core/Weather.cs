@@ -16,6 +16,18 @@ namespace AirCombat.Core;
 /// <see cref="Advance"/> is called by the simulation once per tick; every consumer that reads
 /// <see cref="Weather"/> (sensors, the flight model, missiles, the HUD) then sees the current
 /// conditions, so a slowly-varying wind or building cloud cover plays out over the battle.</para>
+///
+/// <para><b>Spatial variation (T3.3).</b> The weather is a <i>field</i>: conditions can also
+/// vary by <see cref="At">location and altitude</see>. Two mechanisms, both pure functions of
+/// (position, time) — no RNG, so the determinism contract holds: a <b>wind shear</b> (the
+/// wind veers and strengthens with altitude, building over the <see cref="ShearHeight"/>
+/// scale) and a <b>moving front</b> (a line of bad weather — extra cloud, rain, a wind shift
+/// — that sweeps across the map at <see cref="FrontSpeed"/>). With every spatial parameter at
+/// zero (the default) the field is constant: <see cref="At"/> returns the weather itself, so
+/// existing battles are bit-for-bit unchanged. Consumers that need local conditions (the
+/// flight model, sensors, missiles) sample the field at the entity's position via
+/// <c>sim.WeatherAt(pos)</c> instead of reading the single global values; the global
+/// properties (the HUD summary, the TacView line) keep reporting the reference conditions.</para>
 /// </summary>
 public sealed class Weather
 {
@@ -113,12 +125,159 @@ public sealed class Weather
     /// <summary>Oscillation amplitude for temperature (°C); 0 = steady.</summary>
     public double TemperatureAmplitude { get => _temperatureAmp; set => _temperatureAmp = value; }
 
+    // --- Spatial variation (T3.3): how the conditions vary across the map and with
+    //     altitude. Every parameter defaults to "no effect" (zero), so a weather without
+    //     spatial parameters is sampled identically at every point — the historical
+    //     single-condition behaviour, bit-for-bit. ---
+
+    /// <summary>Wind shear magnitude (m/s) at full altitude: the extra wind the profile adds; 0 = no shear.</summary>
+    public double ShearSpeed { get; set; }
+
+    /// <summary>Heading (rad, 0 = north) the shear wind blows toward.</summary>
+    public double ShearHeading { get; set; }
+
+    /// <summary>Altitude scale (m) over which the shear builds up from the surface (0 = no shear).</summary>
+    public double ShearHeight { get; set; } = 4_000;
+
+    /// <summary>Speed (m/s) at which the front moves; 0 = a static band (the effect still varies by location).</summary>
+    public double FrontSpeed { get; set; }
+
+    /// <summary>Heading (rad, 0 = north) the front travels toward.</summary>
+    public double FrontHeading { get; set; }
+
+    /// <summary>Width (m) of the front's transition zone: the blend is 1 a half-width behind the line, 0 a half-width ahead.</summary>
+    public double FrontWidth { get; set; } = 15_000;
+
+    /// <summary>The front line's anchor at t = 0, as a fraction of the map width (0 = west edge, 1 = east edge, 0.5 = center).</summary>
+    public double FrontOriginX { get; set; } = 0.5;
+
+    /// <summary>The front line's anchor at t = 0, as a fraction of the map depth (0 = south edge, 1 = north edge, 0.5 = center).</summary>
+    public double FrontOriginY { get; set; } = 0.5;
+
+    /// <summary>Cloud-cover delta the front adds (fraction, may be negative); 0 = no effect.</summary>
+    public double FrontCloudDelta { get; set; }
+
+    /// <summary>Precipitation delta the front adds (fraction, may be negative); 0 = no effect.</summary>
+    public double FrontPrecipitationDelta { get; set; }
+
+    /// <summary>Visibility delta the front adds (fraction, usually negative); 0 = no effect.</summary>
+    public double FrontVisibilityDelta { get; set; }
+
+    /// <summary>Temperature delta the front adds (°C, usually negative — a cold front); 0 = no effect.</summary>
+    public double FrontTemperatureDelta { get; set; }
+
+    /// <summary>Wind delta (m/s) the front adds — the thermal wind across the front; 0 = no effect.</summary>
+    public double FrontWindDelta { get; set; }
+
+    /// <summary>Heading (rad, 0 = north) the front's wind blows toward.</summary>
+    public double FrontWindHeading { get; set; }
+
+    /// <summary>Whether the weather varies across space (a wind shear and/or a front).</summary>
+    public bool HasSpatialVariation =>
+        ShearSpeed != 0 || HasFront;
+
+    /// <summary>Whether a front is present (any non-zero front effect).</summary>
+    public bool HasFront =>
+        FrontCloudDelta != 0 || FrontPrecipitationDelta != 0 || FrontVisibilityDelta != 0 ||
+        FrontTemperatureDelta != 0 || FrontWindDelta != 0;
+
     /// <summary>
     /// Advance the weather clock by <paramref name="dt"/> seconds. The simulation calls this
     /// once per tick; the current parameter values (and thus the derived factors) then reflect
     /// the new time. A no-op on the values when every amplitude is zero (static weather).
     /// </summary>
     public void Advance(double dt) => Time += dt;
+
+    // --- Spatial sampling (T3.3) ------------------------------------------------------
+
+    /// <summary>
+    /// Sample the weather field at <paramref name="pos"/>: the conditions an entity at that
+    /// point experiences. The result is a <see cref="Weather"/> snapshot — the current
+    /// (time-varying) values plus the spatial terms (the wind shear at the position's
+    /// altitude and the front's effect at its location) folded into the base values, with
+    /// zero amplitudes (a frozen instant). All derived quantities (<see cref="WindVector"/>,
+    /// <see cref="SeaLevelDensity"/>, <see cref="SensorFactor"/>, …) then follow from the
+    /// local conditions, so a consumer that reads the snapshot sees exactly what the entity
+    /// feels.
+    ///
+    /// <para><b>Backward compatible:</b> when the weather has no spatial variation (every
+    /// spatial parameter at zero) the field is constant, and this returns <c>this</c> —
+    /// the same object, the same values, no allocation — so existing battles are
+    /// bit-for-bit unchanged.</para>
+    ///
+    /// <para><paramref name="mapWidth"/>/<paramref name="mapDepth"/> (meters) resolve the
+    /// front's map-relative anchor (<see cref="FrontOriginX"/>/<see cref="FrontOriginY"/>
+    /// are fractions of the map). They are only needed when a front is present; the
+    /// simulation supplies them via <c>sim.WeatherAt(pos)</c>. A front without map
+    /// dimensions is a caller error and throws.</para>
+    /// </summary>
+    public Weather At(Vec3 pos, double? mapWidth = null, double? mapDepth = null)
+    {
+        if (!HasSpatialVariation)
+            return this; // a spatially constant field: the same conditions everywhere
+
+        var blend = FrontBlend(pos, mapWidth, mapDepth);
+
+        // The local wind vector: the current (time-varying) base wind, plus the altitude
+        // shear, plus the front's thermal wind (scaled by the blend).
+        var wind = WindVector;
+        if (ShearSpeed != 0)
+            wind = wind + Vec3.FromHeading(ShearHeading) * ShearSpeed * ShearProfile(pos.Z, ShearHeight);
+        if (FrontWindDelta != 0)
+            wind = wind + Vec3.FromHeading(FrontWindHeading) * FrontWindDelta * blend;
+
+        var speed = wind.Length;
+        return new Weather
+        {
+            // The snapshot stores the (clamped) values it will report: a zero-amplitude
+            // weather's getters return the stored values exactly, so the snapshot is a
+            // frozen instant of the field at (pos, Time). (The wind is decomposed from the
+            // vector — a ~1e-16 round-trip, deterministic; a dead-calm wind keeps the base
+            // heading, since a zero vector has none.)
+            WindSpeed = MathUtil.Clamp(speed, 0, 60),
+            WindHeading = speed > 1e-9 ? Vec3.HeadingOf(wind) : WindHeading,
+            Visibility = MathUtil.Clamp(Visibility + FrontVisibilityDelta * blend, 0, 1),
+            CloudCover = MathUtil.Clamp(CloudCover + FrontCloudDelta * blend, 0, 1),
+            Precipitation = MathUtil.Clamp(Precipitation + FrontPrecipitationDelta * blend, 0, 1),
+            Temperature = MathUtil.Clamp(Temperature + FrontTemperatureDelta * blend, -60, 60),
+        };
+    }
+
+    /// <summary>
+    /// The front's blend factor at <paramref name="pos"/>: 1 fully behind the front (inside
+    /// its weather), 0 fully ahead, and a linear ramp across the transition zone
+    /// (<see cref="FrontWidth"/>). The front line is its t = 0 anchor (a map fraction,
+    /// resolved against <paramref name="mapWidth"/>/<paramref name="mapDepth"/>) advanced
+    /// along its travel direction by <c>FrontSpeed · Time</c>; the signed distance along
+    /// that direction is negative behind the line. A pure function of (position, time) —
+    /// deterministic. Returns 0 when no front is present.
+    /// </summary>
+    public double FrontBlend(Vec3 pos, double? mapWidth = null, double? mapDepth = null)
+    {
+        if (!HasFront) return 0;
+        if (mapWidth is not { } width || mapDepth is not { } depth || width <= 0 || depth <= 0)
+            throw new ArgumentException(
+                "The front's map-relative origin cannot be resolved: pass the map width and depth.",
+                nameof(mapWidth));
+
+        var dir = Vec3.FromHeading(FrontHeading);
+        var ax = FrontOriginX * width + dir.X * FrontSpeed * Time;
+        var ay = FrontOriginY * depth + dir.Y * FrontSpeed * Time;
+        // Signed distance along the travel direction: negative = behind the front (inside).
+        var d = (pos.X - ax) * dir.X + (pos.Y - ay) * dir.Y;
+        // A zero-width front is a sharp step; otherwise a linear ramp over FrontWidth.
+        return FrontWidth <= 0 ? (d < 0 ? 1.0 : 0.0) : MathUtil.Clamp(0.5 - d / FrontWidth, 0, 1);
+    }
+
+    /// <summary>
+    /// The shear profile at an altitude: <c>1 − e^(−z/H)</c> — 0 at the surface, rising
+    /// smoothly toward 1 with altitude (63% at one scale height, 86% at two). The wind
+    /// shear is added in proportion to this, so the surface keeps the base wind and the
+    /// full shear is felt only at altitude. A non-positive scale height means "fully built
+    /// at all altitudes" (a degenerate but harmless configuration).
+    /// </summary>
+    private static double ShearProfile(double z, double height) =>
+        height <= 0 ? 1.0 : 1.0 - Math.Exp(-Math.Max(0, z) / height);
 
     // mean + amplitude·sin(2π·Time/period + phase). A zero amplitude returns the mean exactly
     // (and skips the trig), so static weather is bit-for-bit the historical behaviour.
@@ -189,6 +348,51 @@ public sealed class Weather
         Temperature = 8, TemperatureAmplitude = 4,
     };
 
+    // --- Spatial presets (T3.3 — conditions that vary by location and/or altitude) ---
+
+    /// <summary>
+    /// A cold front sweeping across the map: mostly clear air with a band of heavy cloud,
+    /// rain, cooler air and a wind shift moving across the theater (10 m/s ≈ 36 km/h, a
+    /// brisk frontal passage), plus low-level wind shear. The front starts at the west edge
+    /// and moves east; <paramref name="mapWidth"/> (meters) scales the band's width to the
+    /// theater (10% of the map, minimum 10 km), so the same preset reads plausibly on a
+    /// 40 km skirmish box or a 400 km modern map. Without a width, a fixed 20 km band.
+    /// </summary>
+    public static Weather FrontalPassage(double? mapWidth = null)
+    {
+        var width = mapWidth is { } w ? Math.Max(10_000, 0.10 * w) : 20_000;
+        return new Weather
+        {
+            WindSpeed = 4, WindHeading = Math.PI / 2,
+            Visibility = 1.0,
+            CloudCover = 0.1,
+            Temperature = 15,
+            FrontSpeed = 10, FrontHeading = Math.PI / 2, // eastward, from the west edge
+            FrontWidth = width,
+            FrontOriginX = 0.0, FrontOriginY = 0.5,
+            FrontCloudDelta = 0.7,         // 0.1 → 0.8 inside the front
+            FrontPrecipitationDelta = 0.5, // 0 → 0.5
+            FrontVisibilityDelta = -0.4,   // 1.0 → 0.6
+            FrontTemperatureDelta = -8,    // 15 → 7 °C
+            FrontWindDelta = 12, FrontWindHeading = Math.PI / 4, // a veer inside the front
+            ShearSpeed = 8, ShearHeading = Math.PI / 3, ShearHeight = 4_000,
+        };
+    }
+
+    /// <summary>
+    /// Wind shear: calm, mostly clear air whose wind veers and strengthens with altitude
+    /// (a 15 m/s shear building over 3 km — a low-level jet). No front, no cloud: this
+    /// isolates the altitude-shear mechanism (the flight model feels it through wind drift
+    /// and air density; pilots at different altitudes fly in different winds).
+    /// </summary>
+    public static Weather Shear() => new Weather
+    {
+        WindSpeed = 5, WindHeading = Math.PI / 2,
+        Visibility = 1.0,
+        CloudCover = 0.1,
+        ShearSpeed = 15, ShearHeading = Math.PI / 3, ShearHeight = 3_000,
+    };
+
     // --- Derived quantities (read the *current* values, so they vary with the clock) ---
 
     /// <summary>Wind as a velocity vector (m/s) the air mass moves with.</summary>
@@ -226,7 +430,13 @@ public sealed class Weather
     public double IrFactor =>
         MathUtil.Clamp(1.0 - 0.5 * CloudCover - 0.4 * Precipitation, 0.1, 1.0);
 
-    /// <summary>A one-line human-readable description of the current conditions (for the HUD/log).</summary>
+    /// <summary>
+    /// A one-line human-readable description of the current conditions (for the HUD/log).
+    /// When the weather carries spatial variation, a short marker notes it (the local
+    /// effects themselves are per-position and not part of the reference summary).
+    /// </summary>
     public string Summary =>
-        $"wind {WindSpeed:F0}m/s, vis {Visibility:P0}, cloud {CloudCover:P0}, precip {Precipitation:P0}, {Temperature:F0}°C";
+        $"wind {WindSpeed:F0}m/s, vis {Visibility:P0}, cloud {CloudCover:P0}, precip {Precipitation:P0}, {Temperature:F0}°C"
+        + (HasFront ? " + front" : "")
+        + (ShearSpeed != 0 ? " + shear" : "");
 }

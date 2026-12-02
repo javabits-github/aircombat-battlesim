@@ -5,6 +5,7 @@ using AirCombat.Core.EW;
 using AirCombat.Core.Ground;
 using AirCombat.Core.Sensors;
 using AirCombat.Core.Squadrons;
+using AirCombat.Core.Vectors;
 using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core;
@@ -370,6 +371,16 @@ public sealed class BattleSimulation
     /// </summary>
     public int FlyingCount(Faction faction) => Aircraft.Count(a => a.Alive && !a.Landed && a.Faction == faction);
 
+    /// <summary>
+    /// Sample the weather field (T3.3) at a position: the conditions an entity at that point
+    /// experiences — the wind shear at its altitude and the front's effect at its location,
+    /// folded into the current (time-varying) values. This is the position-aware lookup that
+    /// replaces reading the single global <see cref="Weather"/> for per-entity consumers
+    /// (the flight model, the sensors, the missiles, the pilots). With no spatial variation
+    /// (the default) it returns the global weather itself, so existing battles are unchanged.
+    /// </summary>
+    public Weather WeatherAt(Vec3 pos) => Weather.At(pos, Area.Width, Area.Depth);
+
     /// <summary>Advance the battle by one fixed step.</summary>
     public void Tick(double dt)
     {
@@ -416,8 +427,11 @@ public sealed class BattleSimulation
             // A pilot-less aircraft (added without a pilot) flies wings-level, no climb,
             // no roll.
             var pilot = _pilots.TryGetValue(a.Id, out var p) ? p : null;
+            // T3.3: the weather the jet feels is the field at its own position/altitude
+            // (wind shear with height, the front at its location) — not the single global
+            // conditions. With no spatial variation this is the global weather itself.
             FlightModel.Step(a, pilot?.TurnCommand ?? 0.0, pilot?.ClimbCommand ?? 0.0,
-                pilot?.RollCommand ?? 0.0, dt, Weather, ground);
+                pilot?.RollCommand ?? 0.0, dt, WeatherAt(a.Pos), ground);
             // The only way physics kills an aircraft is a terrain impact (missile
             // kills happen in the weapons step below), so a death here is a crash. The
             // aircraft was alive at the top of the loop (the continue above), so any
