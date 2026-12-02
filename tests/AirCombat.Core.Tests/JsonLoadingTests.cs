@@ -339,15 +339,15 @@ public class JsonLoadingTests
     {
         var dir = TestData.MissilesDataDir();
         var files = Directory.GetFiles(dir, "*.json");
-        // The repo ships 24 missile types (four generic + twenty named, incl. five
+        // The repo ships 25 missile types (four generic + twenty-one named, incl. five
         // cold-war early missiles); pin the set so a dropped file is caught.
         var catalog = MissileTypeLoader.LoadDirectory(dir);
-        Assert.Equal(24, catalog.Missiles.Count);
-        Assert.Equal(24, files.Length);
+        Assert.Equal(25, catalog.Missiles.Count);
+        Assert.Equal(25, files.Length);
         var names = catalog.Missiles.Select(m => m.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
         var expected = new[]
         {
-            "AIM-120D", "AIM-7", "AIM-9X", "ARH", "ASRAAM", "IR", "IRIS-T", "MICA-EM",
+            "AIM-120D", "AIM-7", "AIM-9X", "ARH", "ARM", "ASRAAM", "IR", "IRIS-T", "MICA-EM",
             "MICA-IR", "Meteor", "PL-10", "PL-15", "R-27", "R-33", "R-35", "R-73", "R-77",
             "SAM", "SARH",
             // Cold-war early missiles (no re-acquire: 0 = a decoy is permanent).

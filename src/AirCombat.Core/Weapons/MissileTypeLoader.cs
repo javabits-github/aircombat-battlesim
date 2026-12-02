@@ -7,7 +7,7 @@ namespace AirCombat.Core.Weapons;
 /// without recompiling — the same data-driven approach as aircraft and maps. Example:
 /// <code>
 /// {
-///   "name": "IR", "foxNumber": 1, "isRadarGuided": false,
+///   "name": "IR", "foxNumber": 1, "isRadarGuided": false, "isAntiRadiation": false,
 ///   "speed": 850, "maxRange": 28000, "launchRange": 8000, "lockRange": 4000,
 ///   "maxAspect": 1.2, "maxTurnG": 45, "pk": 0.95, "proximity": 18, "lethalRadius": 4.5,
 ///   "seekerRange": 4000, "seekerError": 15,
@@ -27,6 +27,13 @@ public sealed class MissileTypeFile
     public int FoxNumber { get; set; }
     /// <summary>Whether the missile is radar-guided (false = IR/heat-seeking).</summary>
     public bool IsRadarGuided { get; set; }
+    /// <summary>
+    /// Whether the seeker is anti-radiation (T3.2(c)): it can home on a radiating emitter.
+    /// A ground-launched one homes on its target's jammer (home-on-jam); an air-launched
+    /// one (an ARM) selects and homes on the best radiating emitter (SEAD). Optional —
+    /// defaults to false (a normal radar-guided seeker tracks the RCS return).
+    /// </summary>
+    public bool IsAntiRadiation { get; set; }
     /// <summary>Flight speed (m/s).</summary>
     public double Speed { get; set; }
     /// <summary>Maximum range (m, energy-limited).</summary>
@@ -103,6 +110,7 @@ public sealed class MissileTypeFile
             Name = Name,
             FoxNumber = FoxNumber,
             IsRadarGuided = IsRadarGuided,
+            IsAntiRadiation = IsAntiRadiation,
             Speed = Speed,
             MaxRange = MaxRange,
             LaunchRange = LaunchRange,

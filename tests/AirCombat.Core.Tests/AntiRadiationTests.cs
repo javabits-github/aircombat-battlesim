@@ -1,0 +1,355 @@
+using System.IO;
+using AirCombat.Core.Air;
+using AirCombat.Core.Entities;
+using AirCombat.Core.EW;
+using AirCombat.Core.Ground;
+using AirCombat.Core.Sensors;
+using AirCombat.Core.Vectors;
+using AirCombat.Core.Weapons;
+using static AirCombat.Core.Tests.SimFixture;
+
+namespace AirCombat.Core.Tests;
+
+/// <summary>
+/// T3.2(c): anti-radiation seeking — the two roles that share <c>MissileType.IsAntiRadiation</c>:
+/// <list type="bullet">
+/// <item><b>ARM/SEAD</b>: an air-launched anti-radiation missile selects and homes on the best
+/// radiating emitter (a ground SAM site, or a radiating aircraft) — SAM-priority, then nearest —
+/// and re-selects if its target stops radiating.</item>
+/// <item><b>Home-on-jam</b>: a ground-launched anti-radiation missile (a SAM) locks onto its
+/// target's <i>jammer</i> while it transmits — a bright beacon that gives the seeker a tighter
+/// lock than the RCS return alone. Jamming is a double-edged sword: it blinds the enemy's
+/// sensors (T3.2(a)) but beacons its missiles.</item>
+/// </list>
+/// The mechanism lives in <c>WeaponsSystem</c> (<c>IsRadiating</c>/<c>IsBeacon</c>/
+/// <c>UpdateArmTarget</c>); these tests drive it through the public <c>StepMissiles</c> and
+/// entity state. The tests construct missiles directly (bypassing the launch gate) so they
+/// pin the seeker behaviour in isolation; the pilot's SEAD trigger is pinned separately.
+/// </summary>
+public class AntiRadiationTests
+{
+    /// <summary>The shipped ARM type from <c>data/missiles/arm.json</c> (the data file is the source of truth).</summary>
+    private static MissileType ArmType() =>
+        MissileTypeLoader.Load(Path.Combine(TestData.MissilesDataDir(), "arm.json"));
+
+    /// <summary>A SAM site (radiating — a live ground radar is always transmitting) at <paramref name="pos"/>.</summary>
+    private static SamSite NewSamSite(BattleSimulation sim, Faction faction, Vec3 pos)
+    {
+        var site = new SamSite(sim.NextId(), MissileTypes.Sam, 8)
+        {
+            Name = faction.ToString() + " SAM",
+            Faction = faction,
+            Position = pos,
+        };
+        site.RadarState = RadarState.Search; // operational ground radars radiate continuously
+        sim.AddGroundUnit(site);
+        return site;
+    }
+
+    /// <summary>An early-warning radar (a radiating ground emitter that is not a SAM site).</summary>
+    private static GroundRadar NewGroundRadar(BattleSimulation sim, Faction faction, Vec3 pos)
+    {
+        var radar = new GroundRadar(sim.NextId())
+        {
+            Name = faction.ToString() + " EW",
+            Faction = faction,
+            Position = pos,
+            Range = 80_000,
+            Height = 100,
+        };
+        radar.RadarState = RadarState.Search;
+        sim.AddGroundUnit(radar);
+        return radar;
+    }
+
+    /// <summary>
+    /// A stationary enemy aircraft at <paramref name="pos"/>, with an EW suite whose jammer
+    /// state is driven by <paramref name="jamming"/> (the suite's <c>Update</c> is run once so
+    /// the private <c>Jamming</c> flag reflects the pilot's <c>JammerOn</c> decision).
+    /// </summary>
+    private static Aircraft NewTarget(BattleSimulation sim, Faction faction, Vec3 pos, bool jamming)
+    {
+        var a = NewAircraft(sim, faction, pos, model: ConvModel(jammerRange: 30_000));
+        a.Speed = 0; // stationary target — the seeker converges on a fixed point
+        sim.Aircraft.Add(a);
+        var ew = sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = a });
+        a.JammerOn = jamming;
+        ew.Update(sim); // publishes Jamming (the weapons system reads the suite, not the pilot flag)
+        return a;
+    }
+
+    /// <summary>Launch an ARM directly at <paramref name="aimAt"/> (bypassing the launch gate).</summary>
+    private static Missile LaunchArm(BattleSimulation sim, Aircraft launcher, Vec3 aimAt, int? targetId)
+    {
+        var type = ArmType();
+        var m = new Missile(sim.NextId())
+        {
+            Type = type,
+            LauncherId = launcher.Id,
+            Faction = launcher.Faction,
+            TargetId = targetId,
+            OriginalTargetId = targetId,
+            Pos = launcher.Pos,
+            Vel = (aimAt - launcher.Pos).Normalized * type.Speed,
+            // Skip the post-boost coast so the seeker is live from the first tick — these
+            // tests pin the seeker behaviour in isolation, not the boost phase.
+            State = MissileState.Seek,
+            CoastTime = 0,
+        };
+        sim.Missiles.Add(m);
+        return m;
+    }
+
+    /// <summary>Launch a SAM directly at <paramref name="target"/> from <paramref name="site"/>.</summary>
+    private static Missile LaunchSam(BattleSimulation sim, SamSite site, Aircraft target)
+    {
+        var m = new Missile(sim.NextId())
+        {
+            Type = site.Missile,
+            LauncherId = site.Id,
+            LauncherIsGround = true,
+            Faction = site.Faction,
+            TargetId = target.Id,
+            OriginalTargetId = target.Id,
+            Pos = site.Position + new Vec3(0, 0, 10),
+            Vel = (target.Pos - site.Position).Normalized * site.Missile.Speed,
+        };
+        sim.Missiles.Add(m);
+        return m;
+    }
+
+    // --- ARM/SEAD: the seeker selects and homes on radiating emitters ----------------
+
+    [Fact]
+    public void An_Arm_Homes_On_A_Radiating_Sam_And_Hits_It()
+    {
+        // The roadmap's named test: an ARM homes on a radiating SAM. A blue fighter launches
+        // the ARM at a red SAM site ~29 km away; the site's fire-control radar radiates
+        // continuously, so the seeker holds a clean beacon lock all the way in. The ARM is
+        // subsonic (a real HARM is ~Mach 0.9), so the ~29 km flight takes ~100 s.
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(10_000, 10_000, 8_000));
+        launcher.Heading = 0.785; // toward the site (northeast)
+        sim.Aircraft.Add(launcher);
+        var site = NewSamSite(sim, Faction.Red, new Vec3(30_000, 30_000, 0));
+
+        var m = LaunchArm(sim, launcher, site.Position, site.Id);
+
+        var minDist = double.MaxValue;
+        for (var i = 0; i < 1200 && m.State != MissileState.Dead; i++)
+        {
+            sim.Weapons.StepMissiles(0.1);
+            minDist = Math.Min(minDist, (m.Pos - site.Position).Length);
+        }
+
+        Assert.Equal(MissileState.Dead, m.State);
+        // It got inside the proximity fuse (a clean beacon lock converges on the site)…
+        Assert.True(minDist < ArmType().Proximity,
+            $"The ARM should have closed to the fuse ({ArmType().Proximity} m); closest {minDist:F0} m");
+        // …and the site took damage (the PK roll is deterministic under the fixed seed).
+        Assert.True(site.Integrity < 1.0, $"The ARM should have damaged the SAM site (integrity {site.Integrity:F2})");
+    }
+
+    [Fact]
+    public void An_Arm_Prefers_A_Sam_Site_Over_Nearer_Other_Emitters()
+    {
+        // SAM-priority: with a SAM site, an early-warning radar, and a radiating aircraft all
+        // in seeker range, the ARM selects the SAM site even though the others are nearer.
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(10_000, 10_000, 8_000));
+        sim.Aircraft.Add(launcher);
+        var site = NewSamSite(sim, Faction.Red, new Vec3(30_000, 30_000, 0));   // ~28 km — the farthest
+        var radar = NewGroundRadar(sim, Faction.Red, new Vec3(20_000, 20_000, 0)); // ~15 km
+        var air = NewTarget(sim, Faction.Red, new Vec3(16_000, 16_000, 8_000), jamming: false); // ~9 km
+
+        var m = LaunchArm(sim, launcher, site.Position, targetId: null); // no designation: the seeker picks
+
+        sim.Weapons.StepMissiles(0.1); // one tick: UpdateArmTarget runs before the target is resolved
+
+        Assert.Equal(site.Id, m.TargetId);
+    }
+
+    [Fact]
+    public void An_Arm_Homes_On_A_Radiating_Aircraft_When_No_Sam_Is_In_Range()
+    {
+        // The ARM's fallback: with no ground emitter in range, it homes on a radiating
+        // (radar-on) aircraft — the user-confirmed "any radiating emitter" scope.
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(10_000, 10_000, 8_000));
+        sim.Aircraft.Add(launcher);
+        var air = NewTarget(sim, Faction.Red, new Vec3(16_000, 16_000, 8_000), jamming: false);
+        air.RadarOn = true; // radiating (a radar-on aircraft is an emitter)
+
+        var m = LaunchArm(sim, launcher, air.Pos, targetId: null);
+
+        sim.Weapons.StepMissiles(0.1);
+
+        Assert.Equal(air.Id, m.TargetId);
+    }
+
+    [Fact]
+    public void An_Arm_Ignores_A_Silent_Aircraft()
+    {
+        // Emission discipline (T2.4b): a stealth aircraft flying silent (radar off) and not
+        // jamming is not an emitter — the ARM must not select it.
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(10_000, 10_000, 8_000));
+        sim.Aircraft.Add(launcher);
+        var silent = NewTarget(sim, Faction.Red, new Vec3(16_000, 16_000, 8_000), jamming: false);
+        silent.RadarOn = false; // silent: no radar, no jammer
+
+        var m = LaunchArm(sim, launcher, silent.Pos, targetId: null);
+
+        sim.Weapons.StepMissiles(0.1);
+
+        Assert.Null(m.TargetId); // no emitter in range — the ARM goes dark
+    }
+
+    [Fact]
+    public void An_Arm_Reselects_When_Its_Target_Stops_Radiating()
+    {
+        // The ARM is homing on a SAM site; the site is destroyed mid-flight. The seeker
+        // re-selects the next best emitter (the early-warning radar) and resets its track.
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(10_000, 10_000, 8_000));
+        sim.Aircraft.Add(launcher);
+        var site = NewSamSite(sim, Faction.Red, new Vec3(30_000, 30_000, 0));
+        var radar = NewGroundRadar(sim, Faction.Red, new Vec3(20_000, 20_000, 0));
+
+        var m = LaunchArm(sim, launcher, site.Position, site.Id);
+        sim.Weapons.StepMissiles(0.1);
+        Assert.Equal(site.Id, m.TargetId); // it is homing on the site
+
+        // The site is destroyed (e.g. by another ARM): it stops radiating.
+        site.Alive = false;
+        site.Integrity = 0;
+        site.RadarState = RadarState.Off;
+
+        m.SeekerTrack = new KalmanTrack(5); // a live (now stale) track on the dead site
+        sim.Weapons.StepMissiles(0.1);
+
+        Assert.Equal(radar.Id, m.TargetId); // re-selected the next best emitter
+        Assert.NotNull(m.SeekerTrack);      // a fresh track was started on the new emitter
+    }
+
+    [Fact]
+    public void An_Arm_Goes_Dark_When_No_Emitter_Is_In_Range()
+    {
+        // Its target stops radiating and no other emitter is in range: the ARM goes dark
+        // (no target) and coasts straight on its last velocity until one appears or it
+        // runs out of fuel.
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(10_000, 10_000, 8_000));
+        sim.Aircraft.Add(launcher);
+        var site = NewSamSite(sim, Faction.Red, new Vec3(30_000, 30_000, 0));
+
+        var m = LaunchArm(sim, launcher, site.Position, site.Id);
+        sim.Weapons.StepMissiles(0.1);
+        Assert.Equal(site.Id, m.TargetId);
+
+        site.Alive = false;
+        site.Integrity = 0;
+        site.RadarState = RadarState.Off;
+
+        var velBefore = m.Vel;
+        sim.Weapons.StepMissiles(0.1);
+
+        Assert.Null(m.TargetId);
+        Assert.Equal(velBefore, m.Vel); // coasting straight — no guidance without an emitter
+    }
+
+    // --- Home-on-jam: the SAM's missile locks onto the target's jammer ----------------
+
+    [Fact]
+    public void HomeOnJam_A_Jamming_Target_Gives_The_Sam_A_Tighter_Seeker_Lock()
+    {
+        // Two identical battles (same seed): the only difference is that in one the target
+        // is jamming. The SAM's anti-radiation seeker locks onto the jammer — a bright
+        // beacon — so its measurement noise (and its converged track error) is tighter than
+        // the RCS-return lock in the non-jamming battle.
+        var (beaconSigma, beaconErr) = RunSamAtTarget(jamming: true);
+        var (plainSigma, plainErr) = RunSamAtTarget(jamming: false);
+
+        // The beacon halves the seeker error and drops the range term (a fixed 4 m for the
+        // built-in SAM); the plain lock keeps the base + range term (> 8 m).
+        Assert.Equal(MissileTypes.Sam.SeekerError * 0.5, beaconSigma, precision: 9);
+        Assert.True(plainSigma > MissileTypes.Sam.SeekerError,
+            $"The non-jamming lock should keep the base + range term (got {plainSigma:F2} m)");
+        // And the tighter measurement noise converges to a tighter track on the target.
+        Assert.True(beaconErr < plainErr,
+            $"The jamming (beacon) track should be tighter ({beaconErr:F2} m vs {plainErr:F2} m)");
+    }
+
+    [Fact]
+    public void HomeOnJam_A_NonJamming_Target_Gets_No_Beacon()
+    {
+        // The double-edged sword cuts both ways: a target that is NOT jamming gives the SAM's
+        // seeker no beacon — it falls back to the normal RCS-return lock (base + range term).
+        // This is what makes the quiet window (T3.2(b)) worth it: go silent and the enemy's
+        // missiles lose their bright beacon.
+        var (sigma, _) = RunSamAtTarget(jamming: false);
+
+        Assert.True(sigma > MissileTypes.Sam.SeekerError * 0.5,
+            $"A non-jamming target must not beacon (got {sigma:F2} m; the beacon would be {MissileTypes.Sam.SeekerError * 0.5:F2} m)");
+    }
+
+    [Fact]
+    public void A_Normal_Radar_Missile_Is_Not_Affected_By_The_Targets_Jammer()
+    {
+        // Control: a normal (non-anti-radiation) radar-guided seeker tracks the RCS return
+        // and is not affected by the target's own emissions — jamming does not change its
+        // lock quality either way. (It is the launcher's *sensors* that jamming degrades —
+        // T3.2(a) — not the missile's active seeker.)
+        var jammingSigma = RunSarhAtTarget(jamming: true);
+        var plainSigma = RunSarhAtTarget(jamming: false);
+
+        Assert.Equal(jammingSigma, plainSigma, precision: 9);
+    }
+
+    /// <summary>
+    /// Runs a SAM at a stationary target (jamming or not) for 10 s and returns the seeker
+    /// track's final measurement noise and position error. Same seed ⇒ same RNG stream, so
+    /// the two runs differ only in the beacon term.
+    /// </summary>
+    private static (double MeasSigma, double TrackError) RunSamAtTarget(bool jamming)
+    {
+        var sim = NewSim();
+        var site = NewSamSite(sim, Faction.Blue, new Vec3(10_000, 10_000, 0));
+        var target = NewTarget(sim, Faction.Red, new Vec3(20_000, 20_000, 8_000), jamming);
+        var m = LaunchSam(sim, site, target);
+
+        for (var i = 0; i < 100 && m.State != MissileState.Dead; i++)
+            sim.Weapons.StepMissiles(0.1);
+
+        var track = Assert.IsType<KalmanTrack>(m.SeekerTrack);
+        Assert.True(track.HasFix);
+        return (track.MeasSigma, (track.Position - target.Pos).Length);
+    }
+
+    /// <summary>Same as <see cref="RunSamAtTarget"/> but with a normal (non-anti-radiation) SARH.</summary>
+    private static double RunSarhAtTarget(bool jamming)
+    {
+        var sim = NewSim();
+        var site = NewSamSite(sim, Faction.Blue, new Vec3(10_000, 10_000, 0));
+        var target = NewTarget(sim, Faction.Red, new Vec3(20_000, 20_000, 8_000), jamming);
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Sarh,
+            LauncherId = site.Id,
+            LauncherIsGround = true,
+            Faction = site.Faction,
+            TargetId = target.Id,
+            OriginalTargetId = target.Id,
+            Pos = site.Position + new Vec3(0, 0, 10),
+            Vel = (target.Pos - site.Position).Normalized * MissileTypes.Sarh.Speed,
+        };
+        sim.Missiles.Add(m);
+
+        for (var i = 0; i < 100 && m.State != MissileState.Dead; i++)
+            sim.Weapons.StepMissiles(0.1);
+
+        var track = Assert.IsType<KalmanTrack>(m.SeekerTrack);
+        Assert.True(track.HasFix);
+        return track.MeasSigma;
+    }
+}

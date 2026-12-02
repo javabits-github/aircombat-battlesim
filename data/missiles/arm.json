@@ -1,0 +1,18 @@
+{
+  "name": "ARM",
+  "foxNumber": 3,
+  "isRadarGuided": true,
+  "isAntiRadiation": true,
+  "speed": 300,
+  "maxRange": 45000,
+  "launchRange": 35000,
+  "lockRange": 30000,
+  "maxAspect": 1.2,
+  "maxTurnG": 30,
+  "pk": 0.95,
+  "proximity": 35,
+  "lethalRadius": 30,
+  "seekerRange": 40000,
+  "seekerError": 12,
+  "reacquireDelay": 3.0
+}

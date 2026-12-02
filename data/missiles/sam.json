@@ -2,6 +2,7 @@
   "name": "SAM",
   "foxNumber": 0,
   "isRadarGuided": true,
+  "isAntiRadiation": true,
   "speed": 1400,
   "maxRange": 30000,
   "launchRange": 25000,
