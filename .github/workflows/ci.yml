@@ -10,18 +10,20 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: 1
-
 jobs:
   build-and-test:
     name: Build + test
+    # T3.4(b): the golden-hash determinism canary (DeterminismTests.ModernBattle_Hashes_To_The_Golden,
+    # a Slow test) runs in the Test step below and must hold on every platform. Its golden
+    # constant was computed on Windows, so running it here on Linux verifies Linux-matches-Windows.
+    # Once a windows-latest runner is available, complete the bidirectional check with a matrix:
+    #   strategy:
+    #     matrix:
+    #       os: [ ubuntu-latest, windows-latest ]
+    #   runs-on: ${{ matrix.os }}
+    # and add ${{ matrix.os }} to the concurrency group above so the two legs don't cancel each other.
     runs-on: ubuntu-latest
     steps:
-      - name: Configure Git for public GitHub repos
-        run: git config --global url."https://oauth2:${{ secrets.GITHUB }}@github.com/".insteadOf "https://github.com/"
-
-    
       - name: Checkout
         uses: actions/checkout@v4
 

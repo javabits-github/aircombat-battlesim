@@ -1,3 +1,4 @@
+using System.Globalization;
 using AirCombat.Core.Vectors;
 
 namespace AirCombat.Core;
@@ -32,6 +33,10 @@ namespace AirCombat.Core;
 public sealed class Weather
 {
     private const double TwoPi = 2.0 * Math.PI;
+
+    // T3.4(f): the summary is product output (the HUD, the TacView log) — format it in the
+    // invariant culture so a comma-decimal machine renders the same string.
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     // --- Base values (set via the public property setters) ---
     private double _windSpeed;
@@ -436,7 +441,7 @@ public sealed class Weather
     /// effects themselves are per-position and not part of the reference summary).
     /// </summary>
     public string Summary =>
-        $"wind {WindSpeed:F0}m/s, vis {Visibility:P0}, cloud {CloudCover:P0}, precip {Precipitation:P0}, {Temperature:F0}°C"
+        $"wind {WindSpeed.ToString("F0", Inv)}m/s, vis {Visibility.ToString("P0", Inv)}, cloud {CloudCover.ToString("P0", Inv)}, precip {Precipitation.ToString("P0", Inv)}, {Temperature.ToString("F0", Inv)}°C"
         + (HasFront ? " + front" : "")
         + (ShearSpeed != 0 ? " + shear" : "");
 }

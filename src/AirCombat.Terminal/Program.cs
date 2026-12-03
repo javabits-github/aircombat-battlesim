@@ -541,7 +541,7 @@ internal static class Program
                         // the split is exactly the line count (the -1 guard is a no-op now but
                         // keeps the count correct if a trailing newline ever returns).
                         // cur = cursor after the write.
-                        diag.WriteLine($"t={t / 3600:00}:{t / 60 % 60:00}:{t % 60:00} frameH={frame.Split('\n').Length - (frame.EndsWith('\n') ? 1 : 0)} " +
+                        diag.WriteLine($"t={Inv(t / 3600, "00")}:{Inv(t / 60 % 60, "00")}:{Inv(t % 60, "00")} frameH={frame.Split('\n').Length - (frame.EndsWith('\n') ? 1 : 0)} " +
                                        $"win={SafeInt(() => Console.WindowWidth)}x{SafeInt(() => Console.WindowHeight)} " +
                                        $"buf={SafeInt(() => Console.BufferWidth)}x{SafeInt(() => Console.BufferHeight)} " +
                                        $"cur={SafeInt(() => Console.CursorLeft)},{SafeInt(() => Console.CursorTop)} events={sim.Events.Count}");
@@ -569,7 +569,7 @@ internal static class Program
         var t = (int)sim.Time;
         Console.WriteLine();
         Console.WriteLine($"=== {sim.Area.Name} — {sim.Result ?? "in progress"} ===");
-        Console.WriteLine($"Time: {t / 3600:00}:{t / 60 % 60:00}:{t % 60:00}");
+        Console.WriteLine($"Time: {Inv(t / 3600, "00")}:{Inv(t / 60 % 60, "00")}:{Inv(t % 60, "00")}");
         if (tacviewFile != null)
             Console.WriteLine($"TacView: {tacviewFile} (open in TacView to replay)");
         foreach (var faction in new[] { Faction.Blue, Faction.Red })
@@ -582,7 +582,7 @@ internal static class Program
                 // A landed jet is retired (still Alive, but on the ground): show "Landed"
                 // rather than the pilot's Dead state, which would read as a loss.
                 var state = a.Landed ? "Landed" : sim.GetPilot(a.Id)?.State.ToString() ?? "none";
-                Console.WriteLine($"  {a.Callsign,-12} pos ({a.Pos.X,6:F0},{a.Pos.Y,6:F0}) hdg {hdg,6:F0}°  {state,-8} contacts {a.Contacts.Count}");
+                Console.WriteLine($"  {a.Callsign,-12} pos ({Inv(a.Pos.X, "F0"),6},{Inv(a.Pos.Y, "F0"),6}) hdg {Inv(hdg, "F0"),6}°  {state,-8} contacts {a.Contacts.Count}");
             }
         }
         var kills = sim.Events.Count(e => e.Type == SimEventType.Kill);
@@ -628,10 +628,10 @@ internal static class Program
             var (lat, lon, alt) = e.ToGeo(geo);
             Console.WriteLine(
                 $"  {kind,-14} #{e.Id,-5} {e.Name,-16} " +
-                $"lat {lat,9:F5}  lon {lon,9:F5}  alt {alt,7:F0} m | " +
-                $"roll {e.Roll * 180 / Math.PI,5:F1}°  pitch {e.Pitch * 180 / Math.PI,5:F1}°  hdg {e.Heading * 180 / Math.PI,5:F0}° | " +
-                $"spd {e.Airspeed,6:F0}  {e.LoadFactor,4:F1}g  AoA {e.AngleOfAttack * 180 / Math.PI,4:F1}°  " +
-                $"fuel {e.Fuel,8:F0}  radar {e.RadarState,-6}  hp {e.Integrity:F2}");
+                $"lat {Inv(lat, "F5"),9}  lon {Inv(lon, "F5"),9}  alt {Inv(alt, "F0"),7} m | " +
+                $"roll {Inv(e.Roll * 180 / Math.PI, "F1"),5}°  pitch {Inv(e.Pitch * 180 / Math.PI, "F1"),5}°  hdg {Inv(e.Heading * 180 / Math.PI, "F0"),5}° | " +
+                $"spd {Inv(e.Airspeed, "F0"),6}  {Inv(e.LoadFactor, "F1"),4}g  AoA {Inv(e.AngleOfAttack * 180 / Math.PI, "F1"),4}°  " +
+                $"fuel {Inv(e.Fuel, "F0"),8}  radar {e.RadarState,-6}  hp {Inv(e.Integrity, "F2")}");
         }
     }
 }

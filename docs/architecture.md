@@ -156,8 +156,16 @@ the single most important design rule in the project.
   velocity, fuel, loadout, contacts, pilot). Many `Aircraft` instances share one
   `AircraftModel`.
 - **`MissileType` + `MissileCatalog`.** A missile is *self-describing*: its own Fox number
-  and radar-vs-IR flag, plus its flight/guidance tuning. Types live in a `MissileCatalog`
-  held by the battle (defaulting to the built-ins, or loaded from `data/missiles/*.json`).
+  and radar-vs-IR flag, plus its flight/guidance tuning. The Fox number also encodes the
+  seeker's guidance mode (T3.4): a **semi-active** seeker (Fox 2, SARH) is a passive
+  receiver that can only track while the *launcher's* radar keeps illuminating the target
+  — a shot whose illumination is lost (the target leaves the radar's range/aspect, is
+  jammed past burn-through, or the launcher turns away) goes blind and flies pitbull to
+  its last intercept solution, while an **active** seeker (Fox 3, ARH) homes
+  autonomously, fire-and-forget. That asymmetry is why the F-16's fire-and-forget
+  AIM-120 outperforms the MiG-29's lock-dependent R-27 against a maneuvering, jamming
+  defender. Types live in a `MissileCatalog` held by the battle (defaulting to the
+  built-ins, or loaded from `data/missiles/*.json`).
   An airframe *names* its missiles in its JSON; the names are resolved against the
   catalog at load time, so each airframe (in any era) fields its own realistic load.
   The flight model is a **boost/sustain/coast energy model** (T2.1): the type declares a
@@ -256,6 +264,15 @@ a live long-range missile on whom) is shared *without* delay: it is a coarse coo
 signal, and a missile's flight time dwarfs the link latency. None of this draws RNG — the
 latency, the range falloff, and the jamming load are pure functions of the geometry — so the
 determinism contract holds.
+
+**The picture order is explicit (T3.4).** The merge itself is an order-independent "best
+quality per target" reduction, so *which* contact a target has does not depend on merge
+order. But the *order of the resulting list* is a contract: consumers break ties by list
+position (a pilot's "first head-on threat", a SAM's nearest-target tie, the squadron's
+nearest-contact point). That order used to be whatever the backing `Dictionary` happened to
+enumerate — an implementation detail, not a guarantee. Every contact list the link (and the
+ground picture it draws on) now emits is **sorted by target id**, a total, stable,
+platform-independent order.
 
 **Jamming and burn-through (T3.2(a)).** A jamming target degrades a radar's picture in a
 *range-dependent* way, modeled by `JammingPhysics` (pure functions — no RNG, so the
@@ -374,6 +391,10 @@ them:
 - **Fixed timestep.** 0.1 s ticks; no variable `dt`, no wall clock.
 - **Fixed tick order.** The sense → decide → move → fire order above, over stably-ordered
   collections.
+- **Explicit collection order (T3.4).** Where a consumer reads a list in an order-sensitive
+  way (tie-breaks), the list's order is set by an explicit sort (e.g. contact pictures are
+  sorted by target id), never left to a `Dictionary`'s enumeration — an implementation
+  detail that is not part of the contract.
 - **No async, no concurrency, no DI.** Nothing can introduce a non-deterministic ordering.
 - **Observers are read-only.** The TacView exporter (and any future front-end) reads sim
   state and never mutates it or touches the RNG, so observing a battle cannot change it.
@@ -381,6 +402,29 @@ them:
 The contract is pinned by tests: `BattleSmokeTests` runs full battles twice with the same
 seed and asserts the trajectories, events, and outcomes are identical (the 80k-tick
 canaries are tagged `[Trait("Category", "Slow")]`).
+
+**Cross-platform (T3.4).** Determinism is not only *within* a platform — the same seed
+must give the same battle on Windows and Linux. `BattleFingerprint` (Core) reduces a
+battle to a stable SHA-256: the sequence of event types (exact enums) plus the durable
+final state (every aircraft / ground / ship, sorted by id, positions rounded to 1 m,
+invariant culture) plus the result. The coarse, culture-invariant serialization is immune
+to ulp-level floating-point drift and to the machine's culture, so the same battle hashes
+identically on every platform. `DeterminismTests` asserts a fixed-seed modern battle
+hashes to a committed golden constant (computed on Windows) — run in CI, it fails if any
+platform diverges — and that the fingerprint is stable for a fixed seed and distinct
+across seeds.
+
+**Culture independence (T3.4(f)).** The same discipline extends to *every* string the
+product emits: numeric formatting and parsing in Core (`Weather.Summary`, `Vec3.ToString`),
+the web viewer's SVG (`MapSvg`, `MapProjection`, `MapRenderer`, `ScaleBar`,
+`TerrainSurface`, `BattleRunner`), and the terminal (CLI parsing, the rendered frame,
+the display dumps) all use `CultureInfo.InvariantCulture` explicitly. A comma-decimal
+machine (de-DE, fr-FR, …) renders and parses byte-identical output — in the web viewer
+this is a correctness requirement, since "123,4" inside an SVG coordinate would parse as
+two numbers. `CultureRobustnessTests` (in the Core, Web, and Terminal test projects)
+pin the contract by producing each output under both the invariant and a de-DE culture
+and asserting byte-identity; CI runs with real ICU (the old
+`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` mask is gone — it hid exactly this class of bug).
 
 ## The front-ends
 
@@ -409,6 +453,7 @@ canaries are tagged `[Trait("Category", "Slow")]`).
 | Setup / maps | `src/AirCombat.Core/Scenario.cs`, `BattleArea.cs`, `MapLoader.cs`, `Terrain.cs`, `Weather.cs` |
 | Unified entity / geo / math | `Entities/IEntity.cs`, `Geo/GeoTransform.cs`, `Vectors/Vec3.cs` + `MathUtil.cs` |
 | TacView export | `src/AirCombat.Core/TacView/TacViewExporter.cs` |
+| Determinism fingerprint | `src/AirCombat.Core/BattleFingerprint.cs` (a stable, culture-invariant SHA-256 of a battle's outcome; the cross-platform canary + T3.5 validation harness) |
 | Data | `data/aircraft/` (34: modern + WWII + cold war), `data/missiles/` (24), `data/maps/` (9) |
 
 For the contributor's conventions and gotchas (namespaces, `init`-property timing, the

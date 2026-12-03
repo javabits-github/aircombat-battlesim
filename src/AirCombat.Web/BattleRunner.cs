@@ -1,3 +1,4 @@
+using System.Globalization;
 using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Entities;
@@ -27,6 +28,9 @@ public sealed class BattleRunner
 
     /// <summary>The number of cells per side when sampling the terrain for rendering.</summary>
     private const int TerrainGrid = 40;
+
+    // T3.4(f): the HUD event log renders in the user's browser — invariant culture.
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     /// <summary>The battle being run.</summary>
     public BattleSimulation Sim { get; }
@@ -174,7 +178,7 @@ public sealed class BattleRunner
         for (var i = start; i < Sim.Events.Count; i++)
         {
             var e = Sim.Events[i];
-            events.Add($"{e.Time,6:F0}s  {e.Type,-9} {e.Message}");
+            events.Add($"{e.Time.ToString("F0", Inv),6}s  {e.Type,-9} {e.Message}");
         }
 
         // The squadrons, for the HUD's selectable list (the interactivity seam).

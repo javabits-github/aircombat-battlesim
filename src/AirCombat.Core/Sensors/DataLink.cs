@@ -19,6 +19,16 @@ namespace AirCombat.Core.Sensors;
 /// engagement picture (who has a live long-range missile on whom) is shared without
 /// delay: it is a coarse coordination signal, and a missile's flight time dwarfs the
 /// link latency.
+///
+/// <para><b>Ordering is explicit (T3.4).</b> Every contact list this link produces — the
+/// per-aircraft picture and the faction-shared picture — is sorted by <see cref="Contact.TargetId"/>
+/// before it is handed to a consumer. The merge itself is an order-independent "best
+/// quality" reduction (so the *contact per target* is the same regardless of merge order),
+/// but the *order of the list* used to be whatever the backing <c>Dictionary</c> happened
+/// to enumerate, which is an implementation detail, not a contract: consumers break ties
+/// by list position (a pilot's "first head-on threat", a SAM's nearest-target tie), so
+/// determinism must not rest on the dictionary's internal ordering. Sorting by target id
+/// gives a total, stable, platform-independent order.</para>
 /// </summary>
 public sealed class DataLink
 {
@@ -149,7 +159,11 @@ public sealed class DataLink
                 }
             }
 
-            a.Contacts = merged.Values.ToList();
+            // Sort by target id: an explicit, total order (T3.4). The merge above is
+            // order-independent (best quality per target), so this does not change *which*
+            // contact each target has — only the list order consumers see, which used to
+            // rest on Dictionary enumeration.
+            a.Contacts = merged.Values.OrderBy(c => c.TargetId).ToList();
 
             // The faction-wide engagement picture (or just our own shots if we have no
             // data link): this is what the pilot's fire-control gate reads to avoid piling
@@ -239,7 +253,10 @@ public sealed class DataLink
         foreach (var c in _sim.GroundPicture(faction))
             dict[c.TargetId] = Better(dict.GetValueOrDefault(c.TargetId), c);
 
-        return dict.Values.ToList();
+        // Sorted by target id: the shared picture is consumed in list order (the merge
+        // into a receiver's picture, and the receiver's own tie-breaks), so its order is
+        // part of the determinism contract, not a Dictionary implementation detail (T3.4).
+        return dict.Values.OrderBy(c => c.TargetId).ToList();
     }
 
     private static Contact Better(Contact? existing, Contact candidate) =>

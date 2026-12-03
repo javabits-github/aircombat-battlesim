@@ -1,3 +1,4 @@
+using System.Globalization;
 using AirCombat.Core.Air;
 using AirCombat.Core.Entities;
 
@@ -57,6 +58,9 @@ public static class MapRenderer
     private const string Bullet = "#cbd5e1";
     private const string Wreck = "#64748b";
 
+    // T3.4(f): transforms and tooltips are rendered in the user's browser — invariant culture.
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
     /// <summary>
     /// Convert every entity in the frame into a drawable, ordered by draw layer. When
     /// <paramref name="proj"/> is supplied (the view's current projection, carrying the
@@ -83,7 +87,7 @@ public static class MapRenderer
             var headingDeg = e.Heading * 180 / Math.PI;
             // Place the symbol at its projected point, on the tilted ground plane. (The
             // negative heading rotation orients the dart: 0 = north, clockwise.)
-            var place = $"translate({px:F1},{py:F1}) {MapProjection.PlaneMatrix}";
+            var place = $"translate({px.ToString("F1", Inv)},{py.ToString("F1", Inv)}) {MapProjection.PlaneMatrix}";
 
             Drawable? d = e.Kind switch
             {
@@ -92,9 +96,9 @@ public static class MapRenderer
                 (int)EntityKind.Aircraft => e.Alive
                     ? new Drawable { Id = e.Id, Px = px, Py = py, GroundPy = groundPy, Fill = factionColor,
                         Shape = "aircraft", Size = 7 * (1 + e.Z / 15_000), HeadingDeg = headingDeg,
-                        Transform = place + $" rotate({-headingDeg:F1})", Layer = 2,
+                        Transform = place + $" rotate({(-headingDeg).ToString("F1", Inv)})", Layer = 2,
                         Label = e.Name,
-                        Tooltip = $"{e.Name} — {factionName} — {e.Z:F0} m — {e.Airspeed:F0} m/s — hdg {headingDeg:F0}°" }
+                        Tooltip = $"{e.Name} — {factionName} — {e.Z.ToString("F0", Inv)} m — {e.Airspeed.ToString("F0", Inv)} m/s — hdg {headingDeg.ToString("F0", Inv)}°" }
                     : new Drawable { Id = e.Id, Px = px, Py = py, GroundPy = groundPy, Fill = Wreck,
                         Shape = "wreck", Size = 5, Transform = place, Layer = 2,
                         Label = e.Name,

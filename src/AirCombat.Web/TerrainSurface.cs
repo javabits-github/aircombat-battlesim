@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace AirCombat.Web;
 
 /// <summary>
@@ -21,6 +23,10 @@ public static class TerrainSurface
         (800, 0x7a, 0x72, 0x68),  // high
         (1500, 0xc9, 0xc9, 0xc2), // peak
     };
+
+    // T3.4(f): the point coordinates are SVG attributes — invariant culture, so a
+    // comma-decimal browser renders the same geometry.
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     /// <summary>The elevation color for a height (meters): sea, then the ramp above.</summary>
     public static string TerrainColor(double h)
@@ -81,8 +87,8 @@ public static class TerrainSurface
             {
                 var h = grid[r][c];
                 var i = r * (n + 1) + c;
-                var pts = $"{vx[i]:F1},{vy[i]:F1} {vx[i + 1]:F1},{vy[i + 1]:F1} " +
-                          $"{vx[i + n + 2]:F1},{vy[i + n + 2]:F1} {vx[i + n + 1]:F1},{vy[i + n + 1]:F1}";
+                var pts = $"{vx[i].ToString("F1", Inv)},{vy[i].ToString("F1", Inv)} {vx[i + 1].ToString("F1", Inv)},{vy[i + 1].ToString("F1", Inv)} " +
+                          $"{vx[i + n + 2].ToString("F1", Inv)},{vy[i + n + 2].ToString("F1", Inv)} {vx[i + n + 1].ToString("F1", Inv)},{vy[i + n + 1].ToString("F1", Inv)}";
                 quads.Add($"<polygon points=\"{pts}\" fill=\"{TerrainColor(h)}\" />");
             }
         }
@@ -111,7 +117,7 @@ public static class TerrainSurface
                     _ => (0, (n - i) * cellD),
                 };
                 var (px, py) = proj.ProjectBase(x, y, sampler.HeightAt(x, y));
-                pts.Add($"{px:F1},{py:F1}");
+                pts.Add($"{px.ToString("F1", Inv)},{py.ToString("F1", Inv)}");
             }
             edges.Add($"<polyline points=\"{string.Join(' ', pts)}\" class=\"map-border\" fill=\"none\" />");
         }

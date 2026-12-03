@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace AirCombat.Core.Vectors;
 
 /// <summary>
@@ -14,6 +16,9 @@ public readonly struct Vec3
 
     /// <summary>The zero vector.</summary>
     public static Vec3 Zero => new(0, 0, 0);
+
+    /// <summary>Invariant culture for the <see cref="ToString"/> formatting (T3.4(f)).</summary>
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     /// <summary>Component-wise addition.</summary>
     public static Vec3 operator +(Vec3 a, Vec3 b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
@@ -51,6 +56,8 @@ public readonly struct Vec3
     /// <summary>Heading (radians) of a horizontal displacement, 0 = north, clockwise positive.</summary>
     public static double HeadingOf(Vec3 v) => Math.Atan2(v.X, v.Y);
 
-    /// <summary>Fixed-point "(x,y,z)" string for logs and the HUD.</summary>
-    public override string ToString() => $"({X:F0},{Y:F0},{Z:F0})";
+    /// <summary>Fixed-point "(x,y,z)" string for logs and the HUD (invariant culture, so a
+    /// comma-decimal machine renders the same string — T3.4(f)).</summary>
+    public override string ToString() =>
+        $"({X.ToString("F0", Inv)},{Y.ToString("F0", Inv)},{Z.ToString("F0", Inv)})";
 }

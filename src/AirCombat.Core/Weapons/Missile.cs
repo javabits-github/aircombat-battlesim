@@ -48,6 +48,24 @@ public sealed class MissileType
     /// </summary>
     public bool IsAntiRadiation { get; init; }
 
+    /// <summary>
+    /// Whether this missile's seeker is <b>semi-active</b> radar homing (SARH): a passive
+    /// receiver that can only track the target while the <i>launcher's</i> radar keeps
+    /// illuminating it. Derived from the Fox convention (2 = SARH) so a new missile is
+    /// self-describing: an active (ARH, Fox 3) or IR (Fox 1) seeker is <c>false</c> — it
+    /// homes autonomously, fire-and-forget, independent of the launcher.
+    ///
+    /// <para>A semi-active missile that loses the launcher's illumination (the target jacks
+    /// out of the radar's range/aspect, is jammed past burn-through, or the launcher turns
+    /// away) goes blind: its seeker can no longer track, so it flies pitbull to its last
+    /// intercept solution and — because the target has maneuvered off that stale point —
+    /// misses (see <c>WeaponsSystem</c>). This is the core of why a fire-and-forget ARH
+    /// (the F-16's AIM-120) outperforms a SARH (the MiG-29's R-27) against a maneuvering,
+    /// jamming defender: the F-16 can launch and then turn away freely, while the MiG-29 is
+    /// constrained to keep its radar on the F-16 or its own shot is lost.</para>
+    /// </summary>
+    public bool IsSemiActive => IsRadarGuided && FoxNumber == 2;
+
     /// <summary>Flight speed (m/s).</summary>
     public required double Speed { get; init; }
     /// <summary>Maximum range (m, energy-limited).</summary>

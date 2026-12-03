@@ -1,0 +1,79 @@
+using AirCombat.Core.Air;
+
+namespace AirCombat.Core.Tests;
+
+/// <summary>
+/// T3.4(b): the cross-platform determinism canary. A fixed-seed battle is run and its
+/// <see cref="BattleFingerprint"/> (a culture-invariant, 1 m-rounded SHA-256 of the
+/// event-type sequence + durable final state + result) is asserted to equal a committed
+/// golden constant. The same constant must hold on every CI platform (Windows + Linux):
+/// if a platform ever diverges — a floating-point, culture, or enumeration-order
+/// difference — the hash differs and the canary fails.
+///
+/// <para>The golden was computed on Windows. It is deliberately coarse (1 m positions,
+/// event *types* not messages) so that harmless ulp-level / culture differences cannot
+/// flip it, while any real divergence (a different event, a jet ending elsewhere, a
+/// different winner) does.</para>
+/// </summary>
+public class DeterminismTests
+{
+    private const double Tick = 0.1; // sim seconds per tick, matches the terminal
+
+    /// <summary>
+    /// The canonical cross-platform battle: the modern scenario (24 aircraft, twelve
+    /// data-driven types, ground + ships, all three missile guidance types, data links,
+    /// EW) at its default seed, run for a fixed 500 s. Rich enough to exercise every
+    /// code path; capped so CI stays fast and the snapshot is a fixed-length,
+    /// deterministic point in the battle.
+    /// </summary>
+    private static BattleSimulation RunCanonical()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+        var sim = Scenarios.ModernBattle(roster).WithMissileCatalog(TestData.MissileCatalog()).Build();
+        for (var i = 0; i < 5_000 && !sim.BattleOver; i++)
+            sim.Tick(Tick);
+        return sim;
+    }
+
+    /// <summary>
+    /// The golden fingerprint of <see cref="RunCanonical"/>. Computed on Windows; CI runs
+    /// the same battle on Linux and asserts the identical value. If this ever changes, a
+    /// behaviour change landed — investigate (and confirm it is intended and
+    /// cross-platform-stable) before updating the constant.
+    /// </summary>
+    private const string ModernBattleGolden = "54c021bb76eaeb1355e2f6ffc32cc0c27511a130c553e1f2c9e54d2033fd91e7";
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void ModernBattle_Hashes_To_The_Golden()
+    {
+        var actual = BattleFingerprint.Of(RunCanonical());
+        Assert.Equal(ModernBattleGolden, actual);
+    }
+
+    /// <summary>
+    /// The fingerprint is a function of the seed: two same-seed runs are identical, a
+    /// different seed diverges. (This is the within-platform half of determinism; the
+    /// golden above is the cross-platform half.)
+    /// </summary>
+    [Fact]
+    public void Fingerprint_Is_Deterministic_For_A_Fixed_Seed_And_Differs_Across_Seeds()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+
+        var a = BattleFingerprint.Of(RunSeeded(roster, 1234));
+        var b = BattleFingerprint.Of(RunSeeded(roster, 1234));
+        var c = BattleFingerprint.Of(RunSeeded(roster, 4321));
+
+        Assert.Equal(a, b); // same seed ⇒ identical fingerprint
+        Assert.NotEqual(a, c); // different seed ⇒ a different battle
+    }
+
+    private static BattleSimulation RunSeeded(IReadOnlyDictionary<string, AircraftModel> roster, int seed)
+    {
+        var sim = Scenarios.ModernBattle(roster, seed).WithMissileCatalog(TestData.MissileCatalog()).Build();
+        for (var i = 0; i < 2_000 && !sim.BattleOver; i++)
+            sim.Tick(Tick);
+        return sim;
+    }
+}

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace AirCombat.Web;
 
 /// <summary>
@@ -11,6 +13,9 @@ public static class ScaleBar
     // length L in the (1,−1) direction projects to a horizontal bar of length L·sqrt(3/2)),
     // so a horizontal bar of length s represents s / sqrt(3/2) meters of ground distance.
     private static readonly double HorizontalFactor = Math.Sqrt(1.5);
+
+    // T3.4(f): the label is rendered in the user's browser — invariant culture.
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     /// <summary>
     /// Choose a "nice" round distance (1/2/5 × 10^k meters) whose on-screen length is close to
@@ -41,5 +46,5 @@ public static class ScaleBar
 
     /// <summary>Format a distance (meters) for the label: "5 km" or "500 m".</summary>
     public static string FormatDistance(double meters) =>
-        meters >= 1_000 ? $"{meters / 1_000:0.#} km" : $"{meters:0} m";
+        meters >= 1_000 ? $"{(meters / 1_000).ToString("0.#", Inv)} km" : $"{meters.ToString("0", Inv)} m";
 }

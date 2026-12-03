@@ -338,6 +338,10 @@ public sealed class BattleSimulation
     /// <summary>
     /// The faction's combined ground radar picture (best contact per target), used by
     /// SAM sites for target selection and shared with friendly aircraft via data link.
+    /// Sorted by target id: an explicit, total order (T3.4) — the picture feeds order-
+    /// sensitive consumers (a SAM's nearest-target tie-break, the data link's merge), so
+    /// its order is part of the determinism contract, not a Dictionary implementation
+    /// detail.
     /// </summary>
     public List<Contact> GroundPicture(Faction faction)
     {
@@ -358,7 +362,7 @@ public sealed class BattleSimulation
                     dict[c.TargetId] = c;
             }
         }
-        return dict.Values.ToList();
+        return dict.Values.OrderBy(c => c.TargetId).ToList();
     }
 
     /// <summary>How many of a faction's aircraft are still alive (including those landed at base).</summary>

@@ -81,6 +81,45 @@ public class ScaleBenchmarkTests
             "(the pre-Phase-5 scale pass measured 16.5 ms/tick on this scenario)");
     }
 
+    /// <summary>
+    /// The roadmap's sustained scale run (T3.4(c)): 100 aircraft × 10k ticks under a
+    /// per-tick budget. Longer than the 2000-tick benchmark above, so it is a Slow test
+    /// (full suite / CI only). It catches what the short run can't: a *sustained*
+    /// slowdown over 1000 s of sim time — e.g. memory growth or GC pressure that creeps
+    /// the per-tick cost up as tracks and projectiles accumulate. The scenario is a
+    /// dense stalemate (98 of 100 still flying at the cap), so all 10k ticks are real
+    /// work, not post-battle no-ops.
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void Hundred_Aircraft_Ten_Thousand_Ticks_Stays_Within_The_Budget()
+    {
+        var sim = Hundred(42).Build();
+        Assert.Equal(100, sim.Aircraft.Count);
+
+        // Warm up (JIT, dictionary growth, first-contact track convergence) so the budget
+        // measures steady-state cost, not one-time setup.
+        for (var i = 0; i < 500; i++)
+            sim.Tick(Tick);
+
+        const int measured = 10_000; // 1000 s of sim time
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; i < measured; i++)
+            sim.Tick(Tick);
+        sw.Stop();
+
+        // Budget: 15 ms/tick average (consistent with the per-tick benchmark above). The
+        // sustained 10k-tick run measures ~4.7 ms/tick on the dev machine (a little above
+        // the short run's 3.6 — more missiles in flight and longer track history), so this
+        // is a ~3× margin: enough to absorb a slow CI box, tight enough to catch a
+        // regression to the pre-Phase-5 cost (16.5 ms/tick) or a long-run slowdown.
+        var perTick = sw.Elapsed.TotalMilliseconds / measured;
+        Assert.True(perTick < 15.0,
+            $"100-aircraft 10k-tick run averaged {perTick:F2} ms/tick " +
+            $"(total {sw.Elapsed.TotalSeconds:F0} s); budget is 15 ms/tick " +
+            "(the pre-Phase-5 scale pass measured 16.5 ms/tick, which would fail)");
+    }
+
     [Fact]
     public void Hundred_Aircraft_Is_Deterministic()
     {

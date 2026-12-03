@@ -832,6 +832,97 @@ public class WeaponsSystemTests
             $"Expected the missile to diverge on the stale estimate (closest {minDist:F0} m, seeker range {type.SeekerRange:F0} m)");
     }
 
+    // --- Active vs semi-active (T3.4): the illumination dependency ----------------
+    // A semi-active (SARH) seeker is a passive receiver: it can only track while the
+    // launcher's radar keeps illuminating the target. An active (ARH) seeker homes
+    // autonomously, fire-and-forget. So the instant the launcher loses the target (it
+    // jacks out of the radar, is jammed past burn-through, or turns away), a semi-active
+    // shot goes blind and pitbulls to its stale intercept point, while an active shot keeps
+    // homing on the target. This is the core of why the F-16's fire-and-forget AIM-120
+    // outperforms the MiG-29's R-27 against a maneuvering, jamming defender.
+
+    /// <summary>
+    /// Launch a BVR missile at a target 50 km out (outside the 40 km seeker range), hold
+    /// the launcher's radar picture while it closes on midcourse, then drop the contact and
+    /// hard-turn the target 90°. Returns the missile's closest approach (m). Identical for
+    /// both guidance modes except the Fox number (2 = SARH, 3 = ARH).
+    /// </summary>
+    private static double ClosestApproachAfterIlluminationLoss(bool semiActive)
+    {
+        var sim = NewBigSim();
+        var type = new MissileType
+        {
+            Name = semiActive ? "SARH" : "ARH",
+            FoxNumber = semiActive ? 2 : 3,
+            IsRadarGuided = true,
+            Speed = 1_372, MaxRange = 90_000, LaunchRange = 90_000, LockRange = 90_000,
+            MaxAspect = 1.5, MaxTurnG = 40, Pk = 0.55, Proximity = 25,
+            SeekerRange = 40_000, SeekerError = 8,
+        };
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 100_000, 8_000), new Loadout().WithMissile(type, 4));
+        launcher.Heading = 0; // north
+        // The target: 50 km north — outside the 40 km seeker range, so the shot opens on
+        // midcourse guidance (a fresh contact estimate every tick while the picture holds).
+        var target = NewAircraft(sim, Faction.Red, new Vec3(100_000, 150_000, 8_000));
+        target.Heading = 0; target.Speed = 300; // fleeing north
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        // The launcher keeps a fresh radar contact on the target (it is illuminating it).
+        var contact = new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = target.Pos,
+            EstimatedVelocity = target.Velocity,
+            Range = 50_000, Quality = 1.0, Source = SensorType.Radar,
+        };
+        launcher.Contacts.Add(contact);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, contact, type));
+        var m = Assert.Single(sim.Missiles);
+
+        // Phase 1: the picture holds — midcourse guidance on a fresh estimate. The missile
+        // closes from 50 km to inside the seeker range (~14 s at the closing rate).
+        for (var i = 0; i < 140 && m.State != MissileState.Dead; i++)
+        {
+            target.Pos += target.Velocity * 0.1;
+            contact.EstimatedPosition = target.Pos;
+            contact.EstimatedVelocity = target.Velocity;
+            sim.Weapons.StepMissiles(0.1);
+        }
+
+        // Phase 2: the launcher loses the picture (the target jacks out of the radar / is
+        // jammed past burn-through) and hard-turns east.
+        launcher.Contacts.Clear();
+        target.Heading = Math.PI / 2; target.Speed = 300;
+
+        var minDist = double.MaxValue;
+        for (var i = 0; i < 400 && m.State != MissileState.Dead; i++)
+        {
+            target.Pos += target.Velocity * 0.1;
+            sim.Weapons.StepMissiles(0.1);
+            minDist = Math.Min(minDist, (m.Pos - target.Pos).Length);
+        }
+        return minDist;
+    }
+
+    [Fact]
+    public void A_Blinded_SemiActive_Shot_Diverges_While_An_Active_Shot_Keeps_Homing()
+    {
+        var semiActiveMiss = ClosestApproachAfterIlluminationLoss(semiActive: true);
+        var activeMiss = ClosestApproachAfterIlluminationLoss(semiActive: false);
+
+        // The fire-and-forget active shot keeps homing on the target's true position, so it
+        // closes in tightly even after the launcher loses the picture. The semi-active shot,
+        // blinded the moment the illumination drops, pitbulls to the stale (pre-turn)
+        // intercept point and diverges from the hard-turning target.
+        Assert.True(activeMiss < 2_000,
+            $"expected the active (fire-and-forget) shot to keep homing (closest {activeMiss:F0} m)");
+        Assert.True(semiActiveMiss > 5_000,
+            $"expected the blinded semi-active shot to diverge (closest {semiActiveMiss:F0} m)");
+        Assert.True(semiActiveMiss > activeMiss,
+            $"the blinded semi-active shot must miss worse than the fire-and-forget one (SARH {semiActiveMiss:F0} m vs ARH {activeMiss:F0} m)");
+    }
+
     // --- Proximity fuse (swept) --------------------------------------------------
 
     [Fact]
