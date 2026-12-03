@@ -18,7 +18,7 @@ dotnet run --project src/AirCombat.Web                      # web viewer (Blazor
 dotnet run --project tools/AirCombat.MapGen -- --name "My Map" --lat 37.5 --lon 26.7   # generate a map (real SRTM elevation) + SVG preview
 ```
 
-The eight full-battle tests (the 80k-tick `BattleSmokeTests` canaries, the 10k-tick `TacViewExporterTests` projectile test, and the `SeadBattleTests` canary) are tagged `[Trait("Category", "Slow")]`. `dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop; CI runs the full suite (both categories).
+The full-battle tests — the 80k-tick `BattleSmokeTests` canaries, the 10k-tick `TacViewExporterTests` projectile test, the `SeadBattleTests` canary, and the T3.5 validation-matrix canaries (`OutcomeDistributionTests`: the three canonical matchups × 100 seeds, ~19 min) — are tagged `[Trait("Category", "Slow")]`. `dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop; CI runs the full suite (both categories).
 
 The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test` on every push to `main` and on PRs. `dotnet build` is the source of truth for "does it compile".
 

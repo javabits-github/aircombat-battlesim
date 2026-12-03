@@ -23,6 +23,9 @@ public class ProgramTests
     [InlineData("modern")]
     [InlineData("wwii")]
     [InlineData("coldwar")]
+    [InlineData("f16vmig29")]
+    [InlineData("spitfirevbf109")]
+    [InlineData("f22vsu35")]
     public void CreateSim_Builds_Each_Scenario(string scenario)
     {
         var sim = Program.CreateSim(scenario, 1234, null, 1.0, 1.0, null, null, out var error);
@@ -30,6 +33,15 @@ public class ProgramTests
         Assert.NotNull(sim);
         Assert.False(sim!.BattleOver); // a fresh battle is in progress
         Assert.True(sim.Aircraft.Count > 0);
+    }
+
+    [Fact]
+    public void CreateSim_A_Unknown_Canonical_Scenario_Is_An_Error()
+    {
+        var sim = Program.CreateSim("f35vtyphoon", 1234, null, 1.0, 1.0, null, null, out var error);
+        Assert.Null(sim);
+        Assert.NotNull(error);
+        Assert.Contains("f35vtyphoon", error);
     }
 
     [Fact]
@@ -57,6 +69,37 @@ public class ProgramTests
         Assert.Null(sim);
         Assert.NotNull(error);
         Assert.Contains("no-such-map.json", error);
+    }
+
+    // --- RunValidation -----------------------------------------------------------------
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void RunValidation_Two_Seeds_Prints_A_Report_And_Exits_One()
+    {
+        // With only 2 seeds the F-16vMiG-29 blue kill-rate band [0.04, 0.30] is
+        // unachievable (a 2-seed rate can only be 0, 0.5, or 1.0), so the exit code is 1
+        // no matter how the battles play out: this pins the report structure and the
+        // fail path, not the balance. The full 100-seed matrix is the Slow canary in
+        // Core (unit e).
+        var options = new CliOptions { Validate = true, Seeds = 2 };
+
+        var oldOut = Console.Out;
+        var writer = new StringWriter();
+        Console.SetOut(writer);
+        try
+        {
+            var code = Program.RunValidation(options);
+            var output = writer.ToString();
+            Assert.Equal(1, code);
+            Assert.Contains("=== Validation matrix: 2 seeds per engagement ===", output);
+            Assert.Contains("F-16 vs MiG-29 (BVR)", output);
+            Assert.Contains("Spitfire Mk IX vs Bf 109 G-6 (dogfight)", output);
+            Assert.Contains("F-22 vs Su-35S (stealth BVR)", output);
+            Assert.Contains("FAIL", output);
+            Assert.Contains("Out of band", output);
+        }
+        finally { Console.SetOut(oldOut); }
     }
 
     // --- ResolveWeather ----------------------------------------------------------------

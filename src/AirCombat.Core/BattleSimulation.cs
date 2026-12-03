@@ -68,6 +68,14 @@ public sealed class BattleSimulation
     public List<LockLoss> LockLosses { get; } = new();
 
     /// <summary>
+    /// Diagnostic records of every weapon shot's terminal resolution (see <see cref="Shot"/>):
+    /// each missile and gun round, with its launcher/target factions, outcome, and closest
+    /// approach. Populated by the weapons system as shots resolve. Never consumed by the
+    /// simulation logic — for analysis only (the T3.5 validation harness).
+    /// </summary>
+    public List<Shot> ShotRecords { get; } = new();
+
+    /// <summary>
     /// Every dynamic object in the battle as a unified <see cref="IEntity"/>: aircraft,
     /// missiles, ground units (stations + vehicles), ships and bullets. This is the view
     /// the terminal HUD, the TacView exporter and any future front-end consume.

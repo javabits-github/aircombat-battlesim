@@ -1,0 +1,197 @@
+using AirCombat.Core;
+using AirCombat.Core.Air;
+using AirCombat.Core.Squadrons;
+using AirCombat.Core.Validation;
+using AirCombat.Core.Vectors;
+
+namespace AirCombat.Core.Tests;
+
+/// <summary>
+/// T3.5(a): the canonical engagement definitions. Pins the deployment geometry (the
+/// F-16vMiG-29 must stay bit-identical to the T3.4(d2) canary's inline builder), the
+/// fielding (8v8, the right airframes and loads, no ground/ship), and the build
+/// contract (roster resolution, determinism at t=0).
+/// </summary>
+public class CanonicalEngagementTests
+{
+    private static readonly IReadOnlyDictionary<string, AircraftModel> Roster =
+        AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+
+    private static readonly Weapons.MissileCatalog Catalog = TestData.MissileCatalog();
+
+    // --- geometry ---------------------------------------------------------------
+
+    [Fact]
+    public void F16vMig29_Keeps_The_D2_Canary_Geometry()
+    {
+        // The T3.4(d2) canary's inline builder, reproduced: 8v8 on the modern 400×400 box
+        // (the 40×40 placement geometry scaled ×10), both elements engaging the center at
+        // 9 km, slot altitudes 8/10 km. Generalizing the builder must not move a single
+        // aircraft — the merged 100-seed baseline depends on it.
+        var scenario = CanonicalEngagements.F16vMig29.CreateScenario(Roster, Catalog, seed: 42);
+
+        Assert.Equal("F16vMig29", scenario.Name);
+        Assert.Equal(Era.Modern, scenario.Era);
+        Assert.Empty(scenario.GroundUnits);
+        Assert.Empty(scenario.Ships);
+
+        var expected = new[]
+        {
+            ("Blue 1", Faction.Blue, new Vec3(50_000, 50_000, 8_000)),
+            ("Red 1", Faction.Red, new Vec3(350_000, 350_000, 8_000)),
+            ("Blue 2", Faction.Blue, new Vec3(65_000, 65_000, 10_000)),
+            ("Red 2", Faction.Red, new Vec3(335_000, 335_000, 10_000)),
+        };
+        var center = new Vec3(200_000, 200_000, 9_000);
+
+        Assert.Equal(expected.Length, scenario.Squadrons.Count);
+        for (var i = 0; i < expected.Length; i++)
+        {
+            var (name, faction, start) = expected[i];
+            var s = scenario.Squadrons[i];
+            Assert.Equal(name, s.Name);
+            Assert.Equal(faction, s.Faction);
+            Assert.Equal(start, s.Start);
+            Assert.Equal(0.55, s.Skill, 9);
+            Assert.Equal(4, s.Count);
+            Assert.Equal(OrderKind.Engage, s.Order.Kind);
+            Assert.Equal(center, s.Order.Point);
+        }
+    }
+
+    [Fact]
+    public void SpitfirevBf109_Uses_The_WWII_Box_And_Prop_Altitudes()
+    {
+        // The WWII era box is 20×20 km → the 40×40 geometry scales ×0.5; props start at
+        // 3/5 km (the era scenario's convention) and converge at 4 km.
+        var scenario = CanonicalEngagements.SpitfirevBf109.CreateScenario(Roster, Catalog, seed: 42);
+
+        Assert.Equal(Era.WorldWarTwo, scenario.Era);
+        var expected = new[]
+        {
+            ("Blue 1", Faction.Blue, new Vec3(2_500, 2_500, 3_000)),
+            ("Red 1", Faction.Red, new Vec3(17_500, 17_500, 3_000)),
+            ("Blue 2", Faction.Blue, new Vec3(3_250, 3_250, 5_000)),
+            ("Red 2", Faction.Red, new Vec3(16_750, 16_750, 5_000)),
+        };
+        var center = new Vec3(10_000, 10_000, 4_000);
+
+        for (var i = 0; i < expected.Length; i++)
+        {
+            var (name, faction, start) = expected[i];
+            var s = scenario.Squadrons[i];
+            Assert.Equal(name, s.Name);
+            Assert.Equal(faction, s.Faction);
+            Assert.Equal(start, s.Start);
+            Assert.Equal(center, s.Order.Point);
+        }
+    }
+
+    [Fact]
+    public void F22vSu35_Share_The_Modern_Geometry()
+    {
+        var scenario = CanonicalEngagements.F22vSu35.CreateScenario(Roster, Catalog, seed: 42);
+        var f16 = CanonicalEngagements.F16vMig29.CreateScenario(Roster, Catalog, seed: 42);
+
+        Assert.Equal(Era.Modern, scenario.Era);
+        for (var i = 0; i < f16.Squadrons.Count; i++)
+        {
+            Assert.Equal(f16.Squadrons[i].Start, scenario.Squadrons[i].Start);
+            Assert.Equal(f16.Squadrons[i].Order.Point, scenario.Squadrons[i].Order.Point);
+        }
+    }
+
+    // --- fielding ---------------------------------------------------------------
+
+    [Theory]
+    [InlineData("F16vMig29")]
+    [InlineData("SpitfirevBf109")]
+    [InlineData("F22vSu35")]
+    public void Each_Engagement_Fields_8v8_With_The_Right_Airframes(string name)
+    {
+        var engagement = CanonicalEngagements.All.Single(e => e.Name == name);
+        var sim = engagement.CreateScenario(Roster, Catalog, seed: 7).Build();
+
+        Assert.Equal(16, sim.Aircraft.Count);
+        Assert.Equal(8, sim.Aircraft.Count(a => a.Faction == Faction.Blue));
+        Assert.Equal(8, sim.Aircraft.Count(a => a.Faction == Faction.Red));
+        Assert.Equal(4, sim.Squadrons.Count);
+        Assert.Empty(sim.GroundUnits); // pure air combat
+        Assert.Empty(sim.Ships);
+
+        var blue = sim.Aircraft.Where(a => a.Faction == Faction.Blue).ToList();
+        var red = sim.Aircraft.Where(a => a.Faction == Faction.Red).ToList();
+        Assert.All(blue, a => Assert.Equal(engagement.BlueModel, a.Model.Name));
+        Assert.All(red, a => Assert.Equal(engagement.RedModel, a.Model.Name));
+        Assert.All(blue, a => Assert.Equal(0.55, a.Skill, 9));
+    }
+
+    [Fact]
+    public void Each_Aircraft_Carries_Its_Airframes_Default_Weapons()
+    {
+        // The named missiles resolve against the catalog (the real data-driven load):
+        // F-16: 4×AIM-9X + 4×AIM-120D; MiG-29: 6×R-73 + 4×R-27; F-22: 6×AIM-9X + 4×AIM-120D;
+        // Su-35S: 6×R-73 + 4×R-77. The WWII props carry guns only (no radar, no missiles).
+        var f16 = FirstAircraft(CanonicalEngagements.F16vMig29, Faction.Blue);
+        var mig = FirstAircraft(CanonicalEngagements.F16vMig29, Faction.Red);
+        Assert.Equal(new[] { "AIM-9X", "AIM-120D" }, MissileNames(f16));
+        Assert.Equal(480, f16.Loadout.GunAmmo); // M61 20 mm
+        Assert.Equal(new[] { "R-73", "R-27" }, MissileNames(mig));
+
+        var spit = FirstAircraft(CanonicalEngagements.SpitfirevBf109, Faction.Blue);
+        var bf = FirstAircraft(CanonicalEngagements.SpitfirevBf109, Faction.Red);
+        Assert.Empty(MissileNames(spit));
+        Assert.Equal(2400, spit.Loadout.GunAmmo);
+        Assert.Empty(MissileNames(bf));
+        Assert.Equal(410, bf.Loadout.GunAmmo);
+
+        var raptor = FirstAircraft(CanonicalEngagements.F22vSu35, Faction.Blue);
+        var flanker = FirstAircraft(CanonicalEngagements.F22vSu35, Faction.Red);
+        Assert.Equal(new[] { "AIM-9X", "AIM-120D" }, MissileNames(raptor));
+        Assert.Equal(new[] { "R-73", "R-77" }, MissileNames(flanker));
+    }
+
+    [Fact]
+    public void A_Missing_Roster_Entry_Fails_With_A_Descriptive_Error()
+    {
+        // A roster with only the Blue airframe: the Red (MiG-29) must fail to resolve.
+        var roster = new Dictionary<string, AircraftModel>
+        {
+            ["F-16 Fighting Falcon"] = Roster["F-16 Fighting Falcon"],
+        };
+        var ex = Assert.Throws<ArgumentException>(
+            () => CanonicalEngagements.F16vMig29.CreateScenario(roster, Catalog, seed: 1));
+        Assert.Contains("MiG-29 Fulcrum", ex.Message);
+    }
+
+    // --- build contract ---------------------------------------------------------
+
+    [Fact]
+    public void The_Same_Seed_Builds_The_Same_Battle()
+    {
+        var a = CanonicalEngagements.F16vMig29.CreateScenario(Roster, Catalog, seed: 99).Build();
+        var b = CanonicalEngagements.F16vMig29.CreateScenario(Roster, Catalog, seed: 99).Build();
+
+        for (var i = 0; i < 10 && !a.BattleOver; i++)
+        {
+            a.Tick(0.1);
+            b.Tick(0.1);
+        }
+
+        Assert.Equal(b.Aircraft.Count, a.Aircraft.Count);
+        for (var i = 0; i < a.Aircraft.Count; i++)
+        {
+            Assert.Equal(a.Aircraft[i].Pos, b.Aircraft[i].Pos);
+            Assert.Equal(a.Aircraft[i].Speed, b.Aircraft[i].Speed, 9);
+        }
+    }
+
+    private static Aircraft FirstAircraft(CanonicalEngagement engagement, Faction faction)
+    {
+        var sim = engagement.CreateScenario(Roster, Catalog, seed: 1).Build();
+        return sim.Aircraft.First(a => a.Faction == faction);
+    }
+
+    private static string[] MissileNames(Aircraft a) =>
+        a.Loadout.Missiles.Select(ml => ml.Type.Name).ToArray();
+}

@@ -288,6 +288,50 @@ public sealed class WeaponsSystem
             MissileState: m.State.ToString()));
     }
 
+    // --- T3.5: shot records (the validation harness's data source) -----------------
+    // Diagnostic-only: every weapon shot's terminal resolution is recorded (see Shot).
+    // The records are never consumed by the simulation logic and never touch the RNG,
+    // so they cannot affect the deterministic battle outcome (the LockLoss contract).
+
+    /// <summary>
+    /// Record a missile shot's terminal resolution. The target is resolved through the
+    /// unified lookup (aircraft or ground unit); a decoy nulls the live target, so the
+    /// original launch target is reported when it is gone. The closest approach is the
+    /// given distance (the fuse gate) or, for the other outcomes, the distance to a live
+    /// target (null when there is none).
+    /// </summary>
+    private void RecordShot(Missile m, ShotOutcome outcome, double? closestApproach)
+    {
+        var targetId = m.TargetId ?? m.OriginalTargetId;
+        var target = targetId is { } id ? GetMissileTargetById(id) : null;
+        _sim.ShotRecords.Add(new Shot(
+            Time: _sim.Time,
+            WeaponName: m.Type.Name,
+            LauncherId: m.LauncherId,
+            LauncherFaction: m.Faction,
+            TargetId: targetId,
+            TargetFaction: target is { } t ? t.Faction : null,
+            Outcome: outcome,
+            Decoyed: m.Decoyed,
+            ClosestApproach: closestApproach ?? (target is { Alive: true } t2 ? (t2.Pos - m.Pos).Length : null)));
+    }
+
+    /// <summary>Record a gun round's terminal resolution (see <see cref="RecordShot(Missile, ShotOutcome, double?)"/>).</summary>
+    private void RecordShot(Bullet b, ShotOutcome outcome, double? closestApproach)
+    {
+        var target = b.TargetId.HasValue ? _sim.GetAircraft(b.TargetId.Value) : null;
+        _sim.ShotRecords.Add(new Shot(
+            Time: _sim.Time,
+            WeaponName: "gun",
+            LauncherId: b.LauncherId,
+            LauncherFaction: b.Faction,
+            TargetId: b.TargetId,
+            TargetFaction: target?.Faction,
+            Outcome: outcome,
+            Decoyed: false,
+            ClosestApproach: closestApproach ?? (target is { Alive: true } t ? (t.Pos - b.Pos).Length : null)));
+    }
+
     /// <summary>
     /// Gun attack: if the target is in range and aspect, fire real projectile rounds
     /// (each a <see cref="Bullet"/> dynamic object) at the weapon's fire rate. Skill
@@ -369,16 +413,23 @@ public sealed class WeaponsSystem
 
             // X13: a round that strikes the ground or leaves the battle area is gone
             // (projectiles previously ignored terrain and map bounds).
-            if (b.Pos.Z <= _sim.Area.Terrain.HeightAt(b.Pos.X, b.Pos.Y) ||
-                b.Pos.X < 0 || b.Pos.X > _sim.Area.Width || b.Pos.Y < 0 || b.Pos.Y > _sim.Area.Depth)
+            if (b.Pos.Z <= _sim.Area.Terrain.HeightAt(b.Pos.X, b.Pos.Y))
             {
                 b.Alive = false;
+                RecordShot(b, ShotOutcome.TerrainImpact, null);
+                continue;
+            }
+            if (b.Pos.X < 0 || b.Pos.X > _sim.Area.Width || b.Pos.Y < 0 || b.Pos.Y > _sim.Area.Depth)
+            {
+                b.Alive = false;
+                RecordShot(b, ShotOutcome.LeftArea, null);
                 continue;
             }
 
             if (b.Age > b.Lifetime)
             {
                 b.Alive = false;
+                RecordShot(b, ShotOutcome.Expired, null);
                 continue;
             }
 
@@ -386,11 +437,15 @@ public sealed class WeaponsSystem
             if (target is not { Alive: true }) continue;
 
             // Swept proximity: the round's path segment this tick vs the target.
-            if (PointToSegment(target.Pos, prev, b.Pos) < 20)
+            var dist = PointToSegment(target.Pos, prev, b.Pos);
+            if (dist < 20)
             {
                 b.Alive = false;
                 var source = _sim.GetAircraft(b.LauncherId)?.Callsign ?? "?";
+                // The target was alive (checked above), so if it is not after the damage
+                // the round delivered the killing blow.
                 ApplyDamage(target, b.Damage, source);
+                RecordShot(b, target.Alive ? ShotOutcome.Hit : ShotOutcome.Kill, dist);
             }
         }
 
@@ -654,6 +709,7 @@ public sealed class WeaponsSystem
             {
                 m.State = MissileState.Dead;
                 _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} from {LauncherName(m)} hit the ground");
+                RecordShot(m, ShotOutcome.TerrainImpact, null);
                 continue;
             }
 
@@ -663,6 +719,7 @@ public sealed class WeaponsSystem
             {
                 m.State = MissileState.Dead;
                 _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} from {LauncherName(m)} left the battle area");
+                RecordShot(m, ShotOutcome.LeftArea, null);
                 continue;
             }
 
@@ -677,6 +734,7 @@ public sealed class WeaponsSystem
                 m.State = MissileState.Dead;
                 _sim.RaiseEvent(SimEventType.Miss,
                     $"{m.Type.Name} from {LauncherName(m)} {(outOfEnergy ? "ran out of energy" : "expired")}");
+                RecordShot(m, outOfEnergy ? ShotOutcome.OutOfEnergy : ShotOutcome.Expired, null);
                 continue;
             }
 
@@ -712,15 +770,24 @@ public sealed class WeaponsSystem
                 var pk = target is Aircraft a2 ? TerminalPk(m, a2, fuseDist) : TerminalPkStatic(m, fuseDist);
                 if (_sim.Rng.NextDouble() < pk)
                 {
+                    var killed = false;
                     if (target is Aircraft a3)
+                    {
                         ApplyDamage(a3, 0.5 + _sim.Rng.NextDouble() * 0.4, LauncherName(m));
+                        killed = !a3.Alive;
+                    }
                     else if (target is GroundUnit g3)
+                    {
                         ApplyDamageToGround(g3, 0.5 + _sim.Rng.NextDouble() * 0.4, LauncherName(m));
+                        killed = !g3.Alive;
+                    }
                     _sim.RaiseEvent(SimEventType.Hit, $"{m.Type.Name} hit {displayName}");
+                    RecordShot(m, killed ? ShotOutcome.Kill : ShotOutcome.Hit, fuseDist);
                 }
                 else
                 {
                     _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} missed {displayName}");
+                    RecordShot(m, ShotOutcome.Miss, fuseDist);
                 }
             }
         }
