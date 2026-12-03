@@ -23,6 +23,9 @@ public class ProgramTests
     [InlineData("modern")]
     [InlineData("wwii")]
     [InlineData("coldwar")]
+    [InlineData("f16vmig29")]
+    [InlineData("spitfirevbf109")]
+    [InlineData("f22vsu35")]
     public void CreateSim_Builds_Each_Scenario(string scenario)
     {
         var sim = Program.CreateSim(scenario, 1234, null, 1.0, 1.0, null, null, out var error);
@@ -30,6 +33,15 @@ public class ProgramTests
         Assert.NotNull(sim);
         Assert.False(sim!.BattleOver); // a fresh battle is in progress
         Assert.True(sim.Aircraft.Count > 0);
+    }
+
+    [Fact]
+    public void CreateSim_A_Unknown_Canonical_Scenario_Is_An_Error()
+    {
+        var sim = Program.CreateSim("f35vtyphoon", 1234, null, 1.0, 1.0, null, null, out var error);
+        Assert.Null(sim);
+        Assert.NotNull(error);
+        Assert.Contains("f35vtyphoon", error);
     }
 
     [Fact]

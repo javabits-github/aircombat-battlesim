@@ -182,4 +182,40 @@ fails `dotnet test` as well. Timing on a dev machine: the full 100-seed matrix t
 
 ## Eyeball checks (TacView)
 
-<!-- TO BE FILLED (unit f): the --scenario registration + the eyeball workflow. -->
+The three engagements are registered as terminal scenarios (matched
+case-insensitively), so a single canonical battle can be exported for the free
+[TacView](https://www.tacview.net) 3D viewer and replayed:
+
+```
+dotnet run --project src/AirCombat.Terminal -- --scenario f16vmig29     --non-interactive --ticks 10000 --tacview f16.acmi
+dotnet run --project src/AirCombat.Terminal -- --scenario spitfirevbf109 --non-interactive --tacview spitfire.acmi
+dotnet run --project src/AirCombat.Terminal -- --scenario f22vsu35       --non-interactive --ticks 10000 --tacview f22.acmi
+```
+
+- **The tick cap.** The modern BVR engagements never end on their own (a battle ends
+  only on a wipeout; BVR kills are too sparse to wipe 8 jets, and modern jets never
+  land), so `--ticks 10000` is required for them: that is the engagement's canonical
+  1000 s cap, and the export is the full canonical battle. The WWII dogfight ends on
+  its own (fuel exhaustion lands jets, and a faction is done when it has no jets
+  flying), so the cap is optional there. `--seed <n>` re-runs any other seed; the
+  battle is deterministic, so the export is reproducible. The roster and missile
+  catalog come from the repo's `data/` directory, so the airframes fly with their real
+  named weapons. (`--scale` / `--launch-pct` / `--sensor-pct` / `--weather` do not
+  apply: the canonical geometry, altitudes, and clear weather are fixed by the
+  engagement definition.)
+- **What to look for.**
+  - *Geometry.* The BVR wings start ~280 km apart on opposite corners of the 400 km
+    box and close on the center; the first shots fall once they are inside radar
+    range. The WWII wings meet inside the 20 km box: a tight, low-altitude energy
+    battle.
+  - *Energy.* Sustained high-g turns bleed altitude; watch for post-break climbs and,
+    in the WWII fight, the fuel-driven RTB/landings — the Spitfire crash differential
+    in the baselines above should be visible as jets hitting the ground.
+  - *Missile behavior.* Active missiles (AIM-120D) keep homing after the shooter
+    breaks; the semi-active R-27 dies when its shooter jams and leaves the
+    illumination (the T3.4(d1) correction, visible as the seeker going dark).
+
+The eyeball check complements the numeric bands: a battle can be in band and still
+look wrong (a turn that violates energy, a missile that flies through its target).
+If an eyeball check finds a problem, fix the model, re-run the matrix, and update the
+bands only if the measured baseline legitimately moved.

@@ -149,9 +149,15 @@ internal static class Program
             case "coldwar":
                 scenario = CreateColdWarScenario(seed, scale, out error);
                 break;
+            case "f16vmig29":
+            case "spitfirevbf109":
+            case "f22vsu35":
+                scenario = CreateCanonicalScenario(scenarioName, seed, out error);
+                break;
             default:
                 scenario = null;
-                error = $"unknown scenario '{scenarioName}' (expected 'skirmish', 'modern', 'wwii', or 'coldwar')";
+                error = $"unknown scenario '{scenarioName}' (expected 'skirmish', 'modern', 'wwii', 'coldwar', " +
+                        "'f16vmig29', 'spitfirevbf109', or 'f22vsu35')";
                 break;
         }
 
@@ -374,6 +380,45 @@ internal static class Program
         catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
         {
             error = $"could not load the aircraft data directory: {ex.Message}";
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Build one of the T3.5 canonical engagements as a battle (the TacView eyeball path:
+    /// <c>--scenario f16vmig29 --tacview out.acmi</c>). The name matches the engagement's
+    /// stable identifier case-insensitively. The roster and missile catalog come from the
+    /// repo's data directory, so the airframes fight with their real named weapons.
+    /// </summary>
+    private static Scenario? CreateCanonicalScenario(string name, int seed, out string? error)
+    {
+        var engagement = CanonicalEngagements.All.FirstOrDefault(
+            e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (engagement is null)
+        {
+            error = $"unknown canonical scenario '{name}' (expected f16vmig29, spitfirevbf109, or f22vsu35)";
+            return null;
+        }
+
+        try
+        {
+            var roster = AircraftModelLoader.LoadDirectory(LocateAircraftDataDir());
+            MissileCatalog catalog;
+            try
+            {
+                catalog = MissileTypeLoader.LoadDirectory(LocateMissilesDataDir());
+            }
+            catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
+            {
+                Console.Error.WriteLine($"warning: could not load the missile data directory ({ex.Message}); using built-in missiles");
+                catalog = MissileCatalog.Default;
+            }
+            error = null;
+            return engagement.CreateScenario(roster, catalog, seed);
+        }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException or ArgumentException)
+        {
+            error = $"could not build the '{engagement.Name}' engagement: {ex.Message}";
             return null;
         }
     }
