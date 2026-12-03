@@ -1,4 +1,5 @@
 using System.Globalization;
+using AirCombat.Core.Validation;
 
 namespace AirCombat.Terminal;
 
@@ -7,6 +8,16 @@ public sealed record CliOptions
 {
     /// <summary>Play out the battle headless and print a summary (no keyboard/console).</summary>
     public bool NonInteractive { get; init; }
+
+    /// <summary>
+    /// Run the validation matrix (T3.5) instead of a battle: each canonical engagement
+    /// over <see cref="Seeds"/> seeds, the aggregate compared to its bands, a report per
+    /// engagement, and a non-zero exit code if any band is violated.
+    /// </summary>
+    public bool Validate { get; init; }
+
+    /// <summary>The seed count for <c>--validate</c> (default 100, the documented baseline).</summary>
+    public int Seeds { get; init; } = ValidationMatrix.DefaultSeeds;
 
     /// <summary>Cap on the number of ticks in non-interactive mode; null = run to completion.</summary>
     public int? MaxTicks { get; init; }
@@ -96,6 +107,8 @@ public static class Cli
     public static (CliOptions? Options, string? Error) Parse(string[] args)
     {
         var nonInteractive = false;
+        var validate = false;
+        var seeds = ValidationMatrix.DefaultSeeds;
         int? maxTicks = null;
         var seed = DefaultSeed;
         string? tacviewFile = null;
@@ -113,6 +126,16 @@ public static class Cli
             {
                 case "--non-interactive":
                     nonInteractive = true;
+                    break;
+                case "--validate":
+                    validate = true;
+                    break;
+                case "--seeds":
+                    if (i + 1 >= args.Length) return (null, "--seeds expects a value");
+                    var seedsArg = args[++i];
+                    if (!int.TryParse(seedsArg, out var seedsValue) || seedsValue < 1)
+                        return (null, $"--seeds expects a positive integer, got '{seedsArg}'");
+                    seeds = seedsValue;
                     break;
                 case "--ticks":
                     if (i + 1 >= args.Length) return (null, "--ticks expects a value");
@@ -182,6 +205,8 @@ public static class Cli
         return (new CliOptions
         {
             NonInteractive = nonInteractive,
+            Validate = validate,
+            Seeds = seeds,
             MaxTicks = maxTicks,
             Seed = seed,
             TacviewFile = tacviewFile,

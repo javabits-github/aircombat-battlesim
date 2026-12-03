@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -5,6 +6,7 @@ using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Entities;
 using AirCombat.Core.TacView;
+using AirCombat.Core.Validation;
 using AirCombat.Core.Weapons;
 
 namespace AirCombat.Terminal;
@@ -29,6 +31,11 @@ internal static class Program
 
         var (options, parseError) = Cli.Parse(args);
         if (options is null) return Fail(parseError ?? "invalid arguments");
+
+        // The validation matrix (T3.5) runs instead of a battle: each canonical
+        // engagement over the seed count, compared to its documented bands.
+        if (options.Validate)
+            return RunValidation(options);
 
         var sim = CreateSim(options.ScenarioName, options.Seed, options.MapPath, options.Scale, options.LaunchPct, options.SensorPct, options.WeatherName, out var scenarioError);
         if (scenarioError != null) return Fail(scenarioError);
@@ -208,6 +215,76 @@ internal static class Program
 
         error = null;
         return scenario.Build();
+    }
+
+    /// <summary>
+    /// Run the T3.5 validation matrix instead of a battle: each canonical engagement over
+    /// <see cref="CliOptions.Seeds"/> seeds, the aggregate compared to its documented bands
+    /// (<c>ValidationBands</c>), a report per engagement. Returns 0 when every engagement
+    /// is in band, 1 otherwise (so CI / a pre-merge check can gate on it).
+    /// </summary>
+    internal static int RunValidation(CliOptions options)
+    {
+        // The roster and the missile catalog come from the repo's data directory (Core is
+        // location-agnostic and never resolves data/ itself). The engagements need the
+        // named airframes, so a missing aircraft directory is a hard error; a missing
+        // missile directory falls back to the built-in catalog (the airframes' named
+        // weapons resolve to the closest built-ins, so the battle still runs).
+        IReadOnlyDictionary<string, AircraftModel> roster;
+        try
+        {
+            roster = AircraftModelLoader.LoadDirectory(LocateAircraftDataDir());
+        }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
+        {
+            return Fail($"could not load the aircraft data directory: {ex.Message}");
+        }
+
+        MissileCatalog catalog;
+        try
+        {
+            catalog = MissileTypeLoader.LoadDirectory(LocateMissilesDataDir());
+        }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
+        {
+            Console.Error.WriteLine($"warning: could not load the missile data directory ({ex.Message}); using built-in missiles");
+            catalog = MissileCatalog.Default;
+        }
+
+        Console.WriteLine($"=== Validation matrix: {options.Seeds} seeds per engagement ===");
+        var allPass = true;
+        foreach (var engagement in CanonicalEngagements.All)
+        {
+            var sw = Stopwatch.StartNew();
+            var aggregate = ValidationMatrix.Run(engagement, roster, catalog, options.Seeds);
+            sw.Stop();
+
+            Console.WriteLine();
+            Console.WriteLine($"{engagement.DisplayName}  ({options.Seeds} seeds, {sw.Elapsed.TotalSeconds:F0}s)");
+            Console.WriteLine(
+                $"  Kills: Blue {aggregate.BlueKills} / Red {aggregate.RedKills}   ratio {Inv(aggregate.KillRatio, "0.##")}   " +
+                $"battles {aggregate.BlueWins}W / {aggregate.RedWins}L / {aggregate.Ties}T   decisive ends {aggregate.DecisiveEnds}");
+            Console.WriteLine(
+                $"  Survivors: Blue {aggregate.BlueSurvivors} / Red {aggregate.RedSurvivors}   " +
+                $"crashes {aggregate.BlueCrashes} / {aggregate.RedCrashes}   landed {aggregate.BlueLanded} / {aggregate.RedLanded}   " +
+                $"median time-to-first-kill {(aggregate.MedianTimeToFirstKill is { } m ? Inv(m, "0.#") + " s" : "n/a (no kills)")}");
+            foreach (var (name, w) in aggregate.Weapons.OrderBy(w => w.Key))
+                Console.WriteLine($"  Pk {name}: {Inv(w.Pk, "0.###")} ({w.Kills}/{w.Shots})");
+            Console.WriteLine();
+
+            var checks = ValidationMatrix.Check(aggregate);
+            foreach (var check in checks)
+                Console.WriteLine($"  {check.Describe()}");
+
+            if (!checks.All(c => c.Pass))
+                allPass = false;
+        }
+
+        Console.WriteLine();
+        Console.WriteLine(allPass
+            ? "All engagements in band."
+            : "Out of band — see the FAIL lines above.");
+        return allPass ? 0 : 1;
     }
 
     /// <summary>

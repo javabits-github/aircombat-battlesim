@@ -158,6 +158,28 @@ guidance-model regression that *preserves* the aggregate ratio (the T3.4(d1) fai
 mode — the R-27 behaving like the fire-and-forget AIM-120D) would still swap the two
 sides' missile Pk and fail these.
 
+## Running the matrix
+
+```
+dotnet run --project src/AirCombat.Terminal -- --validate              # 100 seeds per engagement
+dotnet run --project src/AirCombat.Terminal -- --validate --seeds 10   # a quick sanity pass
+```
+
+`--validate` runs the matrix instead of a battle: each canonical engagement over the
+seed count (100 by default — the documented baseline; `--seeds <n>` overrides it,
+positive integers only), then prints a per-engagement report: the measured aggregate
+(kills, ratio, W/L/T, decisive ends, survivors / crashes / landed, median
+time-to-first-kill, per-weapon Pk) followed by one `PASS` / `FAIL` line per band. It
+exits **0** when every engagement is in band and **1** otherwise, so it can gate a
+pre-merge check or a CI job. The roster and missile catalog are loaded from the repo's
+`data/` directory (the airframes fight with their real named weapons); a missing
+missile directory falls back to the built-in catalog with a warning, a missing aircraft
+directory is a hard error.
+
+The same matrix runs as the Slow test category in Core (unit e), so a band violation
+fails `dotnet test` as well. Timing on a dev machine: the full 100-seed matrix takes
+~19 min (the two BVR engagements dominate; the WWII dogfight is fast).
+
 ## Eyeball checks (TacView)
 
 <!-- TO BE FILLED (unit f): the --scenario registration + the eyeball workflow. -->

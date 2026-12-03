@@ -17,11 +17,60 @@ public class CliParseTests
         Assert.Null(error);
         Assert.NotNull(options);
         Assert.False(options.NonInteractive);
+        Assert.False(options.Validate);
+        Assert.Equal(AirCombat.Core.Validation.ValidationMatrix.DefaultSeeds, options.Seeds);
         Assert.Null(options.MaxTicks);
         Assert.Equal(Cli.DefaultSeed, options.Seed);
         Assert.Null(options.TacviewFile);
         Assert.Null(options.MapPath);
         Assert.Equal(Cli.DefaultScenario, options.ScenarioName);
+    }
+
+    [Fact]
+    public void Validate_Flag_Is_Set()
+    {
+        var (options, error) = Cli.Parse(new[] { "--validate" });
+
+        Assert.Null(error);
+        Assert.True(options!.Validate);
+        Assert.False(options.NonInteractive);
+    }
+
+    [Fact]
+    public void Seeds_Value_Is_Parsed()
+    {
+        var (options, error) = Cli.Parse(new[] { "--validate", "--seeds", "5" });
+
+        Assert.Null(error);
+        Assert.True(options!.Validate);
+        Assert.Equal(5, options.Seeds);
+    }
+
+    [Fact]
+    public void Seeds_With_Missing_Value_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--seeds" });
+
+        Assert.Null(options);
+        Assert.Contains("expects a value", error);
+    }
+
+    [Fact]
+    public void Seeds_With_NonInteger_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--seeds", "abc" });
+
+        Assert.Null(options);
+        Assert.Contains("positive integer", error);
+    }
+
+    [Fact]
+    public void Seeds_Zero_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--seeds", "0" });
+
+        Assert.Null(options);
+        Assert.Contains("positive integer", error);
     }
 
     [Fact]
