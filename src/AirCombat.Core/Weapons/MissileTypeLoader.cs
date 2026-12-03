@@ -97,7 +97,16 @@ public sealed class MissileTypeFile
     /// <summary>Loft climb angle (rad) for long shots; 0 = fly level.</summary>
     public double LoftAngle { get; set; }
 
-    /// <summary>Convert this JSON file into a runtime <see cref="MissileType"/>.</summary>
+    /// <summary>
+    /// Convert this JSON file into a runtime <see cref="MissileType"/>. The guidance limit
+    /// (maxTurnG, or the legacy turnRate read as g) must be set — a missile that cannot
+    /// turn cannot intercept, so a missing limit is rejected. T3.4(e): the remaining
+    /// magnitudes are checked too — a zero keeps its documented meaning where it has one
+    /// (a zero range = no limit, a zero reacquire delay = a decoy is permanent), but
+    /// negative values and a zero speed / range / fuse are rejected: they would make the
+    /// missile non-functional (a zero-speed missile never flies, a zero range cap ends it
+    /// at launch, a zero proximity fuse never detonates).
+    /// </summary>
     public MissileType ToType()
     {
         // maxTurnG wins; the legacy turnRate is read as g (the unit its values were in).
@@ -105,6 +114,40 @@ public sealed class MissileTypeFile
         if (maxTurnG <= 0)
             throw new InvalidDataException(
                 $"Missile '{Name}' has no guidance limit: set maxTurnG (g).");
+
+        // T3.4(e): non-physical / non-functional values.
+        if (Speed <= 0)
+            throw new InvalidDataException($"Missile '{Name}': speed must be positive (got {Speed}).");
+        if (Pk < 0 || Pk > 1)
+            throw new InvalidDataException($"Missile '{Name}': pk must be in [0, 1] (got {Pk}).");
+        if (MaxRange <= 0)
+            throw new InvalidDataException($"Missile '{Name}': maxRange must be positive (got {MaxRange}).");
+        if (LaunchRange <= 0)
+            throw new InvalidDataException($"Missile '{Name}': launchRange must be positive (got {LaunchRange}).");
+        if (LockRange < 0)
+            throw new InvalidDataException($"Missile '{Name}': lockRange must be non-negative (got {LockRange}).");
+        if (MaxAspect < 0)
+            throw new InvalidDataException($"Missile '{Name}': maxAspect must be non-negative (got {MaxAspect}).");
+        if (Proximity <= 0)
+            throw new InvalidDataException($"Missile '{Name}': proximity must be positive (got {Proximity}).");
+        if (LethalRadius < 0)
+            throw new InvalidDataException($"Missile '{Name}': lethalRadius must be non-negative (got {LethalRadius}).");
+        if (SeekerRange < 0)
+            throw new InvalidDataException($"Missile '{Name}': seekerRange must be non-negative (got {SeekerRange}).");
+        if (SeekerError < 0)
+            throw new InvalidDataException($"Missile '{Name}': seekerError must be non-negative (got {SeekerError}).");
+        if (ReacquireDelay < 0)
+            throw new InvalidDataException($"Missile '{Name}': reacquireDelay must be non-negative (got {ReacquireDelay}).");
+        if (LoftAngle < 0)
+            throw new InvalidDataException($"Missile '{Name}': loftAngle must be non-negative (got {LoftAngle}).");
+        // The energy fields: 0 = absent (the documented legacy-model sentinel); negative is garbage.
+        if (LaunchMass < 0 || PropellantMass < 0 || BoostThrust < 0 || BoostTime < 0 ||
+            SustainThrust < 0 || SustainTime < 0 || ReferenceArea < 0 || Cd0 < 0 || ClMax < 0)
+            throw new InvalidDataException(
+                $"Missile '{Name}': energy-model fields must be non-negative " +
+                $"(launchMass {LaunchMass}, propellantMass {PropellantMass}, boostThrust {BoostThrust}, " +
+                $"boostTime {BoostTime}, sustainThrust {SustainThrust}, sustainTime {SustainTime}, " +
+                $"referenceArea {ReferenceArea}, cd0 {Cd0}, clMax {ClMax}).");
         return new()
         {
             Name = Name,

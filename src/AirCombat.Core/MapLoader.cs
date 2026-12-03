@@ -64,7 +64,14 @@ public sealed class MapFile
         public double CellSize { get; set; } = 1_000;
     }
 
-    /// <summary>Convert this JSON file into a runtime <see cref="BattleArea"/>.</summary>
+    /// <summary>
+    /// Convert this JSON file into a runtime <see cref="BattleArea"/>. The base coordinates
+    /// must have at least 2 elements (a short array fails with a descriptive error instead
+    /// of an IndexOutOfRangeException deep in ToBattleArea — X9). T3.4(e): the map's size
+    /// must be positive (a zero/negative box would put every unit out of bounds), and a
+    /// heightmap's cell size must be positive (a zero cell size would divide by zero in the
+    /// bilinear sampler).
+    /// </summary>
     public BattleArea ToBattleArea()
     {
         // X9: validate the base coordinates so a short array fails with a descriptive
@@ -73,6 +80,16 @@ public sealed class MapFile
             throw new InvalidDataException($"Map '{Name}': blueBase must have at least 2 elements (x, y).");
         if (RedBase is null || RedBase.Length < 2)
             throw new InvalidDataException($"Map '{Name}': redBase must have at least 2 elements (x, y).");
+
+        // T3.4(e): the box must be a real box.
+        if (Width <= 0)
+            throw new InvalidDataException($"Map '{Name}': width must be positive (got {Width}).");
+        if (Depth <= 0)
+            throw new InvalidDataException($"Map '{Name}': depth must be positive (got {Depth}).");
+        if (Math.Abs(OriginLat) > 90)
+            throw new InvalidDataException($"Map '{Name}': originLat must be in [-90, 90] (got {OriginLat}).");
+        if (Math.Abs(OriginLon) > 180)
+            throw new InvalidDataException($"Map '{Name}': originLon must be in [-180, 180] (got {OriginLon}).");
 
         var terrain = Terrain?.Type switch
         {
@@ -99,6 +116,10 @@ public sealed class MapFile
         var cols = t.Grid[0].Length;
         if (cols == 0)
             throw new InvalidDataException("Map heightmap grid has zero columns.");
+        // T3.4(e): a non-positive cell size would divide by zero in the bilinear sampler;
+        // reject it here (the loader's exception type) before the terrain constructor sees it.
+        if (t.CellSize <= 0)
+            throw new InvalidDataException($"Map heightmap cellSize must be positive (got {t.CellSize}).");
         // X9: a ragged grid (rows of differing length) would otherwise throw a cryptic
         // IndexOutOfRangeException; fail with a descriptive error that names the row.
         for (var r = 0; r < rows; r++)

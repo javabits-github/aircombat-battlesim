@@ -110,11 +110,18 @@ fixed to the fictional Fencer and does not pick up new types.
 
 Three layers, from loose to strict:
 
-1. **Loader sanity checks** (`AircraftModelLoader.ToModel`): a non-positive mass, wing
-   area, thrust, or speed is rejected with an `InvalidDataException` (the airframe would
-   be non-physical); a stall speed at or above the max speed, or a non-positive ceiling,
-   is reported as a warning (on `AircraftModelLoader.Warning`, default `Console.Error`)
-   but still loads.
+1. **Loader sanity checks** (`AircraftModelFile.ToModel`): non-positive mass, wing
+   area, thrust, or speed are rejected with an `InvalidDataException` (the airframe would
+   be non-physical); every other magnitude is checked too — a zero keeps its documented
+   meaning (no radar / no jammer / no IRST / no gun / no countermeasures), but a *negative*
+   value is rejected (the flight model would otherwise integrate it: negative drag
+   accelerates, negative fuel burns backward, a negative ceiling traps the jet at the
+   ground). A stall speed at or above the max speed, a zero ceiling, or a military thrust
+   above the max is reported as a warning (on `AircraftModelLoader.Warning`, default
+   `Console.Error`) but still loads. Malformed JSON throws a `JsonException`; a huge
+   (but finite) value loads — the gate rejects non-physical data, it does not cap it.
+   The whole matrix is pinned by `LoaderFuzzTests` (missing / negative / huge / malformed
+   fields for every field of the three loaders).
 2. **Range checks** (`JsonLoadingTests`): every shipped file loads and each field sits in
    a sane band; the airframe carries gun rounds **or** at least one air-to-air missile
    (a weaponless airframe fails); the file count is pinned, so a dropped file is caught.
@@ -362,7 +369,13 @@ The four guidance categories map onto `foxNumber` + `isRadarGuided`: **IR** (Fox
 
 ### What guards it
 
-`JsonLoadingTests` loads every file in `data/missiles` and checks the name, Fox number,
+The loader (`MissileTypeFile.ToType`) rejects a missing guidance limit (a missile that
+cannot turn cannot intercept) and the non-physical values: a zero or negative speed (a
+missile that never flies), a Pk outside [0, 1], a zero `maxRange`/`launchRange`/
+`proximity` (the missile ends at launch / can never launch / never detonates), and any
+negative range, aspect, error, delay, loft angle, or energy-model field (a zero in an
+energy field means "absent" — the documented legacy-model sentinel). `JsonLoadingTests`
+loads every file in `data/missiles` and checks the name, Fox number,
 radar-vs-IR flag, and plausible ranges — including that the guidance limit implies a
 physical turn rate at the missile's design speed (0.05–1.2 rad/s) and never exceeds
 60 g, that every shipped missile is calibrated to a near-certain kill at a 0 m miss
@@ -371,9 +384,10 @@ fuse radius, and that the energy fields (when present) are physically plausible 
 50–400 kg, propellant a positive fraction of the mass, area 0.01–0.1 m², Cd0 0.05–0.5,
 ClMax 1–8). `PkModelTests` pins the Pk model itself: monotonic in the miss distance and
 the target's peak g, a 0 m miss ≈ 0.95, a wide miss < 0.5, the calibrated roadmap
-bands, and the peak-g tracking in `StepMissiles`. A file that sets the energy fields
-gets the physical energy model; one that omits them keeps the legacy constant-speed
-model.
+bands, and the peak-g tracking in `StepMissiles`. `LoaderFuzzTests` pins the loader's
+adversarial-input contract (missing / negative / huge / malformed). A file that sets the
+energy fields gets the physical energy model; one that omits them keeps the legacy
+constant-speed model.
 
 ## Adding a map
 
@@ -446,9 +460,14 @@ the battle to opposite corners instead of clustering both teams in one.
 
 ### What guards it
 
-`MapGen.Tests` covers the generator's pure logic (CLI parsing, cell geometry, grid→JSON
+The loader (`MapFile.ToBattleArea`) rejects a short base array, a non-positive width or
+depth, an out-of-range WGS84 origin (|lat| > 90, |lon| > 180), a zero-column or ragged
+heightmap grid, and a non-positive heightmap cell size (it would divide by zero in the
+bilinear sampler); below-sea-level elevations are legitimate and load. `MapGen.Tests`
+covers the generator's pure logic (CLI parsing, cell geometry, grid→JSON
 round-trip, elevation sources, preview); `TerrainTests` loads the shipped sample maps and
-checks their heightmaps; `JsonLoadingTests` round-trips the map format.
+checks their heightmaps; `JsonLoadingTests` round-trips the map format; `LoaderFuzzTests`
+pins the loader's adversarial-input contract (missing / negative / huge / malformed).
 
 ## Adding weather
 

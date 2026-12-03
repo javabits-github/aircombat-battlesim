@@ -96,8 +96,15 @@ public sealed class AircraftModelFile
     /// Convert this JSON file into a runtime <see cref="AircraftModel"/>, validating the
     /// values first. Non-positive mass / wing area / thrust / speed are rejected (they would
     /// produce a non-physical airframe that the flight model would drive to a stall or a
-    /// divide-by-zero); a stall speed at or above the max speed, or a non-positive ceiling,
-    /// is suspicious but loadable, so it is reported as a warning instead.
+    /// divide-by-zero); a stall speed at or above the max speed, or a zero ceiling, is
+    /// suspicious but loadable, so it is reported as a warning instead.
+    ///
+    /// <para>T3.4(e): every remaining magnitude is checked too — a zero keeps its
+    /// documented meaning (no radar / no jammer / no IRST / no gun / no countermeasures),
+    /// but a *negative* value is rejected: the flight model would otherwise happily
+    /// integrate it (negative drag accelerates the jet, negative fuel burns backward, a
+    /// negative ceiling traps it at the ground). The gate is at the loader, so the sim
+    /// never sees unphysical data.</para>
     /// </summary>
     public AircraftModel ToModel()
     {
@@ -107,16 +114,74 @@ public sealed class AircraftModelFile
         if (Mass <= 0)
             throw new InvalidDataException($"Aircraft '{Name}': mass must be positive (got {Mass}).");
         if (WingArea <= 0)
-            throw new InvalidDataException($"Aircraft '{Name}': wing area must be positive (got {WingArea}).");
+            throw new InvalidDataException($"Aircraft '{Name}': wingArea must be positive (got {WingArea}).");
         if (MaxThrust <= 0)
-            throw new InvalidDataException($"Aircraft '{Name}': max thrust must be positive (got {MaxThrust}).");
+            throw new InvalidDataException($"Aircraft '{Name}': maxThrust must be positive (got {MaxThrust}).");
         if (MaxSpeed <= 0)
-            throw new InvalidDataException($"Aircraft '{Name}': max speed must be positive (got {MaxSpeed}).");
+            throw new InvalidDataException($"Aircraft '{Name}': maxSpeed must be positive (got {MaxSpeed}).");
+
+        // T3.4(e): the remaining non-physical values (0 = "none" is allowed, negative is not).
+        if (Cd0 < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': cd0 must be non-negative (got {Cd0}).");
+        if (KInduced < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': kInduced must be non-negative (got {KInduced}).");
+        if (ClAlpha < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': clAlpha must be non-negative (got {ClAlpha}).");
+        if (StallAoA < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': stallAoA must be non-negative (got {StallAoA}).");
+        if (MilitaryThrust < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': militaryThrust must be non-negative (got {MilitaryThrust}).");
+        if (MaxG < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': maxG must be non-negative (got {MaxG}).");
+        if (StallSpeed < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': stallSpeed must be non-negative (got {StallSpeed}).");
+        if (FuelCapacity < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': fuelCapacity must be non-negative (got {FuelCapacity}).");
+        if (FuelBurn < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': fuelBurn must be non-negative (got {FuelBurn}).");
+        if (FuelReserve < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': fuelReserve must be non-negative (got {FuelReserve}).");
+        if (MaxAltitude < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': maxAltitude must be non-negative (got {MaxAltitude}).");
+        if (RadarRange < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': radarRange must be non-negative (got {RadarRange}).");
+        if (VisualRange < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': visualRange must be non-negative (got {VisualRange}).");
+        if (IrstRange < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': irstRange must be non-negative (got {IrstRange}).");
+        if (Rcs < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': rcs must be non-negative (got {Rcs}).");
+        if (RcsFront < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': rcsFront must be non-negative (got {RcsFront}).");
+        if (RcsSide < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': rcsSide must be non-negative (got {RcsSide}).");
+        if (RcsRear < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': rcsRear must be non-negative (got {RcsRear}).");
+        if (JammerRange < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': jammerRange must be non-negative (got {JammerRange}).");
+        if (JammerPower < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': jammerPower must be non-negative (got {JammerPower}).");
+        if (GunAmmo < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': gunAmmo must be non-negative (got {GunAmmo}).");
+        if (Flares < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': flares must be non-negative (got {Flares}).");
+        if (Chaff < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': chaff must be non-negative (got {Chaff}).");
+        foreach (var m in Missiles)
+        {
+            if (string.IsNullOrEmpty(m.Name))
+                throw new InvalidDataException($"Aircraft '{Name}': a missile entry has no name.");
+            if (m.Count < 0)
+                throw new InvalidDataException($"Aircraft '{Name}': missile '{m.Name}' count must be non-negative (got {m.Count}).");
+        }
+
         // Soft warnings: loadable, but a data error is likely.
         if (StallSpeed >= MaxSpeed)
             AircraftModelLoader.Warning($"Aircraft '{Name}': stall speed ({StallSpeed} m/s) is not below max speed ({MaxSpeed} m/s).");
-        if (MaxAltitude <= 0)
-            AircraftModelLoader.Warning($"Aircraft '{Name}': max altitude ({MaxAltitude} m) is non-positive.");
+        if (MaxAltitude == 0)
+            AircraftModelLoader.Warning($"Aircraft '{Name}': max altitude is zero.");
+        if (MilitaryThrust > MaxThrust)
+            AircraftModelLoader.Warning($"Aircraft '{Name}': military thrust ({MilitaryThrust} N) exceeds max thrust ({MaxThrust} N).");
 
         return new()
         {
