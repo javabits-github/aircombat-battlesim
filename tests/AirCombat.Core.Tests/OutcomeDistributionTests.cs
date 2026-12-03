@@ -1,7 +1,6 @@
 using AirCombat.Core;
 using AirCombat.Core.Air;
-using AirCombat.Core.Squadrons;
-using AirCombat.Core.Vectors;
+using AirCombat.Core.Validation;
 
 namespace AirCombat.Core.Tests;
 
@@ -35,13 +34,15 @@ public class OutcomeDistributionTests
         var catalog = TestData.MissileCatalog();
 
         const int seeds = 100;
-        const int maxTicks = 10_000;
+        var maxTicks = CanonicalEngagements.F16vMig29.MaxTicks;
 
         var blueKills = 0;
         var redKills = 0;
         for (var seed = 0; seed < seeds; seed++)
         {
-            var sim = F16vMig29(roster, 1000 + seed).WithMissileCatalog(catalog).Build();
+            // The shared canonical definition (T3.5a) reproduces this test's former inline
+            // builder exactly, so the 100-seed baseline is unchanged.
+            var sim = CanonicalEngagements.F16vMig29.CreateScenario(roster, catalog, 1000 + seed).Build();
             for (var i = 0; i < maxTicks && !sim.BattleOver; i++)
                 sim.Tick(Tick);
             blueKills += sim.Aircraft.Count(a => a.Faction == Faction.Red && !a.Alive);   // destroyed by Blue
@@ -72,47 +73,5 @@ public class OutcomeDistributionTests
         Assert.True(killRatio >= 2.0,
             $"the F-16/MiG-29 kill ratio fell below the decisive threshold of 2.0: {killRatio:F2} " +
             $"(F-16 destroyed {blueKills}, MiG-29 destroyed {redKills}; baseline 3.67)");
-    }
-
-    /// <summary>F-16 (Blue) vs MiG-29 (Red), symmetric deployment on the modern 400×400 BVR box.</summary>
-    private static Scenario F16vMig29(IReadOnlyDictionary<string, AircraftModel> roster, int seed)
-    {
-        var (size, _) = BattleArea.SizeForEra(Era.Modern);
-        var scale = size / 40_000.0;
-        var c = new Vec3(size / 2, size / 2, 9_000);
-        var f16 = roster["F-16 Fighting Falcon"];
-        var mig = roster["MiG-29 Fulcrum"];
-
-        const int squadronsPerSide = 2;
-        const int count = 4; // 8v8
-
-        var squadrons = new List<SquadronSpec>();
-        for (var s = 0; s < squadronsPerSide; s++)
-        {
-            var bx = (5_000 + s * 1_500) * scale;
-            var by = (5_000 + s * 1_500) * scale;
-            var rx = (35_000 - s * 1_500) * scale;
-            var ry = (35_000 - s * 1_500) * scale;
-            squadrons.Add(new SquadronSpec
-            {
-                Name = $"Blue {s + 1}", Faction = Faction.Blue, Model = f16,
-                Start = new Vec3(bx, by, 8_000 + (s % 2) * 2_000),
-                Order = new SquadronOrder { Kind = OrderKind.Engage, Point = c },
-                Skill = 0.55, Count = count,
-            });
-            squadrons.Add(new SquadronSpec
-            {
-                Name = $"Red {s + 1}", Faction = Faction.Red, Model = mig,
-                Start = new Vec3(rx, ry, 8_000 + (s % 2) * 2_000),
-                Order = new SquadronOrder { Kind = OrderKind.Engage, Point = c },
-                Skill = 0.55, Count = count,
-            });
-        }
-
-        return new Scenario
-        {
-            Name = "F16vMig29", Era = Era.Modern, Weather = Weather.Clear(), Seed = seed,
-            Squadrons = squadrons,
-        };
     }
 }
