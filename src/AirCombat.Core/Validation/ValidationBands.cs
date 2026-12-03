@@ -1,0 +1,151 @@
+using System.Globalization;
+
+namespace AirCombat.Core.Validation;
+
+/// <summary>A closed numeric interval [Min, Max] (both ends inclusive).</summary>
+public sealed record Band
+{
+    /// <summary>The lower bound (inclusive).</summary>
+    public required double Min { get; init; }
+
+    /// <summary>The upper bound (inclusive).</summary>
+    public required double Max { get; init; }
+
+    /// <summary>Whether <paramref name="v"/> is inside the interval.</summary>
+    public bool Contains(double v) => v >= Min && v <= Max;
+
+    /// <summary>Invariant-culture description (e.g. "[0.04, 0.3]"; five decimals so the gun Pk bands don't round to zero).</summary>
+    public string Describe() => $"[{Min.ToString("0.#####", CultureInfo.InvariantCulture)}, {Max.ToString("0.#####", CultureInfo.InvariantCulture)}]";
+}
+
+/// <summary>
+/// The regression bands of one canonical engagement (T3.5): the ranges the measured
+/// aggregate (100 seeds) must stay inside. The per-seed outcome is deterministic, so the
+/// aggregate is a *fixed* number: the bands are not statistical tolerances but regression
+/// headroom around the measured baseline — wide enough to absorb legitimate model
+/// evolution, tight enough to catch the balance erasing or flipping. The single source
+/// of truth shared by the Slow tests and the terminal's <c>--validate</c> mode.
+/// </summary>
+public sealed record EngagementBands
+{
+    /// <summary>The engagement name (matches <see cref="CanonicalEngagement.Name"/>).</summary>
+    public required string Engagement { get; init; }
+
+    /// <summary>Blue kills per battle.</summary>
+    public required Band BlueKillRate { get; init; }
+
+    /// <summary>Red kills per battle.</summary>
+    public required Band RedKillRate { get; init; }
+
+    /// <summary>
+    /// The minimum aggregate kill ratio (Blue kills / Red kills) — the "decisive"
+    /// threshold. No upper bound: a more lopsided win for the banded side is not a
+    /// regression. 1.0 (the default) means "no decisiveness requirement".
+    /// </summary>
+    public double MinKillRatio { get; init; } = 1.0;
+
+    /// <summary>Whether Blue must destroy at least as many as Red (a directional pin).</summary>
+    public bool BlueMustNotLose { get; init; }
+
+    /// <summary>
+    /// The median time-to-first-kill band (seconds, over the battles that had kills),
+    /// or null if this engagement is not banded on it.
+    /// </summary>
+    public Band? TimeToFirstKill { get; init; }
+
+    /// <summary>Per-weapon Pk bands (by weapon name), or empty if none are banded.</summary>
+    public IReadOnlyDictionary<string, Band> WeaponPk { get; init; } = new Dictionary<string, Band>();
+}
+
+/// <summary>
+/// The bands of the three canonical engagements (T3.5). The baselines they are built
+/// around are measured over 100 seeds (the setup, the numbers, and the historical
+/// expectations are in <c>docs/validation.md</c>).
+/// </summary>
+public static class ValidationBands
+{
+    /// <summary>
+    /// F-16 vs MiG-29 (BVR) — the T3.4(d2) baseline: the F-16 destroys 11, the MiG-29 3
+    /// (kill ratio 3.67, 100 seeds). A decisive F-16 lethality edge: it stays lethal,
+    /// the MiG-29 stays the weaker shooter, and the edge never erodes below the 2.0
+    /// "decisive" threshold or flips. The F-16's 11 kills split 8×AIM-120D + 3×gun, so
+    /// the edge is missile-driven (first shot + fire-and-forget active); the MiG-29's 3
+    /// are all R-27. The per-weapon Pk bands pin the guidance balance T3.4(d1) restored
+    /// (a ratio-preserving swap of the two missiles' Pk would still fail these).
+    /// </summary>
+    public static readonly EngagementBands F16vMig29 = new()
+    {
+        Engagement = "F16vMig29",
+        BlueKillRate = new Band { Min = 0.04, Max = 0.30 },   // baseline 0.11 (~2.7× headroom each way)
+        RedKillRate = new Band { Min = 0, Max = 0.15 },       // baseline 0.03 (5× headroom)
+        MinKillRatio = 2.0,                                     // baseline 3.67 (~1.8× headroom; no upper bound)
+        BlueMustNotLose = true,
+        TimeToFirstKill = new Band { Min = 300, Max = 700 },   // baseline 524.6 s (convergence-bound: the sides start ~280 km apart)
+        WeaponPk = new Dictionary<string, Band>
+        {
+            ["AIM-120D"] = new Band { Min = 0.003, Max = 0.03 },  // baseline 0.010 (8/824, ~3× headroom each way)
+            ["R-27"] = new Band { Min = 0, Max = 0.01 },          // baseline 0.003 (3/858, 3× headroom)
+            ["gun"] = new Band { Min = 0.00002, Max = 0.0002 },   // baseline 0.00007 (3/41170)
+        },
+    };
+
+    /// <summary>
+    /// Spitfire vs Bf 109 (WWII dogfight) — the measured baseline (100 seeds): the
+    /// Spitfire destroys 170, the Bf 109 92 (kill ratio 1.85), but the Spitfire loses
+    /// more airframes overall (170 killed + 164 crashed vs 92 + 6) — it trades at a net
+    /// loss. The measured ratio is more lopsided than the historical near-parity
+    /// expectation; the drivers (the Spitfire's 6× gun-ammo load, 2400 vs 410 rounds,
+    /// and its longer fuel endurance, 850 s vs 740 s usable) are analyzed in
+    /// <c>docs/validation.md</c>. The bands pin the measured baseline: the Spitfire
+    /// edge must persist (a flip to Bf 109 dominance fails), and a *more* lopsided
+    /// ratio is caught by the kill-rate bands, not by a ratio upper bound.
+    /// </summary>
+    public static readonly EngagementBands SpitfirevBf109 = new()
+    {
+        Engagement = "SpitfirevBf109",
+        BlueKillRate = new Band { Min = 1.0, Max = 2.5 },      // baseline 1.70
+        RedKillRate = new Band { Min = 0.5, Max = 1.4 },       // baseline 0.92
+        MinKillRatio = 1.2,                                     // baseline 1.85 (the Spitfire edge must persist; no upper bound)
+        BlueMustNotLose = false,                                // the Spitfire wins 51 of 100 battles — the ratio band pins the direction
+        TimeToFirstKill = new Band { Min = 60, Max = 200 },    // baseline 117.8 s
+        WeaponPk = new Dictionary<string, Band>
+        {
+            ["gun"] = new Band { Min = 0.0005, Max = 0.002 },  // baseline 0.0009 (262/278170, ~2× headroom each way)
+        },
+    };
+
+    /// <summary>
+    /// F-22 vs Su-35S (stealth BVR) — the measured baseline (100 seeds): a decisive
+    /// F-22 edge, 49 vs 4 (kill ratio 12.25) — stronger than the F-16's, consistent
+    /// with the ~3× detection-range advantage from the ~90× RCS asymmetry. The F-22's
+    /// kills split 25×AIM-120D + 24×gun; the Su-35's 4 are all R-77 (it sees and
+    /// shoots — just later).
+    /// </summary>
+    public static readonly EngagementBands F22vSu35 = new()
+    {
+        Engagement = "F22vSu35",
+        BlueKillRate = new Band { Min = 0.20, Max = 0.80 },    // baseline 0.49 (~2.4×/1.6× headroom)
+        RedKillRate = new Band { Min = 0, Max = 0.12 },        // baseline 0.04 (3× headroom)
+        MinKillRatio = 3.0,                                     // baseline 12.25 (the "decisive" threshold; ~4× headroom)
+        BlueMustNotLose = true,
+        TimeToFirstKill = new Band { Min = 300, Max = 650 },   // baseline 480.1 s
+        WeaponPk = new Dictionary<string, Band>
+        {
+            ["AIM-120D"] = new Band { Min = 0.008, Max = 0.06 },  // baseline 0.025 (25/988)
+            ["R-77"] = new Band { Min = 0, Max = 0.012 },         // baseline 0.004 (4/939, 3× headroom)
+            ["gun"] = new Band { Min = 0.0001, Max = 0.001 },     // baseline 0.0003 (24/80920, ~3× headroom)
+        },
+    };
+
+    /// <summary>All bands, in the order of <see cref="CanonicalEngagements.All"/>.</summary>
+    public static IReadOnlyList<EngagementBands> All { get; } = new[]
+    {
+        F16vMig29,
+        SpitfirevBf109,
+        F22vSu35,
+    };
+
+    /// <summary>The bands for the named engagement (throws if unknown).</summary>
+    public static EngagementBands For(string engagement) =>
+        All.Single(b => b.Engagement == engagement);
+}

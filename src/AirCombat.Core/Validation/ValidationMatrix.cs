@@ -1,0 +1,265 @@
+using System.Globalization;
+using AirCombat.Core.Air;
+using AirCombat.Core.Weapons;
+
+namespace AirCombat.Core.Validation;
+
+/// <summary>
+/// The aggregate outcome of one canonical engagement over N seeds (T3.5): the outcome
+/// distribution (kill rates, exchange ratio, time-to-kill, per-weapon Pk, final states)
+/// that the validation bands compare against. Each seed's battle is deterministic, so for
+/// a fixed seed set the aggregate is a *fixed* number — the bands are regression headroom
+/// around it, not statistical tolerances.
+/// </summary>
+public sealed record EngagementAggregate
+{
+    /// <summary>The engagement name.</summary>
+    public required string Engagement { get; init; }
+
+    /// <summary>The number of seeds run.</summary>
+    public required int Seeds { get; init; }
+
+    /// <summary>Red aircraft destroyed by Blue weapons, across all seeds.</summary>
+    public required int BlueKills { get; init; }
+
+    /// <summary>Blue aircraft destroyed by Red weapons, across all seeds.</summary>
+    public required int RedKills { get; init; }
+
+    /// <summary>Blue kills per battle.</summary>
+    public double BlueKillRate => BlueKills / (double)Seeds;
+
+    /// <summary>Red kills per battle.</summary>
+    public double RedKillRate => RedKills / (double)Seeds;
+
+    /// <summary>
+    /// The aggregate kill ratio (Blue kills / Red kills), with the d2 convention: 1.0
+    /// when neither side killed, +∞ when Blue killed and Red did not.
+    /// </summary>
+    public double KillRatio =>
+        RedKills == 0 ? (BlueKills > 0 ? double.PositiveInfinity : 1.0) : (double)BlueKills / RedKills;
+
+    /// <summary>Battles in which Blue destroyed more than Red.</summary>
+    public required int BlueWins { get; init; }
+
+    /// <summary>Battles in which Red destroyed more than Blue.</summary>
+    public required int RedWins { get; init; }
+
+    /// <summary>Battles in which both sides destroyed the same number (incl. 0-0).</summary>
+    public int Ties => Seeds - BlueWins - RedWins;
+
+    /// <summary>Battles that ended early (one side wiped out) rather than at the tick cap.</summary>
+    public required int DecisiveEnds { get; init; }
+
+    /// <summary>Battles in which at least one kill was scored (the time-to-kill denominator).</summary>
+    public required int BattlesWithKills { get; init; }
+
+    /// <summary>Total battle time across all seeds (seconds).</summary>
+    public required double TotalDuration { get; init; }
+
+    /// <summary>Average battle time (seconds).</summary>
+    public double AvgDuration => TotalDuration / Seeds;
+
+    /// <summary>The median time-to-first-kill (seconds, over the battles that had kills), or null if none did.</summary>
+    public double? MedianTimeToFirstKill { get; init; }
+
+    /// <summary>Blue aircraft still alive at battle end (flying + landed), across all seeds.</summary>
+    public required int BlueSurvivors { get; init; }
+
+    /// <summary>Red aircraft still alive at battle end (flying + landed), across all seeds.</summary>
+    public required int RedSurvivors { get; init; }
+
+    /// <summary>Blue aircraft lost to crashes (terrain), across all seeds.</summary>
+    public required int BlueCrashes { get; init; }
+
+    /// <summary>Red aircraft lost to crashes (terrain), across all seeds.</summary>
+    public required int RedCrashes { get; init; }
+
+    /// <summary>Blue aircraft that landed at base, across all seeds.</summary>
+    public required int BlueLanded { get; init; }
+
+    /// <summary>Red aircraft that landed at base, across all seeds.</summary>
+    public required int RedLanded { get; init; }
+
+    /// <summary>Per-weapon performance aggregated across all seeds (by weapon name).</summary>
+    public required IReadOnlyDictionary<string, WeaponOutcome> Weapons { get; init; }
+}
+
+/// <summary>The result of comparing one aggregate quantity against its band.</summary>
+public sealed record BandCheck(string Check, bool Pass, string Detail)
+{
+    /// <summary>Invariant-culture one-line rendering (for the <c>--validate</c> report).</summary>
+    public string Describe() =>
+        $"{(Pass ? "PASS" : "FAIL")}  {Check}: {Detail}";
+}
+
+/// <summary>
+/// The validation matrix runner (T3.5): runs a canonical engagement over N seeds,
+/// aggregates the outcomes, and compares them against the engagement's documented bands
+/// (<see cref="ValidationBands"/>). The Core runner is data-agnostic — the roster and
+/// missile catalog are parameters (Core does not resolve <c>data/</c> directories) — so
+/// the same code drives the Slow tests and the terminal's <c>--validate</c> mode.
+/// </summary>
+public static class ValidationMatrix
+{
+    /// <summary>The default seed count (the documented 100-seed baseline).</summary>
+    public const int DefaultSeeds = 100;
+
+    /// <summary>The sim's fixed timestep (s) — the battle clock advances by this per tick.</summary>
+    public const double Tick = 0.1;
+
+    /// <summary>
+    /// Run <paramref name="engagement"/> over the seeds <c>seedBase</c> …
+    /// <c>seedBase + seeds - 1</c> (each capped at the engagement's <see cref="CanonicalEngagement.MaxTicks"/>)
+    /// and aggregate the outcomes.
+    /// </summary>
+    public static EngagementAggregate Run(
+        CanonicalEngagement engagement,
+        IReadOnlyDictionary<string, AircraftModel> roster,
+        MissileCatalog catalog,
+        int seeds = DefaultSeeds,
+        int seedBase = 1000)
+    {
+        int blueKills = 0, redKills = 0;
+        int blueWins = 0, redWins = 0;
+        var decisiveEnds = 0;
+        var totalDuration = 0.0;
+        int blueSurvivors = 0, redSurvivors = 0;
+        int blueCrashes = 0, redCrashes = 0;
+        int blueLanded = 0, redLanded = 0;
+        var firstKills = new List<double>(seeds);
+        var weapons = new Dictionary<string, (int Shots, int Kills)>();
+
+        for (var seed = 0; seed < seeds; seed++)
+        {
+            var sim = engagement.CreateScenario(roster, catalog, seedBase + seed).Build();
+            for (var i = 0; i < engagement.MaxTicks && !sim.BattleOver; i++)
+                sim.Tick(Tick);
+
+            var o = EngagementOutcome.FromSimulation(engagement.Name, seedBase + seed, sim);
+
+            blueKills += o.BlueKills;
+            redKills += o.RedKills;
+            if (o.BlueKills > o.RedKills) blueWins++;
+            else if (o.RedKills > o.BlueKills) redWins++;
+            if (o.DecisiveEnd) decisiveEnds++;
+            totalDuration += o.Duration;
+            blueSurvivors += o.BlueFlying + o.BlueLanded;
+            redSurvivors += o.RedFlying + o.RedLanded;
+            blueCrashes += o.BlueCrashes;
+            redCrashes += o.RedCrashes;
+            blueLanded += o.BlueLanded;
+            redLanded += o.RedLanded;
+            if (o.TimeToFirstKill is { } t) firstKills.Add(t); // one entry per battle with kills
+
+            foreach (var (name, w) in o.Weapons)
+            {
+                // Tuples are value types: read the running tally, add, write it back —
+                // otherwise the dictionary entry would keep the stale value.
+                var acc = weapons.TryGetValue(name, out var existing) ? existing : (Shots: 0, Kills: 0);
+                acc.Shots += w.Shots;
+                acc.Kills += w.Kills;
+                weapons[name] = acc;
+            }
+        }
+
+        firstKills.Sort();
+        double? median = null;
+        if (firstKills.Count > 0)
+        {
+            var mid = firstKills.Count / 2;
+            median = firstKills.Count % 2 == 1
+                ? firstKills[mid]
+                : (firstKills[mid - 1] + firstKills[mid]) / 2.0;
+        }
+
+        var weaponOutcomes = new Dictionary<string, WeaponOutcome>(weapons.Count);
+        foreach (var (name, (shots, kills)) in weapons)
+            weaponOutcomes[name] = new WeaponOutcome(shots, kills);
+
+        return new EngagementAggregate
+        {
+            Engagement = engagement.Name,
+            Seeds = seeds,
+            BlueKills = blueKills,
+            RedKills = redKills,
+            BlueWins = blueWins,
+            RedWins = redWins,
+            DecisiveEnds = decisiveEnds,
+            BattlesWithKills = firstKills.Count,
+            TotalDuration = totalDuration,
+            MedianTimeToFirstKill = median,
+            BlueSurvivors = blueSurvivors,
+            RedSurvivors = redSurvivors,
+            BlueCrashes = blueCrashes,
+            RedCrashes = redCrashes,
+            BlueLanded = blueLanded,
+            RedLanded = redLanded,
+            Weapons = weaponOutcomes,
+        };
+    }
+
+    /// <summary>
+    /// Compare the aggregate against its bands (the engagement's documented bands by
+    /// default; an explicit <paramref name="bands"/> for tests): one check per banded
+    /// quantity (kill rates, the decisiveness threshold, the direction pin, the
+    /// time-to-kill band, and each banded weapon's Pk). An unbanded quantity produces
+    /// no check.
+    /// </summary>
+    public static IReadOnlyList<BandCheck> Check(EngagementAggregate a, EngagementBands? bands = null)
+    {
+        bands ??= ValidationBands.For(a.Engagement);
+        var inv = CultureInfo.InvariantCulture;
+        var checks = new List<BandCheck>
+        {
+            new("Blue kill rate", bands.BlueKillRate.Contains(a.BlueKillRate),
+                $"{a.BlueKillRate.ToString("0.###", inv)} kills/battle in {bands.BlueKillRate.Describe()}"),
+            new("Red kill rate", bands.RedKillRate.Contains(a.RedKillRate),
+                $"{a.RedKillRate.ToString("0.###", inv)} kills/battle in {bands.RedKillRate.Describe()}"),
+        };
+
+        if (bands.MinKillRatio > 1.0)
+        {
+            checks.Add(new("Kill ratio", a.KillRatio >= bands.MinKillRatio,
+                $"{a.KillRatio.ToString("0.##", inv)} >= {bands.MinKillRatio.ToString("0.##", inv)} (Blue {a.BlueKills} / Red {a.RedKills})"));
+        }
+
+        if (bands.BlueMustNotLose)
+        {
+            checks.Add(new("Direction", a.BlueKills >= a.RedKills,
+                $"Blue {a.BlueKills} vs Red {a.RedKills} kills ({a.BlueWins}W/{a.RedWins}L/{a.Ties}T battles)"));
+        }
+
+        if (bands.TimeToFirstKill is { } ttf)
+        {
+            var pass = a.MedianTimeToFirstKill is { } m && ttf.Contains(m);
+            checks.Add(new("Median time-to-first-kill", pass,
+                a.MedianTimeToFirstKill is { } m2
+                    ? $"{m2.ToString("0.#", inv)} s in {ttf.Describe()}"
+                    : "no kills in any battle (unmeasurable)"));
+        }
+
+        foreach (var (weapon, range) in bands.WeaponPk)
+        {
+            if (a.Weapons.TryGetValue(weapon, out var w))
+            {
+                checks.Add(new($"Pk ({weapon})", range.Contains(w.Pk),
+                    $"{w.Pk.ToString("0.#####", inv)} kills/shot in {range.Describe()} ({w.Kills}/{w.Shots})"));
+            }
+            else
+            {
+                // A banded weapon that never fired is a regression even when the band's
+                // floor is 0: the band says "if it fires, its Pk is in range", and the
+                // baseline says it does fire — a weapon that stops firing altogether
+                // (e.g. its radar range goes to zero) must fail the check.
+                checks.Add(new($"Pk ({weapon})", false,
+                    $"never fired (band {range.Describe()})"));
+            }
+        }
+
+        return checks;
+    }
+
+    /// <summary>Whether the aggregate is inside every one of its bands.</summary>
+    public static bool AllPass(EngagementAggregate a, EngagementBands? bands = null) =>
+        Check(a, bands).All(c => c.Pass);
+}

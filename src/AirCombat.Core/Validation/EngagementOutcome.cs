@@ -47,10 +47,10 @@ public sealed record EngagementOutcome
     /// <summary>Blue aircraft destroyed by Red weapons.</summary>
     public required int RedKills { get; init; }
 
-    /// <summary>Red aircraft lost to crashes (terrain impact, not destroyed by a weapon).</summary>
+    /// <summary>Blue aircraft lost to crashes (terrain impact, not destroyed by a weapon).</summary>
     public required int BlueCrashes { get; init; }
 
-    /// <summary>Blue aircraft lost to crashes (terrain impact, not destroyed by a weapon).</summary>
+    /// <summary>Red aircraft lost to crashes (terrain impact, not destroyed by a weapon).</summary>
     public required int RedCrashes { get; init; }
 
     /// <summary>Blue aircraft still flying at the end.</summary>
@@ -82,32 +82,44 @@ public sealed record EngagementOutcome
         RedKills == 0 ? (BlueKills > 0 ? double.PositiveInfinity : 1.0) : (double)BlueKills / RedKills;
 
     /// <summary>
-    /// Compute the outcome of a finished battle. Kills are attributed from the shot
-    /// records to the victim's faction (aircraft only — a ground-unit kill is a SAM-site
-    /// kill, not an aircraft loss); a dead jet no kill shot names is a crash; a landed
-    /// jet is safe.
+    /// Compute the outcome of a finished battle. A kill shot's target is the <i>victim</i>,
+    /// so the victims are tallied by faction and the outcome's BlueKills/RedKills are the
+    /// <i>killer's</i> tallies (the d2 convention: BlueKills = Red aircraft destroyed by
+    /// Blue). Aircraft only — a ground-unit kill is a SAM-site kill, not an aircraft loss;
+    /// a dead jet no kill shot names is a crash (terrain impact —
+    /// <c>FlightModel.Destroy</c> records no cause on the entity); a landed jet is safe.
     /// </summary>
     public static EngagementOutcome FromSimulation(string engagement, int seed, BattleSimulation sim)
     {
-        var blueKilled = new HashSet<int>();
-        var redKilled = new HashSet<int>();
+        // The victims, by faction: a kill shot's target is the aircraft that died, so
+        // blueVictims are Blue aircraft (killed by Red) and redVictims are Red aircraft
+        // (killed by Blue). The outcome's BlueKills/RedKills are the *killer's* tallies —
+        // the d2 convention: BlueKills = Red aircraft destroyed by Blue.
+        var blueVictims = new HashSet<int>();
+        var redVictims = new HashSet<int>();
         double? firstKill = null;
         var weapons = new Dictionary<string, (int Shots, int Kills)>();
 
         foreach (var s in sim.ShotRecords)
         {
-            if (!weapons.TryGetValue(s.WeaponName, out var w))
-                weapons[s.WeaponName] = w = (0, 0);
+            // Tuples are value types: read the running tally, mutate the copy, write it
+            // back — otherwise the dictionary entry would keep the stale value. (Per-weapon
+            // kills count every kill shot; the aircraft tallies below dedupe victims, so in
+            // an overkill case the per-weapon total can exceed TotalKills.)
+            var w = weapons.TryGetValue(s.WeaponName, out var existing) ? existing : (Shots: 0, Kills: 0);
             w.Shots++;
+            if (s.Outcome == ShotOutcome.Kill)
+                w.Kills++;
+            weapons[s.WeaponName] = w;
 
             if (s.Outcome != ShotOutcome.Kill || s.TargetId is not { } victimId)
                 continue;
-            if (firstKill is null || s.Time < firstKill.Value)
-                firstKill = s.Time;
             var victim = sim.GetAircraft(victimId);
             if (victim is null) continue; // a ground-unit kill, not an aircraft loss
-            if (victim.Faction == Faction.Blue) blueKilled.Add(victimId);
-            else redKilled.Add(victimId);
+            if (firstKill is null || s.Time < firstKill.Value)
+                firstKill = s.Time;
+            if (victim.Faction == Faction.Blue) blueVictims.Add(victimId);
+            else redVictims.Add(victimId);
         }
 
         var (blueFlying, blueLanded, blueCrashes) = Tally(Faction.Blue);
@@ -123,8 +135,8 @@ public sealed record EngagementOutcome
             Seed = seed,
             Duration = sim.Time,
             DecisiveEnd = sim.BattleOver,
-            BlueKills = blueKilled.Count,
-            RedKills = redKilled.Count,
+            BlueKills = redVictims.Count,   // Red aircraft destroyed by Blue weapons
+            RedKills = blueVictims.Count,   // Blue aircraft destroyed by Red weapons
             BlueCrashes = blueCrashes,
             RedCrashes = redCrashes,
             BlueFlying = blueFlying,
@@ -138,7 +150,7 @@ public sealed record EngagementOutcome
         (int Flying, int Landed, int Crashes) Tally(Faction f)
         {
             int flying = 0, landed = 0, crashes = 0;
-            var kills = f == Faction.Blue ? blueKilled : redKilled;
+            var kills = f == Faction.Blue ? blueVictims : redVictims;
             foreach (var a in sim.Aircraft)
             {
                 if (a.Faction != f) continue;

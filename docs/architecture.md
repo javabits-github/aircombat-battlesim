@@ -460,7 +460,7 @@ and asserting byte-identity; CI runs with real ICU (the old
 | Unified entity / geo / math | `Entities/IEntity.cs`, `Geo/GeoTransform.cs`, `Vectors/Vec3.cs` + `MathUtil.cs` |
 | TacView export | `src/AirCombat.Core/TacView/TacViewExporter.cs` |
 | Determinism fingerprint | `src/AirCombat.Core/BattleFingerprint.cs` (a stable, culture-invariant SHA-256 of a battle's outcome; the cross-platform canary + T3.5 validation harness) |
-| Validation harness (T3.5) | `src/AirCombat.Core/Validation/` (`CanonicalEngagement` + `CanonicalEngagements` — the defined matchups; `EngagementOutcome` — kills / Pk / time-to-kill per battle), `Shot.cs` (the per-shot diagnostic record) |
+| Validation harness (T3.5) | `src/AirCombat.Core/Validation/` (`CanonicalEngagement` + `CanonicalEngagements` — the defined matchups; `EngagementOutcome` — kills / Pk / time-to-kill per battle; `ValidationMatrix` — the N-seed runner + band checks; `ValidationBands` — the regression bands, the single source of truth shared by the Slow tests and the terminal's `--validate`), `Shot.cs` (the per-shot diagnostic record); `docs/validation.md` (setup, measured baselines, historical expectations, bands) |
 | Data | `data/aircraft/` (34: modern + WWII + cold war), `data/missiles/` (24), `data/maps/` (9) |
 
 For the contributor's conventions and gotchas (namespaces, `init`-property timing, the
