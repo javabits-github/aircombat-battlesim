@@ -156,8 +156,16 @@ the single most important design rule in the project.
   velocity, fuel, loadout, contacts, pilot). Many `Aircraft` instances share one
   `AircraftModel`.
 - **`MissileType` + `MissileCatalog`.** A missile is *self-describing*: its own Fox number
-  and radar-vs-IR flag, plus its flight/guidance tuning. Types live in a `MissileCatalog`
-  held by the battle (defaulting to the built-ins, or loaded from `data/missiles/*.json`).
+  and radar-vs-IR flag, plus its flight/guidance tuning. The Fox number also encodes the
+  seeker's guidance mode (T3.4): a **semi-active** seeker (Fox 2, SARH) is a passive
+  receiver that can only track while the *launcher's* radar keeps illuminating the target
+  — a shot whose illumination is lost (the target leaves the radar's range/aspect, is
+  jammed past burn-through, or the launcher turns away) goes blind and flies pitbull to
+  its last intercept solution, while an **active** seeker (Fox 3, ARH) homes
+  autonomously, fire-and-forget. That asymmetry is why the F-16's fire-and-forget
+  AIM-120 outperforms the MiG-29's lock-dependent R-27 against a maneuvering, jamming
+  defender. Types live in a `MissileCatalog` held by the battle (defaulting to the
+  built-ins, or loaded from `data/missiles/*.json`).
   An airframe *names* its missiles in its JSON; the names are resolved against the
   catalog at load time, so each airframe (in any era) fields its own realistic load.
   The flight model is a **boost/sustain/coast energy model** (T2.1): the type declares a

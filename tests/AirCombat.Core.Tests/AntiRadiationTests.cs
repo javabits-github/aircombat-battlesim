@@ -25,6 +25,9 @@ namespace AirCombat.Core.Tests;
 /// <c>UpdateArmTarget</c>); these tests drive it through the public <c>StepMissiles</c> and
 /// entity state. The tests construct missiles directly (bypassing the launch gate) so they
 /// pin the seeker behaviour in isolation; the pilot's SEAD trigger is pinned separately.
+/// Also (T3.4): the semi-active/active split — a SARH seeker is a passive receiver that
+/// only tracks while the launcher's radar illuminates the target, so a target that jams
+/// its illuminator blinds it; an active (ARH) seeker is unaffected.
 /// </summary>
 public class AntiRadiationTests
 {
@@ -294,14 +297,36 @@ public class AntiRadiationTests
     }
 
     [Fact]
-    public void A_Normal_Radar_Missile_Is_Not_Affected_By_The_Targets_Jammer()
+    public void A_SemiActive_Missile_Tracks_While_Its_Illuminator_Holds()
     {
-        // Control: a normal (non-anti-radiation) radar-guided seeker tracks the RCS return
-        // and is not affected by the target's own emissions — jamming does not change its
-        // lock quality either way. (It is the launcher's *sensors* that jamming degrades —
-        // T3.2(a) — not the missile's active seeker.)
-        var jammingSigma = RunSarhAtTarget(jamming: true);
-        var plainSigma = RunSarhAtTarget(jamming: false);
+        // T3.4: a semi-active (SARH) seeker is a passive receiver — it can only track while
+        // the launcher's radar keeps illuminating the target. With the illuminator (the
+        // site's fire-control radar) holding a contact, the seeker activates and tracks.
+        var track = RunSarhAtTarget(jamming: false);
+        Assert.NotNull(track);
+        Assert.True(track.HasFix);
+    }
+
+    [Fact]
+    public void A_SemiActive_Missile_Is_Blinded_When_The_Target_Jams_Its_Illuminator()
+    {
+        // T3.4: the target's jammer blinds the illuminator — the site's fire-control radar
+        // fails burn-through (T3.2(a)) and holds no contact. The semi-active seeker depends
+        // on that illumination, so it never acquires: no track, and the missile coasts
+        // straight on its launch solution. This is the core SARH vulnerability that a
+        // fire-and-forget active seeker does not have (the control below).
+        Assert.Null(RunSarhAtTarget(jamming: true));
+    }
+
+    [Fact]
+    public void An_Active_Missile_Is_Not_Affected_By_The_Targets_Jammer()
+    {
+        // Control: an active (ARH) seeker homes on the RCS return autonomously and is not
+        // affected by the target's own emissions — jamming does not change its lock quality
+        // either way. (It is the launcher's *sensors* that jamming degrades — T3.2(a) —
+        // not the missile's active seeker.)
+        var jammingSigma = RunArhAtTarget(jamming: true);
+        var plainSigma = RunArhAtTarget(jamming: false);
 
         Assert.Equal(jammingSigma, plainSigma, precision: 9);
     }
@@ -326,8 +351,14 @@ public class AntiRadiationTests
         return (track.MeasSigma, (track.Position - target.Pos).Length);
     }
 
-    /// <summary>Same as <see cref="RunSamAtTarget"/> but with a normal (non-anti-radiation) SARH.</summary>
-    private static double RunSarhAtTarget(bool jamming)
+    /// <summary>
+    /// Runs a ground-launched semi-active (SARH) missile at a stationary target for 10 s
+    /// and returns its seeker track (null if the seeker never acquired). The illuminator's
+    /// picture on the target is driven by hand (the isolated loop never runs the sensor
+    /// step): a fresh contact while the target is not jamming, and none once it jams
+    /// (T3.2(a) — the return fails burn-through, so the fire-control radar loses the track).
+    /// </summary>
+    private static KalmanTrack? RunSarhAtTarget(bool jamming)
     {
         var sim = NewSim();
         var site = NewSamSite(sim, Faction.Blue, new Vec3(10_000, 10_000, 0));
@@ -342,6 +373,47 @@ public class AntiRadiationTests
             OriginalTargetId = target.Id,
             Pos = site.Position + new Vec3(0, 0, 10),
             Vel = (target.Pos - site.Position).Normalized * MissileTypes.Sarh.Speed,
+        };
+        sim.Missiles.Add(m);
+
+        // The fire-control radar's picture on the target. A jamming target fails
+        // burn-through (T3.2(a)): the illuminator holds no contact, and a semi-active
+        // seeker — which depends on that illumination — cannot track.
+        if (!jamming)
+        {
+            site.Contacts.Add(new Contact
+            {
+                TargetId = target.Id,
+                EstimatedPosition = target.Pos,
+                EstimatedVelocity = Vec3.Zero,
+                Range = (target.Pos - site.Position).Length,
+                Quality = 1.0,
+                Source = SensorType.Radar,
+            });
+        }
+
+        for (var i = 0; i < 100 && m.State != MissileState.Dead; i++)
+            sim.Weapons.StepMissiles(0.1);
+
+        return m.SeekerTrack;
+    }
+
+    /// <summary>Same as <see cref="RunSarhAtTarget"/> but with an active (ARH) seeker.</summary>
+    private static double RunArhAtTarget(bool jamming)
+    {
+        var sim = NewSim();
+        var site = NewSamSite(sim, Faction.Blue, new Vec3(10_000, 10_000, 0));
+        var target = NewTarget(sim, Faction.Red, new Vec3(20_000, 20_000, 8_000), jamming);
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Arh,
+            LauncherId = site.Id,
+            LauncherIsGround = true,
+            Faction = site.Faction,
+            TargetId = target.Id,
+            OriginalTargetId = target.Id,
+            Pos = site.Position + new Vec3(0, 0, 10),
+            Vel = (target.Pos - site.Position).Normalized * MissileTypes.Arh.Speed,
         };
         sim.Missiles.Add(m);
 

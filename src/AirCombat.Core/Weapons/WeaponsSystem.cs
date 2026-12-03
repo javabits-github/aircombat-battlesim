@@ -500,7 +500,19 @@ public sealed class WeaponsSystem
                 var trackFresh = m.SeekerTrack is { HasFix: true } t && m.Age - t.LastTime <= StaleTrackGap;
                 var seekerPos = trackFresh ? m.SeekerTrack!.Position : target!.Pos;
                 var dist = (seekerPos - m.Pos).Length;
-                if (dist <= m.Type.SeekerRange)
+                // The launcher's radar picture on the target (null if the launcher can no
+                // longer see it — out of range/aspect, jammed past burn-through, or dead).
+                var contact = MidcourseContact(m);
+                // A semi-active seeker is a passive receiver: it can only track while the
+                // launcher's radar keeps illuminating the target. An active (ARH) or IR seeker
+                // homes autonomously within its own range, independent of the launcher. So a
+                // semi-active missile's seeker is "live" only while the launcher holds a
+                // contact; the moment that illumination is lost the seeker is blind and the
+                // missile falls through to midcourse/pitbull below. This is what makes a
+                // fire-and-forget ARH (the F-16's AIM-120) outperform a SARH (the MiG-29's
+                // R-27) against a maneuvering, jamming defender.
+                var seekerLive = !m.Type.IsSemiActive || contact is not null;
+                if (dist <= m.Type.SeekerRange && seekerLive)
                 {
                     m.PitbullActive = false; // the seeker has taken over; leave pitbull
                     // The seeker's position error: a small base (the data's SeekerError, a few
@@ -551,10 +563,12 @@ public sealed class WeaponsSystem
                 {
                     // Midcourse guidance: a radar-guided missile is steered by the
                     // launcher's radar via datalink until its own seeker activates. The
-                    // launcher's contact is an *estimate* (honest sensing — the missile
-                    // never sees the target's true state), so the midcourse updates carry
-                    // the same sensor error as the launcher's radar.
-                    var contact = MidcourseContact(m);
+                    // launcher's contact (computed above) is an *estimate* (honest sensing —
+                    // the missile never sees the target's true state), so the midcourse
+                    // updates carry the same sensor error as the launcher's radar. A
+                    // semi-active missile that lost the launcher's illumination reaches here
+                    // with a null contact and goes pitbull (or coasts) — it cannot home on its
+                    // own, unlike an active or IR seeker.
                     if (contact is not null)
                     {
                         // Datalink is live: steer on the contact and record it as the last
