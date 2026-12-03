@@ -1,0 +1,558 @@
+# AirCombat realism roadmap — tier plans
+
+Status: **Tiers 1–3 complete** (2026-12-03, tree `8213700`; 942 tests green, 0 build
+warnings). The completed tier plans are kept below for the record. **Tier 4
+(combat-model calibration) is the active plan**, derived from the 2026-12-03 review
+(`docs/review-2026-12-03.md`).
+
+The tiers are deliberately sequenced: **Tier 1 makes the existing model self-consistent
+and cheaply more honest; Tier 2 replaces the approximations that cap realism; Tier 3 adds
+depth and the validation loop that tells you whether realism actually improved; Tier 4
+turns that loop into a validator and closes the combat-model gaps it exposed.**
+
+Guiding rule for every task: the sim stays deterministic, synchronous, dependency-free
+in Core, and honest-sensing (no god view). Every task lands with tests, a CHANGELOG
+entry, and doc updates where behaviour changes.
+
+---
+
+## Tier 1 — stop the visible wrongness (≈1–2 weeks)
+
+**Goal:** no physically absurd numbers, no dead WIP, no unrepresentable BVR, and a
+build/test baseline that Tier 2 can trust. Everything here is small, local, and
+independently shippable.
+
+### T1.1 — Fix the map / weapon scale mismatch — ✅ DONE (2026-11-27, modern 400×400 per user decision)
+
+**Problem:** `Era.Modern` is 40×40 km (`BattleArea.SizeForEra`), while the AIM-120D
+has `launchRange 90 km`, `maxRange 150 km`, and the F-22 radar is 200 km. Missiles
+that leave the box are deleted (`WeaponsSystem.StepMissiles`), so the long-range
+weapons are unusable and BVR is fought in a phone booth.
+
+**Changes**
+- `src/AirCombat.Core/BattleArea.cs`: enlarge `SizeForEra` — Modern ~200×200 km
+  (or 160×160), ColdWar ~60×60 km, WWII ~20×20 km. Keep the airfields at 10%/90%.
+- Verify `MapLoader.ForEra` and `MapFile` terrain resolution: a 200 km map on the
+  current grid may need a larger grid or an explicit "coarse terrain" note.
+- `src/AirCombat.Core/Scenario.cs`: `WithArea`/`EraBattle` already scale placements
+  proportionally; confirm the modern `centerAltitude`/start geometry still makes
+  sense (merge may take longer).
+- Terminal/web renderers: check the isometric fit at 5× the extent. The web already
+  has zoom/pan; the terminal may need a view-scale command or an automatic fit.
+- Add a `ScenarioValidation` helper (or a test) that asserts for each era:
+  `max(missile.LaunchRange) <= area.Width * 0.6` and `max(radarRange) <= area.Width`.
+- Update `docs/architecture.md`, `README`, `AGENTS.md` size numbers.
+
+**Acceptance**
+- A modern battle can employ an AIM-120D at 90 km without the missile leaving the map.
+- Full-battle tests still produce kills; slow tests still pass within their tick caps.
+- New test: `Modern_Map_Fits_Its_Weapons` (data-driven over the catalog).
+
+**Risk:** bigger map → longer time-to-merge and slower tests. Mitigate by starting
+squadrons closer (the scenario already scales) and keeping the 80k-tick cap.
+
+---
+
+### T1.2 — Fix missile turn-rate units and values — ✅ DONE (2026-11-27)
+
+**Problem:** `MissileType.TurnRate` is documented and used as rad/s, with values
+8–28. At 850 m/s, 22 rad/s is ~1,900 g; the code comment even says so. Guidance
+authority is effectively infinite, so kinematic evasion almost never works.
+
+The values 8–28 look like **g**, not rad/s — treat them that way.
+
+**Changes**
+- `src/AirCombat.Core/Weapons/Missile.cs`: rename the concept to `MaxTurnG`
+  (keep a `TurnRate` alias in the JSON loader for backward compatibility). Update
+  the XML docs and the four built-ins.
+- `src/AirCombat.Core/Weapons/MissileTypeLoader.cs`: accept `maxTurnG` and
+  `turnRate`; convert legacy `turnRate` as g.
+- `src/AirCombat.Core/Weapons/WeaponsSystem.Steer`: compute
+  `maxOmega = MaxTurnG * G / max(1, m.Speed)`; clamp `t = min(1, maxOmega*dt/angle)`.
+  `LoadFactor` is then the achieved g (≤ `MaxTurnG`), and the existing energy bleed
+  uses it.
+- Migrate `data/missiles/*.json` (24 files) to `maxTurnG` with plausible values:
+  early IR/SARH 10–20 g, modern IR 40–60 g, modern ARH 30–40 g, SAM 20–30 g.
+- `data/missiles` doc example in `MissileTypeLoader` updated.
+
+**Acceptance**
+- Test: implied turn rate at design speed is within the physical band
+  (`MaxTurnG ± 5%`), and never exceeds ~60 g.
+- Test: a hard-turning target at 6–7 g defeats a 15 g missile more often than a 50 g one.
+- Battle outcomes shift (expected); smoke tests assert kills, not exact scores.
+
+**Risk:** lethality drops sharply until Tier 2 rebalances Pk. That is the point:
+today's lethality is a dice roll, not kinematics.
+
+---
+
+### T1.3 — Correct the data errors and add a plausibility gate — ✅ DONE (2026-11-27)
+
+**Problem:** several airframes are off by large factors, and props use the jet model.
+Verified examples: MiG-15bis 55 kN / 480 m/s (real ~26.5 kN / ~Mach 0.92), F-86F
+60 kN / 500 m/s (real ~26 kN / ~Mach 0.95), WWII top speeds 30–55% high (Zero 230 vs
+~148 m/s, Spitfire 230 vs ~182, P-51D 250 vs ~195).
+
+**Changes**
+- `data/aircraft/mig15.json`, `f86f.json`: correct thrust and `maxSpeed`.
+- WWII files: correct `maxSpeed` to realistic values. Leave thrust for Tier 2's prop
+  model, but add a `propeller` flag now so the model can branch later.
+- Add `tests/AirCombat.Core.Tests/AircraftDataTests.cs`: a table of reference values
+  (top speed, T/W, wing loading) with tolerance bands (±15% speed, ±20% T/W), and an
+  explicit exemption list for fictional types (`Fencer`).
+- Add a loader-level sanity check: reject non-positive mass/area/thrust/speed, and
+  warn on `stallSpeed >= maxSpeed` or `maxAltitude <= 0`.
+
+**Acceptance**
+- The plausibility test passes for all non-exempt airframes.
+- Cold-war and WWII battles no longer invert the era (a MiG-15 does not out-accelerate
+  an F-16).
+
+**Risk:** correcting data changes every era's balance. Do it before Tier 2 calibration
+so you calibrate against correct airframes.
+
+---
+
+### T1.4 — Finish (or revert) the reaction-time gate — ✅ DONE (2026-11-27)
+
+**Outcome:** implemented in `f145f6b` ("Add skill-scaled 1-3 s reaction delay to
+edge-triggered pilot decisions"), reviewed, and finished with the review's follow-ups
+(suite 545 → 554; warning-free; full suite green).
+
+- The gate holds only edge-triggered discrete decisions (`Evade`, `SamBreak`, `Rtb`,
+  `EnterAttack`, `Disengage`, generic resume, maneuver starts). Continuous safety
+  (terrain/stall/altitude/map-boundary) and navigation are never gated.
+- `ReactionTime = clamp(3 − 2·skill, 1, 3)` is derived in `Scenario.Build` (no RNG);
+  defaults to 0 for directly-constructed pilots.
+- **Per-kind scaling** (the review's main realism fix): `Evade` uses 25% of
+  `ReactionTime` (0.25–0.75 s), `SamBreak` 35% (0.35–1.05 s), everything else the full
+  value. A 1–3 s reaction to an inbound missile is 250–750 m of fly-out at 250 m/s
+  closure — physically implausible and would fight T2.2's lethality calibration.
+- On expiry the decision is re-validated (a dead missile / a silent RWR drops it) and
+  applied; a pending decision is replaced only by a more urgent one (evade > SAM break >
+  RTB > attack/disengage > resume > maneuver). `OnNewOrder` clears the gate.
+- `Revalidate` for a resume transition requires `State == d.FromState && State != d.ToState`.
+- The old `_reaction` launch cooldown was renamed `_launchCooldown` to stop it being
+  confused with `_reactionGate`.
+- Tests (4 → 8 in `PilotTests`): the reflex-vs-tactical timing, a destroyed missile and a
+  quiet RWR during the window, the radio call on the applied evade, a positive SAM break
+  at the reflex delay, terrain safety ungated at `ReactionTime = 3`, evade preempting a
+  pending RTB, and a gated combat spread starting after the full delay.
+
+**Carried forward:** T2.1's launch-envelope/pilot tactics must respect the short evade
+reflex (a shot taken inside ~1 s of fly-out leaves no time to react), and T3.1's skill
+model should keep the reflex/tactical split rather than scaling a single number.
+
+---
+
+### T1.5 — Gate launches on track quality — ✅ DONE (2026-11-27)
+
+**Problem:** `Contact.Quality` is computed but barely used. A coasted, stale, or
+jammed track can still produce a launch.
+
+**Changes**
+- Add `Contact.IsCoasted` (set in `SensorSystem.CoastTracks`) or derive it from
+  `Quality`.
+- `WeaponsSystem.TryLaunchMissile` and `Pilot`'s `InEnvelope`: require
+  `Quality >= 0.45` and a non-coasted source, or a fresh IR/visual lock.
+- Expose the threshold as a pilot/skill parameter (better pilots shoot on worse tracks).
+
+**Acceptance**
+- Test: a coasted/low-quality contact does not launch; a fresh radar contact does.
+- Test: a high-skill pilot launches on a lower-quality track than a low-skill one.
+
+---
+
+### Tier 1 exit criteria
+
+- `dotnet build` is warning-free; the WIP is committed or reverted.
+- `dotnet test --filter "Category!=Slow"` is green and still fast (<30 s).
+- Full suite green; the modern map fits its weapons; missile turn rates are physical.
+- Docs and `CHANGELOG.md` updated for each change.
+
+---
+
+## Tier 2 — the realism core (≈6–10 weeks)
+
+**Goal:** replace the constants-and-dice approximations that cap realism: missile
+energy, lethality, radar geometry, IRST/emission control, and a closed-loop BFM.
+This is where the sim stops being a plausible game and starts being a model.
+
+**Dependency order:** T2.1 → T2.2 (calibrate lethality on real kinematics);
+T2.3 → T2.4 (aspect RCS enables IRST/emission tactics); T2.5 can run in parallel but
+benefits from T2.2.
+
+### T2.1 — Missile energy model (the highest-leverage task) — ✅ DONE (2026-11-28)
+
+**Problem:** missiles have no boost/sustain/coast, no drag, no mass, and `MaxRange` is
+a timer. Speed is reset to the design value every tick.
+
+**Changes**
+- Extend `MissileType` (and the JSON schema) with:
+  `LaunchMass`, `PropellantMass`, `BoostThrust`, `BoostTime`, `SustainThrust`,
+  `SustainTime`, `ReferenceArea`, `Cd0`, `ClMax`, `MaxTurnG`, `LoftAngle`.
+- New `MissileKinematics` (pure, static, testable) or a rewrite of `Steer`:
+  integrate mass flow, thrust, drag (`q·S·Cd0`, with a Mach factor), gravity, and
+  available aero g (`q·S·ClMax/m`). Clamp turn to `min(MaxTurnG, aeroG)`.
+- Replace the `Travelled > MaxRange` timer with a physical end condition:
+  propellant exhausted **and** speed below a floor (or time-of-flight cap).
+- Compute `Rmax`/`Rne` from launch altitude, speed, and target aspect (a small
+  precomputed table or an on-the-fly energy estimate). Gate `TryLaunchMissile` on
+  that instead of the scalar `LaunchRange` (keep `LaunchRange` as a hard cap).
+- Add loft: fly a climb profile during boost for long shots.
+- `Pilot`: crank after launch, turn away at pitbull, respect the F-pole.
+- Respect the T1.4 evade reflex: the pilot breaks 0.25–0.75 s after the missile-approach
+  warning, so a shot whose fly-out is under ~1 s is effectively unavoidable. Model that
+  honestly in the envelope (time-to-impact vs reaction + turn) instead of retuning the
+  reflex to make shots survivable.
+
+**Acceptance**
+- Speed decays after burnout; a lofted long shot out-ranges a direct one.
+- A tail-chase at `Rmax` misses; a hot shot at the same range hits.
+- `Rmax` decreases with target altitude and increases with launch speed.
+- Determinism preserved (pure functions + existing RNG only).
+
+**Risk:** this is the largest single change; split into (a) kinematics, (b) launch
+envelope, (c) loft/pilot tactics, (d) data + calibration.
+
+---
+
+### T2.2 — Miss-distance lethality instead of a Pk coin flip — ✅ DONE (2026-11-29)
+
+**Problem:** terminal Pk is `Type.Pk × EvasionFactor × weather`, and
+`EvasionFactor` returns 1.0 for every radar missile. Geometry and energy do not
+affect the kill.
+
+**Changes**
+- At the swept fuse, compute the closest-approach distance (the code already computes
+  `fuseDist`). Derive `Pk` from miss distance and a lethal radius:
+  `Pk = LethalRadius² / (LethalRadius² + missDistance²)`, scaled by a warhead/fragility
+  factor and (for IR) a rear-hemisphere factor.
+- Delete or demote `EvasionFactor`; evasion now acts through kinematics (T2.1) and
+  track quality (T1.5).
+- Make chaff/flare decoy probability a function of angle-off, range, and aspect, not a
+  flat `0.30 + 0.45·skill` roll.
+- Calibrate `Pk` bands: e.g. AIM-120D vs a non-maneuvering target 0.7–0.9, vs a
+  hard-maneuvering/notching target 0.2–0.4; AIM-9X rear-aspect 0.6–0.8.
+
+**Acceptance**
+- Pk is monotonic in miss distance and in target g.
+- A 0 m miss is a near-certain kill; a 25 m miss with a 15 m lethal radius is a miss.
+- A notching target produces larger miss distances (once T2.3 lands).
+
+---
+
+### T2.3 — Aspect-dependent RCS + Doppler notch / look-down clutter — ✅ DONE (2026-11-29)
+
+**Problem:** RCS is one scalar, and radar detection is a range bubble with no
+Doppler/notch or look-down effect. This removes the main driver of BVR geometry.
+
+**Changes**
+- `AircraftModel`: replace/augment `Rcs` with `RcsFront`, `RcsSide`, `RcsRear`
+  (scalar fallback for old data). Fill modern types from public approximations.
+- `SensorSystem`: compute the observer→target aspect, interpolate RCS, and apply
+  `range × RCS^0.25` as today.
+- Add a Doppler notch: if the target's radial velocity relative to the observer is
+  within ±notch (e.g. 30–60 m/s) **and** the target is below the observer (look-down),
+  multiply detection range by a small factor (e.g. 0.15–0.3). Add a low-altitude
+  clutter term.
+- `GroundSensorSystem`: keep the radar horizon, add the same notch for consistency.
+
+**Acceptance**
+- A beam-on target is detected later than a hot target of the same RCS.
+- A notching target escapes a look-down radar at a range where a hot target is seen.
+- Stealth front-aspect detection is much shorter than side-aspect.
+- Existing sensor tests updated with the new geometry.
+
+---
+
+### T2.4 — IRST and emission control — ✅ DONE (2026-11-29)
+
+**Problem:** radar is always on; there is no IRST, so stealth is only a range
+multiplier and "silent" tactics do not exist.
+
+**Changes**
+- Add `SensorType.InfraredSearch` (IRST): range depends on target aspect (rear hot),
+  altitude, and cloud/weather; **no RCS dependence**; does not trigger RWR.
+- Add `RadarOn`/emission state to `Aircraft` (or a pilot flag). When off: no radar
+  contacts, no RWR alert from this aircraft, datalink still works.
+- AI emission discipline: stealth types run silent until launch; non-stealth types
+  radiate. RWR only alerts on emitters.
+- `ElectronicWarfareSuite`: RWR checks the emitter's radar state; jammer logic respects
+  emission control.
+
+**Acceptance**
+- An F-22 with radar off does not appear on an enemy RWR, but IRST can still detect it
+  at range.
+- Turning the radar on produces an RWR alert on the enemy.
+- A silent intercept still receives datalink tracks.
+
+---
+
+### T2.5 — Closed-loop BFM (replace open-loop maneuver profiles) — ✅ DONE (2026-11-30)
+
+**Problem:** the 24 maneuvers are fixed timed command profiles. They do not close the
+loop on angle-off, range, closure, or specific energy, so "high yo-yo" fires
+regardless of whether it is the right move.
+
+**Changes**
+- Add a `BfmController` that computes desired turn/climb from:
+  angle-off, range, closure rate, aspect, and specific energy (Ps).
+- Implement pursuit/lead/lag, high/low yo-yo triggers (too fast + too close → high
+  yo-yo; too slow + too far → low yo-yo), scissors as an energy/angle trade, and
+  guns tracking with lead.
+- Add corner speed and energy-managed turn (sustained vs instantaneous).
+- Keep `ManeuverKind` as a label for events/TacView, but drive commands from the
+  controller. Retire or parameterize the fixed-duration profiles.
+
+**Acceptance**
+- A faster fighter with an angles advantage converts to a gun solution; a slower
+  fighter with an energy advantage extends and re-engages.
+- Scissors emerges from geometry, not a script.
+- No maneuver fires when its trigger condition is false.
+
+**Risk:** the biggest AI change; split into (a) geometry/energy state, (b) pursuit
+controllers, (c) maneuver triggers, (d) regression battles.
+
+---
+
+### Tier 2 exit criteria — ✅ ACCEPTED (2026-11-30, `docs/tier2-exit-verification.md`)
+
+- BVR outcomes correlate with launch geometry and energy, not just who shot first.
+  ✅ 1v1 matrix (4 aspects × 3 energies × 6 seeds): energy asymmetry kills in every
+  geometry; the aspect decides who benefits (faster side wins head-on/quarter, loses tail).
+- Evasion, notching, chaff, and IRST all change the outcome through the model.
+  ✅ Paired A/B: evasion flips the winner; chaff makes kills appear (0/8 → 2/8);
+  flares halve the kill rate; notch flips the winner; IRST real-but-modest (documented).
+- A canonical BVR engagement produces a plausible kill-ratio band across seeds.
+  ✅ 30 seeds: Blue/Red kill ratio 1.5–7 (mean 3.9); roster-driven, both sides
+  launch comparably.
+- Full suite green; determinism hash unchanged across runs; performance still within
+  the existing benchmark.
+  ✅ 713/713 incl. 7 Slow canaries; cross-process TacView/events hashes identical;
+  100-aircraft benchmark ≈ 6–7 ms/tick vs 15 ms budget.
+
+---
+
+## Tier 3 — depth and validation (ongoing)
+
+**Goal:** add the texture that makes the sim feel alive, and build the loop that
+proves realism improved instead of merely changed.
+
+### T3.1 — Pilot limits and skill — ✅ DONE (2026-11-30)
+
+- G-LOC/blackout above sustained 7–9 g (loss of control for a few seconds).
+- Situational-awareness decay under high workload; the reaction gate (T1.4) already
+  splits a trained reflex (25–35% of `ReactionTime` for missile/SAM breaks) from
+  deliberate tactical latency — extend that per-kind model rather than scaling one number.
+- Skill affects track quality, shot discipline, and reaction variance.
+- Tests: a pilot held at 9 g blacks out; a low-skill pilot shoots on a poor track.
+
+### T3.2 — EW depth — ✅ DONE (2026-12-01)
+
+- Emission control from T2.4 extended to jammer scheduling.
+- Burn-through range, home-on-jam, ARM/SEAD.
+- Datalink latency and quality loss with range; degraded picture under jamming.
+- Tests: burn-through at the predicted range; an ARM homes on a radiating SAM.
+
+### T3.3 — Spatial weather — ✅ DONE (2026-12-02)
+
+- A coarse 2D cloud/precip grid advected by wind, deterministic.
+- Affects visual/IR/IRST range and contrails; cloud cover changes the BVR timeline.
+- Tests: a cloud bank hides a target from visual/IR; advection is deterministic.
+
+### T3.4 — Engineering hardening — ✅ DONE (2026-12-02)
+
+- Make `DataLink`'s merge order explicit (sort by target id) so determinism does not
+  rest on `Dictionary` enumeration.
+- Cross-platform golden-hash determinism test in CI (Windows + Linux).
+- Performance benchmark: 100 aircraft × 10k ticks under a budget.
+- Outcome-distribution tests: 100 seeds per canonical matchup, assert kill ratio in a
+  band.
+- Fuzz the JSON loaders (missing/negative/huge fields).
+- Remove the CI PAT URL rewrite for public repos; fix the ICU issue instead of
+  masking it with `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT`.
+
+### T3.5 — Validation harness — ✅ DONE (2026-12-03)
+
+- Define canonical engagements: F-16 vs MiG-29 BVR, Spitfire vs Bf 109, F-22 vs Su-35.
+- Compare outcome distributions (Pk, exchange ratio, time-to-kill) to published or
+  historical bands; record the bands in `docs/`.
+- Add a `--validate` mode or a test category that runs the matrix and reports deltas.
+- Use TacView exports for eyeball checks of geometry and energy.
+
+---
+
+## Tier 4 — combat-model calibration (≈4–7 weeks)
+
+**Goal:** close the gap between "the system is right" and "the combat is right." The
+2026-12-03 review (`docs/review-2026-12-03.md`) found three structural problems: IR
+missiles never kill, BVR Pk is ~1–3%, and the validation bands were fitted to the
+measured output rather than to reality. T4.1 makes the launch gate honest and the harness
+a validator; T4.2 fixes era-appropriate flight and guns; T4.3 deepens the missile
+guidance and engagement model.
+
+**Dependency order:** T4.1 → T4.2 (the harness must be a validator before any era is
+re-tuned) → T4.3 (PN and mass depletion change the flyout the gate integrates).
+
+### T4.1 — Gate/flyout unification and a validating harness (the highest-leverage task)
+
+**Problem:** `Pilot.InEnvelope` computes a no-escape range from the target's *radial*
+velocity only, then integrates a simplified model (`MissileKinematics.NoEscapeRange`)
+that holds launch-altitude density and launch mass for the whole flight. The missile then
+flies a different model (`WeaponsSystem.Steer` + `StepSpeed`), so the gate blesses shots
+that expire. Measured (10 seeds): AIM-9X 0/81 and R-73 0/125 kills in F16vMig29; at
+100 seeds, 832 and 1245 shots, zero kills. AIM-120D Pk 0.010–0.025. The harness cannot
+catch it: `ValidationBands` skips any weapon with fewer than 3 kills, and the bands are
+measured-baseline headroom.
+
+**Changes**
+- (a) **Flyout fidelity.** `MissileKinematics`: burn propellant mass through the flight
+  (so `Drag`/`AeroG` use the current mass, not the launch mass), and integrate
+  range/no-escape in steps that read `FlightModel.AirDensity(z)` at the current altitude
+  instead of the launch altitude.
+- (b) **Beam/notch-aware no-escape.** Replace the radial-only `fleeing` term with a
+  defender model: after the evade reflex (T1.4), the target breaks to the beam/notch and
+  descends, so its radial escape is not the whole story. Include the missile's own turn
+  losses and use the *same* `MissileKinematics` the missile will fly. Memoize per
+  (missile type, range band, aspect band, altitude band) — the gate runs for every
+  missile × contact every tick.
+- (c) **Gate/flyout agreement diagnostic.** `--validate` reports, per weapon, the shots
+  the gate predicted would hit versus the shots that expired short — the disagreement
+  that drives the calibration.
+- (d) **Dead-weapon guard.** Remove the `<3 kills` skip in `ValidationBands`. Add
+  scripted must-kill canaries: a tail-chase AIM-9X at 4 km hits; a head-on AIM-120D at
+  40 km against a non-maneuvering target hits. A weapon that cannot kill fails a test.
+- (e) **External anchors.** Re-anchor the bands to published/historical references
+  (combat Pk ranges, historical exchange ratios, expected time-to-first-kill) and keep
+  the measured-baseline bands only as a secondary regression guard, labelled as such.
+  Update `docs/validation.md` so the distinction is explicit.
+- (f) **Mutation check.** Add a test that deliberately degrades the model (e.g. halves
+  missile thrust) and asserts the matrix FAILS — proof the harness can detect a real
+  regression, not just a changed number.
+
+**Acceptance**
+- A scripted tail-chase IR shot inside 5 km hits; a scripted 40 km BVR shot against a
+  non-maneuvering target hits.
+- No catalog weapon can be fired across the matrix and produce zero kills without a
+  failing test.
+- IR Pk in the canonical matchups is > 0 and in a plausible band; AIM-120D Pk rises into
+  a defensible range (target ≥ 0.1 in F16vMig29) **without editing any `pk` value** — the
+  shortfall is kinematic, not a Pk calibration.
+- `--validate` reports gate-vs-flyout disagreement per weapon, and it trends down.
+- The mutation check fails as designed.
+- Determinism preserved.
+
+**Risk:** the gate integration is the hot path. Mitigate with a coarse geometry table,
+memoization, and the existing `dist >= LaunchRange` pre-check. If needed, keep the radial
+term as a cheap pre-filter and run the full integration only near the boundary.
+
+---
+
+### T4.2 — Era-appropriate flight and guns
+
+**Problem:** `AircraftModel.Propeller` is set on the eight WWII props and read by
+nothing; `FlightModel` has no propeller branch and no Mach/wave-drag term. A Spitfire gets
+a jet-style 10 kN constant thrust plus a hard `MaxSpeed` clamp, so its envelope is a
+plateau at the clamp. Guns are one hard-coded 1200 rpm, 0.02-damage bullet for every
+aircraft; the only per-aircraft difference is ammo count, so the WWII 1.85 ratio is
+driven by the Spitfire's 2400 rounds versus the Bf 109's 410, not by firepower.
+
+**Changes**
+- (a) **Propeller branch.** Constant-power thrust with speed (`T = P/V`, capped at static
+  thrust), prop efficiency, and a Mach/wave-drag rise in `Cd0` past the critical Mach
+  number — for props and jets alike.
+- (b) **Per-aircraft guns.** Add `gunCaliber`, `roundsPerMinute`, `muzzleVelocity`,
+  `burstMass` to `AircraftModel` + loader + JSON. Scale bullet damage by burst mass and
+  caliber; derive dispersion from muzzle velocity and gun mounting.
+- (c) **Turn model.** ClMax/AoA-limited instantaneous turn and altitude-dependent
+  sustained turn; keep the current bank law as the low-AoA regime.
+- (d) **Re-calibrate the WWII data** (thrust, drag, guns) and re-derive the bands from the
+  physical model, not the old output.
+
+**Acceptance**
+- A prop's top speed emerges from thrust = drag; deleting the `MaxSpeed` clamp changes
+  nothing.
+- The Spitfire and Bf 109 differ in firepower (burst mass) as well as ammo.
+- Sustained turn rate falls with altitude; instantaneous turn is AoA-limited.
+- The WWII ratio stays near-even for the right reasons (firepower/energy), not ammo count.
+
+**Risk:** changes every battle's baseline. Land it after T4.1 so the regression signal is
+meaningful, and update `docs/validation.md` in the same change.
+
+---
+
+### T4.3 — Missile guidance and engagement depth
+
+**Problem:** guidance is pursuit-like with a constant-acceleration seeker track — no
+proportional navigation. IR employment has no aspect/range doctrine (the gate fires at up
+to `LaunchRange`). Battles rarely reach a decision (0 decisive ends in 10 BVR seeds; the
+canonical 33-minute battle never wipes out).
+
+**Changes**
+- (a) **Proportional navigation** in `Steer`, using the seeker's track for the closing
+  velocity; keep the CA estimate as the seeker model.
+- (b) **IR launch doctrine.** Aspect- and range-dependent IR gates; flare susceptibility
+  scaled by aspect; a minimum launch range; the rear-aspect Pk boost respected by the
+  gate.
+- (c) **Wipeout/attrition.** A mission-level end condition, and damage that degrades
+  sensors and weapons as well as g (the `EffectiveMaxG` precedent).
+- (d) **Beam/notch evasion** in `DoEvade`, tied to the same defender model the gate uses.
+
+**Acceptance**
+- A high-crossing shot's miss distance falls with PN versus the current steer.
+- IR shots inside 5 km rear-aspect hit at a plausible rate; long-range IR shots are not
+  taken.
+- A canonical BVR battle can reach a decisive end within the tick cap.
+
+**Risk:** PN changes every missile outcome; land it after T4.1 so the harness can tell an
+improvement from a regression.
+
+---
+
+### Tier 4 exit criteria
+
+- IR and BVR Pk in the canonical matchups sit inside externally anchored bands, and the
+  gate/flyout disagreement is small and reported.
+- The harness fails on a deliberate regression (mutation check) and on a dead weapon.
+- A prop's speed and a fighter's turn are physical (no clamp plateau, no lumped
+  sustained/instantaneous conflation).
+- `dotnet build` warning-free; full suite green; determinism preserved.
+
+---
+
+## Sequencing summary
+
+| Order | Task | Size | Depends on |
+|---|---|---|---|
+| 1 | T1.4 reaction gate (or revert) — ✅ done | S | — |
+| 2 | T1.2 missile turn units — ✅ done | S | — |
+| 3 | T1.1 map/weapon scale — ✅ done | M | — |
+| 4 | T1.3 data corrections + plausibility test — ✅ done | M | — |
+| 5 | T1.5 track-quality gate — ✅ done | S | T1.4 |
+| 6 | T2.1 missile energy model — ✅ done | L | T1.2 |
+| 7 | T2.2 miss-distance lethality — ✅ done | M | T2.1 |
+| 8 | T2.3 aspect RCS + notch — ✅ done | M | T1.1 |
+| 9 | T2.4 IRST + emission control — ✅ done | M | T2.3 |
+| 10 | T2.5 closed-loop BFM — ✅ done | L | T2.2 (parallel ok) |
+| 11 | T3.1 pilot limits — ✅ done | S | T1.4 |
+| 12 | T3.2 EW depth — ✅ done | M | T2.4 |
+| 13 | T3.3 spatial weather — ✅ done | M | — |
+| 14 | T3.4 engineering hardening — ✅ done | M | — |
+| 15 | T3.5 validation harness — ✅ done (2026-12-03, branch t3.5-validation-harness) | M | T2.2, T2.5 |
+| 16 | T4.1 gate/flyout unification + validating harness | L | T3.5 |
+| 17 | T4.2 era-appropriate flight and guns | M–L | T4.1 |
+| 18 | T4.3 missile guidance and engagement depth | M | T4.1 |
+
+**Definition of done (every task):** code + tests + docs + CHANGELOG; `dotnet build`
+warning-free; `dotnet test --filter "Category!=Slow"` green; full suite green before
+merge; determinism preserved.
+
+**What to measure after each tier**
+- Tier 1: no absurd kinematics; modern BVR is representable; zero warnings.
+- Tier 2: outcome sensitivity to geometry/energy (a seed sweep should show launch
+  geometry and aspect explaining most of the variance).
+- Tier 3: outcome distributions inside the documented bands; stable cross-platform
+  determinism; performance budget met.
+- Tier 4: outcome distributions inside *externally anchored* bands; the gate and the
+  flyout agree; every catalog weapon can kill; props and jets obey their own physics.

@@ -175,6 +175,12 @@ every push to `main` and on PRs.
   or map (the JSON schemas, the map tool, and what tests guard each).
 - [`docs/tacview.md`](docs/tacview.md) — the TacView ACMI export and its non-obvious
   semantics (`LeftArea` vs `Destroyed`, angle unwrapping).
+- [`docs/validation.md`](docs/validation.md) — the canonical engagements, the validation
+  matrix, and the measured bands.
+- [`docs/realism-roadmap.md`](docs/realism-roadmap.md) — the tier plans: Tiers 1–3
+  complete, Tier 4 (combat-model calibration) active.
+- [`docs/review-2026-12-03.md`](docs/review-2026-12-03.md) — the fresh whole-project
+  review (findings, evidence, and realism recommendations).
 - [`AGENTS.md`](AGENTS.md) — the contributor guide (commands, conventions, gotchas).
 - [`GLOSSARY.md`](GLOSSARY.md) — the acronyms and terms as used in this codebase.
 - [`TODO.md`](TODO.md) — the current task breakdown and review findings.
@@ -193,7 +199,10 @@ every push to `main` and on PRs.
 ├── docs/
 │   ├── architecture.md  # the canonical architecture (tick order, data-driven, determinism)
 │   ├── adding-content.md# how to add an aircraft / missile / map
-│   └── tacview.md       # the TacView ACMI export
+│   ├── tacview.md       # the TacView ACMI export
+│   ├── validation.md    # the canonical engagements and validation bands
+│   ├── realism-roadmap.md # the tier plans (T1-T3 done, T4 active)
+│   └── review-2026-12-03.md # the fresh review findings and recommendations
 ├── data/
 │   ├── aircraft/        # 34 aircraft model JSON files (modern + WWII + cold war)
 │   ├── missiles/        # 24 missile type JSON files
