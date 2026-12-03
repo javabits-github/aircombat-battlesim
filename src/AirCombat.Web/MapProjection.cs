@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace AirCombat.Web;
 
 /// <summary>
@@ -23,6 +25,10 @@ public sealed class MapProjection
     /// becomes the correct ellipse, a square a diamond.
     /// </summary>
     public const string PlaneMatrix = "matrix(0.8660254, -0.5, -0.8660254, -0.5, 0, 0)";
+
+    // T3.4(f): view transforms are SVG attributes — format in the invariant culture so a
+    // comma-decimal browser renders the same numbers.
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     /// <summary>The viewBox edge length (SVG user units).</summary>
     public double View { get; }
@@ -116,8 +122,8 @@ public sealed class MapProjection
     /// re-projected entities land on the same points.
     /// </summary>
     public string ViewTransform =>
-        $"translate({_panX:F1},{_panY:F1}) translate({View / 2:F1},{View / 2:F1}) " +
-        $"scale({_zoom:F4}) translate({-View / 2:F1},{-View / 2:F1})";
+        $"translate({_panX.ToString("F1", Inv)},{_panY.ToString("F1", Inv)}) translate({(View / 2).ToString("F1", Inv)},{(View / 2).ToString("F1", Inv)}) " +
+        $"scale({_zoom.ToString("F4", Inv)}) translate({(-View / 2).ToString("F1", Inv)},{(-View / 2).ToString("F1", Inv)})";
 
     /// <summary>
     /// SVG view units per meter of ground-plane distance along an isometric axis (east or

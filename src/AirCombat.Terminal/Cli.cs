@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace AirCombat.Terminal;
 
 /// <summary>The parsed command-line options for the terminal app.</summary>
@@ -149,21 +151,22 @@ public static class Cli
                 case "--scale":
                     if (i + 1 >= args.Length) return (null, "--scale expects a value");
                     var scaleArg = args[++i];
-                    if (!double.TryParse(scaleArg, out var scaleValue) || scaleValue <= 0)
+                    // T3.4(f): invariant culture — "--scale 0.5" must parse on a comma-decimal machine too.
+                    if (!double.TryParse(scaleArg, NumberStyles.Float, CultureInfo.InvariantCulture, out var scaleValue) || scaleValue <= 0)
                         return (null, $"--scale expects a positive number, got '{scaleArg}'");
                     scale = scaleValue;
                     break;
                 case "--launch-pct":
                     if (i + 1 >= args.Length) return (null, "--launch-pct expects a value");
                     var launchPctArg = args[++i];
-                    if (!double.TryParse(launchPctArg, out var launchPctValue) || launchPctValue <= 0 || launchPctValue > 1)
+                    if (!double.TryParse(launchPctArg, NumberStyles.Float, CultureInfo.InvariantCulture, out var launchPctValue) || launchPctValue <= 0 || launchPctValue > 1)
                         return (null, $"--launch-pct expects a number in (0,1], got '{launchPctArg}'");
                     launchPct = launchPctValue;
                     break;
                 case "--sensor-pct":
                     if (i + 1 >= args.Length) return (null, "--sensor-pct expects a value");
                     var sensorPctArg = args[++i];
-                    if (!double.TryParse(sensorPctArg, out var sensorPctValue) || sensorPctValue <= 0 || sensorPctValue > 1)
+                    if (!double.TryParse(sensorPctArg, NumberStyles.Float, CultureInfo.InvariantCulture, out var sensorPctValue) || sensorPctValue <= 0 || sensorPctValue > 1)
                         return (null, $"--sensor-pct expects a number in (0,1], got '{sensorPctArg}'");
                     sensorPct = sensorPctValue;
                     break;

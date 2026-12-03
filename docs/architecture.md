@@ -414,6 +414,18 @@ hashes to a committed golden constant (computed on Windows) — run in CI, it fa
 platform diverges — and that the fingerprint is stable for a fixed seed and distinct
 across seeds.
 
+**Culture independence (T3.4(f)).** The same discipline extends to *every* string the
+product emits: numeric formatting and parsing in Core (`Weather.Summary`, `Vec3.ToString`),
+the web viewer's SVG (`MapSvg`, `MapProjection`, `MapRenderer`, `ScaleBar`,
+`TerrainSurface`, `BattleRunner`), and the terminal (CLI parsing, the rendered frame,
+the display dumps) all use `CultureInfo.InvariantCulture` explicitly. A comma-decimal
+machine (de-DE, fr-FR, …) renders and parses byte-identical output — in the web viewer
+this is a correctness requirement, since "123,4" inside an SVG coordinate would parse as
+two numbers. `CultureRobustnessTests` (in the Core, Web, and Terminal test projects)
+pin the contract by producing each output under both the invariant and a de-DE culture
+and asserting byte-identity; CI runs with real ICU (the old
+`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` mask is gone — it hid exactly this class of bug).
+
 ## The front-ends
 
 - **`AirCombat.Terminal`** — an isometric ASCII renderer + keyboard commands + game loop.

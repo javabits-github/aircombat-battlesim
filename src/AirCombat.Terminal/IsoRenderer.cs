@@ -1,3 +1,4 @@
+using System.Globalization;
 using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Entities;
@@ -24,6 +25,10 @@ public sealed class IsoRenderer
     private int _originCol, _originRow;
     private readonly int _maxEvents;
     private readonly bool _useColor;
+
+    // T3.4(f): the frame is product output — invariant culture, so a comma-decimal console
+    // renders the same numbers (and the frame-structure tests assert on them).
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     // Per-frame render buffers, allocated once and reused: RenderMap re-inits them every
     // frame instead of allocating the grid/color arrays (and the drawable list and the
@@ -216,8 +221,8 @@ public sealed class IsoRenderer
     {
         var sb = new System.Text.StringBuilder();
         var t = (int)_sim.Time;
-        var clock = $"{t / 3600:00}:{t / 60 % 60:00}:{t % 60:00}";
-        var mode = paused ? "PAUSED" : $"{speed:0.#}×";
+        var clock = $"{(t / 3600).ToString("00", Inv)}:{(t / 60 % 60).ToString("00", Inv)}:{(t % 60).ToString("00", Inv)}";
+        var mode = paused ? "PAUSED" : $"{speed.ToString("0.#", Inv)}×";
 
         sb.Append($"AirCombat — {_sim.Area.Name}   T+{clock}   {_sim.Weather.Summary}   [{mode}]\n");
         sb.Append(RenderMap());
@@ -233,7 +238,7 @@ public sealed class IsoRenderer
             var leader = s.Leader;
             var sel = i - 1 == selectedSquadron ? ">" : " ";
             var stats = leader != null
-                ? $"spd {leader.Speed,4:F0}  alt {leader.Altitude,5:F0}  fuel {leader.Fuel,5:F0}  {string.Join(" ", leader.Loadout.Missiles.Select(ml => $"{ml.Count}{ml.Type.Name}"))} {leader.Loadout.GunAmmo}G"
+                ? $"spd {leader.Speed.ToString("F0", Inv),4}  alt {leader.Altitude.ToString("F0", Inv),5}  fuel {leader.Fuel.ToString("F0", Inv),5}  {string.Join(" ", leader.Loadout.Missiles.Select(ml => $"{ml.Count}{ml.Type.Name}"))} {leader.Loadout.GunAmmo}G"
                 : "— wiped out —";
             // The index is a fixed-width field ({i,2} → "[ 1]" … "[12]") so single- and
             // double-digit squadron numbers keep every following column aligned.
@@ -253,7 +258,7 @@ public sealed class IsoRenderer
         {
             var ev = events[e];
             var et = (int)ev.Time;
-            var stamp = $"  {et / 3600:00}:{et / 60 % 60:00}:{et % 60:00}  ";
+            var stamp = $"  {(et / 3600).ToString("00", Inv)}:{(et / 60 % 60).ToString("00", Inv)}:{(et % 60).ToString("00", Inv)}  ";
             if (_useColor && ev.Type == SimEventType.Radio)
                 sb.Append(Ansi[CCyan]).Append(stamp).Append(ev.Message).Append(Ansi[CDefault]);
             else

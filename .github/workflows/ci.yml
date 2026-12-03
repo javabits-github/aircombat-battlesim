@@ -10,9 +10,6 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: 1
-
 jobs:
   build-and-test:
     name: Build + test
@@ -27,10 +24,6 @@ jobs:
     # and add ${{ matrix.os }} to the concurrency group above so the two legs don't cancel each other.
     runs-on: ubuntu-latest
     steps:
-      - name: Configure Git for public GitHub repos
-        run: git config --global url."https://oauth2:${{ secrets.GITHUB }}@github.com/".insteadOf "https://github.com/"
-
-    
       - name: Checkout
         uses: actions/checkout@v4
 
