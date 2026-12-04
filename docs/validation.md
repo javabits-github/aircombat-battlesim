@@ -247,6 +247,48 @@ across the matrix and never kills fails `ValidationMatrix.Check`), the canaries
 implement the tier acceptance: **a weapon that cannot kill fails a test** — either its
 scripted shot misses, or it fires across the matrix without a single kill.
 
+## Mutation check (T4.1f)
+
+The bands and canaries prove the harness *reports* the baseline; the mutation check
+proves it *detects* regressions. `tests/AirCombat.Core.Tests/MutationCheckTests.cs`
+(Slow) degrades the model deliberately — a **missile with no motor**: `BoostThrust` +
+`SustainThrust` zeroed on every catalog missile, via a mutated copy of the catalog (no
+production code, no JSON file, no `pk` edit) — runs the F-16vMiG-29 engagement over the
+documented 100-seed baseline against it, and asserts the matrix FAILS. The mutation is
+physical, not a band-width exercise: the energy model stays active (mass/area/cd
+unchanged), so each missile leaves the rail at its inherited speed and then decays under
+drag — a catastrophic range collapse that propagates through both halves of the T4.1
+unification (the gate's no-escape integration and the flyout use the same
+`MissileKinematics`).
+
+**Measured (100 seeds, zero motor):** the F-16vMiG-29 engagement ends **1-0** (baseline
+15-6; the single kill is a gun round) and fails **8 checks** — the blue kill-rate band
+(0.01 < 0.05 floor), the AIM-120D Pk band (0 < 0.004 floor), the gun Pk band (0.00001 <
+0.00002 floor — the missile-less battles merge longer, 82k rounds, and dilute per-round
+lethality), and all four dead-weapon guards (686 + 552 + 719 + 641 missile shots, zero
+kills). The guns-only WWII dogfight is **byte-identical** under the mutation (no
+missiles in the era) and stays in band: the harness flags exactly what the regression
+touched, and nothing else. (The F-22vSu-35 leg shows the same failure shape at 10 seeds;
+the test runs only the most heavily banded engagement to bound the Slow-suite cost —
+the dead-motor battles run full-strength for the whole 10k-tick cap, ~27 min.)
+
+**Why a zero motor, not a halved one.** A 50% motor cut is *absorbed* by the current
+band headroom: measured over the same 100-seed baseline, halving every missile's thrust
+leaves **every check in band** (F16vMiG-29 kills 21→20, ratio 2.5→4.0, the Pk shifts
+stay within the ~2–3× headroom, no weapon drops to zero kills; F22vSu-35 likewise). The
+bands are deliberately wide to absorb legitimate model evolution, so a halved motor
+reads as evolution, not regression. Narrowing the headroom so that even a 50% cut fails
+is unit (e)'s external-anchor work — the mutation check pins the catastrophic case for
+now, and the halved-motor measurement above is the baseline for that comparison.
+
+Two design points: the run is **100 seeds** because at fewer seeds the *unmutated*
+matrix can fail on sampling noise (a low-kill weapon dropping to zero kills trips the
+dead-weapon guard), so "the matrix fails" would not discriminate; at 100 seeds the
+unmutated matrix passes every check (the `OutcomeDistributionTests` canary), so a
+failure of the mutated run is attributable to the mutation. And the mutation is
+**data-level** through the same catalog seam `--validate` uses, so the check exercises
+the real runner end to end.
+
 ## Eyeball checks (TacView)
 
 The three engagements are registered as terminal scenarios (matched

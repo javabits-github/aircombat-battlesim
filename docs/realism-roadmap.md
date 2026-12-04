@@ -395,7 +395,7 @@ guidance and engagement model.
 **Dependency order:** T4.1 → T4.2 (the harness must be a validator before any era is
 re-tuned) → T4.3 (PN and mass depletion change the flyout the gate integrates).
 
-### T4.1 — Gate/flyout unification and a validating harness (the highest-leverage task) — in progress (a ✅ 2026-12-03, d ✅ 2026-12-04; b–c, e–f pending)
+### T4.1 — Gate/flyout unification and a validating harness (the highest-leverage task) — in progress (a ✅ 2026-12-03, d ✅, f ✅ 2026-12-04; b–c, e pending)
 
 **Problem:** `Pilot.InEnvelope` computes a no-escape range from the target's *radial*
 velocity only, then integrates a simplified model (`MissileKinematics.NoEscapeRange`)
@@ -438,9 +438,19 @@ measured-baseline headroom.
   (combat Pk ranges, historical exchange ratios, expected time-to-first-kill) and keep
   the measured-baseline bands only as a secondary regression guard, labelled as such.
   Update `docs/validation.md` so the distinction is explicit.
-- (f) **Mutation check.** Add a test that deliberately degrades the model (e.g. halves
-  missile thrust) and asserts the matrix FAILS — proof the harness can detect a real
-  regression, not just a changed number.
+- (f) **Mutation check** — ✅ DONE (2026-12-04). `MutationCheckTests` (Core, Slow):
+  zeroes `BoostThrust` + `SustainThrust` on every catalog missile (a mutated catalog
+  copy — no production code, no JSON, no `pk` edit), runs the F-16vMiG-29 engagement
+  over the documented 100-seed baseline against it, and asserts the matrix FAILS. The
+  run is 100 seeds because at fewer seeds the *unmutated* matrix can fail on sampling
+  noise (a low-kill weapon dropping to zero kills trips the dead-weapon guard), so
+  "the matrix fails" would not discriminate; at 100 seeds the unmutated matrix passes
+  every check (the `OutcomeDistributionTests` canary), so the failure is attributable
+  to the mutation. The guns-only WWII dogfight is byte-identical under the mutation, so
+  the harness flags exactly what the regression touched, and nothing else. A *halved*
+  motor is absorbed by the current band headroom (measured: every check in band), so
+  the test pins the catastrophic zero-motor case; narrowing the headroom is unit (e)'s
+  external-anchor work (see `docs/validation.md`).
 
 **Acceptance**
 - A scripted tail-chase IR shot inside 5 km hits; a scripted 40 km BVR shot against a
