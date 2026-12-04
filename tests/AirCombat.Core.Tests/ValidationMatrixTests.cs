@@ -32,8 +32,10 @@ public class ValidationMatrixTests
     /// dimensions at the measured (in-band) baseline — the median TTK and the per-weapon
     /// tallies — so each test isolates a single failing dimension. The TTK and the
     /// per-weapon tallies are the T4.1(a) measured baseline (in band for the re-anchored
-    /// <see cref="ValidationBands.F16vMig29"/>); every weapon the bands pin is present, so
-    /// a test that varies only the kill counts keeps the other dimensions in band.
+    /// <see cref="ValidationBands.F16vMig29"/>); every weapon the bands pin is present
+    /// (the T4.1(d) convention bands every weapon that fires, so the AIM-9X is here
+    /// too), so a test that varies only the kill counts keeps the other dimensions in
+    /// band.
     /// </summary>
     private static EngagementAggregate Aggregate(int blueKills, int redKills, int seeds = 100) => new()
     {
@@ -58,6 +60,7 @@ public class ValidationMatrixTests
             ["AIM-120D"] = new(873, 11),
             ["R-27"] = new(866, 3),
             ["R-73"] = new(1315, 3),
+            ["AIM-9X"] = new(1072, 1),   // the T4.1(d) convention: banded despite <3 kills
             ["gun"] = new(42_700, 3),
         },
     };
@@ -203,6 +206,89 @@ public class ValidationMatrixTests
         var a = Aggregate(11, 3) with { Weapons = new Dictionary<string, WeaponOutcome>() }; // no weapons at all
         Assert.False(ValidationMatrix.AllPass(a, positiveFloor));
         Assert.False(ValidationMatrix.AllPass(a, zeroFloor));
+    }
+
+    // --- the dead-weapon guard (T4.1d) --------------------------------------------
+
+    [Fact]
+    public void A_Dead_Banded_Weapon_Fails_Even_When_Its_Band_Allows_Zero()
+    {
+        // The R-27 is banded [0, 0.01]: a Pk of 0 is "in band", so the Pk check passes —
+        // but a weapon that fired 866 times and never killed is a regression the Pk band
+        // cannot see. The guard fails the check (the acceptance: no catalog weapon can be
+        // fired across the matrix and produce zero kills without a failing test).
+        var a = Aggregate(11, 3) with
+        {
+            Weapons = new Dictionary<string, WeaponOutcome>
+            {
+                ["AIM-120D"] = new(873, 11),
+                ["R-27"] = new(866, 0),   // fired, never killed
+                ["R-73"] = new(1315, 3),
+                ["AIM-9X"] = new(1072, 1),
+                ["gun"] = new(42_700, 3),
+            },
+        };
+        Assert.True(Check(a, "Pk (R-27)").Pass);        // 0 is inside [0, 0.01] — the band passes
+        var dead = Check(a, "Dead weapon (R-27)");     // ...but the guard does not
+        Assert.False(dead.Pass);
+        Assert.Contains("0 kills", dead.Detail);
+        Assert.False(ValidationMatrix.AllPass(a));
+    }
+
+    [Fact]
+    public void A_Dead_Unbanded_Missile_Fails_The_Guard()
+    {
+        // The guard covers catalog weapons whether or not they are banded: a missile
+        // that fires across the matrix and never kills fails the check even though no
+        // band pins it (a new weapon added to a roster is caught, not skipped).
+        var a = Aggregate(11, 3) with
+        {
+            Weapons = new Dictionary<string, WeaponOutcome>
+            {
+                ["AIM-120D"] = new(873, 11),
+                ["R-27"] = new(866, 3),
+                ["R-73"] = new(1315, 3),
+                ["AIM-9X"] = new(1072, 1),
+                ["R-77"] = new(400, 0),   // not banded in F16vMig29 — the guard still catches it
+                ["gun"] = new(42_700, 3),
+            },
+        };
+        var dead = Check(a, "Dead weapon (R-77)");
+        Assert.False(dead.Pass);
+        Assert.False(ValidationMatrix.AllPass(a));
+    }
+
+    [Fact]
+    public void A_Gun_That_Fires_Without_Killing_Does_Not_Trip_The_Guard()
+    {
+        // "gun" is a fallback, not a catalog weapon: a gun that fires without killing is
+        // a balance issue (its Pk band catches it — 0 is below the floor), not a dead
+        // weapon, so the guard stays silent and does not double-report it.
+        var a = Aggregate(11, 3) with
+        {
+            Weapons = new Dictionary<string, WeaponOutcome>
+            {
+                ["AIM-120D"] = new(873, 11),
+                ["R-27"] = new(866, 3),
+                ["R-73"] = new(1315, 3),
+                ["AIM-9X"] = new(1072, 1),
+                ["gun"] = new(42_700, 0),
+            },
+        };
+        var checks = ValidationMatrix.Check(a);
+        Assert.DoesNotContain(checks, c => c.Check.StartsWith("Dead weapon"));
+        Assert.False(Check(a, "Pk (gun)").Pass);   // the gun band catches the drought instead
+    }
+
+    [Fact]
+    public void The_Baseline_Aggregate_Has_No_Dead_Weapons()
+    {
+        // The measured T4.1(a) baseline: every catalog weapon that fires kills at least
+        // once, so the guard is silent (the Slow canaries run the real 100-seed matrix
+        // through this same Check).
+        var a = Aggregate(11, 3);
+        Assert.DoesNotContain(ValidationMatrix.Check(a), c => c.Check.StartsWith("Dead weapon"));
+        Assert.True(ValidationMatrix.AllPass(a));
     }
 
     // --- end-to-end consistency -------------------------------------------------

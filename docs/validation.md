@@ -154,14 +154,20 @@ by the Slow tests and `--validate`. Per engagement: the kill-rate bands, the min
 kill ratio (the "decisive" threshold; no upper bound — a more lopsided win for the
 banded side is not a regression, because the kill-rate bands bound it from above), the
 direction pin (where the expectation is one-sided), the median time-to-first-kill
-band, and per-weapon Pk bands (every weapon that scored ≥ 3 kills in the baseline;
-sparser weapons are too noisy to pin). Headroom is ~2–3× each way on rates and Pk —
-enough to absorb legitimate model evolution, tight enough that an erased or flipped
-advantage fails.
+band, and per-weapon Pk bands — **every weapon that fires in the baseline gets a band**
+(T4.1(d); the old "skip weapons with fewer than 3 kills" rule is retired, so a
+low-kill weapon like the F-16's AIM-9X is pinned too). A band with a 0 floor pins the
+Pk's upper side; its zero-kill side is covered by the **dead-weapon guard** in
+`ValidationMatrix.Check`: a catalog weapon (a missile) that fired but never killed
+fails the check, banded or not. `"gun"` is exempt from the guard: it is a fallback
+weapon, not a catalog entry, and a gun that fires without killing is a balance issue
+the gun's Pk band catches (0 is below its floor), not a dead weapon. Headroom is
+~2–3× each way on rates and Pk — enough to absorb legitimate model evolution, tight
+enough that an erased or flipped advantage fails.
 
 | Engagement | Blue kill rate | Red kill rate | Min ratio | Direction | Median TTK | Pk bands |
 |---|---|---|---|---|---|---|
-| `F16vMig29` | [0.05, 0.35] (base 0.15) | [0, 0.15] (base 0.06) | ≥ 2.0 (base 2.50) | Blue never loses | [300, 700] s (base 469.3) | AIM-120D [0.004, 0.03]; R-27 [0, 0.01]; R-73 [0, 0.01]; gun [0.00002, 0.0002] |
+| `F16vMig29` | [0.05, 0.35] (base 0.15) | [0, 0.15] (base 0.06) | ≥ 2.0 (base 2.50) | Blue never loses | [300, 700] s (base 469.3) | AIM-120D [0.004, 0.03]; R-27 [0, 0.01]; R-73 [0, 0.01]; AIM-9X [0, 0.01]; gun [0.00002, 0.0002] |
 | `SpitfirevBf109` | [1.0, 2.5] (base 1.70) | [0.5, 1.4] (base 0.92) | ≥ 1.2 (base 1.85) | — (ratio band pins it) | [60, 200] s (base 117.8) | gun [0.0005, 0.002] |
 | `F22vSu35` | [0.20, 0.80] (base 0.50) | [0, 0.40] (base 0.23) | ≥ 1.5 (base 2.17) | Blue never loses | [300, 650] s (base 405.7) | AIM-120D [0.008, 0.06]; R-77 [0, 0.012]; R-73 [0, 0.02]; AIM-9X [0, 0.01]; gun [0.0001, 0.001] |
 
@@ -203,6 +209,43 @@ directory is a hard error.
 The same matrix runs as the Slow test category in Core (unit e), so a band violation
 fails `dotnet test` as well. Timing on a dev machine: the full 100-seed matrix takes
 ~19 min (the two BVR engagements dominate; the WWII dogfight is fast).
+
+## Scripted must-hit canaries (T4.1d)
+
+The matrix measures *aggregates* over 100 seeds; the canaries pin *individual shots*.
+`tests/AirCombat.Core.Tests/WeaponCanaryTests.cs` runs the two T4.1 acceptance shots as
+fixed-seed 1v1 battles (seed 1000, the matrix's base seed; quick tests, a few seconds
+each):
+
+| Canary | Geometry | Shot |
+|---|---|---|
+| `TailChase_Aim9x_From_4km_Hits_A_NonManeuvering_Target` | F-16 4 km directly behind a MiG-29, both level at 250 m/s (constant range) | force-launched AIM-9X |
+| `HeadOn_Aim120d_From_40km_Hits_A_NonManeuvering_Target` | F-16 and MiG-29 40 km apart, facing each other, both level at 250 m/s | force-launched AIM-120D |
+
+The setup isolates the **flyout** — unit (b)'s gate decides *whether* a shot is
+launched, and the canary must hold no matter what the gate does, so the shot is
+force-launched at t=0 via `WeaponsSystem.LaunchMissile` (the gate's own post-check
+construction, minus the gate and the loadout spend). The target is **non-maneuvering**
+(pinned to its straight line every tick) and carries **no countermeasures** (zero
+flares/chaff, so the seeker is never decoyed); the launcher carries an empty loadout
+(its pilot cannot fire, so the canary shot is the only one it makes) but keeps its
+sensors. The target keeps its weapons — in the head-on geometry it fires back and the
+battle can end when its missiles kill the pinned launcher; at the fixed seed the whole
+sequence is deterministic, and the canary shot resolves first. If a model change ever
+ends the battle before the canary shot, the canary fails and is re-pinned, like the
+determinism golden.
+
+The assertion is a **hit** (the proximity fuse fired and the terminal Pk roll
+succeeded: `ShotOutcome.Kill` or `ShotOutcome.Hit`), matching the acceptance wording
+("…hits"). A single hit deals 0.5–0.9 integrity damage, so one shot against a
+full-integrity target wounds rather than destroys — the canary pins that the shot
+*reaches* its target inside the proximity fuse gate, not the damage model. Both
+canaries currently end `Hit` at seed 1000 (closest approach ≈ 9 m and ≈ 7 m).
+
+Together with the dead-weapon guard (the aggregate side: a catalog weapon that fires
+across the matrix and never kills fails `ValidationMatrix.Check`), the canaries
+implement the tier acceptance: **a weapon that cannot kill fails a test** — either its
+scripted shot misses, or it fires across the matrix without a single kill.
 
 ## Eyeball checks (TacView)
 

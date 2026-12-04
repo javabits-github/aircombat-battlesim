@@ -89,24 +89,49 @@ public sealed class WeaponsSystem
         if (dist > maxLaunch) return false;
 
         launcher.Loadout.Consume(type);
-
-        var fwd = Vec3.FromHeading(launcher.Heading);
         // T2.1c (threshold re-tuned in T4.1a): a shot beyond a quarter of the missile's max
         // range from a loft-capable type (LoftAngle > 0) lofts — it climbs during boost to
         // trade speed for altitude, then dives down on the target. The high-altitude coast is
         // in thinner air (less drag), so a lofted shot out-ranges a direct one; real BVR
         // missiles loft well inside their max range (the 150 km AIM-120D lofts on a 40 km
         // shot), so the threshold is a quarter of max range, not half. A short shot or a
-        // no-loft type flies direct. Honest: the decision uses the sensor-estimated range,
-        // not the true one.
-        var lofting = type.LoftAngle > 0 && dist > 0.25 * type.MaxRange;
-        // The missile leaves the rail at its inherited speed (T4.1a) plus the climb
-        // component. For an energy-model missile that is the launcher's airspeed: the motor
-        // boosts it to its design max within a second or two of launch (the energy model
-        // integrates that boost, then the missile decays under drag from the design max, see
-        // StepSpeed). For a legacy constant-speed missile it is the design max itself. The
-        // gate integrates the same profile from the same initial speed, so the envelope and
-        // the flight agree.
+        // no-loft type flies direct. Honest: the decision uses the sensor-estimated range
+        // (dist), not the true one — so the gate passes it to the shared construction.
+        // The gate path builds directly (no re-checks): its own checks above are the whole
+        // decision, so a gate-accepted shot always launches, exactly as before T4.1d.
+        return BuildAndLaunch(launcher, target, type,
+            lofting: type.LoftAngle > 0 && dist > 0.25 * type.MaxRange);
+    }
+
+    /// <summary>
+    /// Launch a missile without the fire gate (T4.1d): the scripted must-hit canary's forced
+    /// shot. The construction is the gate's own post-check path (see
+    /// <see cref="BuildAndLaunch"/>) minus the gate and minus the loadout spend: the shot
+    /// is scripted, not drawn from the rack. The <paramref name="lofting"/> override is the
+    /// honest-sensing seam: the gate passes its sensor-estimated-range decision; a caller
+    /// with no contact (the canary) omits it and the true range decides. The physical
+    /// floor (100 m) still applies: closer than that, no missile can be launched safely.
+    /// </summary>
+    public bool LaunchMissile(Aircraft launcher, Aircraft target, MissileType type, bool? lofting = null)
+    {
+        if (launcher is not { Alive: true } || target is not { Alive: true }) return false;
+        if (launcher.Faction == target.Faction) return false;
+        if ((target.Pos - launcher.Pos).Length < 100) return false; // the physical floor: too close to launch
+        return BuildAndLaunch(launcher, target, type, lofting);
+    }
+
+    /// <summary>
+    /// The shared post-gate construction (T4.1d): the gate path (<see cref="TryLaunchMissile"/>)
+    /// and the no-gate path (<see cref="LaunchMissile"/>) both build the missile here, so a
+    /// gate-accepted shot and a scripted shot fly the identical profile from the identical
+    /// initial state. No checks: the caller has decided the shot is legal.
+    /// </summary>
+    private bool BuildAndLaunch(Aircraft launcher, Aircraft target, MissileType type, bool? lofting = null)
+    {
+        var dist = (target.Pos - launcher.Pos).Length;
+        lofting ??= type.LoftAngle > 0 && dist > 0.25 * type.MaxRange;
+        var fwd = Vec3.FromHeading(launcher.Heading);
+        var inheritedSpeed = MissileKinematics.HasEnergyModel(type) ? launcher.Speed : type.Speed;
         var vel = fwd * inheritedSpeed + new Vec3(0, 0, launcher.ClimbRate);
         var m = new Missile(_sim.NextId())
         {
@@ -118,7 +143,7 @@ public sealed class WeaponsSystem
             Pos = launcher.Pos,
             Vel = vel,
             LaunchSpeed = vel.Length,
-            Lofting = lofting,
+            Lofting = lofting.Value,
         };
         _sim.Missiles.Add(m);
         _sim.RaiseEvent(SimEventType.Launch, $"{launcher.Callsign} launches {type.Name} at {target.Callsign}");

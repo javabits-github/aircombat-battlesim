@@ -61,6 +61,13 @@ public sealed record EngagementBands
 /// The bands of the three canonical engagements (T3.5). The baselines they are built
 /// around are measured over 100 seeds (the setup, the numbers, and the historical
 /// expectations are in <c>docs/validation.md</c>).
+///
+/// <para>T4.1(d) banding convention: every weapon that fires in the baseline gets a Pk
+/// band — the old "skip weapons with fewer than 3 kills" rule is retired, so a low-kill
+/// weapon (the F-16's AIM-9X: 1 kill in 1072 shots) is pinned as well. The zero-kill
+/// side of a 0-floor band is covered by the dead-weapon guard in
+/// <see cref="ValidationMatrix.Check"/> (a banded-or-not missile that fired but never
+/// killed fails the check); the band itself pins the Pk's upper side.</para>
 /// </summary>
 public static class ValidationBands
 {
@@ -75,6 +82,9 @@ public static class ValidationBands
     /// 0.010→0.0126, which shrank the edge from 3.67 to 2.5 — the MiG-29 now fights back
     /// harder with a physically faithful flyout. The per-weapon Pk bands pin the guidance
     /// balance (a ratio-preserving swap of the two missiles' Pk would still fail these).
+    /// T4.1(d): every weapon that fires is banded — the AIM-9X (1 kill, &lt;3 under the
+    /// old skip rule) gets its 0-floor band, with the dead-weapon guard pinning the
+    /// zero-kill side.
     /// </summary>
     public static readonly EngagementBands F16vMig29 = new()
     {
@@ -89,6 +99,7 @@ public static class ValidationBands
             ["AIM-120D"] = new Band { Min = 0.004, Max = 0.03 },  // baseline 0.0126 (11/873, ~3× headroom each way)
             ["R-27"] = new Band { Min = 0, Max = 0.01 },          // baseline 0.0035 (3/866, 3× headroom)
             ["R-73"] = new Band { Min = 0, Max = 0.01 },          // baseline 0.0023 (3/1315) — new kill source after T4.1(a)
+            ["AIM-9X"] = new Band { Min = 0, Max = 0.01 },        // baseline 0.00093 (1/1072) — banded by the T4.1(d) convention; the dead-weapon guard pins 0 kills
             ["gun"] = new Band { Min = 0.00002, Max = 0.0002 },   // baseline 0.00007 (3/42700)
         },
     };

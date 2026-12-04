@@ -395,7 +395,7 @@ guidance and engagement model.
 **Dependency order:** T4.1 → T4.2 (the harness must be a validator before any era is
 re-tuned) → T4.3 (PN and mass depletion change the flyout the gate integrates).
 
-### T4.1 — Gate/flyout unification and a validating harness (the highest-leverage task) — in progress (a ✅ 2026-12-03; b–f pending)
+### T4.1 — Gate/flyout unification and a validating harness (the highest-leverage task) — in progress (a ✅ 2026-12-03, d ✅ 2026-12-04; b–c, e–f pending)
 
 **Problem:** `Pilot.InEnvelope` computes a no-escape range from the target's *radial*
 velocity only, then integrates a simplified model (`MissileKinematics.NoEscapeRange`)
@@ -426,9 +426,14 @@ measured-baseline headroom.
 - (c) **Gate/flyout agreement diagnostic.** `--validate` reports, per weapon, the shots
   the gate predicted would hit versus the shots that expired short — the disagreement
   that drives the calibration.
-- (d) **Dead-weapon guard.** Remove the `<3 kills` skip in `ValidationBands`. Add
-  scripted must-kill canaries: a tail-chase AIM-9X at 4 km hits; a head-on AIM-120D at
-  40 km against a non-maneuvering target hits. A weapon that cannot kill fails a test.
+- (d) **Dead-weapon guard** — ✅ DONE (2026-12-04). `ValidationBands` now bands every
+  weapon that fires (the `<3 kills` skip is retired; the F-16's AIM-9X — 1 kill in 1072
+  shots — gets its 0-floor band), and `ValidationMatrix.Check` fails any catalog weapon
+  that fired but never killed (banded or not; `"gun"` exempt as a fallback). The
+  scripted must-hit canaries (`WeaponCanaryTests`, seed 1000, force-launched via the
+  new `WeaponsSystem.LaunchMissile`): a tail-chase AIM-9X at 4 km and a head-on
+  AIM-120D at 40 km, each against a non-maneuvering, no-countermeasure target — both
+  hit. A weapon that cannot kill fails a test (see `docs/validation.md`).
 - (e) **External anchors.** Re-anchor the bands to published/historical references
   (combat Pk ranges, historical exchange ratios, expected time-to-first-kill) and keep
   the measured-baseline bands only as a secondary regression guard, labelled as such.

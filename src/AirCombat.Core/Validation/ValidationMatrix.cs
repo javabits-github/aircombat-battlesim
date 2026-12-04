@@ -202,8 +202,9 @@ public static class ValidationMatrix
     /// Compare the aggregate against its bands (the engagement's documented bands by
     /// default; an explicit <paramref name="bands"/> for tests): one check per banded
     /// quantity (kill rates, the decisiveness threshold, the direction pin, the
-    /// time-to-kill band, and each banded weapon's Pk). An unbanded quantity produces
-    /// no check.
+    /// time-to-kill band, and each banded weapon's Pk), plus the dead-weapon guard
+    /// (T4.1d): a catalog weapon that fired but never killed fails, banded or not. An
+    /// unbanded quantity produces no check.
     /// </summary>
     public static IReadOnlyList<BandCheck> Check(EngagementAggregate a, EngagementBands? bands = null)
     {
@@ -254,6 +255,20 @@ public static class ValidationMatrix
                 checks.Add(new($"Pk ({weapon})", false,
                     $"never fired (band {range.Describe()})"));
             }
+        }
+
+        // T4.1(d): the dead-weapon guard. A catalog weapon (a missile) that fired but
+        // never killed is a regression even when it is unbanded, or banded with a 0
+        // floor (Pk = 0 would pass [0, X]): its flyout cannot reach its targets. This is
+        // the aggregate-side half of the unit; the scripted must-hit canaries
+        // (WeaponCanaryTests) pin the positive side. "gun" is exempt: it is a fallback,
+        // not a catalog entry, and a gun that fires without killing is a balance issue
+        // (the kill-rate bands catch it), not a dead weapon.
+        foreach (var (weapon, w) in a.Weapons)
+        {
+            if (weapon == "gun" || w.Shots == 0 || w.Kills > 0) continue;
+            checks.Add(new($"Dead weapon ({weapon})", false,
+                $"{w.Shots} shots, 0 kills — the weapon fired but never killed"));
         }
 
         return checks;
