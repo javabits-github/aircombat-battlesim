@@ -40,8 +40,14 @@ public class DeterminismTests
     /// the same battle on Linux and asserts the identical value. If this ever changes, a
     /// behaviour change landed — investigate (and confirm it is intended and
     /// cross-platform-stable) before updating the constant.
+    ///
+    /// <para>Re-pinned 2026-12-03 for T4.1(a) (flyout fidelity): the propellant mass burn,
+    /// the altitude-integrated drag, the real wave-drag shape, the L2 launch model, the
+    /// 0.25·max-range loft, and the Steer S2 guidance all change the battle's trajectory,
+    /// so the fingerprint moved. The change is intended (a more faithful flyout) and
+    /// deterministic, so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "54c021bb76eaeb1355e2f6ffc32cc0c27511a130c553e1f2c9e54d2033fd91e7";
+    private const string ModernBattleGolden = "49a5919d1b00d6777efd145e21601383063868f0f8f95ff75e75da4bcc19d6b5";
 
     [Fact]
     [Trait("Category", "Slow")]

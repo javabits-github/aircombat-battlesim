@@ -187,8 +187,8 @@ public class MissileKinematicsTests
     {
         var t = EnergyType();
         var weather = Weather.Clear();
-        var dSlow = MissileKinematics.Drag(t, 300, 0, weather, 1.0);
-        var dFast = MissileKinematics.Drag(t, 800, 0, weather, 1.0);
+        var dSlow = MissileKinematics.Drag(t, 300, 0, 0, weather, 1.0);
+        var dFast = MissileKinematics.Drag(t, 800, 0, 0, weather, 1.0);
         Assert.True(dFast > dSlow, $"Expected drag to increase with speed (slow={dSlow}, fast={dFast})");
     }
 
@@ -197,8 +197,8 @@ public class MissileKinematicsTests
     {
         var t = EnergyType();
         var weather = Weather.Clear();
-        var dStraight = MissileKinematics.Drag(t, 800, 0, weather, 1.0);
-        var dTurn = MissileKinematics.Drag(t, 800, 0, weather, 30.0);
+        var dStraight = MissileKinematics.Drag(t, 800, 0, 0, weather, 1.0);
+        var dTurn = MissileKinematics.Drag(t, 800, 0, 0, weather, 30.0);
         Assert.True(dTurn > dStraight, $"Expected induced drag to increase with load (straight={dStraight}, turn={dTurn})");
     }
 
@@ -208,8 +208,8 @@ public class MissileKinematicsTests
         var t = EnergyType();
         var weather = Weather.Clear();
         // Subsonic (Mach ~0.88) vs supersonic (Mach ~2.5) at the same altitude.
-        var dSub = MissileKinematics.Drag(t, 300, 0, weather, 1.0);
-        var dSuper = MissileKinematics.Drag(t, 850, 0, weather, 1.0);
+        var dSub = MissileKinematics.Drag(t, 300, 0, 0, weather, 1.0);
+        var dSuper = MissileKinematics.Drag(t, 850, 0, 0, weather, 1.0);
         // The wave-drag factor more than doubles the zero-lift drag above Mach 1.
         Assert.True(dSuper / (300 * 300) > dSub / (850 * 850) * 1.5,
             "Expected the supersonic drag (per q) to be higher than the subsonic drag");
@@ -217,21 +217,79 @@ public class MissileKinematicsTests
 
     [Fact]
     public void Drag_Zero_For_Legacy() =>
-        Assert.Equal(0, MissileKinematics.Drag(LegacyType(), 800, 0, Weather.Clear(), 1.0), 3);
+        Assert.Equal(0, MissileKinematics.Drag(LegacyType(), 800, 0, 0, Weather.Clear(), 1.0), 3);
+
+    [Fact]
+    public void Drag_Falls_With_Altitude()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        // T4.1a: the drag is evaluated at the current altitude, so thinner air at height means
+        // less dynamic pressure and so less drag at the same speed. This is what makes a
+        // climbing (lofted) shot fly into thinner air and out-range a level one.
+        var dLow = MissileKinematics.Drag(t, 800, 0, 0, weather, 1.0);
+        var dHigh = MissileKinematics.Drag(t, 800, 10_000, 0, weather, 1.0);
+        Assert.True(dHigh < dLow, $"Expected the drag to fall with altitude (low={dLow}, high={dHigh})");
+    }
+
+    [Fact]
+    public void Drag_Lighter_Missile_Has_Less_Induced_Drag()
+    {
+        var t = EnergyType(); // LaunchMass 88, PropellantMass 60 → dry 28 after the 6 s burn
+        var weather = Weather.Clear();
+        // T4.1a: the lift estimate uses the missile's current mass. At high speed and low
+        // altitude the dynamic pressure is high, so the lift coefficient for a given load
+        // factor sits below ClMax and the mass matters: the same load needs less lift (a
+        // lower cl) on a lighter missile, so it pays less induced drag than at launch mass.
+        var dLaunch = MissileKinematics.Drag(t, 800, 0, 0, weather, 30.0);  // at launch mass (88)
+        var dDry = MissileKinematics.Drag(t, 800, 0, 100, weather, 30.0);   // after burnout (28)
+        Assert.True(dDry < dLaunch, $"Expected the lighter (post-burnout) missile to pay less induced drag (launch={dLaunch}, dry={dDry})");
+    }
+
+    // --- Wave-drag shape (T4.1a) --------------------------------------------------
+
+    [Fact]
+    public void WaveDrag_Zero_Below_Mach_0p8() =>
+        Assert.Equal(0.0, MissileKinematics.WaveDragFraction(0.7), 9);
+
+    [Fact]
+    public void WaveDrag_Peaks_Near_Mach_1p1() =>
+        Assert.Equal(1.0, MissileKinematics.WaveDragFraction(1.1), 2);
+
+    [Fact]
+    public void WaveDrag_Decays_To_Plateau_Above_Mach_2p5()
+    {
+        // The key physical feature: the wave drag decays from the transonic peak to a
+        // 1.5× Cd0 plateau (fraction 0.5) well above Mach 1 and holds there.
+        Assert.InRange(MissileKinematics.WaveDragFraction(2.5), 0.49, 0.51);
+        Assert.InRange(MissileKinematics.WaveDragFraction(3.0), 0.49, 0.51);
+        Assert.InRange(MissileKinematics.WaveDragFraction(4.0), 0.49, 0.51);
+    }
+
+    [Fact]
+    public void WaveDrag_Peak_Exceeds_Plateau()
+    {
+        // The supersonic coast (Mach 2+) pays less wave drag than the transonic peak — this
+        // is what lets a fast missile keep enough speed to track its target in the terminal
+        // phase instead of bleeding to a crawl on a long coast.
+        var peak = MissileKinematics.WaveDragFraction(1.1);
+        var plateau = MissileKinematics.WaveDragFraction(3.0);
+        Assert.True(peak > plateau, $"Expected the peak ({peak}) to exceed the plateau ({plateau})");
+    }
 
     // --- Available aero g ---------------------------------------------------------
 
     [Fact]
     public void AeroG_Design_Limit_For_Legacy() =>
-        Assert.Equal(45, MissileKinematics.AeroG(LegacyType(), 850, 0, Weather.Clear()), 3);
+        Assert.Equal(45, MissileKinematics.AeroG(LegacyType(), 850, 0, 0, Weather.Clear()), 3);
 
     [Fact]
     public void AeroG_Falls_With_Altitude()
     {
         var t = EnergyType();
         var weather = Weather.Clear();
-        var gSea = MissileKinematics.AeroG(t, 850, 0, weather);
-        var gHigh = MissileKinematics.AeroG(t, 850, 10_000, weather);
+        var gSea = MissileKinematics.AeroG(t, 850, 0, 0, weather);
+        var gHigh = MissileKinematics.AeroG(t, 850, 10_000, 0, weather);
         Assert.True(gHigh < gSea, $"Expected aero g to fall with altitude (sea={gSea}, high={gHigh})");
     }
 
@@ -240,9 +298,21 @@ public class MissileKinematicsTests
     {
         var t = EnergyType();
         var weather = Weather.Clear();
-        var gFast = MissileKinematics.AeroG(t, 850, 0, weather);
-        var gSlow = MissileKinematics.AeroG(t, 300, 0, weather);
+        var gFast = MissileKinematics.AeroG(t, 850, 0, 0, weather);
+        var gSlow = MissileKinematics.AeroG(t, 300, 0, 0, weather);
         Assert.True(gSlow < gFast, $"Expected aero g to fall with speed (slow={gSlow}, fast={gFast})");
+    }
+
+    [Fact]
+    public void AeroG_Lighter_Missile_Has_More_Available_G()
+    {
+        var t = EnergyType(); // LaunchMass 88, PropellantMass 60 → dry 28 after the 6 s burn
+        var weather = Weather.Clear();
+        // T4.1a: the available aero g is q·S·ClMax/(m·g₀) with the missile's current mass, so
+        // a lighter (post-burnout) missile is supported by more g at the same speed/altitude.
+        var gLaunch = MissileKinematics.AeroG(t, 800, 0, 0, weather);   // at launch mass (88)
+        var gDry = MissileKinematics.AeroG(t, 800, 0, 100, weather);    // after burnout (28)
+        Assert.True(gDry > gLaunch, $"Expected the lighter (post-burnout) missile to sustain more g (launch={gLaunch}, dry={gDry})");
     }
 
     // --- Speed integration --------------------------------------------------------

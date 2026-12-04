@@ -25,6 +25,15 @@ public sealed class WeaponsSystem
     /// </summary>
     private const double StaleTrackGap = 1.0;
 
+    /// <summary>
+    /// The damping time for the guidance acceleration lead (T4.1a): the CA filter's
+    /// acceleration estimate is extrapolated for at most this many seconds, not the full
+    /// time-to-go. A fighter's turn is a few seconds long, so this keeps the lead useful
+    /// against a hard-turning target while bounding the aim offset that a wobbling
+    /// (weakly-observable) acceleration estimate would otherwise impose at BVR ranges.
+    /// </summary>
+    private const double AccLeadTime = 5.0;
+
     /// <summary>Create the weapons system for a battle.</summary>
     public WeaponsSystem(BattleSimulation sim) => _sim = sim;
 
@@ -70,7 +79,11 @@ public sealed class WeaponsSystem
         var targetVel = targetContact.EstimatedVelocity;
         var fleeing = Math.Max(0.0, Vec3.Dot(targetVel, toTarget.Normalized));
         var targetSpeed = targetVel.Length; // the estimated airspeed (the post-break radial speed)
-        var launchSpeed = type.Speed + launcher.Speed;
+        // T4.1a: the missile's initial speed. An energy-model missile inherits the launcher's
+        // airspeed (its motor then boosts it to the design max); a legacy constant-speed
+        // missile has no motor, so the constant-speed abstraction flies at its design max.
+        var inheritedSpeed = MissileKinematics.HasEnergyModel(type) ? launcher.Speed : type.Speed;
+        var launchSpeed = inheritedSpeed; // the gate uses this (only the energy model reads it)
         var rne = MissileKinematics.NoEscapeRange(type, launcher.Pos.Z, launchSpeed, estPos.Z, fleeing, targetSpeed, MissileKinematics.EvadeReactionTime, _sim.WeatherAt(launcher.Pos));
         var maxLaunch = Math.Min(type.LaunchRange, Math.Max(0.0, rne)) * launchPct;
         if (dist > maxLaunch) return false;
@@ -78,12 +91,23 @@ public sealed class WeaponsSystem
         launcher.Loadout.Consume(type);
 
         var fwd = Vec3.FromHeading(launcher.Heading);
-        // T2.1c: a long shot (beyond half the missile's max range) from a loft-capable type
-        // (LoftAngle > 0) lofts — it climbs during boost to trade speed for altitude, then
-        // dives down on the target. The high-altitude coast is in thinner air (less drag), so
-        // a lofted long shot out-ranges a direct one. A short shot or a no-loft type flies
-        // direct. Honest: the decision uses the sensor-estimated range, not the true one.
-        var lofting = type.LoftAngle > 0 && dist > 0.5 * type.MaxRange;
+        // T2.1c (threshold re-tuned in T4.1a): a shot beyond a quarter of the missile's max
+        // range from a loft-capable type (LoftAngle > 0) lofts — it climbs during boost to
+        // trade speed for altitude, then dives down on the target. The high-altitude coast is
+        // in thinner air (less drag), so a lofted shot out-ranges a direct one; real BVR
+        // missiles loft well inside their max range (the 150 km AIM-120D lofts on a 40 km
+        // shot), so the threshold is a quarter of max range, not half. A short shot or a
+        // no-loft type flies direct. Honest: the decision uses the sensor-estimated range,
+        // not the true one.
+        var lofting = type.LoftAngle > 0 && dist > 0.25 * type.MaxRange;
+        // The missile leaves the rail at its inherited speed (T4.1a) plus the climb
+        // component. For an energy-model missile that is the launcher's airspeed: the motor
+        // boosts it to its design max within a second or two of launch (the energy model
+        // integrates that boost, then the missile decays under drag from the design max, see
+        // StepSpeed). For a legacy constant-speed missile it is the design max itself. The
+        // gate integrates the same profile from the same initial speed, so the envelope and
+        // the flight agree.
+        var vel = fwd * inheritedSpeed + new Vec3(0, 0, launcher.ClimbRate);
         var m = new Missile(_sim.NextId())
         {
             Type = type,
@@ -92,7 +116,8 @@ public sealed class WeaponsSystem
             TargetId = target.Id,
             OriginalTargetId = target.Id,
             Pos = launcher.Pos,
-            Vel = fwd * (type.Speed + launcher.Speed) + new Vec3(0, 0, launcher.ClimbRate),
+            Vel = vel,
+            LaunchSpeed = vel.Length,
             Lofting = lofting,
         };
         _sim.Missiles.Add(m);
@@ -129,6 +154,7 @@ public sealed class WeaponsSystem
             OriginalTargetId = target.Id,
             Pos = site.Position + new Vec3(0, 0, 10),
             Vel = (est - site.Position).Normalized * type.Speed,
+            LaunchSpeed = type.Speed, // ground-launched: the ground adds no inherited velocity
         };
         _sim.Missiles.Add(m);
         _sim.RaiseEvent(SimEventType.Launch, $"{site.Name} launches {type.Name} at {target.Callsign}");
@@ -169,6 +195,7 @@ public sealed class WeaponsSystem
             OriginalTargetId = emitterId,
             Pos = launcher.Pos,
             Vel = (emitterEstimate - launcher.Pos).Normalized * type.Speed,
+            LaunchSpeed = type.Speed, // the ARM flies its own speed (fire-and-forget; no inherited velocity in this model)
         };
         _sim.Missiles.Add(m);
         _sim.RaiseEvent(SimEventType.Launch, $"{launcher.Callsign} launches {type.Name} at {emitter.Name}");
@@ -931,13 +958,19 @@ public sealed class WeaponsSystem
     /// point computed from the guidance estimate (<paramref name="estPos"/> +
     /// <paramref name="estVel"/> + <paramref name="estAcc"/>), not the target's true state.
     /// This is what makes the honest launch aim actually cause misses — the missile steers on
-    /// its own (noisy) estimate. The lead point uses the full constant-acceleration
-    /// prediction, so it accounts for the target's turn over the time-to-go (the CA model's
-    /// whole purpose, P3). Shared by the terminal seeker (the Kalman track), midcourse
-    /// guidance (the launcher's radar contact), and the pitbull (the fixed intercept point,
-    /// with zero velocity/acceleration). When <paramref name="record"/> is true (the
-    /// default) the estimate is stored as the missile's last guidance estimate — the
-    /// pitbull's starting point; the pitbull passes false so it does not overwrite it.
+    /// its own (noisy) estimate. The lead point is the constant-acceleration prediction
+    /// over the time-to-go, so it accounts for the target's turn (the CA model's whole
+    /// purpose, P3) — with two fidelity fixes (T4.1a): the time-to-go uses the <i>closing</i>
+    /// speed (missile speed minus the target's radial velocity), so a head-on shot aims at
+    /// the true intercept point instead of short of it; and the acceleration term is
+    /// extrapolated for at most <see cref="AccLeadTime"/> (a plausible turn duration), not
+    /// the full time-to-go, so a wobbling acceleration estimate cannot aim the missile
+    /// kilometres off against a steady target. Shared by the terminal seeker (the Kalman
+    /// track), midcourse guidance (the launcher's radar contact), and the pitbull (the
+    /// fixed intercept point, with zero velocity/acceleration). When <paramref
+    /// name="record"/> is true (the default) the estimate is stored as the missile's last
+    /// guidance estimate — the pitbull's starting point; the pitbull passes false so it
+    /// does not overwrite it.
     ///
     /// <para>T2.1: the turn is capped by the <b>aerodynamic g limit</b> at the missile's
     /// current altitude (the air can only support so many g), and the speed is preserved —
@@ -961,8 +994,21 @@ public sealed class WeaponsSystem
 
         var toTarget = estPos - m.Pos;
         var dist = Math.Max(1.0, toTarget.Length);
-        var tGo = dist / Math.Max(1.0, m.Speed);
-        var predicted = estPos + estVel * tGo + estAcc * (tGo * tGo * 0.5);
+        // T4.1a: the time-to-go uses the <i>closing</i> speed (the missile's speed minus
+        // the target's radial velocity — positive when fleeing, so it can go negative for
+        // a target that has crossed behind the missile), not the missile's speed alone.
+        // The missile-speed-only tGo (the base) makes the lead point fall behind the
+        // missile the moment the missile decays below the target's speed, so a fast
+        // head-on shot that has bled off speed aims at its own tail and never re-intercepts.
+        // The closing speed is floored at half the missile speed so a crossed-behind target
+        // still yields a finite (long) tGo instead of a negative one.
+        var closing = m.Speed - Vec3.Dot(estVel, toTarget.Normalized); // + radial = fleeing
+        var tGo = dist / Math.Max(1.0, closing < m.Speed * 0.5 ? m.Speed : closing);
+        // T4.1a: the acceleration term is extrapolated for at most AccLeadTime (a plausible
+        // turn duration), not the full time-to-go — a wobbling (weakly-observable)
+        // acceleration estimate over a 30 s tGo would aim the missile kilometres off.
+        var tAcc = Math.Min(tGo, AccLeadTime);
+        var predicted = estPos + estVel * tGo + estAcc * (tAcc * tAcc * 0.5);
 
         var current = m.Vel.Normalized;
         var wanted = (predicted - m.Pos).Normalized;
@@ -976,7 +1022,7 @@ public sealed class WeaponsSystem
         // the only energy model).
         var hasEnergy = MissileKinematics.HasEnergyModel(m.Type);
         var maxG = hasEnergy
-            ? Math.Min(m.Type.MaxTurnG, MissileKinematics.AeroG(m.Type, m.Speed, m.Pos.Z, _sim.WeatherAt(m.Pos)))
+            ? Math.Min(m.Type.MaxTurnG, MissileKinematics.AeroG(m.Type, m.Speed, m.Pos.Z, m.Age, _sim.WeatherAt(m.Pos)))
             : m.Type.MaxTurnG;
 
         if (angle < 1e-6)

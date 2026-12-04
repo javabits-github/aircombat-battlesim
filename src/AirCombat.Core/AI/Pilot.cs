@@ -1568,7 +1568,7 @@ public sealed class Pilot
                     {
                         // T3.3: the field at the MAW's *estimated* threat position (honest:
                         // the pilot infers the weather where it thinks the missile is).
-                        var aeroG = MissileKinematics.AeroG(t.Type, mawSpeed, t.Pos.Z, sim.WeatherAt(threatPos));
+                        var aeroG = MissileKinematics.AeroG(t.Type, mawSpeed, t.Pos.Z, t.Age, sim.WeatherAt(threatPos));
                         missileTurnRate = Math.Min(t.Type.MaxTurnG, aeroG) * FlightModel.G / mawSpeed;
                     }
                     SelectEvadeManeuver(threatPos, missileTurnRate, threatVel);

@@ -436,6 +436,17 @@ public sealed class Missile : IEntity
     public double Travelled { get; set; }
     /// <summary>Time since launch (seconds).</summary>
     public double Age { get; set; }
+    /// <summary>
+    /// The missile's speed at the moment of launch (m/s) (T4.1a). An air-launched missile
+    /// inherits the launcher's velocity, so this is the launcher's airspeed (plus the climb
+    /// component); a ground-launched one is the design speed (the ground adds nothing). The
+    /// motor then boosts the missile to its design max (<see cref="MissileType.Speed"/>) and
+    /// the energy model caps the speed at the peak <c>max(Type.Speed, LaunchSpeed)</c> —
+    /// normally the design max, or the inherited speed when a fast launcher hands the
+    /// missile more energy than its motor can add. Set in the object initializer at launch
+    /// (after the constructor, per the init-property rule).
+    /// </summary>
+    public double LaunchSpeed { get; set; }
     /// <summary>The current flight phase (defaults to Coast).</summary>
     public MissileState State { get; set; } = MissileState.Coast;
     /// <summary>Seconds of coasting before the seeker activates.</summary>

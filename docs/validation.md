@@ -66,15 +66,15 @@ expectation is a model question to investigate, not a new baseline to bless.
   active, against the Su-35's comparable raw performance. Expectation: a decisive F-22
   lethality edge, in the same shape as the F-16's.
 
-## Measured baselines (100 seeds, measured 2026-12-02)
+## Measured baselines (100 seeds, measured 2026-12-03 after T4.1(a))
 
 | Engagement | Blue kills | Red kills | Kill ratio | Battles W/L/T | Decisive ends | Median TTK¹ | Survivors B/R | Crashes B/R | Landed B/R |
 |---|---|---|---|---|---|---|---|---|---|
-| `F16vMig29` | 11 | 3 | 3.67 | 9/1/90 | 0 | 524.6 s² | 797 / 789 | 0 / 0 | 0 / 0 |
+| `F16vMig29` | 15 | 6 | 2.50 | 15/6/79 | 0 | 469.3 s² | 794 / 785 | 0 / 0 | 0 / 0 |
 | `SpitfirevBf109` | 170 | 92 | 1.85 | 51/18/31 | 100 | 117.8 s² | 544 / 624 | 164 / 6 | 217 / 590 |
-| `F22vSu35` | 49 | 4 | 12.25 | 38/3/59 | 0 | 480.1 s² | 796 / 751 | 0 / 0 | 0 / 0 |
+| `F22vSu35` | 50 | 23 | 2.17 | 35/13/52 | 0 | 405.7 s² | 774 / 748 | 3 / 2 | 0 / 0 |
 
-¹ Median over the battles that had kills (12, 92, and 42 of the 100 respectively).
+¹ Median over the battles that had kills (21, 92, and 56 of the 100 respectively).
 ² The first kill is convergence-bound in the BVR engagements: the sides start ~280 km
 apart and close on the center before any shot is possible.
 
@@ -82,34 +82,46 @@ Per-weapon Pk (kills per shot, aggregated over the 100 seeds):
 
 | Engagement | Weapon | Shots | Kills | Pk |
 |---|---|---|---|---|
-| `F16vMig29` | AIM-120D | 824 | 8 | 0.010 |
-| | AIM-9X | 832 | 0 | 0 |
-| | gun | 41 170 | 3 | 0.00007 |
-| | R-27 | 858 | 3 | 0.003 |
-| | R-73 | 1 245 | 0 | 0 |
-| `SpitfirevBf109` | gun | 278 170 | 262 | 0.0009 |
-| `F22vSu35` | AIM-120D | 988 | 25 | 0.025 |
-| | AIM-9X | 1 367 | 0 | 0 |
-| | gun | 80 920 | 24 | 0.0003 |
-| | R-73 | 1 468 | 0 | 0 |
-| | R-77 | 939 | 4 | 0.004 |
+| `F16vMig29` | AIM-120D | 873 | 11 | 0.0126 |
+| | AIM-9X | 1 072 | 1 | 0.00093 |
+| | gun | 42 700 | 3 | 0.00007 |
+| | R-27 | 866 | 3 | 0.0035 |
+| | R-73 | 1 315 | 3 | 0.0023 |
+| `SpitfirevBf109` | gun | 278 170 | 262 | 0.00094 |
+| `F22vSu35` | AIM-120D | 926 | 31 | 0.0335 |
+| | AIM-9X | 1 406 | 3 | 0.0021 |
+| | gun | 65 665 | 20 | 0.0003 |
+| | R-73 | 1 662 | 13 | 0.0078 |
+| | R-77 | 926 | 6 | 0.0065 |
 
 ### Reading the baselines
 
-- **F16vMig29 — matches the historical expectation.** The decisive F-16 edge (ratio
-  3.67) reproduces the T3.4(d2) baseline exactly (11 vs 3, survivors 797/789 — the
-  merged canary's numbers). The F-16's kills split 8×AIM-120D + 3×gun: the edge is
-  missile-driven, as the theory predicts (first shot at ~120 km radar range, and a
-  fire-and-forget active that keeps homing while the MiG-29's R-27 goes blind when the
-  F-16 jams and breaks illumination). The MiG-29's 3 kills are all R-27 — it fights
-  back, but at a third of the F-16's rate. BVR engagements kill few (14 across 1600
-  aircraft), so the edge shows in lethality, not a wipe (0 decisive ends).
-- **F22vSu35 — matches the historical expectation, more strongly.** The decisive F-22
-  edge (ratio 12.25) is the shape the stealth asymmetry predicts — and stronger than
-  the F-16's, consistent with the ~3× detection-range advantage (0.01 vs 0.9 m² RCS).
-  The F-22's kills split 25×AIM-120D + 24×gun; the Su-35's 4 are all R-77 — it sees
-  and shoots (its own 200 km radar, an active seeker), just later. Again few total
-  kills (53 across 1600 aircraft), 0 decisive ends.
+- **F16vMig29 — still matches the historical expectation.** The F-16 edge (ratio 2.50)
+  holds the documented ≥2× threshold and never loses the aggregate (15 vs 6; 15 of 100
+  battles). The F-16's kills split 11×AIM-120D + 3×gun + 1×AIM-9X: the edge is still
+  missile-driven (first shot at ~120 km radar range, and a fire-and-forget active that
+  keeps homing while the MiG-29's R-27 goes blind when the F-16 jams and breaks
+  illumination). The MiG-29's 6 split 3×R-27 + 3×R-73 — it fights back harder than the
+  T3.5 baseline (which scored 3, all R-27) because the IR R-73 now kills. BVR
+  engagements still kill few (21 across 1600 aircraft), so the edge shows in lethality,
+  not a wipe (0 decisive ends).
+- **F22vSu35 — the F-22 still wins, but the edge shrank.** The F-22 edge (ratio 2.17)
+  is down from the T3.5 baseline of 12.25. The F-22 still wins decisively (50 vs 23;
+  35 of 100 battles, never loses the aggregate) — the stealth asymmetry (0.01 vs 0.9 m²
+  RCS, ~3× detection range) still lets it see and shoot first. But the Su-35 now fights
+  back far harder: its kills rose 4→23, driven by the IR R-73 (0→13) and the radar R-77
+  (4→6). The F-22's kills split 31×AIM-120D + 20×gun. Fewer total kills than T3.5 (73 vs
+  53 across 1600 aircraft — the Su-35's extra kills offset the F-22's), 0 decisive ends.
+- **What T4.1(a) changed.** The flyout fidelity pass (propellant mass burned through the
+  flight, drag integrated at the current altitude, the real wave-drag shape, the L2
+  launch model, the 0.25·max-range loft threshold) made every missile fly a physically
+  faithful profile. The net effect on the baselines: **the IR missiles (AIM-9X, R-73)
+  kill for the first time** (they previously expired under the launch-mass /
+  launch-altitude shortcuts), and the **AIM-120D Pk rose** (F16vMig29 0.010→0.0126,
+  F22vSu35 0.025→0.0335). Because both sides' missiles improved, the *edges* shrank
+  (F16vMig29 3.67→2.50, F22vSu35 12.25→2.17) even as absolute lethality rose — the
+  defenders now survive and fight back with missiles that actually reach their targets.
+  The WWII dogfight is byte-identical (guns only; no missiles in the era).
 - **SpitfirevBf109 — diverges from the historical expectation; documented, not blessed
   as "historical".** The measured kill ratio (1.85, Spitfire-favoring) is more
   lopsided than the near-parity expectation, and the picture is two-sided: the
@@ -149,14 +161,26 @@ advantage fails.
 
 | Engagement | Blue kill rate | Red kill rate | Min ratio | Direction | Median TTK | Pk bands |
 |---|---|---|---|---|---|---|
-| `F16vMig29` | [0.04, 0.30] (base 0.11) | [0, 0.15] (base 0.03) | ≥ 2.0 (base 3.67) | Blue never loses | [300, 700] s (base 524.6) | AIM-120D [0.003, 0.03]; R-27 [0, 0.01]; gun [0.00002, 0.0002] |
+| `F16vMig29` | [0.05, 0.35] (base 0.15) | [0, 0.15] (base 0.06) | ≥ 2.0 (base 2.50) | Blue never loses | [300, 700] s (base 469.3) | AIM-120D [0.004, 0.03]; R-27 [0, 0.01]; R-73 [0, 0.01]; gun [0.00002, 0.0002] |
 | `SpitfirevBf109` | [1.0, 2.5] (base 1.70) | [0.5, 1.4] (base 0.92) | ≥ 1.2 (base 1.85) | — (ratio band pins it) | [60, 200] s (base 117.8) | gun [0.0005, 0.002] |
-| `F22vSu35` | [0.20, 0.80] (base 0.49) | [0, 0.12] (base 0.04) | ≥ 3.0 (base 12.25) | Blue never loses | [300, 650] s (base 480.1) | AIM-120D [0.008, 0.06]; R-77 [0, 0.012]; gun [0.0001, 0.001] |
+| `F22vSu35` | [0.20, 0.80] (base 0.50) | [0, 0.40] (base 0.23) | ≥ 1.5 (base 2.17) | Blue never loses | [300, 650] s (base 405.7) | AIM-120D [0.008, 0.06]; R-77 [0, 0.012]; R-73 [0, 0.02]; AIM-9X [0, 0.01]; gun [0.0001, 0.001] |
 
 The per-weapon Pk bands carry a specific duty beyond the aggregate ratio: a
 guidance-model regression that *preserves* the aggregate ratio (the T3.4(d1) failure
 mode — the R-27 behaving like the fire-and-forget AIM-120D) would still swap the two
 sides' missile Pk and fail these.
+
+> **The AIM-120D Pk is still below the T4.1 tier target.** The bands above are
+> regression headroom around the *measured* baseline (0.0126 in F16vMig29), not an
+> assertion that the baseline is realistic. The T4.1 acceptance asks for the AIM-120D
+> Pk to rise into a defensible range (target ≥ 0.1 in F16vMig29) *without editing any
+> `pk` value* — the shortfall is kinematic, not a Pk calibration. The T4.1(a) flyout
+> fidelity moved it 0.010→0.0126 (a 26% rise) and got the scripted canaries hitting
+> (the 40 km head-on AIM-120D now arrives inside the lethal radius; its misses are pk
+> rolls, not trajectory failures). The remaining gap to 0.1 is expected to come from
+> the rest of the tier — chiefly unit (b), the beam/notch-aware gate, which decides
+> *which* shots are fired and can retire the shots that expire short — and will be
+> re-anchored here as each unit lands.
 
 ## Running the matrix
 

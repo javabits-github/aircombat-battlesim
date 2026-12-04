@@ -30,7 +30,10 @@ public class ValidationMatrixTests
     /// <summary>
     /// A synthetic F-16vMiG-29 aggregate: the given kill counts, with the other banded
     /// dimensions at the measured (in-band) baseline — the median TTK and the per-weapon
-    /// tallies — so each test isolates a single failing dimension.
+    /// tallies — so each test isolates a single failing dimension. The TTK and the
+    /// per-weapon tallies are the T4.1(a) measured baseline (in band for the re-anchored
+    /// <see cref="ValidationBands.F16vMig29"/>); every weapon the bands pin is present, so
+    /// a test that varies only the kill counts keeps the other dimensions in band.
     /// </summary>
     private static EngagementAggregate Aggregate(int blueKills, int redKills, int seeds = 100) => new()
     {
@@ -43,18 +46,19 @@ public class ValidationMatrixTests
         DecisiveEnds = 0,
         BattlesWithKills = Math.Max(blueKills, redKills),
         TotalDuration = seeds * 1000.0,
-        MedianTimeToFirstKill = 524.6,   // the measured baseline (in band)
+        MedianTimeToFirstKill = 469.3,   // the T4.1(a) measured baseline (in band)
         BlueSurvivors = seeds * 8 - blueKills,
         RedSurvivors = seeds * 8 - redKills,
         BlueCrashes = 0,
         RedCrashes = 0,
         BlueLanded = 0,
         RedLanded = 0,
-        Weapons = new Dictionary<string, WeaponOutcome>   // the measured baseline (in band)
+        Weapons = new Dictionary<string, WeaponOutcome>   // the T4.1(a) measured baseline (in band)
         {
-            ["AIM-120D"] = new(824, 8),
-            ["R-27"] = new(858, 3),
-            ["gun"] = new(41_170, 3),
+            ["AIM-120D"] = new(873, 11),
+            ["R-27"] = new(866, 3),
+            ["R-73"] = new(1315, 3),
+            ["gun"] = new(42_700, 3),
         },
     };
 

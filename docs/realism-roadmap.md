@@ -395,7 +395,7 @@ guidance and engagement model.
 **Dependency order:** T4.1 → T4.2 (the harness must be a validator before any era is
 re-tuned) → T4.3 (PN and mass depletion change the flyout the gate integrates).
 
-### T4.1 — Gate/flyout unification and a validating harness (the highest-leverage task)
+### T4.1 — Gate/flyout unification and a validating harness (the highest-leverage task) — in progress (a ✅ 2026-12-03; b–f pending)
 
 **Problem:** `Pilot.InEnvelope` computes a no-escape range from the target's *radial*
 velocity only, then integrates a simplified model (`MissileKinematics.NoEscapeRange`)
@@ -407,10 +407,16 @@ catch it: `ValidationBands` skips any weapon with fewer than 3 kills, and the ba
 measured-baseline headroom.
 
 **Changes**
-- (a) **Flyout fidelity.** `MissileKinematics`: burn propellant mass through the flight
-  (so `Drag`/`AeroG` use the current mass, not the launch mass), and integrate
-  range/no-escape in steps that read `FlightModel.AirDensity(z)` at the current altitude
-  instead of the launch altitude.
+- (a) **Flyout fidelity** — ✅ DONE (2026-12-03). `MissileKinematics`: burn propellant
+  mass through the flight (so `Drag`/`AeroG` use the current mass, not the launch mass),
+  and integrate range/no-escape in steps that read `FlightModel.AirDensity(z)` at the
+  current altitude instead of the launch altitude. Bundled into the unit: the L2 launch
+  model (energy-model missiles inherit the launcher's airspeed; legacy constant-speed
+  missiles fly at their design max), the real wave-drag shape, the 0.25·max-range loft
+  threshold, and the Steer S2 guidance. Measured effect: the IR missiles kill for the
+  first time, the AIM-120D Pk rises (0.010→0.0126 in F16vMig29), and the kill-ratio
+  edges shrink as the defenders fight back with faithful missiles (see
+  `docs/validation.md`).
 - (b) **Beam/notch-aware no-escape.** Replace the radial-only `fleeing` term with a
   defender model: after the evade reflex (T1.4), the target breaks to the beam/notch and
   descends, so its radial escape is not the whole story. Include the missile's own turn

@@ -101,32 +101,46 @@ public static class MissileKinematics
 
     /// <summary>
     /// The wave-drag fraction: the extra drag (as a multiple of <c>Cd0</c>) from the
-    /// transonic/supersonic wave drag. Zero below Mach 0.8, rising to 0.5 at Mach 1, and
-    /// settling at 1.0 (2× the subsonic <c>Cd0</c>) well into the supersonic regime. This
-    /// is what makes a fast missile pay a real drag penalty near and above Mach 1.
+    /// transonic/supersonic wave drag, shaped like a real slender body's (T4.1a). Zero
+    /// below Mach 0.8, it rises through the transonic drag-divergence region to a peak
+    /// (2× <c>Cd0</c>) near Mach 1.1, then — the key physical feature — <b>decays</b> back
+    /// toward a plateau (1.5× <c>Cd0</c>) as the shock system stabilizes well above Mach 1,
+    /// settling there by ~Mach 2.5 and holding. This is what makes a fast missile pay a
+    /// real drag penalty near Mach 1 while coasting at a *lower* supersonic drag than the
+    /// old curve (which rose to 2× <c>Cd0</c> and held it): a missile that burns off to
+    /// Mach 2+ keeps ~half the wave penalty, so it bleeds less speed on a long coast and
+    /// is still fast enough to track its target in the terminal phase.
     /// </summary>
-    private static double WaveDragFraction(double mach)
+    internal static double WaveDragFraction(double mach)
     {
-        if (mach < 0.8) return 0.0;
-        if (mach < 1.0) return 0.5 * (mach - 0.8) / 0.2;   // 0 → 0.5
-        return 0.5 + 0.5 * MathUtil.Clamp((mach - 1.0) / 0.5, 0.0, 1.0); // 0.5 → 1.0
+        const double riseStart = 0.8, peakMach = 1.1, peak = 1.0, plateau = 0.5, settleMach = 2.5;
+        if (mach < riseStart) return 0.0;
+        if (mach < peakMach) return peak * (mach - riseStart) / (peakMach - riseStart);        // 0 → peak (drag divergence)
+        if (mach < settleMach) return plateau + (peak - plateau) * (settleMach - mach) / (settleMach - peakMach); // peak → plateau
+        return plateau; // high-Mach plateau (1.5× Cd0)
     }
 
     // --- Drag ---------------------------------------------------------------------
 
     /// <summary>
-    /// The drag force (N) at a given speed, altitude and load factor: the dynamic pressure
-    /// times the reference area times the drag coefficient. The coefficient is the zero-lift
-    /// drag (scaled by the Mach wave-drag factor) plus the lift-induced drag from the turn
-    /// (<c>K·cl²</c>, with the lift coefficient bounded by <see cref="MissileType.ClMax"/>).
+    /// The drag force (N) at a given speed, altitude, age and load factor: the dynamic
+    /// pressure times the reference area times the drag coefficient. The coefficient is the
+    /// zero-lift drag (scaled by the Mach wave-drag factor) plus the lift-induced drag from
+    /// the turn (<c>K·cl²</c>, with the lift coefficient bounded by <see cref="MissileType.ClMax"/>).
+    /// The lift estimate uses the missile's <b>current</b> mass at <paramref name="age"/>
+    /// (T4.1a): a missile that has burned its propellant is lighter, so the same load factor
+    /// needs less lift (a lower <c>cl</c>) and pays less induced drag than it would at
+    /// launch mass. At low dynamic pressure the <c>cl</c> estimate hits <see cref="MissileType.ClMax"/>
+    /// and the mass is irrelevant (the wing is already at its limit); it matters where the
+    /// lift coefficient is below the cap (high <c>q</c>: fast and/or low altitude).
     /// </summary>
-    public static double Drag(MissileType t, double speed, double altitude, Weather weather, double loadFactor)
+    public static double Drag(MissileType t, double speed, double altitude, double age, Weather weather, double loadFactor)
     {
         if (!HasEnergyModel(t)) return 0.0;
         var rho = FlightModel.AirDensity(altitude, weather.SeaLevelDensity);
         var q = 0.5 * rho * speed * speed;
         var mach = speed / SpeedOfSound(altitude);
-        var mass = MassAt(t, 0); // the launch mass (conservative for the cl estimate)
+        var mass = MassAt(t, age); // the current mass (T4.1a): lighter after burnout → less induced drag for the same load
         // The lift coefficient for the current load factor, bounded by ClMax (a missile
         // cannot generate more lift than its max coefficient — this is the aero-g limit).
         var cl = Math.Min(t.ClMax, loadFactor * mass * FlightModel.G / Math.Max(1.0, q * t.ReferenceArea));
@@ -138,10 +152,12 @@ public static class MissileKinematics
 
     /// <summary>
     /// The available aero g (the maximum load factor the missile can sustain, in g) at a
-    /// given speed and altitude: <c>q·S·ClMax / (m·g₀)</c>. At high altitude (low dynamic
-    /// pressure) or low speed this falls below the design <see cref="MissileType.MaxTurnG"/>,
+    /// given speed, altitude and age: <c>q·S·ClMax / (m·g₀)</c>. At high altitude (low
+    /// dynamic pressure) or low speed this falls below the design <see cref="MissileType.MaxTurnG"/>,
     /// so the missile cannot turn as hard — the physical "F-pole" / energy limit that a real
-    /// missile hits. The turn is clamped to <c>min(MaxTurnG, aeroG)</c>.
+    /// missile hits. The turn is clamped to <c>min(MaxTurnG, aeroG)</c>. The mass is the
+    /// missile's <b>current</b> mass at <paramref name="age"/> (T4.1a): a missile that has
+    /// burned its propellant is lighter, so the same dynamic pressure supports more g.
     ///
     /// <para>The result is a load factor in g (not m/s²): it is compared directly against
     /// <see cref="MissileType.MaxTurnG"/> (also in g), so both sides of the clamp share a
@@ -149,12 +165,12 @@ public static class MissileKinematics
     /// falloff actually bind — without it the raw <c>q·S·ClMax/m</c> (m/s²) numerically
     /// exceeds MaxTurnG almost everywhere and the clamp would be a no-op.</para>
     /// </summary>
-    public static double AeroG(MissileType t, double speed, double altitude, Weather weather)
+    public static double AeroG(MissileType t, double speed, double altitude, double age, Weather weather)
     {
         if (!HasEnergyModel(t)) return t.MaxTurnG; // legacy: the design limit is the only limit
         var rho = FlightModel.AirDensity(altitude, weather.SeaLevelDensity);
         var q = 0.5 * rho * speed * speed;
-        var mass = MassAt(t, 0);
+        var mass = MassAt(t, age); // the current mass (T4.1a): lighter after burnout → more available g
         return q * t.ReferenceArea * t.ClMax / (mass * FlightModel.G);
     }
 
@@ -163,9 +179,17 @@ public static class MissileKinematics
     /// <summary>
     /// Step the missile's speed by one physics step: integrate the energy equation
     /// <c>dv/dt = (T − D)/m − g·sin(γ)</c> (thrust minus drag minus the gravity component
-    /// along the flight path) and cap the result at the design max speed. The velocity
+    /// along the flight path) and cap the result at the missile's peak speed. The velocity
     /// direction is preserved (the turn is set by <c>Steer</c>); only the magnitude changes.
     /// A no-op for a missile without the energy model (the legacy constant-speed model).
+    ///
+    /// <para>The speed cap is the missile's peak speed: <c>max(Type.Speed, LaunchSpeed)</c>.
+    /// An air-launched missile inherits the launcher's velocity and its motor boosts it to
+    /// the design max, so its peak is the launch speed when that exceeds the design max
+    /// (a fast launcher) — it then decays under drag from that peak. A missile launched
+    /// below its design max boosts up to the design max (the cap) before decaying. The
+    /// cap is a ceiling the motor can hold, not a snap: the energy equation runs every
+    /// step and only the ceiling is clamped.</para>
     /// </summary>
     public static void StepSpeed(Missile m, double dt, Weather weather)
     {
@@ -174,11 +198,12 @@ public static class MissileKinematics
         var v = Math.Max(1.0, m.Speed);
         var mass = MassAt(t, m.Age);
         var thrust = ThrustAt(t, m.Age);
-        var drag = Drag(t, v, m.Pos.Z, weather, m.LoadFactor);
+        var drag = Drag(t, v, m.Pos.Z, m.Age, weather, m.LoadFactor);
         // The flight-path angle from the vertical velocity (the climb rate).
         var gamma = Math.Asin(MathUtil.Clamp(m.Vel.Z / v, -1, 1));
         var dvDt = (thrust - drag) / mass - FlightModel.G * Math.Sin(gamma);
-        var newV = MathUtil.Clamp(v + dvDt * dt, 0.0, t.Speed);
+        var cap = Math.Max(t.Speed, m.LaunchSpeed); // the peak: the design max, or a faster inherited launch
+        var newV = MathUtil.Clamp(v + dvDt * dt, 0.0, cap);
         m.Vel = m.Vel.Normalized * newV;
     }
 
@@ -235,13 +260,20 @@ public static class MissileKinematics
     /// physical range estimate that underpins the launch envelope (T2.1b): it is integrated
     /// from the same energy model that steps the live missile (<see cref="StepSpeed"/>), so
     /// the envelope and the flight agree. The flight starts at <paramref name="launchAltitude"/>
-    /// with <paramref name="launchSpeed"/> (the missile inherits the launcher's velocity) and
-    /// follows <paramref name="pathAngle"/> (0 = level, positive = climbing); the gravity term
-    /// accounts for the energy cost of climbing. The drag is evaluated at the launch altitude
-    /// (a coarse gate: holding the air density fixed makes the gravity cost of climbing to a
-    /// higher target dominate, so the range decreases with target altitude). The flight ends
-    /// when the missile runs out of energy (propellant exhausted and speed below the floor)
-    /// or the time-of-flight cap is reached.
+    /// with <paramref name="launchSpeed"/> (the missile inherits the launcher's velocity; the
+    /// speed is capped at the peak, <c>max(Type.Speed, launchSpeed)</c> — the same cap the
+    /// live flight uses) and follows <paramref name="pathAngle"/> (0 = level, positive =
+    /// climbing); the gravity term accounts for the energy cost of climbing.
+    ///
+    /// <para>The altitude is integrated along the path (T4.1a): the drag is evaluated at the
+    /// current altitude, so a climbing shot flies into thinner air (less drag, more range)
+    /// while a diving one flies into denser air. This mirrors the live flight, which also
+    /// evaluates drag at the missile's current altitude — the gate and the fly-out see the
+    /// same atmosphere. The gravity cost of climbing to a higher target still dominates the
+    /// density gain, so the range decreases with target altitude as before.</para>
+    ///
+    /// <para>The flight ends when the missile runs out of energy (propellant exhausted and
+    /// speed below the floor) or the time-of-flight cap is reached.</para>
     /// </summary>
     private static (double range, double maxClosure) IntegrateFlight(
         MissileType t, double launchAltitude, double launchSpeed, double pathAngle,
@@ -249,17 +281,20 @@ public static class MissileKinematics
     {
         var dt = RangeDt;
         var v = Math.Max(1.0, launchSpeed);
+        var z = launchAltitude;
         var dist = 0.0;
         var age = 0.0;
         var maxClosure = 0.0;
         var sinGamma = Math.Sin(pathAngle);
+        var cap = Math.Max(t.Speed, launchSpeed); // the peak (the gate and the fly-out share the same cap)
         while (age < MaxTimeOfFlight)
         {
             var mass = MassAt(t, age);
             var thrust = ThrustAt(t, age);
-            var drag = Drag(t, v, launchAltitude, weather, loadFactor: 1.0); // straight flight (1 g)
+            var drag = Drag(t, v, z, age, weather, loadFactor: 1.0); // straight flight (1 g), current altitude
             var dvDt = (thrust - drag) / mass - FlightModel.G * sinGamma;
-            v = MathUtil.Clamp(v + dvDt * dt, 0.0, t.Speed);
+            v = MathUtil.Clamp(v + dvDt * dt, 0.0, cap);
+            z = Math.Max(0.0, z + v * sinGamma * dt); // T4.1a: integrate the altitude (density follows)
             dist += v * dt;
             age += dt;
             // The net gap closed on the target: the missile's path distance minus the

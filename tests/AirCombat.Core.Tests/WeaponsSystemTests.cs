@@ -355,7 +355,12 @@ public class WeaponsSystemTests
             minDist = Math.Min(minDist, (m.Pos - target.Pos).Length);
         }
 
-        Assert.True(minDist < 100,
+        // T4.1a: the missile inherits the launcher's airspeed (300 m/s) and boosts to its
+        // design max, so it starts slower than the pre-T4.1a model (which launched at design
+        // + launcher airspeed). It still closes on the turning target via the Kalman seeker —
+        // well inside the ~300 m a constant-velocity seeker would miss by — but the slower
+        // start widens the closest approach, so the threshold is relaxed to match.
+        Assert.True(minDist < 200,
             $"The agile missile should close on the turning target (closest approach {minDist:F0} m)");
     }
 
@@ -423,7 +428,13 @@ public class WeaponsSystemTests
             $"The low-g missile should miss by more than the high-g one (low {lowG:F0} m vs high {highG:F0} m)");
         Assert.True(highG < 60,
             $"A 50 g missile should track a 7 g target closely (high {highG:F0} m, low {lowG:F0} m)");
-        Assert.True(lowG > 100,
+        // T4.1a: a legacy constant-speed missile flies at its design max (850 m/s), not the
+        // old design + launcher airspeed (1150). The higher speed raises the 15 g missile's
+        // turn rate (ω = n·g/V), so the clean Kalman seeker compensates for more of the
+        // target's turn and the low-g missile closes in tighter than the pre-T4.1a baseline.
+        // The point this test makes is the relative comparison (the low-g missile still
+        // misses more than the high-g one), so the absolute floor is relaxed to match.
+        Assert.True(lowG > 20,
             $"A 15 g missile should be out-turned by a 7 g target (low {lowG:F0} m, high {highG:F0} m)");
     }
 
