@@ -289,4 +289,60 @@ public static class ValidationMatrix
     /// <summary>Whether the aggregate is inside every one of its bands.</summary>
     public static bool AllPass(EngagementAggregate a, EngagementBands? bands = null) =>
         Check(a, bands).All(c => c.Pass);
+
+    /// <summary>
+    /// Compare the aggregate against its external anchors (T4.1e; the engagement's
+    /// documented anchors by default, an explicit <paramref name="anchors"/> for tests):
+    /// one check per anchored quantity — each anchored weapon's Pk (a weapon that never
+    /// fired fails a positive-floor anchor and passes a 0-floor one), the historical
+    /// exchange ratio, and the expected time-to-first-kill. The anchors are the
+    /// *primary* reference (published/historical, <see cref="ExternalAnchorCatalog"/>);
+    /// <see cref="Check"/> is the secondary regression guard (measured baseline). A
+    /// failing anchor names a model gap to close (the Tier 4 exit criterion), not a
+    /// regression — the guard is what gates a merge.
+    /// </summary>
+    public static IReadOnlyList<BandCheck> CheckAnchors(EngagementAggregate a, ExternalAnchors? anchors = null)
+    {
+        anchors ??= ExternalAnchorCatalog.For(a.Engagement);
+        var inv = CultureInfo.InvariantCulture;
+        var checks = new List<BandCheck>();
+
+        foreach (var (weapon, anchor) in anchors.WeaponPk)
+        {
+            if (a.Weapons.TryGetValue(weapon, out var w) && w.Shots > 0)
+            {
+                checks.Add(new($"Anchor Pk ({weapon})", anchor.Contains(w.Pk),
+                    $"{w.Pk.ToString("0.#####", inv)} kills/shot in {anchor.Range.Describe()} ({w.Kills}/{w.Shots}) — {anchor.Source}"));
+            }
+            else
+            {
+                // A weapon that never fired: the published reference says it should kill,
+                // so a positive floor fails; a 0 floor is an at-most bound and holds.
+                var pass = anchor.Range.Min <= 0;
+                checks.Add(new($"Anchor Pk ({weapon})", pass,
+                    $"never fired (anchor {anchor.Range.Describe()}) — {anchor.Source}"));
+            }
+        }
+
+        if (anchors.KillRatio is { } ratio)
+        {
+            checks.Add(new("Anchor kill ratio", ratio.Contains(a.KillRatio),
+                $"{a.KillRatio.ToString("0.##", inv)} (Blue {a.BlueKills} / Red {a.RedKills}) in {ratio.Range.Describe()} — {ratio.Source}"));
+        }
+
+        if (anchors.TimeToFirstKill is { } ttf)
+        {
+            var pass = a.MedianTimeToFirstKill is { } m && ttf.Contains(m);
+            checks.Add(new("Anchor median time-to-first-kill", pass,
+                a.MedianTimeToFirstKill is { } m2
+                    ? $"{m2.ToString("0.#", inv)} s in {ttf.Range.Describe()} — {ttf.Source}"
+                    : $"no kills in any battle (anchor {ttf.Range.Describe()}) — {ttf.Source}"));
+        }
+
+        return checks;
+    }
+
+    /// <summary>Whether the aggregate is inside every one of its external anchors.</summary>
+    public static bool AllPassAnchors(EngagementAggregate a, ExternalAnchors? anchors = null) =>
+        CheckAnchors(a, anchors).All(c => c.Pass);
 }

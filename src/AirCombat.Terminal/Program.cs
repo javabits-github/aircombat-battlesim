@@ -259,6 +259,8 @@ internal static class Program
 
         Console.WriteLine($"=== Validation matrix: {options.Seeds} seeds per engagement ===");
         var allPass = true;
+        var anchorTotal = 0;
+        var anchorPass = 0;
         foreach (var engagement in CanonicalEngagements.All)
         {
             var sw = Stopwatch.StartNew();
@@ -283,9 +285,22 @@ internal static class Program
             }
             Console.WriteLine();
 
+            // T4.1e: the two check groups, anchors first. The external anchors are the
+            // primary reference (published/historical); the regression guard (the
+            // measured-baseline bands) is what gates a merge, so it drives the exit code.
+            var anchorChecks = ValidationMatrix.CheckAnchors(aggregate);
+            Console.WriteLine("  External anchors (published references):");
+            foreach (var check in anchorChecks)
+            {
+                Console.WriteLine($"    {check.Describe()}");
+                anchorTotal++;
+                if (check.Pass) anchorPass++;
+            }
+
             var checks = ValidationMatrix.Check(aggregate);
+            Console.WriteLine("  Regression guard (measured baseline):");
             foreach (var check in checks)
-                Console.WriteLine($"  {check.Describe()}");
+                Console.WriteLine($"    {check.Describe()}");
 
             if (!checks.All(c => c.Pass))
                 allPass = false;
@@ -295,6 +310,10 @@ internal static class Program
         Console.WriteLine(allPass
             ? "All engagements in band."
             : "Out of band — see the FAIL lines above.");
+        Console.WriteLine($"External anchors: {anchorPass}/{anchorTotal} checks in range — " +
+            (anchorPass == anchorTotal
+                ? "the measured model sits inside every published reference."
+                : "the known gap to published references (the T4.3 work; the Tier 4 exit criterion)."));
         return allPass ? 0 : 1;
     }
 

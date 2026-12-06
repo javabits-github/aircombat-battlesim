@@ -29,10 +29,10 @@ public class ValidationMatrixTests
 
     /// <summary>
     /// A synthetic F-16vMiG-29 aggregate: the given kill counts, with the other banded
-    /// dimensions at a representative in-band baseline — the median TTK and the per-weapon
-    /// tallies — so each test isolates a single failing dimension. The per-weapon tallies
-    /// are a stand-in for the 100-seed baseline (the authoritative measured baseline is
-    /// the <c>OutcomeDistributionTests</c> canary); they only need to be in band for the
+    /// dimensions at the measured 100-seed baseline (the median TTFK and the per-weapon
+    /// tallies) so each test isolates a single failing dimension. The per-weapon tallies
+    /// are the post-T4.1(b) measured baseline (the authoritative aggregate is the
+    /// <c>OutcomeDistributionTests</c> canary); they sit in band for the T4.1e
     /// re-anchored <see cref="ValidationBands.F16vMig29"/> and trip no dead-weapon guard,
     /// so a test that varies only the kill counts keeps the other dimensions in band.
     /// Every weapon the bands pin is present (the T4.1(d) convention bands every weapon
@@ -49,23 +49,23 @@ public class ValidationMatrixTests
         DecisiveEnds = 0,
         BattlesWithKills = Math.Max(blueKills, redKills),
         TotalDuration = seeds * 1000.0,
-        MedianTimeToFirstKill = 729.8,   // the T4.1(b) measured baseline (in band)
+        MedianTimeToFirstKill = 606.1,   // the measured 100-seed baseline (in band)
         BlueSurvivors = seeds * 8 - blueKills,
         RedSurvivors = seeds * 8 - redKills,
         BlueCrashes = 0,
         RedCrashes = 0,
         BlueLanded = 0,
         RedLanded = 0,
-        Weapons = new Dictionary<string, WeaponOutcome>   // the T4.1(b) measured baseline (in band)
+        Weapons = new Dictionary<string, WeaponOutcome>   // the measured 100-seed baseline (in band)
         {
-            ["AIM-120D"] = new(826, 5),
-            ["R-27"] = new(717, 4),
-            // The R-73 fired 553 shots and finished none in this sample, but it *wounded*
-            // targets: the damaging-hit count is what keeps the dead-weapon guard honest
-            // (a weapon that wounds repeatedly is live, not dead).
-            ["R-73"] = new(553, 0, DamagingHits: 40),
-            ["AIM-9X"] = new(464, 2),   // the T4.1(d) convention: banded despite <3 kills
-            ["gun"] = new(41_110, 8),
+            ["AIM-120D"] = new(812, 9),
+            // The R-27 fired 578 shots and finished none in the baseline, but it *wounded*
+            // a target: the damaging-hit count is what keeps the dead-weapon guard honest
+            // (a weapon that wounds is live, not dead).
+            ["R-27"] = new(578, 0, DamagingHits: 1),
+            ["R-73"] = new(661, 1, DamagingHits: 7),
+            ["AIM-9X"] = new(423, 1),
+            ["gun"] = new(43_367, 3),
         },
     };
 
@@ -73,10 +73,10 @@ public class ValidationMatrixTests
         ValidationMatrix.Check(a).Single(c => c.Check == name);
 
     [Fact]
-    public void The_D2_Baseline_Is_In_Band()
+    public void The_Measured_Baseline_Is_In_Band()
     {
-        // A representative in-band aggregate (11 vs 3, ratio 3.67): every check passes.
-        var a = Aggregate(11, 3);
+        // The measured 100-seed baseline (13 vs 1, ratio 13): every check passes.
+        var a = Aggregate(13, 1);
         Assert.True(ValidationMatrix.AllPass(a),
             string.Join("; ", ValidationMatrix.Check(a).Select(c => c.Describe())));
     }
@@ -84,8 +84,9 @@ public class ValidationMatrixTests
     [Fact]
     public void An_Eroded_F16_Edge_Fails_The_Ratio_Band()
     {
-        // 4 vs 3: both kill rates in band, direction holds, but the ratio (1.33) is
-        // below the 2.0 "decisive" threshold — the edge eroded to a coin-flip.
+        // 4 vs 3: the ratio (1.33) is below the 2.0 "decisive" threshold — the edge
+        // eroded to a coin-flip — and both kill rates fall outside the ±20% guard bands
+        // (0.04 < 0.104, 0.03 > 0.012); only the direction pin holds.
         var a = Aggregate(4, 3);
         var ratio = Check(a, "Kill ratio");
         Assert.False(ratio.Pass);
@@ -97,13 +98,13 @@ public class ValidationMatrixTests
     public void A_Flipped_Matchup_Fails_The_Direction_Pin()
     {
         // 3 vs 11: the MiG-29 out-kills the F-16 — the direction pin and the ratio fail,
-        // and the F-16's kill rate (0.03) falls below its band floor; the MiG-29's rate
-        // (0.11) is still inside its wide [0, 0.15] band.
+        // the F-16's kill rate (0.03) falls below its band floor, and the MiG-29's rate
+        // (0.11) exceeds the 1.2× ceiling of its 0-floor band.
         var a = Aggregate(3, 11);
         Assert.False(Check(a, "Direction").Pass);
         Assert.False(Check(a, "Kill ratio").Pass);
         Assert.False(Check(a, "Blue kill rate").Pass);
-        Assert.True(Check(a, "Red kill rate").Pass);
+        Assert.False(Check(a, "Red kill rate").Pass);
     }
 
     [Fact]
@@ -121,9 +122,10 @@ public class ValidationMatrixTests
     [Fact]
     public void A_One_Sided_Win_Is_Unbounded_Above()
     {
-        // 5 vs 0: the ratio is +∞ — above any threshold, and the direction holds; with
-        // the other dimensions at their in-band baseline values the aggregate passes.
-        var a = Aggregate(5, 0);
+        // 15 vs 0: the ratio is +∞ — above any threshold, and the direction holds; with
+        // the other dimensions at their in-band baseline values (the Blue kill rate 0.15
+        // is inside the ±20% band) the aggregate passes.
+        var a = Aggregate(15, 0);
         Assert.Equal(double.PositiveInfinity, a.KillRatio);
         Assert.True(Check(a, "Kill ratio").Pass);
         Assert.True(Check(a, "Direction").Pass);
@@ -217,7 +219,7 @@ public class ValidationMatrixTests
     [Fact]
     public void A_Dead_Banded_Weapon_Fails_Even_When_Its_Band_Allows_Zero()
     {
-        // The R-27 is banded [0, 0.01]: a Pk of 0 is "in band", so the Pk check passes —
+        // The R-27 is banded [0, 0.02]: a Pk of 0 is "in band", so the Pk check passes —
         // but a weapon that fired 866 times and never killed is a regression the Pk band
         // cannot see. The guard fails the check (the acceptance: no catalog weapon can be
         // fired across the matrix and produce zero kills without a failing test).
@@ -287,11 +289,11 @@ public class ValidationMatrixTests
     [Fact]
     public void The_Baseline_Aggregate_Has_No_Dead_Weapons()
     {
-        // The representative baseline aggregate: every catalog weapon that fires either
-        // kills or at least wounds a target (the R-73 has 0 kills but damaging hits), so
-        // the dead-weapon guard is silent (the Slow canaries run the real 100-seed matrix
+        // The measured baseline aggregate: every catalog weapon that fires either kills
+        // or at least wounds a target (the R-27 has 0 kills but a damaging hit), so the
+        // dead-weapon guard is silent (the Slow canaries run the real 100-seed matrix
         // through this same Check).
-        var a = Aggregate(11, 3);
+        var a = Aggregate(13, 1);
         Assert.DoesNotContain(ValidationMatrix.Check(a), c => c.Check.StartsWith("Dead weapon"));
         Assert.True(ValidationMatrix.AllPass(a));
     }

@@ -395,7 +395,7 @@ guidance and engagement model.
 **Dependency order:** T4.1 → T4.2 (the harness must be a validator before any era is
 re-tuned) → T4.3 (PN and mass depletion change the flyout the gate integrates).
 
-### T4.1 — Gate/flyout unification and a validating harness (the highest-leverage task) — in progress (a ✅ 2026-12-03, b ✅ 2026-12-05, d ✅, f ✅ 2026-12-04; c, e pending)
+### T4.1 — Gate/flyout unification and a validating harness (the highest-leverage task) — ✅ DONE (a 2026-12-03, b 2026-12-05, c 2026-12-06, d 2026-12-04, e 2026-12-06, f 2026-12-04)
 
 
 **Problem:** `Pilot.InEnvelope` computes a no-escape range from the target's *radial*
@@ -467,10 +467,23 @@ measured-baseline headroom.
   tail-chase AIM-9X at 4 km and a head-on AIM-120D at 40 km, each against a
   non-maneuvering, no-countermeasure target — both hit (seed 1004 after the T4.1(b) model
   changes). A weapon that cannot kill fails a test (see `docs/validation.md`).
-- (e) **External anchors.** Re-anchor the bands to published/historical references
-  (combat Pk ranges, historical exchange ratios, expected time-to-first-kill) and keep
-  the measured-baseline bands only as a secondary regression guard, labelled as such.
-  Update `docs/validation.md` so the distinction is explicit.
+- (e) **External anchors** — ✅ DONE (2026-12-06). `ExternalAnchorCatalog`
+  (`src/AirCombat.Core/Validation/ExternalAnchors.cs`): the published/historical
+  references — per-weapon Pk ranges (all four modern missiles [0.1, 0.8]: the AMRAAM
+  combat record ~0.6, the ETH air-combat report's ~0.5 IR, FAS 30–48% for the Russian
+  missiles; modern gun [0, 1/600] at-most; WWII gun the documented rounds-per-kill
+  spread [1/4500, 1/600]), the historical exchange ratios (F16vMig29 ≥ 2.0, F22vSu35
+  ≥ 1.5, SpitfirevBf109 [0.8, 2.0]), and the expected time-to-first-kill (BVR
+  [400, 1200] s convergence-bound, dogfight [60, 300] s) — the harness's *primary*
+  reference. `ValidationMatrix.CheckAnchors` compares the aggregate against them; the
+  measured-baseline bands are relabelled the *secondary* regression guard and narrowed
+  to ±20% headroom (1.2× ceiling, 0.8× floor where one existed; 0 floors and the
+  0-baseline R-27 ceiling kept) so the 50% motor cut is no longer absorbed. `--validate`
+  prints both groups (anchors first) and exits on the guard only; the Slow canary
+  (`OutcomeDistributionTests`) asserts the guard passes and pins the current failing
+  set — all eight modern-missile Pk anchors (the model sits an order of magnitude or
+  more below the published single-shot Pk: the Tier 4 exit, T4.3's work). Status,
+  sources, and the ±20% rule: `docs/validation.md`.
 - (f) **Mutation check** — ✅ DONE (2026-12-04). `MutationCheckTests` (Core, Slow):
   zeroes `BoostThrust` + `SustainThrust` on every catalog missile (a mutated catalog
   copy — no production code, no JSON, no `pk` edit), runs the F-16vMiG-29 engagement
@@ -481,9 +494,10 @@ measured-baseline headroom.
   every check (the `OutcomeDistributionTests` canary), so the failure is attributable
   to the mutation. The guns-only WWII dogfight is byte-identical under the mutation, so
   the harness flags exactly what the regression touched, and nothing else. A *halved*
-  motor is absorbed by the current band headroom (measured: every check in band), so
-  the test pins the catastrophic zero-motor case; narrowing the headroom is unit (e)'s
-  external-anchor work (see `docs/validation.md`).
+  motor was absorbed by the pre-e band headroom (measured: every check in band); unit
+  (e) narrowed the headroom to ±20% so it is no longer absorbed, and added a
+  `Halved_Missile_Motor_Fails_The_Matrix` Slow test pinning the 50% case (see
+  `docs/validation.md`).
 
 **Acceptance**
 - A scripted tail-chase IR shot inside 5 km hits; a scripted 40 km BVR shot against a
@@ -573,6 +587,12 @@ improvement from a regression.
   sustained/instantaneous conflation).
 - `dotnet build` warning-free; full suite green; determinism preserved.
 
+**Status (after T4.1):** the externally anchored bands exist (T4.1e; the modern-missile
+Pk anchors fail today — the known gap the criterion tracks), the gate/flyout
+disagreement is reported (T4.1c; "small" lands with T4.3's calibration), the mutation
+check and the dead-weapon guard fail as designed (T4.1d/f, extended T4.1e), and the
+build/suite/determinism criteria hold. The Pk-inside-anchors half is T4.3's.
+
 ---
 
 ## Sequencing summary
@@ -594,7 +614,7 @@ improvement from a regression.
 | 13 | T3.3 spatial weather — ✅ done | M | — |
 | 14 | T3.4 engineering hardening — ✅ done | M | — |
 | 15 | T3.5 validation harness — ✅ done (2026-12-03, branch t3.5-validation-harness) | M | T2.2, T2.5 |
-| 16 | T4.1 gate/flyout unification + validating harness | L | T3.5 |
+| 16 | T4.1 gate/flyout unification + validating harness — ✅ done (2026-12-06, branch t4.1-gate-flyout) | L | T3.5 |
 | 17 | T4.2 era-appropriate flight and guns | M–L | T4.1 |
 | 18 | T4.3 missile guidance and engagement depth | M | T4.1 |
 

@@ -3,8 +3,13 @@
 The validation harness answers one question: **do the canonical engagements play out
 the way the airframes should?** It runs each defined matchup over 100 seeds, measures
 the outcome distribution (kill rates, exchange ratio, time-to-kill, per-weapon Pk), and
-compares it against documented bands. A model change that erases or flips an expected
-advantage fails the harness; legitimate evolution inside the bands does not.
+compares it against two references (T4.1e split them): the **external anchors** —
+published/historical ranges that define where realism says the numbers should be (the
+*primary* reference; a value outside one is a model gap to close, the Tier 4 exit
+criterion) — and the **regression guard bands** — headroom around the measured baseline
+(the *secondary* reference; a value outside one is a regression against the current
+baseline). A model change that erases or flips an expected advantage fails the guard;
+legitimate evolution inside it does not.
 
 ## The canonical engagements
 
@@ -23,9 +28,10 @@ airframes and their weapons. Definitions: `src/AirCombat.Core/Validation/Canonic
   at the engagement's 10k-tick limit (1000 s at the 0.1 s tick).
 - **Determinism ⇒ fixed aggregates.** Each seed's battle is deterministic (the
   determinism canaries pin same-seed ⇒ same battle, across platforms), so the 100-seed
-  aggregate is a *fixed* number. The bands are therefore **regression headroom around
-  the measured baseline, not statistical tolerances** — wide enough to absorb legitimate
-  model evolution, tight enough to catch the balance erasing or flipping.
+  aggregate is a *fixed* number. Neither reference is a statistical tolerance: the
+  anchors are published ranges, and the guard bands are **regression headroom around
+  the measured baseline** — wide enough to absorb legitimate model evolution, tight
+  enough to catch the balance erasing or flipping.
 - **Metrics.** Per battle (`EngagementOutcome`): kills per faction (attributed from the
   diagnostic `Shot` records to the *killer* — the event stream cannot see gun hits), the
   exchange ratio (the d2 convention: 1.0 for 0-0, +∞ for one-sided), time-to-first-kill,
@@ -39,15 +45,19 @@ airframes and their weapons. Definitions: `src/AirCombat.Core/Validation/Canonic
   end there is a true wipeout (and in practice never happens — BVR kills are too sparse
   to wipe 8 jets); in the WWII dogfight, fuel exhaustion lands jets, so a decisive end
   usually means one side's air force retired to base while the other kept flying.
-- **Runners.** `ValidationMatrix` (Core) runs the matrix and `Check`s the aggregate
-  against the bands; the Slow tests (unit e) and the terminal's `--validate` mode (unit
-  d) both drive it. `ValidationBands` is the single source of truth for the bands.
+- **Runners.** `ValidationMatrix` (Core) runs the matrix, `Check`s the aggregate
+  against the guard bands, and `CheckAnchors` compares it against the external anchors;
+  the Slow tests (unit e) and the terminal's `--validate` mode (unit d) both drive it.
+  `ValidationBands` and `ExternalAnchorCatalog` are the single sources of truth for the
+  two references.
 
 ## Historical expectations
 
-The bands are built around the measured baselines, but each baseline is checked against
-what the matchup *should* do historically — a measured number that contradicts the
-expectation is a model question to investigate, not a new baseline to bless.
+Each baseline is checked against what the matchup *should* do historically — a measured
+number that contradicts the expectation is a model question to investigate, not a new
+baseline to bless. T4.1e formalized these expectations as the **external anchors**
+([below](#external-anchors-t41e)): the qualitative reasoning stays here, the ranges are
+pinned in `ExternalAnchorCatalog`.
 
 - **F-16 vs MiG-29 (BVR): a decisive F-16 edge.** The F-16's documented advantages —
   longer radar (120 vs 70 km), the data link, and a fire-and-forget active (AIM-120D)
@@ -65,6 +75,80 @@ expectation is a model question to investigate, not a new baseline to bless.
   scales with RCS to the ¼ power) — it sees and shoots first, with a fire-and-forget
   active, against the Su-35's comparable raw performance. Expectation: a decisive F-22
   lethality edge, in the same shape as the F-16's.
+
+## External anchors (T4.1e)
+
+The anchors are the harness's **primary** reference: published/historical ranges for the
+quantities the matrix measures, in `src/AirCombat.Core/Validation/ExternalAnchors.cs`
+(`ExternalAnchorCatalog`, one `ExternalAnchors` per engagement). They answer "is the
+model realistic?"; the regression guard bands ([below](#the-bands)) answer "did the
+model change?" — a measured value outside an anchor is a **model gap to close** (the
+Tier 4 exit criterion), while a value outside a guard band is a **regression against the
+current baseline**. `ValidationMatrix.CheckAnchors` compares the aggregate against the
+anchors: one check per anchored quantity — each anchored weapon's Pk (a weapon that
+never fired fails a positive-floor anchor and passes a 0-floor one), the historical
+exchange ratio, and the expected time-to-first-kill.
+
+| Engagement | Pk anchors | Ratio anchor | TTFK anchor |
+|---|---|---|---|
+| `F16vMig29` | AIM-120D, AIM-9X, R-27, R-73: [0.1, 0.8] each; gun [0, 1/600] | ≥ 2.0 (no ceiling) | [400, 1200] s |
+| `SpitfirevBf109` | gun [1/4500, 1/600] | [0.8, 2.0] | [60, 300] s |
+| `F22vSu35` | AIM-120D, AIM-9X, R-77, R-73: [0.1, 0.8] each; gun [0, 1/600] | ≥ 1.5 (no ceiling) | [400, 1200] s |
+
+The sources:
+
+- **Modern missiles [0.1, 0.8].** Published single-shot kill probabilities: the AMRAAM
+  combat record runs ~0.6 (10 BVR kills from 17 shots; later production lots estimated
+  above 0.7), the modern IR is modelled at ~0.5 in the ETH *Trends in Air-to-Air Combat*
+  report (the AIM-9L), and the Russian missiles (R-27, R-73, R-77) are estimated at
+  30–48% against an unengaged fighter (FAS Military Analysis Network). The floor is 0.1 —
+  a contested-engagement discount of the published figures (jamming, evasion,
+  unfavorable aspect mix), which doubles as the T4.1 acceptance target for the AIM-120D;
+  the ceiling is the published high end. A modern missile that kills fewer than 1 in 10
+  of its shots in the canonical engagement is below every published reference; one that
+  kills more than 4 in 5 is above them.
+- **Guns.** The only published per-round (air-to-air) references are WWII: ~608 rounds
+  per kill (the Japanese 7.7mm, Japanese Army data — the best case; the US survey of the
+  same gun gives 800) to ~4,500 (30-caliber combat reports). The modern gun is anchored
+  at [0, 1/600] — *at most* as lethal per round as the best published figure, no floor
+  (it is a fallback weapon in a BVR engagement; the dead-weapon guard covers the
+  zero-damage side). The WWII dogfight's gun is anchored at the full published spread,
+  [1/4500, 1/600].
+- **Exchange ratios.** F-16 vs MiG-29: the documented records are lopsided (F-16: 73–81
+  confirmed kills for 1–2 losses; MiG-29: 0 kills for 15 losses — migflug; in Kosovo 1999
+  F-16/F-15 pilots killed nine MiG-29s, mostly with the AIM-120, and the MiG-29s returned
+  no air-to-air kills — AF Historical Studies), so the anchor is ≥ 2.0 with no ceiling
+  (a more lopsided win is not a regression). F-22 vs Su-35S has no published combat data
+  (the F-22 has no air-to-air combat history); the anchor derives from the documented
+  signature physics — the F-22's ~0.01 m² RCS vs the Su-35's ~0.9 m² widens its
+  detection range by (0.9/0.01)^¼ ≈ 3.1×, so it sees and shoots first with a
+  fire-and-forget active — and the design intent (4th-generation air superiority):
+  ≥ 1.5. Spitfire vs Bf 109: the Battle of Britain's claimed ratio was ~1.8:1, postwar
+  analysis puts the actual near-parity (~1:1–1.2:1), so the anchor is the near-parity
+  band [0.8, 2.0].
+- **Time-to-first-kill.** The BVR engagements are convergence-bound (the sides start
+  ~280 km apart and close at ~600 m/s combined): the first kill cannot happen before
+  ~7 minutes, and a BVR engagement resolves within ~20 minutes (fuel/weapon
+  constraints) — [400, 1200] s. The WWII dogfight kills within 1–5 minutes — [60, 300] s.
+
+**Status against the measured baseline** (the 100-seed numbers in
+[Measured baselines](#measured-baselines-100-seeds-measured-2026-12-05-after-t41b)):
+
+| Engagement | Failing anchors | Passing anchors |
+|---|---|---|
+| `F16vMig29` | 4 — all four modern missiles (AIM-120D 0.011, AIM-9X 0.0024, R-27 0, R-73 0.0015: below the 0.1 floor) | gun (0.00007 ≤ 1/600), ratio (13 ≥ 2.0), TTFK (606 s) |
+| `SpitfirevBf109` | none — the one engagement inside every anchor | gun (0.00094 in [1/4500, 1/600]), ratio (1.85 in [0.8, 2.0]), TTFK (117.8 s) |
+| `F22vSu35` | 4 — all four modern missiles (AIM-120D 0.023, AIM-9X 0.010, R-77 0.0049, R-73 0.0013: below the 0.1 floor) | gun (0.00006 ≤ 1/600), ratio (5.17 ≥ 1.5), TTFK (477 s) |
+
+The failing set is the **known gap**: the model's per-shot Pk (0.0013–0.023) sits an
+order of magnitude or more below the published single-shot Pk (0.3–0.8), and the R-27
+has zero kills. This is an honest signal, not a defect of the harness — the anchors are
+informational until the Tier 4 exit: `--validate` prints them but exits on the guard
+only, and the Slow canary (`OutcomeDistributionTests`) asserts the guard passes while
+pinning this exact failing set, so the moment T4.3 (missile guidance and engagement
+depth) closes the gap the pin fails on purpose and the docs get updated. The Tier 4 exit
+(roadmap) asks for the IR/BVR Pk inside these externally anchored bands, with the
+gate/flyout disagreement small and reported (unit c delivered the measurement).
 
 ## Measured baselines (100 seeds, measured 2026-12-05 after T4.1(b))
 
@@ -169,29 +253,46 @@ Per-weapon Pk (kills per shot, aggregated over the 100 seeds):
 ## The bands
 
 `src/AirCombat.Core/Validation/ValidationBands.cs` — the single source of truth shared
-by the Slow tests and `--validate`. Per engagement: the kill-rate bands, the minimum
-kill ratio (the "decisive" threshold; no upper bound — a more lopsided win for the
-banded side is not a regression, because the kill-rate bands bound it from above), the
-direction pin (where the expectation is one-sided), the median time-to-first-kill
-band, and per-weapon Pk bands — **every weapon that fires in the baseline gets a band**
-(T4.1(d); the old "skip weapons with fewer than 3 kills" rule is retired, so a
-low-kill weapon like the F-16's AIM-9X is pinned too). A band with a 0 floor pins the
-Pk's upper side; its zero-kill side is covered by the **dead-weapon guard** in
-`ValidationMatrix.Check`: a catalog weapon (a missile) that fired but never *damaged* a
-target (no `Kill` and no `Hit`) fails the check, banded or not. The guard counts damaging
-hits, not only kills: one hit deals 0.5–0.9 of a target's 1.0 integrity, so a weapon that
-wounds repeatedly but never lands the finishing blow is live, not dead. `"gun"` is exempt
-from the guard: it is a fallback weapon, not a catalog entry, and a gun that fires without
-killing is a balance issue the gun's Pk band catches (0 is below its floor), not a dead
-weapon. Headroom is
-~2–3× each way on rates and Pk — enough to absorb legitimate model evolution, tight
-enough that an erased or flipped advantage fails.
+by the Slow tests and `--validate`. These are the harness's **secondary** reference —
+the regression guard: the ranges the measured aggregate (100 seeds) must stay inside,
+i.e. headroom around the *current* baseline. The **primary** reference — where realism
+says the numbers should be — is the external anchor catalog
+([External anchors](#external-anchors-t41e)): a value outside these bands is a
+regression against the baseline, a value outside an anchor is a model gap to close.
 
-| Engagement | Blue kill rate | Red kill rate | Min ratio | Direction | Median TTK | Pk bands |
+Per engagement: the kill-rate bands, the minimum kill ratio (the "decisive" threshold;
+no upper bound — a more lopsided win for the banded side is not a regression, because
+the kill-rate bands bound it from above), the direction pin (where the expectation is
+one-sided), the median time-to-first-kill band, and per-weapon Pk bands — **every
+weapon that fires in the baseline gets a band** (T4.1(d); the old "skip weapons with
+fewer than 3 kills" rule is retired, so a low-kill weapon like the F-16's AIM-9X is
+pinned too). A band with a 0 floor pins the Pk's upper side; its zero-kill side is
+covered by the **dead-weapon guard** in `ValidationMatrix.Check`: a catalog weapon (a
+missile) that fired but never *damaged* a target (no `Kill` and no `Hit`) fails the
+check, banded or not. The guard counts damaging hits, not only kills: one hit deals
+0.5–0.9 of a target's 1.0 integrity, so a weapon that wounds repeatedly but never lands
+the finishing blow is live, not dead. `"gun"` is exempt from the guard: it is a
+fallback weapon, not a catalog entry, and a gun that fires without killing is a balance
+issue the gun's Pk band catches (0 is below its floor), not a dead weapon.
+
+**T4.1e narrowed the headroom to ±20%.** The pre-e bands carried ~2–3× headroom each
+way, and the 50% missile-motor cut (the T4.1f sensitivity reference) was absorbed by
+it — every check in band. The narrowed rule is uniform and character-preserving: a
+1.2× ceiling on every band, and a 0.8× floor where the band already had one. 0-floor
+bands keep their floor — the zero-damage side of a missile is the dead-weapon guard's
+duty, and a more lopsided win for the banded side is not a regression — and a
+0-baseline Pk (the R-27) keeps its fixed ceiling. Measured over the 100-seed baseline:
+the unmutated model stays in band, and the halved motor now fails four checks in
+F16vMig29 (the Blue kill rate 0.2, the AIM-120D Pk, the AIM-9X Pk, and the gun Pk) and
+three in F22vSu35 (the AIM-120D Pk, the R-73 Pk, and the gun Pk) — the mutation check
+([below](#mutation-check-t41f)) pins the catastrophic zero-motor case, and the halved
+motor is the sensitivity reference the headroom must catch.
+
+| Engagement | Blue kill rate | Red kill rate | Min ratio | Direction | Median TTFK | Pk bands |
 |---|---|---|---|---|---|---|
-| `F16vMig29` | [0.05, 0.35] (base 0.13) | [0, 0.15] (base 0.01) | ≥ 2.0 (base 13) | Blue never loses | [600, 900] s (base 606.1) | AIM-120D [0.003, 0.03]; R-27 [0, 0.02]; R-73 [0, 0.02]; AIM-9X [0, 0.02]; gun [0.00005, 0.0005] |
-| `SpitfirevBf109` | [1.0, 2.5] (base 1.70) | [0.5, 1.4] (base 0.92) | ≥ 1.2 (base 1.85) | — (ratio band pins it) | [60, 200] s (base 117.8) | gun [0.0005, 0.002] |
-| `F22vSu35` | [0.20, 0.80] (base 0.31) | [0, 0.40] (base 0.06) | ≥ 1.5 (base 5.17) | Blue never loses | [300, 650] s (base 477.3) | AIM-120D [0.008, 0.06]; R-77 [0, 0.03]; R-73 [0, 0.02]; AIM-9X [0, 0.03]; gun [0.00003, 0.001] |
+| `F16vMig29` | [0.104, 0.156] (base 0.13) | [0, 0.012] (base 0.01) | ≥ 2.0 (base 13) | Blue never loses | [485, 727] s (base 606.1) | AIM-120D [0.0088, 0.0133]; R-27 [0, 0.02]; R-73 [0, 0.0018]; AIM-9X [0, 0.0028]; gun [0.000056, 0.000084] |
+| `SpitfirevBf109` | [1.36, 2.04] (base 1.70) | [0.73, 1.10] (base 0.92) | ≥ 1.2 (base 1.85) | — (ratio band pins it) | [94, 141] s (base 117.8) | gun [0.00075, 0.00113] |
+| `F22vSu35` | [0.248, 0.372] (base 0.31) | [0, 0.072] (base 0.06) | ≥ 1.5 (base 5.17) | Blue never loses | [382, 573] s (base 477.3) | AIM-120D [0.0186, 0.0279]; R-77 [0, 0.0059]; R-73 [0, 0.0016]; AIM-9X [0, 0.012]; gun [0.000048, 0.000072] |
 
 The per-weapon Pk bands carry a specific duty beyond the aggregate ratio: a
 guidance-model regression that *preserves* the aggregate ratio (the T3.4(d1) failure
@@ -200,17 +301,19 @@ sides' missile Pk and fail these.
 
 > **The AIM-120D Pk is still below the T4.1 tier target.** The bands above are
 > regression headroom around the *measured* baseline (0.01108 in F16vMig29), not an
-> assertion that the baseline is realistic. The T4.1 acceptance asks for the AIM-120D
-> Pk to rise into a defensible range (target ≥ 0.1 in F16vMig29) *without editing any
-> `pk` value* — the shortfall is kinematic, not a Pk calibration. T4.1(a) moved it
-> 0.010→0.0126; T4.1(b) settled it at 0.01108, because the honest gate retires the
-> longest shots that used to connect against a non-defending target while the defender
-> now turns cold and the surviving shots are closer. The F-16's *edge* is restored by
-> the SARH illumination asymmetry (the fire-and-forget advantage, and the R-27's
-> dependence on a live radar return), not by a Pk knob: 13/1 (13×) versus the pre-b
-> 15/6 (2.5×). The remaining gap to 0.1 is terminal-guidance/arrival work — units (c)
-> and (e), and T4.3 (missile guidance and engagement depth) — not a reason to widen the
-> gate or edit a `pk`.
+> assertion that the baseline is realistic — the external anchors say the same from the
+> other side: 0.01108 is below the published 0.1 floor
+> ([External anchors](#external-anchors-t41e)). The T4.1 acceptance asks for the
+> AIM-120D Pk to rise into a defensible range (target ≥ 0.1 in F16vMig29) *without
+> editing any `pk` value* — the shortfall is kinematic, not a Pk calibration. T4.1(a)
+> moved it 0.010→0.0126; T4.1(b) settled it at 0.01108, because the honest gate retires
+> the longest shots that used to connect against a non-defending target while the
+> defender now turns cold and the surviving shots are closer. The F-16's *edge* is
+> restored by the SARH illumination asymmetry (the fire-and-forget advantage, and the
+> R-27's dependence on a live radar return), not by a Pk knob: 13/1 (13×) versus the
+> pre-b 15/6 (2.5×). The remaining gap to 0.1 is T4.3 work (missile guidance and
+> engagement depth) — the anchors pin it as a known gap until then — not a reason to
+> widen the gate or edit a `pk`.
 
 ## The no-escape gate (T4.1b)
 
@@ -295,8 +398,9 @@ turns cold) — not a `pk` knob.
 fuzed). The dominant limiter is the terminal guidance/turn budget against a defending
 target at close range, not the gate: 82% of shots are already inside any no-escape range,
 so the gate cannot move the shot count much. That residual is now measured per weapon by
-the [gate/flyout agreement](#gate-flyout-agreement-t41c) diagnostic (unit c); the
-external anchors are unit (e). Neither is a reason to widen the gate.
+the [gate/flyout agreement](#gate-flyout-agreement-t41c) diagnostic (unit c), and the Pk
+gap it leaves is tracked by the external anchors (unit e). Neither is a reason to widen
+the gate.
 
 **Live-vs-gate coarseness (known, accepted).** The gate integration uses the target's
 *true* state (a deterministic stand-in for the live, noisy CA-Kalman estimate) and ignores
@@ -381,16 +485,25 @@ seed count (100 by default — the documented baseline; `--seeds <n>` overrides 
 positive integers only), then prints a per-engagement report: the measured aggregate
 (kills, ratio, W/L/T, decisive ends, survivors / crashes / landed, median
 time-to-first-kill, per-weapon Pk, and per-weapon gate agreement — T4.1c,
-[above](#gate-flyout-agreement-t41c)) followed by one `PASS` / `FAIL` line per band. It
-exits **0** when every engagement is in band and **1** otherwise, so it can gate a
-pre-merge check or a CI job. The roster and missile catalog are loaded from the repo's
-`data/` directory (the airframes fight with their real named weapons); a missing
-missile directory falls back to the built-in catalog with a warning, a missing aircraft
+[above](#gate-flyout-agreement-t41c)) followed by two check groups (T4.1e): one
+`PASS` / `FAIL` line per external anchor first (the published references —
+informational, with each anchor's source rendered), then one per regression-guard band.
+It exits **0** when every engagement is inside the *guard* bands and **1** otherwise,
+so it can gate a pre-merge check or a CI job; the anchors are printed and summarized
+(`External anchors: N/M checks in range`) but do not affect the exit code until the
+Tier 4 exit. The roster and missile catalog are loaded from the repo's `data/`
+directory (the airframes fight with their real named weapons); a missing missile
+directory falls back to the built-in catalog with a warning, a missing aircraft
 directory is a hard error.
 
 The same matrix runs as the Slow test category in Core (unit e), so a band violation
-fails `dotnet test` as well. Timing on a dev machine: the full 100-seed matrix takes
-~19 min (the two BVR engagements dominate; the WWII dogfight is fast).
+fails `dotnet test` as well: the `OutcomeDistributionTests` canary runs the three
+100-seed matrices and asserts the guard passes while pinning the current failing-anchor
+set, and `MutationCheckTests` runs the degraded-catalog mutations
+([below](#mutation-check-t41f)). Timing on a dev machine: the full 100-seed matrix
+takes ~19 min (the two BVR engagements dominate; the WWII dogfight is fast), the
+zero-motor mutation ~27 min (the dead missiles run full-strength for the whole 10k-tick
+cap), and the halved-motor mutation ~16 min.
 
 ## Scripted must-hit canaries (T4.1d)
 
@@ -435,36 +548,49 @@ scripted shot misses, or it fires across the matrix without a single damaging hi
 
 The bands and canaries prove the harness *reports* the baseline; the mutation check
 proves it *detects* regressions. `tests/AirCombat.Core.Tests/MutationCheckTests.cs`
-(Slow) degrades the model deliberately — a **missile with no motor**: `BoostThrust` +
-`SustainThrust` zeroed on every catalog missile, via a mutated copy of the catalog (no
-production code, no JSON file, no `pk` edit) — runs the F-16vMiG-29 engagement over the
-documented 100-seed baseline against it, and asserts the matrix FAILS. The mutation is
-physical, not a band-width exercise: the energy model stays active (mass/area/cd
-unchanged), so each missile leaves the rail at its inherited speed and then decays under
-drag — a catastrophic range collapse that propagates through both halves of the T4.1
+(Slow) degrades the model deliberately, via a mutated copy of the catalog (no production
+code, no JSON file, no `pk` edit), and runs the F-16vMiG-29 engagement over the
+documented 100-seed baseline against it. Two mutations, in order of severity: a
+**missile with no motor** (`BoostThrust` + `SustainThrust` zeroed on every catalog
+missile) and a **halved motor** (both at 50%; added T4.1e). Both are physical, not
+band-width exercises: the energy model stays active (mass/area/cd unchanged), so each
+missile leaves the rail at its inherited speed and then flies the modified thrust
+profile under drag — the zero motor is a catastrophic range collapse, the halved motor
+a 50% regression in missile performance; both propagate through both halves of the T4.1
 unification (the gate's no-escape integration and the flyout use the same
 `MissileKinematics`).
 
 **Measured (100 seeds, zero motor):** the F-16vMiG-29 engagement ends **17-2** (baseline
-13-1) and fails **4 checks** — the AIM-120D Pk band (0.045 > 0.03 cap), the AIM-9X Pk band
-(0.071 > 0.02 cap), and the dead-weapon guards for the R-27 (3 shots) and the R-73 (1 shot),
-which fired but never damaged a target. The aggregate kill-rate bands and the ratio stay in
-band: under the honest gate the dead missiles still *launch* point-blank on the launcher's
-inherited speed and can score, and the gun is unaffected — so the dead-weapon guard, not the
-aggregate, is the unambiguous detector. The guns-only WWII dogfight is **byte-identical**
-under the mutation (no missiles in the era) and stays in band: the harness flags exactly what
-the regression touched, and nothing else. (The F-22vSu-35 leg shows the same failure shape;
-the test runs only the most heavily banded engagement to bound the Slow-suite cost — the
-dead-motor battles run full-strength for the whole 10k-tick cap, ~27 min.)
+13-1) and fails **7 checks** under the T4.1e-narrowed bands — both kill-rate bands
+(0.17 > 0.156, 0.02 > 0.012), the AIM-120D Pk (0.045 > 0.0133), the AIM-9X Pk (0.071 >
+0.0028), the gun Pk (0.00023 > 0.000084), and the dead-weapon guards for the R-27 (3
+shots) and the R-73 (1 shot), which fired but never damaged a target. The ratio and the
+direction stay in band: under the honest gate the dead missiles still *launch*
+point-blank on the launcher's inherited speed and can score — the dead-weapon guard is
+the unambiguous detector, and the narrowed headroom adds the kill-rate and gun Pk. The
+guns-only WWII dogfight is **byte-identical** under the mutation (no missiles in the
+era) and stays in band: the harness flags exactly what the regression touched, and
+nothing else. (The F-22vSu-35 leg shows the same failure shape; the test runs only the
+most heavily banded engagement to bound the Slow-suite cost — the dead-motor battles
+run full-strength for the whole 10k-tick cap, ~27 min.)
 
-**Why a zero motor, not a halved one.** A 50% motor cut is *absorbed* by the current
-band headroom: measured over the same 100-seed baseline, halving every missile's thrust
-leaves **every check in band** (F16vMiG-29 kills 21→20, ratio 2.5→4.0, the Pk shifts
-stay within the ~2–3× headroom, no weapon drops to zero kills; F22vSu-35 likewise). The
-bands are deliberately wide to absorb legitimate model evolution, so a halved motor
-reads as evolution, not regression. Narrowing the headroom so that even a 50% cut fails
-is unit (e)'s external-anchor work — the mutation check pins the catastrophic case for
-now, and the halved-motor measurement above is the baseline for that comparison.
+**The halved motor (added T4.1e).** Before the T4.1e headroom narrowing, a 50% motor
+cut was *absorbed* by the ~2–3× guard headroom: measured over the same 100-seed
+baseline, halving every missile's thrust left **every check in band** (F16vMiG-29 kills
+13→20, the Pk shifts 1.25–2.8×; the R-73's single kill disappears, but the dead-weapon
+guard counts damaging hits, not kills — the R-27 and R-73 still wound targets, so it
+stayed silent; F22vSu-35 likewise, no weapon at zero kills). The bands are deliberately
+wide to absorb legitimate model evolution, so a halved motor read as evolution, not
+regression. T4.1e narrowed the headroom to ±20% precisely so this case
+is no longer absorbed: the halved motor now fails **four** checks in F16vMiG-29 — the
+Blue kill rate (0.2 > 0.156), the AIM-120D Pk (0.014 > 0.0133), the AIM-9X Pk (0.00296
+> 0.0028), and the gun Pk (0.00019 > 0.000084) — and **three** in F22vSu-35 (the
+AIM-120D, the R-73, and the gun Pk), while the unmutated baseline stays in band. The
+detectors are the Pk/kill-rate bands, not the dead-weapon guard (the halved missiles
+still damage something), so the test (`Halved_Missile_Motor_Fails_The_Matrix`, Slow)
+asserts at least one Pk or kill-rate failure rather than an exact set: the failing set
+sits knife-edge on the time-to-kill band (722.8 s against a 727 s ceiling) and will
+move with the model.
 
 Two design points: the run is **100 seeds** because at fewer seeds the *unmutated*
 matrix can fail on sampling noise (a low-kill weapon dropping to zero kills trips the
