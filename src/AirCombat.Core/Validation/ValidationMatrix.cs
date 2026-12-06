@@ -127,7 +127,7 @@ public static class ValidationMatrix
         int blueCrashes = 0, redCrashes = 0;
         int blueLanded = 0, redLanded = 0;
         var firstKills = new List<double>(seeds);
-        var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging)>();
+        var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging, int GatePredicted, int GateReached)>();
 
         for (var seed = 0; seed < seeds; seed++)
         {
@@ -155,10 +155,14 @@ public static class ValidationMatrix
             {
                 // Tuples are value types: read the running tally, add, write it back —
                 // otherwise the dictionary entry would keep the stale value.
-                var acc = weapons.TryGetValue(name, out var existing) ? existing : (Shots: 0, Kills: 0, Damaging: 0);
+                var acc = weapons.TryGetValue(name, out var existing)
+                    ? existing
+                    : (Shots: 0, Kills: 0, Damaging: 0, GatePredicted: 0, GateReached: 0);
                 acc.Shots += w.Shots;
                 acc.Kills += w.Kills;
                 acc.Damaging += w.DamagingHits;
+                acc.GatePredicted += w.GatePredicted;
+                acc.GateReached += w.GateReached;
                 weapons[name] = acc;
             }
         }
@@ -174,8 +178,8 @@ public static class ValidationMatrix
         }
 
         var weaponOutcomes = new Dictionary<string, WeaponOutcome>(weapons.Count);
-        foreach (var (name, (shots, kills, damaging)) in weapons)
-            weaponOutcomes[name] = new WeaponOutcome(shots, kills, damaging);
+        foreach (var (name, (shots, kills, damaging, gatePredicted, gateReached)) in weapons)
+            weaponOutcomes[name] = new WeaponOutcome(shots, kills, damaging, gatePredicted, gateReached);
 
         return new EngagementAggregate
         {

@@ -112,8 +112,12 @@ public sealed class WeaponsSystem
         // (dist), not the true one — so the gate passes it to the shared construction.
         // The gate path builds directly (no re-checks): its own checks above are the whole
         // decision, so a gate-accepted shot always launches, exactly as before T4.1d.
+        // gatePredicted: true — the no-escape gate predicted this shot would reach the
+        // target (T4.1c: the flag rides the missile to its Shot record for the
+        // gate/flyout agreement diagnostic).
         return BuildAndLaunch(launcher, target, type,
-            lofting: type.LoftAngle > 0 && dist > 0.25 * type.MaxRange);
+            lofting: type.LoftAngle > 0 && dist > 0.25 * type.MaxRange,
+            gatePredicted: true);
     }
 
     /// <summary>
@@ -130,7 +134,9 @@ public sealed class WeaponsSystem
         if (launcher is not { Alive: true } || target is not { Alive: true }) return false;
         if (launcher.Faction == target.Faction) return false;
         if ((target.Pos - launcher.Pos).Length < 100) return false; // the physical floor: too close to launch
-        return BuildAndLaunch(launcher, target, type, lofting);
+        // gatePredicted: false — the shot bypasses the no-escape gate (the canary tests
+        // the flyout, not the gate), so it is excluded from the agreement diagnostic.
+        return BuildAndLaunch(launcher, target, type, lofting, gatePredicted: false);
     }
 
     /// <summary>
@@ -138,8 +144,10 @@ public sealed class WeaponsSystem
     /// and the no-gate path (<see cref="LaunchMissile"/>) both build the missile here, so a
     /// gate-accepted shot and a scripted shot fly the identical profile from the identical
     /// initial state. No checks: the caller has decided the shot is legal.
+    /// <paramref name="gatePredicted"/> (T4.1c) records on the missile whether the shot
+    /// passed the no-escape fire gate, for the gate/flyout agreement diagnostic.
     /// </summary>
-    private bool BuildAndLaunch(Aircraft launcher, Aircraft target, MissileType type, bool? lofting = null)
+    private bool BuildAndLaunch(Aircraft launcher, Aircraft target, MissileType type, bool? lofting = null, bool gatePredicted = false)
     {
         var dist = (target.Pos - launcher.Pos).Length;
         lofting ??= type.LoftAngle > 0 && dist > 0.25 * type.MaxRange;
@@ -157,6 +165,7 @@ public sealed class WeaponsSystem
             Vel = vel,
             LaunchSpeed = vel.Length,
             Lofting = lofting.Value,
+            GatePredictedHit = gatePredicted,
         };
         _sim.Missiles.Add(m);
         _sim.RaiseEvent(SimEventType.Launch, $"{launcher.Callsign} launches {type.Name} at {target.Callsign}");
@@ -402,6 +411,7 @@ public sealed class WeaponsSystem
             TargetFaction: target is { } t ? t.Faction : null,
             Outcome: outcome,
             Decoyed: m.Decoyed,
+            GatePredictedHit: m.GatePredictedHit,
             ClosestApproach: closestApproach ?? (target is { Alive: true } t2 ? (t2.Pos - m.Pos).Length : null)));
     }
 
@@ -418,6 +428,7 @@ public sealed class WeaponsSystem
             TargetFaction: target?.Faction,
             Outcome: outcome,
             Decoyed: false,
+            GatePredictedHit: false, // guns are the fallback weapon: they have no no-escape gate
             ClosestApproach: closestApproach ?? (target is { Alive: true } t ? (t.Pos - b.Pos).Length : null)));
     }
 

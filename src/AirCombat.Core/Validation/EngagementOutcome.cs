@@ -9,11 +9,36 @@ namespace AirCombat.Core.Validation;
 /// which is the honest "is this weapon effective at all" signal: one hit deals only
 /// 0.5–0.9 of a target's 1.0 integrity, so a weapon that wounds repeatedly can finish
 /// nothing and still be perfectly live (the dead-weapon guard must not call it dead).
+///
+/// <para><b>Gate agreement (T4.1c).</b> <see cref="GatePredicted"/> counts the shots
+/// launched through the no-escape fire gate (the gate's two-body intercept predicted they
+/// would reach the target); <see cref="GateReached"/> counts those that did (a
+/// <see cref="ShotOutcome.Hit"/>, <see cref="ShotOutcome.Kill"/>, or
+/// <see cref="ShotOutcome.Miss"/> — the missile closed to the proximity fuze gate, whether
+/// or not the terminal Pk roll succeeded). The difference is the gate/flyout
+/// disagreement: shots the gate blessed that expired short. Force-launched (canary)
+/// shots, SAMs, ARMs, and gun rounds are not gate predictions and count in none of
+/// these. <see cref="GateDisagreement"/> is the expired-short fraction of the gate's
+/// predictions (null when the weapon made no gate prediction) — the number that drives
+/// the gate's calibration.</para>
 /// </summary>
-public sealed record WeaponOutcome(int Shots, int Kills, int DamagingHits = 0)
+public sealed record WeaponOutcome(int Shots, int Kills, int DamagingHits = 0, int GatePredicted = 0, int GateReached = 0)
 {
     /// <summary>Kills per shot (0 when the weapon never fired).</summary>
     public double Pk => Shots == 0 ? 0.0 : (double)Kills / Shots;
+
+    /// <summary>
+    /// Gate-predicted shots that expired short (never reached the target): the
+    /// gate/flyout disagreement. Every gate-predicted shot either reached the target or
+    /// expired short, so this is <c>GatePredicted − GateReached</c>.
+    /// </summary>
+    public int GateExpiredShort => GatePredicted - GateReached;
+
+    /// <summary>
+    /// The fraction of the gate's predictions that expired short (0..1), or null when the
+    /// weapon made no gate prediction (nothing to disagree with).
+    /// </summary>
+    public double? GateDisagreement => GatePredicted == 0 ? null : (double)GateExpiredShort / GatePredicted;
 }
 
 /// <summary>
@@ -102,7 +127,7 @@ public sealed record EngagementOutcome
         var blueVictims = new HashSet<int>();
         var redVictims = new HashSet<int>();
         double? firstKill = null;
-        var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging)>();
+        var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging, int GatePredicted, int GateReached)>();
 
         foreach (var s in sim.ShotRecords)
         {
@@ -110,12 +135,24 @@ public sealed record EngagementOutcome
             // back — otherwise the dictionary entry would keep the stale value. (Per-weapon
             // kills count every kill shot; the aircraft tallies below dedupe victims, so in
             // an overkill case the per-weapon total can exceed TotalKills.)
-            var w = weapons.TryGetValue(s.WeaponName, out var existing) ? existing : (Shots: 0, Kills: 0, Damaging: 0);
+            var w = weapons.TryGetValue(s.WeaponName, out var existing)
+                ? existing
+                : (Shots: 0, Kills: 0, Damaging: 0, GatePredicted: 0, GateReached: 0);
             w.Shots++;
             if (s.Outcome == ShotOutcome.Kill)
                 w.Kills++;
             if (s.Outcome is ShotOutcome.Kill or ShotOutcome.Hit)
                 w.Damaging++;
+            // T4.1c: the gate/flyout agreement diagnostic. A gate-predicted shot either
+            // reached the target (Hit / Kill / Miss — it closed to the proximity fuze gate,
+            // whether or not the terminal Pk roll succeeded) or expired short; the split
+            // is the disagreement that drives the gate's calibration.
+            if (s.GatePredictedHit)
+            {
+                w.GatePredicted++;
+                if (s.Outcome is ShotOutcome.Hit or ShotOutcome.Kill or ShotOutcome.Miss)
+                    w.GateReached++;
+            }
             weapons[s.WeaponName] = w;
 
             if (s.Outcome != ShotOutcome.Kill || s.TargetId is not { } victimId)
@@ -132,8 +169,8 @@ public sealed record EngagementOutcome
         var (redFlying, redLanded, redCrashes) = Tally(Faction.Red);
 
         var weaponOutcomes = new Dictionary<string, WeaponOutcome>(weapons.Count);
-        foreach (var (name, (shots, kills, damaging)) in weapons)
-            weaponOutcomes[name] = new WeaponOutcome(shots, kills, damaging);
+        foreach (var (name, (shots, kills, damaging, gatePredicted, gateReached)) in weapons)
+            weaponOutcomes[name] = new WeaponOutcome(shots, kills, damaging, gatePredicted, gateReached);
 
         return new EngagementOutcome
         {

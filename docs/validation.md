@@ -294,21 +294,80 @@ turns cold) — not a `pk` knob.
 ~23–25% (10-seed `shotstats`: AIM-120D 57 shots at 0–5 km, 13 fuzed; 28 at 5–10 km, 15
 fuzed). The dominant limiter is the terminal guidance/turn budget against a defending
 target at close range, not the gate: 82% of shots are already inside any no-escape range,
-so the gate cannot move the shot count much. That residual is unit (c)/(e) work — the
-gate/flyout disagreement diagnostic and the external anchors — not a reason to widen the
-gate.
+so the gate cannot move the shot count much. That residual is now measured per weapon by
+the [gate/flyout agreement](#gate-flyout-agreement-t41c) diagnostic (unit c); the
+external anchors are unit (e). Neither is a reason to widen the gate.
 
 **Live-vs-gate coarseness (known, accepted).** The gate integration uses the target's
 *true* state (a deterministic stand-in for the live, noisy CA-Kalman estimate) and ignores
-the seeker's range/reacquire — so it is a perfect predictor in a tail-chase and slightly
-optimistic in a crossing. The canonical geometry is level (a flat line of sight, a level
-defender): the altitude differential and a target's vertical component are coarseness the
-gate deliberately absorbs. The coarse step and the early exit (a coasting missile slower
-than a receding target can never close the gap) are conservative — they can only shrink
-the no-escape range, never grow it, so the gate stays sound. The gate also has no map
-access: its terrain kill is the flat `z = 0` datum, not `Terrain.HeightAt`, so on a
-real-elevation map it can bless a shot the live sim would fly into a ridge. The canonical
-validation maps are flat; a terrain-aware gate is future work.
+the seeker's range/reacquire — so it is a near-perfect predictor in a tail-chase and
+optimistic in a crossing. The measured optimism is large, not slight: 62–99% of the
+shots the gate blesses expire short of the target (the [gate/flyout agreement
+diagnostic](#gate-flyout-agreement-t41c) below quantifies it per weapon). The canonical
+geometry is level (a flat line of sight, a level defender): the altitude differential and
+a target's vertical component are coarseness the gate deliberately absorbs. The coarse
+step and the early exit (a coasting missile slower than a receding target can never close
+the gap) are conservative — they can only shrink the no-escape range, never grow it, so
+the gate stays sound. The gate also has no map access: its terrain kill is the flat
+`z = 0` datum, not `Terrain.HeightAt`, so on a real-elevation map it can bless a shot the
+live sim would fly into a ridge. The canonical validation maps are flat; a terrain-aware
+gate is future work.
+
+## Gate/flyout agreement (T4.1c)
+
+The no-escape gate answers one question — *should this shot be launched?* — with a
+two-body integration that predicts the missile will reach the target. The agreement
+diagnostic measures how well that prediction holds against the *live* flyout. Each shot's
+`Shot` record carries the gate flag (launched through the gate), and the validation
+harness tallies per weapon:
+
+- **predicted** — shots the gate's two-body intercept predicted would reach the target;
+- **reached** — of those, the shots that actually closed to the proximity fuze gate
+  (`Hit` / `Kill` / `Miss` — a `Miss` is a reached shot whose terminal Pk roll failed;
+  the gate predicts an intercept, not a Pk);
+- **expired short** — the difference (`Expired` / `OutOfEnergy` / `TerrainImpact` /
+  `LeftArea`). The **disagreement** is this fraction of the gate's predictions.
+
+`--validate` prints one line per weapon that made gate predictions (the gun fallback and
+force-launched canary shots make none, so they get no line). The diagnostic is
+report-only: it bands nothing and changes no behaviour — it makes the disagreement
+visible and measurable, so a gate calibration (or a regression in one) shows up in the
+report instead of hiding in the Pk.
+
+### Measured (100 seeds, the post-T4.1(b) model)
+
+| Engagement | Weapon | Predicted | Reached | Expired short | Disagreement |
+|---|---|---|---|---|---|
+| F16vMig29 | AIM-120D (ARH) | 812 | 205 | 607 | 74.8% |
+| F16vMig29 | AIM-9X (IR) | 423 | 64 | 359 | 84.9% |
+| F16vMig29 | R-27 (SARH) | 578 | 3 | 575 | 99.5% |
+| F16vMig29 | R-73 (IR) | 661 | 80 | 581 | 87.9% |
+| F22vSu35 | AIM-120D (ARH) | 902 | 340 | 562 | 62.3% |
+| F22vSu35 | AIM-9X (IR) | 803 | 210 | 593 | 73.9% |
+| F22vSu35 | R-73 (IR) | 764 | 70 | 694 | 90.8% |
+| F22vSu35 | R-77 (SARH) | 819 | 308 | 511 | 62.4% |
+
+The gate is an **upper bound** on reachability: a large fraction of the shots it blesses
+never reach the target. Two factors drive the disagreement, in that order:
+
+1. **Energy — dominant (~75–100% of the expired-short shots in every case).** The gate
+   integrates the *same* `StepSpeed` energy model the live missile flies, but steers it on
+   the target's *true* state — a perfect estimator. The live missile steers on the noisy
+   seeker / midcourse picture, and the wasted corrections bleed the energy margin: a
+   flight the gate predicts as "just enough" burns out short (`OutOfEnergy`).
+2. **Decoys — secondary (0–52% of the expired-short shots; the gate models no
+   countermeasures).** A decoyed shot coasts off and burns out. Older seekers (the R-27,
+   the R-73) lock onto the decoy permanently — 16% and 52% of their F16vMig29
+   expired-short shots, 39% for the R-73 in F22vSu35; modern seekers (the AIM-120D, the
+   AIM-9X, the R-77) re-acquire once the decoy burns out (the flag clears), so their
+   disagreement is pure energy.
+
+The disagreement is the **calibration target** for the gate: a calibrated gate would
+discount its prediction for the estimator noise (and, eventually, for countermeasures).
+That work is deferred (T4.3); unit (c) delivers the measurement that drives it. It is
+*not* a reason to widen the gate (the [honest residual](#the-sarh-illumination-gate-t41b)
+above) — the gate is a fire-discipline gate, and its current error is in the permissive
+direction.
 
 ## Running the matrix
 
@@ -321,7 +380,8 @@ dotnet run --project src/AirCombat.Terminal -- --validate --seeds 10   # a quick
 seed count (100 by default — the documented baseline; `--seeds <n>` overrides it,
 positive integers only), then prints a per-engagement report: the measured aggregate
 (kills, ratio, W/L/T, decisive ends, survivors / crashes / landed, median
-time-to-first-kill, per-weapon Pk) followed by one `PASS` / `FAIL` line per band. It
+time-to-first-kill, per-weapon Pk, and per-weapon gate agreement — T4.1c,
+[above](#gate-flyout-agreement-t41c)) followed by one `PASS` / `FAIL` line per band. It
 exits **0** when every engagement is in band and **1** otherwise, so it can gate a
 pre-merge check or a CI job. The roster and missile catalog are loaded from the repo's
 `data/` directory (the airframes fight with their real named weapons); a missing

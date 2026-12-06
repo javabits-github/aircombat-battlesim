@@ -455,6 +455,17 @@ public sealed class Missile : IEntity
     public bool Decoyed { get; set; }
 
     /// <summary>
+    /// Whether this shot was launched through the no-escape fire gate (T4.1c): the gate's
+    /// two-body intercept predicted the missile would reach the target, so the shot is a
+    /// data point for the gate/flyout agreement diagnostic (the <c>Shot</c> record copies
+    /// the flag; the validation harness tallies it per weapon). False for force-launched
+    /// (canary) shots, SAMs (their gate is the simple range/altitude envelope, not the
+    /// no-escape model), and ARMs (no gate). Diagnostic only: it is read at resolution,
+    /// never by the flight or guidance logic.
+    /// </summary>
+    public bool GatePredictedHit { get; set; }
+
+    /// <summary>
     /// The peak load factor (g) the target has pulled since launch, capped at 10 (T2.2(c)).
     /// The weapons system updates it every tick while the target is alive; the terminal Pk
     /// is scaled down by it (<c>WeaponsSystem.TerminalPk</c>): a target that pulled hard g

@@ -296,6 +296,28 @@ public class ValidationMatrixTests
         Assert.True(ValidationMatrix.AllPass(a));
     }
 
+    // --- gate/flyout agreement (T4.1c) ----------------------------------------------
+
+    [Fact]
+    public void Gate_Agreement_Computes_Expired_Short_And_Disagreement()
+    {
+        // 80 shots the gate predicted would hit; 76 reached the target (Hit / Kill /
+        // Miss — the proximity fuze gate); 4 expired short: a 5% disagreement.
+        var w = new WeaponOutcome(Shots: 100, Kills: 5, DamagingHits: 9, GatePredicted: 80, GateReached: 76);
+        Assert.Equal(4, w.GateExpiredShort);
+        Assert.Equal(0.05, w.GateDisagreement!.Value, 9);
+
+        // A gate that is always right: zero disagreement (the calibration target).
+        var perfect = new WeaponOutcome(Shots: 10, Kills: 2, GatePredicted: 10, GateReached: 10);
+        Assert.Equal(0.0, perfect.GateDisagreement!.Value, 9);
+
+        // No gate prediction (the gun fallback, force-launched canary shots): there is
+        // nothing to agree or disagree with — null, not 0/0.
+        var gun = new WeaponOutcome(Shots: 40_000, Kills: 3);
+        Assert.Equal(0, gun.GateExpiredShort);
+        Assert.Null(gun.GateDisagreement);
+    }
+
     // --- end-to-end consistency -------------------------------------------------
 
     [Fact]
@@ -312,7 +334,7 @@ public class ValidationMatrixTests
         Assert.Equal(seeds, a.Seeds);
         int blueKills = 0, redKills = 0;
         var firstKills = new List<double>();
-        var expectedWeapons = new Dictionary<string, (int Shots, int Kills)>();
+        var expectedWeapons = new Dictionary<string, (int Shots, int Kills, int GatePredicted, int GateReached)>();
         for (var seed = 0; seed < seeds; seed++)
         {
             var sim = CanonicalEngagements.SpitfirevBf109.CreateScenario(roster, catalog, 1000 + seed).Build();
@@ -324,9 +346,13 @@ public class ValidationMatrixTests
             if (o.TimeToFirstKill is { } t) firstKills.Add(t);
             foreach (var (name, w) in o.Weapons)
             {
-                var acc = expectedWeapons.TryGetValue(name, out var existing) ? existing : (Shots: 0, Kills: 0);
+                var acc = expectedWeapons.TryGetValue(name, out var existing)
+                    ? existing
+                    : (Shots: 0, Kills: 0, GatePredicted: 0, GateReached: 0);
                 acc.Shots += w.Shots;
                 acc.Kills += w.Kills;
+                acc.GatePredicted += w.GatePredicted;
+                acc.GateReached += w.GateReached;
                 expectedWeapons[name] = acc;
             }
         }
@@ -338,11 +364,13 @@ public class ValidationMatrixTests
         // The per-weapon tallies aggregate across seeds (the value-type write-back the
         // first draft of the matrix skipped — every Pk read zero).
         Assert.Equal(expectedWeapons.Count, a.Weapons.Count);
-        foreach (var (name, (shots, kills)) in expectedWeapons)
+        foreach (var (name, (shots, kills, gatePredicted, gateReached)) in expectedWeapons)
         {
             Assert.True(a.Weapons.TryGetValue(name, out var w), $"missing weapon '{name}' in the aggregate");
             Assert.Equal(shots, w.Shots);
             Assert.Equal(kills, w.Kills);
+            Assert.Equal(gatePredicted, w.GatePredicted);
+            Assert.Equal(gateReached, w.GateReached);
         }
         if (firstKills.Count > 0)
         {

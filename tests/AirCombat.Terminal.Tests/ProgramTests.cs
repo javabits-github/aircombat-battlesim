@@ -1,5 +1,6 @@
 using AirCombat.Core;
 using AirCombat.Core.Air;
+using AirCombat.Core.Validation;
 using AirCombat.Core.Vectors;
 using AirCombat.Terminal;
 using static AirCombat.Core.Tests.SimFixture;
@@ -100,6 +101,39 @@ public class ProgramTests
             Assert.Contains("Out of band", output);
         }
         finally { Console.SetOut(oldOut); }
+    }
+
+    // --- GateAgreementLine (T4.1c) -----------------------------------------------
+
+    [Fact]
+    public void GateAgreementLine_Formats_The_Predicted_Versus_Expired_Split()
+    {
+        // 80 shots the gate predicted would hit, 76 reached the target, 4 expired short:
+        // a 5% disagreement. Invariant culture, like the rest of the report.
+        var w = new WeaponOutcome(Shots: 100, Kills: 5, DamagingHits: 9, GatePredicted: 80, GateReached: 76);
+        Assert.Equal(
+            "Gate AIM-120D: 80 predicted, 76 reached, 4 expired short (5% disagreement)",
+            Program.GateAgreementLine("AIM-120D", w));
+    }
+
+    [Fact]
+    public void GateAgreementLine_Formats_Fractions_With_Decimals()
+    {
+        // 1 of 7 predictions expired short: 14.29% — the "0.##" format keeps two
+        // significant decimals, invariant culture (a comma-decimal culture would not).
+        var w = new WeaponOutcome(Shots: 7, Kills: 1, GatePredicted: 7, GateReached: 6);
+        Assert.Equal(
+            "Gate R-27: 7 predicted, 6 reached, 1 expired short (14.29% disagreement)",
+            Program.GateAgreementLine("R-27", w));
+    }
+
+    [Fact]
+    public void GateAgreementLine_Is_Null_When_The_Weapon_Made_No_Gate_Prediction()
+    {
+        // The gun is the fallback (no no-escape gate) and a force-launched canary shot
+        // bypasses the gate: with nothing predicted there is nothing to report.
+        var gun = new WeaponOutcome(Shots: 40_000, Kills: 3);
+        Assert.Null(Program.GateAgreementLine("gun", gun));
     }
 
     // --- ResolveWeather ----------------------------------------------------------------

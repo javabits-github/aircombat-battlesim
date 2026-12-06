@@ -443,9 +443,19 @@ measured-baseline headroom.
    key omitted `Proximity`; the coasting early-exit truncated crossing-target intercepts; the
    SARH gimbal accepted a passive track) — the numbers above are the post-review baseline,
    which re-widened the F-16 edge to 13.
-- (c) **Gate/flyout agreement diagnostic.** `--validate` reports, per weapon, the shots
-  the gate predicted would hit versus the shots that expired short — the disagreement
-  that drives the calibration.
+- (c) **Gate/flyout agreement diagnostic** — ✅ DONE (2026-12-06). Each shot's
+   `Shot` record now carries the gate flag (launched through the no-escape gate), and
+   `WeaponOutcome` tallies per weapon the shots the gate predicted would hit
+   (`GatePredicted`), the ones that actually reached the target (`GateReached`:
+   `Hit` / `Kill` / `Miss` — the proximity fuze gate, whether or not the terminal Pk
+   roll succeeded), and the expired-short difference; `--validate` prints one line per
+   weapon (predicted / reached / expired short / disagreement %). The measured
+   disagreement is large — 62–99% of gate-blessed shots expire short, dominated by
+   `OutOfEnergy` (the gate steers on the target's *true* state, a perfect estimator;
+   the live missile steers on the noisy seeker picture and bleeds the energy margin),
+   with decoys as the secondary factor (the gate models no countermeasures). The gate is
+   an upper bound on reachability; the diagnostic is the calibration target (deferred to
+   T4.3) and a regression detector. See `docs/validation.md`.
 - (d) **Dead-weapon guard** — ✅ DONE (2026-12-04). `ValidationBands` now bands every
   weapon that fires (the `<3 kills` skip is retired; the F-16's AIM-9X — 1 kill in 1072
   shots — gets its 0-floor band), and `ValidationMatrix.Check` fails any catalog weapon

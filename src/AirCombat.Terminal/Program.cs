@@ -275,7 +275,12 @@ internal static class Program
                 $"crashes {aggregate.BlueCrashes} / {aggregate.RedCrashes}   landed {aggregate.BlueLanded} / {aggregate.RedLanded}   " +
                 $"median time-to-first-kill {(aggregate.MedianTimeToFirstKill is { } m ? Inv(m, "0.#") + " s" : "n/a (no kills)")}");
             foreach (var (name, w) in aggregate.Weapons.OrderBy(w => w.Key))
+            {
                 Console.WriteLine($"  Pk {name}: {Inv(w.Pk, "0.###")} ({w.Kills}/{w.Shots})");
+                var gate = GateAgreementLine(name, w);
+                if (gate is { } line)
+                    Console.WriteLine($"  {line}");
+            }
             Console.WriteLine();
 
             var checks = ValidationMatrix.Check(aggregate);
@@ -291,6 +296,22 @@ internal static class Program
             ? "All engagements in band."
             : "Out of band — see the FAIL lines above.");
         return allPass ? 0 : 1;
+    }
+
+    /// <summary>
+    /// The per-weapon gate/flyout agreement line (T4.1c): how many shots the no-escape
+    /// fire gate predicted would hit, how many actually reached the target (the proximity
+    /// fuze gate — a <c>Miss</c> counts as reached: the gate predicts an intercept, not a
+    /// Pk roll), and how many expired short — the disagreement that drives the gate's
+    /// calibration. Null for a weapon that made no gate prediction (the gun fallback and
+    /// force-launched canary shots): with nothing predicted there is nothing to agree or
+    /// disagree with. Invariant culture, like the rest of the report.
+    /// </summary>
+    internal static string? GateAgreementLine(string weapon, WeaponOutcome w)
+    {
+        if (w.GatePredicted == 0 || w.GateDisagreement is not { } d) return null;
+        return $"Gate {weapon}: {w.GatePredicted} predicted, {w.GateReached} reached, " +
+               $"{w.GateExpiredShort} expired short ({Inv(100 * d, "0.##")}% disagreement)";
     }
 
     /// <summary>
