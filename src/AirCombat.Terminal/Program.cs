@@ -259,6 +259,8 @@ internal static class Program
 
         Console.WriteLine($"=== Validation matrix: {options.Seeds} seeds per engagement ===");
         var allPass = true;
+        var anchorTotal = 0;
+        var anchorPass = 0;
         foreach (var engagement in CanonicalEngagements.All)
         {
             var sw = Stopwatch.StartNew();
@@ -275,12 +277,30 @@ internal static class Program
                 $"crashes {aggregate.BlueCrashes} / {aggregate.RedCrashes}   landed {aggregate.BlueLanded} / {aggregate.RedLanded}   " +
                 $"median time-to-first-kill {(aggregate.MedianTimeToFirstKill is { } m ? Inv(m, "0.#") + " s" : "n/a (no kills)")}");
             foreach (var (name, w) in aggregate.Weapons.OrderBy(w => w.Key))
+            {
                 Console.WriteLine($"  Pk {name}: {Inv(w.Pk, "0.###")} ({w.Kills}/{w.Shots})");
+                var gate = GateAgreementLine(name, w);
+                if (gate is { } line)
+                    Console.WriteLine($"  {line}");
+            }
             Console.WriteLine();
 
+            // T4.1e: the two check groups, anchors first. The external anchors are the
+            // primary reference (published/historical); the regression guard (the
+            // measured-baseline bands) is what gates a merge, so it drives the exit code.
+            var anchorChecks = ValidationMatrix.CheckAnchors(aggregate);
+            Console.WriteLine("  External anchors (published references):");
+            foreach (var check in anchorChecks)
+            {
+                Console.WriteLine($"    {check.Describe()}");
+                anchorTotal++;
+                if (check.Pass) anchorPass++;
+            }
+
             var checks = ValidationMatrix.Check(aggregate);
+            Console.WriteLine("  Regression guard (measured baseline):");
             foreach (var check in checks)
-                Console.WriteLine($"  {check.Describe()}");
+                Console.WriteLine($"    {check.Describe()}");
 
             if (!checks.All(c => c.Pass))
                 allPass = false;
@@ -290,7 +310,27 @@ internal static class Program
         Console.WriteLine(allPass
             ? "All engagements in band."
             : "Out of band — see the FAIL lines above.");
+        Console.WriteLine($"External anchors: {anchorPass}/{anchorTotal} checks in range — " +
+            (anchorPass == anchorTotal
+                ? "the measured model sits inside every published reference."
+                : "the known gap to published references (the T4.3 work; the Tier 4 exit criterion)."));
         return allPass ? 0 : 1;
+    }
+
+    /// <summary>
+    /// The per-weapon gate/flyout agreement line (T4.1c): how many shots the no-escape
+    /// fire gate predicted would hit, how many actually reached the target (the proximity
+    /// fuze gate — a <c>Miss</c> counts as reached: the gate predicts an intercept, not a
+    /// Pk roll), and how many expired short — the disagreement that drives the gate's
+    /// calibration. Null for a weapon that made no gate prediction (the gun fallback and
+    /// force-launched canary shots): with nothing predicted there is nothing to agree or
+    /// disagree with. Invariant culture, like the rest of the report.
+    /// </summary>
+    internal static string? GateAgreementLine(string weapon, WeaponOutcome w)
+    {
+        if (w.GatePredicted == 0 || w.GateDisagreement is not { } d) return null;
+        return $"Gate {weapon}: {w.GatePredicted} predicted, {w.GateReached} reached, " +
+               $"{w.GateExpiredShort} expired short ({Inv(100 * d, "0.##")}% disagreement)";
     }
 
     /// <summary>

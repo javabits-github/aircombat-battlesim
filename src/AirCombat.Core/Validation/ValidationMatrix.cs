@@ -127,7 +127,7 @@ public static class ValidationMatrix
         int blueCrashes = 0, redCrashes = 0;
         int blueLanded = 0, redLanded = 0;
         var firstKills = new List<double>(seeds);
-        var weapons = new Dictionary<string, (int Shots, int Kills)>();
+        var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging, int GatePredicted, int GateReached)>();
 
         for (var seed = 0; seed < seeds; seed++)
         {
@@ -155,9 +155,14 @@ public static class ValidationMatrix
             {
                 // Tuples are value types: read the running tally, add, write it back —
                 // otherwise the dictionary entry would keep the stale value.
-                var acc = weapons.TryGetValue(name, out var existing) ? existing : (Shots: 0, Kills: 0);
+                var acc = weapons.TryGetValue(name, out var existing)
+                    ? existing
+                    : (Shots: 0, Kills: 0, Damaging: 0, GatePredicted: 0, GateReached: 0);
                 acc.Shots += w.Shots;
                 acc.Kills += w.Kills;
+                acc.Damaging += w.DamagingHits;
+                acc.GatePredicted += w.GatePredicted;
+                acc.GateReached += w.GateReached;
                 weapons[name] = acc;
             }
         }
@@ -173,8 +178,8 @@ public static class ValidationMatrix
         }
 
         var weaponOutcomes = new Dictionary<string, WeaponOutcome>(weapons.Count);
-        foreach (var (name, (shots, kills)) in weapons)
-            weaponOutcomes[name] = new WeaponOutcome(shots, kills);
+        foreach (var (name, (shots, kills, damaging, gatePredicted, gateReached)) in weapons)
+            weaponOutcomes[name] = new WeaponOutcome(shots, kills, damaging, gatePredicted, gateReached);
 
         return new EngagementAggregate
         {
@@ -202,8 +207,10 @@ public static class ValidationMatrix
     /// Compare the aggregate against its bands (the engagement's documented bands by
     /// default; an explicit <paramref name="bands"/> for tests): one check per banded
     /// quantity (kill rates, the decisiveness threshold, the direction pin, the
-    /// time-to-kill band, and each banded weapon's Pk). An unbanded quantity produces
-    /// no check.
+    /// time-to-kill band, and each banded weapon's Pk), plus the dead-weapon guard
+    /// (T4.1d): a catalog weapon that fired but never *damaged* a target fails, banded or
+    /// not. An
+    /// unbanded quantity produces no check.
     /// </summary>
     public static IReadOnlyList<BandCheck> Check(EngagementAggregate a, EngagementBands? bands = null)
     {
@@ -256,10 +263,86 @@ public static class ValidationMatrix
             }
         }
 
+        // T4.1(d): the dead-weapon guard. A catalog weapon (a missile) that fired but
+        // never *damaged* anything is a regression even when it is unbanded, or banded
+        // with a 0 floor (Pk = 0 would pass [0, X]): its flyout cannot reach its targets.
+        // "Damaged" (Kill or Hit), not "killed": one hit deals 0.5–0.9 of a target's 1.0
+        // integrity, so a weapon that repeatedly wounds but never lands the finishing blow
+        // is live, not dead — the kill attribution would otherwise mislabel it (T4.1b).
+        // This is the aggregate-side half of the unit; the scripted must-hit canaries
+        // (WeaponCanaryTests) pin the positive side. "gun" is exempt: it is a fallback,
+        // not a catalog entry, and a gun that fires without killing is a balance issue
+        // (the kill-rate bands catch it), not a dead weapon.
+        foreach (var (weapon, w) in a.Weapons)
+        {
+            // A kill is itself a damaging hit (DamagingHits counts Kill + Hit); the
+            // explicit Kills check keeps hand-built aggregates that predate the field
+            // honest without forcing every caller to populate it.
+            if (weapon == "gun" || w.Shots == 0 || w.Kills > 0 || w.DamagingHits > 0) continue;
+            checks.Add(new($"Dead weapon ({weapon})", false,
+                $"{w.Shots} shots, 0 damaging hits — the weapon fired but never damaged a target"));
+        }
+
         return checks;
     }
 
     /// <summary>Whether the aggregate is inside every one of its bands.</summary>
     public static bool AllPass(EngagementAggregate a, EngagementBands? bands = null) =>
         Check(a, bands).All(c => c.Pass);
+
+    /// <summary>
+    /// Compare the aggregate against its external anchors (T4.1e; the engagement's
+    /// documented anchors by default, an explicit <paramref name="anchors"/> for tests):
+    /// one check per anchored quantity — each anchored weapon's Pk (a weapon that never
+    /// fired fails a positive-floor anchor and passes a 0-floor one), the historical
+    /// exchange ratio, and the expected time-to-first-kill. The anchors are the
+    /// *primary* reference (published/historical, <see cref="ExternalAnchorCatalog"/>);
+    /// <see cref="Check"/> is the secondary regression guard (measured baseline). A
+    /// failing anchor names a model gap to close (the Tier 4 exit criterion), not a
+    /// regression — the guard is what gates a merge.
+    /// </summary>
+    public static IReadOnlyList<BandCheck> CheckAnchors(EngagementAggregate a, ExternalAnchors? anchors = null)
+    {
+        anchors ??= ExternalAnchorCatalog.For(a.Engagement);
+        var inv = CultureInfo.InvariantCulture;
+        var checks = new List<BandCheck>();
+
+        foreach (var (weapon, anchor) in anchors.WeaponPk)
+        {
+            if (a.Weapons.TryGetValue(weapon, out var w) && w.Shots > 0)
+            {
+                checks.Add(new($"Anchor Pk ({weapon})", anchor.Contains(w.Pk),
+                    $"{w.Pk.ToString("0.#####", inv)} kills/shot in {anchor.Range.Describe()} ({w.Kills}/{w.Shots}) — {anchor.Source}"));
+            }
+            else
+            {
+                // A weapon that never fired: the published reference says it should kill,
+                // so a positive floor fails; a 0 floor is an at-most bound and holds.
+                var pass = anchor.Range.Min <= 0;
+                checks.Add(new($"Anchor Pk ({weapon})", pass,
+                    $"never fired (anchor {anchor.Range.Describe()}) — {anchor.Source}"));
+            }
+        }
+
+        if (anchors.KillRatio is { } ratio)
+        {
+            checks.Add(new("Anchor kill ratio", ratio.Contains(a.KillRatio),
+                $"{a.KillRatio.ToString("0.##", inv)} (Blue {a.BlueKills} / Red {a.RedKills}) in {ratio.Range.Describe()} — {ratio.Source}"));
+        }
+
+        if (anchors.TimeToFirstKill is { } ttf)
+        {
+            var pass = a.MedianTimeToFirstKill is { } m && ttf.Contains(m);
+            checks.Add(new("Anchor median time-to-first-kill", pass,
+                a.MedianTimeToFirstKill is { } m2
+                    ? $"{m2.ToString("0.#", inv)} s in {ttf.Range.Describe()} — {ttf.Source}"
+                    : $"no kills in any battle (anchor {ttf.Range.Describe()}) — {ttf.Source}"));
+        }
+
+        return checks;
+    }
+
+    /// <summary>Whether the aggregate is inside every one of its external anchors.</summary>
+    public static bool AllPassAnchors(EngagementAggregate a, ExternalAnchors? anchors = null) =>
+        CheckAnchors(a, anchors).All(c => c.Pass);
 }

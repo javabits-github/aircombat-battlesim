@@ -1,7 +1,10 @@
 using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.Entities;
+using AirCombat.Core.Squadrons;
 using AirCombat.Core.Validation;
+using AirCombat.Core.Weapons;
+using AirCombat.Core.Vectors;
 
 namespace AirCombat.Core.Tests;
 
@@ -102,8 +105,10 @@ public class ShotRecordTests
         var o = EngagementOutcome.FromSimulation(CanonicalEngagements.F16vMig29.Name, 23, sim);
 
         // Every jet ends up exactly one way: killed, crashed, landed, or still flying.
-        Assert.Equal(8, o.BlueKills + o.BlueCrashes + o.BlueFlying + o.BlueLanded);
-        Assert.Equal(8, o.RedKills + o.RedCrashes + o.RedFlying + o.RedLanded);
+        // (The d2 convention: BlueKills = Red aircraft destroyed *by Blue*, so a faction's
+        // own losses are the *other* side's kill tally.)
+        Assert.Equal(8, o.RedKills + o.BlueCrashes + o.BlueFlying + o.BlueLanded); // every Blue jet
+        Assert.Equal(8, o.BlueKills + o.RedCrashes + o.RedFlying + o.RedLanded);   // every Red jet
         // The kill attribution agrees with the independent event stream.
         Assert.Equal(sim.Events.Count(e => e.Type == SimEventType.Kill), o.TotalKills);
         // The first kill is the earliest kill shot (or there were none).
@@ -149,6 +154,92 @@ public class ShotRecordTests
         Assert.Equal(1.0, Ratio(0, 0)); // nobody killed: parity
         Assert.Equal(double.PositiveInfinity, Ratio(5, 0)); // one-sided: unbounded
         Assert.Equal(11.0 / 3.0, Ratio(11, 3), 9); // the d2 baseline
+    }
+
+    // --- the gate/flyout agreement flag (T4.1c) -----------------------------------
+
+    [Fact]
+    public void Gate_Launched_Missile_Shots_Are_Flagged_And_Gun_Rounds_Are_Not()
+    {
+        var sim = Run(CanonicalEngagements.F16vMig29, seed: 11, ticks: CanonicalEngagements.F16vMig29.MaxTicks);
+
+        var missiles = sim.ShotRecords.Where(s => s.WeaponName != "gun").ToList();
+        var guns = sim.ShotRecords.Where(s => s.WeaponName == "gun").ToList();
+        Assert.NotEmpty(missiles);
+        // A normal battle has no canary / SAM / ARM shots: every missile was launched
+        // through the no-escape gate, so every missile record carries the flag.
+        Assert.All(missiles, s => Assert.True(s.GatePredictedHit,
+            $"{s.WeaponName} at {s.Time:0}s was not gate-launched"));
+        Assert.All(guns, s => Assert.False(s.GatePredictedHit)); // guns are the fallback: no gate
+
+        // The outcome's per-weapon tallies agree with the records.
+        var o = EngagementOutcome.FromSimulation(CanonicalEngagements.F16vMig29.Name, 11, sim);
+        foreach (var (name, w) in o.Weapons)
+        {
+            if (name == "gun")
+            {
+                Assert.Equal(0, w.GatePredicted);
+                continue;
+            }
+            Assert.Equal(w.Shots, w.GatePredicted); // every missile shot was gate-launched
+            Assert.InRange(w.GateReached, 0, w.GatePredicted);
+            Assert.Equal(w.GatePredicted - w.GateReached, w.GateExpiredShort);
+        }
+    }
+
+    [Fact]
+    public void Force_Launched_Shots_Are_Not_Gate_Predicted()
+    {
+        // The canary path (LaunchMissile, no gate) must not count as a gate prediction:
+        // the same tail-chase geometry as the must-hit canary, force-launched. The
+        // launcher carries an empty loadout (its pilot cannot fire), so the force-launched
+        // shot is the only one it makes; the target keeps its weapons but, in tail-chase
+        // aspect, cannot fire back — the battle cannot end before the shot resolves.
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+        var catalog = TestData.MissileCatalog();
+        var f16 = roster["F-16 Fighting Falcon"];
+        var mig = roster["MiG-29 Fulcrum"];
+        var type = catalog.Find("AIM-9X") ?? throw new InvalidOperationException("AIM-9X not in the catalog");
+
+        var scenario = new Scenario
+        {
+            Name = "gate-flag-canary",
+            Era = Era.Modern,
+            Weather = Weather.Clear(),
+            Seed = 1004,
+            Squadrons = new List<SquadronSpec>
+            {
+                new()
+                {
+                    Name = "Blue", Faction = Faction.Blue, Model = f16,
+                    Start = new Vec3(200_000, 190_000, 6_000),
+                    Order = new SquadronOrder { Kind = OrderKind.Engage,
+                        Point = new Vec3(200_000, 290_000, 6_000) },
+                    Skill = 0.55, Count = 1,
+                    Loadout = new Loadout(0, 0, 0),
+                },
+                new()
+                {
+                    Name = "Red", Faction = Faction.Red, Model = mig,
+                    Start = new Vec3(200_000, 194_000, 6_000),
+                    Order = new SquadronOrder { Kind = OrderKind.Engage,
+                        Point = new Vec3(200_000, 294_000, 6_000) },
+                    Skill = 0.55, Count = 1,
+                },
+            },
+        }.WithMissileCatalog(catalog);
+
+        var sim = scenario.Build();
+        var blue = sim.Aircraft.Single(a => a.Faction == Faction.Blue);
+        var red = sim.Aircraft.Single(a => a.Faction == Faction.Red);
+        Assert.True(sim.Weapons.LaunchMissile(blue, red, type));
+
+        for (var i = 0; i < 600 && !sim.BattleOver; i++)
+            sim.Tick(Tick);
+
+        var shot = sim.ShotRecords.Single(s => s.LauncherId == blue.Id && s.WeaponName == type.Name);
+        Assert.False(shot.GatePredictedHit,
+            "a force-launched (no-gate) shot must not count as a gate prediction");
     }
 
     private static BattleSimulation Run(CanonicalEngagement engagement, int seed, int ticks)

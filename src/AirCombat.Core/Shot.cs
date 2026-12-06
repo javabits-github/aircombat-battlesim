@@ -34,7 +34,9 @@ public enum ShotOutcome
 /// round, and how it ended. Captures the shot's participants (launcher, target, both
 /// factions) and its outcome (the <see cref="ShotOutcome"/> plus the closest approach,
 /// for miss-distance analysis) so a battle's weapons performance can be measured:
-/// kills per faction (the exchange ratio), Pk per weapon, and time-to-kill.
+/// kills per faction (the exchange ratio), Pk per weapon, time-to-kill, and the
+/// gate/flyout agreement (the <see cref="GatePredictedHit"/> flag: shots the no-escape
+/// fire gate predicted would hit, tallied against how many actually reached the target).
 ///
 /// <para>Diagnostic only: it is recorded by the weapons system at each resolution but
 /// never consumed by the simulation logic (and never touches the RNG), so it cannot
@@ -60,5 +62,11 @@ public sealed record Shot(
     // Whether a countermeasure decoyed the shot (a decoyed missile coasts off and ends
     // expired / terrain / left-area; the flag keeps the decoy visible in the aggregate).
     bool Decoyed,
+    // Whether the shot was launched through the no-escape fire gate (T4.1c): the gate's
+    // two-body intercept predicted it would reach the target, so the shot is a data point
+    // for the gate/flyout agreement diagnostic. False for force-launched (canary) shots,
+    // SAMs (their gate is the simple range/altitude envelope, not the no-escape model),
+    // ARMs (no gate), and gun rounds.
+    bool GatePredictedHit,
     // Closest approach to the target (m) at resolution, or null if there was no live target.
     double? ClosestApproach);

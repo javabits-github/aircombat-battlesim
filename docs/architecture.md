@@ -162,10 +162,13 @@ the single most important design rule in the project.
   — a shot whose illumination is lost (the target leaves the radar's range/aspect, is
   jammed past burn-through, or the launcher turns away) goes blind and flies pitbull to
   its last intercept solution, while an **active** seeker (Fox 3, ARH) homes
-  autonomously, fire-and-forget. That asymmetry is why the F-16's fire-and-forget
-  AIM-120 outperforms the MiG-29's lock-dependent R-27 against a maneuvering, jamming
-  defender. Types live in a `MissileCatalog` held by the battle (defaulting to the
-  built-ins, or loaded from `data/missiles/*.json`).
+  autonomously, fire-and-forget. T4.1(b) applies the illumination geometry: the launcher's
+  radar must be on and the target inside a ±60° antenna gimbal (`MidcourseContact`), read
+  from the launcher's *own* picture — a semi-active shooter that turns cold to defend
+  loses its shot, while the active missile keeps the data-linked picture. That asymmetry
+  is why the F-16's fire-and-forget AIM-120 outperforms the MiG-29's lock-dependent R-27
+  against a maneuvering, jamming defender. Types live in a `MissileCatalog` held by the
+  battle (defaulting to the built-ins, or loaded from `data/missiles/*.json`).
   An airframe *names* its missiles in its JSON; the names are resolved against the
   catalog at load time, so each airframe (in any era) fields its own realistic load.
   The flight model is a **boost/sustain/coast energy model** (T2.1): the type declares a
@@ -321,23 +324,21 @@ blinds the *ground* radar to it, not the reverse. The air-to-air weapon selectio
 (`ChooseWeapon`/`InEnvelope`) excludes anti-radiation missiles: the ARM is a SEAD/ground
 weapon, not an air-to-air candidate.
 
-The launch gate also enforces the **launch envelope** (T2.1b): a missile is only fired if
-the target is within its *no-escape range* — the range within which the missile can still
-close on the target before it runs out of energy. That range is estimated on the fly from
-the energy model (the same one that steps the live missile) as a function of the launch
-altitude and speed (the missile inherits the launcher's velocity, so a faster launch has a
-longer envelope) and the target's altitude (climbing to a higher target costs energy, so the
-envelope shrinks) and the target's radial velocity (a fleeing target shrinks it further). The
-target's escape is modeled honestly (the T1.4 evade reflex, T2.1c): it flies straight on its
-current heading for the reflex (a representative 0.5 s — the median of the skill-scaled
-0.25–0.75 s; the launcher does not know the target's skill), then breaks to flee radially at
-its full speed, so a target that is not already fleeing shrinks the range further; a shot
-whose fly-out is shorter than the reflex is effectively unavoidable. A target already fleeing
-radially (a tail-chase) keeps running, so the reflex is a no-op for it. The design
-`LaunchRange` is kept as a hard cap on top. The pilot's `InEnvelope` and the fire gate use
-the same estimate, so the decision and the gate agree; the pilot's launch aggressiveness
-(`LaunchRangePct`) scales the usable range so a conservative pilot waits until the target is
-closer than the full envelope.
+The launch gate also enforces the **launch envelope** (T2.1b/T4.1b): a missile is only fired
+if the target is within its *no-escape range* — the range within which the missile can still
+intercept the target before it runs out of energy. T4.1(b) made that estimate a full
+two-body integration: the defender flies straight through the evade reflex (the T1.4
+0.5 s representative), then runs the live `DoEvade` profile — a break to the beam with a
+shallow dive when it can out-turn the missile, or a turn cold directly away from the
+missile (the live fallback), a full-rate dive and the afterburner when it cannot — and the
+missile flies the *same* `Steer` + `StepSpeed` model it will fly live, from the live
+missile's initial state (the L2 inherited launch velocity), with the swept proximity fuze
+and a terrain kill. The design `LaunchRange` is kept as a hard cap on top. The estimate is
+memoized per (type, geometry class) on the canonical inputs, so the gate runs for every
+missile × contact every tick without a per-call integration. The pilot's `InEnvelope` and
+the fire gate use the same estimate, so the decision and the gate agree; the pilot's launch
+aggressiveness (`LaunchRangePct`) scales the usable range so a conservative pilot waits
+until the target is closer than the full envelope.
 
 Countermeasures are deployed on the MAW's *estimated* range (a passive bearing+range
 measurement, not the missile's true position), one burst per missile. The burst's decoy

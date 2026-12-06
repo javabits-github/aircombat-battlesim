@@ -14,7 +14,7 @@ namespace AirCombat.Core.Tests;
 public class MissileKinematicsTests
 {
     /// <summary>A realistic IR missile (AIM-9-like) with the energy-model fields.</summary>
-    private static MissileType EnergyType() => new()
+    private static MissileType EnergyType(double proximity = 18) => new()
     {
         Name = "TestIR",
         FoxNumber = 1,
@@ -26,7 +26,7 @@ public class MissileKinematicsTests
         MaxAspect = 1.2,
         MaxTurnG = 45,
         Pk = 0.75,
-        Proximity = 18,
+        Proximity = proximity,
         SeekerRange = 4_000,
         SeekerError = 15,
         // Energy model (T2.1):
@@ -187,8 +187,8 @@ public class MissileKinematicsTests
     {
         var t = EnergyType();
         var weather = Weather.Clear();
-        var dSlow = MissileKinematics.Drag(t, 300, 0, weather, 1.0);
-        var dFast = MissileKinematics.Drag(t, 800, 0, weather, 1.0);
+        var dSlow = MissileKinematics.Drag(t, 300, 0, 0, weather, 1.0);
+        var dFast = MissileKinematics.Drag(t, 800, 0, 0, weather, 1.0);
         Assert.True(dFast > dSlow, $"Expected drag to increase with speed (slow={dSlow}, fast={dFast})");
     }
 
@@ -197,8 +197,8 @@ public class MissileKinematicsTests
     {
         var t = EnergyType();
         var weather = Weather.Clear();
-        var dStraight = MissileKinematics.Drag(t, 800, 0, weather, 1.0);
-        var dTurn = MissileKinematics.Drag(t, 800, 0, weather, 30.0);
+        var dStraight = MissileKinematics.Drag(t, 800, 0, 0, weather, 1.0);
+        var dTurn = MissileKinematics.Drag(t, 800, 0, 0, weather, 30.0);
         Assert.True(dTurn > dStraight, $"Expected induced drag to increase with load (straight={dStraight}, turn={dTurn})");
     }
 
@@ -208,8 +208,8 @@ public class MissileKinematicsTests
         var t = EnergyType();
         var weather = Weather.Clear();
         // Subsonic (Mach ~0.88) vs supersonic (Mach ~2.5) at the same altitude.
-        var dSub = MissileKinematics.Drag(t, 300, 0, weather, 1.0);
-        var dSuper = MissileKinematics.Drag(t, 850, 0, weather, 1.0);
+        var dSub = MissileKinematics.Drag(t, 300, 0, 0, weather, 1.0);
+        var dSuper = MissileKinematics.Drag(t, 850, 0, 0, weather, 1.0);
         // The wave-drag factor more than doubles the zero-lift drag above Mach 1.
         Assert.True(dSuper / (300 * 300) > dSub / (850 * 850) * 1.5,
             "Expected the supersonic drag (per q) to be higher than the subsonic drag");
@@ -217,21 +217,79 @@ public class MissileKinematicsTests
 
     [Fact]
     public void Drag_Zero_For_Legacy() =>
-        Assert.Equal(0, MissileKinematics.Drag(LegacyType(), 800, 0, Weather.Clear(), 1.0), 3);
+        Assert.Equal(0, MissileKinematics.Drag(LegacyType(), 800, 0, 0, Weather.Clear(), 1.0), 3);
+
+    [Fact]
+    public void Drag_Falls_With_Altitude()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        // T4.1a: the drag is evaluated at the current altitude, so thinner air at height means
+        // less dynamic pressure and so less drag at the same speed. This is what makes a
+        // climbing (lofted) shot fly into thinner air and out-range a level one.
+        var dLow = MissileKinematics.Drag(t, 800, 0, 0, weather, 1.0);
+        var dHigh = MissileKinematics.Drag(t, 800, 10_000, 0, weather, 1.0);
+        Assert.True(dHigh < dLow, $"Expected the drag to fall with altitude (low={dLow}, high={dHigh})");
+    }
+
+    [Fact]
+    public void Drag_Lighter_Missile_Has_Less_Induced_Drag()
+    {
+        var t = EnergyType(); // LaunchMass 88, PropellantMass 60 → dry 28 after the 6 s burn
+        var weather = Weather.Clear();
+        // T4.1a: the lift estimate uses the missile's current mass. At high speed and low
+        // altitude the dynamic pressure is high, so the lift coefficient for a given load
+        // factor sits below ClMax and the mass matters: the same load needs less lift (a
+        // lower cl) on a lighter missile, so it pays less induced drag than at launch mass.
+        var dLaunch = MissileKinematics.Drag(t, 800, 0, 0, weather, 30.0);  // at launch mass (88)
+        var dDry = MissileKinematics.Drag(t, 800, 0, 100, weather, 30.0);   // after burnout (28)
+        Assert.True(dDry < dLaunch, $"Expected the lighter (post-burnout) missile to pay less induced drag (launch={dLaunch}, dry={dDry})");
+    }
+
+    // --- Wave-drag shape (T4.1a) --------------------------------------------------
+
+    [Fact]
+    public void WaveDrag_Zero_Below_Mach_0p8() =>
+        Assert.Equal(0.0, MissileKinematics.WaveDragFraction(0.7), 9);
+
+    [Fact]
+    public void WaveDrag_Peaks_Near_Mach_1p1() =>
+        Assert.Equal(1.0, MissileKinematics.WaveDragFraction(1.1), 2);
+
+    [Fact]
+    public void WaveDrag_Decays_To_Plateau_Above_Mach_2p5()
+    {
+        // The key physical feature: the wave drag decays from the transonic peak to a
+        // 1.5× Cd0 plateau (fraction 0.5) well above Mach 1 and holds there.
+        Assert.InRange(MissileKinematics.WaveDragFraction(2.5), 0.49, 0.51);
+        Assert.InRange(MissileKinematics.WaveDragFraction(3.0), 0.49, 0.51);
+        Assert.InRange(MissileKinematics.WaveDragFraction(4.0), 0.49, 0.51);
+    }
+
+    [Fact]
+    public void WaveDrag_Peak_Exceeds_Plateau()
+    {
+        // The supersonic coast (Mach 2+) pays less wave drag than the transonic peak — this
+        // is what lets a fast missile keep enough speed to track its target in the terminal
+        // phase instead of bleeding to a crawl on a long coast.
+        var peak = MissileKinematics.WaveDragFraction(1.1);
+        var plateau = MissileKinematics.WaveDragFraction(3.0);
+        Assert.True(peak > plateau, $"Expected the peak ({peak}) to exceed the plateau ({plateau})");
+    }
 
     // --- Available aero g ---------------------------------------------------------
 
     [Fact]
     public void AeroG_Design_Limit_For_Legacy() =>
-        Assert.Equal(45, MissileKinematics.AeroG(LegacyType(), 850, 0, Weather.Clear()), 3);
+        Assert.Equal(45, MissileKinematics.AeroG(LegacyType(), 850, 0, 0, Weather.Clear()), 3);
 
     [Fact]
     public void AeroG_Falls_With_Altitude()
     {
         var t = EnergyType();
         var weather = Weather.Clear();
-        var gSea = MissileKinematics.AeroG(t, 850, 0, weather);
-        var gHigh = MissileKinematics.AeroG(t, 850, 10_000, weather);
+        var gSea = MissileKinematics.AeroG(t, 850, 0, 0, weather);
+        var gHigh = MissileKinematics.AeroG(t, 850, 10_000, 0, weather);
         Assert.True(gHigh < gSea, $"Expected aero g to fall with altitude (sea={gSea}, high={gHigh})");
     }
 
@@ -240,9 +298,21 @@ public class MissileKinematicsTests
     {
         var t = EnergyType();
         var weather = Weather.Clear();
-        var gFast = MissileKinematics.AeroG(t, 850, 0, weather);
-        var gSlow = MissileKinematics.AeroG(t, 300, 0, weather);
+        var gFast = MissileKinematics.AeroG(t, 850, 0, 0, weather);
+        var gSlow = MissileKinematics.AeroG(t, 300, 0, 0, weather);
         Assert.True(gSlow < gFast, $"Expected aero g to fall with speed (slow={gSlow}, fast={gFast})");
+    }
+
+    [Fact]
+    public void AeroG_Lighter_Missile_Has_More_Available_G()
+    {
+        var t = EnergyType(); // LaunchMass 88, PropellantMass 60 → dry 28 after the 6 s burn
+        var weather = Weather.Clear();
+        // T4.1a: the available aero g is q·S·ClMax/(m·g₀) with the missile's current mass, so
+        // a lighter (post-burnout) missile is supported by more g at the same speed/altitude.
+        var gLaunch = MissileKinematics.AeroG(t, 800, 0, 0, weather);   // at launch mass (88)
+        var gDry = MissileKinematics.AeroG(t, 800, 0, 100, weather);    // after burnout (28)
+        Assert.True(gDry > gLaunch, $"Expected the lighter (post-burnout) missile to sustain more g (launch={gLaunch}, dry={gDry})");
     }
 
     // --- Speed integration --------------------------------------------------------
@@ -375,39 +445,116 @@ public class MissileKinematicsTests
         Assert.True(rFast > rSlow, $"Expected the range to increase with launch speed (slow={rSlow}, fast={rFast})");
     }
 
+    /// <summary>
+    /// The standard gate geometry (T4.1b): the launcher at (0, 0, 1000) flying level north
+    /// at 850 m/s — the missile inherits exactly this state.
+    /// </summary>
+    private static (Vec3 pos, Vec3 vel) Launcher() => (new Vec3(0, 0, 1_000), new Vec3(0, 850, 0));
+
+    /// <summary>A tail-chase target 5 km ahead on the launcher's nose, fleeing north.</summary>
+    private static (Vec3 pos, Vec3 vel) TailChaseTarget(double speed) => (new Vec3(0, 5_000, 1_000), new Vec3(0, speed, 0));
+
+    /// <summary>A crossing target 5 km to the east, flying north (perpendicular to the line of sight).</summary>
+    private static (Vec3 pos, Vec3 vel) CrossingTarget(double speed) => (new Vec3(5_000, 0, 1_000), new Vec3(0, speed, 0));
+
     [Fact]
     public void NoEscapeRange_Less_Than_MaxRange_For_Fleeing_Target()
     {
         var t = EnergyType();
         var weather = Weather.Clear();
         var rmax = MissileKinematics.MaxRange(t, 1_000, 850, 1_000, weather);
-        // A tail-chase (fleeing directly away, so radial == speed): the evade reflex is a
-        // no-op (the target keeps running), so the no-escape range is the straight-fleeing one.
-        var rne = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 300, 300, MissileKinematics.EvadeReactionTime, weather);
+        // A tail-chase (fleeing directly away): after the evade reflex the target breaks to
+        // the beam and descends, and the missile must turn to track it — the turn losses
+        // shrink the no-escape range below the missile's max range.
+        var (lp, lv) = Launcher();
+        var (tp, tv) = TailChaseTarget(300);
+        var rne = MissileKinematics.NoEscapeRange(t, lp, lv, tp, tv, MissileKinematics.EvadeReactionTime, weather);
         Assert.True(rne < rmax, $"Expected the no-escape range to be less than the max range for a fleeing target (rne={rne}, rmax={rmax})");
     }
 
     [Fact]
-    public void NoEscapeRange_Equals_MaxRange_For_Stationary_Target()
+    public void NoEscapeRange_Stationary_Target_Nearly_MaxRange()
     {
         var t = EnergyType();
         var weather = Weather.Clear();
         var rmax = MissileKinematics.MaxRange(t, 1_000, 850, 1_000, weather);
-        // A stationary target (not fleeing and not moving) cannot break away, so the full
-        // max range applies.
-        var rne = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 0, 0, MissileKinematics.EvadeReactionTime, weather);
-        Assert.Equal(rmax, rne, 3);
+        // A stationary target on the launcher's nose cannot break away, and the missile is
+        // already aimed at it (it launches along the nose): the no-escape range is the max
+        // range up to the coarse integration's error.
+        var (lp, lv) = Launcher();
+        var (tp, _) = TailChaseTarget(0);
+        var rne = MissileKinematics.NoEscapeRange(t, lp, lv, tp, Vec3.Zero, MissileKinematics.EvadeReactionTime, weather);
+        Assert.True(rne > 0.9 * rmax, $"Expected a stationary target to keep (nearly) the full range (rne={rne}, rmax={rmax})");
     }
 
     [Fact]
-    public void NoEscapeRange_Decreases_With_Target_Radial_Speed()
+    public void NoEscapeRange_Crossing_Target_Less_Than_Stationary()
     {
         var t = EnergyType();
         var weather = Weather.Clear();
-        // Tail-chases (radial == speed): the reflex is a no-op, so only the radial speed varies.
-        var rneSlow = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 100, 100, MissileKinematics.EvadeReactionTime, weather);
-        var rneFast = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 400, 400, MissileKinematics.EvadeReactionTime, weather);
-        Assert.True(rneFast < rneSlow, $"Expected the no-escape range to decrease with the target's radial speed (slow={rneSlow}, fast={rneFast})");
+        var (lp, lv) = Launcher();
+        var (tpS, _) = TailChaseTarget(0);
+        var (tpC, tvC) = CrossingTarget(300);
+        // A crossing target breaks (to the beam) and descends after the reflex: the missile
+        // must turn hard to track it, and the turn's induced drag bleeds the energy that
+        // would otherwise reach farther — a maneuvering target is harder than a stationary one.
+        var rneStationary = MissileKinematics.NoEscapeRange(t, lp, lv, tpS, Vec3.Zero, MissileKinematics.EvadeReactionTime, weather);
+        var rneCrossing = MissileKinematics.NoEscapeRange(t, lp, lv, tpC, tvC, MissileKinematics.EvadeReactionTime, weather);
+        Assert.True(rneCrossing < rneStationary, $"Expected a crossing (maneuvering) target to shrink the no-escape range more than a stationary one (crossing={rneCrossing}, stationary={rneStationary})");
+    }
+
+    [Fact]
+    public void NoEscapeRange_Proximity_Is_In_The_Memo_Key()
+    {
+        // Regression (review): the memo's type hash omitted Proximity, so two types
+        // identical except for the fuze radius could share a cache entry and the first
+        // caller's radius would win. A wider fuze fires at a larger miss distance, so it
+        // must yield a strictly larger no-escape range.
+        var wide = EnergyType(proximity: 400);
+        var narrow = EnergyType(proximity: 5);
+        var (lp, lv) = Launcher();
+        var (tp, tv) = TailChaseTarget(300);
+        var w = MissileKinematics.NoEscapeRange(wide, lp, lv, tp, tv, MissileKinematics.EvadeReactionTime, Weather.Clear());
+        var n = MissileKinematics.NoEscapeRange(narrow, lp, lv, tp, tv, MissileKinematics.EvadeReactionTime, Weather.Clear());
+        Assert.True(w > n, $"a 400 m fuze must extend the no-escape range (wide={w}, narrow={n})");
+    }
+
+    [Fact]
+    public void NoEscapeRange_HeadOn_Target_Turns_Cold_Not_Into_The_Missile()
+    {
+        // The escape-direction fix (T4.1b). A head-on target (closing) is not a stationary
+        // target: after the reflex it turns cold *directly away from the missile* (the live
+        // DoEvade fallback), so the missile has to reverse the geometry and the no-escape
+        // range is a fraction of the stationary case. An earlier draft flew the no-out-turn
+        // branch straight on its current heading — for a head-on target that flew *into* the
+        // missile, blessing 76–86 km shots that the fly-out could never make.
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        var (lp, lv) = Launcher();
+        var (tpS, _) = TailChaseTarget(0);          // stationary, on the nose
+        var tpHead = new Vec3(0, 30_000, 1_000);     // ahead, head-on
+        var tvHead = new Vec3(0, -300, 0);           // closing at 300 m/s
+        var rneStationary = MissileKinematics.NoEscapeRange(t, lp, lv, tpS, Vec3.Zero, MissileKinematics.EvadeReactionTime, weather);
+        var rneHeadOn = MissileKinematics.NoEscapeRange(t, lp, lv, tpHead, tvHead, MissileKinematics.EvadeReactionTime, weather);
+        Assert.True(rneHeadOn < 0.6 * rneStationary,
+            $"Expected a head-on target (which turns cold) to have a much shorter no-escape range than a stationary one (head-on={rneHeadOn}, stationary={rneStationary})");
+    }
+
+    [Fact]
+    public void NoEscapeRange_Faster_Crossing_Target_Shrinks_More()
+    {
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        var (lp, lv) = Launcher();
+        // A faster crossing target swings around with a higher angular rate, so the missile
+        // must turn harder (more induced drag) and the no-escape range shrinks. The speeds
+        // are a band-widths' (100 m/s) *several* bands apart: the estimate is memoized per
+        // geometry class, so it resolves speed differences only above the class's coarseness.
+        var (tpSlow, tvSlow) = CrossingTarget(100);
+        var (tpFast, tvFast) = CrossingTarget(500);
+        var rneSlow = MissileKinematics.NoEscapeRange(t, lp, lv, tpSlow, tvSlow, MissileKinematics.EvadeReactionTime, weather);
+        var rneFast = MissileKinematics.NoEscapeRange(t, lp, lv, tpFast, tvFast, MissileKinematics.EvadeReactionTime, weather);
+        Assert.True(rneFast < rneSlow, $"Expected a faster crossing target to shrink the no-escape range more (slow={rneSlow}, fast={rneFast})");
     }
 
     [Fact]
@@ -419,47 +566,102 @@ public class MissileKinematicsTests
     {
         // The legacy no-escape range is MaxRange * (1 - fleeing/Speed). The target speed and
         // reaction time are ignored for a legacy (non-energy-model) missile.
-        var rne = MissileKinematics.NoEscapeRange(LegacyType(), 1_000, 850, 1_000, 425, 425, MissileKinematics.EvadeReactionTime, Weather.Clear()); // fleeing at half speed
+        var (lp, lv) = Launcher();
+        var (tp, tv) = TailChaseTarget(425); // fleeing at half the missile's design speed
+        var rne = MissileKinematics.NoEscapeRange(LegacyType(), lp, lv, tp, tv, MissileKinematics.EvadeReactionTime, Weather.Clear());
         Assert.Equal(28_000 * 0.5, rne, 3);
     }
 
-    // --- Evade reflex (T1.4, T2.1c) -------------------------------------------------
+    // --- Evade reflex (T1.4, T2.1c) and the defender model (T4.1b) -------------------
 
     [Fact]
-    public void NoEscapeRange_Crossing_Target_Escapes_After_The_Reflex()
+    public void NoEscapeRange_TailChase_Grows_With_Longer_Reflex()
     {
         var t = EnergyType();
         var weather = Weather.Clear();
-        var rmax = MissileKinematics.MaxRange(t, 1_000, 850, 1_000, weather);
-        // A crossing target: not fleeing radially (radial = 0) but moving at full speed.
-        // After the evade reflex it breaks to flee radially, gaining distance and shrinking
-        // the no-escape range (the missile must close on a target that is now running away).
-        var rne = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 0, 300, MissileKinematics.EvadeReactionTime, weather);
-        Assert.True(rne < rmax, $"Expected a crossing target to shrink the no-escape range (rne={rne}, rmax={rmax})");
+        var (lp, lv) = Launcher();
+        var (tp, tv) = TailChaseTarget(300);
+        // In a tail chase both fly radially during the reflex, and the missile (850 m/s) is
+        // faster than the target (300 m/s): a longer reflex closes more of the gap *before*
+        // the target breaks to the beam, so the costly turn starts from a shorter range and
+        // the no-escape range grows. (The reflex is a window of gap closure only because the
+        // missile closes on the target during it; a target that flees faster than the
+        // missile would shrink it instead.)
+        var rneShort = MissileKinematics.NoEscapeRange(t, lp, lv, tp, tv, 0.5, weather);
+        var rneLong = MissileKinematics.NoEscapeRange(t, lp, lv, tp, tv, 1.5, weather);
+        Assert.True(rneLong > rneShort, $"Expected a longer evade reflex to grow the no-escape range in a tail chase (short={rneShort}, long={rneLong})");
     }
 
     [Fact]
-    public void NoEscapeRange_TailChase_Unaffected_By_The_Reflex()
+    public void NoEscapeRange_Is_Deterministic()
     {
+        // The memoized estimate is a pure function of the quantized inputs: the same call
+        // (a cache hit) returns exactly what a recompute would.
         var t = EnergyType();
         var weather = Weather.Clear();
-        // A tail-chase (fleeing directly away, radial == speed) keeps running, so the evade
-        // reflex is a no-op: the no-escape range is identical with and without the delay.
-        var rneInstant = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 300, 300, 0.0, weather);
-        var rneDelayed = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 300, 300, MissileKinematics.EvadeReactionTime, weather);
-        Assert.Equal(rneInstant, rneDelayed, 3);
+        var (lp, lv) = Launcher();
+        var (tp, tv) = CrossingTarget(300);
+        var r1 = MissileKinematics.NoEscapeRange(t, lp, lv, tp, tv, MissileKinematics.EvadeReactionTime, weather);
+        var r2 = MissileKinematics.NoEscapeRange(t, lp, lv, tp, tv, MissileKinematics.EvadeReactionTime, weather);
+        Assert.Equal(r1, r2);
     }
 
-    [Fact]
-    public void NoEscapeRange_Crossing_Target_Escapes_More_When_Faster()
+    /// <summary>
+    /// A copy of <paramref name="t"/> with half the motor (the T4.1f mutation):
+    /// <c>BoostThrust</c> and <c>SustainThrust</c> halved, every other property verbatim
+    /// (<see cref="MissileType"/> is init-only, so the clone is by hand).
+    /// </summary>
+    private static MissileType HalveThrust(MissileType t) => new()
     {
-        var t = EnergyType();
+        Name = t.Name,
+        FoxNumber = t.FoxNumber,
+        IsRadarGuided = t.IsRadarGuided,
+        IsAntiRadiation = t.IsAntiRadiation,
+        Speed = t.Speed,
+        MaxRange = t.MaxRange,
+        LaunchRange = t.LaunchRange,
+        LockRange = t.LockRange,
+        MaxAspect = t.MaxAspect,
+        MaxTurnG = t.MaxTurnG,
+        Pk = t.Pk,
+        Proximity = t.Proximity,
+        LethalRadius = t.LethalRadius,
+        SeekerRange = t.SeekerRange,
+        SeekerError = t.SeekerError,
+        ReacquireDelay = t.ReacquireDelay,
+        LaunchMass = t.LaunchMass,
+        PropellantMass = t.PropellantMass,
+        BoostThrust = t.BoostThrust / 2,
+        BoostTime = t.BoostTime,
+        SustainThrust = t.SustainThrust / 2,
+        SustainTime = t.SustainTime,
+        ReferenceArea = t.ReferenceArea,
+        Cd0 = t.Cd0,
+        ClMax = t.ClMax,
+        LoftAngle = t.LoftAngle,
+    };
+
+    [Fact]
+    public void NoEscapeRange_Distinguishes_Mutated_Catalog()
+    {
+        // The memo key hashes the integration-relevant missile fields (not just the name),
+        // so a mutated catalog (halved motor — the T4.1f mutation check) never reads a stale
+        // entry: a weaker motor can only shorten the no-escape range. The real AIM-9X is a
+        // boost-and-coast solid motor (sustain = 0): launched below its design speed it
+        // accelerates during the boost and then coasts and decays, so halving the boost
+        // thrust leaves it slower at burnout and shortens the range. (A synthetic type whose
+        // motor outruns its drag everywhere stays pinned at the speed cap and is insensitive
+        // to the mutation, so the test uses the real data-driven missile, as the T4.1f
+        // mutation check does.)
+        var t = TestData.MissileCatalog().Find("AIM-9X") ?? throw new InvalidOperationException("no AIM-9X");
+        var mutated = HalveThrust(t);
         var weather = Weather.Clear();
-        // A faster crossing target breaks to a higher radial speed after the reflex, gaining
-        // more distance and shrinking the no-escape range further.
-        var rneSlow = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 0, 200, MissileKinematics.EvadeReactionTime, weather);
-        var rneFast = MissileKinematics.NoEscapeRange(t, 1_000, 850, 1_000, 0, 400, MissileKinematics.EvadeReactionTime, weather);
-        Assert.True(rneFast < rneSlow, $"Expected a faster crossing target to shrink the no-escape range more (slow={rneSlow}, fast={rneFast})");
+        var lp = new Vec3(0, 0, 1_000);
+        var lv = new Vec3(0, 500, 0); // below the 850 design speed: the motor matters
+        var (tp, tv) = TailChaseTarget(300);
+        var rne = MissileKinematics.NoEscapeRange(t, lp, lv, tp, tv, MissileKinematics.EvadeReactionTime, weather);
+        var rneMutated = MissileKinematics.NoEscapeRange(mutated, lp, lv, tp, tv, MissileKinematics.EvadeReactionTime, weather);
+        Assert.True(rneMutated < rne, $"Expected a halved motor to shorten the no-escape range (mutated={rneMutated}, base={rne})");
     }
 
     [Fact]

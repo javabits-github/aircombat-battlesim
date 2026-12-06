@@ -40,8 +40,21 @@ public class DeterminismTests
     /// the same battle on Linux and asserts the identical value. If this ever changes, a
     /// behaviour change landed — investigate (and confirm it is intended and
     /// cross-platform-stable) before updating the constant.
+    ///
+    /// <para>Re-pinned 2026-12-03 for T4.1(a) (flyout fidelity): the propellant mass burn,
+    /// the altitude-integrated drag, the real wave-drag shape, the L2 launch model, the
+    /// 0.25·max-range loft, and the Steer S2 guidance all change the battle's trajectory,
+    /// so the fingerprint moved. The change is intended (a more faithful flyout) and
+    /// deterministic, so the new golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-05 for T4.1(b): the two-body no-escape gate (and the SARH
+    /// illumination gate, which requires a live radar return) change *which* missiles fire
+    /// and how the battle resolves, so the fingerprint moved again. The change is intended
+    /// (an honest launch gate) and deterministic — the same-seed determinism canary
+    /// (<see cref="Fingerprint_Is_Deterministic_For_A_Fixed_Seed_And_Differs_Across_Seeds"/>)
+    /// still passes — so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "54c021bb76eaeb1355e2f6ffc32cc0c27511a130c553e1f2c9e54d2033fd91e7";
+    private const string ModernBattleGolden = "9bc3697c23956894599cf47451453f0b48a8f7f0811efbaaf258d230e871057a";
 
     [Fact]
     [Trait("Category", "Slow")]
