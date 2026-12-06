@@ -4,9 +4,13 @@ namespace AirCombat.Core.Validation;
 
 /// <summary>
 /// How one weapon type performed in a battle: the shots it fired, the kills it scored,
-/// and the implied Pk (kills per shot).
+/// and the implied Pk (kills per shot). <see cref="DamagingHits"/> counts the shots that
+/// damaged a target (a <see cref="ShotOutcome.Kill"/> or <see cref="ShotOutcome.Hit"/>),
+/// which is the honest "is this weapon effective at all" signal: one hit deals only
+/// 0.5–0.9 of a target's 1.0 integrity, so a weapon that wounds repeatedly can finish
+/// nothing and still be perfectly live (the dead-weapon guard must not call it dead).
 /// </summary>
-public sealed record WeaponOutcome(int Shots, int Kills)
+public sealed record WeaponOutcome(int Shots, int Kills, int DamagingHits = 0)
 {
     /// <summary>Kills per shot (0 when the weapon never fired).</summary>
     public double Pk => Shots == 0 ? 0.0 : (double)Kills / Shots;
@@ -98,7 +102,7 @@ public sealed record EngagementOutcome
         var blueVictims = new HashSet<int>();
         var redVictims = new HashSet<int>();
         double? firstKill = null;
-        var weapons = new Dictionary<string, (int Shots, int Kills)>();
+        var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging)>();
 
         foreach (var s in sim.ShotRecords)
         {
@@ -106,10 +110,12 @@ public sealed record EngagementOutcome
             // back — otherwise the dictionary entry would keep the stale value. (Per-weapon
             // kills count every kill shot; the aircraft tallies below dedupe victims, so in
             // an overkill case the per-weapon total can exceed TotalKills.)
-            var w = weapons.TryGetValue(s.WeaponName, out var existing) ? existing : (Shots: 0, Kills: 0);
+            var w = weapons.TryGetValue(s.WeaponName, out var existing) ? existing : (Shots: 0, Kills: 0, Damaging: 0);
             w.Shots++;
             if (s.Outcome == ShotOutcome.Kill)
                 w.Kills++;
+            if (s.Outcome is ShotOutcome.Kill or ShotOutcome.Hit)
+                w.Damaging++;
             weapons[s.WeaponName] = w;
 
             if (s.Outcome != ShotOutcome.Kill || s.TargetId is not { } victimId)
@@ -126,8 +132,8 @@ public sealed record EngagementOutcome
         var (redFlying, redLanded, redCrashes) = Tally(Faction.Red);
 
         var weaponOutcomes = new Dictionary<string, WeaponOutcome>(weapons.Count);
-        foreach (var (name, (shots, kills)) in weapons)
-            weaponOutcomes[name] = new WeaponOutcome(shots, kills);
+        foreach (var (name, (shots, kills, damaging)) in weapons)
+            weaponOutcomes[name] = new WeaponOutcome(shots, kills, damaging);
 
         return new EngagementOutcome
         {

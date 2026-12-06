@@ -102,8 +102,10 @@ public class ShotRecordTests
         var o = EngagementOutcome.FromSimulation(CanonicalEngagements.F16vMig29.Name, 23, sim);
 
         // Every jet ends up exactly one way: killed, crashed, landed, or still flying.
-        Assert.Equal(8, o.BlueKills + o.BlueCrashes + o.BlueFlying + o.BlueLanded);
-        Assert.Equal(8, o.RedKills + o.RedCrashes + o.RedFlying + o.RedLanded);
+        // (The d2 convention: BlueKills = Red aircraft destroyed *by Blue*, so a faction's
+        // own losses are the *other* side's kill tally.)
+        Assert.Equal(8, o.RedKills + o.BlueCrashes + o.BlueFlying + o.BlueLanded); // every Blue jet
+        Assert.Equal(8, o.BlueKills + o.RedCrashes + o.RedFlying + o.RedLanded);   // every Red jet
         // The kill attribution agrees with the independent event stream.
         Assert.Equal(sim.Events.Count(e => e.Type == SimEventType.Kill), o.TotalKills);
         // The first kill is the earliest kill shot (or there were none).

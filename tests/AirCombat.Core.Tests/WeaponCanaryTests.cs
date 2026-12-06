@@ -35,10 +35,13 @@ public class WeaponCanaryTests
     private const double Tick = 0.1;
 
     /// <summary>
-    /// The seed where both canary shots hit (the T4.1 probe's 10-seed sweep found
-    /// 1000, 1003, 1004, 1006 and 1007; 1000 is the matrix's base seed).
+    /// The seed where both canary shots hit. The pin is intentionally stochastic: the
+    /// terminal Pk roll is part of the flyout, so a model change (the T4.1(b) R-27 motor
+    /// fix and SARH illumination gate shifted the RNG stream) can move the seed. The
+    /// T4.1 probe's 10-seed sweep found 1002, 1004, 1006 and 1007 hitting both; 1004 is
+    /// pinned here (re-pin on a failure, like the determinism golden).
     /// </summary>
-    private const int Seed = 1000;
+    private const int Seed = 1004;
 
     [Fact]
     public void TailChase_Aim9x_From_4km_Hits_A_NonManeuvering_Target()

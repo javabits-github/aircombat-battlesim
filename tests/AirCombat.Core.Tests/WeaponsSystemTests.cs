@@ -879,6 +879,9 @@ public class WeaponsSystemTests
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
         // The launcher keeps a fresh radar contact on the target (it is illuminating it).
+        // The T4.1(b) illumination model reads the launcher's *own* sensor picture
+        // (OwnContacts) for a semi-active shot, so both the own-radar list and the
+        // data-linked list must hold the contact while the illumination holds.
         var contact = new Contact
         {
             TargetId = target.Id,
@@ -887,6 +890,7 @@ public class WeaponsSystemTests
             Range = 50_000, Quality = 1.0, Source = SensorType.Radar,
         };
         launcher.Contacts.Add(contact);
+        launcher.OwnContacts.Add(contact);
 
         Assert.True(sim.Weapons.TryLaunchMissile(launcher, contact, type));
         var m = Assert.Single(sim.Missiles);
@@ -904,6 +908,7 @@ public class WeaponsSystemTests
         // Phase 2: the launcher loses the picture (the target jacks out of the radar / is
         // jammed past burn-through) and hard-turns east.
         launcher.Contacts.Clear();
+        launcher.OwnContacts.Clear();
         target.Heading = Math.PI / 2; target.Speed = 300;
 
         var minDist = double.MaxValue;
@@ -932,6 +937,181 @@ public class WeaponsSystemTests
             $"expected the blinded semi-active shot to diverge (closest {semiActiveMiss:F0} m)");
         Assert.True(semiActiveMiss > activeMiss,
             $"the blinded semi-active shot must miss worse than the fire-and-forget one (SARH {semiActiveMiss:F0} m vs ARH {activeMiss:F0} m)");
+    }
+
+    [Fact]
+    public void A_SemiActive_Shot_Is_Blinded_When_The_Launcher_Turns_Cold_But_An_Active_Shot_Is_Not()
+    {
+        var semiActiveMiss = OffBoresightMiss(semiActive: true);
+        var activeMiss = OffBoresightMiss(semiActive: false);
+
+        // The launcher keeps its radar on and its own track (OwnContacts) but turns 180°
+        // cold, putting the target outside the ±60° illumination gimbal. A semi-active
+        // missile is guided by the *reflection* of that radar, so it goes blind and flies
+        // to its stale intercept point; an active (fire-and-forget) missile keeps the
+        // data-linked midcourse picture and still homing. This is the physical cost of
+        // SARH that restores the AMRAAM's advantage (T4.1b).
+        Assert.True(semiActiveMiss > 5_000,
+            $"expected the cold launcher's semi-active shot to diverge (closest {semiActiveMiss:F0} m)");
+        Assert.True(activeMiss < 2_000,
+            $"expected the fire-and-forget active shot to keep homing through the turn (closest {activeMiss:F0} m)");
+    }
+
+    [Fact]
+    public void A_SemiActive_Shot_Is_Not_Guided_By_A_Passive_Track_But_An_Active_Shot_Is()
+    {
+        var semiActiveMiss = PassiveOnlyTrackMiss(semiActive: true);
+        var activeMiss = PassiveOnlyTrackMiss(semiActive: false);
+
+        // The launcher's radar is on and the data-linked picture (Contacts) still holds the
+        // target, but its *own* radar picture has only a passive (IRST) track — it is not
+        // illuminating the target. A semi-active missile homes on the reflection of the
+        // radar, so it goes blind; a fire-and-forget active missile keeps the data-linked
+        // midcourse picture and still homes.
+        Assert.True(semiActiveMiss > 5_000,
+            $"expected a passive-track-only launcher's semi-active shot to go blind (closest {semiActiveMiss:F0} m)");
+        Assert.True(activeMiss < 2_000,
+            $"expected the active shot to keep homing on the data-linked picture (closest {activeMiss:F0} m)");
+    }
+
+    /// <summary>
+    /// Launch a BVR missile at a target 50 km out (beyond its 40 km seeker range), guide
+    /// it for 5 s on a radar illumination picture, then drop the launcher's *own* radar
+    /// track while keeping the data-linked picture (Contacts) and substituting a passive
+    /// (IRST) own-track. The target hard-turns east so a pitbull shot misses. Returns the
+    /// missile's closest approach (m). The only difference between the two modes is the
+    /// Fox number: 2 (SARH) needs its own radar return, 3 (ARH) uses the data link.
+    /// </summary>
+    private static double PassiveOnlyTrackMiss(bool semiActive)
+    {
+        var sim = NewBigSim();
+        var type = new MissileType
+        {
+            Name = semiActive ? "SARH" : "ARH",
+            FoxNumber = semiActive ? 2 : 3,
+            IsRadarGuided = true,
+            Speed = 1_372, MaxRange = 90_000, LaunchRange = 90_000, LockRange = 90_000,
+            MaxAspect = 1.5, MaxTurnG = 40, Pk = 0.55, Proximity = 25,
+            SeekerRange = 40_000, SeekerError = 8,
+        };
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 100_000, 8_000), new Loadout().WithMissile(type, 4));
+        launcher.Heading = 0; // north, pointed at the target
+        var target = NewAircraft(sim, Faction.Red, new Vec3(100_000, 150_000, 8_000));
+        target.Heading = 0; target.Speed = 300; // fleeing north
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        var contact = new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = target.Pos,
+            EstimatedVelocity = target.Velocity,
+            Range = 50_000, Quality = 1.0, Source = SensorType.Radar,
+        };
+        launcher.Contacts.Add(contact);
+        launcher.OwnContacts.Add(contact);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, contact, type));
+        var m = Assert.Single(sim.Missiles);
+
+        // Phase 1: the radar is on-point, so the shot is guided while it closes.
+        for (var i = 0; i < 50 && m.State != MissileState.Dead; i++)
+        {
+            target.Pos += target.Velocity * 0.1;
+            contact.EstimatedPosition = target.Pos;
+            contact.EstimatedVelocity = target.Velocity;
+            sim.Weapons.StepMissiles(0.1);
+        }
+
+        // Phase 2: the launcher's own radar track drops (jammed/notched) but its IRST still
+        // sees the target. The data-linked picture (Contacts) holds. The target hard-turns
+        // east so a pitbull shot to the stale intercept point misses.
+        launcher.OwnContacts.Clear();
+        launcher.OwnContacts.Add(new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = target.Pos,
+            EstimatedVelocity = target.Velocity,
+            Range = 50_000, Quality = 1.0, Source = SensorType.InfraredSearch,
+        });
+        target.Heading = Math.PI / 2; target.Speed = 300;
+
+        var minDist = double.MaxValue;
+        for (var i = 0; i < 400 && m.State != MissileState.Dead; i++)
+        {
+            target.Pos += target.Velocity * 0.1;
+            contact.EstimatedPosition = target.Pos;
+            contact.EstimatedVelocity = target.Velocity;
+            sim.Weapons.StepMissiles(0.1);
+            minDist = Math.Min(minDist, (m.Pos - target.Pos).Length);
+        }
+        return minDist;
+    }
+
+    /// <summary>
+    /// Launch a BVR missile at a target 50 km out (beyond its 40 km seeker range), guide
+    /// it for 5 s on a live illumination picture, then turn the launcher 180° cold while
+    /// keeping the radar on and both contact lists populated. The target hard-turns east
+    /// so a pitbull shot misses. Returns the missile's closest approach (m). The only
+    /// difference between the two modes is the Fox number: 2 (SARH) pays the gimbal,
+    /// 3 (ARH) does not.
+    /// </summary>
+    private static double OffBoresightMiss(bool semiActive)
+    {
+        var sim = NewBigSim();
+        var type = new MissileType
+        {
+            Name = semiActive ? "SARH" : "ARH",
+            FoxNumber = semiActive ? 2 : 3,
+            IsRadarGuided = true,
+            Speed = 1_372, MaxRange = 90_000, LaunchRange = 90_000, LockRange = 90_000,
+            MaxAspect = 1.5, MaxTurnG = 40, Pk = 0.55, Proximity = 25,
+            SeekerRange = 40_000, SeekerError = 8,
+        };
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 100_000, 8_000), new Loadout().WithMissile(type, 4));
+        launcher.Heading = 0; // north, pointed at the target
+        var target = NewAircraft(sim, Faction.Red, new Vec3(100_000, 150_000, 8_000));
+        target.Heading = 0; target.Speed = 300; // fleeing north
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        var contact = new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = target.Pos,
+            EstimatedVelocity = target.Velocity,
+            Range = 50_000, Quality = 1.0, Source = SensorType.Radar,
+        };
+        launcher.Contacts.Add(contact);
+        launcher.OwnContacts.Add(contact);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, contact, type));
+        var m = Assert.Single(sim.Missiles);
+
+        // Phase 1: the radar is on-point, so the shot is guided while it closes.
+        for (var i = 0; i < 50 && m.State != MissileState.Dead; i++)
+        {
+            target.Pos += target.Velocity * 0.1;
+            contact.EstimatedPosition = target.Pos;
+            contact.EstimatedVelocity = target.Velocity;
+            sim.Weapons.StepMissiles(0.1);
+        }
+
+        // Phase 2: turn cold. The radar still holds the track (OwnContacts) and the
+        // data-linked picture (Contacts) — only the antenna pointing has changed — so a
+        // divergence can only come from the illumination gimbal. The target hard-turns
+        // east so a pitbull shot to the stale intercept point misses.
+        launcher.Heading = Math.PI;
+        target.Heading = Math.PI / 2; target.Speed = 300;
+
+        var minDist = double.MaxValue;
+        for (var i = 0; i < 400 && m.State != MissileState.Dead; i++)
+        {
+            target.Pos += target.Velocity * 0.1;
+            contact.EstimatedPosition = target.Pos;
+            contact.EstimatedVelocity = target.Velocity;
+            sim.Weapons.StepMissiles(0.1);
+            minDist = Math.Min(minDist, (m.Pos - target.Pos).Length);
+        }
+        return minDist;
     }
 
     // --- Proximity fuse (swept) --------------------------------------------------

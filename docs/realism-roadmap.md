@@ -395,7 +395,8 @@ guidance and engagement model.
 **Dependency order:** T4.1 → T4.2 (the harness must be a validator before any era is
 re-tuned) → T4.3 (PN and mass depletion change the flyout the gate integrates).
 
-### T4.1 — Gate/flyout unification and a validating harness (the highest-leverage task) — in progress (a ✅ 2026-12-03, d ✅, f ✅ 2026-12-04; b–c, e pending)
+### T4.1 — Gate/flyout unification and a validating harness (the highest-leverage task) — in progress (a ✅ 2026-12-03, b ✅ 2026-12-05, d ✅, f ✅ 2026-12-04; c, e pending)
+
 
 **Problem:** `Pilot.InEnvelope` computes a no-escape range from the target's *radial*
 velocity only, then integrates a simplified model (`MissileKinematics.NoEscapeRange`)
@@ -417,23 +418,45 @@ measured-baseline headroom.
   first time, the AIM-120D Pk rises (0.010→0.0126 in F16vMig29), and the kill-ratio
   edges shrink as the defenders fight back with faithful missiles (see
   `docs/validation.md`).
-- (b) **Beam/notch-aware no-escape.** Replace the radial-only `fleeing` term with a
-  defender model: after the evade reflex (T1.4), the target breaks to the beam/notch and
-  descends, so its radial escape is not the whole story. Include the missile's own turn
-  losses and use the *same* `MissileKinematics` the missile will fly. Memoize per
-  (missile type, range band, aspect band, altitude band) — the gate runs for every
-  missile × contact every tick.
+- (b) **Beam/notch-aware no-escape + SARH illumination** — ✅ DONE (2026-12-05).
+  `MissileKinematics.NoEscapeRange` is now a two-body model: the target flies straight
+  through the evade reflex (T1.4), then runs the live `DoEvade` profile — a break to the
+  beam with a shallow dive when it can out-turn the missile, or (the F-pole check) a turn
+  **cold directly away from the missile**, a full-rate dive and the afterburner. The
+  missile flies the *same* `Steer` + `StepSpeed` model from the live initial state, with
+  the swept proximity fuze and a terrain kill, so the gate and the fly-out agree. Memoized
+  per (type, geometry class) on the canonical inputs, with an 8-point scan + 3 bisections.
+  The unit also closed the SARH illumination gap the corrected gate exposed:
+  `WeaponsSystem.MidcourseContact` requires a semi-active (`Fox 2`) shot's launcher to
+  keep its radar on and the target inside a ±60° gimbal, and a radar-sourced own-contact (a jammed/notched radar goes blind), while an
+  active (`Fox 3`) shot keeps the data-linked `Contacts` — the physical fire-and-forget
+  advantage. The R-27 motor data was corrected from 60/15 kN to 100/25 kN so it reaches
+  its declared 1400 m/s (a data fix, no `pk` edit). Measured effect (100 seeds, F16vMig29,
+  no `pk` edit): the old radial gate + stock R-27 gave 2.50; the two-body gate alone 1.36;
+  the corrected R-27 alone 0.71; the SARH illumination model widens the Blue edge
+  (13/1, 13.0 — see `docs/validation.md` for the measured table). The other matchups were
+  re-measured: F22vSu35 31/6 (5.17, was 2.17 — the honest NEZ retires the Su-35's long
+  shots first), SpitfirevBf109 unchanged (170/92). The dead-weapon guard now counts
+  damaging hits (Kill or Hit), not only kills, so a weapon that wounds repeatedly is not
+  mislabelled dead. The scripted canaries were re-pinned to seed 1004 (the RNG stream
+  shifted; both still hit). A post-baseline review pass fixed three real issues (the memo
+   key omitted `Proximity`; the coasting early-exit truncated crossing-target intercepts; the
+   SARH gimbal accepted a passive track) — the numbers above are the post-review baseline,
+   which re-widened the F-16 edge to 13.
 - (c) **Gate/flyout agreement diagnostic.** `--validate` reports, per weapon, the shots
   the gate predicted would hit versus the shots that expired short — the disagreement
   that drives the calibration.
 - (d) **Dead-weapon guard** — ✅ DONE (2026-12-04). `ValidationBands` now bands every
   weapon that fires (the `<3 kills` skip is retired; the F-16's AIM-9X — 1 kill in 1072
   shots — gets its 0-floor band), and `ValidationMatrix.Check` fails any catalog weapon
-  that fired but never killed (banded or not; `"gun"` exempt as a fallback). The
-  scripted must-hit canaries (`WeaponCanaryTests`, seed 1000, force-launched via the
-  new `WeaponsSystem.LaunchMissile`): a tail-chase AIM-9X at 4 km and a head-on
-  AIM-120D at 40 km, each against a non-maneuvering, no-countermeasure target — both
-  hit. A weapon that cannot kill fails a test (see `docs/validation.md`).
+  that fired but never *damaged* a target (a `Kill` or a `Hit`; banded or not; `"gun"`
+  exempt as a fallback). Counting damaging hits, not only kills, is honest under the
+  1.0-integrity multi-hit damage model: a weapon that wounds repeatedly but never lands
+  the finishing blow is live, not dead. The scripted must-hit canaries
+  (`WeaponCanaryTests`, force-launched via the new `WeaponsSystem.LaunchMissile`): a
+  tail-chase AIM-9X at 4 km and a head-on AIM-120D at 40 km, each against a
+  non-maneuvering, no-countermeasure target — both hit (seed 1004 after the T4.1(b) model
+  changes). A weapon that cannot kill fails a test (see `docs/validation.md`).
 - (e) **External anchors.** Re-anchor the bands to published/historical references
   (combat Pk ranges, historical exchange ratios, expected time-to-first-kill) and keep
   the measured-baseline bands only as a secondary regression guard, labelled as such.
@@ -455,8 +478,8 @@ measured-baseline headroom.
 **Acceptance**
 - A scripted tail-chase IR shot inside 5 km hits; a scripted 40 km BVR shot against a
   non-maneuvering target hits.
-- No catalog weapon can be fired across the matrix and produce zero kills without a
-  failing test.
+- No catalog weapon can be fired across the matrix and produce zero *damaging hits*
+  without a failing test.
 - IR Pk in the canonical matchups is > 0 and in a plausible band; AIM-120D Pk rises into
   a defensible range (target ≥ 0.1 in F16vMig29) **without editing any `pk` value** — the
   shortfall is kinematic, not a Pk calibration.

@@ -34,6 +34,18 @@ public sealed class WeaponsSystem
     /// </summary>
     private const double AccLeadTime = 5.0;
 
+    /// <summary>
+    /// The illumination gimbal limit (rad) of an aircraft radar guiding a semi-active
+    /// missile (T4.1b). A SARH missile homes on the *reflection* of its launcher's radar
+    /// energy, so the launcher must keep its radar transmitting with the target inside the
+    /// antenna's gimbal — ±60° is the representative fighter set. A launcher that turns
+    /// cold, beams, or loses its own radar picture loses the shot; a fire-and-forget ARH
+    /// (the AIM-120D) does not pay this cost. Without it, a SARH shooter that cranks or
+    /// evades keeps guiding a missile it is no longer illuminating, erasing the active
+    /// radar's core advantage.
+    /// </summary>
+    private const double IlluminationGimbal = 1.05; // ~60°
+
     /// <summary>Create the weapons system for a battle.</summary>
     public WeaponsSystem(BattleSimulation sim) => _sim = sim;
 
@@ -45,7 +57,8 @@ public sealed class WeaponsSystem
     public bool TryLaunchMissile(Aircraft launcher, Contact targetContact, MissileType type, double launchPct = 1.0)
     {
         var target = _sim.GetAircraft(targetContact.TargetId);
-        if (target is not { Alive: true } || target.Faction == launcher.Faction) return false;
+        if (target is null) return false;
+        if (!target.Alive || target.Faction == launcher.Faction) return false;
         if (!launcher.Alive) return false;
         if (launcher.Loadout.Count(type) <= 0) return false;
 
@@ -75,16 +88,16 @@ public sealed class WeaponsSystem
         // launch aggressiveness (launchPct) scales the usable range so the gate agrees with
         // the pilot's InEnvelope decision (a conservative pilot waits until the target is
         // closer than the full envelope before firing).
-        var toTarget = estPos - launcher.Pos;
         var targetVel = targetContact.EstimatedVelocity;
-        var fleeing = Math.Max(0.0, Vec3.Dot(targetVel, toTarget.Normalized));
-        var targetSpeed = targetVel.Length; // the estimated airspeed (the post-break radial speed)
-        // T4.1a: the missile's initial speed. An energy-model missile inherits the launcher's
-        // airspeed (its motor then boosts it to the design max); a legacy constant-speed
-        // missile has no motor, so the constant-speed abstraction flies at its design max.
+        // T4.1a: the missile's initial state. An energy-model missile inherits the
+        // launcher's airspeed along its nose plus the climb rate (its motor then boosts it
+        // to the design max); a legacy constant-speed missile has no motor, so the
+        // constant-speed abstraction flies at its design max. The gate uses the identical
+        // initial state as the live missile (BuildAndLaunch), so the gate and the fly-out
+        // agree (T4.1b: the two-body no-escape model integrates from it).
         var inheritedSpeed = MissileKinematics.HasEnergyModel(type) ? launcher.Speed : type.Speed;
-        var launchSpeed = inheritedSpeed; // the gate uses this (only the energy model reads it)
-        var rne = MissileKinematics.NoEscapeRange(type, launcher.Pos.Z, launchSpeed, estPos.Z, fleeing, targetSpeed, MissileKinematics.EvadeReactionTime, _sim.WeatherAt(launcher.Pos));
+        var launchVel = Vec3.FromHeading(launcher.Heading) * inheritedSpeed + new Vec3(0, 0, launcher.ClimbRate);
+        var rne = MissileKinematics.NoEscapeRange(type, launcher.Pos, launchVel, estPos, targetVel, MissileKinematics.EvadeReactionTime, _sim.WeatherAt(launcher.Pos));
         var maxLaunch = Math.Min(type.LaunchRange, Math.Max(0.0, rne)) * launchPct;
         if (dist > maxLaunch) return false;
 
@@ -238,8 +251,11 @@ public sealed class WeaponsSystem
     /// guidance — or null if the missile can no longer be guided: it is not radar-guided
     /// (IR is fire-and-forget), its target was lost, the launcher is dead, or the
     /// launcher's radar no longer holds a contact on the target (out of range, jammed, or
-    /// terrain-masked). The contact is an *estimate* (honest sensing): the missile steers
-    /// on the launcher's picture, never on truth.
+    /// terrain-masked). A semi-active (SARH) shot is stricter still: it needs the
+    /// launcher's own radar transmitting with the target inside the antenna gimbal (T4.1b),
+    /// because it homes on the *reflection* of that illumination. The contact is an
+    /// *estimate* (honest sensing): the missile steers on the launcher's picture, never on
+    /// truth.
     /// </summary>
     private Contact? MidcourseContact(Missile m)
     {
@@ -253,6 +269,28 @@ public sealed class WeaponsSystem
         }
         var launcher = _sim.GetAircraft(m.LauncherId);
         if (launcher is not { Alive: true }) return null;
+        // A semi-active (SARH) missile is guided by the launcher's *own* radar
+        // illumination, not by the faction's data-linked picture: the radar must be
+        // transmitting and the target must be inside the antenna's gimbal limit. A
+        // launcher that turns cold, beams, or hands the target to a wingman loses the
+        // shot — the cost of SARH that a fire-and-forget ARH never pays (T4.1b). An
+        // active (ARH) missile keeps the launcher's contact list, which includes the
+        // data link: a networked picture can still feed its midcourse updates.
+        if (m.Type.IsSemiActive)
+        {
+            if (!launcher.RadarOn) return null;
+            // The illumination must be a *radar* return, not a passive (visual/IR/IRST)
+            // track: a semi-active missile homes on the reflection of the radar, so a
+            // launcher with the radar on but only a passive track on the target cannot
+            // guide it. (A coasted radar track still counts — the missile homes on the
+            // stale estimate until the radar re-acquires, the same tolerance the midcourse
+            // picture has.)
+            var own = launcher.OwnContacts.FirstOrDefault(c => c.TargetId == targetId && c.Source == SensorType.Radar);
+            if (own is null) return null;
+            var bearing = Math.Abs(MathUtil.WrapAngle(
+                Vec3.HeadingOf(own.EstimatedPosition - launcher.Pos) - launcher.Heading));
+            return bearing <= IlluminationGimbal ? own : null;
+        }
         return launcher.Contacts.FirstOrDefault(c => c.TargetId == targetId);
     }
 
@@ -341,7 +379,6 @@ public sealed class WeaponsSystem
     }
 
     // --- T3.5: shot records (the validation harness's data source) -----------------
-    // Diagnostic-only: every weapon shot's terminal resolution is recorded (see Shot).
     // The records are never consumed by the simulation logic and never touch the RNG,
     // so they cannot affect the deterministic battle outcome (the LockLoss contract).
 

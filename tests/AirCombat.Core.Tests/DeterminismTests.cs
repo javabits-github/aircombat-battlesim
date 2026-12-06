@@ -46,8 +46,15 @@ public class DeterminismTests
     /// 0.25·max-range loft, and the Steer S2 guidance all change the battle's trajectory,
     /// so the fingerprint moved. The change is intended (a more faithful flyout) and
     /// deterministic, so the new golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-05 for T4.1(b): the two-body no-escape gate (and the SARH
+    /// illumination gate, which requires a live radar return) change *which* missiles fire
+    /// and how the battle resolves, so the fingerprint moved again. The change is intended
+    /// (an honest launch gate) and deterministic — the same-seed determinism canary
+    /// (<see cref="Fingerprint_Is_Deterministic_For_A_Fixed_Seed_And_Differs_Across_Seeds"/>)
+    /// still passes — so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "49a5919d1b00d6777efd145e21601383063868f0f8f95ff75e75da4bcc19d6b5";
+    private const string ModernBattleGolden = "9bc3697c23956894599cf47451453f0b48a8f7f0811efbaaf258d230e871057a";
 
     [Fact]
     [Trait("Category", "Slow")]
