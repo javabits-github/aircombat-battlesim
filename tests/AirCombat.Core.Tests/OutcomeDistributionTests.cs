@@ -16,15 +16,19 @@ namespace AirCombat.Core.Tests;
 /// exit criterion). The canary asserts the guard matches the pinned set and pins the
 /// *current* anchor gap exactly.
 ///
-/// <para>After T4.2(b) (the per-aircraft gun spec) the known gaps are: the eight
-/// modern-missile Pk anchors (the measured per-shot Pk, 0–0.023, still sits an order of
-/// magnitude below the published 0.3–0.8 — the T4.3 work), the two modern gun Pk anchors
-/// (the modelled 20/30 mm rounds are 3–4× more lethal per round than the best published
-/// WWII figure — the anchor's "at most as lethal" premise predates the gun spec), and
-/// the WWII dogfight's time-to-first-kill anchor (51.8 s, below the 1-minute floor —
-/// the gun-lethal opening exchanges). The guard has one pinned failure: the R-27 is a
-/// dead weapon on the F16vMig29 baseline (828 shots, zero damaging hits — the gun kills
-/// first; the T4.3 work). If T4.3 closes any of these gaps, the pin fails on purpose:
+/// <para>After T4.2(c) (the turn model) the known gaps are: the eight
+/// modern-missile Pk anchors (the measured per-shot Pk, 0–0.03, still sits an order of
+/// magnitude below the published 0.3–0.8 — the T4.3 work), the two modern gun Pk
+/// anchors (the modelled 20/30 mm rounds are 3–4× more lethal per round than the best
+/// published WWII figure — the anchor's "at most as lethal" premise predates the gun
+/// spec), the F-16's kill-ratio anchor (1.91, just under the 2 floor — the turn model
+/// narrowed the gun's turn-dependent opening), and the WWII dogfight's
+/// time-to-first-kill anchor (51.1 s, below the 1-minute floor — the gun-lethal
+/// opening exchanges). The guard is clean: the R-27, a dead weapon on the T4.2(b)
+/// baseline (828 shots, zero damaging hits), is live again on the T4.2(c) baseline —
+/// 0 kills, but its gate-reach shots wound a target (the MiG-29's turn is weaker at
+/// altitude, so the R-27 actually catches up) — so no guard check fails on the
+/// unmutated model. If T4.3 closes any of these gaps, the pin fails on purpose:
 /// update the expected sets and the docs.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 /// </summary>
@@ -33,8 +37,7 @@ public class OutcomeDistributionTests
     [Fact, Trait("Category", "Slow")]
     public void F16_Vs_Mig29_The_Aggregate_Stays_In_Band() =>
         Assert_InBand(CanonicalEngagements.F16vMig29,
-            ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-27)", "Anchor Pk (R-73)", "Anchor Pk (gun)"],
-            ["Dead weapon (R-27)"]);
+            ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-27)", "Anchor Pk (R-73)", "Anchor Pk (gun)", "Anchor kill ratio"]);
 
     [Fact, Trait("Category", "Slow")]
     public void Spitfire_Vs_Bf109_The_Aggregate_Stays_In_Band() =>
@@ -64,6 +67,7 @@ public class OutcomeDistributionTests
         var catalog = TestData.MissileCatalog();
 
         var aggregate = ValidationMatrix.Run(engagement, roster, catalog, ValidationMatrix.DefaultSeeds);
+
         var failedGuardNames = ValidationMatrix.Check(aggregate).Where(c => !c.Pass).Select(c => c.Check).OrderBy(n => n).ToArray();
 
         Assert.True(Enumerable.SequenceEqual(expectedFailingGuards.OrderBy(n => n), failedGuardNames),

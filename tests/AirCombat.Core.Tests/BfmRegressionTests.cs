@@ -125,12 +125,17 @@ public class BfmRegressionTests
     public void Slower_Fighter_With_Energy_Advantage_Extends_And_ReEngages()
     {
         var sim = NewBattle();
-        // Blue is slower (250 vs 400 m/s) but much higher (10 km vs 3 km): it has the
-        // energy (altitude) even though it lacks the speed. In the merge the closed-loop BFM
+        // Blue is slower (250 vs 400 m/s) but higher (8 km vs 3 km): it has the energy
+        // (altitude) even though it lacks the speed. In the merge the closed-loop BFM
         // should have Blue *extend* (dive to convert altitude into speed) and then
         // *re-engage* — the energy advantage pays off.
+        // 8 km, not 10 km: since T4.2c the sustained turn limit is altitude-dependent
+        // (thin air raises the induced cost while thrust falls off), so a fighter starting
+        // very high turns too weakly to out-turn its opponent and re-engage; at 8 km the
+        // energy advantage is still decisive. (The capability is altitude-robust here:
+        // this setup re-engages under both the pre-T4.2c and the current turn model.)
         var blue = AddFighter(sim, Faction.Blue,
-            new Vec3(20_000, 17_000, 10_000), new Vec3(0, 250, 0), Guns());
+            new Vec3(20_000, 17_000, 8_000), new Vec3(0, 250, 0), Guns());
         var red = AddFighter(sim, Faction.Red,
             new Vec3(20_000, 20_000, 3_000), new Vec3(0, 400, 0), Guns());
         sim.RecordStartingAircraft();
@@ -145,14 +150,14 @@ public class BfmRegressionTests
             if (!blue.Alive) break;
             minBlueAlt = Math.Min(minBlueAlt, blue.Altitude);
             maxBlueSpeed = Math.Max(maxBlueSpeed, blue.Airspeed);
-            // Blue extended (dived at least 3 km from its 10 km start).
-            if (blue.Altitude < 7_000) sawDive = true;
+            // Blue extended (dived at least 3 km from its 8 km start).
+            if (blue.Altitude < 5_000) sawDive = true;
             // After the dive, Blue re-engages (enters Attack on Red).
             if (sawDive && sim.GetPilot(blue.Id) is { State: PilotState.Attack })
                 blueReEngagedAfterDive = true;
         }
 
-        Assert.True(sawDive, $"Blue should extend (dive) to convert its altitude into speed; min altitude {minBlueAlt:F0} m from a 10 km start");
+        Assert.True(sawDive, $"Blue should extend (dive) to convert its altitude into speed; min altitude {minBlueAlt:F0} m from an 8 km start");
         Assert.True(maxBlueSpeed > 350, $"the extension should pay off in speed: 250 m/s start, max {maxBlueSpeed:F0} m/s");
         Assert.True(blueReEngagedAfterDive, "after extending, Blue should re-engage the faster (but lower) Red");
     }

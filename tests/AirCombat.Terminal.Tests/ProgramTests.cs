@@ -78,11 +78,11 @@ public class ProgramTests
     [Trait("Category", "Slow")]
     public void RunValidation_Two_Seeds_Prints_A_Report_And_Exits_One()
     {
-        // With only 2 seeds the F-16vMiG-29 blue kill-rate band [0.104, 0.156] is
-        // unachievable (a 2-seed rate can only be 0, 0.5, or 1.0), so the exit code is 1
-        // no matter how the battles play out: this pins the report structure and the
-        // fail path, not the balance. The full 100-seed matrix is the Slow canary in
-        // Core (unit e).
+        // With only 2 seeds the F-16vMiG-29 blue kill-rate band [2.512, 3.768] (the
+        // T4.2(c) re-derivation) is unachievable (a 2-seed rate can only be 0, 0.5,
+        // 1.0, 1.5, or 2.0 — all below the floor), so the exit code is 1 no matter how
+        // the battles play out: this pins the report structure and the fail path, not
+        // the balance. The full 100-seed matrix is the Slow canary in Core (unit e).
         var options = new CliOptions { Validate = true, Seeds = 2 };
 
         var oldOut = Console.Out;

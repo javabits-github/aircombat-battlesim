@@ -517,7 +517,7 @@ term as a cheap pre-filter and run the full integration only near the boundary.
 
 ---
 
-### T4.2 — Era-appropriate flight and guns — in progress (a ✅ 2026-12-06; b ✅ 2026-12-07; c–d pending)
+### T4.2 — Era-appropriate flight and guns — in progress (a ✅ 2026-12-06; b ✅ 2026-12-07; c ✅ 2026-12-07; d pending)
 
 **Problem:** `AircraftModel.Propeller` is set on the eight WWII props and read by
 nothing; `FlightModel` has no propeller branch and no Mach/wave-drag term. A Spitfire gets
@@ -578,8 +578,30 @@ driven by the Spitfire's 2400 rounds versus the Bf 109's 410, not by firepower.
   dead-weapon guard now fires on the unmutated model and the canary pins it), and the
   modern gun Pk anchors + the WWII TTFK anchor now fail. See `docs/validation.md` for
   the re-anchored tables.
-- (c) **Turn model.** ClMax/AoA-limited instantaneous turn and altitude-dependent
-  sustained turn; keep the current bank law as the low-AoA regime.
+- (c) **Turn model** — ✅ DONE (2026-12-07). `FlightModel` gains the lift ceiling:
+  `ClMax(m)` (ClAlpha·StallAoA, default 2.1), `LiftLimit(m, q)` (ClMax·qS/(mg) — the
+  load factor the wing can actually produce at dynamic pressure q), and
+  `SustainedLoadFactor(a, q, thrust, drag0)` (min(EffectiveMaxG, max(1, min(n, lift))),
+  n = √(max(0, T−D0)·qS/(k·(mg)²)) — the thrust-sustained load factor, altitude-dependent
+  through q). `Step` computes the shared q/Mach/thrust once; the sustained maxBank comes
+  from nSust and the instantaneous bank is min(hardG, LiftLimit) — the current bank law
+  is kept as the low-AoA regime (the acceptance: sustained turn rate falls with altitude,
+  instantaneous turn is AoA-limited). Measured effect (100 seeds): the red jets'
+  (MiG-29, Su-35) turn authority weakens at altitude, which narrowed the gun's
+  turn-dependent opening (gun kills 638→439 in F16vMig29, 518→386 in F22vSu35) and
+  weakened the defenders' evasive authority against the missiles' terminal (the
+  AIM-120D Pk rose in both engagements, 0.01949→0.02277 and 0.02318→0.02955).
+  F16vMig29 467/209 → **314/164** (ratio 2.23 → **1.91 — just under the documented 2×
+  anchor floor, now a known gap**; TTFK 419.8 → 437.2 s; decisive ends 11 → 0 — the
+  wings no longer get wiped out). F22vSu35 440/141 → **350/110** (ratio 3.12 → 3.18 —
+  the edge held: the F-22's afterburning thrust sustains its turn; TTFK 459.1 → 481.2 s;
+  decisive ends 5 → 2). SpitfirevBf109 356/388 → **334/288** (ratio 0.92 → **1.16 — the
+  edge flipped back to a slight Spitfire edge**, inside the near-parity band: in denser
+  low air the better-turning prop outweighs the Bf 109's speed/altitude advantage; gun
+  Pk 0.0015→0.00113, still inside the WWII rounds-per-kill anchor; TTFK 51.8 → 51.1 s).
+  The R-27 is no longer a dead weapon (its gate-reach shots wound targets — the MiG-29's
+  turn is weaker at altitude, so it actually catches up), so the dead-weapon guard is
+  clean again. See `docs/validation.md` for the re-anchored tables.
 - (d) **Re-calibrate the WWII data** (thrust, drag, guns) and re-derive the bands from the
   physical model, not the old output.
 

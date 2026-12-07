@@ -31,15 +31,17 @@ public class ValidationMatrixTests
     /// A synthetic F-16vMiG-29 aggregate: the given kill counts, with the other banded
     /// dimensions at the measured 100-seed baseline (the median TTFK and the per-weapon
     /// tallies) so each test isolates a single failing dimension. The per-weapon tallies
-    /// are the post-T4.2(b) measured baseline (the authoritative aggregate is the
+    /// are the post-T4.2(c) measured baseline (the authoritative aggregate is the
     /// <c>OutcomeDistributionTests</c> canary); they sit in band for the re-anchored
-    /// <see cref="ValidationBands.F16vMig29"/>. The R-27 is the baseline's known dead
-    /// weapon (828 shots, zero damaging hits — the gun kills first; the T4.3 work), so
-    /// the dead-weapon guard fires on this aggregate: a test that asserts <c>AllPass</c>
-    /// must account for it. The banded quantities themselves all stay in band, so a test
-    /// that varies only the kill counts keeps the other dimensions in band. Every weapon
-    /// the bands pin is present (the T4.1(d) convention bands every weapon that fires, so
-    /// the AIM-9X is here too).
+    /// <see cref="ValidationBands.F16vMig29"/>. The R-27 is no longer a dead weapon on
+    /// the T4.2(c) baseline (0 kills, but its gate-reach shots wound a target — the
+    /// MiG-29's turn is weaker at altitude, so the R-27 actually catches up), so the
+    /// synthetic carries one damaging hit to keep the dead-weapon guard silent, as on
+    /// the real baseline; a test that wants the guard to fire builds its own dead
+    /// weapon. The banded quantities themselves all stay in band, so a test that varies
+    /// only the kill counts keeps the other dimensions in band. Every weapon the bands
+    /// pin is present (the T4.1(d) convention bands every weapon that fires, so the
+    /// AIM-9X is here too).
     /// </summary>
     private static EngagementAggregate Aggregate(int blueKills, int redKills, int seeds = 100) => new()
     {
@@ -52,24 +54,25 @@ public class ValidationMatrixTests
         DecisiveEnds = 0,
         BattlesWithKills = Math.Max(blueKills, redKills),
         TotalDuration = seeds * 1000.0,
-        MedianTimeToFirstKill = 419.8,   // the measured T4.2(b) 100-seed baseline (in band)
+        MedianTimeToFirstKill = 437.2,   // the measured T4.2(c) 100-seed baseline (in band)
         BlueSurvivors = seeds * 8 - redKills,    // survivors = not shot down by the enemy
         RedSurvivors = seeds * 8 - blueKills,
         BlueCrashes = 0,
         RedCrashes = 0,
         BlueLanded = 0,
         RedLanded = 0,
-        Weapons = new Dictionary<string, WeaponOutcome>   // the measured T4.2(b) 100-seed baseline (in band)
+        Weapons = new Dictionary<string, WeaponOutcome>   // the measured T4.2(c) 100-seed baseline (in band)
         {
-            ["AIM-120D"] = new(1180, 23),
-            // The R-27 fired 828 times and never damaged a target on the T4.2(b) baseline
-            // (the gun kills first — the known dead weapon, the T4.3 work): the dead-weapon
-            // guard fires on it. The R-73 / AIM-9X each killed, so the guard is silent for
-            // them (a kill is a damaging hit).
-            ["R-27"] = new(828, 0),
-            ["R-73"] = new(1170, 8),
-            ["AIM-9X"] = new(972, 7),
-            ["gun"] = new(100_716, 638),
+            ["AIM-120D"] = new(1054, 24),
+            // The R-27 fired 780 times and killed none on the T4.2(c) baseline, but its
+            // gate-reach shots wounded at least one target (the MiG-29's turn is weaker
+            // at altitude, so the R-27 actually catches up): one damaging hit keeps the
+            // dead-weapon guard silent, as on the real baseline. The R-73 / AIM-9X each
+            // killed, so the guard is silent for them (a kill is a damaging hit).
+            ["R-27"] = new(780, 0, 1),
+            ["R-73"] = new(1133, 8),
+            ["AIM-9X"] = new(828, 7),
+            ["gun"] = new(76_802, 439),
         },
     };
 
@@ -79,23 +82,21 @@ public class ValidationMatrixTests
     [Fact]
     public void The_Measured_Baseline_Is_In_Band()
     {
-        // The measured 100-seed baseline after T4.2(b) (467 vs 209, ratio 2.23): every
-        // banded quantity sits inside its band. The one failing check is the dead-weapon
-        // guard on the R-27 (828 shots, zero damaging hits — the gun kills first; the
-        // known gap the canary pins), which is a guard, not a band.
-        var a = Aggregate(467, 209);
-        var failedBands = ValidationMatrix.Check(a)
-            .Where(c => !c.Pass && !c.Check.StartsWith("Dead weapon"))
-            .Select(c => c.Describe()).ToArray();
-        Assert.True(failedBands.Length == 0, string.Join("; ", failedBands));
+        // The measured 100-seed baseline after T4.2(c) (314 vs 164, ratio 1.91): every
+        // banded quantity sits inside its band, and the dead-weapon guard stays silent
+        // (the R-27's gate-reach shots wound a target on this baseline, so the T4.2(b)
+        // dead weapon is live again).
+        var a = Aggregate(314, 164);
+        var failed = ValidationMatrix.Check(a).Where(c => !c.Pass).Select(c => c.Describe()).ToArray();
+        Assert.True(failed.Length == 0, string.Join("; ", failed));
     }
 
     [Fact]
     public void An_Eroded_F16_Edge_Fails_The_Ratio_Band()
     {
-        // 4 vs 3: the ratio (1.33) is below the 2.0 "decisive" threshold — the edge
+        // 4 vs 3: the ratio (1.33) is below the 1.5 "decisive" threshold — the edge
         // eroded to a coin-flip — and the F-16's kill rate (0.04) falls below its band
-        // floor (3.736); the MiG-29's rate (0.03) is still inside its 0-floor band, and
+        // floor (2.512); the MiG-29's rate (0.03) is still inside its 0-floor band, and
         // the direction pin holds — but the aggregate fails on the ratio and the Blue rate.
         var a = Aggregate(4, 3);
         var ratio = Check(a, "Kill ratio");
@@ -108,8 +109,8 @@ public class ValidationMatrixTests
     public void A_Flipped_Matchup_Fails_The_Direction_Pin()
     {
         // 3 vs 260: the MiG-29 out-kills the F-16 — the direction pin and the ratio fail,
-        // the F-16's kill rate (0.03) falls below its band floor (3.736), and the
-        // MiG-29's rate (2.6) exceeds the 1.2× ceiling (2.508) of its 0-floor band.
+        // the F-16's kill rate (0.03) falls below its band floor (2.512), and the
+        // MiG-29's rate (2.6) exceeds the 1.2× ceiling (1.968) of its 0-floor band.
         var a = Aggregate(3, 260);
         Assert.False(Check(a, "Direction").Pass);
         Assert.False(Check(a, "Kill ratio").Pass);
@@ -120,7 +121,7 @@ public class ValidationMatrixTests
     [Fact]
     public void A_Sterile_Battle_Fails_The_Decisiveness_Requirement()
     {
-        // 0 vs 0: the ratio convention gives 1.0 (parity), which is below the 2.0
+        // 0 vs 0: the ratio convention gives 1.0 (parity), which is below the 1.5
         // threshold — and the F-16's kill rate (0) is below its band floor.
         var a = Aggregate(0, 0);
         Assert.Equal(1.0, a.KillRatio);
@@ -132,18 +133,17 @@ public class ValidationMatrixTests
     [Fact]
     public void A_One_Sided_Win_Is_Unbounded_Above()
     {
-        // 470 vs 0: the ratio is +∞ — above any threshold, and the direction holds; with
-        // the other dimensions at their in-band baseline values (the Blue kill rate 4.7
-        // is inside the ±20% band around the T4.2(b) baseline 4.67) every band passes.
-        // The one failing check is the known dead-weapon guard (the R-27), not a band.
-        var a = Aggregate(470, 0);
+        // 370 vs 0: the ratio is +∞ — above any threshold, and the direction holds; with
+        // the other dimensions at their in-band baseline values (the Blue kill rate 3.7
+        // is inside the ±20% band around the T4.2(c) baseline 3.14) every check passes —
+        // the dead-weapon guard stays silent too (the synthetic R-27 carries a damaging
+        // hit, as on the real baseline).
+        var a = Aggregate(370, 0);
         Assert.Equal(double.PositiveInfinity, a.KillRatio);
         Assert.True(Check(a, "Kill ratio").Pass);
         Assert.True(Check(a, "Direction").Pass);
-        var failedBands = ValidationMatrix.Check(a)
-            .Where(c => !c.Pass && !c.Check.StartsWith("Dead weapon"))
-            .Select(c => c.Describe()).ToArray();
-        Assert.True(failedBands.Length == 0, string.Join("; ", failedBands));
+        var failed = ValidationMatrix.Check(a).Where(c => !c.Pass).Select(c => c.Describe()).ToArray();
+        Assert.True(failed.Length == 0, string.Join("; ", failed));
     }
 
     [Fact]
@@ -303,17 +303,18 @@ public class ValidationMatrixTests
     }
 
     [Fact]
-    public void The_Baseline_Aggregate_Trips_The_Guard_On_The_Known_Dead_Weapon()
+    public void The_Baseline_Aggregate_Does_Not_Trip_The_Guard()
     {
-        // The measured baseline aggregate (T4.2(b)): the R-27 fired 828 times and never
-        // damaged a target (the gun kills first — the known gap, the T4.3 work), so the
-        // dead-weapon guard fires on the unmutated model; every other catalog weapon that
-        // fired either kills or wounds, so the guard is silent for them (the Slow canaries
-        // run the real 100-seed matrix through this same Check).
-        var a = Aggregate(467, 209);
-        var dead = ValidationMatrix.Check(a).Where(c => c.Check.StartsWith("Dead weapon"))
-            .Select(c => c.Check).ToArray();
-        Assert.Equal(["Dead weapon (R-27)"], dead);
+        // The measured baseline aggregate (T4.2(c)): the R-27 fired 780 times and killed
+        // none, but its gate-reach shots wounded at least one target (the MiG-29's turn
+        // is weaker at altitude, so the R-27 actually catches up — the T4.2(b) dead
+        // weapon is live again), so the dead-weapon guard stays silent on the unmutated
+        // model; every other catalog weapon that fired either kills or wounds. The
+        // guard's positive side is pinned by the hand-built dead weapons above and the
+        // scripted must-hit canaries (the Slow canaries run the real 100-seed matrix
+        // through this same Check).
+        var a = Aggregate(314, 164);
+        Assert.DoesNotContain(ValidationMatrix.Check(a), c => c.Check.StartsWith("Dead weapon"));
     }
 
     // --- gate/flyout agreement (T4.1c) ----------------------------------------------

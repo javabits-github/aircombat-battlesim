@@ -25,18 +25,20 @@ namespace AirCombat.Core.Tests;
 /// no-escape integration shrinks the envelope to almost nothing and every flight collapses
 /// under drag, so the missiles that still fire (point-blank, on the launcher's inherited
 /// speed) cannot damage a defending target — the dead-weapon guard fires for every missile
-/// that shot and never damaged anything (all four in the T4.2(b) measurement: 1 / 4 / 7 /
-/// 15 shots), and the Blue kill rate (2.95 &lt; 3.736), the ratio (1.43 &lt; 2.0), the
-/// three missile Pk floors, and the gun Pk (0.00488 &lt; 0.00507) fall out too — 10
-/// failing checks; only the Red kill rate (2.07), the direction, the time-to-kill
-/// (436.6 s in [335.84, 503.76]), and the R-27 Pk (0 in [0, 0.02]) stay in band.
+/// that shot and never damaged anything (all four in the T4.2(c) measurement: 4 / 5 / 17 /
+/// 28 shots), and the Blue kill rate (2.21 &lt; 2.512), the three missile Pk floors
+/// (AIM-120D 0/4, R-73 0/28, AIM-9X 0/17), and the gun Pk (0.00397 &lt; 0.00457) fall
+/// out too — 9 failing checks; only the Red kill rate (1.45 against the 1.968 ceiling),
+/// the ratio (1.52 ≥ 1.5), the direction, the time-to-kill (477 s in [349.76, 524.64]),
+/// and the R-27 Pk (0 in [0, 0.02]) stay in band.
 /// A 50% motor cut is subtler: the missiles still fly (slower, shorter), so the
-/// dead-weapon guard stays silent (every missile that fires still damages something).
-/// T4.1e narrowed the guard headroom to ±20% precisely so this case is no longer absorbed:
-/// measured over the T4.2(b) 100-seed baseline, halving every missile's thrust fails two
-/// checks in F16vMig29 (the AIM-120D Pk 0.02768 &gt; 0.02339, the R-73 Pk 0 &lt; 0.00547)
-/// and three in F22vSu35 (the R-77 Pk 0.00811 &lt; 0.00822, the R-73 Pk 0 &lt; 0.0057,
-/// the AIM-9X Pk 0.00212 &lt; 0.007). <see
+/// dead-weapon guard stays silent (every missile that fires still damages something:
+/// AIM-120D 113, AIM-9X 5, R-27 2, R-73 4 in F16vMig29). T4.1e narrowed the guard
+/// headroom to ±20% precisely so this case is no longer absorbed: measured over the
+/// T4.2(c) 100-seed baseline, halving every missile's thrust fails two checks in
+/// F16vMig29 (the R-73 Pk 0.0042 &lt; 0.00565, the AIM-9X Pk 0.00276 &lt; 0.00676) and
+/// three in F22vSu35 (the R-77 Pk 0.00331 &lt; 0.00625, the R-73 Pk 0.00405 &lt;
+/// 0.00965, the AIM-9X Pk 0.00881 &lt; 0.01078). <see
 /// cref="Halved_Missile_Motor_Fails_The_Matrix"/> pins the F-16vMiG-29 leg: the Pk /
 /// kill-rate bands, not the guard, are its detectors. (See <c>docs/validation.md</c>.)
 /// </para>
@@ -45,9 +47,9 @@ namespace AirCombat.Core.Tests;
 /// dead-motor missile is still *launched* at close range (the gate's envelope is small, not
 /// zero) and inherits the launcher's speed, so it can score point-blank; the gun is
 /// unaffected. An aggregate kill rate can therefore stay inside its band even though every
-/// missile is broken — in the T4.2(b) measurement the Red rate does (2.07 against the
-/// 2.508 ceiling; the gun does the killing) — but that is a coincidence of how far the
-/// mutation moves the aggregate, not a guarantee: the Blue rate (2.95 against the 3.736
+/// missile is broken — in the T4.2(c) measurement the Red rate does (1.45 against the
+/// 1.968 ceiling; the gun does all 366 kills) — but that is a coincidence of how far the
+/// mutation moves the aggregate, not a guarantee: the Blue rate (2.21 against the 2.512
 /// floor) happens to fall out in this measurement, and a slightly different mutation size
 /// would not. The unambiguous detector is the dead-weapon guard
 /// (a weapon that fired but never produced a <c>Kill</c> or <c>Hit</c>), which the test
@@ -56,10 +58,10 @@ namespace AirCombat.Core.Tests;
 /// <para><b>100 seeds, not fewer.</b> At a small seed count the *unmutated* matrix can
 /// fail on sampling noise (a low-kill weapon dropping to zero kills trips the dead-weapon
 /// guard), so "the matrix fails" would not be a discriminating assertion. At the documented
-/// 100-seed baseline the unmutated matrix passes every check *except* the one pinned dead
-/// weapon (the F16vMig29 R-27 — the gun kills first; the <c>OutcomeDistributionTests</c>
-/// canary accounts for it), so a failure of the mutated run is attributable to the
-/// mutation.</para>
+/// 100-seed baseline the unmutated matrix passes every check (the guard is clean after
+/// T4.2(c) — the R-27, a dead weapon on the T4.2(b) baseline, is live again; the
+/// <c>OutcomeDistributionTests</c> canary pins that), so a failure of the mutated run is
+/// attributable to the mutation.</para>
 ///
 /// <para><b>Only the missile-dependent engagements move.</b> The WWII dogfight is guns-only
 /// (no missiles in the era), so its aggregate is byte-identical under the mutation and
@@ -101,15 +103,17 @@ public class MutationCheckTests
         // The T4.1e sensitivity reference: a 50% motor cut is no longer absorbed by the
         // guard headroom (±20%). The dead-weapon guard stays silent here (the halved
         // missiles still damage something), so the detectors are the Pk / kill-rate
-        // bands: assert at least one of them fails, not an exact set (the set sits
-        // knife-edge on the time-to-kill band and will move with the model).
+        // bands: assert at least one of them fails, not an exact set — in the T4.2(c)
+        // measurement it is the R-73 and AIM-9X Pk bands, and the set will move with
+        // the model.
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         var catalog = TestData.MissileCatalog();
         var mutated = new MissileCatalog(catalog.Missiles.Select(HalveThrust));
 
         var aggregate = ValidationMatrix.Run(
             CanonicalEngagements.F16vMig29, roster, mutated, ValidationMatrix.DefaultSeeds);
-        var failed = ValidationMatrix.Check(aggregate).Where(c => !c.Pass).Select(c => c.Describe()).ToList();
+        var checks = ValidationMatrix.Check(aggregate).ToList();
+        var failed = checks.Where(c => !c.Pass).Select(c => c.Describe()).ToList();
 
         Assert.True(failed.Count > 0,
             $"halving every missile's motor left the F16vMig29 matrix in band — the harness " +

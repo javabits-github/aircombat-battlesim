@@ -167,6 +167,16 @@ the single most important design rule in the project.
   thrust = drag equilibrium, so a prop's and a jet's top speeds are physical, not
   plateaus (`maxSpeed` remains the published figure the pilots use as their "fast"
   reference).
+   Turning is era-appropriate too (T4.2c): the requested yaw rate resolves against two
+   physical limits. The *sustained* bank is the G limit further limited by what level
+   flight can hold at this (speed, altitude) — the largest load whose induced drag the
+   thrust balances (`FlightModel.SustainedLoadFactor`) — so the sustained turn rate falls
+   with altitude (thin air raises the induced cost while thrust falls off; a prop loses
+   it fast, a thrust-rich jet keeps it). The *instantaneous* bank (beyond the sustained
+   limit, trading excess energy) is capped at the hard G limit *and* the wing's lift
+   capacity (ClMax·qS/(mg) — the AoA limit): below the corner speed for that load the
+   wing cannot hold it and the turn stalls out. Where neither new limit binds (low AoA:
+   dense air, speed above corner) the bank law is exactly the pre-T4.2c one.
    Guns are per-airframe data too (T4.2b): `gunCaliber` / `roundsPerMinute` /
    `muzzleVelocity` / `burstMass` (plus a nose-vs-wing `gunMounting`) describe one
    *representative round* of the installation — a mixed gun/cannon fit is modelled by

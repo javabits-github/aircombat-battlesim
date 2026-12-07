@@ -200,55 +200,81 @@ public sealed class Aircraft : IEntity
     public double EffectiveMaxG => Model.MaxG * (0.45 + 0.55 * Integrity);
 
     /// <summary>
-    /// Maximum <b>sustained</b> turn rate (rad/s) at the current airspeed: the yaw rate
-    /// achievable while holding the G-limited bank. Free except for the induced-drag
-    /// energy bleed of holding the turn.
+    /// The turn-limit inputs at the current state (T4.2c): dynamic pressure, available
+    /// thrust, and parasitic drag at the standard-atmosphere density (the weather's
+    /// sea-level variation is a second-order effect, as in <see cref="CornerSpeed"/>).
+    /// Shared by the pilot-facing turn rates below — and by <see cref="FlightModel.Step"/>'s
+    /// bank law, which uses the weather-adjusted density of the live state.
+    /// </summary>
+    private (double q, double thrust, double drag0) TurnInputs()
+    {
+        var v = Math.Max(1.0, Airspeed);
+        var rho = FlightModel.AirDensity(Altitude);
+        var q = 0.5 * rho * v * v;
+        var mach = v / FlightModel.SpeedOfSound(Altitude);
+        var thrust = EngineOn ? EffectiveThrust(Afterburner, rho / FlightModel.SeaLevelDensity, v) : 0;
+        var drag0 = FlightModel.ParasiticDrag(Model, q, Integrity, mach);
+        return (q, thrust, drag0);
+    }
+
+    /// <summary>
+    /// Maximum <b>sustained</b> turn rate (rad/s) at the current airspeed and altitude:
+    /// the yaw rate while holding the sustained bank — the G-limited bank further limited
+    /// by what level flight can hold here (T4.2c): thin air raises the induced cost of a
+    /// given bank while thrust falls off, so the rate falls with altitude. Free except
+    /// for the induced-drag energy bleed of holding the turn.
     /// </summary>
     public double SustainedTurnRate
     {
         get
         {
             var v = Math.Max(1.0, Airspeed);
-            var maxBank = Math.Acos(1.0 / Math.Max(1.01, EffectiveMaxG));
+            var (q, thrust, drag0) = TurnInputs();
+            var maxBank = Math.Acos(1.0 / Math.Max(1.01, FlightModel.SustainedLoadFactor(this, q, thrust, drag0)));
             return FlightModel.G * Math.Tan(maxBank) / v;
         }
     }
 
-    /// <summary>Sustained turn radius (m) at the current airspeed: v² / (g·tan(bank)).</summary>
+    /// <summary>Sustained turn radius (m) at the current airspeed and altitude: v² / (g·tan(bank)).</summary>
     public double SustainedTurnRadius
     {
         get
         {
             var v = Math.Max(1.0, Airspeed);
-            var maxBank = Math.Acos(1.0 / Math.Max(1.01, EffectiveMaxG));
+            var (q, thrust, drag0) = TurnInputs();
+            var maxBank = Math.Acos(1.0 / Math.Max(1.01, FlightModel.SustainedLoadFactor(this, q, thrust, drag0)));
             return v * v / (FlightModel.G * Math.Tan(maxBank));
         }
     }
 
     /// <summary>
     /// Maximum <b>instantaneous</b> turn rate (rad/s): a transient bank beyond the
-    /// sustained G-limit, bought with excess energy. Faster than the sustained rate but
-    /// bleeds speed and altitude hard (see <see cref="FlightModel.Step"/>).
+    /// sustained limit, bought with excess energy — capped at the hard G-limit and the
+    /// wing's lift capacity (the AoA limit, T4.2c): below the corner speed for that
+    /// load the wing cannot hold it. Faster than the sustained rate but bleeds speed and
+    /// altitude hard (see <see cref="FlightModel.Step"/>).
     /// </summary>
     public double InstantaneousTurnRate
     {
         get
         {
             var v = Math.Max(1.0, Airspeed);
+            var (q, _, _) = TurnInputs();
             var hardG = Math.Min(EffectiveMaxG * 1.8, 13.0);
-            var hardBank = Math.Acos(1.0 / Math.Max(1.01, hardG));
+            var hardBank = Math.Acos(1.0 / Math.Max(1.01, Math.Min(hardG, FlightModel.LiftLimit(Model, q))));
             return FlightModel.G * Math.Tan(hardBank) / v;
         }
     }
 
-    /// <summary>Instantaneous turn radius (m) at the current airspeed.</summary>
+    /// <summary>Instantaneous turn radius (m) at the current airspeed and altitude.</summary>
     public double InstantaneousTurnRadius
     {
         get
         {
             var v = Math.Max(1.0, Airspeed);
+            var (q, _, _) = TurnInputs();
             var hardG = Math.Min(EffectiveMaxG * 1.8, 13.0);
-            var hardBank = Math.Acos(1.0 / Math.Max(1.01, hardG));
+            var hardBank = Math.Acos(1.0 / Math.Max(1.01, Math.Min(hardG, FlightModel.LiftLimit(Model, q))));
             return v * v / (FlightModel.G * Math.Tan(hardBank));
         }
     }
@@ -272,7 +298,7 @@ public sealed class Aircraft : IEntity
             var m = Model;
             // The saturated lift curve (as in FlightModel.Step: the induced-drag term is
             // capped at ClAlpha·StallAoA) is the wing's maximum lift coefficient.
-            var clMax = m.ClAlpha * m.StallAoA;
+            var clMax = FlightModel.ClMax(m);
             var rho = FlightModel.AirDensity(Altitude);
             // Lift for a max-G turn: q·S·clMax = m·g·nMax → solve for q, then v.
             var qCorner = m.Mass * FlightModel.G * EffectiveMaxG / (clMax * m.WingArea);

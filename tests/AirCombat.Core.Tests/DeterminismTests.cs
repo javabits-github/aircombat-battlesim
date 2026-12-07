@@ -65,8 +65,15 @@ public class DeterminismTests
     /// gun burst in the battle, so the fingerprint moved again. The change is intended
     /// (real gun physics instead of one hard-coded bullet) and deterministic — the
     /// same-seed determinism canary still passes — so the new golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-07 for T4.2(c): the turn model (the altitude-dependent
+    /// sustained turn, the AoA-limited instantaneous turn) changes every high-g turn in
+    /// the battle — the banks, the energy bleed, and the evades all move — so the
+    /// fingerprint moved again. The change is intended (era-appropriate turn authority)
+    /// and deterministic — the same-seed determinism canary still passes — so the new
+    /// golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "920b257794b269f02e2af7853c7718a334263ee5f4553847c031567a49069512";
+    private const string ModernBattleGolden = "7b9294529b1d0534ee506b95eed5802c75b647a555646098eed91b8bc07ba013";
 
     [Fact]
     [Trait("Category", "Slow")]

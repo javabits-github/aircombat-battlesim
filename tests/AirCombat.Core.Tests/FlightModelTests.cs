@@ -260,6 +260,56 @@ public class FlightModelTests
             $"Instantaneous {a.InstantaneousTurnRate:F3} rad/s should exceed sustained {a.SustainedTurnRate:F3}");
     }
 
+    // --- Turn limits (T4.2c) ------------------------------------------------------
+
+    [Fact]
+    public void Sustained_Turn_Rate_Falls_With_Altitude()
+    {
+        // T4.2c acceptance: the sustained turn rate falls with altitude. The sustained
+        // bank is the largest load level flight can hold (thrust = drag at that load);
+        // in thin air the induced cost of a given bank rises (∝ 1/ρ) while the jet's
+        // thrust falls off (√ρ), so the rate falls. Same speed at two altitudes — 200 m/s
+        // stays below the Fencer's critical Mach at both, so no wave drag confounds it.
+        var low = NewAircraft(speed: 200, alt: 1_000);
+        var high = NewAircraft(speed: 200, alt: 10_000);
+        Assert.True(high.SustainedTurnRate < low.SustainedTurnRate,
+            $"Sustained turn rate should fall with altitude: 10 km {high.SustainedTurnRate:F3} vs 1 km {low.SustainedTurnRate:F3} rad/s");
+    }
+
+    [Fact]
+    public void Instantaneous_Turn_Is_AoA_Limited_Below_Corner_Speed()
+    {
+        // T4.2c acceptance: the instantaneous turn is AoA-limited. It is capped by the
+        // wing's lift capacity (ClMax·qS/(mg)), not just the G-limit — below the corner
+        // speed for a load the wing cannot produce it, so the turn stalls out. At 150 m/s
+        // (below the ~193 m/s corner speed for the 13 g hard limit at 5 km, above the
+        // 130 m/s stall) the lift limit binds: the rate is lower than a pure G-limit
+        // would allow.
+        var a = NewAircraft(speed: 150, alt: 5_000);
+        var hardG = Math.Min(a.EffectiveMaxG * 1.8, 13.0);
+        var gLimitedRate = FlightModel.G * Math.Tan(Math.Acos(1.0 / Math.Max(1.01, hardG)))
+            / Math.Max(1.0, a.Airspeed);
+        Assert.True(a.InstantaneousTurnRate < gLimitedRate,
+            $"Below the corner speed the instantaneous turn should be AoA-limited: {a.InstantaneousTurnRate:F3} vs G-limited {gLimitedRate:F3} rad/s");
+    }
+
+    [Fact]
+    public void Sustained_Turn_Bank_Is_Shallower_At_Altitude()
+    {
+        // T4.2c, at the physics level: the same hard-turn command produces a shallower
+        // sustained bank in thin air. Both aircraft request the same yaw rate (2 rad/s at
+        // 200 m/s → ~89° of bank, beyond any limit) with no excess energy, so each is
+        // capped at its sustained bank — which the altitude-dependent load limit makes
+        // shallower at 10 km than at 1 km. (30 ticks ≫ the 0.15 s bank-easing lag, so
+        // both have converged to their caps.)
+        var low = NewAircraft(speed: 200, alt: 1_000);
+        var high = NewAircraft(speed: 200, alt: 10_000);
+        Step(low, 30, turn: 2.0);
+        Step(high, 30, turn: 2.0);
+        Assert.True(Math.Abs(high.Bank) < Math.Abs(low.Bank),
+            $"The sustained bank should be shallower at altitude: 10 km {high.Bank * 57.2958:F1}° vs 1 km {low.Bank * 57.2958:F1}°");
+    }
+
     // --- Stall -------------------------------------------------------------------
 
     [Fact]
