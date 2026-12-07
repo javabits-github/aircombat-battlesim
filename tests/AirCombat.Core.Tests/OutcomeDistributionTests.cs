@@ -15,9 +15,10 @@ namespace AirCombat.Core.Tests;
 /// published/historical ranges; a value outside one is a model gap to close, the Tier 4
 /// exit criterion). The canary asserts the guard passes and pins the *current* anchor
 /// gap exactly: the modern-missile Pk anchors fail (the measured per-shot Pk,
-/// 0.0013–0.023, sit an order of magnitude or more below the published 0.3–0.8, and
-/// the R-27 has zero kills — the T4.3 work), and every other anchor passes. If T4.3
-/// closes the gap, the pin fails on purpose: update the expected set and the docs.
+/// 0–0.033 after T4.2(a), sit an order of magnitude or more below the published
+/// 0.3–0.8, and the R-27 / the F16vMig29 R-73 / the F22vSu35 R-73 have zero kills —
+/// the T4.3 work), and every other anchor passes. If T4.3 closes the gap, the pin
+/// fails on purpose: update the expected set and the docs.
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 /// </summary>
 public class OutcomeDistributionTests

@@ -38,6 +38,24 @@ public class FlightModelTests
         EngineOn = true,
     };
 
+    /// <summary>A Spitfire Mk IX (the shipped WWII-prop fixture) in a clean state.</summary>
+    private static Aircraft NewPropAircraft(double speed = 150, double climb = 0, double alt = 100,
+        double throttle = 1.0, bool ab = false, double fuel = 3_000, double integrity = 1.0) => new(1)
+    {
+        Callsign = "Test",
+        Faction = Faction.Red,
+        Model = TestData.Spitfire(),
+        Loadout = new Loadout(),
+        Pos = new Vec3(0, 0, alt),
+        Speed = speed,
+        ClimbRate = climb,
+        Throttle = throttle,
+        Afterburner = ab,
+        Fuel = fuel,
+        Integrity = integrity,
+        EngineOn = true,
+    };
+
     /// <summary>Step the flight model <paramref name="ticks"/> times with fixed commands.</summary>
     private static void Step(Aircraft a, int ticks, double turn = 0, double climb = 0,
         double roll = 0, Weather? weather = null, double ground = 0)
@@ -45,6 +63,136 @@ public class FlightModelTests
         var w = weather ?? Weather.Clear();
         for (var i = 0; i < ticks; i++)
             FlightModel.Step(a, turn, climb, roll, Tick, w, ground);
+    }
+
+    // --- Propeller branch (T4.2a) --------------------------------------------------
+
+    [Fact]
+    public void PropThrust_Is_Capped_Below_Design_Speed_And_Falls_As_Over_Power_Above()
+    {
+        var a = NewPropAircraft();
+        var m = a.Model;
+        var peak = m.MaxThrust;
+        var power = m.PropPower * 1000.0; // kW → W
+
+        // Below the design speed the 1/v curve would diverge, so the peak (static)
+        // thrust cap binds: constant thrust.
+        Assert.Equal(peak, a.PropThrust(1.0, m.MaxSpeed * 0.5), 3);
+        Assert.Equal(peak, a.PropThrust(1.0, 50), 3);
+
+        // At the design speed the curve meets the cap (the data keeps them equal).
+        Assert.Equal(peak, a.PropThrust(1.0, m.MaxSpeed), 2);
+
+        // Above it the constant-power branch takes over: T = P·η/v, falling as 1/v.
+        var t = a.PropThrust(1.0, m.MaxSpeed * 2);
+        Assert.Equal(power * FlightModel.PropellerEfficiency / (m.MaxSpeed * 2), t, 3);
+        Assert.True(t < peak, $"Expected thrust to fall past the design speed, got {t:F0} vs peak {peak:F0}");
+    }
+
+    [Fact]
+    public void PropThrust_Holds_Power_With_Altitude_While_Jet_Thrust_Falls()
+    {
+        // A supercharged piston engine holds its shaft power with altitude (no density
+        // falloff); a turbine loses √(ρ/ρ₀). Same speed, very different altitude.
+        var propLow = NewPropAircraft(alt: 100, speed: 150);
+        var propHigh = NewPropAircraft(alt: 8_000, speed: 150);
+        Assert.Equal(propLow.PropThrust(1.0, 150), propHigh.PropThrust(1.0, 150), 3);
+
+        var jetLow = NewAircraft(alt: 100, speed: 300);
+        var jetHigh = NewAircraft(alt: 8_000, speed: 300);
+        var ratioHigh = FlightModel.AirDensity(8_000) / FlightModel.SeaLevelDensity;
+        Assert.True(jetHigh.EffectiveThrust(false, ratioHigh, 300) < jetLow.EffectiveThrust(false, 1.0, 300),
+            "Expected the jet's thrust to fall with altitude (√ρ turbine falloff)");
+    }
+
+    [Fact]
+    public void PropThrust_Ignores_Afterburner_But_Scales_With_Throttle_And_Damage()
+    {
+        var a = NewPropAircraft(speed: 150);
+        var full = a.PropThrust(1.0, 150);
+        a.Afterburner = true; // inert for a propeller (a supercharged engine has none)
+        Assert.Equal(full, a.EffectiveThrust(true, 1.0, 150), 3);
+
+        a.Throttle = 0.5;
+        Assert.Equal(full * 0.5, a.PropThrust(1.0, 150), 3);
+        a.Integrity = 0.5; // EffectiveThrust derives damageFactor = 0.35 + 0.65·0.5 = 0.675
+        Assert.Equal(full * 0.5 * 0.675, a.EffectiveThrust(false, 1.0, 150), 2);
+    }
+
+    [Fact]
+    public void Full_Throttle_Prop_At_Sea_Level_Settles_Below_The_Published_Max()
+    {
+        // The acceptance test for deleting the MaxSpeed clamp: with full throttle the
+        // airframe settles at its thrust = drag equilibrium, which (at sea level) sits
+        // well below the published max — so the clamp never binds and removing it
+        // changes nothing. The equilibrium is stable from both sides.
+        var a = NewPropAircraft(alt: 100, speed: 150);
+        Step(a, 1_500); // 150 s of full throttle, wings level
+        var v = a.Airspeed;
+        Assert.True(v >= 100 && v <= 140, $"Expected a settled sea-level equilibrium (100–140 m/s), got {v:F1} m/s");
+        Assert.True(v < a.Model.MaxSpeed,
+            $"Equilibrium {v:F1} m/s should sit below the published max {a.Model.MaxSpeed} m/s (the clamp is inert)");
+
+        var fast = NewPropAircraft(alt: 100, speed: 250); // above the equilibrium
+        Step(fast, 1_500);
+        Assert.True(fast.Airspeed < 250, $"Expected deceleration from above the equilibrium, got {fast.Airspeed:F1} m/s");
+        Assert.True(fast.Airspeed < a.Model.MaxSpeed, $"Expected {fast.Airspeed:F1} m/s to settle below the max {a.Model.MaxSpeed} m/s");
+    }
+
+    [Fact]
+    public void Full_Throttle_Prop_At_Rated_Altitude_Reaches_Its_Published_Max()
+    {
+        // The physical validation: at the engine's rated altitude the constant-power
+        // curve meets drag at (nearly) the published top speed — the model reproduces
+        // the real figure without a clamp.
+        var a = NewPropAircraft(alt: 7_600, speed: 120);
+        Step(a, 2_500); // 250 s of full throttle
+        var v = a.Airspeed;
+        Assert.True(v >= 0.9 * a.Model.MaxSpeed && v <= 1.05 * a.Model.MaxSpeed,
+            $"Expected the equilibrium near the published max {a.Model.MaxSpeed} m/s, got {v:F1} m/s");
+    }
+
+    [Fact]
+    public void Full_Throttle_Jet_Settles_Below_Its_Published_Max()
+    {
+        // The jet-side twin of the clamp deletion: with afterburner the Fencer settles
+        // where the wave-drag rise meets its thrust — below its published max, so the
+        // top speed is a physical equilibrium, not a plateau.
+        var a = NewAircraft(alt: 100, speed: 300, ab: true);
+        Step(a, 1_500); // 150 s of afterburner
+        var v = a.Airspeed;
+        Assert.True(v >= 0.5 * a.Model.MaxSpeed && v <= a.Model.MaxSpeed,
+            $"Expected the afterburner equilibrium in [0.5×max, max] = [{0.5 * a.Model.MaxSpeed:F0}, {a.Model.MaxSpeed}] m/s, got {v:F1} m/s");
+        Assert.True(v < a.Model.MaxSpeed,
+            $"Expected the wave-drag rise to cap the speed below the published max, got {v:F1} m/s");
+    }
+
+    // --- Wave drag (T4.2a) ---------------------------------------------------------
+
+    [Fact]
+    public void WaveDragFraction_Rises_Past_Critical_Mach_Peaks_And_Plates_Above()
+    {
+        const double cm = 0.8;
+        // Zero at and below the critical Mach.
+        Assert.Equal(0.0, FlightModel.WaveDragFraction(cm - 0.1, cm), 9);
+        Assert.Equal(0.0, FlightModel.WaveDragFraction(cm, cm), 9);
+        // A linear rise through the drag-divergence region to a peak of +1.0×Cd0.
+        Assert.Equal(0.5, FlightModel.WaveDragFraction(cm + 0.15, cm), 2);
+        Assert.Equal(1.0, FlightModel.WaveDragFraction(cm + 0.3, cm), 2);
+        // A decay to the supersonic plateau (+0.5×Cd0) and then flat.
+        Assert.InRange(FlightModel.WaveDragFraction(cm + 1.7, cm), 0.49, 0.51);
+        Assert.InRange(FlightModel.WaveDragFraction(cm + 3.0, cm), 0.49, 0.51);
+        Assert.Equal(FlightModel.WaveDragFraction(cm + 3.0, cm), FlightModel.WaveDragFraction(cm + 5.0, cm), 9);
+    }
+
+    [Fact]
+    public void WaveDragFraction_Is_Anchored_On_The_Airframes_Critical_Mach()
+    {
+        // The same shape, shifted by the critical Mach: a WWII prop (0.72) stays clean
+        // at speeds a generic jet (0.8) has already diverged.
+        Assert.True(FlightModel.WaveDragFraction(0.78, 0.72) > FlightModel.WaveDragFraction(0.78, 0.8),
+            "Expected the lower-critical-Mach airframe to carry more wave drag at Mach 0.78");
+        Assert.Equal(0.0, FlightModel.WaveDragFraction(0.7, 0.72), 9);
     }
 
     // --- Speed equilibrium (thrust vs drag) -------------------------------------

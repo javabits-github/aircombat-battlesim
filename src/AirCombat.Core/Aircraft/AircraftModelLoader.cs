@@ -43,6 +43,10 @@ public sealed class AircraftModelFile
     public double MilitaryThrust { get; set; }
     /// <summary>Whether this airframe is propeller-driven (true) or a jet (false, the default).</summary>
     public bool Propeller { get; set; }
+    /// <summary>Rated shaft power in kW (propeller aircraft only; 0 for jets).</summary>
+    public double PropPower { get; set; }
+    /// <summary>Critical Mach number (the start of the wave-drag rise; 0.8 = generic jet).</summary>
+    public double CriticalMach { get; set; } = 0.8;
     /// <summary>Sustained max load factor (g).</summary>
     public double MaxG { get; set; }
     /// <summary>Max airspeed in m/s (drag-divergence cap).</summary>
@@ -119,6 +123,12 @@ public sealed class AircraftModelFile
             throw new InvalidDataException($"Aircraft '{Name}': maxThrust must be positive (got {MaxThrust}).");
         if (MaxSpeed <= 0)
             throw new InvalidDataException($"Aircraft '{Name}': maxSpeed must be positive (got {MaxSpeed}).");
+        // T4.2a: the propeller branch is constant-power (T = P·η/v); without a power figure
+        // it would be a zero-thrust airframe that can never fly, so reject.
+        if (Propeller && PropPower <= 0)
+            throw new InvalidDataException($"Aircraft '{Name}': a propeller aircraft must declare propPower in kW (got {PropPower}).");
+        if (CriticalMach is < 0.3 or > 1.2)
+            throw new InvalidDataException($"Aircraft '{Name}': criticalMach must be in [0.3, 1.2] (got {CriticalMach}).");
 
         // T3.4(e): the remaining non-physical values (0 = "none" is allowed, negative is not).
         if (Cd0 < 0)
@@ -182,6 +192,18 @@ public sealed class AircraftModelFile
             AircraftModelLoader.Warning($"Aircraft '{Name}': max altitude is zero.");
         if (MilitaryThrust > MaxThrust)
             AircraftModelLoader.Warning($"Aircraft '{Name}': military thrust ({MilitaryThrust} N) exceeds max thrust ({MaxThrust} N).");
+        if (!Propeller && PropPower > 0)
+            AircraftModelLoader.Warning($"Aircraft '{Name}': propPower is set on a jet ({PropPower} kW); the jet branch ignores it.");
+        // T4.2a: for a propeller, maxThrust should be the peak of the constant-power curve
+        // (P·η/design speed). A big mismatch means the cap and the power figure disagree,
+        // which silently reshapes the whole speed envelope.
+        if (Propeller && MaxSpeed > 0)
+        {
+            var expected = PropPower * 1000.0 * FlightModel.PropellerEfficiency / MaxSpeed;
+            var rel = Math.Abs(MaxThrust - expected) / expected;
+            if (rel > 0.25)
+                AircraftModelLoader.Warning($"Aircraft '{Name}': maxThrust ({MaxThrust:0} N) differs by {rel * 100:0}% from the constant-power peak P·η/v = {expected:0} N (propPower = {PropPower} kW, maxSpeed = {MaxSpeed} m/s).");
+        }
 
         return new()
         {
@@ -195,6 +217,8 @@ public sealed class AircraftModelFile
             MaxThrust = MaxThrust,
             MilitaryThrust = MilitaryThrust,
             Propeller = Propeller,
+            PropPower = PropPower,
+            CriticalMach = CriticalMach,
             MaxG = MaxG,
             MaxSpeed = MaxSpeed,
             StallSpeed = StallSpeed,

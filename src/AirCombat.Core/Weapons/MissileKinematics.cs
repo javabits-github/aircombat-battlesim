@@ -96,17 +96,11 @@ public static class MissileKinematics
     /// <summary>
     /// The speed of sound (m/s) at an altitude, from a simple ISA model: 340.3 m/s at sea
     /// level, falling with the tropospheric lapse rate to ~296 m/s at the 11 km tropopause,
-    /// then constant through the stratosphere.
+    /// then constant through the stratosphere. The shared atmosphere lives in
+    /// <see cref="FlightModel.SpeedOfSound"/> (T4.2a); this delegate keeps the missile-side
+    /// call site and its tests unchanged.
     /// </summary>
-    public static double SpeedOfSound(double altitude)
-    {
-        const double t0 = 288.15;      // K at sea level
-        const double a0 = 340.3;        // m/s at sea level
-        const double lapse = 0.0065;    // K/m (troposphere)
-        const double tropopause = 11_000.0; // m
-        var t = altitude < tropopause ? t0 - lapse * altitude : t0 - lapse * tropopause;
-        return a0 * Math.Sqrt(t / t0);
-    }
+    public static double SpeedOfSound(double altitude) => FlightModel.SpeedOfSound(altitude);
 
     /// <summary>
     /// The wave-drag fraction: the extra drag (as a multiple of <c>Cd0</c>) from the
@@ -119,15 +113,13 @@ public static class MissileKinematics
     /// old curve (which rose to 2× <c>Cd0</c> and held it): a missile that burns off to
     /// Mach 2+ keeps ~half the wave penalty, so it bleeds less speed on a long coast and
     /// is still fast enough to track its target in the terminal phase.
+    ///
+    /// <para>T4.2a: the shape is the shared
+    /// <see cref="FlightModel.WaveDragFraction"/>, anchored on the missile's critical
+    /// Mach (0.8 — a slender body diverges later than an aircraft wing); the values are
+    /// exactly the T4.1a ones (peak at 1.1, plateau by 2.5).</para>
     /// </summary>
-    internal static double WaveDragFraction(double mach)
-    {
-        const double riseStart = 0.8, peakMach = 1.1, peak = 1.0, plateau = 0.5, settleMach = 2.5;
-        if (mach < riseStart) return 0.0;
-        if (mach < peakMach) return peak * (mach - riseStart) / (peakMach - riseStart);        // 0 → peak (drag divergence)
-        if (mach < settleMach) return plateau + (peak - plateau) * (settleMach - mach) / (settleMach - peakMach); // peak → plateau
-        return plateau; // high-Mach plateau (1.5× Cd0)
-    }
+    internal static double WaveDragFraction(double mach) => FlightModel.WaveDragFraction(mach, 0.8);
 
     // --- Drag ---------------------------------------------------------------------
 

@@ -8,6 +8,7 @@
   "militaryThrust": 85000,
   "maxG": 9.0,
   "maxSpeed": 680,
+  "criticalMach": 0.85,
   "stallSpeed": 140,
   "fuelCapacity": 3000,
   "fuelBurn": 0.9,

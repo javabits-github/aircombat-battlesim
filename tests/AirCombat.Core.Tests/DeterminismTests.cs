@@ -53,8 +53,14 @@ public class DeterminismTests
     /// (an honest launch gate) and deterministic — the same-seed determinism canary
     /// (<see cref="Fingerprint_Is_Deterministic_For_A_Fixed_Seed_And_Differs_Across_Seeds"/>)
     /// still passes — so the new golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-06 for T4.2(a): the propeller branch, the wave-drag rise
+    /// past each airframe's critical Mach, and the deleted top-speed clamp change every
+    /// airframe's speed and energy behaviour, so the fingerprint moved again. The change
+    /// is intended (physical top speeds instead of plateaus) and deterministic — the
+    /// same-seed determinism canary still passes — so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "9bc3697c23956894599cf47451453f0b48a8f7f0811efbaaf258d230e871057a";
+    private const string ModernBattleGolden = "57968ffba85d3e3a2bab24827de59e66f2b1a0044ce1eecb63e95fe4b3045e80";
 
     [Fact]
     [Trait("Category", "Slow")]

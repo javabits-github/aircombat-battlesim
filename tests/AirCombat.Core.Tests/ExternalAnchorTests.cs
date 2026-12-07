@@ -72,8 +72,8 @@ public class ExternalAnchorTests
         {
             Weapons = new Dictionary<string, WeaponOutcome>
             {
-                ["AIM-120D"] = new(812, 9),    // Pk 0.011 — the measured baseline: below the published floor
-                ["gun"] = new(43_367, 3),
+                ["AIM-120D"] = new(868, 6),    // Pk 0.0069 — the measured baseline: below the published floor
+                ["gun"] = new(89_902, 61),     // Pk 0.00068 — inside [0, 0.002]
             },
         };
         Assert.False(CheckAnchors(belowFloor, "Anchor Pk (AIM-120D)").Pass);
@@ -121,7 +121,7 @@ public class ExternalAnchorTests
     [Fact]
     public void The_Time_To_Kill_Anchor_Bounds_The_Median_And_Fails_On_No_Kills()
     {
-        var inRange = Aggregate(13, 1) with { MedianTimeToFirstKill = 606.1 };
+        var inRange = Aggregate(13, 1) with { MedianTimeToFirstKill = 607.7 };
         Assert.True(CheckAnchors(inRange, "Anchor median time-to-first-kill").Pass);
 
         var tooLate = Aggregate(13, 1) with { MedianTimeToFirstKill = 1500 };
@@ -141,13 +141,15 @@ public class ExternalAnchorTests
         // spread, the ratio inside the near-parity band, the TTFK inside 1–5 minutes):
         // the synthetic representative aggregate (the canary's shape) must pass all of
         // its anchors, so the Slow canary's "no failing anchors" assertion for the WWII
-        // leg is pinned here without a battle.
-        var a = Aggregate(170, 92) with
+        // leg is pinned here without a battle. The values are the T4.2(a) measured
+        // baseline (the constant-power branch and the deleted clamp narrowed the ratio
+        // toward the historical near-parity and brought the first kill forward).
+        var a = Aggregate(181, 106) with
         {
-            MedianTimeToFirstKill = 117.8,
+            MedianTimeToFirstKill = 72.4,
             Weapons = new Dictionary<string, WeaponOutcome>
             {
-                ["gun"] = new(278_170, 262),   // Pk 0.00094
+                ["gun"] = new(235_804, 287),   // Pk 0.00122
             },
         };
         var anchors = ExternalAnchorCatalog.SpitfirevBf109;

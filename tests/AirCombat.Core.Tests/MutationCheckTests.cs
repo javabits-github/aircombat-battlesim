@@ -25,15 +25,18 @@ namespace AirCombat.Core.Tests;
 /// no-escape integration shrinks the envelope to almost nothing and every flight collapses
 /// under drag, so the missiles that still fire (point-blank, on the launcher's inherited
 /// speed) cannot damage a defending target — the dead-weapon guard fires for every missile
-/// that shot and never damaged anything, and the kill-rate and Pk bands fall out too; only
-/// the time-to-kill band (656 s in [485, 727]) and the ratio/direction pins stay in band.
+/// that shot and never damaged anything (all four in the T4.2(a) measurement: 4 / 12 / 15 /
+/// 15 shots), and the Red kill rate (0.08 &gt; 0.06) and the AIM-120D Pk floor (0 &lt;
+/// 0.00553) fall out too; only the Blue kill rate (0.7), the ratio (8.75), the direction,
+/// the time-to-kill (547.9 s in [486, 729]), and the gun Pk (0.00075) stay in band.
 /// A 50% motor cut is subtler: the missiles still fly (slower, shorter), so the
 /// dead-weapon guard stays silent (every missile that fires still damages something).
 /// T4.1e narrowed the guard headroom to ±20% precisely so this case is no longer absorbed:
-/// measured over the 100-seed baseline, halving every missile's thrust fails four checks
-/// in F16vMig29 (the Blue kill rate 0.2 &gt; 0.156, the AIM-120D Pk 0.014 &gt; 0.0133,
-/// the AIM-9X Pk 0.00296 &gt; 0.0028, the gun Pk 0.00019 &gt; 0.000084) and three in
-/// F22vSu35 (the AIM-120D, the R-73, and the gun Pk). <see
+/// measured over the T4.2(a) 100-seed baseline, halving every missile's thrust fails four
+/// checks in F16vMig29 (the AIM-120D Pk 0.01183 &gt; 0.00829, the AIM-9X Pk 0.01294 &gt;
+/// 0.0028, the R-73 Pk 0.00245 &gt; 0.0018, the gun Pk 0.00046 &lt; 0.00054) and five in
+/// F22vSu35 (the Blue kill rate 0.81 &lt; 1.0, the AIM-120D Pk 0.04092 &gt; 0.0397, the
+/// R-73 Pk 0.00233 &gt; 0.0016, the gun Pk 0.00037 &lt; 0.00055). <see
 /// cref="Halved_Missile_Motor_Fails_The_Matrix"/> pins the F-16vMiG-29 leg: the Pk /
 /// kill-rate bands, not the guard, are its detectors. (See <c>docs/validation.md</c>.)
 /// </para>
@@ -42,9 +45,10 @@ namespace AirCombat.Core.Tests;
 /// dead-motor missile is still *launched* at close range (the gate's envelope is small, not
 /// zero) and inherits the launcher's speed, so it can score point-blank; the gun is
 /// unaffected. The F-16's aggregate kill rate can therefore stay inside its band even
-/// though every missile is broken — in this run the T4.1e-narrowed band does catch it
-/// (0.17 against the 0.156 ceiling), but that is a coincidence of how far the mutation
-/// moves the aggregate, not a guarantee. The unambiguous detector is the dead-weapon guard
+/// though every missile is broken — in the T4.2(a) measurement it does stay in band
+/// (0.7 in [0.496, 0.744]; the gun does the killing), and the Red rate (0.08 against the
+/// 0.06 ceiling) is caught, but that is a coincidence of how far the mutation moves the
+/// aggregate, not a guarantee. The unambiguous detector is the dead-weapon guard
 /// (a weapon that fired but never produced a <c>Kill</c> or <c>Hit</c>), which the test
 /// asserts alongside the general failure.</para>
 ///

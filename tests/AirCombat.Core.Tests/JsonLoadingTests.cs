@@ -184,7 +184,10 @@ public class JsonLoadingTests
             // ~148 m/s) while still catching a genuinely implausible speed.
             CheckRange(m.MaxSpeed, 100, 1000, $"{label} max speed (m/s)");
             Assert.True(m.StallSpeed < m.MaxSpeed, $"{label}: stall speed must be below max speed");
-            CheckRange(m.StallSpeed, 50, 200, $"{label} stall speed (m/s)");
+            // The lower bound covers the Bf 110's heavy twin-engine stall (~35 m/s =
+            // 126 km/h, its published figure); the upper bound sits above the fastest
+            // airframe's stall (the MiG-31, ~120+ m/s) while still catching errors.
+            CheckRange(m.StallSpeed, 30, 200, $"{label} stall speed (m/s)");
             CheckRange(m.FuelCapacity, 400, 15_000, $"{label} fuel capacity (kg)");
             Assert.True(m.FuelReserve < m.FuelCapacity, $"{label}: fuel reserve must be below capacity");
             CheckRange(m.FuelBurn, 0.1, 5.0, $"{label} fuel burn (kg/s)");

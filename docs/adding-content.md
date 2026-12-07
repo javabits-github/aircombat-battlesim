@@ -25,11 +25,13 @@ every `*.json` file by its `name` field.
 | `kInduced` | number | Induced-drag factor k (drag = q·S·(Cd0 + k·n²)). |
 | `clAlpha` | number | Lift-curve slope per radian (default 6.0). |
 | `stallAoA` | number | Stall angle of attack, rad (default 0.35). |
-| `maxThrust` | number | Max thrust, N (afterburner, sea level). |
+| `maxThrust` | number | Max thrust, N, sea level. For a jet: the afterburner figure. For a propeller: the **peak** (static) thrust — the cap on the constant-power curve; set it to `propPower · 1000 · 0.85 / maxSpeed` (the loader warns if the two disagree by more than 25%). |
 | `militaryThrust` | number | Military (dry) thrust, N, sea level. Must be ≤ `maxThrust` (equal for a prop — no afterburner, so the pilot's AB logic is a no-op). |
-| `propeller` | bool | `true` = propeller-driven, `false` (default) = jet. The flight model currently treats both the same; the flag exists so a propeller model can branch on it later without a data migration. |
+| `propeller` | bool | `true` = propeller-driven, `false` (default) = jet. The flight model branches on it (T4.2a): a jet gets constant-N thrust with the √(ρ/ρ₀) turbine falloff; a prop gets the constant-power branch T = P·η/v (η = 0.85) from `propPower`, capped at `maxThrust` — a supercharged piston engine holds power with altitude, a turbine does not. |
+| `propPower` | number | Rated shaft power, kW (propeller aircraft only; 0 for jets). **Required** for a propeller (the loader rejects a prop without it — the constant-power branch would be zero thrust). |
+| `criticalMach` | number | Critical Mach number — the start of the wave-drag rise in `cd0` (the shared `FlightModel.WaveDragFraction` shape). Default 0.8 = a generic jet; modern jets ~0.85, early jets 0.72–0.8, WWII props ~0.68–0.74 (for a prop the rise sits far outside its envelope and costs nothing). Must be in [0.3, 1.2]. |
 | `maxG` | number | Sustained max load factor, g. |
-| `maxSpeed` | number | Max airspeed, m/s (drag-divergence cap). |
+| `maxSpeed` | number | Published top speed, m/s. The flight model no longer clamps to it (T4.2a: the top speed emerges from thrust = drag); pilots and the BFM still use it as their reference for "fast". |
 | `stallSpeed` | number | Stall speed, m/s. Must be < `maxSpeed`. |
 | `fuelCapacity` | number | Fuel capacity, kg. |
 | `fuelBurn` | number | Fuel burn, kg/s at full throttle, sea level. |
@@ -58,7 +60,7 @@ every `*.json` file by its `name` field.
   "name": "F-16 Fighting Falcon",
   "mass": 10000, "wingArea": 28.0, "cd0": 0.020, "kInduced": 0.11,
   "maxThrust": 147000, "militaryThrust": 85000, "maxG": 9.0,
-  "maxSpeed": 680, "stallSpeed": 140,
+  "maxSpeed": 680, "criticalMach": 0.85, "stallSpeed": 140,
   "fuelCapacity": 3000, "fuelBurn": 0.9, "fuelReserve": 400,
   "maxAltitude": 18000, "radarRange": 120000, "visualRange": 6000, "irstRange": 12000,
   "rcs": 0.9, "jammerRange": 25000, "jammerPower": 3000, "hasDataLink": true, "stealth": false,
@@ -74,8 +76,9 @@ every `*.json` file by its `name` field.
 
 - Use the airframe's **real** published figures where they exist (the shipped files do).
   The test suite range-checks every field, so a wildly wrong value fails the build — and
-  the plausibility gate (below) compares top speed, thrust-to-weight, and wing loading
-  against the real airframe, so a value that is *in range* but far from reality also fails.
+  the plausibility gate (below) compares top speed, the engine figure (thrust-to-weight
+  for jets, power-to-weight for props), and wing loading against the real airframe, so a
+  value that is *in range* but far from reality also fails.
 - `gunAmmo` is the real cannon capacity for the real cannon (20 mm M61 ≈ 480–920,
   25 mm GAU-22/A ≈ 200, 27 mm ≈ 100–120, 30 mm ≈ 120–150, 23 mm ≈ 200–260). A gunless
   airframe is `0` — it simply can't do gun attacks but still fights with missiles.
@@ -112,12 +115,16 @@ Three layers, from loose to strict:
 
 1. **Loader sanity checks** (`AircraftModelFile.ToModel`): non-positive mass, wing
    area, thrust, or speed are rejected with an `InvalidDataException` (the airframe would
-   be non-physical); every other magnitude is checked too — a zero keeps its documented
-   meaning (no radar / no jammer / no IRST / no gun / no countermeasures), but a *negative*
-   value is rejected (the flight model would otherwise integrate it: negative drag
-   accelerates, negative fuel burns backward, a negative ceiling traps the jet at the
-   ground). A stall speed at or above the max speed, a zero ceiling, or a military thrust
-   above the max is reported as a warning (on `AircraftModelLoader.Warning`, default
+   be non-physical); a propeller without `propPower` is rejected too (the constant-power
+   branch would be zero thrust — an airframe that can never fly), and a `criticalMach`
+   outside [0.3, 1.2] is rejected (the wave-drag rise would sit in nonsense territory);
+   every other magnitude is checked as well — a zero keeps its documented meaning (no
+   radar / no jammer / no IRST / no gun / no countermeasures), but a *negative* value is
+   rejected (the flight model would otherwise integrate it: negative drag accelerates,
+   negative fuel burns backward, a negative ceiling traps the jet at the ground). A stall
+   speed at or above the max speed, a zero ceiling, a military thrust above the max, a
+   `propPower` on a jet, or a prop whose `maxThrust` disagrees with P·η/design speed by
+   more than 25% is reported as a warning (on `AircraftModelLoader.Warning`, default
    `Console.Error`) but still loads. Malformed JSON throws a `JsonException`; a huge
    (but finite) value loads — the gate rejects non-physical data, it does not cap it.
    The whole matrix is pinned by `LoaderFuzzTests` (missing / negative / huge / malformed
@@ -126,10 +133,13 @@ Three layers, from loose to strict:
    a sane band; the airframe carries gun rounds **or** at least one air-to-air missile
    (a weaponless airframe fails); the file count is pinned, so a dropped file is caught.
 3. **Plausibility gate** (`AircraftDataTests`): every real airframe is compared against a
-   reference table of published top speed, thrust-to-weight, and wing loading, with
-   tolerance bands (±15% speed, ±20% T/W, ±25% wing loading). A new *real* airframe must
-   get a row in that table (or be added to the exemption list, like the fictional Fencer)
-   or the gate fails — so a data file that drifts far from the real type can't ship.
+   reference table of published top speed, engine figure, and wing loading, with
+   tolerance bands (±15% speed, ±20% engine figure, ±25% wing loading). The engine figure
+   is thrust-to-weight for jets and power-to-weight (W/kg) for propellers — a piston
+   engine's published rating is its shaft power, not its thrust. A new *real* airframe
+   must get a row in that table (or be added to the exemption list, like the fictional
+   Fencer) or the gate fails — so a data file that drifts far from the real type can't
+   ship.
 
 > **Note for the web viewer:** `AirCombat.Web` embeds `data/aircraft`, `data/missiles` and
 > `data/maps` as resources. A new/changed file shows up in the browser only after a web

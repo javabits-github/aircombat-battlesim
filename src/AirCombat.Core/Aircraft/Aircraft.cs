@@ -282,14 +282,38 @@ public sealed class Aircraft : IEntity
 
     /// <summary>
     /// Effective thrust after damage. <paramref name="densityRatio"/> is the local air
-    /// density relative to standard sea level (weather/altitude already folded in).
+    /// density relative to standard sea level (weather/altitude already folded in) and
+    /// <paramref name="speed"/> the current airspeed (m/s).
+    ///
+    /// <para>Jets: constant-N thrust (afterburner swaps to the max figure) with the
+    /// √(ρ/ρ₀) turbine falloff. Propeller aircraft (T4.2a): the constant-power branch —
+    /// <see cref="PropThrust"/> — the afterburner flag is inert for them (a supercharged
+    /// engine has no afterburner; the data keeps maxThrust = militaryThrust).</para>
     /// </summary>
-    public double EffectiveThrust(bool afterburner, double densityRatio)
+    public double EffectiveThrust(bool afterburner, double densityRatio, double speed)
     {
+        var damageFactor = 0.35 + 0.65 * Integrity;
+        if (Model.Propeller)
+            return PropThrust(damageFactor, speed);
         var baseThrust = afterburner ? Model.MaxThrust : Model.MilitaryThrust;
         var densityFactor = Math.Sqrt(Math.Max(0.0, densityRatio));
-        var damageFactor = 0.35 + 0.65 * Integrity;
         return baseThrust * Throttle * densityFactor * damageFactor;
+    }
+
+    /// <summary>
+    /// Propeller thrust (T4.2a): constant power — T = P·η/v — capped at the peak
+    /// (static) thrust. A supercharged piston engine holds its shaft power with altitude
+    /// (no density falloff, unlike the turbine's √ρ), and the P/v relation is
+    /// density-independent: a propeller trades thrust for speed. The cap binds below the
+    /// design speed (MaxSpeed), where the 1/v curve would otherwise diverge; above it,
+    /// thrust falls as 1/v and the top speed emerges from thrust = drag.
+    /// </summary>
+    public double PropThrust(double damageFactor, double speed)
+    {
+        var v = Math.Max(1.0, speed);
+        var power = Model.PropPower * 1000.0; // kW → W
+        var curve = power * FlightModel.PropellerEfficiency / v;
+        return Math.Min(Model.MaxThrust, curve) * Throttle * damageFactor;
     }
 
     /// <summary>3D distance (meters) from this aircraft to a world point.</summary>

@@ -10,6 +10,13 @@ namespace AirCombat.Core;
 ///
 /// The pilot writes TurnCommand (rad/s), ClimbCommand (m/s), Throttle and Afterburner;
 /// the model resolves them against physical limits.
+///
+/// <para><b>Era-appropriate thrust (T4.2a).</b> Jets get constant-N thrust with the
+/// √(ρ/ρ₀) turbine falloff; propeller aircraft get the constant-power branch
+/// (T = P·η/v, capped at the peak/static thrust). Drag carries a wave-drag rise past
+/// the airframe's critical Mach (the shared <see cref="WaveDragFraction"/> shape), and
+/// there is no top-speed clamp: a full-throttle airframe settles at its thrust = drag
+/// equilibrium, so a prop's speed and a jet's ceiling are physical, not plateaus.</para>
 /// </summary>
 public static class FlightModel
 {
@@ -18,9 +25,59 @@ public static class FlightModel
     /// <summary>Standard sea-level air density (kg/m³).</summary>
     public const double SeaLevelDensity = 1.225;
 
+    /// <summary>
+    /// Propeller efficiency (T4.2a): the peak efficiency of a WWII constant-speed metal
+    /// propeller, ~0.85 near its design advance ratio. Lumped: the real curve peaks at
+    /// the design point and falls off either side; the 1/v shape of
+    /// <see cref="Aircraft.PropThrust"/> captures the high-speed side and the
+    /// static-thrust cap the low-speed side.
+    /// </summary>
+    public const double PropellerEfficiency = 0.85;
+
     /// <summary>ISA-ish exponential density falloff, scale height 8.5 km.</summary>
     public static double AirDensity(double altitude, double seaLevelDensity = SeaLevelDensity) =>
         seaLevelDensity * Math.Exp(-Math.Max(0, altitude) / 8500.0);
+
+    /// <summary>
+    /// ISA speed of sound (m/s): 340.3 at sea level, falling with the 0.0065 K/m lapse
+    /// rate to the 11 km tropopause, constant above. The shared atmosphere of the
+    /// aircraft flight model and the missile energy model (T4.2a moved it here;
+    /// <c>MissileKinematics</c> delegates).
+    /// </summary>
+    public static double SpeedOfSound(double altitude)
+    {
+        const double t0 = 288.15;      // K at sea level
+        const double a0 = 340.3;        // m/s at sea level
+        const double lapse = 0.0065;    // K/m (troposphere)
+        const double tropopause = 11_000.0; // m
+        var t = altitude < tropopause ? t0 - lapse * altitude : t0 - lapse * tropopause;
+        return a0 * Math.Sqrt(t / t0);
+    }
+
+    /// <summary>
+    /// The wave-drag fraction (T4.2a): the extra drag (as a multiple of <c>Cd0</c>) from
+    /// transonic/supersonic wave drag, anchored on the airframe's critical Mach number.
+    /// Zero below it, a linear rise through the drag-divergence region to a peak
+    /// (+1.0×Cd0, 2× total) at critical+0.3, then a decay to the supersonic plateau
+    /// (+0.5×Cd0, 1.5× total) by critical+1.7, held above — the same shape the missile
+    /// energy model uses (T4.1a, with a fixed critical Mach of 0.8). For a WWII prop
+    /// (critical ~0.7) the rise sits far outside its envelope, so it costs nothing; for
+    /// a jet it is what replaces the old MaxSpeed clamp: the drag rise, not a hard cap,
+    /// is what sets the top speed.
+    /// </summary>
+    public static double WaveDragFraction(double mach, double criticalMach)
+    {
+        const double riseSpan = 0.3;   // critical Mach → peak
+        const double peak = 1.0;       // +1.0×Cd0 at the peak (2× total)
+        const double plateau = 0.5;    // the supersonic plateau (1.5× total)
+        const double settleSpan = 1.4; // peak → plateau
+        var peakMach = criticalMach + riseSpan;
+        if (mach < criticalMach) return 0.0;
+        if (mach < peakMach) return peak * (mach - criticalMach) / riseSpan;
+        var settleMach = peakMach + settleSpan;
+        if (mach < settleMach) return plateau + (peak - plateau) * (settleMach - mach) / settleSpan;
+        return plateau;
+    }
 
     /// <summary>
     /// Integrate one physics step.
@@ -121,9 +178,16 @@ public static class FlightModel
         // computed from the *capped* lift coefficient (L11) — a deep stall doesn't keep
         // growing drag the way the uncapped required-cl would imply.
         var clDrag = Math.Min(cl, m.ClAlpha * m.StallAoA);
-        var cd = m.Cd0 * (1.0 + 0.6 * (1.0 - a.Integrity)) + m.KInduced * clDrag * clDrag;
+        // Wave drag (T4.2a): past the airframe's critical Mach the drag-divergence rise
+        // multiplies the parasitic term (the shared shape, anchored on CriticalMach).
+        var mach = v / SpeedOfSound(a.Altitude);
+        var cd = m.Cd0 * (1.0 + 0.6 * (1.0 - a.Integrity)) * (1.0 + WaveDragFraction(mach, m.CriticalMach))
+               + m.KInduced * clDrag * clDrag;
         var drag = q * m.WingArea * cd;
-        var thrust = a.EngineOn ? a.EffectiveThrust(a.Afterburner, densityRatio) : 0;
+        // Jets: constant-N thrust with the √ρ altitude falloff. Props (T4.2a): the
+        // constant-power branch T = P·η/v, capped at the peak (static) thrust — the
+        // speed argument is what makes it a propeller, not a slow jet.
+        var thrust = a.EngineOn ? a.EffectiveThrust(a.Afterburner, densityRatio, v) : 0;
         var gamma = Math.Asin(MathUtil.Clamp(a.ClimbRate / v, -1, 1));
         var dvDt = (thrust - drag) / m.Mass - G * Math.Sin(gamma);
 
@@ -137,9 +201,12 @@ public static class FlightModel
             a.ClimbRate = Math.Min(a.ClimbRate, -20);
         }
 
-        // The lower bound can't exceed MaxSpeed (L12): a model with MaxSpeed < 40 would
-        // otherwise get a degenerate clamp (min > max).
-        newV = MathUtil.Clamp(newV, Math.Min(40, m.MaxSpeed), m.MaxSpeed);
+        // Speed floor only (T4.2a): there is no upper bound. The top speed emerges from
+        // thrust = drag — a prop's P/v curve and the wave-drag rise both fall off, so a
+        // full-throttle airframe settles at its equilibrium speed instead of plateauing
+        // at a clamp (the old MaxSpeed cap made every envelope a flat line). The floor
+        // is a stall safety net (40 m/s, or MaxSpeed when that is lower).
+        newV = Math.Max(newV, Math.Min(40, m.MaxSpeed));
 
         // --- Climb: limited by excess power and the service ceiling ---
         // All (thrust - drag) power not needed to hold speed goes to climbing:

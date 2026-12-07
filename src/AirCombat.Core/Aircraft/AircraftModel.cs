@@ -37,23 +37,48 @@ public sealed class AircraftModel
     /// </summary>
     public double StallAoA { get; init; } = 0.35; // ~20°
 
-    /// <summary>Max thrust in N (afterburner, sea level).</summary>
+    /// <summary>
+    /// Max thrust in N, sea level. For a jet: the afterburner figure (the flight model
+    /// uses <see cref="MilitaryThrust"/> without it). For a propeller (T4.2a): the peak
+    /// (static) thrust — the cap on the constant-power curve T = P·η/v.
+    /// </summary>
     public required double MaxThrust { get; init; }
 
-    /// <summary>Military (dry) thrust in N, sea level.</summary>
+    /// <summary>Military (dry) thrust in N, sea level. For a propeller this equals maxThrust (a supercharged engine has no afterburner); the propeller branch ignores it.</summary>
     public required double MilitaryThrust { get; init; }
 
     /// <summary>
     /// Whether this airframe is propeller-driven (true) or a jet (false, the default).
-    /// The flight model currently treats both the same (Tier 2 adds a propeller model);
-    /// this flag lets it branch later without a data migration.
+    /// The flight model branches on it (T4.2a): a jet gets constant-N thrust, a prop
+    /// the constant-power branch (<see cref="PropPower"/> turned into T = P·η/v, capped
+    /// at <see cref="MaxThrust"/>).
     /// </summary>
     public bool Propeller { get; init; }
+
+    /// <summary>
+    /// Rated shaft power in kW (propeller aircraft only; 0 for jets). The propeller
+    /// branch of the flight model (T4.2a) turns this into thrust: T = P·η/v, capped at
+    /// <see cref="MaxThrust"/> (the peak/static thrust).
+    /// </summary>
+    public double PropPower { get; init; }
+
+    /// <summary>
+    /// Critical Mach number (T4.2a): the Mach number at which the wave-drag rise in
+    /// <see cref="Cd0"/> begins (the shared shape is
+    /// <see cref="FlightModel.WaveDragFraction"/>). Zero below it; for a WWII prop
+    /// (~0.7) the rise sits far outside its envelope, for a jet it is what sets the top
+    /// speed (no clamp). Default 0.8 = a generic jet.
+    /// </summary>
+    public double CriticalMach { get; init; } = 0.8;
 
     /// <summary>Sustained max load factor (g).</summary>
     public required double MaxG { get; init; }
 
-    /// <summary>Max airspeed in m/s (drag-divergence cap).</summary>
+    /// <summary>
+    /// Published top speed in m/s. The flight model no longer clamps to it (T4.2a: the
+    /// top speed emerges from thrust = drag); pilots and the BFM still use it as their
+    /// reference for "fast" (yo-yo and energy-management triggers).
+    /// </summary>
     public required double MaxSpeed { get; init; }
 
     /// <summary>Stall speed in m/s.</summary>

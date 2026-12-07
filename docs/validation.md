@@ -132,33 +132,34 @@ The sources:
   constraints) — [400, 1200] s. The WWII dogfight kills within 1–5 minutes — [60, 300] s.
 
 **Status against the measured baseline** (the 100-seed numbers in
-[Measured baselines](#measured-baselines-100-seeds-measured-2026-12-05-after-t41b)):
+[Measured baselines](#measured-baselines-100-seeds-measured-2026-12-06-after-t42a)):
 
 | Engagement | Failing anchors | Passing anchors |
 |---|---|---|
-| `F16vMig29` | 4 — all four modern missiles (AIM-120D 0.011, AIM-9X 0.0024, R-27 0, R-73 0.0015: below the 0.1 floor) | gun (0.00007 ≤ 1/600), ratio (13 ≥ 2.0), TTFK (606 s) |
-| `SpitfirevBf109` | none — the one engagement inside every anchor | gun (0.00094 in [1/4500, 1/600]), ratio (1.85 in [0.8, 2.0]), TTFK (117.8 s) |
-| `F22vSu35` | 4 — all four modern missiles (AIM-120D 0.023, AIM-9X 0.010, R-77 0.0049, R-73 0.0013: below the 0.1 floor) | gun (0.00006 ≤ 1/600), ratio (5.17 ≥ 1.5), TTFK (477 s) |
+| `F16vMig29` | 4 — all four modern missiles (AIM-120D 0.0069, AIM-9X 0, R-27 0, R-73 0: below the 0.1 floor) | gun (0.00068 ≤ 1/600), ratio (12.4 ≥ 2.0), TTFK (607.7 s) |
+| `SpitfirevBf109` | none — the one engagement inside every anchor | gun (0.00122 in [1/4500, 1/600]), ratio (1.71 in [0.8, 2.0]), TTFK (72.4 s) |
+| `F22vSu35` | 4 — all four modern missiles (AIM-120D 0.033, AIM-9X 0.016, R-77 0.0052, R-73 0: below the 0.1 floor) | gun (0.00069 ≤ 1/600), ratio (17.86 ≥ 1.5), TTFK (560.3 s) |
 
-The failing set is the **known gap**: the model's per-shot Pk (0.0013–0.023) sits an
-order of magnitude or more below the published single-shot Pk (0.3–0.8), and the R-27
-has zero kills. This is an honest signal, not a defect of the harness — the anchors are
-informational until the Tier 4 exit: `--validate` prints them but exits on the guard
-only, and the Slow canary (`OutcomeDistributionTests`) asserts the guard passes while
-pinning this exact failing set, so the moment T4.3 (missile guidance and engagement
-depth) closes the gap the pin fails on purpose and the docs get updated. The Tier 4 exit
-(roadmap) asks for the IR/BVR Pk inside these externally anchored bands, with the
-gate/flyout disagreement small and reported (unit c delivered the measurement).
+The failing set is the **known gap** (unchanged in shape by T4.2(a)): the model's
+per-shot Pk (0–0.033) sits an order of magnitude or more below the published single-shot
+Pk (0.3–0.8), and the R-27, the F16vMig29 R-73, and the F22vSu35 R-73 have zero kills.
+This is an honest signal, not a defect of the harness — the anchors are informational
+until the Tier 4 exit: `--validate` prints them but exits on the guard only, and the
+Slow canary (`OutcomeDistributionTests`) asserts the guard passes while pinning this
+exact failing set, so the moment T4.3 (missile guidance and engagement depth) closes
+the gap the pin fails on purpose and the docs get updated. The Tier 4 exit (roadmap)
+asks for the IR/BVR Pk inside these externally anchored bands, with the gate/flyout
+disagreement small and reported (unit c delivered the measurement).
 
-## Measured baselines (100 seeds, measured 2026-12-05 after T4.1(b))
+## Measured baselines (100 seeds, measured 2026-12-06 after T4.2(a))
 
 | Engagement | Blue kills | Red kills | Kill ratio | Battles W/L/T | Decisive ends | Median TTK¹ | Survivors B/R | Crashes B/R | Landed B/R |
 |---|---|---|---|---|---|---|---|---|---|
-| `F16vMig29` | 13 | 1 | 13.0 | 11/0/89 | 0 | 606.1 s² | 799 / 787 | 0 / 0 | 0 / 0 |
-| `SpitfirevBf109` | 170 | 92 | 1.85 | 51/18/31 | 100 | 117.8 s² | 544 / 624 | 164 / 6 | 217 / 590 |
-| `F22vSu35` | 31 | 6 | 5.17 | 29/6/65 | 0 | 477.3 s² | 794 / 769 | 0 / 0 | 0 / 0 |
+| `F16vMig29` | 62 | 5 | 12.4 | 51/2/47 | 0 | 607.7 s² | 795 / 738 | 0 / 0 | 0 / 0 |
+| `SpitfirevBf109` | 181 | 106 | 1.71 | 61/21/18 | 100 | 72.4 s² | 465 / 569 | 229 / 50 | 159 / 519 |
+| `F22vSu35` | 125 | 7 | 17.86 | 74/3/23 | 0 | 560.3 s² | 792 / 673 | 1 / 2 | 0 / 0 |
 
-¹ Median over the battles that had kills (12, 92, and 35 of the 100 respectively).
+¹ Median over the battles that had kills.
 ² The first kill is convergence-bound in the BVR engagements: the sides start ~280 km
 apart and close on the center before any shot is possible.
 
@@ -166,44 +167,74 @@ Per-weapon Pk (kills per shot, aggregated over the 100 seeds):
 
 | Engagement | Weapon | Shots | Kills | Pk |
 |---|---|---|---|---|
-| `F16vMig29` | AIM-120D | 812 | 9 | 0.01108 |
-| | AIM-9X | 423 | 1 | 0.00236 |
-| | gun | 43 367 | 3 | 0.00007 |
-| | R-27 | 578 | 0 | 0 |
-| | R-73 | 661 | 1 | 0.00151 |
-| `SpitfirevBf109` | gun | 278 170 | 262 | 0.00094 |
-| `F22vSu35` | AIM-120D | 902 | 21 | 0.02328 |
-| | AIM-9X | 803 | 8 | 0.00996 |
-| | gun | 49 770 | 3 | 0.00006 |
-| | R-73 | 764 | 1 | 0.00131 |
-| | R-77 | 819 | 4 | 0.00488 |
+| `F16vMig29` | AIM-120D | 868 | 6 | 0.00691 |
+| | AIM-9X | 800 | 0 | 0 |
+| | gun | 89 902 | 61 | 0.00068 |
+| | R-27 | 719 | 0 | 0 |
+| | R-73 | 1 206 | 0 | 0 |
+| `SpitfirevBf109` | gun | 235 804 | 287 | 0.00122 |
+| `F22vSu35` | AIM-120D | 1 057 | 35 | 0.03311 |
+| | AIM-9X | 1 292 | 21 | 0.01625 |
+| | gun | 101 960 | 70 | 0.00069 |
+| | R-73 | 1 321 | 0 | 0 |
+| | R-77 | 1 146 | 6 | 0.00524 |
 
 ### Reading the baselines
 
-- **F16vMig29 — still matches the historical expectation, re-anchored after T4.1(b).**
-  The F-16 edge (ratio 13) far exceeds the documented ≥2× threshold and never loses the
-  aggregate (13 vs 1; 11 of 100 battles won, none lost, 89 tied). The T4.1(b) two-body
-  gate and the SARH illumination model made the defender honest and retired the long shots,
-  so the edge widened from the pre-b 2.50 to 13 — the AIM-120D's fire-and-forget advantage,
-  and the R-27's dependence on a *live* radar return (it is blinded whenever the launcher's
-  radar is jammed or the target leaves the ±60° gimbal), are now both modeled. The F-16's
-  13 kills split 9×AIM-120D + 1×AIM-9X + 3×gun (the gun is a shared tally); the MiG-29's
-  single kill is an R-73. The R-27 fired 578 shots and wounded targets but finished none —
-  the damaging-hit guard, not the kill count, is what says it is live. The first kill comes
-  at median 606 s (was 469 s pre-b) because the gate enforces a realistic NEZ instead of
-  blessing the old 76–86 km shots against a non-defending target: the sides must close
-  before either can shoot. BVR engagements still kill few (14 across 1600 aircraft), so the
-  edge shows in lethality, not a wipe (0 decisive ends).
-- **F22vSu35 — the F-22's edge widened under the honest gate.** The F-22 edge (ratio
-  5.17) is *up* from the T4.1(a) 2.17: the honest NEZ retires the Su-35's long shots
-  more than the stealthy F-22's, because the F-22 sees and shoots first and the Su-35
-  must close into a defended envelope, and the Su-35's SARH R-77 is further weakened by
-  its dependence on a live radar return (blinded by the F-22's jamming and the gimbal when
-  the Su-35 turns cold). The F-22 still wins decisively (31 vs 6; 29 of 100 battles, never
-  loses the aggregate). The F-22's kills split 21×AIM-120D + 8×AIM-9X + 3×gun; the Su-35's
-  6 split 4×R-77 + 1×R-73 + 1×gun. The gun Pk fell (0.00023→0.00006) because the changed
-  missile flow leaves fewer targets in a gunnable state — the band is re-anchored. 0
-  decisive ends.
+- **F16vMig29 — still matches the historical expectation, re-anchored after T4.2(a).**
+  The F-16 edge (ratio 12.4) far exceeds the documented ≥2× threshold and never loses
+  the aggregate (62 vs 5; 51 of 100 battles won, 2 lost, 47 tied). The T4.1(b) two-body
+  gate and the SARH illumination model (the AIM-120D's fire-and-forget advantage, and
+  the R-27's dependence on a *live* radar return — it is blinded whenever the launcher's
+  radar is jammed or the target leaves the ±60° gimbal) are still what shape the edge.
+  T4.2(a) raised absolute lethality: the F-16's kills rose 13→62 (the gun did 3→61 of
+  them) because the MiG-29 now flies its thrust = drag equilibrium — wave drag past its
+  0.8 critical Mach, no top-speed clamp — which is *slower* than the old clamped
+  plateau; a slower defender is easier to intercept and easier to gun. The MiG-29's 5
+  kills are all gun (its missiles wounded targets but finished none — the damaging-hit
+  guard, not the kill count, is what says they are live). The first kill comes at median
+  607.7 s (was 606 s pre-T4.2a): the gate's NEZ-bound opening is unchanged, so the
+  convergence time barely moved. BVR engagements still kill few (67 across 1600
+  aircraft), so the edge shows in lethality, not a wipe (0 decisive ends).
+- **F22vSu35 — the F-22's edge widened under the physical top speeds.** The F-22 edge
+  (ratio 17.86) is *up* from the T4.1(b) 5.17: the Su-35 now flies its thrust = drag
+  equilibrium (wave drag past its 0.8 critical Mach, no clamp) — slower than the old
+  clamped plateau — and a slower defender is easier for the stealthy F-22 to intercept
+  and gun (the F-22's kills rose 31→125, the gun doing 3→70 of them). The F-22 still
+  wins decisively (125 vs 7; 74 of 100 battles, never loses the aggregate). The F-22's
+  kills split 35×AIM-120D + 21×AIM-9X + 70×gun; the Su-35's 7 are all gun. The
+  AIM-120D Pk rose (0.02328→0.03311) and the AIM-9X Pk rose (0.00996→0.01625) — the
+  slower Su-35 is a more interceptable target. The first kill came later (median 560.3 s,
+  was 477 s): the slower Su-35 takes longer to close into a killable state. 0 decisive
+  ends.
+- **SpitfirevBf109 — the edge narrowed toward the historical near-parity.** The measured
+  kill ratio (1.71, Spitfire-favoring) moved from the T4.1 1.85 toward the near-parity
+  expectation (Battle of Britain claimed ~1.8:1; postwar analysis ~1:1–1.2:1): the
+  constant-power branch and the deleted clamp changed *both* props' speed and energy
+  behaviour, narrowing the Spitfire edge. The picture is still two-sided: the Spitfire
+  wins the *kill count* (181 vs 106; 61 of 100 battles) but loses the *survival count*
+  (465 vs 569 airframes — it trades at a net loss: 181 killed + 229 crashed vs the
+  Bf 109's 106 + 50). Every battle ends decisively (fuel exhaustion lands jets). The
+  drivers, in order of weight:
+  1. **Gun ammo.** The Spitfire carries 2400 rounds, the Bf 109 410 — a 6× sustained
+     gun platform. The single-caliber gun model scores every round the same, so the
+     ammo count dominates; historically the Bf 109's edge was *per-round* lethality
+     (20 mm cannon vs the Spitfire's .303 Brownings), which this model does not
+     capture. (The gun Pk of ~0.12% is in the right historical order of magnitude for
+     a guns-only fight; it rose 0.00094→0.00122 because slower targets are more
+     forgiving to the gun.)
+  2. **Fuel endurance.** Usable fuel (capacity − reserve, at burn 1.0) is 850 s for
+     the Spitfire, 740 s for the Bf 109 — so the Bf 109s land earlier (519 vs 159
+     landings) and stop fighting.
+  3. **Energy.** The Bf 109's speed advantage lets it disengage and land safely; the
+     Spitfire bleeds altitude in the small 20 km box and crashes (229 vs 50).
+  
+  The bands below pin this *measured* baseline (regression detection). The residual
+  divergence from historical near-parity is an open model question — the single-caliber
+  gun model and the ammo data are the likely levers (the per-aircraft gun model lands
+  in T4.2(b)) — and is flagged for a future realism pass rather than tuned away here:
+  the harness records what the model does, and a deliberate balance change updates the
+  bands consciously.
 - **What T4.1(a) changed.** The flyout fidelity pass (propellant mass burned through the
   flight, drag integrated at the current altitude, the real wave-drag shape, the L2
   launch model, the 0.25·max-range loft threshold) made every missile fly a physically
@@ -225,30 +256,22 @@ Per-weapon Pk (kills per shot, aggregated over the 100 seeds):
   retires the long shots that used to connect against a non-defending target and the
   defender now turns cold — the honest direction for realism, though it moves the tier's
   ≥0.1 Pk target further out.
-- **SpitfirevBf109 — diverges from the historical expectation; documented, not blessed
-  as "historical".** The measured kill ratio (1.85, Spitfire-favoring) is more
-  lopsided than the near-parity expectation, and the picture is two-sided: the
-  Spitfire wins the *kill count* (170 vs 92; 51 of 100 battles) but loses the
-  *survival count* (544 vs 624 airframes — it trades at a net loss: 170 killed +
-  164 crashed vs the Bf 109's 92 + 6). The drivers, in order of weight:
-  1. **Gun ammo.** The Spitfire carries 2400 rounds, the Bf 109 410 — a 6× sustained
-     gun platform. The single-caliber gun model scores every round the same, so the
-     ammo count dominates; historically the Bf 109's edge was *per-round* lethality
-     (20 mm cannon vs the Spitfire's .303 Brownings), which this model does not
-     capture. (The gun Pk of ~0.09% is in the right historical order of magnitude for
-     a guns-only fight.)
-  2. **Fuel endurance.** Usable fuel (capacity − reserve, at burn 1.0) is 850 s for
-     the Spitfire, 740 s for the Bf 109 — so the Bf 109s land earlier (590 vs 217
-     landings) and stop fighting.
-  3. **Energy.** The Bf 109's speed advantage (210 vs 182 m/s) lets it disengage and
-     land safely; the slower Spitfire bleeds altitude in the small 20 km box and
-     crashes (164 vs 6).
-  
-  The bands below pin this *measured* baseline (regression detection). The divergence
-  from historical near-parity is an open model question — the single-caliber gun model
-  and the ammo data are the likely levers — and is flagged for a future realism pass
-  rather than tuned away here: the harness records what the model does, and a
-  deliberate balance change updates the bands consciously.
+- **What T4.2(a) changed.** The propeller branch, the wave-drag rise past each airframe's
+  critical Mach, and the deleted top-speed clamp moved every airframe to its physical
+  thrust = drag equilibrium — props and jets alike no longer plateau at `maxSpeed`. The
+  net effect on the baselines: **the red jets (MiG-29, Su-35) fly slower** (wave drag
+  past their 0.8 critical Mach caps their equilibrium well below the old clamped
+  plateau), so they are easier to intercept and easier to gun — the blue kill rates rose
+  ~5× (F16vMig29 0.13→0.62, F22vSu35 0.31→1.25) and the gun Pk rose ~10× in both BVR
+  engagements (0.00007→0.00068, 0.00006→0.00069 — slower targets are more forgiving to
+  the gun, and the battles spend more time in gunnable states). The F-16's AIM-120D Pk
+  moved the other way (0.01108→0.00691): the F-16 itself now flies slower (its own
+  equilibrium fell under wave drag), which changes its launch geometry and the terminal
+  approach. The WWII dogfight's ratio narrowed toward parity (1.85→1.71) and its first
+  kill came faster (117.8→72.4 s — the props now close at their physical speeds). The
+  external-anchor failing set is unchanged (all eight modern-missile Pk anchors still
+  fail; guns, ratios, and TTFKs still pass), so the known gap to T4.3 is the same gap —
+  only the baselines around it moved.
 
 ## The bands
 
@@ -281,18 +304,18 @@ it — every check in band. The narrowed rule is uniform and character-preservin
 1.2× ceiling on every band, and a 0.8× floor where the band already had one. 0-floor
 bands keep their floor — the zero-damage side of a missile is the dead-weapon guard's
 duty, and a more lopsided win for the banded side is not a regression — and a
-0-baseline Pk (the R-27) keeps its fixed ceiling. Measured over the 100-seed baseline:
-the unmutated model stays in band, and the halved motor now fails four checks in
-F16vMig29 (the Blue kill rate 0.2, the AIM-120D Pk, the AIM-9X Pk, and the gun Pk) and
-three in F22vSu35 (the AIM-120D Pk, the R-73 Pk, and the gun Pk) — the mutation check
-([below](#mutation-check-t41f)) pins the catastrophic zero-motor case, and the halved
-motor is the sensitivity reference the headroom must catch.
+0-baseline Pk keeps its fixed ceiling. **T4.2(a) re-derived the bands on the new
+baseline** (the physical top speeds moved every measured value, so the old bands would
+have failed the unmutated model): the same ±20% rule, the same character, new
+baselines. The mutation check ([below](#mutation-check-t41f)) re-measures the halved
+motor against the re-derived bands — it asserts at least one Pk or kill-rate failure,
+so it tracks the re-derivation without pinning knife-edge numbers.
 
 | Engagement | Blue kill rate | Red kill rate | Min ratio | Direction | Median TTFK | Pk bands |
 |---|---|---|---|---|---|---|
-| `F16vMig29` | [0.104, 0.156] (base 0.13) | [0, 0.012] (base 0.01) | ≥ 2.0 (base 13) | Blue never loses | [485, 727] s (base 606.1) | AIM-120D [0.0088, 0.0133]; R-27 [0, 0.02]; R-73 [0, 0.0018]; AIM-9X [0, 0.0028]; gun [0.000056, 0.000084] |
-| `SpitfirevBf109` | [1.36, 2.04] (base 1.70) | [0.73, 1.10] (base 0.92) | ≥ 1.2 (base 1.85) | — (ratio band pins it) | [94, 141] s (base 117.8) | gun [0.00075, 0.00113] |
-| `F22vSu35` | [0.248, 0.372] (base 0.31) | [0, 0.072] (base 0.06) | ≥ 1.5 (base 5.17) | Blue never loses | [382, 573] s (base 477.3) | AIM-120D [0.0186, 0.0279]; R-77 [0, 0.0059]; R-73 [0, 0.0016]; AIM-9X [0, 0.012]; gun [0.000048, 0.000072] |
+| `F16vMig29` | [0.496, 0.744] (base 0.62) | [0, 0.06] (base 0.05) | ≥ 2.0 (base 12.4) | Blue never loses | [486, 729] s (base 607.7) | AIM-120D [0.00553, 0.00829]; R-27 [0, 0.02]; R-73 [0, 0.0018]; AIM-9X [0, 0.0028]; gun [0.00054, 0.00082] |
+| `SpitfirevBf109` | [1.448, 2.172] (base 1.81) | [0.848, 1.272] (base 1.06) | ≥ 1.2 (base 1.71) | — (ratio band pins it) | [58, 87] s (base 72.4) | gun [0.00098, 0.00146] |
+| `F22vSu35` | [1.0, 1.5] (base 1.25) | [0, 0.084] (base 0.07) | ≥ 1.5 (base 17.86) | Blue never loses | [448, 672] s (base 560.3) | AIM-120D [0.0265, 0.0397]; R-77 [0, 0.00629]; R-73 [0, 0.0016]; AIM-9X [0, 0.0195]; gun [0.00055, 0.00083] |
 
 The per-weapon Pk bands carry a specific duty beyond the aggregate ratio: a
 guidance-model regression that *preserves* the aggregate ratio (the T3.4(d1) failure
@@ -300,20 +323,22 @@ mode — the R-27 behaving like the fire-and-forget AIM-120D) would still swap t
 sides' missile Pk and fail these.
 
 > **The AIM-120D Pk is still below the T4.1 tier target.** The bands above are
-> regression headroom around the *measured* baseline (0.01108 in F16vMig29), not an
+> regression headroom around the *measured* baseline (0.00691 in F16vMig29), not an
 > assertion that the baseline is realistic — the external anchors say the same from the
-> other side: 0.01108 is below the published 0.1 floor
+> other side: 0.00691 is below the published 0.1 floor
 > ([External anchors](#external-anchors-t41e)). The T4.1 acceptance asks for the
 > AIM-120D Pk to rise into a defensible range (target ≥ 0.1 in F16vMig29) *without
 > editing any `pk` value* — the shortfall is kinematic, not a Pk calibration. T4.1(a)
-> moved it 0.010→0.0126; T4.1(b) settled it at 0.01108, because the honest gate retires
-> the longest shots that used to connect against a non-defending target while the
-> defender now turns cold and the surviving shots are closer. The F-16's *edge* is
-> restored by the SARH illumination asymmetry (the fire-and-forget advantage, and the
-> R-27's dependence on a live radar return), not by a Pk knob: 13/1 (13×) versus the
-> pre-b 15/6 (2.5×). The remaining gap to 0.1 is T4.3 work (missile guidance and
-> engagement depth) — the anchors pin it as a known gap until then — not a reason to
-> widen the gate or edit a `pk`.
+> moved it 0.010→0.0126; T4.1(b) settled it at 0.01108 (the honest gate retires the
+> longest shots that used to connect against a non-defending target while the defender
+> now turns cold and the surviving shots are closer); T4.2(a) moved it to 0.00691 —
+> the F-16 itself now flies its slower wave-drag equilibrium, which changes its launch
+> geometry and the terminal approach (the shot count rose 812→868, the kills fell
+> 9→6). The F-16's *edge* is restored by the SARH illumination asymmetry (the
+> fire-and-forget advantage, and the R-27's dependence on a live radar return), not by
+> a Pk knob: 62/5 (12.4×) after T4.2(a). The remaining gap to 0.1 is T4.3 work
+> (missile guidance and engagement depth) — the anchors pin it as a known gap until
+> then — not a reason to widen the gate or edit a `pk`.
 
 ## The no-escape gate (T4.1b)
 
@@ -394,18 +419,18 @@ on a live radar return (blinded by the F-16's jamming and by the gimbal when the
 turns cold) — not a `pk` knob.
 
 **Honest residual.** Even with the gate and the SARH model, short-range arrival is only
-~23–25% (10-seed `shotstats`: AIM-120D 57 shots at 0–5 km, 13 fuzed; 28 at 5–10 km, 15
-fuzed). The dominant limiter is the terminal guidance/turn budget against a defending
-target at close range, not the gate: 82% of shots are already inside any no-escape range,
-so the gate cannot move the shot count much. That residual is now measured per weapon by
-the [gate/flyout agreement](#gate-flyout-agreement-t41c) diagnostic (unit c), and the Pk
-gap it leaves is tracked by the external anchors (unit e). Neither is a reason to widen
-the gate.
+~24–35% (100 seeds, the [gate/flyout agreement table](#measured-100-seeds-the-post-t42a-model):
+AIM-120D 24.3% in F16vMig29, 35.1% in F22vSu35). The dominant limiter is the terminal
+guidance/turn budget against a defending target at close range, not the gate: the
+majority of shots are already inside any no-escape range, so the gate cannot move the
+shot count much. That residual is now measured per weapon by the [gate/flyout agreement](#gate-flyout-agreement-t41c)
+diagnostic (unit c), and the Pk gap it leaves is tracked by the external anchors
+(unit e). Neither is a reason to widen the gate.
 
 **Live-vs-gate coarseness (known, accepted).** The gate integration uses the target's
 *true* state (a deterministic stand-in for the live, noisy CA-Kalman estimate) and ignores
 the seeker's range/reacquire — so it is a near-perfect predictor in a tail-chase and
-optimistic in a crossing. The measured optimism is large, not slight: 62–99% of the
+optimistic in a crossing. The measured optimism is large, not slight: 65–99% of the
 shots the gate blesses expire short of the target (the [gate/flyout agreement
 diagnostic](#gate-flyout-agreement-t41c) below quantifies it per weapon). The canonical
 geometry is level (a flat line of sight, a level defender): the altitude differential and
@@ -438,18 +463,18 @@ report-only: it bands nothing and changes no behaviour — it makes the disagree
 visible and measurable, so a gate calibration (or a regression in one) shows up in the
 report instead of hiding in the Pk.
 
-### Measured (100 seeds, the post-T4.1(b) model)
+### Measured (100 seeds, the post-T4.2(a) model)
 
 | Engagement | Weapon | Predicted | Reached | Expired short | Disagreement |
 |---|---|---|---|---|---|
-| F16vMig29 | AIM-120D (ARH) | 812 | 205 | 607 | 74.8% |
-| F16vMig29 | AIM-9X (IR) | 423 | 64 | 359 | 84.9% |
-| F16vMig29 | R-27 (SARH) | 578 | 3 | 575 | 99.5% |
-| F16vMig29 | R-73 (IR) | 661 | 80 | 581 | 87.9% |
-| F22vSu35 | AIM-120D (ARH) | 902 | 340 | 562 | 62.3% |
-| F22vSu35 | AIM-9X (IR) | 803 | 210 | 593 | 73.9% |
-| F22vSu35 | R-73 (IR) | 764 | 70 | 694 | 90.8% |
-| F22vSu35 | R-77 (SARH) | 819 | 308 | 511 | 62.4% |
+| F16vMig29 | AIM-120D (ARH) | 868 | 211 | 657 | 75.7% |
+| F16vMig29 | AIM-9X (IR) | 800 | 159 | 641 | 80.1% |
+| F16vMig29 | R-27 (SARH) | 719 | 6 | 713 | 99.2% |
+| F16vMig29 | R-73 (IR) | 1 206 | 190 | 1 016 | 84.3% |
+| F22vSu35 | AIM-120D (ARH) | 1 057 | 371 | 686 | 64.9% |
+| F22vSu35 | AIM-9X (IR) | 1 292 | 301 | 991 | 76.7% |
+| F22vSu35 | R-73 (IR) | 1 321 | 166 | 1 155 | 87.4% |
+| F22vSu35 | R-77 (SARH) | 1 146 | 365 | 781 | 68.2% |
 
 The gate is an **upper bound** on reachability: a large fraction of the shots it blesses
 never reach the target. Two factors drive the disagreement, in that order:
@@ -459,9 +484,9 @@ never reach the target. Two factors drive the disagreement, in that order:
    the target's *true* state — a perfect estimator. The live missile steers on the noisy
    seeker / midcourse picture, and the wasted corrections bleed the energy margin: a
    flight the gate predicts as "just enough" burns out short (`OutOfEnergy`).
-2. **Decoys — secondary (0–52% of the expired-short shots; the gate models no
-   countermeasures).** A decoyed shot coasts off and burns out. Older seekers (the R-27,
-   the R-73) lock onto the decoy permanently — 16% and 52% of their F16vMig29
+2. **Decoys — secondary (the gate models no countermeasures).** A decoyed shot coasts
+   off and burns out. Older seekers (the R-27, the R-73) lock onto the decoy
+   permanently — at the T4.1(b) measurement, 16% and 52% of their F16vMig29
    expired-short shots, 39% for the R-73 in F22vSu35; modern seekers (the AIM-120D, the
    AIM-9X, the R-77) re-acquire once the decoy burns out (the flag clears), so their
    disagreement is pure energy.
@@ -501,9 +526,9 @@ fails `dotnet test` as well: the `OutcomeDistributionTests` canary runs the thre
 100-seed matrices and asserts the guard passes while pinning the current failing-anchor
 set, and `MutationCheckTests` runs the degraded-catalog mutations
 ([below](#mutation-check-t41f)). Timing on a dev machine: the full 100-seed matrix
-takes ~19 min (the two BVR engagements dominate; the WWII dogfight is fast), the
-zero-motor mutation ~27 min (the dead missiles run full-strength for the whole 10k-tick
-cap), and the halved-motor mutation ~16 min.
+takes ~29 min (the two BVR engagements dominate; the WWII dogfight is fast), the
+zero-motor mutation ~14 min (a dead missile can never end a battle, so the ties run
+full-strength for the whole 10k-tick cap), and the halved-motor mutation ~13 min.
 
 ## Scripted must-hit canaries (T4.1d)
 
@@ -560,19 +585,22 @@ a 50% regression in missile performance; both propagate through both halves of t
 unification (the gate's no-escape integration and the flyout use the same
 `MissileKinematics`).
 
-**Measured (100 seeds, zero motor):** the F-16vMiG-29 engagement ends **17-2** (baseline
-13-1) and fails **7 checks** under the T4.1e-narrowed bands — both kill-rate bands
-(0.17 > 0.156, 0.02 > 0.012), the AIM-120D Pk (0.045 > 0.0133), the AIM-9X Pk (0.071 >
-0.0028), the gun Pk (0.00023 > 0.000084), and the dead-weapon guards for the R-27 (3
-shots) and the R-73 (1 shot), which fired but never damaged a target. The ratio and the
-direction stay in band: under the honest gate the dead missiles still *launch*
-point-blank on the launcher's inherited speed and can score — the dead-weapon guard is
-the unambiguous detector, and the narrowed headroom adds the kill-rate and gun Pk. The
-guns-only WWII dogfight is **byte-identical** under the mutation (no missiles in the
-era) and stays in band: the harness flags exactly what the regression touched, and
-nothing else. (The F-22vSu-35 leg shows the same failure shape; the test runs only the
-most heavily banded engagement to bound the Slow-suite cost — the dead-motor battles
-run full-strength for the whole 10k-tick cap, ~27 min.)
+**Measured (100 seeds, zero motor, the T4.2(a) baseline):** the F-16vMiG-29 engagement
+ends **70-8** (baseline 62-5) and fails **7 checks** under the re-derived bands — the
+Red kill rate (0.08 > 0.06), the AIM-120D Pk (0 < 0.00553 floor — the dead missile
+earned only 12 shots: the gate's no-escape integration collapsed the launch envelope to
+point-blank range), and the dead-weapon guards for **all four** missiles (R-27 4 shots,
+AIM-120D 12, R-73 15, AIM-9X 15 — every one fired, none ever damaged a target). The
+Blue kill rate (0.7), the ratio (8.75), the direction, the TTFK (547.9 s), and the gun
+Pk (0.00075) stay in band: under the honest gate the dead missiles still *launch*
+point-blank on the launcher's inherited speed, and the gun does the killing — the
+dead-weapon guard is the unambiguous detector, and the ±20% headroom adds the Red
+kill rate and the AIM-120D Pk floor. The guns-only WWII dogfight is **byte-identical**
+under the mutation (no missiles in the era) and stays in band: the harness flags
+exactly what the regression touched, and nothing else. (The F-22vSu-35 leg shows the
+same failure shape; the test runs only the most heavily banded engagement to bound the
+Slow-suite cost — ~14 min, the dead-motor ties running full-strength for the whole
+10k-tick cap.)
 
 **The halved motor (added T4.1e).** Before the T4.1e headroom narrowing, a 50% motor
 cut was *absorbed* by the ~2–3× guard headroom: measured over the same 100-seed
@@ -582,15 +610,16 @@ guard counts damaging hits, not kills — the R-27 and R-73 still wound targets,
 stayed silent; F22vSu-35 likewise, no weapon at zero kills). The bands are deliberately
 wide to absorb legitimate model evolution, so a halved motor read as evolution, not
 regression. T4.1e narrowed the headroom to ±20% precisely so this case
-is no longer absorbed: the halved motor now fails **four** checks in F16vMiG-29 — the
-Blue kill rate (0.2 > 0.156), the AIM-120D Pk (0.014 > 0.0133), the AIM-9X Pk (0.00296
-> 0.0028), and the gun Pk (0.00019 > 0.000084) — and **three** in F22vSu-35 (the
-AIM-120D, the R-73, and the gun Pk), while the unmutated baseline stays in band. The
-detectors are the Pk/kill-rate bands, not the dead-weapon guard (the halved missiles
-still damage something), so the test (`Halved_Missile_Motor_Fails_The_Matrix`, Slow)
-asserts at least one Pk or kill-rate failure rather than an exact set: the failing set
-sits knife-edge on the time-to-kill band (722.8 s against a 727 s ceiling) and will
-move with the model.
+is no longer absorbed, and the T4.2(a) re-derivation keeps it caught: measured over
+the T4.2(a) baseline, the halved motor fails **four** checks in F16vMiG-29 — the
+AIM-120D Pk (0.01183 > 0.00829), the AIM-9X Pk (0.01294 > 0.0028), the R-73 Pk
+(0.00245 > 0.0018), and the gun Pk (0.00046 < 0.00054) — and **five** in F22vSu-35
+(the Blue kill rate 0.81 < 1.0, the AIM-120D Pk 0.04092 > 0.0397, the R-73 Pk
+0.00233 > 0.0016, the gun Pk 0.00037 < 0.00055), while the unmutated baseline stays in
+band. The dead-weapon guard stays silent on both legs (the halved missiles still wound
+targets), so the detectors are the Pk/kill-rate bands: the test
+(`Halved_Missile_Motor_Fails_The_Matrix`, Slow) asserts at least one Pk or kill-rate
+failure rather than an exact set, which will move with the model.
 
 Two design points: the run is **100 seeds** because at fewer seeds the *unmutated*
 matrix can fail on sampling noise (a low-kill weapon dropping to zero kills trips the

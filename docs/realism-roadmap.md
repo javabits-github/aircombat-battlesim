@@ -517,7 +517,7 @@ term as a cheap pre-filter and run the full integration only near the boundary.
 
 ---
 
-### T4.2 — Era-appropriate flight and guns
+### T4.2 — Era-appropriate flight and guns — in progress (a ✅ 2026-12-06; b–d pending)
 
 **Problem:** `AircraftModel.Propeller` is set on the eight WWII props and read by
 nothing; `FlightModel` has no propeller branch and no Mach/wave-drag term. A Spitfire gets
@@ -527,9 +527,32 @@ aircraft; the only per-aircraft difference is ammo count, so the WWII 1.85 ratio
 driven by the Spitfire's 2400 rounds versus the Bf 109's 410, not by firepower.
 
 **Changes**
-- (a) **Propeller branch.** Constant-power thrust with speed (`T = P/V`, capped at static
-  thrust), prop efficiency, and a Mach/wave-drag rise in `Cd0` past the critical Mach
-  number — for props and jets alike.
+- (a) **Propeller branch** — ✅ DONE (2026-12-06). `FlightModel` gains the constant-power
+  branch: a propeller (`propeller: true`) gets T = throttle·damage·min(peak, P·η/v) from
+  its rated shaft power (`propPower`, kW; η = 0.85, the peak of a constant-speed metal
+  prop), with **no density falloff** — a supercharged piston engine holds its power with
+  altitude, while the jet branch keeps the √(ρ/ρ₀) turbine falloff. `maxThrust` is
+  reinterpreted for props as the *peak* (static) thrust, P·η/design speed. Drag carries a
+  wave-drag rise past the airframe's `criticalMach` (the shared `FlightModel.WaveDragFraction`
+  shape, also used by the missile energy model), and the `MaxSpeed` upper clamp is deleted:
+  a full-throttle airframe settles at its thrust = drag equilibrium, so top speeds are
+  physical, not plateaus (`maxSpeed` stays the published figure pilots reference). All 34
+  aircraft files updated (8 props gain `propPower` + the reinterpreted peak + `criticalMach`;
+  26 jets gain `criticalMach`), with published-figure fixes for the Zero (mass 2400→3000,
+  wing area 18→19.5) and the Bf 110 (mass 5000→7400, wing area 38→52.3, cd0 0.028→0.015,
+  maxSpeed 210→183, stall 85→35). The plausibility gate now compares props on
+  power-to-weight (W/kg) against published figures, jets on thrust-to-weight as before.
+   Measured effect (100 seeds): F16vMig29 13/1 → 62/5 (12.4) and F22vSu35 31/6 → 125/7
+   (17.86) — the red jets now fly their thrust = drag equilibrium (wave drag past their
+   0.8 critical Mach, no clamp), which is *slower* than the old clamped plateau, so they
+   are easier to intercept and easier to gun (the gun Pk rose ~10× in both BVR
+   engagements); SpitfirevBf109 170/92 → 181/106 (ratio 1.85 → 1.71, toward the
+   historical near-parity; first kill 117.8 → 72.4 s). Sanity: the Spitfire's
+   sea-level equilibrium settles below its published max (the clamp is inert) and its
+   rated-altitude equilibrium reaches it; the residual sea-level shortfall (20–35%) is
+   the drag re-calibration (d) will take up. The external-anchor failing set is unchanged
+   (all eight modern-missile Pk anchors still fail; guns, ratios, TTFKs pass) — the known
+   gap to T4.3 is the same gap. See `docs/validation.md` for the re-anchored tables.
 - (b) **Per-aircraft guns.** Add `gunCaliber`, `roundsPerMinute`, `muzzleVelocity`,
   `burstMass` to `AircraftModel` + loader + JSON. Scale bullet damage by burst mass and
   caliber; derive dispersion from muzzle velocity and gun mounting.

@@ -6,10 +6,14 @@ namespace AirCombat.Core.Tests;
 /// The plausibility gate for the shipped aircraft data (T1.3). The range checks in
 /// <see cref="JsonLoadingTests"/> only prove a value is *somewhere* in a sane band; this
 /// checks it is close to the *real* airframe. Each non-fictional airframe is compared
-/// against a table of reference values (top speed, thrust-to-weight, wing loading) with
-/// tolerance bands (±15% speed, ±20% T/W, ±25% wing loading). A data file that drifts
-/// outside a band — e.g. a MiG-15 with a 2× thrust or a Zero at 55% too fast — fails here
-/// instead of silently inverting an era's balance.
+/// against a table of reference values (top speed, engine figure, wing loading) with
+/// tolerance bands (±15% speed, ±20% engine figure, ±25% wing loading). A data file that
+/// drifts outside a band — e.g. a MiG-15 with a 2× thrust or a Zero at 55% too fast —
+/// fails here instead of silently inverting an era's balance.
+///
+/// <para>The engine figure is thrust-to-weight for jets and power-to-weight (W/kg) for
+/// propeller aircraft (T4.2a): a piston engine's published rating is its shaft power, not
+/// its thrust, so that is what the gate checks for props.</para>
 ///
 /// The fictional <c>Fencer</c> (the skirmish default and physics-test fixture) is exempt:
 /// it is deliberately "in the ballpark of modern 4th/5th gen fighters", not a real type,
@@ -18,11 +22,13 @@ namespace AirCombat.Core.Tests;
 public class AircraftDataTests
 {
     /// <summary>
-    /// A real airframe's reference values: <see cref="TopSpeed"/> (m/s), <see cref="Tw"/>
-    /// (thrust-to-weight, the ratio of max thrust to weight), and <see cref="WingLoading"/>
-    /// (kg/m²). These are the published figures for the type, independent of the sim data.
+    /// A real airframe's reference values: <see cref="TopSpeed"/> (m/s),
+    /// <see cref="Tw"/> (thrust-to-weight — jets only; 0 for props),
+    /// <see cref="PowW"/> (power-to-weight, W/kg — props only; 0 for jets), and
+    /// <see cref="WingLoading"/> (kg/m²). These are the published figures for the type,
+    /// independent of the sim data.
     /// </summary>
-    private sealed record Ref(double TopSpeed, double Tw, double WingLoading);
+    private sealed record Ref(double TopSpeed, double Tw, double WingLoading, double PowW = 0);
 
     /// <summary>
     /// Reference values for every real (non-fictional) shipped airframe, keyed by the name
@@ -58,14 +64,16 @@ public class AircraftDataTests
         ["Su-15"]              = new(700, 1.50, 270),
         ["MiG-23ML"]           = new(700, 1.30, 390),
         // --- WWII props (eight) ---
-        ["P-51D Mustang"]      = new(195, 0.27, 225),
-        ["Spitfire Mk IX"]     = new(182, 0.27, 145),
-        ["F4U-4 Corsair"]      = new(230, 0.28, 190),
-        ["Yak-9"]              = new(194, 0.23, 210),
-        ["Bf 109 G-6"]         = new(210, 0.26, 240),
-        ["Fw 190 A-8"]         = new(210, 0.26, 340),
-        ["A6M5 Zero"]          = new(148, 0.30, 135),
-        ["Bf 110 C-4"]         = new(210, 0.40, 130),
+        // T4.2a: the engine figure is power-to-weight (W/kg, the published shaft-power
+        // rating over the type's weight), not thrust-to-weight.
+        ["P-51D Mustang"]      = new(195, 0, 225, 245),
+        ["Spitfire Mk IX"]     = new(182, 0, 145, 226),
+        ["F4U-4 Corsair"]      = new(230, 0, 190, 315),
+        ["Yak-9"]              = new(194, 0, 210, 212),
+        ["Bf 109 G-6"]         = new(210, 0, 240, 257),
+        ["Fw 190 A-8"]         = new(210, 0, 340, 243),
+        ["A6M5 Zero"]          = new(148, 0, 157, 272),
+        ["Bf 110 C-4"]         = new(183, 0, 141, 283),
     };
 
     /// <summary>The fictional types with no real-world reference (exempt from the gate).</summary>
@@ -106,12 +114,23 @@ public class AircraftDataTests
             if (Exempt.Contains(name)) continue;
             var r = References[name];
 
-            // Top speed (the drag-divergence cap).
+            // Top speed (published maximum). T4.2a: the flight model no longer clamps to
+            // it — the top speed emerges from thrust = drag — but the data field still
+            // records the published figure the airframe should be able to reach.
             Within(m.MaxSpeed, r.TopSpeed, SpeedTol, $"{name} top speed");
 
-            // Thrust-to-weight: the sim's max thrust over its mass.
-            var tw = m.MaxThrust / (m.Mass * G);
-            Within(tw, r.Tw, TwTol, $"{name} thrust-to-weight");
+            // Engine figure: thrust-to-weight for jets, power-to-weight for props (T4.2a:
+            // a piston engine's published rating is shaft power, not thrust).
+            if (m.Propeller)
+            {
+                var pw = m.PropPower * 1000.0 / m.Mass; // W/kg
+                Within(pw, r.PowW, TwTol, $"{name} power-to-weight");
+            }
+            else
+            {
+                var tw = m.MaxThrust / (m.Mass * G);
+                Within(tw, r.Tw, TwTol, $"{name} thrust-to-weight");
+            }
 
             // Wing loading: the sim's mass over its wing area.
             var wingLoading = m.Mass / m.WingArea;
@@ -382,6 +401,87 @@ public class AircraftDataTests
         try
         {
             AircraftModelLoader.LoadJson(ValidJson);
+            Assert.Empty(warnings);
+        }
+        finally
+        {
+            AircraftModelLoader.Warning = original;
+        }
+    }
+
+    // --- Propeller / wave-drag data (T4.2a) ----------------------------------------
+
+    [Fact]
+    public void The_Loader_Rejects_A_Propeller_Without_A_Power_Figure()
+    {
+        // A propeller without propPower would get a zero-thrust flight model (T = P·η/v
+        // with P = 0): an airframe that can never fly. Reject, like a zero mass.
+        var json = ValidJson.Replace("\"maxSpeed\": 500", "\"maxSpeed\": 500, \"propeller\": true");
+        Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson(json));
+    }
+
+    [Fact]
+    public void The_Loader_Rejects_A_Nonsense_Critical_Mach()
+    {
+        var json = ValidJson.Replace("\"maxSpeed\": 500", "\"maxSpeed\": 500, \"criticalMach\": 2.5");
+        Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson(json));
+    }
+
+    [Fact]
+    public void The_Loader_Warns_When_A_Jet_Declares_Prop_Power()
+    {
+        var warnings = new List<string>();
+        var original = AircraftModelLoader.Warning;
+        AircraftModelLoader.Warning = warnings.Add;
+        try
+        {
+            var json = ValidJson.Replace("\"maxSpeed\": 500", "\"maxSpeed\": 500, \"propPower\": 100");
+            AircraftModelLoader.LoadJson(json);
+            Assert.Contains(warnings, w => w.Contains("propPower"));
+        }
+        finally
+        {
+            AircraftModelLoader.Warning = original;
+        }
+    }
+
+    [Fact]
+    public void The_Loader_Warns_When_The_Prop_Peak_Thrust_Disagrees_With_The_Power()
+    {
+        var warnings = new List<string>();
+        var original = AircraftModelLoader.Warning;
+        AircraftModelLoader.Warning = warnings.Add;
+        try
+        {
+            // P·η/design speed = 1,000,000 W · 0.85 / 500 m/s = 1,700 N, but the file
+            // declares 100,000 N: the cap and the power figure disagree by a wide margin,
+            // which silently reshapes the whole speed envelope.
+            var json = ValidJson.Replace("\"maxSpeed\": 500",
+                "\"maxSpeed\": 500, \"propeller\": true, \"propPower\": 1000");
+            AircraftModelLoader.LoadJson(json);
+            Assert.Contains(warnings, w => w.Contains("maxThrust"));
+        }
+        finally
+        {
+            AircraftModelLoader.Warning = original;
+        }
+    }
+
+    [Fact]
+    public void The_Loader_Is_Silent_On_A_Well_Formed_Propeller()
+    {
+        var warnings = new List<string>();
+        var original = AircraftModelLoader.Warning;
+        AircraftModelLoader.Warning = warnings.Add;
+        try
+        {
+            // maxThrust = P·η/design speed exactly (1,000,000 · 0.85 / 500 = 1,700 N),
+            // so the constant-power cap and the power figure agree.
+            var json = ValidJson
+                .Replace("\"maxThrust\": 100000, \"militaryThrust\": 60000",
+                    "\"maxThrust\": 1700, \"militaryThrust\": 1700")
+                .Replace("\"maxSpeed\": 500", "\"maxSpeed\": 500, \"propeller\": true, \"propPower\": 1000");
+            AircraftModelLoader.LoadJson(json);
             Assert.Empty(warnings);
         }
         finally
