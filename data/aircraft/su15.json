@@ -20,6 +20,11 @@
   "jammerRange": 0,
   "hasDataLink": false,
   "gunAmmo": 80,
+  "gunCaliber": 23,
+  "roundsPerMinute": 600,
+  "muzzleVelocity": 900,
+  "burstMass": 0.16,
+  "gunMounting": "nose",
   "missiles": [
     { "name": "R-3", "count": 2 },
     { "name": "R-5", "count": 2 }

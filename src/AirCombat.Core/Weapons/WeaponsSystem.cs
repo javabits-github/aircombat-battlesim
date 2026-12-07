@@ -458,8 +458,9 @@ public sealed class WeaponsSystem
 
         var accuracy = shooter.Skill * (1.0 - aspect / maxAspect) * (1.0 - 0.4 * dist / maxRange);
 
-        // 1200 rpm = 20 rounds/s, accumulated so fractional rounds carry over.
-        var acc = (_gunAccum.TryGetValue(shooter.Id, out var a) ? a : 0.0) + 20.0 * dt;
+        // The gun's cyclic rate (rounds/s): the airframe's spec (T4.2b), or the generic
+        // gun's 20 — accumulated so fractional rounds carry over.
+        var acc = (_gunAccum.TryGetValue(shooter.Id, out var a) ? a : 0.0) + shooter.Model.GunRatePerSecond * dt;
         var rounds = (int)acc;
         _gunAccum[shooter.Id] = acc - rounds;
         rounds = Math.Min(rounds, shooter.Loadout.GunAmmo);
@@ -473,7 +474,8 @@ public sealed class WeaponsSystem
 
     private void SpawnBullet(Aircraft shooter, Aircraft target, Contact targetContact, double accuracy)
     {
-        const double bulletSpeed = 1_000; // m/s (30 mm cannon round)
+        var model = shooter.Model;
+        var bulletSpeed = model.EffectiveMuzzleVelocity;
         var estPos = targetContact.EstimatedPosition;
         var dist = (estPos - shooter.Pos).Length;
         var tGo = dist / bulletSpeed;
@@ -481,8 +483,9 @@ public sealed class WeaponsSystem
         // Lead the (estimated) target to where it will be when the round arrives.
         var aim = estPos + targetContact.EstimatedVelocity * tGo;
 
-        // Aim error: worse with distance and low skill.
-        var err = (1.0 - accuracy) * dist * 0.15;
+        // Aim error: worse with distance and low skill; the coefficient is the gun's
+        // own (T4.2b) — the round's muzzle velocity and its mounting shape it.
+        var err = (1.0 - accuracy) * dist * model.DispersionFactor;
         aim += new Vec3(
             (_sim.Rng.NextDouble() * 2 - 1) * err,
             (_sim.Rng.NextDouble() * 2 - 1) * err,
@@ -497,7 +500,7 @@ public sealed class WeaponsSystem
             Pos = shooter.Pos + dir * 10, // muzzle
             Vel = dir * bulletSpeed,
             Lifetime = Math.Max(0.5, dist / bulletSpeed + 0.5),
-            Damage = 0.02,
+            Damage = model.RoundDamage,
         });
     }
 

@@ -20,6 +20,11 @@
   "jammerRange": 0,
   "hasDataLink": false,
   "gunAmmo": 1800,
+  "gunCaliber": 12.7,
+  "roundsPerMinute": 7200,
+  "muzzleVelocity": 890,
+  "burstMass": 0.027,
+  "gunMounting": "wing",
   "missiles": [
     { "name": "AIM-9B", "count": 2 }
   ],

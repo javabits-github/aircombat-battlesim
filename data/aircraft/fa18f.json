@@ -22,6 +22,11 @@
   "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 480,
+  "gunCaliber": 20,
+  "roundsPerMinute": 6000,
+  "muzzleVelocity": 1020,
+  "burstMass": 0.13,
+  "gunMounting": "nose",
   "missiles": [
     { "name": "AIM-9X", "count": 4 },
     { "name": "AIM-120D", "count": 4 }

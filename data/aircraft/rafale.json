@@ -22,6 +22,11 @@
   "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 120,
+  "gunCaliber": 30,
+  "roundsPerMinute": 1500,
+  "muzzleVelocity": 1040,
+  "burstMass": 0.25,
+  "gunMounting": "nose",
   "missiles": [
     { "name": "MICA-IR", "count": 4 },
     { "name": "MICA-EM", "count": 4 }

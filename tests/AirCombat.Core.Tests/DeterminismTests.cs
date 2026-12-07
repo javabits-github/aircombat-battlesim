@@ -59,8 +59,14 @@ public class DeterminismTests
     /// airframe's speed and energy behaviour, so the fingerprint moved again. The change
     /// is intended (physical top speeds instead of plateaus) and deterministic — the
     /// same-seed determinism canary still passes — so the new golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-07 for T4.2(b): the per-aircraft gun spec (fire rate,
+    /// muzzle velocity, energy-scaled round damage, mounting dispersion) changes every
+    /// gun burst in the battle, so the fingerprint moved again. The change is intended
+    /// (real gun physics instead of one hard-coded bullet) and deterministic — the
+    /// same-seed determinism canary still passes — so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "57968ffba85d3e3a2bab24827de59e66f2b1a0044ce1eecb63e95fe4b3045e80";
+    private const string ModernBattleGolden = "920b257794b269f02e2af7853c7718a334263ee5f4553847c031567a49069512";
 
     [Fact]
     [Trait("Category", "Slow")]

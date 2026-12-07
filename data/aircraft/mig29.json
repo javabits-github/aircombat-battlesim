@@ -22,6 +22,11 @@
   "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 150,
+  "gunCaliber": 30,
+  "roundsPerMinute": 1500,
+  "muzzleVelocity": 860,
+  "burstMass": 0.25,
+  "gunMounting": "nose",
   "missiles": [
     { "name": "R-73", "count": 6 },
     { "name": "R-27", "count": 4 }

@@ -49,6 +49,11 @@ every `*.json` file by its `name` field.
 | `hasDataLink` | bool | Whether the airframe has a tactical data link. The link's latency (1 s), its range quality-falloff, and the jamming degradation of the shared picture (T3.2(e)) are **code constants** in `DatalinkPhysics` / `JammingPhysics`, not per-airframe data — a new airframe with `hasDataLink: true` gets that behaviour automatically. |
 | `stealth` | bool | Whether the airframe is a true-stealth design that flies under **emission control** (T2.4b): its pilot keeps the radar off (silent running) except while actually attacking, so it is absent from the enemy's RWR until it commits. `false` (default) = radar on at all times. This is the emission discipline, distinct from `rcs` (which governs how hard the airframe is to *see* when something does emit at it) — see the "Emission control" section below. |
 | `gunAmmo` | int | Default gun rounds. Use the **real** cannon capacity (0 if the airframe has no gun — e.g. the J-20). |
+| `gunCaliber` | number | Gun barrel diameter, mm (a mixed fit uses one representative barrel). `0` = no gun spec — the four gun fields are **all-or-nothing** (see below); the airframe keeps the generic gun. |
+| `roundsPerMinute` | number | Cyclic rate, rounds/minute, all barrels combined. `0` = no gun spec. |
+| `muzzleVelocity` | number | Muzzle velocity, m/s, of the representative round. `0` = no gun spec. |
+| `burstMass` | number | Mass, kg, of the representative round. `0` = no gun spec. |
+| `gunMounting` | string | `"nose"` (default) or `"wing"` (case-insensitive). Wing-mounted guns scatter ~25% wider. |
 | `missiles` | array | Default missiles: `[{ "name": …, "count": … }]`, names resolved against the battle's `MissileCatalog`. |
 | `flares` | int | Default flares (counter IR missiles). Default 200. |
 | `chaff` | int | Default chaff (counter radar missiles). Default 200. |
@@ -65,6 +70,7 @@ every `*.json` file by its `name` field.
   "maxAltitude": 18000, "radarRange": 120000, "visualRange": 6000, "irstRange": 12000,
   "rcs": 0.9, "jammerRange": 25000, "jammerPower": 3000, "hasDataLink": true, "stealth": false,
   "gunAmmo": 480,
+  "gunCaliber": 20, "roundsPerMinute": 6000, "muzzleVelocity": 1020, "burstMass": 0.13, "gunMounting": "nose",
   "missiles": [
     { "name": "AIM-9X", "count": 4 },
     { "name": "AIM-120D", "count": 4 }
@@ -82,6 +88,14 @@ every `*.json` file by its `name` field.
 - `gunAmmo` is the real cannon capacity for the real cannon (20 mm M61 ≈ 480–920,
   25 mm GAU-22/A ≈ 200, 27 mm ≈ 100–120, 30 mm ≈ 120–150, 23 mm ≈ 200–260). A gunless
   airframe is `0` — it simply can't do gun attacks but still fights with missiles.
+- The gun spec (`gunCaliber` / `roundsPerMinute` / `muzzleVelocity` / `burstMass`,
+  optional `gunMounting`) is **all-or-nothing**: the loader rejects a partial spec (it
+  would mix one gun's rate with another gun's round) and range-checks a complete one
+  (5–40 mm, 100–10 000 rpm, 400–1500 m/s, 5 g–0.5 kg). A single-cannon fit uses the
+  real barrel's figures; a mixed gun/cannon fit uses one *representative round* — the
+  barrel that sets the fit's per-pass energy (the shipped WWII files do: the Spitfire
+  its .50 Brownings, the Bf 109 its 20 mm). Omit all four and the airframe keeps the
+  generic gun (1200 rpm, 1000 m/s, 0.02 damage per round).
 - `missiles` must name missiles that exist in `data/missiles/` (or the built-in catalog),
   or the load won't resolve.
 - **Aspect RCS:** set `rcsFront`/`rcsSide`/`rcsRear` for stealth and semi-stealth types

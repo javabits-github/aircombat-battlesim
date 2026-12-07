@@ -517,7 +517,7 @@ term as a cheap pre-filter and run the full integration only near the boundary.
 
 ---
 
-### T4.2 — Era-appropriate flight and guns — in progress (a ✅ 2026-12-06; b–d pending)
+### T4.2 — Era-appropriate flight and guns — in progress (a ✅ 2026-12-06; b ✅ 2026-12-07; c–d pending)
 
 **Problem:** `AircraftModel.Propeller` is set on the eight WWII props and read by
 nothing; `FlightModel` has no propeller branch and no Mach/wave-drag term. A Spitfire gets
@@ -553,9 +553,31 @@ driven by the Spitfire's 2400 rounds versus the Bf 109's 410, not by firepower.
    the drag re-calibration (d) will take up. The external-anchor failing set is unchanged
    (all eight modern-missile Pk anchors still fail; guns, ratios, TTFKs pass) — the known
    gap to T4.3 is the same gap. See `docs/validation.md` for the re-anchored tables.
-- (b) **Per-aircraft guns.** Add `gunCaliber`, `roundsPerMinute`, `muzzleVelocity`,
-  `burstMass` to `AircraftModel` + loader + JSON. Scale bullet damage by burst mass and
-  caliber; derive dispersion from muzzle velocity and gun mounting.
+- (b) **Per-aircraft guns** — ✅ DONE (2026-12-07). `AircraftModel` gains a five-field
+  gun spec (`gunCaliber` mm, `roundsPerMinute`, `muzzleVelocity` m/s, `burstMass` kg,
+  `gunMounting` nose/wing); the loader takes it all-or-nothing with plausibility
+  ranges, and a mixed installation (cannon + machine guns) uses a single
+  representative round — the largest caliber. `WeaponsSystem` is spec-driven: the fire
+  rate from `roundsPerMinute`, round damage from the round's kinetic energy
+  (½·mass·v², scaled against the 7.7 mm reference round the generic gun deals 0.02
+  for), and dispersion from muzzle velocity and mounting (a wing mount scatters 25%
+  wider). Airframes with no spec fight with the generic gun (every derived value
+  exactly the legacy constant). 31 of 34 airframes get real specs (the F-4C, J-20, and
+  Fencer keep the generic gun); the WWII pair: Spitfire .50 Brownings (12.7 mm,
+  823 m/s) vs Bf 109 G-6 20 mm MK 108 (830 m/s). Measured effect (100 seeds): the gun
+  Pk rose ~7–9× in both BVR engagements (0.00068→0.00633, 0.00069→0.00488) and the gun
+  now does most of the killing (94% / 89% of kills); the edges shrank to a
+  still-decisive 2.23 and 3.12, the first kills came faster (607.7→419.8 s,
+  560.3→459.1 s), and decisive ends appeared for the first time (11 / 5 of 100 battles
+  — a wing wiped out by guns). The WWII edge flipped (1.71→0.92, a slight Bf 109 edge
+  inside the near-parity band): the Bf 109's 20 mm per-round lethality (~4× the
+  Spitfire's .50) outweighs the Spitfire's 5.9× ammo count, so the ratio is near-even
+  for the right reasons (firepower/energy — the acceptance). Two new known gaps
+  (documented model gaps, not anchor edits): the R-27 is a dead weapon on the
+  F16vMig29 baseline (828 shots, zero damaging hits — the gun kills first; the
+  dead-weapon guard now fires on the unmutated model and the canary pins it), and the
+  modern gun Pk anchors + the WWII TTFK anchor now fail. See `docs/validation.md` for
+  the re-anchored tables.
 - (c) **Turn model.** ClMax/AoA-limited instantaneous turn and altitude-dependent
   sustained turn; keep the current bank law as the low-AoA regime.
 - (d) **Re-calibrate the WWII data** (thrust, drag, guns) and re-derive the bands from the

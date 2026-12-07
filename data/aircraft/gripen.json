@@ -22,6 +22,11 @@
   "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 120,
+  "gunCaliber": 27,
+  "roundsPerMinute": 1500,
+  "muzzleVelocity": 1100,
+  "burstMass": 0.125,
+  "gunMounting": "nose",
   "missiles": [
     { "name": "IRIS-T", "count": 4 },
     { "name": "Meteor", "count": 4 }

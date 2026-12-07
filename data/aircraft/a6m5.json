@@ -22,6 +22,11 @@
   "jammerRange": 0,
   "hasDataLink": false,
   "gunAmmo": 620,
+  "gunCaliber": 20,
+  "roundsPerMinute": 2680,
+  "muzzleVelocity": 750,
+  "burstMass": 0.0643,
+  "gunMounting": "wing",
   "missiles": [],
   "flares": 0,
   "chaff": 0

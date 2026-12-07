@@ -1365,6 +1365,86 @@ public class WeaponsSystemTests
         Assert.True(target.Integrity < integrityBefore, "Expected the bullet to damage the target");
     }
 
+    /// <summary>
+    /// A test airframe with a full M61A1 gun spec (20 mm, 6000 rpm, 1020 m/s, 130 g):
+    /// the modern-cannon end of the T4.2(b) damage scale.
+    /// </summary>
+    private static AircraftModel M61Model(GunMounting mounting = GunMounting.Nose) => new()
+    {
+        Name = "M61", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
+        MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
+        StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
+        MaxAltitude = 16_000, RadarRange = 45_000, VisualRange = 6_000,
+        GunCaliber = 20, RoundsPerMinute = 6_000, MuzzleVelocity = 1_020, BurstMass = 0.13,
+        GunMounting = mounting,
+    };
+
+    [Fact]
+    public void A_Spec_D_Gun_Fires_At_Its_Own_Rate()
+    {
+        var sim = NewSim();
+        var shooter = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000),
+            new Loadout(gunAmmo: 1_000), model: M61Model());
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 500, 8_000));
+        sim.Aircraft.Add(shooter); sim.Aircraft.Add(target);
+
+        var before = sim.Bullets.Count;
+        sim.Weapons.FireGuns(shooter, ContactOn(target, shooter.Pos, SensorType.Visual), 0.1);
+        // 6000 rpm = 100 rounds/s × 0.1 s = 10 rounds — the spec's rate, not the generic 20/s.
+        Assert.Equal(10, sim.Bullets.Count - before);
+    }
+
+    [Fact]
+    public void A_Spec_D_Gun_Round_Carries_The_Energy_Scaled_Damage()
+    {
+        var sim = NewSim();
+        var model = M61Model();
+        var shooter = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000),
+            new Loadout(gunAmmo: 1_000), model: model);
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 500, 8_000));
+        sim.Aircraft.Add(shooter); sim.Aircraft.Add(target);
+
+        var before = sim.Bullets.Count;
+        sim.Weapons.FireGuns(shooter, ContactOn(target, shooter.Pos, SensorType.Visual), 0.1);
+
+        // Every round carries the model's energy-scaled damage ...
+        Assert.True(sim.Bullets.Count > before, "expected the gun to fire");
+        foreach (var b in sim.Bullets.Skip(before))
+            Assert.Equal(model.RoundDamage, b.Damage, 9);
+
+        // ... and the M61's 20 mm round carries ~17× the energy of the reference .303,
+        // so it does ~17× the generic gun's damage per hit.
+        Assert.InRange(model.RoundDamage, 15 * GunPhysics.GenericDamage, 20 * GunPhysics.GenericDamage);
+    }
+
+    [Fact]
+    public void Gun_Dispersion_Scales_With_Muzzle_Velocity_And_Mounting()
+    {
+        // The aim-error coefficient: the spec-less (generic) gun is exactly the legacy
+        // 0.15; a slower round scatters wider (the target moves off the aim point more
+        // while it flies); a wing mount scatters 25% wider still (its barrels are
+        // offset from the aim point).
+        Assert.Equal(GunPhysics.BaseDispersion, ConvModel().DispersionFactor, 9);
+        Assert.Equal(GunPhysics.GenericDamage, ConvModel().RoundDamage, 9);
+
+        var m61 = M61Model();
+        var wing = M61Model(GunMounting.Wing);
+        var dot303 = new AircraftModel
+        {
+            Name = ".303", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
+            MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
+            StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
+            MaxAltitude = 16_000, RadarRange = 45_000, VisualRange = 6_000,
+            GunCaliber = 7.9, RoundsPerMinute = 7_200, MuzzleVelocity = 715, BurstMass = 0.0158,
+        };
+
+        Assert.Equal(m61.DispersionFactor * GunPhysics.WingDispersionFactor, wing.DispersionFactor, 9);
+        Assert.True(wing.DispersionFactor > m61.DispersionFactor,
+            "a wing-mounted gun must scatter wider than the same gun nose-mounted");
+        Assert.True(dot303.DispersionFactor > m61.DispersionFactor,
+            "a slower round (715 m/s) must scatter wider than a faster one (1020 m/s)");
+    }
+
     // --- Decoy → re-acquire (R7) ---------------------------------------------------
 
     [Fact]

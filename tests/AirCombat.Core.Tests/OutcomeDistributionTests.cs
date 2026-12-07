@@ -13,12 +13,19 @@ namespace AirCombat.Core.Tests;
 /// measured-baseline bands; a value outside one is a regression against the current
 /// baseline) and the <b>external anchors</b> (<see cref="ExternalAnchorCatalog"/> — the
 /// published/historical ranges; a value outside one is a model gap to close, the Tier 4
-/// exit criterion). The canary asserts the guard passes and pins the *current* anchor
-/// gap exactly: the modern-missile Pk anchors fail (the measured per-shot Pk,
-/// 0–0.033 after T4.2(a), sit an order of magnitude or more below the published
-/// 0.3–0.8, and the R-27 / the F16vMig29 R-73 / the F22vSu35 R-73 have zero kills —
-/// the T4.3 work), and every other anchor passes. If T4.3 closes the gap, the pin
-/// fails on purpose: update the expected set and the docs.
+/// exit criterion). The canary asserts the guard matches the pinned set and pins the
+/// *current* anchor gap exactly.
+///
+/// <para>After T4.2(b) (the per-aircraft gun spec) the known gaps are: the eight
+/// modern-missile Pk anchors (the measured per-shot Pk, 0–0.023, still sits an order of
+/// magnitude below the published 0.3–0.8 — the T4.3 work), the two modern gun Pk anchors
+/// (the modelled 20/30 mm rounds are 3–4× more lethal per round than the best published
+/// WWII figure — the anchor's "at most as lethal" premise predates the gun spec), and
+/// the WWII dogfight's time-to-first-kill anchor (51.8 s, below the 1-minute floor —
+/// the gun-lethal opening exchanges). The guard has one pinned failure: the R-27 is a
+/// dead weapon on the F16vMig29 baseline (828 shots, zero damaging hits — the gun kills
+/// first; the T4.3 work). If T4.3 closes any of these gaps, the pin fails on purpose:
+/// update the expected sets and the docs.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 /// </summary>
 public class OutcomeDistributionTests
@@ -26,34 +33,44 @@ public class OutcomeDistributionTests
     [Fact, Trait("Category", "Slow")]
     public void F16_Vs_Mig29_The_Aggregate_Stays_In_Band() =>
         Assert_InBand(CanonicalEngagements.F16vMig29,
-            ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-27)", "Anchor Pk (R-73)"]);
+            ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-27)", "Anchor Pk (R-73)", "Anchor Pk (gun)"],
+            ["Dead weapon (R-27)"]);
 
     [Fact, Trait("Category", "Slow")]
     public void Spitfire_Vs_Bf109_The_Aggregate_Stays_In_Band() =>
-        Assert_InBand(CanonicalEngagements.SpitfirevBf109, []);
+        Assert_InBand(CanonicalEngagements.SpitfirevBf109,
+            ["Anchor median time-to-first-kill"]);
 
     [Fact, Trait("Category", "Slow")]
     public void F22_Vs_Su35_The_Aggregate_Stays_In_Band() =>
         Assert_InBand(CanonicalEngagements.F22vSu35,
-            ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-77)", "Anchor Pk (R-73)"]);
+            ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-77)", "Anchor Pk (R-73)", "Anchor Pk (gun)"]);
 
     /// <summary>
-    /// Run the engagement over the documented 100-seed baseline and assert: (1) the
-    /// aggregate is inside every regression-guard band (the pre-merge gate — a violation
-    /// names itself in the failure message), and (2) the set of failing external anchors
-    /// is exactly <paramref name="expectedFailingAnchors"/> (the pinned known gap).
+    /// Run the engagement over the documented 100-seed baseline and assert: (1) the set
+    /// of failing regression-guard checks is exactly <paramref name="expectedFailingGuards"/>
+    /// (the pinned known gaps — empty for a clean baseline), and (2) the set of failing
+    /// external anchors is exactly <paramref name="expectedFailingAnchors"/> (the pinned
+    /// known gap). A failure names itself in the message.
     /// </summary>
-    private static void Assert_InBand(CanonicalEngagement engagement, string[] expectedFailingAnchors)
+    private static void Assert_InBand(
+        CanonicalEngagement engagement,
+        string[] expectedFailingAnchors,
+        string[]? expectedFailingGuards = null)
     {
+        expectedFailingGuards ??= [];
+
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         var catalog = TestData.MissileCatalog();
 
         var aggregate = ValidationMatrix.Run(engagement, roster, catalog, ValidationMatrix.DefaultSeeds);
-        var failed = ValidationMatrix.Check(aggregate).Where(c => !c.Pass).Select(c => c.Describe()).ToList();
+        var failedGuardNames = ValidationMatrix.Check(aggregate).Where(c => !c.Pass).Select(c => c.Check).OrderBy(n => n).ToArray();
 
-        Assert.True(failed.Count == 0,
-            $"{engagement.Name} ({aggregate.Seeds} seeds) is out of band — kills {aggregate.BlueKills} vs " +
-            $"{aggregate.RedKills}, ratio {aggregate.KillRatio:0.##}: " + string.Join("; ", failed));
+        Assert.True(Enumerable.SequenceEqual(expectedFailingGuards.OrderBy(n => n), failedGuardNames),
+            $"{engagement.Name} ({aggregate.Seeds} seeds) guard set changed — kills {aggregate.BlueKills} vs " +
+            $"{aggregate.RedKills}, ratio {aggregate.KillRatio:0.##}: expected [{string.Join(", ", expectedFailingGuards.OrderBy(n => n))}] " +
+            $"but found [{string.Join("; ", ValidationMatrix.Check(aggregate).Where(c => !c.Pass).Select(c => c.Describe()))}]: " +
+            "if the model legitimately changed, re-derive the bands and update this pin");
 
         var anchorChecks = ValidationMatrix.CheckAnchors(aggregate);
         var failingAnchors = anchorChecks.Where(c => !c.Pass).Select(c => c.Check).OrderBy(n => n).ToArray();

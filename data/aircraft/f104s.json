@@ -20,6 +20,11 @@
   "jammerRange": 0,
   "hasDataLink": false,
   "gunAmmo": 600,
+  "gunCaliber": 20,
+  "roundsPerMinute": 6000,
+  "muzzleVelocity": 1020,
+  "burstMass": 0.13,
+  "gunMounting": "nose",
   "missiles": [
     { "name": "AIM-7B", "count": 2 }
   ],

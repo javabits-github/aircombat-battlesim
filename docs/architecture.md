@@ -167,6 +167,15 @@ the single most important design rule in the project.
   thrust = drag equilibrium, so a prop's and a jet's top speeds are physical, not
   plateaus (`maxSpeed` remains the published figure the pilots use as their "fast"
   reference).
+   Guns are per-airframe data too (T4.2b): `gunCaliber` / `roundsPerMinute` /
+   `muzzleVelocity` / `burstMass` (plus a nose-vs-wing `gunMounting`) describe one
+   *representative round* of the installation — a mixed gun/cannon fit is modelled by
+   the round that sets its per-pass energy, not an average of its barrels. The physics
+   derives from it: fire rate from rpm, bullet speed and lead from muzzle velocity,
+   per-round damage from the round's kinetic energy (scaled against a .303 reference
+   round), and aim dispersion from muzzle velocity and mounting (wing guns scatter
+   wider). An airframe with no spec (all zero) keeps the generic gun — 1200 rpm,
+   1000 m/s, 0.02 damage — so spec-less files fight exactly as they did pre-T4.2b.
 - **`MissileType` + `MissileCatalog`.** A missile is *self-describing*: its own Fox number
   and radar-vs-IR flag, plus its flight/guidance tuning. The Fox number also encodes the
   seeker's guidance mode (T3.4): a **semi-active** seeker (Fox 2, SARH) is a passive
@@ -466,7 +475,7 @@ and asserting byte-identity; CI runs with real ICU (the old
 | Flight physics | `src/AirCombat.Core/FlightModel.cs` |
 | AI pilots | `src/AirCombat.Core/AI/Pilot.cs` (state machine), `AI/Maneuvers.cs` (maneuver metadata — durations are safety caps), `AI/BfmState.cs` + `AI/BfmController.cs` (closed-loop BFM: laws, triggers, exits), `AI/Radio.cs` (radio calls) |
 | Sensors / EW | `src/AirCombat.Core/Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs` |
-| Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`) |
+| Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`, `GunPhysics` + `GunMounting`) |
 | Ground / naval | `src/AirCombat.Core/Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs` |
 | Aircraft | `src/AirCombat.Core/Aircraft/` (`Aircraft`, `AircraftModel`, `Loadout`, `AircraftModelLoader`) |
 | Setup / maps | `src/AirCombat.Core/Scenario.cs`, `BattleArea.cs`, `MapLoader.cs`, `Terrain.cs`, `Weather.cs` |

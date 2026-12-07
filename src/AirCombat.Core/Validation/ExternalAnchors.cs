@@ -136,8 +136,10 @@ public static class ExternalAnchorCatalog
     };
 
     /// <summary>
-    /// Spitfire vs Bf 109 (WWII dogfight) — the classic near-parity matchup; the only
-    /// engagement whose measured numbers already sit inside every anchor.
+    /// Spitfire vs Bf 109 (WWII dogfight) — the classic near-parity matchup. The measured
+    /// numbers sit inside the gun Pk and the exchange-ratio anchors; the time-to-first-kill
+    /// anchor fails (the gun-lethal opening exchanges kill in ~52 s, below the 1-minute
+    /// floor — the one known gap of this engagement, the T4.3 work).
     /// </summary>
     public static readonly ExternalAnchors SpitfirevBf109 = new()
     {

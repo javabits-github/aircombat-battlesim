@@ -195,6 +195,77 @@ public sealed class AircraftModel
     /// <summary>Default gun rounds carried (the airframe's standard cannon load).</summary>
     public int GunAmmo { get; init; }
 
+    // --- Gun specification (T4.2b) -------------------------------------------------
+    //
+    // The airframe's cannon, as published: a mixed installation (a Spitfire's four .303s
+    // plus two .50s) is represented by a single <i>representative</i> round — one whose
+    // energy reproduces the installation's published per-pass energy — fired at the
+    // installation's total cyclic rate. All four fields are all-or-nothing (the loader
+    // rejects a partial spec): zero everywhere means the airframe has no gun spec and
+    // fights with the generic gun (see <see cref="GunPhysics"/>).
+
+    /// <summary>
+    /// Gun caliber in mm — the largest caliber in the installation (a descriptor: the
+    /// damage comes from the round's energy, not its size). 0 = no gun spec.
+    /// </summary>
+    public double GunCaliber { get; init; }
+
+    /// <summary>
+    /// The gun's cyclic rate in rounds per minute (all barrels combined). 0 = no gun
+    /// spec (the generic gun's 1200 rpm = 20 rounds/s).
+    /// </summary>
+    public double RoundsPerMinute { get; init; }
+
+    /// <summary>
+    /// Muzzle velocity in m/s of the representative round. 0 = no gun spec
+    /// (the generic gun's 1000 m/s).
+    /// </summary>
+    public double MuzzleVelocity { get; init; }
+
+    /// <summary>
+    /// Mass in kg of the representative round. 0 = no gun spec (the generic
+    /// gun's .303-equivalent round).
+    /// </summary>
+    public double BurstMass { get; init; }
+
+    /// <summary>Where the gun is mounted (a wing mount scatters wider; nose is the default).</summary>
+    public GunMounting GunMounting { get; init; } = GunMounting.Nose;
+
+    /// <summary>Whether the airframe declares a real gun spec (any of the four gun fields set).</summary>
+    public bool HasGunSpec => RoundsPerMinute > 0;
+
+    /// <summary>
+    /// The gun's cyclic rate in rounds/s — the spec's rate, or the generic gun's 20.
+    /// </summary>
+    public double GunRatePerSecond =>
+        HasGunSpec ? RoundsPerMinute / 60.0 : GunPhysics.GenericRatePerSecond;
+
+    /// <summary>
+    /// The round's muzzle velocity in m/s — the spec's, or the generic gun's 1000.
+    /// </summary>
+    public double EffectiveMuzzleVelocity =>
+        HasGunSpec ? MuzzleVelocity : GunPhysics.GenericMuzzleVelocity;
+
+    /// <summary>
+    /// Damage per direct hit (T4.2b): the reference round's 0.02, scaled by the round's
+    /// kinetic energy (½·mass·v²) — a 20 mm round (~17× the .303's energy) does ~17×
+    /// the damage. A spec-less (generic) gun deals exactly the reference 0.02.
+    /// </summary>
+    public double RoundDamage => HasGunSpec
+        ? GunPhysics.RoundDamageFromEnergy(0.5 * BurstMass * EffectiveMuzzleVelocity * EffectiveMuzzleVelocity)
+        : GunPhysics.GenericDamage;
+
+    /// <summary>
+    /// The aim-error coefficient (fraction of range at full inaccuracy, T4.2b): the base
+    /// 0.15, scaled by the round's time of flight (a slower round lets the target move
+    /// off the aim point more: √(1000/v)) and by the mounting (a wing mount scatters
+    /// 25% wider). A spec-less (generic) gun is exactly the legacy 0.15.
+    /// </summary>
+    public double DispersionFactor =>
+        GunPhysics.BaseDispersion
+        * Math.Sqrt(GunPhysics.GenericMuzzleVelocity / EffectiveMuzzleVelocity)
+        * (GunMounting == GunMounting.Wing ? GunPhysics.WingDispersionFactor : 1.0);
+
     /// <summary>
     /// The missiles this airframe carries by default, as name references (resolved against
     /// the battle's <see cref="MissileCatalog"/> by <see cref="CreateLoadout"/>).
