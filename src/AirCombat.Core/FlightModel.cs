@@ -10,6 +10,26 @@ namespace AirCombat.Core;
 ///
 /// The pilot writes TurnCommand (rad/s), ClimbCommand (m/s), Throttle and Afterburner;
 /// the model resolves them against physical limits.
+///
+/// <para><b>Era-appropriate thrust (T4.2a).</b> Jets get constant-N thrust with the
+/// √(ρ/ρ₀) turbine falloff; propeller aircraft get the constant-power branch
+/// (T = P·η/v, capped at the peak/static thrust). Drag carries a wave-drag rise past
+/// the airframe's critical Mach (the shared <see cref="WaveDragFraction"/> shape), and
+/// there is no top-speed clamp: a full-throttle airframe settles at its thrust = drag
+/// equilibrium, so a prop's speed and a jet's ceiling are physical, not plateaus.</para>
+///
+/// <para><b>Turn limits (T4.2c).</b> The requested yaw rate resolves against two
+/// physical limits. The <i>sustained</i> bank is the G limit further limited by what
+/// level flight can hold at this (speed, altitude): the largest load whose induced
+/// drag the thrust balances (<see cref="SustainedLoadFactor"/>). Thin air raises that
+/// cost (∝ 1/ρ) while thrust falls off, so the sustained turn rate falls with altitude
+/// — a prop loses it fast (its P/v thrust is flat in ρ but its induced cost grows),
+/// a thrust-rich jet keeps it. The <i>instantaneous</i> bank (beyond the sustained
+/// limit, with excess energy) is capped at the hard G-limit <i>and</i> the wing's
+/// lift capacity (<see cref="LiftLimit"/>: the AoA limit) — below the corner speed for
+/// that load the wing cannot hold it and the turn stalls out. Where neither new limit
+/// binds (low AoA: dense air, speed above corner) the bank law is exactly the
+/// pre-T4.2c one.</para>
 /// </summary>
 public static class FlightModel
 {
@@ -18,9 +38,103 @@ public static class FlightModel
     /// <summary>Standard sea-level air density (kg/m³).</summary>
     public const double SeaLevelDensity = 1.225;
 
+    /// <summary>
+    /// Propeller efficiency (T4.2a): the peak efficiency of a WWII constant-speed metal
+    /// propeller, ~0.85 near its design advance ratio. Lumped: the real curve peaks at
+    /// the design point and falls off either side; the 1/v shape of
+    /// <see cref="Aircraft.PropThrust"/> captures the high-speed side and the
+    /// static-thrust cap the low-speed side.
+    /// </summary>
+    public const double PropellerEfficiency = 0.85;
+
     /// <summary>ISA-ish exponential density falloff, scale height 8.5 km.</summary>
     public static double AirDensity(double altitude, double seaLevelDensity = SeaLevelDensity) =>
         seaLevelDensity * Math.Exp(-Math.Max(0, altitude) / 8500.0);
+
+    /// <summary>
+    /// ISA speed of sound (m/s): 340.3 at sea level, falling with the 0.0065 K/m lapse
+    /// rate to the 11 km tropopause, constant above. The shared atmosphere of the
+    /// aircraft flight model and the missile energy model (T4.2a moved it here;
+    /// <c>MissileKinematics</c> delegates).
+    /// </summary>
+    public static double SpeedOfSound(double altitude)
+    {
+        const double t0 = 288.15;      // K at sea level
+        const double a0 = 340.3;        // m/s at sea level
+        const double lapse = 0.0065;    // K/m (troposphere)
+        const double tropopause = 11_000.0; // m
+        var t = altitude < tropopause ? t0 - lapse * altitude : t0 - lapse * tropopause;
+        return a0 * Math.Sqrt(t / t0);
+    }
+
+    /// <summary>
+    /// The wave-drag fraction (T4.2a): the extra drag (as a multiple of <c>Cd0</c>) from
+    /// transonic/supersonic wave drag, anchored on the airframe's critical Mach number.
+    /// Zero below it, a linear rise through the drag-divergence region to a peak
+    /// (+1.0×Cd0, 2× total) at critical+0.3, then a decay to the supersonic plateau
+    /// (+0.5×Cd0, 1.5× total) by critical+1.7, held above — the same shape the missile
+    /// energy model uses (T4.1a, with a fixed critical Mach of 0.8). For a WWII prop
+    /// (critical ~0.7) the rise sits far outside its envelope, so it costs nothing; for
+    /// a jet it is what replaces the old MaxSpeed clamp: the drag rise, not a hard cap,
+    /// is what sets the top speed.
+    /// </summary>
+    public static double WaveDragFraction(double mach, double criticalMach)
+    {
+        const double riseSpan = 0.3;   // critical Mach → peak
+        const double peak = 1.0;       // +1.0×Cd0 at the peak (2× total)
+        const double plateau = 0.5;    // the supersonic plateau (1.5× total)
+        const double settleSpan = 1.4; // peak → plateau
+        var peakMach = criticalMach + riseSpan;
+        if (mach < criticalMach) return 0.0;
+        if (mach < peakMach) return peak * (mach - criticalMach) / riseSpan;
+        var settleMach = peakMach + settleSpan;
+        if (mach < settleMach) return plateau + (peak - plateau) * (settleMach - mach) / settleSpan;
+        return plateau;
+    }
+
+    /// <summary>
+    /// The wing's maximum lift coefficient (T4.2c): the saturated lift curve
+    /// (ClAlpha·StallAoA, the same cap <see cref="Step"/> uses for induced drag).
+    /// </summary>
+    public static double ClMax(AircraftModel m) => m.ClAlpha * m.StallAoA;
+
+    /// <summary>
+    /// The maximum load factor the wing can hold at dynamic pressure <paramref name="q"/>
+    /// (T4.2c): n = ClMax·q·S/(m·g) — the AoA limit. At or above the corner speed for a
+    /// given load the wing holds it; below, the wing cannot produce the load and the turn
+    /// is AoA-limited (it stalls out). Thin air lowers q, so this falls with altitude.
+    /// </summary>
+    public static double LiftLimit(AircraftModel m, double q) =>
+        ClMax(m) * q * m.WingArea / (m.Mass * G);
+
+    /// <summary>
+    /// The maximum <i>sustained</i> load factor (T4.2c): the largest n such that level
+    /// flight balances thrust = drag at that load. Induced drag at load n is
+    /// k·(mgn)²/(qS), so T = D0 + k·(mg)²n²/(qS) → n = √(max(0, T−D0)·qS/(k·(mg)²)),
+    /// capped by the G limit and the lift limit, and floored at 1g. Thin air raises the
+    /// induced cost of a given bank (∝ 1/ρ) while thrust falls off (√ρ for a jet; the
+    /// prop's P/v is flatter), so the sustained turn rate falls with altitude. The 1g
+    /// floor: an airframe above its thrust = drag equilibrium is already bleeding in
+    /// straight flight, so there the sustained limit stays the wings-level law (the
+    /// low-AoA regime the pre-T4.2c bank law defines).
+    /// </summary>
+    public static double SustainedLoadFactor(Aircraft a, double q, double thrust, double drag0)
+    {
+        var m = a.Model;
+        var lift = LiftLimit(m, q);
+        var n = Math.Sqrt(Math.Max(0.0, thrust - drag0) * q * m.WingArea
+            / (m.KInduced * m.Mass * G * m.Mass * G));
+        return Math.Min(a.EffectiveMaxG, Math.Max(1.0, Math.Min(n, lift)));
+    }
+
+    /// <summary>
+    /// The parasitic drag in newtons at dynamic pressure <paramref name="q"/> (T4.2c):
+    /// Cd0 with the damage degradation and the wave-drag rise — the same shape
+    /// <see cref="Step"/> integrates, factored out so the sustained-turn limit and the
+    /// pilot-facing turn rates share one definition.
+    /// </summary>
+    public static double ParasiticDrag(AircraftModel m, double q, double integrity, double mach) =>
+        m.Cd0 * (1.0 + 0.6 * (1.0 - integrity)) * (1.0 + WaveDragFraction(mach, m.CriticalMach)) * q * m.WingArea;
 
     /// <summary>
     /// Integrate one physics step.
@@ -44,6 +158,10 @@ public static class FlightModel
         var v = Math.Max(1.0, a.Airspeed);
         var rho = AirDensity(a.Altitude, weather.SeaLevelDensity);
         var densityRatio = rho / SeaLevelDensity;
+        // Shared by the turn limits below and the energy model (T4.2c).
+        var q = 0.5 * rho * v * v;
+        var mach = v / SpeedOfSound(a.Altitude);
+        var thrust = a.EngineOn ? a.EffectiveThrust(a.Afterburner, densityRatio, v) : 0;
 
         // --- Roll: integrate the maneuver roll attitude ---
         // The roll rate is limited by a speed-scaled maximum (a faster airframe can roll
@@ -68,19 +186,30 @@ public static class FlightModel
         // common case) this is exactly 1, so existing behaviour is unchanged.
         var rollFactor = Math.Cos(a.RollAttitude);
 
-        // --- Turn: resolve the requested yaw rate against the G limit ---
-        // Sustained turn: the G-limited bank. Holding it bleeds energy via induced drag.
-        var maxBank = Math.Acos(1.0 / Math.Max(1.01, a.EffectiveMaxG));
+        // --- Turn: resolve the requested yaw rate against the limits (T4.2c) ---
+        // (S) Sustained turn: the G-limited bank, further limited by what level flight
+        // can hold at this (speed, altitude) — the largest load whose induced drag the
+        // thrust balances. Thin air raises that cost (∝ 1/ρ) while thrust falls off
+        // (√ρ for a jet), so the sustained bank — and with it the turn rate — falls
+        // with altitude. Floored at 1g (see SustainedLoadFactor): an airframe above
+        // its thrust = drag equilibrium is already bleeding in straight flight, so
+        // there the pre-T4.2c G law stays the low-AoA regime, unchanged.
+        var drag0 = ParasiticDrag(m, q, a.Integrity, mach);
+        var nSust = SustainedLoadFactor(a, q, thrust, drag0);
+        var maxBank = Math.Acos(1.0 / Math.Max(1.01, nSust));
 
-        // Instantaneous turn: if the pilot requests a turn faster than the sustained
+        // (I) Instantaneous turn: if the pilot requests a turn faster than the sustained
         // limit and the aircraft has excess energy (afterburner, climb, or speed),
-        // allow a deeper transient bank up to a hard G-limit. The induced-drag term
+        // allow a deeper transient bank up to the hard G-limit — and no further than
+        // the wing's lift capacity (the AoA limit): below the corner speed for that
+        // load the wing cannot hold it, so the turn stalls out. The induced-drag term
         // below (∝ n²) is what pays for it — an instantaneous turn bleeds hard.
         var requestedBank = Math.Atan2(turnCommand * v, G);
         var hasExcessEnergy = a.Afterburner || a.ClimbRate > 5 || v > m.MaxSpeed * 0.6;
         var hardG = Math.Min(a.EffectiveMaxG * 1.8, 13.0);
+        var nInst = Math.Min(hardG, LiftLimit(m, q));
         var bankLimit = (Math.Abs(requestedBank) > maxBank && hasExcessEnergy)
-            ? Math.Acos(1.0 / Math.Max(1.01, hardG))
+            ? Math.Acos(1.0 / Math.Max(1.01, nInst))
             : maxBank;
         var targetBank = MathUtil.Clamp(requestedBank, -bankLimit, bankLimit);
         // A real airframe cannot flip its bank in a single tick, so the actual bank eases
@@ -110,9 +239,9 @@ public static class FlightModel
         var yawRate = G * Math.Tan(bank) / v;
         a.Heading = MathUtil.WrapAngle(a.Heading + yawRate * dt);
 
-        // --- Energy: thrust vs drag vs gravity ---
+        // --- Energy: thrust vs drag vs gravity --- (q, mach and thrust are computed
+        // above, shared with the turn limits)
         var n = 1.0 / Math.Cos(bank);
-        var q = 0.5 * rho * v * v;
         var cl = (m.Mass * G * n) / Math.Max(1.0, q * m.WingArea);
         // Angle of attack: the required lift coefficient over the lift-curve slope
         // (linear region), capped at the stall angle where the curve saturates.
@@ -121,9 +250,11 @@ public static class FlightModel
         // computed from the *capped* lift coefficient (L11) — a deep stall doesn't keep
         // growing drag the way the uncapped required-cl would imply.
         var clDrag = Math.Min(cl, m.ClAlpha * m.StallAoA);
-        var cd = m.Cd0 * (1.0 + 0.6 * (1.0 - a.Integrity)) + m.KInduced * clDrag * clDrag;
+        // Wave drag (T4.2a): past the airframe's critical Mach the drag-divergence rise
+        // multiplies the parasitic term (the shared shape, anchored on CriticalMach).
+        var cd = m.Cd0 * (1.0 + 0.6 * (1.0 - a.Integrity)) * (1.0 + WaveDragFraction(mach, m.CriticalMach))
+               + m.KInduced * clDrag * clDrag;
         var drag = q * m.WingArea * cd;
-        var thrust = a.EngineOn ? a.EffectiveThrust(a.Afterburner, densityRatio) : 0;
         var gamma = Math.Asin(MathUtil.Clamp(a.ClimbRate / v, -1, 1));
         var dvDt = (thrust - drag) / m.Mass - G * Math.Sin(gamma);
 
@@ -137,9 +268,12 @@ public static class FlightModel
             a.ClimbRate = Math.Min(a.ClimbRate, -20);
         }
 
-        // The lower bound can't exceed MaxSpeed (L12): a model with MaxSpeed < 40 would
-        // otherwise get a degenerate clamp (min > max).
-        newV = MathUtil.Clamp(newV, Math.Min(40, m.MaxSpeed), m.MaxSpeed);
+        // Speed floor only (T4.2a): there is no upper bound. The top speed emerges from
+        // thrust = drag — a prop's P/v curve and the wave-drag rise both fall off, so a
+        // full-throttle airframe settles at its equilibrium speed instead of plateauing
+        // at a clamp (the old MaxSpeed cap made every envelope a flat line). The floor
+        // is a stall safety net (40 m/s, or MaxSpeed when that is lower).
+        newV = Math.Max(newV, Math.Min(40, m.MaxSpeed));
 
         // --- Climb: limited by excess power and the service ceiling ---
         // All (thrust - drag) power not needed to hold speed goes to climbing:

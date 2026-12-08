@@ -13,6 +13,7 @@ namespace AirCombat.Core.Tests;
 public static class TestData
 {
     private static AircraftModel? _fencer;
+    private static AircraftModel? _spitfire;
 
     /// <summary>
     /// Locate the repo's <c>data/aircraft</c> directory by walking up from the test
@@ -32,6 +33,13 @@ public static class TestData
     /// <summary>The Fencer model from <c>data/aircraft/fencer.json</c> (loaded once, cached).</summary>
     public static AircraftModel Fencer() =>
         _fencer ??= AircraftModelLoader.Load(Path.Combine(AircraftDataDir(), "fencer.json"));
+
+    /// <summary>
+    /// The Spitfire Mk IX from <c>data/aircraft/spitfire.json</c> (loaded once, cached) —
+    /// the shipped WWII-prop fixture for the propeller-branch physics tests (T4.2a).
+    /// </summary>
+    public static AircraftModel Spitfire() =>
+        _spitfire ??= AircraftModelLoader.Load(Path.Combine(AircraftDataDir(), "spitfire.json"));
 
     /// <summary>
     /// Locate the repo's <c>data/missiles</c> directory by walking up from the test

@@ -17,6 +17,7 @@ namespace AirCombat.Core.Air;
 ///   "rcs": 0.05, "rcsFront": 0.01, "rcsSide": 0.05, "rcsRear": 0.04,
 ///   "jammerRange": 35000, "jammerPower": 3000, "hasDataLink": true, "stealth": false,
 ///   "gunAmmo": 600,
+///   "gunCaliber": 20, "roundsPerMinute": 6000, "muzzleVelocity": 1020, "burstMass": 0.13, "gunMounting": "nose",
 ///   "missiles": [ { "name": "IR", "count": 4 }, { "name": "SARH", "count": 2 }, { "name": "ARH", "count": 2 } ]
 /// }
 /// </code>
@@ -43,6 +44,10 @@ public sealed class AircraftModelFile
     public double MilitaryThrust { get; set; }
     /// <summary>Whether this airframe is propeller-driven (true) or a jet (false, the default).</summary>
     public bool Propeller { get; set; }
+    /// <summary>Rated shaft power in kW (propeller aircraft only; 0 for jets).</summary>
+    public double PropPower { get; set; }
+    /// <summary>Critical Mach number (the start of the wave-drag rise; 0.8 = generic jet).</summary>
+    public double CriticalMach { get; set; } = 0.8;
     /// <summary>Sustained max load factor (g).</summary>
     public double MaxG { get; set; }
     /// <summary>Max airspeed in m/s (drag-divergence cap).</summary>
@@ -85,6 +90,19 @@ public sealed class AircraftModelFile
     public bool Stealth { get; set; }
     /// <summary>Default gun rounds carried.</summary>
     public int GunAmmo { get; set; }
+    /// <summary>
+    /// Gun caliber in mm — the largest caliber in the installation (0 = no gun spec; the
+    /// four gun fields are all-or-nothing, see <see cref="ToModel"/>).
+    /// </summary>
+    public double GunCaliber { get; set; }
+    /// <summary>The gun's cyclic rate in rounds per minute, all barrels combined (0 = no gun spec).</summary>
+    public double RoundsPerMinute { get; set; }
+    /// <summary>Muzzle velocity in m/s of the representative (average) round (0 = no gun spec).</summary>
+    public double MuzzleVelocity { get; set; }
+    /// <summary>Mass in kg of the representative (average) round (0 = no gun spec).</summary>
+    public double BurstMass { get; set; }
+    /// <summary>Where the gun is mounted: "nose" (the default) or "wing".</summary>
+    public string? GunMounting { get; set; }
     /// <summary>The missiles carried by default (name references, resolved against the battle's catalog).</summary>
     public List<MissileLoadSpec> Missiles { get; set; } = new();
     /// <summary>Default flares carried (counter IR missiles).</summary>
@@ -105,6 +123,14 @@ public sealed class AircraftModelFile
     /// integrate it (negative drag accelerates the jet, negative fuel burns backward, a
     /// negative ceiling traps it at the ground). The gate is at the loader, so the sim
     /// never sees unphysical data.</para>
+    ///
+    /// <para>T4.2b: the gun spec (<c>gunCaliber</c>, <c>roundsPerMinute</c>,
+    /// <c>muzzleVelocity</c>, <c>burstMass</c>) is all-or-nothing — a zero keeps its
+    /// documented meaning (no spec: the airframe fights with the generic gun), but a
+    /// *partial* spec (some of the four set) is rejected: it would silently mix one
+    /// gun's rate with another gun's round. A complete spec is range-checked against the
+    /// plausibility band of a real aircraft cannon (5–40 mm, 100–10 000 rpm,
+    /// 400–1500 m/s, 5 g–0.5 kg); <c>gunMounting</c> must be "nose" or "wing".</para>
     /// </summary>
     public AircraftModel ToModel()
     {
@@ -119,6 +145,12 @@ public sealed class AircraftModelFile
             throw new InvalidDataException($"Aircraft '{Name}': maxThrust must be positive (got {MaxThrust}).");
         if (MaxSpeed <= 0)
             throw new InvalidDataException($"Aircraft '{Name}': maxSpeed must be positive (got {MaxSpeed}).");
+        // T4.2a: the propeller branch is constant-power (T = P·η/v); without a power figure
+        // it would be a zero-thrust airframe that can never fly, so reject.
+        if (Propeller && PropPower <= 0)
+            throw new InvalidDataException($"Aircraft '{Name}': a propeller aircraft must declare propPower in kW (got {PropPower}).");
+        if (CriticalMach is < 0.3 or > 1.2)
+            throw new InvalidDataException($"Aircraft '{Name}': criticalMach must be in [0.3, 1.2] (got {CriticalMach}).");
 
         // T3.4(e): the remaining non-physical values (0 = "none" is allowed, negative is not).
         if (Cd0 < 0)
@@ -163,6 +195,37 @@ public sealed class AircraftModelFile
             throw new InvalidDataException($"Aircraft '{Name}': jammerPower must be non-negative (got {JammerPower}).");
         if (GunAmmo < 0)
             throw new InvalidDataException($"Aircraft '{Name}': gunAmmo must be non-negative (got {GunAmmo}).");
+        // T4.2b: the gun spec is all-or-nothing. A zero keeps its documented meaning
+        // (no spec: the generic gun), but a *partial* spec is a data error — it would
+        // silently mix one gun's rate with another gun's round. "Set" means non-zero, so
+        // a negative value counts as set and is caught by the range checks below.
+        var setCount = (GunCaliber != 0 ? 1 : 0) + (RoundsPerMinute != 0 ? 1 : 0)
+                     + (MuzzleVelocity != 0 ? 1 : 0) + (BurstMass != 0 ? 1 : 0);
+        if (setCount is > 0 and < 4)
+            throw new InvalidDataException($"Aircraft '{Name}': the gun spec must be complete — set all of gunCaliber/roundsPerMinute/muzzleVelocity/burstMass (got {setCount} of 4).");
+        if (GunCaliber < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': gunCaliber must be non-negative (got {GunCaliber}).");
+        if (RoundsPerMinute < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': roundsPerMinute must be non-negative (got {RoundsPerMinute}).");
+        if (MuzzleVelocity < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': muzzleVelocity must be non-negative (got {MuzzleVelocity}).");
+        if (BurstMass < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': burstMass must be non-negative (got {BurstMass}).");
+        if (RoundsPerMinute > 0)
+        {
+            // Plausibility band of a real aircraft cannon (the fleet spans 7.7–37 mm,
+            // 600–7200 rpm, 715–1100 m/s, 13.5 g–250 g): a value outside it is a data
+            // error, not a real gun.
+            if (GunCaliber is < 5 or > 40)
+                throw new InvalidDataException($"Aircraft '{Name}': gunCaliber must be in [5, 40] mm (got {GunCaliber}).");
+            if (RoundsPerMinute is < 100 or > 10_000)
+                throw new InvalidDataException($"Aircraft '{Name}': roundsPerMinute must be in [100, 10000] (got {RoundsPerMinute}).");
+            if (MuzzleVelocity is < 400 or > 1500)
+                throw new InvalidDataException($"Aircraft '{Name}': muzzleVelocity must be in [400, 1500] m/s (got {MuzzleVelocity}).");
+            if (BurstMass is < 0.005 or > 0.5)
+                throw new InvalidDataException($"Aircraft '{Name}': burstMass must be in [0.005, 0.5] kg (got {BurstMass}).");
+        }
+        var mounting = ParseGunMounting(Name, GunMounting);
         if (Flares < 0)
             throw new InvalidDataException($"Aircraft '{Name}': flares must be non-negative (got {Flares}).");
         if (Chaff < 0)
@@ -182,6 +245,18 @@ public sealed class AircraftModelFile
             AircraftModelLoader.Warning($"Aircraft '{Name}': max altitude is zero.");
         if (MilitaryThrust > MaxThrust)
             AircraftModelLoader.Warning($"Aircraft '{Name}': military thrust ({MilitaryThrust} N) exceeds max thrust ({MaxThrust} N).");
+        if (!Propeller && PropPower > 0)
+            AircraftModelLoader.Warning($"Aircraft '{Name}': propPower is set on a jet ({PropPower} kW); the jet branch ignores it.");
+        // T4.2a: for a propeller, maxThrust should be the peak of the constant-power curve
+        // (P·η/design speed). A big mismatch means the cap and the power figure disagree,
+        // which silently reshapes the whole speed envelope.
+        if (Propeller && MaxSpeed > 0)
+        {
+            var expected = PropPower * 1000.0 * FlightModel.PropellerEfficiency / MaxSpeed;
+            var rel = Math.Abs(MaxThrust - expected) / expected;
+            if (rel > 0.25)
+                AircraftModelLoader.Warning($"Aircraft '{Name}': maxThrust ({MaxThrust:0} N) differs by {rel * 100:0}% from the constant-power peak P·η/v = {expected:0} N (propPower = {PropPower} kW, maxSpeed = {MaxSpeed} m/s).");
+        }
 
         return new()
         {
@@ -195,6 +270,8 @@ public sealed class AircraftModelFile
             MaxThrust = MaxThrust,
             MilitaryThrust = MilitaryThrust,
             Propeller = Propeller,
+            PropPower = PropPower,
+            CriticalMach = CriticalMach,
             MaxG = MaxG,
             MaxSpeed = MaxSpeed,
             StallSpeed = StallSpeed,
@@ -221,11 +298,28 @@ public sealed class AircraftModelFile
             HasDataLink = HasDataLink,
             Stealth = Stealth,
             GunAmmo = GunAmmo,
+            GunCaliber = GunCaliber,
+            RoundsPerMinute = RoundsPerMinute,
+            MuzzleVelocity = MuzzleVelocity,
+            BurstMass = BurstMass,
+            GunMounting = mounting,
             Missiles = new List<MissileLoadSpec>(Missiles),
             Flares = Flares,
             Chaff = Chaff,
         };
     }
+
+    /// <summary>
+    /// Parse the "nose"/"wing" mounting field (null or empty = nose, the default). A
+    /// static helper so the enum type resolves without colliding with the string property.
+    /// </summary>
+    private static GunMounting ParseGunMounting(string name, string? raw) =>
+        raw?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "nose" => Weapons.GunMounting.Nose,
+            "wing" => Weapons.GunMounting.Wing,
+            _ => throw new InvalidDataException($"Aircraft '{name}': gunMounting must be 'nose' or 'wing' (got '{raw}')."),
+        };
 }
 
 /// <summary>Loads <see cref="AircraftModel"/> definitions from JSON files.</summary>

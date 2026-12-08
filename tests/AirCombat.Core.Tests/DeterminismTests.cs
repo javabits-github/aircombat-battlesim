@@ -53,8 +53,27 @@ public class DeterminismTests
     /// (an honest launch gate) and deterministic — the same-seed determinism canary
     /// (<see cref="Fingerprint_Is_Deterministic_For_A_Fixed_Seed_And_Differs_Across_Seeds"/>)
     /// still passes — so the new golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-06 for T4.2(a): the propeller branch, the wave-drag rise
+    /// past each airframe's critical Mach, and the deleted top-speed clamp change every
+    /// airframe's speed and energy behaviour, so the fingerprint moved again. The change
+    /// is intended (physical top speeds instead of plateaus) and deterministic — the
+    /// same-seed determinism canary still passes — so the new golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-07 for T4.2(b): the per-aircraft gun spec (fire rate,
+    /// muzzle velocity, energy-scaled round damage, mounting dispersion) changes every
+    /// gun burst in the battle, so the fingerprint moved again. The change is intended
+    /// (real gun physics instead of one hard-coded bullet) and deterministic — the
+    /// same-seed determinism canary still passes — so the new golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-07 for T4.2(c): the turn model (the altitude-dependent
+    /// sustained turn, the AoA-limited instantaneous turn) changes every high-g turn in
+    /// the battle — the banks, the energy bleed, and the evades all move — so the
+    /// fingerprint moved again. The change is intended (era-appropriate turn authority)
+    /// and deterministic — the same-seed determinism canary still passes — so the new
+    /// golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "9bc3697c23956894599cf47451453f0b48a8f7f0811efbaaf258d230e871057a";
+    private const string ModernBattleGolden = "7b9294529b1d0534ee506b95eed5802c75b647a555646098eed91b8bc07ba013";
 
     [Fact]
     [Trait("Category", "Slow")]

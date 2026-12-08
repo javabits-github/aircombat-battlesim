@@ -141,9 +141,9 @@ public class CanonicalEngagementTests
         var spit = FirstAircraft(CanonicalEngagements.SpitfirevBf109, Faction.Blue);
         var bf = FirstAircraft(CanonicalEngagements.SpitfirevBf109, Faction.Red);
         Assert.Empty(MissileNames(spit));
-        Assert.Equal(2400, spit.Loadout.GunAmmo);
+        Assert.Equal(1640, spit.Loadout.GunAmmo); // C wing: 2×120 Hispano + 4×350 .303 (T4.2d)
         Assert.Empty(MissileNames(bf));
-        Assert.Equal(410, bf.Loadout.GunAmmo);
+        Assert.Equal(750, bf.Loadout.GunAmmo); // 2×300 MG 131 + 1×150 MG 151/20 (T4.2d)
 
         var raptor = FirstAircraft(CanonicalEngagements.F22vSu35, Faction.Blue);
         var flanker = FirstAircraft(CanonicalEngagements.F22vSu35, Faction.Red);

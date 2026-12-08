@@ -8,6 +8,7 @@
   "militaryThrust": 110000,
   "maxG": 9.0,
   "maxSpeed": 540,
+  "criticalMach": 0.85,
   "stallSpeed": 115,
   "fuelCapacity": 10000,
   "fuelBurn": 1.6,
@@ -22,6 +23,11 @@
   "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 200,
+  "gunCaliber": 25,
+  "roundsPerMinute": 3300,
+  "muzzleVelocity": 1085,
+  "burstMass": 0.125,
+  "gunMounting": "nose",
   "missiles": [
     { "name": "AIM-9X", "count": 6 },
     { "name": "AIM-120D", "count": 4 }

@@ -155,6 +155,39 @@ the single most important design rule in the project.
   `data/aircraft/*.json`. `Aircraft` is the *runtime state* of one jet (position,
   velocity, fuel, loadout, contacts, pilot). Many `Aircraft` instances share one
   `AircraftModel`.
+  Propulsion is era-appropriate (T4.2a): a jet's `maxThrust`/`militaryThrust` are
+  constant-N figures with the √(ρ/ρ₀) turbine falloff, while a propeller (`propeller:
+  true`) declares its rated shaft power (`propPower`, kW) and the flight model turns it
+  into thrust as T = P·η/v (η = 0.85, the peak of a constant-speed metal prop), capped
+  at `maxThrust` (reinterpreted for props as the *peak* thrust, P·η/design speed). A
+  supercharged piston engine holds power with altitude (no density falloff); a
+  turbine does not. Drag carries a wave-drag rise past the airframe's `criticalMach`
+  (the shared `FlightModel.WaveDragFraction` shape, also used by the missile energy
+  model), and there is **no top-speed clamp**: a full-throttle airframe settles at its
+  thrust = drag equilibrium, so a prop's and a jet's top speeds are physical, not
+  plateaus (`maxSpeed` remains the published figure the pilots use as their "fast"
+  reference).
+   Turning is era-appropriate too (T4.2c): the requested yaw rate resolves against two
+   physical limits. The *sustained* bank is the G limit further limited by what level
+   flight can hold at this (speed, altitude) — the largest load whose induced drag the
+   thrust balances (`FlightModel.SustainedLoadFactor`) — so the sustained turn rate falls
+   with altitude (thin air raises the induced cost while thrust falls off; a prop loses
+   it fast, a thrust-rich jet keeps it). The *instantaneous* bank (beyond the sustained
+   limit, trading excess energy) is capped at the hard G limit *and* the wing's lift
+   capacity (ClMax·qS/(mg) — the AoA limit): below the corner speed for that load the
+   wing cannot hold it and the turn stalls out. Where neither new limit binds (low AoA:
+   dense air, speed above corner) the bank law is exactly the pre-T4.2c one.
+   Guns are per-airframe data too (T4.2b): `gunCaliber` / `roundsPerMinute` /
+   `muzzleVelocity` / `burstMass` (plus a nose-vs-wing `gunMounting`) describe one
+   *representative round* of the installation — a mixed gun/cannon fit is modelled by
+   a single round whose energy is the fit's rate-weighted average per round (per-pass
+   energy ÷ rounds-per-pass: a gun that fires faster contributes more rounds) and whose
+   muzzle velocity is the largest-caliber barrel's. The physics
+   derives from it: fire rate from rpm, bullet speed and lead from muzzle velocity,
+   per-round damage from the round's kinetic energy (scaled against a .303 reference
+   round), and aim dispersion from muzzle velocity and mounting (wing guns scatter
+   wider). An airframe with no spec (all zero) keeps the generic gun — 1200 rpm,
+   1000 m/s, 0.02 damage — so spec-less files fight exactly as they did pre-T4.2b.
 - **`MissileType` + `MissileCatalog`.** A missile is *self-describing*: its own Fox number
   and radar-vs-IR flag, plus its flight/guidance tuning. The Fox number also encodes the
   seeker's guidance mode (T3.4): a **semi-active** seeker (Fox 2, SARH) is a passive
@@ -454,7 +487,7 @@ and asserting byte-identity; CI runs with real ICU (the old
 | Flight physics | `src/AirCombat.Core/FlightModel.cs` |
 | AI pilots | `src/AirCombat.Core/AI/Pilot.cs` (state machine), `AI/Maneuvers.cs` (maneuver metadata — durations are safety caps), `AI/BfmState.cs` + `AI/BfmController.cs` (closed-loop BFM: laws, triggers, exits), `AI/Radio.cs` (radio calls) |
 | Sensors / EW | `src/AirCombat.Core/Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs` |
-| Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`) |
+| Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`, `GunPhysics` + `GunMounting`) |
 | Ground / naval | `src/AirCombat.Core/Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs` |
 | Aircraft | `src/AirCombat.Core/Aircraft/` (`Aircraft`, `AircraftModel`, `Loadout`, `AircraftModelLoader`) |
 | Setup / maps | `src/AirCombat.Core/Scenario.cs`, `BattleArea.cs`, `MapLoader.cs`, `Terrain.cs`, `Weather.cs` |

@@ -8,6 +8,7 @@
   "militaryThrust": 190000,
   "maxG": 9.0,
   "maxSpeed": 760,
+  "criticalMach": 0.85,
   "stallSpeed": 150,
   "fuelCapacity": 9000,
   "fuelBurn": 2.4,
@@ -21,6 +22,11 @@
   "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 150,
+  "gunCaliber": 30,
+  "roundsPerMinute": 1500,
+  "muzzleVelocity": 860,
+  "burstMass": 0.25,
+  "gunMounting": "nose",
   "missiles": [
     { "name": "R-73", "count": 6 },
     { "name": "R-77", "count": 4 }

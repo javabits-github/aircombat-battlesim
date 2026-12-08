@@ -8,6 +8,7 @@
   "militaryThrust": 80000,
   "maxG": 7.0,
   "maxSpeed": 650,
+  "criticalMach": 0.8,
   "stallSpeed": 140,
   "fuelCapacity": 3500,
   "fuelBurn": 1.6,
@@ -19,6 +20,11 @@
   "jammerRange": 0,
   "hasDataLink": false,
   "gunAmmo": 80,
+  "gunCaliber": 23,
+  "roundsPerMinute": 600,
+  "muzzleVelocity": 900,
+  "burstMass": 0.16,
+  "gunMounting": "nose",
   "missiles": [
     { "name": "R-3", "count": 2 },
     { "name": "R-5", "count": 2 }

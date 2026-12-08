@@ -8,6 +8,7 @@
   "militaryThrust": 22000,
   "maxG": 7.0,
   "maxSpeed": 550,
+  "criticalMach": 0.75,
   "stallSpeed": 110,
   "fuelCapacity": 2000,
   "fuelBurn": 1.0,
@@ -19,6 +20,11 @@
   "jammerRange": 0,
   "hasDataLink": false,
   "gunAmmo": 600,
+  "gunCaliber": 20,
+  "roundsPerMinute": 6000,
+  "muzzleVelocity": 1020,
+  "burstMass": 0.13,
+  "gunMounting": "nose",
   "missiles": [
     { "name": "AIM-9B", "count": 2 }
   ],

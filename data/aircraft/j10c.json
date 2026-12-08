@@ -8,6 +8,7 @@
   "militaryThrust": 90000,
   "maxG": 9.0,
   "maxSpeed": 620,
+  "criticalMach": 0.85,
   "stallSpeed": 135,
   "fuelCapacity": 4000,
   "fuelBurn": 1.4,
@@ -21,6 +22,11 @@
   "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 200,
+  "gunCaliber": 23,
+  "roundsPerMinute": 600,
+  "muzzleVelocity": 900,
+  "burstMass": 0.16,
+  "gunMounting": "nose",
   "missiles": [
     { "name": "PL-10", "count": 6 },
     { "name": "PL-15", "count": 4 }

@@ -136,6 +136,135 @@ public class JsonLoadingTests
         Assert.Equal(0.03, m.RcsSide, 9);
     }
 
+    // --- AircraftModelLoader: the gun spec (T4.2b) --------------------------------
+
+    /// <summary>A minimal airframe that carries gun rounds but no gun spec (the generic gun).</summary>
+    private const string GunBaseJson = """
+        { "name": "GunTest", "mass": 10000, "wingArea": 40, "cd0": 0.02, "kInduced": 0.1,
+          "maxThrust": 100000, "militaryThrust": 60000, "maxG": 7, "maxSpeed": 500,
+          "stallSpeed": 120, "fuelCapacity": 3000, "fuelBurn": 1.0, "fuelReserve": 400,
+          "maxAltitude": 15000, "radarRange": 40000, "visualRange": 5000,
+          "gunAmmo": 480 }
+        """;
+
+    [Fact]
+    public void LoadJson_Parses_A_Gun_Spec_And_Derives_Its_Physics()
+    {
+        // An M61A1 spec (the F-16's gun): 20 mm, 6000 rpm, 1020 m/s, 130 g.
+        var json = GunBaseJson.Replace("}",
+            ", \"gunCaliber\": 20, \"roundsPerMinute\": 6000, \"muzzleVelocity\": 1020, " +
+            "\"burstMass\": 0.13, \"gunMounting\": \"nose\" }");
+
+        var m = AircraftModelLoader.LoadJson(json);
+
+        Assert.True(m.HasGunSpec);
+        Assert.Equal(20, m.GunCaliber, 6);
+        Assert.Equal(6000, m.RoundsPerMinute, 6);
+        Assert.Equal(1020, m.MuzzleVelocity, 6);
+        Assert.Equal(0.13, m.BurstMass, 6);
+        Assert.Equal(GunMounting.Nose, m.GunMounting);
+        // The derived physics: 6000 rpm = 100 rounds/s; the damage is the reference
+        // round's 0.02 scaled by the round's energy ratio; the dispersion is the base
+        // 0.15 scaled by the round's muzzle velocity (a nose mount: no mounting factor).
+        Assert.Equal(100.0, m.GunRatePerSecond, 9);
+        Assert.Equal(1020, m.EffectiveMuzzleVelocity, 9);
+        Assert.Equal(GunPhysics.RoundDamageFromEnergy(0.5 * 0.13 * 1020 * 1020), m.RoundDamage, 9);
+        Assert.Equal(GunPhysics.BaseDispersion * Math.Sqrt(GunPhysics.GenericMuzzleVelocity / 1020), m.DispersionFactor, 9);
+    }
+
+    [Fact]
+    public void LoadJson_A_Gun_Spec_Without_A_Mounting_Defaults_To_Nose()
+    {
+        var json = GunBaseJson.Replace("}",
+            ", \"gunCaliber\": 20, \"roundsPerMinute\": 6000, \"muzzleVelocity\": 1020, \"burstMass\": 0.13 }");
+
+        var m = AircraftModelLoader.LoadJson(json);
+
+        Assert.True(m.HasGunSpec);
+        Assert.Equal(GunMounting.Nose, m.GunMounting);
+    }
+
+    [Fact]
+    public void LoadJson_Parses_A_Wing_Mounting_Case_Insensitively()
+    {
+        var json = GunBaseJson.Replace("}",
+            ", \"gunCaliber\": 12.7, \"roundsPerMinute\": 7200, \"muzzleVelocity\": 890, " +
+            "\"burstMass\": 0.027, \"gunMounting\": \"WING\" }");
+
+        var m = AircraftModelLoader.LoadJson(json);
+
+        Assert.Equal(GunMounting.Wing, m.GunMounting);
+        // A wing mount scatters wider: the same round's dispersion is 25% larger.
+        var nose = m.DispersionFactor / GunPhysics.WingDispersionFactor;
+        Assert.True(m.DispersionFactor > nose, "a wing mount must scatter wider than a nose mount");
+    }
+
+    [Fact]
+    public void LoadJson_A_Spec_Less_File_Keeps_The_Generic_Gun()
+    {
+        // No gun fields at all (a pre-T4.2b file): the airframe keeps exactly the legacy
+        // gun — 20 rounds/s, 1000 m/s, 0.02 damage, the base dispersion.
+        var m = AircraftModelLoader.LoadJson(GunBaseJson);
+
+        Assert.False(m.HasGunSpec);
+        Assert.Equal(GunPhysics.GenericRatePerSecond, m.GunRatePerSecond, 9);
+        Assert.Equal(GunPhysics.GenericMuzzleVelocity, m.EffectiveMuzzleVelocity, 9);
+        Assert.Equal(GunPhysics.GenericDamage, m.RoundDamage, 9);
+        Assert.Equal(GunPhysics.BaseDispersion, m.DispersionFactor, 9);
+    }
+
+    [Theory]
+    [InlineData("gunCaliber", "20")]
+    [InlineData("roundsPerMinute", "6000")]
+    [InlineData("muzzleVelocity", "1020")]
+    [InlineData("burstMass", "0.13")]
+    public void LoadJson_Rejects_A_Partial_Gun_Spec(string field, string value)
+    {
+        // One of the four fields set: the spec is incomplete, and the loader must reject
+        // it rather than silently mix one gun's rate with another gun's round.
+        var json = GunBaseJson.Replace("}", $", \"{field}\": {value}}}");
+        Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson(json));
+    }
+
+    [Theory]
+    [InlineData("gunCaliber", "4")]       // below the 5 mm floor
+    [InlineData("gunCaliber", "50")]      // above the 40 mm ceiling
+    [InlineData("roundsPerMinute", "50")]     // below 100 rpm
+    [InlineData("roundsPerMinute", "20000")]  // above 10,000 rpm
+    [InlineData("muzzleVelocity", "300")]     // below 400 m/s
+    [InlineData("muzzleVelocity", "2000")]    // above 1500 m/s
+    [InlineData("burstMass", "0.001")]        // below 5 g
+    [InlineData("burstMass", "1.0")]          // above 0.5 kg
+    public void LoadJson_Rejects_Out_Of_Range_Gun_Values(string field, string value)
+    {
+        var json = GunBaseJson.Replace("}",
+            $", \"gunCaliber\": 20, \"roundsPerMinute\": 6000, \"muzzleVelocity\": 1020, " +
+            $"\"burstMass\": 0.13, \"{field}\": {value}}}");
+        Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson(json));
+    }
+
+    [Theory]
+    [InlineData("gunCaliber", "-20")]
+    [InlineData("roundsPerMinute", "-6000")]
+    [InlineData("muzzleVelocity", "-1020")]
+    [InlineData("burstMass", "-0.13")]
+    public void LoadJson_Rejects_A_Negative_Gun_Value(string field, string value)
+    {
+        var json = GunBaseJson.Replace("}",
+            $", \"gunCaliber\": 20, \"roundsPerMinute\": 6000, \"muzzleVelocity\": 1020, " +
+            $"\"burstMass\": 0.13, \"{field}\": {value}}}");
+        Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson(json));
+    }
+
+    [Fact]
+    public void LoadJson_Rejects_A_Unknown_Gun_Mounting()
+    {
+        var json = GunBaseJson.Replace("}",
+            ", \"gunCaliber\": 20, \"roundsPerMinute\": 6000, \"muzzleVelocity\": 1020, " +
+            "\"burstMass\": 0.13, \"gunMounting\": \"tail\" }");
+        Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson(json));
+    }
+
     [Fact]
     public void LoadJson_Empty_Throws()
     {
@@ -170,7 +299,9 @@ public class JsonLoadingTests
             // lower bounds cover them while still catching a genuinely implausible value.
             CheckRange(m.Mass, 2_000, 50_000, $"{label} mass (kg)");
             CheckRange(m.WingArea, 10, 80, $"{label} wing area (m²)");
-            CheckRange(m.Cd0, 0.01, 0.05, $"{label} Cd0");
+            // The lower bound covers the F4U-4's laminar-flow wing (cd0 0.0081, derived
+            // in T4.2(d)); 0.005 leaves headroom while still catching a data error.
+            CheckRange(m.Cd0, 0.005, 0.05, $"{label} Cd0");
             CheckRange(m.KInduced, 0.03, 0.30, $"{label} induced-drag k");
             // Jets have an afterburner (max > military thrust); WWII props have no
             // afterburner, so max thrust equals military thrust (the pilot's AB logic is
@@ -181,10 +312,13 @@ public class JsonLoadingTests
             // The MiG-31 is the fastest air-breathing fighter (Mach 2.83 ≈ 950 m/s at the
             // sim's sea-level speed of sound); 1000 m/s (Mach ~2.9) leaves headroom for it.
             // The lower bound (100 m/s) sits below the slowest real fighter (the A6M5 Zero,
-            // ~148 m/s) while still catching a genuinely implausible speed.
+            // ~157 m/s) while still catching a genuinely implausible speed.
             CheckRange(m.MaxSpeed, 100, 1000, $"{label} max speed (m/s)");
             Assert.True(m.StallSpeed < m.MaxSpeed, $"{label}: stall speed must be below max speed");
-            CheckRange(m.StallSpeed, 50, 200, $"{label} stall speed (m/s)");
+            // The lower bound covers the Bf 110's heavy twin-engine stall (~35 m/s =
+            // 126 km/h, its published figure); the upper bound sits above the fastest
+            // airframe's stall (the MiG-31, ~120+ m/s) while still catching errors.
+            CheckRange(m.StallSpeed, 30, 200, $"{label} stall speed (m/s)");
             CheckRange(m.FuelCapacity, 400, 15_000, $"{label} fuel capacity (kg)");
             Assert.True(m.FuelReserve < m.FuelCapacity, $"{label}: fuel reserve must be below capacity");
             CheckRange(m.FuelBurn, 0.1, 5.0, $"{label} fuel burn (kg/s)");

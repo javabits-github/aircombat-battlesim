@@ -37,23 +37,48 @@ public sealed class AircraftModel
     /// </summary>
     public double StallAoA { get; init; } = 0.35; // ~20°
 
-    /// <summary>Max thrust in N (afterburner, sea level).</summary>
+    /// <summary>
+    /// Max thrust in N, sea level. For a jet: the afterburner figure (the flight model
+    /// uses <see cref="MilitaryThrust"/> without it). For a propeller (T4.2a): the peak
+    /// (static) thrust — the cap on the constant-power curve T = P·η/v.
+    /// </summary>
     public required double MaxThrust { get; init; }
 
-    /// <summary>Military (dry) thrust in N, sea level.</summary>
+    /// <summary>Military (dry) thrust in N, sea level. For a propeller this equals maxThrust (a supercharged engine has no afterburner); the propeller branch ignores it.</summary>
     public required double MilitaryThrust { get; init; }
 
     /// <summary>
     /// Whether this airframe is propeller-driven (true) or a jet (false, the default).
-    /// The flight model currently treats both the same (Tier 2 adds a propeller model);
-    /// this flag lets it branch later without a data migration.
+    /// The flight model branches on it (T4.2a): a jet gets constant-N thrust, a prop
+    /// the constant-power branch (<see cref="PropPower"/> turned into T = P·η/v, capped
+    /// at <see cref="MaxThrust"/>).
     /// </summary>
     public bool Propeller { get; init; }
+
+    /// <summary>
+    /// Rated shaft power in kW (propeller aircraft only; 0 for jets). The propeller
+    /// branch of the flight model (T4.2a) turns this into thrust: T = P·η/v, capped at
+    /// <see cref="MaxThrust"/> (the peak/static thrust).
+    /// </summary>
+    public double PropPower { get; init; }
+
+    /// <summary>
+    /// Critical Mach number (T4.2a): the Mach number at which the wave-drag rise in
+    /// <see cref="Cd0"/> begins (the shared shape is
+    /// <see cref="FlightModel.WaveDragFraction"/>). Zero below it; for a WWII prop
+    /// (~0.7) the rise sits far outside its envelope, for a jet it is what sets the top
+    /// speed (no clamp). Default 0.8 = a generic jet.
+    /// </summary>
+    public double CriticalMach { get; init; } = 0.8;
 
     /// <summary>Sustained max load factor (g).</summary>
     public required double MaxG { get; init; }
 
-    /// <summary>Max airspeed in m/s (drag-divergence cap).</summary>
+    /// <summary>
+    /// Published top speed in m/s. The flight model no longer clamps to it (T4.2a: the
+    /// top speed emerges from thrust = drag); pilots and the BFM still use it as their
+    /// reference for "fast" (yo-yo and energy-management triggers).
+    /// </summary>
     public required double MaxSpeed { get; init; }
 
     /// <summary>Stall speed in m/s.</summary>
@@ -169,6 +194,77 @@ public sealed class AircraftModel
 
     /// <summary>Default gun rounds carried (the airframe's standard cannon load).</summary>
     public int GunAmmo { get; init; }
+
+    // --- Gun specification (T4.2b) -------------------------------------------------
+    //
+    // The airframe's cannon, as published: a mixed installation (a Spitfire's four .303s
+    // plus two .50s) is represented by a single <i>representative</i> round — one whose
+    // energy reproduces the installation's published per-pass energy — fired at the
+    // installation's total cyclic rate. All four fields are all-or-nothing (the loader
+    // rejects a partial spec): zero everywhere means the airframe has no gun spec and
+    // fights with the generic gun (see <see cref="GunPhysics"/>).
+
+    /// <summary>
+    /// Gun caliber in mm — the largest caliber in the installation (a descriptor: the
+    /// damage comes from the round's energy, not its size). 0 = no gun spec.
+    /// </summary>
+    public double GunCaliber { get; init; }
+
+    /// <summary>
+    /// The gun's cyclic rate in rounds per minute (all barrels combined). 0 = no gun
+    /// spec (the generic gun's 1200 rpm = 20 rounds/s).
+    /// </summary>
+    public double RoundsPerMinute { get; init; }
+
+    /// <summary>
+    /// Muzzle velocity in m/s of the representative round. 0 = no gun spec
+    /// (the generic gun's 1000 m/s).
+    /// </summary>
+    public double MuzzleVelocity { get; init; }
+
+    /// <summary>
+    /// Mass in kg of the representative round. 0 = no gun spec (the generic
+    /// gun's .303-equivalent round).
+    /// </summary>
+    public double BurstMass { get; init; }
+
+    /// <summary>Where the gun is mounted (a wing mount scatters wider; nose is the default).</summary>
+    public GunMounting GunMounting { get; init; } = GunMounting.Nose;
+
+    /// <summary>Whether the airframe declares a real gun spec (any of the four gun fields set).</summary>
+    public bool HasGunSpec => RoundsPerMinute > 0;
+
+    /// <summary>
+    /// The gun's cyclic rate in rounds/s — the spec's rate, or the generic gun's 20.
+    /// </summary>
+    public double GunRatePerSecond =>
+        HasGunSpec ? RoundsPerMinute / 60.0 : GunPhysics.GenericRatePerSecond;
+
+    /// <summary>
+    /// The round's muzzle velocity in m/s — the spec's, or the generic gun's 1000.
+    /// </summary>
+    public double EffectiveMuzzleVelocity =>
+        HasGunSpec ? MuzzleVelocity : GunPhysics.GenericMuzzleVelocity;
+
+    /// <summary>
+    /// Damage per direct hit (T4.2b): the reference round's 0.02, scaled by the round's
+    /// kinetic energy (½·mass·v²) — a 20 mm round (~17× the .303's energy) does ~17×
+    /// the damage. A spec-less (generic) gun deals exactly the reference 0.02.
+    /// </summary>
+    public double RoundDamage => HasGunSpec
+        ? GunPhysics.RoundDamageFromEnergy(0.5 * BurstMass * EffectiveMuzzleVelocity * EffectiveMuzzleVelocity)
+        : GunPhysics.GenericDamage;
+
+    /// <summary>
+    /// The aim-error coefficient (fraction of range at full inaccuracy, T4.2b): the base
+    /// 0.15, scaled by the round's time of flight (a slower round lets the target move
+    /// off the aim point more: √(1000/v)) and by the mounting (a wing mount scatters
+    /// 25% wider). A spec-less (generic) gun is exactly the legacy 0.15.
+    /// </summary>
+    public double DispersionFactor =>
+        GunPhysics.BaseDispersion
+        * Math.Sqrt(GunPhysics.GenericMuzzleVelocity / EffectiveMuzzleVelocity)
+        * (GunMounting == GunMounting.Wing ? GunPhysics.WingDispersionFactor : 1.0);
 
     /// <summary>
     /// The missiles this airframe carries by default, as name references (resolved against

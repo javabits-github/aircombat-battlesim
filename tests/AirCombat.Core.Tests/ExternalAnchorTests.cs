@@ -62,7 +62,7 @@ public class ExternalAnchorTests
             Weapons = new Dictionary<string, WeaponOutcome>
             {
                 ["AIM-120D"] = new(812, 90),   // Pk 0.111 — inside [0.1, 0.8]
-                ["gun"] = new(43_367, 3),      // Pk 0.00007 — inside [0, 0.002]
+                ["gun"] = new(43_367, 3),      // Pk 0.00007 — inside [0, 1/600]
             },
         };
         Assert.True(CheckAnchors(inRange, "Anchor Pk (AIM-120D)").Pass);
@@ -72,8 +72,8 @@ public class ExternalAnchorTests
         {
             Weapons = new Dictionary<string, WeaponOutcome>
             {
-                ["AIM-120D"] = new(812, 9),    // Pk 0.011 — the measured baseline: below the published floor
-                ["gun"] = new(43_367, 3),
+                ["AIM-120D"] = new(1180, 23),  // Pk 0.0195 — the T4.2(b) measured baseline: below the published floor
+                ["gun"] = new(89_902, 61),     // Pk 0.00068 — inside [0, 1/600]
             },
         };
         Assert.False(CheckAnchors(belowFloor, "Anchor Pk (AIM-120D)").Pass);
@@ -121,7 +121,7 @@ public class ExternalAnchorTests
     [Fact]
     public void The_Time_To_Kill_Anchor_Bounds_The_Median_And_Fails_On_No_Kills()
     {
-        var inRange = Aggregate(13, 1) with { MedianTimeToFirstKill = 606.1 };
+        var inRange = Aggregate(13, 1) with { MedianTimeToFirstKill = 419.8 };
         Assert.True(CheckAnchors(inRange, "Anchor median time-to-first-kill").Pass);
 
         var tooLate = Aggregate(13, 1) with { MedianTimeToFirstKill = 1500 };
@@ -134,25 +134,35 @@ public class ExternalAnchorTests
     // --- the measured baseline against the catalog --------------------------------
 
     [Fact]
-    public void The_Measured_Baseline_Sits_Inside_The_Wwii_Anchors()
+    public void The_Measured_Baseline_Passes_Only_The_Wwii_Ratio_Anchor()
     {
-        // The Spitfire dogfight is the one engagement whose measured numbers already sit
-        // inside every published reference (the gun Pk is inside the WWII rounds-per-kill
-        // spread, the ratio inside the near-parity band, the TTFK inside 1–5 minutes):
-        // the synthetic representative aggregate (the canary's shape) must pass all of
-        // its anchors, so the Slow canary's "no failing anchors" assertion for the WWII
-        // leg is pinned here without a battle.
-        var a = Aggregate(170, 92) with
+        // The Spitfire dogfight's measured numbers (the T4.2(d) baseline: 430 vs 353,
+        // ratio 1.22): the ratio sits inside the near-parity band [0.8, 2] (a slight
+        // Spitfire edge, at the top of the postwar ~1:1–1.2:1 analysis) and is the only
+        // passing anchor. The gun Pk (0.00218) is above the 1/600 ceiling of the WWII
+        // rounds-per-kill spread [1/4500, 1/600] — the rate-weighted representative
+        // round is ~1.3× more lethal per round than the best published figure (~460 vs
+        // 608 rounds/kill; new in T4.2(d), the crude dispersion model is the suspect) —
+        // and the time-to-first-kill (56.1 s) is below the 1-minute floor: the
+        // gun-lethal opening exchanges (both are the known gaps the
+        // OutcomeDistributionTests canary pins for this leg). The synthetic
+        // representative aggregate (the canary's shape) pins all three without a battle.
+        var a = Aggregate(430, 353) with
         {
-            MedianTimeToFirstKill = 117.8,
+            MedianTimeToFirstKill = 56.1,
             Weapons = new Dictionary<string, WeaponOutcome>
             {
-                ["gun"] = new(278_170, 262),   // Pk 0.00094
+                ["gun"] = new(359_890, 783),   // Pk 0.00218
             },
         };
         var anchors = ExternalAnchorCatalog.SpitfirevBf109;
-        Assert.True(ValidationMatrix.AllPassAnchors(a, anchors),
-            string.Join("; ", ValidationMatrix.CheckAnchors(a, anchors).Where(c => !c.Pass).Select(c => c.Describe())));
+        var checks = ValidationMatrix.CheckAnchors(a, anchors).ToList();
+        Assert.False(checks.Single(c => c.Check == "Anchor Pk (gun)").Pass,
+            checks.Single(c => c.Check == "Anchor Pk (gun)").Detail);
+        Assert.True(checks.Single(c => c.Check == "Anchor kill ratio").Pass,
+            checks.Single(c => c.Check == "Anchor kill ratio").Detail);
+        Assert.False(checks.Single(c => c.Check == "Anchor median time-to-first-kill").Pass,
+            checks.Single(c => c.Check == "Anchor median time-to-first-kill").Detail);
     }
 
     private static EngagementAggregate Aggregate(int blueKills, int redKills, int seeds = 100) => new()

@@ -8,6 +8,7 @@
   "militaryThrust": 75000,
   "maxG": 9.0,
   "maxSpeed": 540,
+  "criticalMach": 0.85,
   "stallSpeed": 125,
   "fuelCapacity": 3000,
   "fuelBurn": 1.0,
@@ -21,6 +22,11 @@
   "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 120,
+  "gunCaliber": 27,
+  "roundsPerMinute": 1500,
+  "muzzleVelocity": 1100,
+  "burstMass": 0.125,
+  "gunMounting": "nose",
   "missiles": [
     { "name": "IRIS-T", "count": 4 },
     { "name": "Meteor", "count": 4 }

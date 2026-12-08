@@ -1,4 +1,5 @@
 using AirCombat.Core.Air;
+using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core.Tests;
 
@@ -6,10 +7,14 @@ namespace AirCombat.Core.Tests;
 /// The plausibility gate for the shipped aircraft data (T1.3). The range checks in
 /// <see cref="JsonLoadingTests"/> only prove a value is *somewhere* in a sane band; this
 /// checks it is close to the *real* airframe. Each non-fictional airframe is compared
-/// against a table of reference values (top speed, thrust-to-weight, wing loading) with
-/// tolerance bands (±15% speed, ±20% T/W, ±25% wing loading). A data file that drifts
-/// outside a band — e.g. a MiG-15 with a 2× thrust or a Zero at 55% too fast — fails here
-/// instead of silently inverting an era's balance.
+/// against a table of reference values (top speed, engine figure, wing loading) with
+/// tolerance bands (±15% speed, ±20% engine figure, ±25% wing loading). A data file that
+/// drifts outside a band — e.g. a MiG-15 with a 2× thrust or a Zero at 55% too fast —
+/// fails here instead of silently inverting an era's balance.
+///
+/// <para>The engine figure is thrust-to-weight for jets and power-to-weight (W/kg) for
+/// propeller aircraft (T4.2a): a piston engine's published rating is its shaft power, not
+/// its thrust, so that is what the gate checks for props.</para>
 ///
 /// The fictional <c>Fencer</c> (the skirmish default and physics-test fixture) is exempt:
 /// it is deliberately "in the ballpark of modern 4th/5th gen fighters", not a real type,
@@ -18,11 +23,13 @@ namespace AirCombat.Core.Tests;
 public class AircraftDataTests
 {
     /// <summary>
-    /// A real airframe's reference values: <see cref="TopSpeed"/> (m/s), <see cref="Tw"/>
-    /// (thrust-to-weight, the ratio of max thrust to weight), and <see cref="WingLoading"/>
-    /// (kg/m²). These are the published figures for the type, independent of the sim data.
+    /// A real airframe's reference values: <see cref="TopSpeed"/> (m/s),
+    /// <see cref="Tw"/> (thrust-to-weight — jets only; 0 for props),
+    /// <see cref="PowW"/> (power-to-weight, W/kg — props only; 0 for jets), and
+    /// <see cref="WingLoading"/> (kg/m²). These are the published figures for the type,
+    /// independent of the sim data.
     /// </summary>
-    private sealed record Ref(double TopSpeed, double Tw, double WingLoading);
+    private sealed record Ref(double TopSpeed, double Tw, double WingLoading, double PowW = 0);
 
     /// <summary>
     /// Reference values for every real (non-fictional) shipped airframe, keyed by the name
@@ -58,14 +65,17 @@ public class AircraftDataTests
         ["Su-15"]              = new(700, 1.50, 270),
         ["MiG-23ML"]           = new(700, 1.30, 390),
         // --- WWII props (eight) ---
-        ["P-51D Mustang"]      = new(195, 0.27, 225),
-        ["Spitfire Mk IX"]     = new(182, 0.27, 145),
-        ["F4U-4 Corsair"]      = new(230, 0.28, 190),
-        ["Yak-9"]              = new(194, 0.23, 210),
-        ["Bf 109 G-6"]         = new(210, 0.26, 240),
-        ["Fw 190 A-8"]         = new(210, 0.26, 340),
-        ["A6M5 Zero"]          = new(148, 0.30, 135),
-        ["Bf 110 C-4"]         = new(210, 0.40, 130),
+        // T4.2a: the engine figure is power-to-weight (W/kg, the published shaft-power
+        // rating over the type's weight), not thrust-to-weight. T4.2(d): these published
+        // figures are the sea-level calibration targets the flight data is derived from.
+        ["P-51D Mustang"]      = new(195.3, 0, 180, 284),
+        ["Spitfire Mk IX"]     = new(182.5, 0, 212, 244),
+        ["F4U-4 Corsair"]      = new(199.2, 0, 204, 241),
+        ["Yak-9"]              = new(182.5, 0, 179, 253),
+        ["Bf 109 G-6"]         = new(177.8, 0, 235, 286),
+        ["Fw 190 A-8"]         = new(181.1, 0, 344, 226),
+        ["A6M5 Zero"]          = new(156.9, 0, 128, 309),
+        ["Bf 110 C-4"]         = new(156.4, 0, 111, 296),
     };
 
     /// <summary>The fictional types with no real-world reference (exempt from the gate).</summary>
@@ -106,12 +116,23 @@ public class AircraftDataTests
             if (Exempt.Contains(name)) continue;
             var r = References[name];
 
-            // Top speed (the drag-divergence cap).
+            // Top speed (published maximum). T4.2a: the flight model no longer clamps to
+            // it — the top speed emerges from thrust = drag. T4.2(d): the prop data is
+            // calibrated so the sea-level equilibrium equals this published figure.
             Within(m.MaxSpeed, r.TopSpeed, SpeedTol, $"{name} top speed");
 
-            // Thrust-to-weight: the sim's max thrust over its mass.
-            var tw = m.MaxThrust / (m.Mass * G);
-            Within(tw, r.Tw, TwTol, $"{name} thrust-to-weight");
+            // Engine figure: thrust-to-weight for jets, power-to-weight for props (T4.2a:
+            // a piston engine's published rating is shaft power, not thrust).
+            if (m.Propeller)
+            {
+                var pw = m.PropPower * 1000.0 / m.Mass; // W/kg
+                Within(pw, r.PowW, TwTol, $"{name} power-to-weight");
+            }
+            else
+            {
+                var tw = m.MaxThrust / (m.Mass * G);
+                Within(tw, r.Tw, TwTol, $"{name} thrust-to-weight");
+            }
 
             // Wing loading: the sim's mass over its wing area.
             var wingLoading = m.Mass / m.WingArea;
@@ -311,6 +332,153 @@ public class AircraftDataTests
             stealth);
     }
 
+    // --- Gun data (T4.2b) ---------------------------------------------------------
+
+    /// <summary>
+    /// The gun spec each of the thirty-one real gun-bearing airframes declares:
+    /// (caliber mm, rounds/min, muzzle velocity m/s, representative-round mass kg,
+    /// mounting). For a mixed installation the round is a single <i>representative</i>
+    /// round — one whose energy reproduces the installation's published per-pass energy —
+    /// fired at the installation's total cyclic rate (the loader and
+    /// <see cref="AircraftModel"/> document the convention). Pinned here so a data edit
+    /// that breaks a published figure fails the gate instead of reshaping an era's balance.
+    /// </summary>
+    private static readonly Dictionary<string, (double Caliber, double Rpm, double Velocity, double Mass, GunMounting Mounting)> GunData = new()
+    {
+        // --- WWII props (eight) ---
+        ["Spitfire Mk IX"]  = (20,   5900, 870, 0.0378, GunMounting.Wing),  // rep. round of 2xHispano Mk V + 4x.303 (C wing)
+        ["Bf 109 G-6"]      = (20,   2020, 820, 0.0631, GunMounting.Nose),  // rep. round of 2xMG131 (13 mm) + MG151/20
+        ["P-51D Mustang"]   = (12.7, 4200, 890, 0.0419, GunMounting.Wing),  // 6x.50 Brownings
+        ["F4U-4 Corsair"]   = (12.7, 4200, 890, 0.0419, GunMounting.Wing),  // 6x.50 Brownings
+        ["Yak-9"]           = (20,   1250, 820, 0.0605, GunMounting.Nose),  // rep. round of ShVAK 20mm + UBS 12.7
+        ["Fw 190 A-8"]      = (20,   2740, 820, 0.0733, GunMounting.Wing),  // rep. round of 2xMG151/20 + 2xMG131 (13 mm)
+        ["A6M5 Zero"]       = (20,   3200, 780, 0.0462, GunMounting.Wing),  // rep. round of 2x7.7mm Type 97 + 2x20mm Type 99
+        ["Bf 110 C-4"]      = (20,   4680, 700, 0.0343, GunMounting.Nose),  // rep. round of 3xMG17 + 2xMG FF/M
+        // --- Cold-war early jets (seven with guns; the F-4C has none) ---
+        ["F-86F Sabre"]     = (12.7, 7200, 890, 0.027,  GunMounting.Wing),  // 6x.50 Brownings (wing)
+        ["F-5E Tiger II"]   = (20,   6000, 1020, 0.13,  GunMounting.Nose),  // M61A1
+        ["F-104S Starfighter"] = (20, 6000, 1020, 0.13, GunMounting.Nose),  // M61A1
+        ["MiG-15bis"]       = (23,   1800, 897, 0.121,  GunMounting.Nose),  // rep. round of 2xNSU-23 + UBS 12.7
+        ["MiG-21bis"]       = (23,   600,  900, 0.16,   GunMounting.Nose),  // GSh-6-23
+        ["Su-15"]           = (23,   600,  900, 0.16,   GunMounting.Nose),  // GSh-6-23
+        ["MiG-23ML"]        = (23,   600,  900, 0.16,   GunMounting.Nose),  // GSh-6-23
+        // --- Modern (sixteen with guns; the J-20 has none) ---
+        ["F-16 Fighting Falcon"] = (20, 6000, 1020, 0.13,  GunMounting.Nose), // M61A1
+        ["F-22 Raptor"]     = (20,   6000, 1020, 0.13,   GunMounting.Nose),  // M61A1
+        ["F-35C Lightning II"] = (25, 3300, 1085, 0.125, GunMounting.Nose),  // GAU-22/A
+        ["F-35A Lightning II"] = (25, 3300, 1085, 0.125, GunMounting.Nose),  // GAU-22/A
+        ["F-15EX Eagle II"] = (25,   2000, 1040, 0.125,  GunMounting.Nose),  // GAU-12/A
+        ["F/A-18F Super Hornet"] = (20, 6000, 1020, 0.13, GunMounting.Nose), // M61A1
+        ["Eurofighter Typhoon"] = (27, 1500, 1100, 0.125, GunMounting.Nose), // BK-27
+        ["Rafale C"]        = (30,   1500, 1040, 0.25,   GunMounting.Nose),  // M611A
+        ["Gripen E"]        = (27,   1500, 1100, 0.125,  GunMounting.Nose),  // BK-27 (GAU-23)
+        ["Su-35S Flanker-E"] = (30, 1500, 860, 0.25,     GunMounting.Nose),  // GSh-30-1
+        ["Su-30SM Flanker-H"] = (30, 1500, 860, 0.25,    GunMounting.Nose),  // GSh-30-1
+        ["Su-34 Fullback"]  = (23,   600,  900, 0.16,    GunMounting.Nose),  // GSh-6-23
+        ["MiG-29 Fulcrum"]  = (30,   1500, 860, 0.25,    GunMounting.Nose),  // GSh-30-1
+        ["MiG-31 Foxhound"] = (23,   600,  900, 0.16,    GunMounting.Nose),  // GSh-6-23
+        ["MiG-35 Fulcrum-E"] = (30, 1500, 860, 0.25,     GunMounting.Nose),  // GSh-30-1
+        ["J-10C Vigorous Dragon"] = (23, 600, 900, 0.16, GunMounting.Nose),  // GSh-6-23
+    };
+
+    [Fact]
+    public void Every_Gun_Bearing_Airframe_Matches_Its_Pinned_Gun_Spec()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+
+        // The gate must cover every gun-bearing airframe: a new type added without a spec
+        // (or a renamed file) would otherwise fight with the generic gun silently. The
+        // fictional Fencer is exempt (like every other gate here): it is a development
+        // airframe, not a real type, so it keeps the generic gun on purpose.
+        foreach (var (name, m) in roster)
+        {
+            if (m.GunAmmo <= 0) continue; // no gun at all (the F-4C, the J-20)
+            if (Exempt.Contains(name)) continue; // the fictional Fencer (generic gun)
+            Assert.True(GunData.ContainsKey(name),
+                $"gun-bearing airframe '{name}' has no pinned gun spec — add it to the table");
+        }
+
+        foreach (var (name, (caliber, rpm, velocity, mass, mounting)) in GunData)
+        {
+            var m = roster[name];
+            Assert.True(m.HasGunSpec, $"{name}: a gun-bearing airframe must declare a gun spec");
+            Assert.Equal(caliber, m.GunCaliber, 6);
+            Assert.Equal(rpm, m.RoundsPerMinute, 6);
+            Assert.Equal(velocity, m.MuzzleVelocity, 6);
+            Assert.Equal(mass, m.BurstMass, 6);
+            Assert.Equal(mounting, m.GunMounting);
+        }
+    }
+
+    [Fact]
+    public void Gunless_Airframes_And_The_Fencer_Declare_No_Gun_Spec()
+    {
+        // The F-4C and the J-20 carry no cannon (gunAmmo 0); the fictional Fencer keeps
+        // the generic gun (no spec) — it is a development airframe, not a real type.
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+
+        var specless = 0;
+        foreach (var m in roster.Values)
+        {
+            if (GunData.ContainsKey(m.Name)) continue;
+            Assert.False(m.HasGunSpec,
+                $"{m.Name}: expected no gun spec (the generic gun), got {m.RoundsPerMinute} rpm");
+            Assert.True(m.GunAmmo == 0 || m.Name == "Fencer",
+                $"{m.Name}: a gun-bearing airframe without a spec must be the Fencer");
+            specless++;
+        }
+        // 34 airframes - 31 pinned = 3 spec-less (F-4C, J-20, Fencer).
+        Assert.Equal(3, specless);
+    }
+
+    [Fact]
+    public void The_Spitfire_And_Bf109_Differ_In_Firepower_As_Well_As_Ammo()
+    {
+        // The T4.2(b) acceptance (re-derived in T4.2(d)): the WWII airframes differ
+        // both in magazine size (the Spitfire's 1640 vs the Bf 109's 750) and in
+        // per-round firepower (burst mass, and the damage it implies) — the Bf 109's
+        // rep. round (2xMG131 13 mm + MG151/20, the 13 mm barrels pulling the
+        // rate-weighted average down) is ~1.5x more energetic than the Spitfire's
+        // rate-weighted average round (2xHispano + 4x.303).
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+        var spit = roster["Spitfire Mk IX"];
+        var bf = roster["Bf 109 G-6"];
+
+        // Ammo still differs (the Spitfire's 1640 vs the Bf 109's 750) ...
+        Assert.NotEqual(spit.GunAmmo, bf.GunAmmo);
+        // ... but so does the firepower: different burst mass ...
+        Assert.NotEqual(spit.BurstMass, bf.BurstMass, 6);
+        // ... and different per-round damage (the Bf 109's average round is ~1.5x more
+        // energetic, so it does ~1.5x the damage per hit).
+        Assert.True(bf.RoundDamage > spit.RoundDamage * 1.4,
+            $"the Bf 109's round ({bf.RoundDamage:0.###}) should be at least 1.4x the Spitfire's ({spit.RoundDamage:0.###}) in damage");
+    }
+
+    [Fact]
+    public void A_Modern_20mm_Round_Is_Far_More_Lethal_Than_A_Wwii_Round()
+    {
+        // The energy scaling across eras: the F-16's M61 20 mm round (~68 kJ) carries
+        // ~4.7x the energy of the Spitfire's rate-weighted average round (~14 kJ — its
+        // slow-firing Hispanos are outweighed by the fast-firing .303s), so it does
+        // ~4.7x the damage per hit — a modern cannon kills in a few hits where the
+        // Spitfire's average round needs many more.
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+        var f16 = roster["F-16 Fighting Falcon"];
+        var spit = roster["Spitfire Mk IX"];
+
+        Assert.True(f16.RoundDamage > spit.RoundDamage * 4,
+            $"the F-16's 20 mm round ({f16.RoundDamage:0.###}) should do at least 4x the Spitfire's average round ({spit.RoundDamage:0.###}) in damage");
+
+        // And every shipped gun stays within the integrity scale: a single round wounds
+        // (0 < damage) but no round one-shots an undamaged aircraft (damage < 1.0).
+        foreach (var (name, m) in roster)
+        {
+            if (!m.HasGunSpec) continue;
+            Assert.True(m.RoundDamage >= 0.01 && m.RoundDamage <= 1.0,
+                $"{name}: per-round damage {m.RoundDamage:0.###} is outside [0.01, 1.0]");
+        }
+    }
+
     // --- Loader sanity checks ------------------------------------------------------
 
     /// <summary>A minimal, fully-specified airframe JSON (the Fencer's shape) for the sanity checks.</summary>
@@ -382,6 +550,87 @@ public class AircraftDataTests
         try
         {
             AircraftModelLoader.LoadJson(ValidJson);
+            Assert.Empty(warnings);
+        }
+        finally
+        {
+            AircraftModelLoader.Warning = original;
+        }
+    }
+
+    // --- Propeller / wave-drag data (T4.2a) ----------------------------------------
+
+    [Fact]
+    public void The_Loader_Rejects_A_Propeller_Without_A_Power_Figure()
+    {
+        // A propeller without propPower would get a zero-thrust flight model (T = P·η/v
+        // with P = 0): an airframe that can never fly. Reject, like a zero mass.
+        var json = ValidJson.Replace("\"maxSpeed\": 500", "\"maxSpeed\": 500, \"propeller\": true");
+        Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson(json));
+    }
+
+    [Fact]
+    public void The_Loader_Rejects_A_Nonsense_Critical_Mach()
+    {
+        var json = ValidJson.Replace("\"maxSpeed\": 500", "\"maxSpeed\": 500, \"criticalMach\": 2.5");
+        Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson(json));
+    }
+
+    [Fact]
+    public void The_Loader_Warns_When_A_Jet_Declares_Prop_Power()
+    {
+        var warnings = new List<string>();
+        var original = AircraftModelLoader.Warning;
+        AircraftModelLoader.Warning = warnings.Add;
+        try
+        {
+            var json = ValidJson.Replace("\"maxSpeed\": 500", "\"maxSpeed\": 500, \"propPower\": 100");
+            AircraftModelLoader.LoadJson(json);
+            Assert.Contains(warnings, w => w.Contains("propPower"));
+        }
+        finally
+        {
+            AircraftModelLoader.Warning = original;
+        }
+    }
+
+    [Fact]
+    public void The_Loader_Warns_When_The_Prop_Peak_Thrust_Disagrees_With_The_Power()
+    {
+        var warnings = new List<string>();
+        var original = AircraftModelLoader.Warning;
+        AircraftModelLoader.Warning = warnings.Add;
+        try
+        {
+            // P·η/design speed = 1,000,000 W · 0.85 / 500 m/s = 1,700 N, but the file
+            // declares 100,000 N: the cap and the power figure disagree by a wide margin,
+            // which silently reshapes the whole speed envelope.
+            var json = ValidJson.Replace("\"maxSpeed\": 500",
+                "\"maxSpeed\": 500, \"propeller\": true, \"propPower\": 1000");
+            AircraftModelLoader.LoadJson(json);
+            Assert.Contains(warnings, w => w.Contains("maxThrust"));
+        }
+        finally
+        {
+            AircraftModelLoader.Warning = original;
+        }
+    }
+
+    [Fact]
+    public void The_Loader_Is_Silent_On_A_Well_Formed_Propeller()
+    {
+        var warnings = new List<string>();
+        var original = AircraftModelLoader.Warning;
+        AircraftModelLoader.Warning = warnings.Add;
+        try
+        {
+            // maxThrust = P·η/design speed exactly (1,000,000 · 0.85 / 500 = 1,700 N),
+            // so the constant-power cap and the power figure agree.
+            var json = ValidJson
+                .Replace("\"maxThrust\": 100000, \"militaryThrust\": 60000",
+                    "\"maxThrust\": 1700, \"militaryThrust\": 1700")
+                .Replace("\"maxSpeed\": 500", "\"maxSpeed\": 500, \"propeller\": true, \"propPower\": 1000");
+            AircraftModelLoader.LoadJson(json);
             Assert.Empty(warnings);
         }
         finally

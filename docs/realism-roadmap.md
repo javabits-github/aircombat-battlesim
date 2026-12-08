@@ -517,7 +517,7 @@ term as a cheap pre-filter and run the full integration only near the boundary.
 
 ---
 
-### T4.2 — Era-appropriate flight and guns
+### T4.2 — Era-appropriate flight and guns — in progress (a ✅ 2026-12-06; b ✅ 2026-12-07; c ✅ 2026-12-07; d ✅ 2026-12-07)
 
 **Problem:** `AircraftModel.Propeller` is set on the eight WWII props and read by
 nothing; `FlightModel` has no propeller branch and no Mach/wave-drag term. A Spitfire gets
@@ -527,16 +527,121 @@ aircraft; the only per-aircraft difference is ammo count, so the WWII 1.85 ratio
 driven by the Spitfire's 2400 rounds versus the Bf 109's 410, not by firepower.
 
 **Changes**
-- (a) **Propeller branch.** Constant-power thrust with speed (`T = P/V`, capped at static
-  thrust), prop efficiency, and a Mach/wave-drag rise in `Cd0` past the critical Mach
-  number — for props and jets alike.
-- (b) **Per-aircraft guns.** Add `gunCaliber`, `roundsPerMinute`, `muzzleVelocity`,
-  `burstMass` to `AircraftModel` + loader + JSON. Scale bullet damage by burst mass and
-  caliber; derive dispersion from muzzle velocity and gun mounting.
-- (c) **Turn model.** ClMax/AoA-limited instantaneous turn and altitude-dependent
-  sustained turn; keep the current bank law as the low-AoA regime.
+- (a) **Propeller branch** — ✅ DONE (2026-12-06). `FlightModel` gains the constant-power
+  branch: a propeller (`propeller: true`) gets T = throttle·damage·min(peak, P·η/v) from
+  its rated shaft power (`propPower`, kW; η = 0.85, the peak of a constant-speed metal
+  prop), with **no density falloff** — a supercharged piston engine holds its power with
+  altitude, while the jet branch keeps the √(ρ/ρ₀) turbine falloff. `maxThrust` is
+  reinterpreted for props as the *peak* (static) thrust, P·η/design speed. Drag carries a
+  wave-drag rise past the airframe's `criticalMach` (the shared `FlightModel.WaveDragFraction`
+  shape, also used by the missile energy model), and the `MaxSpeed` upper clamp is deleted:
+  a full-throttle airframe settles at its thrust = drag equilibrium, so top speeds are
+  physical, not plateaus (`maxSpeed` stays the published figure pilots reference). All 34
+  aircraft files updated (8 props gain `propPower` + the reinterpreted peak + `criticalMach`;
+  26 jets gain `criticalMach`), with published-figure fixes for the Zero (mass 2400→3000,
+  wing area 18→19.5) and the Bf 110 (mass 5000→7400, wing area 38→52.3, cd0 0.028→0.015,
+  maxSpeed 210→183, stall 85→35). The plausibility gate now compares props on
+  power-to-weight (W/kg) against published figures, jets on thrust-to-weight as before.
+   Measured effect (100 seeds): F16vMig29 13/1 → 62/5 (12.4) and F22vSu35 31/6 → 125/7
+   (17.86) — the red jets now fly their thrust = drag equilibrium (wave drag past their
+   0.8 critical Mach, no clamp), which is *slower* than the old clamped plateau, so they
+   are easier to intercept and easier to gun (the gun Pk rose ~10× in both BVR
+   engagements); SpitfirevBf109 170/92 → 181/106 (ratio 1.85 → 1.71, toward the
+   historical near-parity; first kill 117.8 → 72.4 s). Sanity: the Spitfire's
+   sea-level equilibrium settles below its published max (the clamp is inert) and its
+   rated-altitude equilibrium reaches it; the residual sea-level shortfall (20–35%) is
+   the drag re-calibration (d) will take up. The external-anchor failing set is unchanged
+   (all eight modern-missile Pk anchors still fail; guns, ratios, TTFKs pass) — the known
+   gap to T4.3 is the same gap. See `docs/validation.md` for the re-anchored tables.
+- (b) **Per-aircraft guns** — ✅ DONE (2026-12-07). `AircraftModel` gains a five-field
+  gun spec (`gunCaliber` mm, `roundsPerMinute`, `muzzleVelocity` m/s, `burstMass` kg,
+  `gunMounting` nose/wing); the loader takes it all-or-nothing with plausibility
+  ranges, and a mixed installation (cannon + machine guns) uses a single
+  representative round — the largest caliber. `WeaponsSystem` is spec-driven: the fire
+  rate from `roundsPerMinute`, round damage from the round's kinetic energy
+  (½·mass·v², scaled against the 7.7 mm reference round the generic gun deals 0.02
+  for), and dispersion from muzzle velocity and mounting (a wing mount scatters 25%
+  wider). Airframes with no spec fight with the generic gun (every derived value
+  exactly the legacy constant). 31 of 34 airframes get real specs (the F-4C, J-20, and
+  Fencer keep the generic gun); the WWII pair: Spitfire .50 Brownings (12.7 mm,
+  823 m/s) vs Bf 109 G-6 20 mm MK 108 (830 m/s). Measured effect (100 seeds): the gun
+  Pk rose ~7–9× in both BVR engagements (0.00068→0.00633, 0.00069→0.00488) and the gun
+  now does most of the killing (94% / 89% of kills); the edges shrank to a
+  still-decisive 2.23 and 3.12, the first kills came faster (607.7→419.8 s,
+  560.3→459.1 s), and decisive ends appeared for the first time (11 / 5 of 100 battles
+  — a wing wiped out by guns). The WWII edge flipped (1.71→0.92, a slight Bf 109 edge
+  inside the near-parity band): the Bf 109's 20 mm per-round lethality (~4× the
+  Spitfire's .50) outweighs the Spitfire's 5.9× ammo count, so the ratio is near-even
+  for the right reasons (firepower/energy — the acceptance). Two new known gaps
+  (documented model gaps, not anchor edits): the R-27 is a dead weapon on the
+  F16vMig29 baseline (828 shots, zero damaging hits — the gun kills first; the
+  dead-weapon guard now fires on the unmutated model and the canary pins it), and the
+  modern gun Pk anchors + the WWII TTFK anchor now fail. See `docs/validation.md` for
+  the re-anchored tables.
+- (c) **Turn model** — ✅ DONE (2026-12-07). `FlightModel` gains the lift ceiling:
+  `ClMax(m)` (ClAlpha·StallAoA, default 2.1), `LiftLimit(m, q)` (ClMax·qS/(mg) — the
+  load factor the wing can actually produce at dynamic pressure q), and
+  `SustainedLoadFactor(a, q, thrust, drag0)` (min(EffectiveMaxG, max(1, min(n, lift))),
+  n = √(max(0, T−D0)·qS/(k·(mg)²)) — the thrust-sustained load factor, altitude-dependent
+  through q). `Step` computes the shared q/Mach/thrust once; the sustained maxBank comes
+  from nSust and the instantaneous bank is min(hardG, LiftLimit) — the current bank law
+  is kept as the low-AoA regime (the acceptance: sustained turn rate falls with altitude,
+  instantaneous turn is AoA-limited). Measured effect (100 seeds): the red jets'
+  (MiG-29, Su-35) turn authority weakens at altitude, which narrowed the gun's
+  turn-dependent opening (gun kills 638→439 in F16vMig29, 518→386 in F22vSu35) and
+  weakened the defenders' evasive authority against the missiles' terminal (the
+  AIM-120D Pk rose in both engagements, 0.01949→0.02277 and 0.02318→0.02955).
+  F16vMig29 467/209 → **314/164** (ratio 2.23 → **1.91 — just under the documented 2×
+  anchor floor, now a known gap**; TTFK 419.8 → 437.2 s; decisive ends 11 → 0 — the
+  wings no longer get wiped out). F22vSu35 440/141 → **350/110** (ratio 3.12 → 3.18 —
+  the edge held: the F-22's afterburning thrust sustains its turn; TTFK 459.1 → 481.2 s;
+  decisive ends 5 → 2). SpitfirevBf109 356/388 → **334/288** (ratio 0.92 → **1.16 — the
+  edge flipped back to a slight Spitfire edge**, inside the near-parity band: in denser
+  low air the better-turning prop outweighs the Bf 109's speed/altitude advantage; gun
+  Pk 0.0015→0.00113, still inside the WWII rounds-per-kill anchor; TTFK 51.8 → 51.1 s).
+  The R-27 is no longer a dead weapon (its gate-reach shots wound targets — the MiG-29's
+  turn is weaker at altitude, so it actually catches up), so the dead-weapon guard is
+  clean again. See `docs/validation.md` for the re-anchored tables.
 - (d) **Re-calibrate the WWII data** (thrust, drag, guns) and re-derive the bands from the
-  physical model, not the old output.
+  physical model — ✅ DONE (2026-12-07). Unit (a)'s prop data was a patchwork of published
+  figures whose sea-level equilibria were arbitrary: each airframe matched its field max at
+  a different altitude, or never (the F4U-4's equilibrium sat 42% below its published max at
+  sea level and still only 66% of it at 7.6 km; the A6M5 ran 94% at sea level and 128% at
+  7.6 km — the Zero faster than the Mustang). This unit re-derives all eight prop files from
+  the physical model under one convention: the sea-level full-throttle thrust = drag
+  equilibrium equals the published max speed — `maxThrust = P·η/v*` (η = 0.85, the power
+  curve's kink at the published speed) and `cd0 = P·η/(v*·qS) − k·cl²` (qS = ½ρ₀v*²S,
+  cl = mg/qS), over published mass/wing area/power/speed (combat weights: P-51D 3900 kg /
+  21.65 m², F4U-4 31.8 m², A6M5 2733 kg / 21.34 m², Bf 110 5800 kg). All eight verify at
+  eqSL/v* = 1.000; the accepted consequence is that the equilibrium climbs *above* the
+  published figure with altitude (+12–17% at 3–4 km, +22–34% at 7.6 km) because the model's
+  supercharged engine holds power with altitude while drag falls — a documented gap
+  (`adding-content.md`), not a data error. One sourcing quirk: the published figures sit at
+  different altitudes (the Spitfire's 182.5 m/s is its altitude figure, the Bf 109's
+  177.8 m/s its sea-level figure), so the model now has the Spitfire marginally faster at
+  sea level — historically the 109 was; the measured near-parity kill ratio matches the
+  historical expectation anyway. Guns: the representative round of a mixed fit is
+  now the *rate-weighted* average energy per round (per-pass energy ÷ rounds-per-pass — a
+  gun that fires faster contributes more rounds) fired at the largest-caliber barrel's
+  muzzle velocity, with `gunAmmo` the sum of all barrels' magazines (unit (b)'s draft was
+  count-weighted); the Bf 110 C-4's armament is corrected to what it actually carried
+  (3× MG 17 + 2× MG FF/M — the file had inherited the Bf 109's MG 151/20 + MG 131 mix),
+  and the MG 131 barrels in the Bf 109 G-6 and Fw 190 A-8 fits are modelled as the 13 mm
+  gun they are (the unit-(b) draft had them at 20 mm, and the Fw 190 carried six barrels
+  where the A-8 carried four) — the rate-weighted representative round falls with them
+  (Bf 109 burst mass 0.0898 → 0.0631 kg; Fw 190 rate 4180 → 2740 rpm, burst 0.0961 →
+  0.0733 kg).
+  Measured effect (100 seeds): the SpitfirevBf109 baseline moves to 430/353 kills
+  (ratio 1.22 — up from 1.16, a slight Spitfire edge inside the historical near-parity
+  band); the gun Pk rises 0.00113 → 0.00218 (783 kills in 359 890 shots — still above
+  the best published WWII rounds-per-kill figure, ~460 vs 608 rounds/kill: a new
+  documented anchor gap, alongside the TTFK 56.1 s < 60 s floor); the first kill creeps
+  later (51.1 → 56.1 s) and the battles shorten, so fewer rounds fly (359 890 vs
+  551 137). F16vMig29 and F22vSu35 are untouched (jet-only engagements — the
+  re-calibration touches only the eight prop files), so their baselines and bands stand;
+  only the SpitfirevBf109 bands, the WWII pins in `AircraftDataTests`/
+  `JsonLoadingTests`/`FlightModelTests`, and the WWII rows of `docs/validation.md`
+  re-derive.
 
 **Acceptance**
 - A prop's top speed emerges from thrust = drag; deleting the `MaxSpeed` clamp changes

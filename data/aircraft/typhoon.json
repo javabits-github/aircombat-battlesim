@@ -8,6 +8,7 @@
   "militaryThrust": 130000,
   "maxG": 9.0,
   "maxSpeed": 680,
+  "criticalMach": 0.85,
   "stallSpeed": 140,
   "fuelCapacity": 6000,
   "fuelBurn": 1.6,
@@ -21,6 +22,11 @@
   "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 100,
+  "gunCaliber": 27,
+  "roundsPerMinute": 1500,
+  "muzzleVelocity": 1100,
+  "burstMass": 0.125,
+  "gunMounting": "nose",
   "missiles": [
     { "name": "ASRAAM", "count": 4 },
     { "name": "Meteor", "count": 4 }

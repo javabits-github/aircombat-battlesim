@@ -8,6 +8,7 @@
   "militaryThrust": 160000,
   "maxG": 8.0,
   "maxSpeed": 950,
+  "criticalMach": 0.85,
   "stallSpeed": 150,
   "fuelCapacity": 10000,
   "fuelBurn": 2.4,
@@ -21,6 +22,11 @@
   "jammerPower": 3000,
   "hasDataLink": true,
   "gunAmmo": 260,
+  "gunCaliber": 23,
+  "roundsPerMinute": 600,
+  "muzzleVelocity": 900,
+  "burstMass": 0.16,
+  "gunMounting": "nose",
   "missiles": [
     { "name": "R-33", "count": 4 },
     { "name": "R-35", "count": 2 }
