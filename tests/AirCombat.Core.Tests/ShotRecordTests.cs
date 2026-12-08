@@ -234,7 +234,10 @@ public class ShotRecordTests
         var red = sim.Aircraft.Single(a => a.Faction == Faction.Red);
         Assert.True(sim.Weapons.LaunchMissile(blue, red, type));
 
-        for (var i = 0; i < 600 && !sim.BattleOver; i++)
+        // The PN-guided fly-out is gentler than the old lead-point steer: the missile
+        // chases the crossing target at high energy for ~110 s before it runs dry, so the
+        // window is longer than the 60 s the old (energy-bleeding) steer needed.
+        for (var i = 0; i < 1300 && !sim.BattleOver; i++)
             sim.Tick(Tick);
 
         var shot = sim.ShotRecords.Single(s => s.LauncherId == blue.Id && s.WeaponName == type.Name);

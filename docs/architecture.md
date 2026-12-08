@@ -208,7 +208,15 @@ the single most important design rule in the project.
   mass, a propellant, a thrust profile, and an aerodynamic drag/lift, and
   `MissileKinematics` integrates the speed (thrust − drag − gravity) and bounds the turn
   by the available aero g (`q·S·ClMax/m`). A type without those fields falls back to the
-  legacy constant-speed model, so old data keeps working. The same model is integrated over
+  legacy constant-speed model, so old data keeps working. The **guidance law** (T4.3(a)) is
+  **proportional navigation** (`GuidanceLaw.PnAcceleration`): the commanded acceleration is
+  `N·V_c·λ̇` (N = 4) — the LOS rate taken directly from the guidance estimate's relative
+  motion, scaled by the closing speed — so the missile nulls the line of sight (a
+  collision-course fly-out) instead of chasing an extrapolated intercept point; the closing
+  speed is clamped at zero, so a non-closing aspect gets no command instead of a reversed
+  one (the honest PN beam weakness that notch/beam evasion exploits). The launch gate's
+  two-body mirror keeps its coarser lead-point predictor — a deliberate boundary: the gate
+  is a launch filter, not the fly-out. The same model is integrated over
   a straight flight to estimate the **launch envelope** (T2.1b): the maximum range and the
   *no-escape range* (the range within which the missile can still close on a fleeing
   target), both as a function of launch altitude/speed and target altitude. The launch gate
@@ -364,7 +372,9 @@ two-body integration: the defender flies straight through the evade reflex (the 
 0.5 s representative), then runs the live `DoEvade` profile — a break to the beam with a
 shallow dive when it can out-turn the missile, or a turn cold directly away from the
 missile (the live fallback), a full-rate dive and the afterburner when it cannot — and the
-missile flies the *same* `Steer` + `StepSpeed` model it will fly live, from the live
+missile flies the gate's own two-body `Intercept` — a coarser lead-point predictor, a
+deliberate T4.3(a) boundary: the gate is a launch filter, not the fly-out, which now flies
+proportional navigation — plus the `StepSpeed` energy model, from the live
 missile's initial state (the L2 inherited launch velocity), with the swept proximity fuze
 and a terrain kill. The design `LaunchRange` is kept as a hard cap on top. The estimate is
 memoized per (type, geometry class) on the canonical inputs, so the gate runs for every
@@ -487,7 +497,7 @@ and asserting byte-identity; CI runs with real ICU (the old
 | Flight physics | `src/AirCombat.Core/FlightModel.cs` |
 | AI pilots | `src/AirCombat.Core/AI/Pilot.cs` (state machine), `AI/Maneuvers.cs` (maneuver metadata — durations are safety caps), `AI/BfmState.cs` + `AI/BfmController.cs` (closed-loop BFM: laws, triggers, exits), `AI/Radio.cs` (radio calls) |
 | Sensors / EW | `src/AirCombat.Core/Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs` |
-| Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`, `GunPhysics` + `GunMounting`) |
+| Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`, `GunPhysics` + `GunMounting`, `GuidanceLaw` — the proportional-navigation law the live `Steer` flies) |
 | Ground / naval | `src/AirCombat.Core/Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs` |
 | Aircraft | `src/AirCombat.Core/Aircraft/` (`Aircraft`, `AircraftModel`, `Loadout`, `AircraftModelLoader`) |
 | Setup / maps | `src/AirCombat.Core/Scenario.cs`, `BattleArea.cs`, `MapLoader.cs`, `Terrain.cs`, `Weather.cs` |

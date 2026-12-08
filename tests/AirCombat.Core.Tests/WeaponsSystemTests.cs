@@ -268,23 +268,27 @@ public class WeaponsSystemTests
         // Launch from the map *center* (not a corner): the seeker's small position error
         // makes the missile drift a metre or two, and a corner launch would push it
         // outside the battle area, where X13's bounds check destroys it before it can
-        // turn. The geometry (target 3 km north, then 2 km east) is unchanged.
+        // turn. The target starts *off-axis* — 2 km east, 3 km north of the launcher —
+        // a crossing shot the missile must turn onto. (T4.3(a): the old geometry moved
+        // the target to the side mid-flight; PN's command scales with the closing speed,
+        // so a pure beam aspect — the target due abeam, V_c = 0 — gets no command at all
+        // (the honest PN beam weakness T4.3(d) exploits), and a teleported target kicks
+        // the seeker's velocity estimate into making the aspect look non-closing. An
+        // off-axis closing target from the start is the geometry PN must turn on.)
         var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 23_000, 8_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(22_000, 23_000, 8_000));
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
         Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
         var m = Assert.Single(sim.Missiles);
 
-        // Coast out, then move the target to the side so the seeker must turn.
-        for (var i = 0; i < 15; i++) sim.Weapons.StepMissiles(0.1); // 1.5 s > 1.2 s coast
-        target.Pos = new Vec3(22_000, m.Pos.Y, 8_000); // now due east of the missile
-
+        // Fly out: the seeker holds the off-axis target and the PN command turns the
+        // missile east onto it.
         var xBefore = m.Vel.X;
-        for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1);
+        for (var i = 0; i < 15; i++) sim.Weapons.StepMissiles(0.1);
 
         Assert.True(m.Vel.X > xBefore,
-            $"Expected the missile to turn east toward the target (Vx {xBefore:F1} -> {m.Vel.X:F1})");
+            $"Expected the missile to turn east toward the off-axis target (Vx {xBefore:F1} -> {m.Vel.X:F1})");
     }
 
     // --- P3: the seeker keeps up with a turning (evading) target ------------------
@@ -457,15 +461,23 @@ public class WeaponsSystemTests
         Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
         var m = Assert.Single(sim.Missiles);
 
-        // Move the target far out (beyond the 4 km seeker range) so the missile coasts
-        // straight with no guidance, and step past burnout (8 s > 6 s total burn) so it is
-        // decaying under drag rather than accelerating under thrust.
-        target.Pos = new Vec3(20_000, 30_000, 8_000); // 10 km north, beyond the seeker range
+        // Move the target far out *and off to the side* (beyond the 4 km seeker range)
+        // so the missile coasts straight with no guidance, and step past burnout (8 s >
+        // 6 s total burn) so it is decaying under drag rather than accelerating under
+        // thrust. The off-axis placement matters (T4.3(a)): the coasting missile closes
+        // north, and the target re-enters the seeker ring near the end of the coast at a
+        // ~50° bearing — so the missile must turn hard to chase it, with no teleport and
+        // no transient. (A dead-north far target would re-acquire on a collision course —
+        // no turn, no bleed — and a teleported target kicks the seeker's velocity estimate
+        // into making the aspect look non-closing: PN's command scales with the closing
+        // speed, and V_c ≤ 0 gets no command at all — the honest PN beam weakness
+        // T4.3(d) exploits.)
+        target.Pos = new Vec3(23_000, 29_000, 8_000); // ~9.5 km out, north-east: beyond the seeker range
         for (var i = 0; i < 80; i++) sim.Weapons.StepMissiles(0.1);
         var straightSpeed = m.Speed; // decaying under drag (flying straight)
 
-        // Move the target to the side (within the seeker range) so the missile must turn hard.
-        target.Pos = new Vec3(m.Pos.X + 3_000, m.Pos.Y, 8_000); // 3 km east, within the 4 km seeker range
+        // The missile re-acquired the off-axis target during the coast; one more second
+        // of chase is a turn at (near) the available aero g.
         for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1); // 1 s of hard turn
         var turnSpeed = m.Speed; // < straightSpeed (the induced drag from the turn bled energy)
 

@@ -72,8 +72,15 @@ public class DeterminismTests
     /// fingerprint moved again. The change is intended (era-appropriate turn authority)
     /// and deterministic — the same-seed determinism canary still passes — so the new
     /// golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-08 for T4.3(a): the live `Steer` now flies proportional
+    /// navigation (`GuidanceLaw.PnAcceleration`) instead of extrapolating a lead point, so
+    /// every missile fly-out in the battle re-aims — the event sequence and where the jets
+    /// end up both move — and the fingerprint moved again. The change is intended (the real
+    /// terminal-seeker law) and deterministic — the same-seed determinism canary still
+    /// passes — so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "7b9294529b1d0534ee506b95eed5802c75b647a555646098eed91b8bc07ba013";
+    private const string ModernBattleGolden = "1255faf09e972ce2c4764fcea33d4e7ceb596ace5025da05b2e141450b260d40";
 
     [Fact]
     [Trait("Category", "Slow")]

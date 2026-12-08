@@ -342,9 +342,12 @@ public static class MissileKinematics
     private const double BreakDuration = 3.0;
 
     /// <summary>
-    /// The guidance acceleration-lead time (s): mirrors <c>WeaponsSystem.AccLeadTime</c> —
-    /// the target's turn acceleration is extrapolated for at most this long, so a turning
-    /// target's acceleration cannot aim the missile kilometres off against a steady one.
+    /// The guidance acceleration-lead time (s) of the gate's two-body mirror: the target's
+    /// turn acceleration is extrapolated for at most this long, so a turning target's
+    /// acceleration cannot aim the missile kilometres off against a steady one. (The live
+    /// fly-out no longer has an equivalent — T4.3(a) moved it to proportional navigation,
+    /// which reads the LOS rate directly; the gate keeps the coarser lead-point predictor
+    /// as a launch filter.)
     /// </summary>
     private const double AccLeadTime = 5.0;
 

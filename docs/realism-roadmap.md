@@ -663,8 +663,16 @@ to `LaunchRange`). Battles rarely reach a decision (0 decisive ends in 10 BVR se
 canonical 33-minute battle never wipes out).
 
 **Changes**
-- (a) **Proportional navigation** in `Steer`, using the seeker's track for the closing
-  velocity; keep the CA estimate as the seeker model.
+- (a) **Proportional navigation** — ✅ DONE (2026-12-08). `GuidanceLaw.PnAcceleration`
+  (`a = N·V_c·λ̇`, N = 4, the closing speed clamped at zero so a non-closing aspect gets no
+  command instead of a reversed one) replaces the lead-point extrapolation in all three
+  `Steer` call sites (terminal seeker, midcourse datalink, pitbull); the CA acceleration
+  estimate stays part of the seeker model (recorded for the pitbull) but is no longer
+  extrapolated into an intercept point. A high-crossing shot's miss distance falls (~21.5 m
+  → ~12.5 m across 20 seeds; the acceptance pin). The launch gate's two-body mirror keeps
+  its coarser lead-point predictor — a deliberate T4.3(a) boundary: the gate is a launch
+  filter, and leaving it on the old law keeps the AI's fire decisions (and the validation
+  baseline) untouched while the live fly-out gets the real law.
 - (b) **IR launch doctrine.** Aspect- and range-dependent IR gates; flare susceptibility
   scaled by aspect; a minimum launch range; the rear-aspect Pk boost respected by the
   gate.
@@ -687,6 +695,11 @@ improvement from a regression.
 
 - IR and BVR Pk in the canonical matchups sit inside externally anchored bands, and the
   gate/flyout disagreement is small and reported.
+  - *Progress (2026-12-08, T4.3(a)):* PN is in the live `Steer`; the high-crossing miss
+    distance falls (~21.5 m → ~12.5 m across 20 seeds). The eight modern-missile Pk anchors
+    (0–0.03 measured vs a 0.1 floor) are the gap T4.3(b)–(d) closes; the gate/flyout
+    disagreement is deliberate and reported (the gate keeps its coarser lead-point predictor
+    as a launch filter).
 - The harness fails on a deliberate regression (mutation check) and on a dead weapon.
 - A prop's speed and a fighter's turn are physical (no clamp plateau, no lumped
   sustained/instantaneous conflation).

@@ -26,15 +26,6 @@ public sealed class WeaponsSystem
     private const double StaleTrackGap = 1.0;
 
     /// <summary>
-    /// The damping time for the guidance acceleration lead (T4.1a): the CA filter's
-    /// acceleration estimate is extrapolated for at most this many seconds, not the full
-    /// time-to-go. A fighter's turn is a few seconds long, so this keeps the lead useful
-    /// against a hard-turning target while bounding the aim offset that a wobbling
-    /// (weakly-observable) acceleration estimate would otherwise impose at BVR ranges.
-    /// </summary>
-    private const double AccLeadTime = 5.0;
-
-    /// <summary>
     /// The illumination gimbal limit (rad) of an aircraft radar guiding a semi-active
     /// missile (T4.1b). A SARH missile homes on the *reflection* of its launcher's radar
     /// energy, so the launcher must keep its radar transmitting with the target inside the
@@ -1030,23 +1021,26 @@ public sealed class WeaponsSystem
     }
 
     /// <summary>
-    /// Proportional-navigation-ish guidance: steer the missile's velocity toward a lead
-    /// point computed from the guidance estimate (<paramref name="estPos"/> +
-    /// <paramref name="estVel"/> + <paramref name="estAcc"/>), not the target's true state.
-    /// This is what makes the honest launch aim actually cause misses — the missile steers on
-    /// its own (noisy) estimate. The lead point is the constant-acceleration prediction
-    /// over the time-to-go, so it accounts for the target's turn (the CA model's whole
-    /// purpose, P3) — with two fidelity fixes (T4.1a): the time-to-go uses the <i>closing</i>
-    /// speed (missile speed minus the target's radial velocity), so a head-on shot aims at
-    /// the true intercept point instead of short of it; and the acceleration term is
-    /// extrapolated for at most <see cref="AccLeadTime"/> (a plausible turn duration), not
-    /// the full time-to-go, so a wobbling acceleration estimate cannot aim the missile
-    /// kilometres off against a steady target. Shared by the terminal seeker (the Kalman
-    /// track), midcourse guidance (the launcher's radar contact), and the pitbull (the
-    /// fixed intercept point, with zero velocity/acceleration). When <paramref
-    /// name="record"/> is true (the default) the estimate is stored as the missile's last
-    /// guidance estimate — the pitbull's starting point; the pitbull passes false so it
-    /// does not overwrite it.
+    /// Proportional-navigation guidance (T4.3(a)): steer the missile's velocity toward the
+    /// PN command acceleration (<see cref="GuidanceLaw"/>: <c>N·V_c·λ̇</c> — the LOS rate
+    /// taken directly from the guidance estimate's relative motion, scaled by the closing
+    /// velocity), computed from the estimate (<paramref name="estPos"/> +
+    /// <paramref name="estVel"/>), not the target's true state. This is what makes the
+    /// honest launch aim actually cause misses — the missile steers on its own (noisy)
+    /// estimate. The law nulls the line of sight (a collision-course fly-out) instead of
+    /// extrapolating an intercept point over the time-to-go — the lead-point steer it
+    /// replaced predicted the intercept with the CA model over the closing-scaled
+    /// time-to-go (P3's turn compensation, the T4.1a fidelity fixes); PN gets the same
+    /// turn compensation from the measured LOS rate, which is what makes a high-crossing
+    /// shot's miss distance fall. The CA acceleration estimate (<paramref
+    /// name="estAcc"/>) stays part of the seeker model — it is recorded for the pitbull's
+    /// fixed-point extrapolation — but is no longer extrapolated into the steer. Shared by
+    /// the terminal seeker (the Kalman track), midcourse guidance (the launcher's radar
+    /// contact), and the pitbull (the fixed intercept point, with zero velocity /
+    /// acceleration — PN flies it too: straight on when aligned, turning back onto it when
+    /// off course). When <paramref name="record"/> is true (the default) the estimate is
+    /// stored as the missile's last guidance estimate — the pitbull's starting point; the
+    /// pitbull passes false so it does not overwrite it.
     ///
     /// <para>T2.1: the turn is capped by the <b>aerodynamic g limit</b> at the missile's
     /// current altitude (the air can only support so many g), and the speed is preserved —
@@ -1070,24 +1064,23 @@ public sealed class WeaponsSystem
 
         var toTarget = estPos - m.Pos;
         var dist = Math.Max(1.0, toTarget.Length);
-        // T4.1a: the time-to-go uses the <i>closing</i> speed (the missile's speed minus
-        // the target's radial velocity — positive when fleeing, so it can go negative for
-        // a target that has crossed behind the missile), not the missile's speed alone.
-        // The missile-speed-only tGo (the base) makes the lead point fall behind the
-        // missile the moment the missile decays below the target's speed, so a fast
-        // head-on shot that has bled off speed aims at its own tail and never re-intercepts.
-        // The closing speed is floored at half the missile speed so a crossed-behind target
-        // still yields a finite (long) tGo instead of a negative one.
-        var closing = m.Speed - Vec3.Dot(estVel, toTarget.Normalized); // + radial = fleeing
-        var tGo = dist / Math.Max(1.0, closing < m.Speed * 0.5 ? m.Speed : closing);
-        // T4.1a: the acceleration term is extrapolated for at most AccLeadTime (a plausible
-        // turn duration), not the full time-to-go — a wobbling (weakly-observable)
-        // acceleration estimate over a 30 s tGo would aim the missile kilometres off.
-        var tAcc = Math.Min(tGo, AccLeadTime);
-        var predicted = estPos + estVel * tGo + estAcc * (tAcc * tAcc * 0.5);
+
+        // T4.3(a): proportional navigation. The command is the PN acceleration —
+        // N·V_c·λ̇, the LOS rate taken directly from the guidance estimate's relative
+        // motion — not a lead point extrapolated over the time-to-go: the law nulls the
+        // line of sight (a collision-course fly-out) instead of chasing a predicted
+        // intercept. The seeker track supplies the relative motion (its position +
+        // velocity); the CA acceleration estimate stays part of the seeker model (it is
+        // recorded above for the pitbull's fixed-point extrapolation) but is no longer
+        // extrapolated into the steer. The closing-speed clamp lives in the law: a
+        // non-closing aspect gets no command instead of a reversed one.
+        var aCmd = GuidanceLaw.PnAcceleration(m.Vel, toTarget, dist, estVel);
 
         var current = m.Vel.Normalized;
-        var wanted = (predicted - m.Pos).Normalized;
+        // The direction the PN command pushes the velocity this tick. The turn is still
+        // capped by the g limit below — the command can demand more authority than the
+        // airframe has, so a hard-turning target still out-turns a low-g missile.
+        var wanted = (m.Vel + aCmd * dt).Normalized;
         var cosA = MathUtil.Clamp(Vec3.Dot(current, wanted), -1, 1);
         var angle = Math.Acos(cosA);
 
