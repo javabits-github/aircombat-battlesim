@@ -135,15 +135,15 @@ The sources:
   constraints) — [400, 1200] s. The WWII dogfight kills within 1–5 minutes — [60, 300] s.
 
 **Status against the measured baseline** (the 100-seed numbers in
-[Measured baselines](#measured-baselines-100-seeds-measured-2026-12-07-after-t42c)):
+[Measured baselines](#measured-baselines-100-seeds-measured-2026-12-08-after-t42d)):
 
 | Engagement | Failing anchors | Passing anchors |
 |---|---|---|
 | `F16vMig29` | 6 — all five Pk anchors: the four modern missiles (AIM-120D 0.0228, AIM-9X 0.0085, R-27 0, R-73 0.0071: below the 0.1 floor) and the gun (0.00572 > 1/600 ceiling), **plus the kill ratio (1.91 < 2.0 floor)** — new in T4.2(c): the turn model narrowed the gun's turn-dependent opening | TTFK (437.2 s) |
-| `SpitfirevBf109` | 1 — the TTFK (51.1 s < 60 s floor: the gun-lethal opening exchanges) | gun (0.00113 in [1/4500, 1/600]), ratio (1.16 in [0.8, 2.0]) |
+| `SpitfirevBf109` | 2 — the gun Pk (0.00218 > 1/600 ceiling: the rate-weighted representative round is ~1.3× more lethal per round than the best published WWII figure — new in T4.2(d)) and the TTFK (56.1 s < 60 s floor: the gun-lethal opening exchanges) | ratio (1.22 in [0.8, 2.0]) |
 | `F22vSu35` | 5 — all five Pk anchors: the four modern missiles (AIM-120D 0.0296, AIM-9X 0.0135, R-77 0.0078, R-73 0.0121: below the 0.1 floor) and the gun (0.00422 > 1/600 ceiling) | ratio (3.18 ≥ 1.5), TTFK (481.2 s) |
 
-The failing set is the **known gap** (T4.2(c) changed its shape):
+The failing set is the **known gap** (T4.2(d) changed its shape):
 
 - **The eight modern-missile Pk anchors** — unchanged in kind from T4.1/T4.2(a): the
   model's per-shot Pk (0–0.03) still sits an order of magnitude or more below the
@@ -163,26 +163,35 @@ The failing set is the **known gap** (T4.2(c) changed its shape):
   439 of the 478 kills, was 638 of 676) as the MiG-29's turn authority weakened at
   altitude, and the edge shrank from the T4.2(b) 2.23 to just under the threshold —
   still a decisive F-16 edge, still never losing the aggregate, but no longer twice.
-- **The WWII dogfight's TTFK anchor** — new in T4.2(b): 51.1 s is below the 1-minute
-  floor ("a dogfight's first kill typically comes within 1–5 minutes"). The gun-lethal
-  opening exchanges kill faster than the published norm; the gun Pk and the ratio anchors
-  pass, so this is the one residual gap of the engagement.
+- **The WWII dogfight's TTFK anchor** — new in T4.2(b): 56.1 s (was 51.1) is below the
+  1-minute floor ("a dogfight's first kill typically comes within 1–5 minutes"). The
+  gun-lethal opening exchanges kill faster than the published norm; this is one of the
+  engagement's two residual gaps.
+- **The WWII dogfight's gun Pk anchor** — new in T4.2(d): 0.00218 is above the 1/600
+  ceiling of the published rounds-per-kill spread — the rate-weighted representative
+  round (the T4.2(d) convention: per-pass energy ÷ rounds-per-pass, at the
+  largest-caliber barrel's muzzle) is ~1.3× more lethal per round than the best
+  published WWII figure (the 7.7 mm at ~608 rounds per kill; the model: ~460). The
+  suspect is the crude
+  dispersion model (a fixed cone that does not degrade with range the way real gunnery
+  does) — a T4.3 question, like the modern gun anchors above; the anchor is kept (the
+  tier rule: failures are documented model gaps, not anchor edits).
 
 This is an honest signal, not a defect of the harness — the anchors are informational
 until the Tier 4 exit: `--validate` prints them but exits on the guard only, and the
-Slow canary (`OutcomeDistributionTests`) asserts the guard — clean after T4.2(c) (the
+Slow canary (`OutcomeDistributionTests`) asserts the guard — clean after T4.2(d) (the
 R-27, the T4.2(b) dead weapon, is live again, below) — while pinning this exact
 failing-anchor set, so the moment T4.3 (missile guidance and engagement depth) closes a
 gap the pin fails on purpose and the docs get updated. The Tier 4 exit (roadmap) asks
 for the IR/BVR Pk inside these externally anchored bands, with the gate/flyout
 disagreement small and reported (unit c delivered the measurement).
 
-## Measured baselines (100 seeds, measured 2026-12-07 after T4.2(c))
+## Measured baselines (100 seeds, measured 2026-12-08 after T4.2(d))
 
 | Engagement | Blue kills | Red kills | Kill ratio | Battles W/L/T | Decisive ends | Median TTK¹ | Survivors B/R | Crashes B/R | Landed B/R |
 |---|---|---|---|---|---|---|---|---|---|
 | `F16vMig29` | 314 | 164 | 1.91 | 72/13/15 | 0 | 437.2 s² | 636 / 486 | 0 / 0 | 0 / 0 |
-| `SpitfirevBf109` | 334 | 288 | 1.16 | 49/31/20 | 100 | 51.1 s² | 268 / 422 | 244 / 44 | 131 / 382 |
+| `SpitfirevBf109` | 430 | 353 | 1.22 | 50/30/20 | 100 | 56.1 s² | 304 / 362 | 143 / 8 | 79 / 329 |
 | `F22vSu35` | 350 | 110 | 3.18 | 87/4/9 | 2 | 481.2 s² | 689 / 450 | 1 / 0 | 0 / 0 |
 
 ¹ Median over the battles that had kills.
@@ -198,7 +207,7 @@ Per-weapon Pk (kills per shot, aggregated over the 100 seeds):
 | | gun | 76 802 | 439 | 0.00572 |
 | | R-27 | 780 | 0 | 0 |
 | | R-73 | 1 133 | 8 | 0.00706 |
-| `SpitfirevBf109` | gun | 551 137 | 622 | 0.00113 |
+| `SpitfirevBf109` | gun | 359 890 | 783 | 0.00218 |
 | `F22vSu35` | AIM-120D | 1 083 | 32 | 0.02955 |
 | | AIM-9X | 1 113 | 15 | 0.01348 |
 | | gun | 91 421 | 386 | 0.00422 |
@@ -237,26 +246,29 @@ Per-weapon Pk (kills per shot, aggregated over the 100 seeds):
   (median 481.2 s, was 459.1), and 2 battles end decisively (was 5). The Su-35's
   missiles keep killing in meaningful numbers (R-73 11→17, R-77 14→10; the GSh-30-1
   does the rest of Red's 110).
-- **SpitfirevBf109 — the edge flipped back to a slight Spitfire edge, inside the
-  historical near-parity band.** The measured kill ratio (1.16, Spitfire-favoring)
-  flipped from the T4.2(b) 0.92 (a slight Bf 109 edge) and sits inside the near-parity
-  expectation (Battle of Britain claimed ~1.8:1; postwar analysis ~1:1–1.2:1 — closer
-  than the T4.2(b) 0.92; the anchor band [0.8, 2] passes). The turn model is the
-  driver: both are props, and in the denser low air the better-turning Spitfire (lower
-  induced drag, more rated power) now outweighs the Bf 109's speed/altitude advantage,
-  which the thin-air turn penalty erodes. The gun Pk fell (0.0015→0.00113: fewer kills,
-  744→622, spread over more shots, 496 953→551 137 — the turn keeps the aircraft
-  crossing paths, so more time on target) but stays inside the WWII rounds-per-kill
-  anchor [1/4500, 1/600]. The first kill is about the same (median 51.1 s, was 51.8 —
-  still below the 1-minute TTFK anchor floor, the engagement's one known gap), and
-  every battle still ends decisively. The picture stays two-sided: the Spitfire wins 49
-  of 100 battles, the Bf 109 31 (20 ties); the Bf 109's fuel edge (740 s vs 850 s
-  usable) still lands its wing earlier (382 vs 131 landings), and the Spitfire still
-  bleeds altitude in the small 20 km box (244 vs 44 crashes). The bands below pin this
-  *measured* baseline (regression detection). The near-parity direction pin stays
-  retired (the engagement has no banded side — the edge has now flipped on both sides
-  across the baselines: 1.71→0.92→1.16 — and the kill-rate bands, ±20% each, bound
-  the ratio); a deliberate balance change updates the bands consciously.
+- **SpitfirevBf109 — the edge settled at a slight Spitfire edge (1.22), and both
+  sides kill more.** The measured kill ratio (1.22) sits inside the near-parity
+  expectation (Battle of Britain claimed ~1.8:1; postwar analysis ~1:1–1.2:1 — the
+  edge sits at the top of that range; the anchor band [0.8, 2] passes). The T4.2(d)
+  re-calibration is the driver: each airframe now flies its published maximum speed
+  (the sea-level-equilibrium convention — the Bf 109's `maxSpeed` was 210 m/s, now
+  the published 177.8 m/s figure), and both guns carry a 20 mm representative
+  round at the full combined cyclic rate (the Spitfire's C-wing Hispano, the Bf 109's
+  MG 151/20 — its two 13 mm MG 131 barrels pull the rate-weighted round energy down).
+  Both sides kill more than on the T4.2(c) baseline (334/288 → 430/353): the gun Pk
+  rose 0.00113→0.00218 (783 kills in 359 890 shots, was 622 in 551 137 — the
+  battles are shorter, so fewer rounds fly). That Pk still sits *above* the best
+  published WWII rounds-per-kill figure (~460 vs 608 rounds/kill) — a new known
+  anchor gap, alongside the TTFK (56.1 s, still below the 1-minute floor; was 51.1).
+  Every battle still ends decisively. The picture is two-sided: the Spitfire wins
+  50 of 100 battles (the Bf 109 30, 20 ties) and edges the kills (430 vs 353) — the
+  Bf 109's shorter fuel endurance (680 s vs 850 s usable) still lands its wing
+  earlier (329 vs 79 landings), and the Spitfire still bleeds altitude in the small
+  20 km box (143 vs 8 crashes). The bands below pin this *measured* baseline
+  (regression detection). The near-parity direction pin stays retired (the engagement
+  has no banded side — the edge has now flipped on both sides across the baselines:
+  1.71→0.92→1.16→1.22 — and the kill-rate bands, ±20% each, bound the ratio); a
+  deliberate balance change updates the bands consciously.
 - **What T4.1(a) changed.** The flyout fidelity pass (propellant mass burned through the
   flight, drag integrated at the current altitude, the real wave-drag shape, the L2
   launch model, the 0.25·max-range loft threshold) made every missile fly a physically
@@ -331,6 +343,19 @@ Per-weapon Pk (kills per shot, aggregated over the 100 seeds):
   targets — the MiG-29's turn is weaker at altitude, so the R-27 actually catches up),
   so the dead-weapon guard is clean again and the canary's expected guard-failure set
   is empty.
+- **What T4.2(d) changed.** The WWII re-calibration — the sea-level-equilibrium speed
+  convention (each prop's full-throttle thrust = drag equilibrium equals its published
+  maximum; `maxThrust` and `cd0` derived from it), the rate-weighted representative
+  round over each airframe's real guns (the MG 131 barrels in the Bf 109 and Fw 190
+  fits modelled as the 13 mm gun they are), and real magazine capacities — touched
+  only the eight prop files, so the two jet engagements are byte-identical to the
+  T4.2(c) baseline (F16vMig29 314/164, F22vSu35 350/110 — the re-measured `--validate`
+  run confirms it). The SpitfirevBf109 baseline moved: the edge settled at a slight
+  Spitfire edge (1.16→1.22 — inside the historical near-parity band), both sides kill
+  more (334/288→430/353), the gun Pk rose 0.00113→0.00218 (still above the best
+  published WWII rounds-per-kill figure — a new known anchor gap), and the TTFK crept
+  later (51.1→56.1 s — still below the 1-minute floor). The bands re-derived on the
+  new baseline (±20%, character-preserving).
 
 ## The bands
 
@@ -376,7 +401,12 @@ same character, new baselines — and the R-27's character change reversed: on t
 T4.2(c) baseline its gate-reach shots wound a target (the MiG-29's turn is weaker at
 altitude, so the R-27 actually catches up), so it is no longer a dead weapon, the
 dead-weapon guard is clean again, and the canary's expected guard-failure set is
-empty. The F16vMig29 min-ratio floor moved from 2.0 to 1.5 with the edge (1.91 now
+empty. **T4.2(d) re-derived them a fourth time** (the WWII re-calibration moved only
+the SpitfirevBf109 baseline — the re-derivation touches only the eight prop files, so
+the two jet bands stand): the same ±20% rule, the same character, new baseline — and
+the WWII engagement's character is unchanged (near-parity: no min-ratio requirement,
+direction pin retired; the gun Pk band keeps its shape, only its values move). The
+F16vMig29 min-ratio floor moved from 2.0 to 1.5 with the edge (1.91 now
 sits just under the documented 2× anchor floor — a known gap, not a regression: the
 guard keeps a decisive-edge floor). The mutation check ([below](#mutation-check-t41f))
 re-measures the halved motor against the re-derived bands — it asserts at least one Pk
@@ -386,7 +416,7 @@ numbers.
 | Engagement | Blue kill rate | Red kill rate | Min ratio | Direction | Median TTFK | Pk bands |
 |---|---|---|---|---|---|---|
 | `F16vMig29` | [2.512, 3.768] (base 3.14) | [0, 1.968] (base 1.64) | ≥ 1.5 (base 1.91) | Blue never loses | [349.76, 524.64] s (base 437.2) | AIM-120D [0.01822, 0.02732]; R-27 [0, 0.02]; R-73 [0.00565, 0.00847]; AIM-9X [0.00676, 0.01014]; gun [0.00457, 0.00686] |
-| `SpitfirevBf109` | [2.672, 4.008] (base 3.34) | [2.304, 3.456] (base 2.88) | — (base 1.16; near-parity, no requirement) | — (edge back on the Spitfire side; near-parity) | [40.88, 61.32] s (base 51.1) | gun [0.0009, 0.00135] |
+| `SpitfirevBf109` | [3.44, 5.16] (base 4.30) | [2.824, 4.236] (base 3.53) | — (base 1.22; near-parity, no requirement) | — (near-parity; no banded side) | [44.88, 67.32] s (base 56.1) | gun [0.00174, 0.00262] |
 | `F22vSu35` | [2.8, 4.2] (base 3.5) | [0, 1.32] (base 1.1) | ≥ 1.5 (base 3.18) | Blue never loses | [384.96, 577.44] s (base 481.2) | AIM-120D [0.02364, 0.03546]; R-77 [0.00625, 0.00937]; R-73 [0.00965, 0.01447]; AIM-9X [0.01078, 0.01617]; gun [0.00338, 0.00507] |
 
 The per-weapon Pk bands carry a specific duty beyond the aggregate ratio: a
@@ -541,7 +571,8 @@ report-only: it bands nothing and changes no behaviour — it makes the disagree
 visible and measurable, so a gate calibration (or a regression in one) shows up in the
 report instead of hiding in the Pk.
 
-### Measured (100 seeds, the post-T4.2(c) model)
+### Measured (100 seeds, the post-T4.2(d) model — the jet rows are byte-identical to the
+post-T4.2(c) measurement: the re-calibration touched only the eight prop files)
 
 | Engagement | Weapon | Predicted | Reached | Expired short | Disagreement |
 |---|---|---|---|---|---|

@@ -134,26 +134,30 @@ public class ExternalAnchorTests
     // --- the measured baseline against the catalog --------------------------------
 
     [Fact]
-    public void The_Measured_Baseline_Sits_Inside_The_Wwii_Anchors_Except_The_First_Kill_Time()
+    public void The_Measured_Baseline_Passes_Only_The_Wwii_Ratio_Anchor()
     {
-        // The Spitfire dogfight's measured numbers (the T4.2(b) baseline: 356 vs 388,
-        // ratio 0.92): the gun Pk (0.0015) sits inside the WWII rounds-per-kill spread
-        // [1/4500, 1/600] — just under the 1/600 ceiling — and the ratio (0.92) inside
-        // the near-parity band [0.8, 2]. The one failing anchor is the time-to-first-kill:
-        // 51.8 s is below the 1-minute floor — the gun-lethal opening exchanges (the known
-        // gap the OutcomeDistributionTests canary pins for this leg). The synthetic
+        // The Spitfire dogfight's measured numbers (the T4.2(d) baseline: 430 vs 353,
+        // ratio 1.22): the ratio sits inside the near-parity band [0.8, 2] (a slight
+        // Spitfire edge, at the top of the postwar ~1:1–1.2:1 analysis) and is the only
+        // passing anchor. The gun Pk (0.00218) is above the 1/600 ceiling of the WWII
+        // rounds-per-kill spread [1/4500, 1/600] — the rate-weighted representative
+        // round is ~1.3× more lethal per round than the best published figure (~460 vs
+        // 608 rounds/kill; new in T4.2(d), the crude dispersion model is the suspect) —
+        // and the time-to-first-kill (56.1 s) is below the 1-minute floor: the
+        // gun-lethal opening exchanges (both are the known gaps the
+        // OutcomeDistributionTests canary pins for this leg). The synthetic
         // representative aggregate (the canary's shape) pins all three without a battle.
-        var a = Aggregate(356, 388) with
+        var a = Aggregate(430, 353) with
         {
-            MedianTimeToFirstKill = 51.8,
+            MedianTimeToFirstKill = 56.1,
             Weapons = new Dictionary<string, WeaponOutcome>
             {
-                ["gun"] = new(496_953, 744),   // Pk 0.0015
+                ["gun"] = new(359_890, 783),   // Pk 0.00218
             },
         };
         var anchors = ExternalAnchorCatalog.SpitfirevBf109;
         var checks = ValidationMatrix.CheckAnchors(a, anchors).ToList();
-        Assert.True(checks.Single(c => c.Check == "Anchor Pk (gun)").Pass,
+        Assert.False(checks.Single(c => c.Check == "Anchor Pk (gun)").Pass,
             checks.Single(c => c.Check == "Anchor Pk (gun)").Detail);
         Assert.True(checks.Single(c => c.Check == "Anchor kill ratio").Pass,
             checks.Single(c => c.Check == "Anchor kill ratio").Detail);

@@ -21,7 +21,7 @@ every `*.json` file by its `name` field.
 | `name` | string | Display name (also the roster key). |
 | `mass` | number | Mass in kg (airframe + crew + average fuel). |
 | `wingArea` | number | Wing reference area, m². |
-| `cd0` | number | Parasitic drag coefficient. |
+| `cd0` | number | Parasitic drag coefficient. For a propeller (T4.2d), derive it so the sea-level full-throttle thrust = drag equilibrium equals `maxSpeed`: `cd0 = propPower·1000·0.85/(maxSpeed·qS) − kInduced·cl²` (qS = ½ρ₀·maxSpeed²·wingArea, cl = mass·g/qS). |
 | `kInduced` | number | Induced-drag factor k (drag = q·S·(Cd0 + k·n²)). |
 | `clAlpha` | number | Lift-curve slope per radian (default 6.0). |
 | `stallAoA` | number | Stall angle of attack, rad (default 0.35). |
@@ -31,7 +31,7 @@ every `*.json` file by its `name` field.
 | `propPower` | number | Rated shaft power, kW (propeller aircraft only; 0 for jets). **Required** for a propeller (the loader rejects a prop without it — the constant-power branch would be zero thrust). |
 | `criticalMach` | number | Critical Mach number — the start of the wave-drag rise in `cd0` (the shared `FlightModel.WaveDragFraction` shape). Default 0.8 = a generic jet; modern jets ~0.85, early jets 0.72–0.8, WWII props ~0.68–0.74 (for a prop the rise sits far outside its envelope and costs nothing). Must be in [0.3, 1.2]. |
 | `maxG` | number | Sustained max load factor, g. |
-| `maxSpeed` | number | Published top speed, m/s. The flight model no longer clamps to it (T4.2a: the top speed emerges from thrust = drag); pilots and the BFM still use it as their reference for "fast". |
+| `maxSpeed` | number | Published top speed, m/s. The flight model no longer clamps to it (T4.2a: the top speed emerges from thrust = drag); pilots and the BFM still use it as their reference for "fast". For a propeller (T4.2d) this is the sea-level calibration target: `maxThrust` and `cd0` are derived so the sea-level full-throttle equilibrium equals it (the accepted cost: the engine holds power with altitude while drag falls, so the equilibrium climbs above it at altitude). |
 | `stallSpeed` | number | Stall speed, m/s. Must be < `maxSpeed`. |
 | `fuelCapacity` | number | Fuel capacity, kg. |
 | `fuelBurn` | number | Fuel burn, kg/s at full throttle, sea level. |
@@ -48,7 +48,7 @@ every `*.json` file by its `name` field.
 | `jammerPower` | number | ECM jammer radiated power, W (T3.2(a)). Unset (0) with a jammer declared falls back to the standard airborne noise jammer (3000 W); without a jammer it stays 0. The power sets how hard the jammer loads enemy radars — the burn-through range and the track-quality degradation (see the "Jamming and burn-through" section in `architecture.md`). |
 | `hasDataLink` | bool | Whether the airframe has a tactical data link. The link's latency (1 s), its range quality-falloff, and the jamming degradation of the shared picture (T3.2(e)) are **code constants** in `DatalinkPhysics` / `JammingPhysics`, not per-airframe data — a new airframe with `hasDataLink: true` gets that behaviour automatically. |
 | `stealth` | bool | Whether the airframe is a true-stealth design that flies under **emission control** (T2.4b): its pilot keeps the radar off (silent running) except while actually attacking, so it is absent from the enemy's RWR until it commits. `false` (default) = radar on at all times. This is the emission discipline, distinct from `rcs` (which governs how hard the airframe is to *see* when something does emit at it) — see the "Emission control" section below. |
-| `gunAmmo` | int | Default gun rounds. Use the **real** cannon capacity (0 if the airframe has no gun — e.g. the J-20). |
+| `gunAmmo` | int | Default gun rounds: the real total capacity, all barrels combined (a mixed fit sums its magazines — e.g. the Spitfire C wing's 2×120 Hispano + 4×350 .303 = 1640). `0` if the airframe has no gun (e.g. the J-20). |
 | `gunCaliber` | number | Gun barrel diameter, mm (a mixed fit uses one representative barrel). `0` = no gun spec — the four gun fields are **all-or-nothing** (see below); the airframe keeps the generic gun. |
 | `roundsPerMinute` | number | Cyclic rate, rounds/minute, all barrels combined. `0` = no gun spec. |
 | `muzzleVelocity` | number | Muzzle velocity, m/s, of the representative round. `0` = no gun spec. |
@@ -93,8 +93,11 @@ every `*.json` file by its `name` field.
   would mix one gun's rate with another gun's round) and range-checks a complete one
   (5–40 mm, 100–10 000 rpm, 400–1500 m/s, 5 g–0.5 kg). A single-cannon fit uses the
   real barrel's figures; a mixed gun/cannon fit uses one *representative round* — the
-  barrel that sets the fit's per-pass energy (the shipped WWII files do: the Spitfire
-  its .50 Brownings, the Bf 109 its 20 mm). Omit all four and the airframe keeps the
+  barrel whose energy is the fit's rate-weighted average per round (per-pass energy ÷
+  rounds-per-pass — a gun that fires faster contributes more rounds), fired at the
+  largest-caliber barrel's muzzle velocity, at the fit's total cyclic rate (the shipped
+  WWII files do: the Spitfire
+  uses its 20 mm Hispano, the Bf 110 its 20 mm MG FF/M). Omit all four and the airframe keeps the
   generic gun (1200 rpm, 1000 m/s, 0.02 damage per round).
 - `missiles` must name missiles that exist in `data/missiles/` (or the built-in catalog),
   or the load won't resolve.

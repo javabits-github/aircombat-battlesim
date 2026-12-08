@@ -120,36 +120,39 @@ public class FlightModelTests
     }
 
     [Fact]
-    public void Full_Throttle_Prop_At_Sea_Level_Settles_Below_The_Published_Max()
+    public void Full_Throttle_Prop_At_Sea_Level_Settles_At_The_Published_Max()
     {
-        // The acceptance test for deleting the MaxSpeed clamp: with full throttle the
-        // airframe settles at its thrust = drag equilibrium, which (at sea level) sits
-        // well below the published max — so the clamp never binds and removing it
-        // changes nothing. The equilibrium is stable from both sides.
+        // T4.2(d) calibration: the data is derived so the sea-level full-throttle
+        // thrust = drag equilibrium equals the published max speed (maxThrust = P·η/v*,
+        // cd0 = P·η/(v*·qS) − k·cl²). The equilibrium is stable from both sides.
         var a = NewPropAircraft(alt: 100, speed: 150);
-        Step(a, 1_500); // 150 s of full throttle, wings level
+        Step(a, 2_500); // 250 s of full throttle, wings level
         var v = a.Airspeed;
-        Assert.True(v >= 100 && v <= 140, $"Expected a settled sea-level equilibrium (100–140 m/s), got {v:F1} m/s");
-        Assert.True(v < a.Model.MaxSpeed,
-            $"Equilibrium {v:F1} m/s should sit below the published max {a.Model.MaxSpeed} m/s (the clamp is inert)");
+        Assert.True(Math.Abs(v - a.Model.MaxSpeed) <= 0.05 * a.Model.MaxSpeed,
+            $"Expected the settled sea-level equilibrium at the published max {a.Model.MaxSpeed} m/s (±5%), got {v:F1} m/s");
 
-        var fast = NewPropAircraft(alt: 100, speed: 250); // above the equilibrium
-        Step(fast, 1_500);
-        Assert.True(fast.Airspeed < 250, $"Expected deceleration from above the equilibrium, got {fast.Airspeed:F1} m/s");
-        Assert.True(fast.Airspeed < a.Model.MaxSpeed, $"Expected {fast.Airspeed:F1} m/s to settle below the max {a.Model.MaxSpeed} m/s");
+        var fast = NewPropAircraft(alt: 100, speed: a.Model.MaxSpeed * 1.5); // above the equilibrium
+        Step(fast, 2_500);
+        Assert.True(fast.Airspeed < a.Model.MaxSpeed * 1.5, $"Expected deceleration from above the equilibrium, got {fast.Airspeed:F1} m/s");
+        Assert.True(Math.Abs(fast.Airspeed - a.Model.MaxSpeed) <= 0.05 * a.Model.MaxSpeed,
+            $"Expected {fast.Airspeed:F1} m/s to settle at the published max {a.Model.MaxSpeed} m/s (±5%)");
     }
 
     [Fact]
-    public void Full_Throttle_Prop_At_Rated_Altitude_Reaches_Its_Published_Max()
+    public void Full_Throttle_Prop_At_Altitude_Settles_Above_The_Published_Max()
     {
-        // The physical validation: at the engine's rated altitude the constant-power
-        // curve meets drag at (nearly) the published top speed — the model reproduces
-        // the real figure without a clamp.
-        var a = NewPropAircraft(alt: 7_600, speed: 120);
+        // T4.2(d) accepted model gap: the sim's supercharged engine holds shaft power
+        // with altitude (no density falloff), while drag falls with density — so the
+        // equilibrium climbs above the sea-level-calibrated published max (the
+        // Spitfire settles ~28% above its published figure at 7.6 km). The test pins
+        // that it is above, not below.
+        var a = NewPropAircraft(alt: 7_600, speed: 190);
         Step(a, 2_500); // 250 s of full throttle
         var v = a.Airspeed;
-        Assert.True(v >= 0.9 * a.Model.MaxSpeed && v <= 1.05 * a.Model.MaxSpeed,
-            $"Expected the equilibrium near the published max {a.Model.MaxSpeed} m/s, got {v:F1} m/s");
+        Assert.True(v > a.Model.MaxSpeed,
+            $"Expected the altitude equilibrium above the published max {a.Model.MaxSpeed} m/s (no engine density falloff), got {v:F1} m/s");
+        Assert.True(v <= 1.5 * a.Model.MaxSpeed,
+            $"Expected the altitude equilibrium within 50% of the published max, got {v:F1} m/s");
     }
 
     [Fact]

@@ -66,15 +66,16 @@ public class AircraftDataTests
         ["MiG-23ML"]           = new(700, 1.30, 390),
         // --- WWII props (eight) ---
         // T4.2a: the engine figure is power-to-weight (W/kg, the published shaft-power
-        // rating over the type's weight), not thrust-to-weight.
-        ["P-51D Mustang"]      = new(195, 0, 225, 245),
-        ["Spitfire Mk IX"]     = new(182, 0, 145, 226),
-        ["F4U-4 Corsair"]      = new(230, 0, 190, 315),
-        ["Yak-9"]              = new(194, 0, 210, 212),
-        ["Bf 109 G-6"]         = new(210, 0, 240, 257),
-        ["Fw 190 A-8"]         = new(210, 0, 340, 243),
-        ["A6M5 Zero"]          = new(148, 0, 157, 272),
-        ["Bf 110 C-4"]         = new(183, 0, 141, 283),
+        // rating over the type's weight), not thrust-to-weight. T4.2(d): these published
+        // figures are the sea-level calibration targets the flight data is derived from.
+        ["P-51D Mustang"]      = new(195.3, 0, 180, 284),
+        ["Spitfire Mk IX"]     = new(182.5, 0, 212, 244),
+        ["F4U-4 Corsair"]      = new(199.2, 0, 204, 241),
+        ["Yak-9"]              = new(182.5, 0, 179, 253),
+        ["Bf 109 G-6"]         = new(177.8, 0, 235, 286),
+        ["Fw 190 A-8"]         = new(181.1, 0, 344, 226),
+        ["A6M5 Zero"]          = new(156.9, 0, 128, 309),
+        ["Bf 110 C-4"]         = new(156.4, 0, 111, 296),
     };
 
     /// <summary>The fictional types with no real-world reference (exempt from the gate).</summary>
@@ -116,8 +117,8 @@ public class AircraftDataTests
             var r = References[name];
 
             // Top speed (published maximum). T4.2a: the flight model no longer clamps to
-            // it — the top speed emerges from thrust = drag — but the data field still
-            // records the published figure the airframe should be able to reach.
+            // it — the top speed emerges from thrust = drag. T4.2(d): the prop data is
+            // calibrated so the sea-level equilibrium equals this published figure.
             Within(m.MaxSpeed, r.TopSpeed, SpeedTol, $"{name} top speed");
 
             // Engine figure: thrust-to-weight for jets, power-to-weight for props (T4.2a:
@@ -345,14 +346,14 @@ public class AircraftDataTests
     private static readonly Dictionary<string, (double Caliber, double Rpm, double Velocity, double Mass, GunMounting Mounting)> GunData = new()
     {
         // --- WWII props (eight) ---
-        ["Spitfire Mk IX"]  = (12.7, 7200, 823, 0.0195, GunMounting.Nose),  // rep. round of 4x.303 + 2x.50 Brownings
-        ["Bf 109 G-6"]      = (20,   4400, 830, 0.076,  GunMounting.Wing),  // rep. round of 2xMG131 + MG130 + 2xMG151/20
-        ["P-51D Mustang"]   = (12.7, 4800, 890, 0.027,  GunMounting.Nose),  // 4x.50 Brownings
-        ["F4U-4 Corsair"]   = (20,   6000, 860, 0.0563, GunMounting.Nose),  // rep. round of 4x.50 + 2x20mm M2
-        ["Yak-9"]           = (37,   600,  975, 0.19,   GunMounting.Nose),  // VYa-27 37 mm
-        ["Fw 190 A-8"]      = (20,   3600, 825, 0.0825, GunMounting.Nose),  // rep. round of 2xMG151/20 + 2xMG131
-        ["A6M5 Zero"]       = (20,   2680, 750, 0.0643, GunMounting.Wing),  // rep. round of 2x7.7mm + 2x20mm Type 99
-        ["Bf 110 C-4"]      = (20,   3600, 815, 0.104,  GunMounting.Nose),  // rep. round of 3xMG FF + MG131 + 2xMG151/20
+        ["Spitfire Mk IX"]  = (20,   5900, 870, 0.0378, GunMounting.Wing),  // rep. round of 2xHispano Mk V + 4x.303 (C wing)
+        ["Bf 109 G-6"]      = (20,   2020, 820, 0.0631, GunMounting.Nose),  // rep. round of 2xMG131 (13 mm) + MG151/20
+        ["P-51D Mustang"]   = (12.7, 4200, 890, 0.0419, GunMounting.Wing),  // 6x.50 Brownings
+        ["F4U-4 Corsair"]   = (12.7, 4200, 890, 0.0419, GunMounting.Wing),  // 6x.50 Brownings
+        ["Yak-9"]           = (20,   1250, 820, 0.0605, GunMounting.Nose),  // rep. round of ShVAK 20mm + UBS 12.7
+        ["Fw 190 A-8"]      = (20,   2740, 820, 0.0733, GunMounting.Wing),  // rep. round of 2xMG151/20 + 2xMG131 (13 mm)
+        ["A6M5 Zero"]       = (20,   3200, 780, 0.0462, GunMounting.Wing),  // rep. round of 2x7.7mm Type 97 + 2x20mm Type 99
+        ["Bf 110 C-4"]      = (20,   4680, 700, 0.0343, GunMounting.Nose),  // rep. round of 3xMG17 + 2xMG FF/M
         // --- Cold-war early jets (seven with guns; the F-4C has none) ---
         ["F-86F Sabre"]     = (12.7, 7200, 890, 0.027,  GunMounting.Wing),  // 6x.50 Brownings (wing)
         ["F-5E Tiger II"]   = (20,   6000, 1020, 0.13,  GunMounting.Nose),  // M61A1
@@ -433,38 +434,40 @@ public class AircraftDataTests
     [Fact]
     public void The_Spitfire_And_Bf109_Differ_In_Firepower_As_Well_As_Ammo()
     {
-        // The T4.2(b) acceptance: before this unit the only per-aircraft gun difference
-        // was the ammo count (2400 vs 410), so the WWII ratio was driven by magazine
-        // size. Now the airframes also differ in per-round firepower (burst mass, and the
-        // damage it implies) — the Bf 109's 13/20 mm rounds are far more energetic than
-        // the Spitfire's .303/.50 mix.
+        // The T4.2(b) acceptance (re-derived in T4.2(d)): the WWII airframes differ
+        // both in magazine size (the Spitfire's 1640 vs the Bf 109's 750) and in
+        // per-round firepower (burst mass, and the damage it implies) — the Bf 109's
+        // rep. round (2xMG131 13 mm + MG151/20, the 13 mm barrels pulling the
+        // rate-weighted average down) is ~1.5x more energetic than the Spitfire's
+        // rate-weighted average round (2xHispano + 4x.303).
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         var spit = roster["Spitfire Mk IX"];
         var bf = roster["Bf 109 G-6"];
 
-        // Ammo still differs (the Spitfire's 2400 vs the Bf 109's 410) ...
+        // Ammo still differs (the Spitfire's 1640 vs the Bf 109's 750) ...
         Assert.NotEqual(spit.GunAmmo, bf.GunAmmo);
         // ... but so does the firepower: different burst mass ...
         Assert.NotEqual(spit.BurstMass, bf.BurstMass, 6);
-        // ... and different per-round damage (the Bf 109's average round is ~4x more
-        // energetic, so it does ~4x the damage per hit).
-        Assert.True(bf.RoundDamage > spit.RoundDamage * 2,
-            $"the Bf 109's round ({bf.RoundDamage:0.###}) should be at least 2x the Spitfire's ({spit.RoundDamage:0.###}) in damage");
+        // ... and different per-round damage (the Bf 109's average round is ~1.5x more
+        // energetic, so it does ~1.5x the damage per hit).
+        Assert.True(bf.RoundDamage > spit.RoundDamage * 1.4,
+            $"the Bf 109's round ({bf.RoundDamage:0.###}) should be at least 1.4x the Spitfire's ({spit.RoundDamage:0.###}) in damage");
     }
 
     [Fact]
     public void A_Modern_20mm_Round_Is_Far_More_Lethal_Than_A_Wwii_Round()
     {
-        // The energy scaling across eras: the F-16's M61 20 mm round carries ~17x the
-        // energy of the reference .303, so it does ~17x the damage per hit — a modern
-        // cannon kills in a few hits where a .303 needed dozens. (Compared against the
-        // Spitfire's *average* round — its .50s raise it above the bare .303.)
+        // The energy scaling across eras: the F-16's M61 20 mm round (~68 kJ) carries
+        // ~4.7x the energy of the Spitfire's rate-weighted average round (~14 kJ — its
+        // slow-firing Hispanos are outweighed by the fast-firing .303s), so it does
+        // ~4.7x the damage per hit — a modern cannon kills in a few hits where the
+        // Spitfire's average round needs many more.
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         var f16 = roster["F-16 Fighting Falcon"];
         var spit = roster["Spitfire Mk IX"];
 
-        Assert.True(f16.RoundDamage > spit.RoundDamage * 5,
-            $"the F-16's 20 mm round ({f16.RoundDamage:0.###}) should do at least 5x the Spitfire's average round ({spit.RoundDamage:0.###}) in damage");
+        Assert.True(f16.RoundDamage > spit.RoundDamage * 4,
+            $"the F-16's 20 mm round ({f16.RoundDamage:0.###}) should do at least 4x the Spitfire's average round ({spit.RoundDamage:0.###}) in damage");
 
         // And every shipped gun stays within the integrity scale: a single round wounds
         // (0 < damage) but no round one-shots an undamaged aircraft (damage < 1.0).

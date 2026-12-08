@@ -36,15 +36,19 @@ public sealed record Band
 /// ceiling): wide enough to absorb small model evolution, tight enough that a 50%
 /// missile-motor cut (the T4.1f sensitivity reference) fails at least one check in each
 /// BVR engagement. The single source of truth shared by the Slow tests and the terminal's
-/// <c>--validate</c> mode (which prints both groups, anchors first). T4.2(a), T4.2(b), and
-/// T4.2(c) each re-derived the bands on their new baselines (the same ±20% rule,
-/// character-preserving). T4.2(c) (the turn model) moved the baselines most where the new
-/// altitude-dependent sustained turn and the AoA-limited instantaneous turn bite: the
-/// WWII dogfight's ratio flipped back to a slight Spitfire edge (0.92 → 1.16 — the
-/// better-turning Spitfire in denser air now outweighs the Bf 109's speed/altitude
-/// advantage, which the thin-air turn penalty erodes), and the F-16's BVR edge shrank to
-/// just under the old 2× threshold (2.23 → 1.91) as the gun's turn-dependent opening
-/// narrowed; the F-22 edge held (3.12 → 3.18).
+/// <c>--validate</c> mode (which prints both groups, anchors first). T4.2(a), T4.2(b),
+/// T4.2(c), and T4.2(d) each re-derived the bands on their new baselines (the same ±20%
+/// rule, character-preserving). T4.2(c) (the turn model) moved the BVR baselines most
+/// where the new altitude-dependent sustained turn and the AoA-limited instantaneous turn
+/// bite: the F-16's BVR edge shrank to just under the old 2× threshold (2.23 → 1.91) as
+/// the gun's turn-dependent opening narrowed, and the F-22 edge held (3.12 → 3.18).
+/// T4.2(d) (the WWII re-calibration) moved only the SpitfirevBf109 baseline — the
+/// re-derivation touches only the eight prop files, so the two jet engagements stand:
+/// the dogfight's edge settled at a slight Spitfire edge (1.16 → 1.22 — inside the
+/// historical near-parity band) with both sides killing more (334/288 → 430/353) and
+/// the gun Pk rising 0.00113 → 0.00218 (the rate-weighted representative round is more
+/// lethal per round; it now sits above the best published WWII rounds-per-kill figure —
+/// a documented model gap, not an anchor edit).
 /// </summary>
 public sealed record EngagementBands
 {
@@ -141,35 +145,37 @@ public static class ValidationBands
     };
 
     /// <summary>
-    /// Spitfire vs Bf 109 (WWII dogfight) — the T4.2(c) baseline (100 seeds): the
-    /// Spitfire destroys 334, the Bf 109 288 (kill ratio 1.16) — the edge flipped back
-    /// from the T4.2(b) 0.92 (a slight Bf 109 edge) to a slight Spitfire edge, and the
-    /// result sits inside the historical near-parity band (postwar analysis: ~1:1–1.2:1
-    /// — closer than the T4.2(b) 0.92). The turn model is the driver: both are props,
-    /// and in the denser low air the better-turning Spitfire (lower induced drag, more
-    /// rated power) now outweighs the Bf 109's speed/altitude advantage, which the
-    /// thin-air turn penalty erodes. The gun Pk fell (0.0015 → 0.00113): fewer kills
-    /// (744 → 622) spread over more shots (496 953 → 551 137 — the turn keeps the
-    /// aircraft crossing paths, so more time on target), still inside the WWII
-    /// rounds-per-kill anchor. The first kill is about the same (median 51.1 s, was
-    /// 51.8 — still below the 1-minute TTFK anchor floor, the engagement's one known
-    /// gap), and every battle still ends decisively. The direction pin stays retired
-    /// (the near-parity engagement has no banded side — the edge has now flipped on
-    /// both sides across the baselines: 1.71 → 0.92 → 1.16); the kill-rate bands
-    /// (±20% each) and the gun Pk band carry the regression detection. T4.1e headroom,
-    /// re-derived on the T4.2(c) baseline.
+    /// Spitfire vs Bf 109 (WWII dogfight) — the T4.2(d) baseline (100 seeds): the
+    /// Spitfire destroys 430, the Bf 109 353 (kill ratio 1.22) — the re-calibration
+    /// (the sea-level-equilibrium speed convention, the rate-weighted representative
+    /// round over each airframe's real guns) left a slight Spitfire edge, inside the
+    /// historical near-parity band (postwar analysis: ~1:1–1.2:1; the anchor is
+    /// [0.8, 2]). Both sides kill more than on the T4.2(c) baseline (334/288): the
+    /// Spitfire's rep. round is now its 20 mm Hispano (more lethal than the unit-(b)
+    /// .50 draft), the Bf 109's its real G-6 fit (2× 13 mm MG 131 + MG 151/20 — the
+    /// 13 mm barrels pull the rate-weighted energy down), and the gun Pk rose
+    /// 0.00113 → 0.00218 (783 kills in 359 890 shots — the battles are shorter, so
+    /// fewer rounds fly). The first kill is about the same (median 56.1 s, was 51.1 —
+    /// still below the 1-minute TTFK anchor floor), and every battle still ends
+    /// decisively. The gun Pk is *above* the best published WWII rounds-per-kill
+    /// figure (~460 vs 608 rounds/kill) — a documented model gap (the dispersion
+    /// model is the crude part; T4.3 territory), not an anchor edit. The direction
+    /// pin stays retired (the near-parity engagement has no banded side — the edge
+    /// has flipped on both sides across the baselines: 1.71 → 0.92 → 1.16 → 1.22);
+    /// the kill-rate bands (±20% each) and the gun Pk band carry the regression
+    /// detection. T4.1e headroom, re-derived on the T4.2(d) baseline.
     /// </summary>
     public static readonly EngagementBands SpitfirevBf109 = new()
     {
         Engagement = "SpitfirevBf109",
-        BlueKillRate = new Band { Min = 2.672, Max = 4.008 },  // baseline 3.34 (±20%)
-        RedKillRate = new Band { Min = 2.304, Max = 3.456 },   // baseline 2.88 (±20%)
-        MinKillRatio = 1.0,                                     // baseline 1.16 (near-parity: no decisiveness requirement; the kill-rate bands bound the ratio)
-        BlueMustNotLose = false,                                // the edge is back on the Spitfire side (49 of 100 battles Spitfire-won), but the pin stays retired: the near-parity engagement has no banded side, and the edge has flipped on both sides across the baselines
-        TimeToFirstKill = new Band { Min = 40.88, Max = 61.32 }, // baseline 51.1 s (±20%)
+        BlueKillRate = new Band { Min = 3.44, Max = 5.16 },     // baseline 4.30 (±20%)
+        RedKillRate = new Band { Min = 2.824, Max = 4.236 },    // baseline 3.53 (±20%)
+        MinKillRatio = 1.0,                                     // baseline 1.22 (a slight Spitfire edge inside the near-parity band: no decisiveness requirement; the kill-rate bands bound the ratio)
+        BlueMustNotLose = false,                                // the edge is a slight Spitfire parity (430 vs 353 kills; 50 of 100 battles Spitfire-won, 30 Bf 109-won), but the pin stays retired: the near-parity engagement has no banded side, and the edge has flipped on both sides across the baselines
+        TimeToFirstKill = new Band { Min = 44.88, Max = 67.32 }, // baseline 56.1 s (±20%)
         WeaponPk = new Dictionary<string, Band>
         {
-            ["gun"] = new Band { Min = 0.0009, Max = 0.00135 },  // baseline 0.00113 (622/551137; ±20%)
+            ["gun"] = new Band { Min = 0.00174, Max = 0.00262 }, // baseline 0.00218 (783/359890; ±20%)
         },
     };
 

@@ -299,7 +299,9 @@ public class JsonLoadingTests
             // lower bounds cover them while still catching a genuinely implausible value.
             CheckRange(m.Mass, 2_000, 50_000, $"{label} mass (kg)");
             CheckRange(m.WingArea, 10, 80, $"{label} wing area (m²)");
-            CheckRange(m.Cd0, 0.01, 0.05, $"{label} Cd0");
+            // The lower bound covers the F4U-4's laminar-flow wing (cd0 0.0081, derived
+            // in T4.2(d)); 0.005 leaves headroom while still catching a data error.
+            CheckRange(m.Cd0, 0.005, 0.05, $"{label} Cd0");
             CheckRange(m.KInduced, 0.03, 0.30, $"{label} induced-drag k");
             // Jets have an afterburner (max > military thrust); WWII props have no
             // afterburner, so max thrust equals military thrust (the pilot's AB logic is
@@ -310,7 +312,7 @@ public class JsonLoadingTests
             // The MiG-31 is the fastest air-breathing fighter (Mach 2.83 ≈ 950 m/s at the
             // sim's sea-level speed of sound); 1000 m/s (Mach ~2.9) leaves headroom for it.
             // The lower bound (100 m/s) sits below the slowest real fighter (the A6M5 Zero,
-            // ~148 m/s) while still catching a genuinely implausible speed.
+            // ~157 m/s) while still catching a genuinely implausible speed.
             CheckRange(m.MaxSpeed, 100, 1000, $"{label} max speed (m/s)");
             Assert.True(m.StallSpeed < m.MaxSpeed, $"{label}: stall speed must be below max speed");
             // The lower bound covers the Bf 110's heavy twin-engine stall (~35 m/s =

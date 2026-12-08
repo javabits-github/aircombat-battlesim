@@ -180,7 +180,9 @@ the single most important design rule in the project.
    Guns are per-airframe data too (T4.2b): `gunCaliber` / `roundsPerMinute` /
    `muzzleVelocity` / `burstMass` (plus a nose-vs-wing `gunMounting`) describe one
    *representative round* of the installation — a mixed gun/cannon fit is modelled by
-   the round that sets its per-pass energy, not an average of its barrels. The physics
+   a single round whose energy is the fit's rate-weighted average per round (per-pass
+   energy ÷ rounds-per-pass: a gun that fires faster contributes more rounds) and whose
+   muzzle velocity is the largest-caliber barrel's. The physics
    derives from it: fire rate from rpm, bullet speed and lead from muzzle velocity,
    per-round damage from the round's kinetic energy (scaled against a .303 reference
    round), and aim dispersion from muzzle velocity and mounting (wing guns scatter
