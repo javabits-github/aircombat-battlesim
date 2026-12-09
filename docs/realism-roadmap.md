@@ -673,9 +673,29 @@ canonical 33-minute battle never wipes out).
   its coarser lead-point predictor — a deliberate T4.3(a) boundary: the gate is a launch
   filter, and leaving it on the old law keeps the AI's fire decisions (and the validation
   baseline) untouched while the live fly-out gets the real law.
-- (b) **IR launch doctrine.** Aspect- and range-dependent IR gates; flare susceptibility
-  scaled by aspect; a minimum launch range; the rear-aspect Pk boost respected by the
-  gate.
+- (b) **IR launch doctrine** — ✅ DONE (2026-12-08). The IR seeker now acquires on the
+  target's *signature aspect*: `IrPhysics.SignatureAspect` (the angle between the target's
+  heading and the bearing from the target to the observer — 0 = the cold nose faces the
+  observer, ±π = the exhaust plume does) scales the lock range through the reviewed
+  `IrPhysics.AspectFactor` (front 0.4× / side 0.7× / rear 1.0×, linear ramp) and the
+  weather factor (`IrPhysics.SeekerLockRange`). `WeaponsSystem.TryLaunchMissile` refuses an
+  IR shot beyond that aspect-scaled lock — the seeker could not acquire it at launch — and
+  the pilot's `InEnvelope` carries the same check (the decision/gate agreement rule). The
+  gate reads the contact's estimated position + velocity (honest sensing); a zero-velocity
+  estimate resolves the unknown aspect to the side anchor (0.7×, the mean of the front→rear
+  ramp — the same convention as `MissileKinematics.RadialAspect`). No new lock-range
+  numbers: the gate reuses each type's `LockRange` data. A new optional `minLaunchRange`
+  field (default 0 → the universal 100 m floor) carries the warhead-arming +
+  seeker-acquisition distance — 500 m on the 8 IR data files and the built-in IR, a
+  representative value with no published anchor (the representative-data convention); the
+  radar files leave it absent. The rear-aspect Pk boost needs no new mechanism: the gate
+  and the T2.2b flare model (`DecoyProbability`) read the *same* signature geometry with
+  the same sign convention — the exhaust side is the hot side for the seeker lock, the
+  rear-hemisphere Pk boost, and the flare effectiveness alike — pinned by a consistency
+  test. Flare susceptibility is unchanged (the T2.2b model is already aspect-scaled; no
+  IRCCM/flare-rejection numbers invented). Long-range IR shots are now refused by the
+  gate; the rear-aspect hit-rate half of the acceptance is T4.3(c)–(d) territory (the
+  gate only decides *which* shots are taken, not how they end).
 - (c) **Wipeout/attrition.** A mission-level end condition, and damage that degrades
   sensors and weapons as well as g (the `EffectiveMaxG` precedent).
 - (d) **Beam/notch evasion** in `DoEvade`, tied to the same defender model the gate uses.
@@ -685,6 +705,19 @@ canonical 33-minute battle never wipes out).
 - IR shots inside 5 km rear-aspect hit at a plausible rate; long-range IR shots are not
   taken.
 - A canonical BVR battle can reach a decisive end within the tick cap.
+  - *Progress (2026-12-08, T4.3(b)):* "long-range IR shots are not taken" is enforced —
+    the aspect-scaled seeker lock gate refuses an IR shot beyond the range the seeker can
+    acquire at that aspect (pinned: a 4 km head-on shot against an AIM-9X — beyond its
+    3.2 km front-aspect lock — is refused; a 3 km head-on shot inside the front lock is
+    taken). The tail-chase half settles at 1 km in the acceptance test: at 5 km the
+    *pre-existing* no-escape envelope (T2.1b) binds first (measured no-escape 1519 m
+    against a 300 m/s fleeing target — the boost-only AIM-9X cannot intercept a running
+    target at that range), not the new gate; the refusal side proves the gate's aspect
+    contribution. The rear-aspect *hit rate* is the remaining half: the gate decides which
+    shots are taken, and the outcome distribution (T4.3(c)–(d), then calibration) decides
+    how they end. Measured: the refused shots were the long-range head-on ones, and the
+    surviving IR shots are the better aspects — the IR Pk rose on both sides of both
+    engagements (T4.3(b) baseline).
 
 **Risk:** PN changes every missile outcome; land it after T4.1 so the harness can tell an
 improvement from a regression.
@@ -695,11 +728,13 @@ improvement from a regression.
 
 - IR and BVR Pk in the canonical matchups sit inside externally anchored bands, and the
   gate/flyout disagreement is small and reported.
-  - *Progress (2026-12-08, T4.3(a)):* PN is in the live `Steer`; the high-crossing miss
-    distance falls (~21.5 m → ~12.5 m across 20 seeds). The eight modern-missile Pk anchors
-    (0–0.03 measured vs a 0.1 floor) are the gap T4.3(b)–(d) closes; the gate/flyout
-    disagreement is deliberate and reported (the gate keeps its coarser lead-point predictor
-    as a launch filter).
+  - *Progress (2026-12-08, T4.3(a)–(b)):* PN is in the live `Steer` (the high-crossing
+    miss distance falls, ~21.5 m → ~12.5 m across 20 seeds) and the IR launch doctrine is
+    in the gate (the long-range head-on IR shots are refused; the surviving IR shots are
+    the better aspects — the IR Pk rose on both sides of both engagements). The eight
+    modern-missile Pk anchors (0–0.021 measured vs a 0.1 floor) are the gap T4.3(c)–(d)
+    closes; the gate/flyout disagreement is deliberate and reported (the gate keeps its
+    coarser lead-point predictor as a launch filter).
 - The harness fails on a deliberate regression (mutation check) and on a dead weapon.
 - A prop's speed and a fighter's turn are physical (no clamp plateau, no lumped
   sustained/instantaneous conflation).

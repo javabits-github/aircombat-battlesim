@@ -163,9 +163,12 @@ public class PkModelTests
     private static (BattleSimulation sim, Aircraft target, Missile missile) ClosingWorld()
     {
         var sim = NewSim();
-        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, -6_000, 8_000),
+        // 2.5 km ahead: inside the IR's aspect-scaled seeker lock (T4.3(b): the contact
+        // carries no velocity estimate, so the gate reads the unknown-aspect anchor —
+        // 0.7× the 4 km lock = 2.8 km).
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, -2_500, 8_000),
             new Loadout().WithMissile(MissileTypes.Ir, 4));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 0, 8_000)); // 6 km ahead
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 0, 8_000));
         sim.Aircraft.Add(launcher);
         sim.Aircraft.Add(target);
 

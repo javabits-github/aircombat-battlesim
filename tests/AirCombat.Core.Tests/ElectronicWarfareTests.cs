@@ -183,6 +183,42 @@ public class ElectronicWarfareTests
     }
 
     [Fact]
+    public void The_Ir_Launch_Gate_And_The_Flare_Model_Read_The_Same_Aspect_Geometry()
+    {
+        // T4.3(b) coherence: the launch gate and the T2.2b flare model read the *same*
+        // target-as-seen geometry with the *same* sign convention — the exhaust side is
+        // the hot side. From behind, the seeker locks at full range (and the fuze boosts
+        // Pk for the rear hemisphere), and the defender's flares are most effective (×1.5);
+        // nose-on, the seeker locks at 0.4× (long-range head-on shots are refused at the
+        // gate), and the flares are weakest (×0.5). If either side ever flips its aspect
+        // convention — or the gate grows a different one — this test fails: the two sides
+        // must agree on which aspects are good IR shots.
+        var sim = NewSim();
+        var defender = NewDefender(sim); // heading 0 (north), the convention the decoy tests pin
+        // The inbound IR missile at the same range (800 m) and closing rate, mirrored:
+        // a tail chase (from behind, flying north) and a head-on (from ahead, flying south).
+        var tailChase = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, -800, 8_000), new Vec3(0, 100, 0), defender.Id);
+        var headOn = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0), defender.Id);
+
+        // The gate side: the seeker lock range for a launcher at the missile's position,
+        // reading the defender's true geometry (the gate itself reads the estimate).
+        var lockTail = IrPhysics.SeekerLockRange(MissileTypes.Ir.LockRange,
+            IrPhysics.SignatureAspect(tailChase.Pos, defender.Pos, defender.Heading), 1.0);
+        var lockHeadOn = IrPhysics.SeekerLockRange(MissileTypes.Ir.LockRange,
+            IrPhysics.SignatureAspect(headOn.Pos, defender.Pos, defender.Heading), 1.0);
+
+        // The flare side: the defender's burst success probability at each geometry.
+        var pTail = ElectronicWarfareSuite.DecoyProbability(tailChase, defender, tailChase.Pos);
+        var pHeadOn = ElectronicWarfareSuite.DecoyProbability(headOn, defender, headOn.Pos);
+
+        Assert.Equal(MissileTypes.Ir.LockRange, lockTail, 9); // tail chase: the plume faces the launcher — full lock
+        Assert.Equal(0.4 * MissileTypes.Ir.LockRange, lockHeadOn, 9); // head-on: the cold nose — 0.4× lock
+        Assert.True(pTail > pHeadOn,
+            $"The flare model must favour the rear hemisphere (tail {pTail:F3} ≤ head-on {pHeadOn:F3})");
+        Assert.Equal(3.0 * pHeadOn, pTail, 9); // same ×1.5 / ×0.5 aspect factor the decoy tests pin
+    }
+
+    [Fact]
     public void Radar_Decoys_More_Easily_From_Ahead()
     {
         var sim = NewSim();

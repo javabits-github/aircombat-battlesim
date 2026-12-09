@@ -146,6 +146,16 @@ public sealed class MissileType
     /// </summary>
     public double ReacquireDelay { get; init; }
 
+    /// <summary>
+    /// Minimum launch range (m) (T4.3(b)): closer than this, a launch is not taken — the
+    /// warhead has not armed, the seeker has not acquired, and the launcher is inside the
+    /// motor's blast/fragment zone. 0 = absent (the universal 100 m physical floor in
+    /// <c>WeaponsSystem.TryLaunchMissile</c> applies); the IR missiles declare a
+    /// representative arming + acquisition distance. A doctrine floor on top of the
+    /// physics, not a replacement for it.
+    /// </summary>
+    public double MinLaunchRange { get; init; }
+
     // --- Energy model (T2.1) -------------------------------------------------------
     // The boost/sustain/coast energy model. All of these default to 0, which means
     // "absent": a missile type without them falls back to the legacy constant-speed model
@@ -215,6 +225,7 @@ public static class MissileTypes
         LethalRadius = 4.8,   // T2.2(c): mirrors the calibrated data file (ir.json)
         SeekerRange = 4_000,   // IR seekers have a short acquisition range
         SeekerError = 15,
+        MinLaunchRange = 500,  // T4.3(b): arming + seeker-acquisition distance (mirrors ir.json)
         // Energy model (T2.1): a short-range IR missile (AIM-9-like).
         LaunchMass = 88,
         PropellantMass = 60,

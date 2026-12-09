@@ -79,8 +79,16 @@ public class DeterminismTests
     /// end up both move — and the fingerprint moved again. The change is intended (the real
     /// terminal-seeker law) and deterministic — the same-seed determinism canary still
     /// passes — so the new golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-08 for T4.3(b): the IR launch doctrine — the aspect-scaled
+    /// seeker lock gate (a head-on shot beyond 0.4× the lock range is not taken) and the
+    /// 500 m minimum launch range on the IR types — changes *which* IR missiles fire in
+    /// the battle, so the event sequence and the fingerprint moved. The change is intended
+    /// (the seeker can only acquire the aspects and ranges it can actually lock) and
+    /// deterministic — the same-seed determinism canary still passes — so the new golden
+    /// is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "1255faf09e972ce2c4764fcea33d4e7ceb596ace5025da05b2e141450b260d40";
+    private const string ModernBattleGolden = "5a664299cd10e6e143020a5b27e0a1bfb93f497f5124a2f5fb8f9efb78a12cb4";
 
     [Fact]
     [Trait("Category", "Slow")]

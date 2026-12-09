@@ -221,6 +221,21 @@ the single most important design rule in the project.
   *no-escape range* (the range within which the missile can still close on a fleeing
   target), both as a function of launch altitude/speed and target altitude. The launch gate
   and the pilot's weapon selection use that estimate (see [Honest sensing](#honest-sensing)).
+   The **IR launch doctrine** (T4.3(b)) adds an aspect term: an IR seeker acquires on the
+   target's heat signature, so its lock range scales with the *signature aspect* — the angle
+   between the target's heading and the bearing from the target to the observer
+   (`IrPhysics.SignatureAspect`; 0 = the cold nose faces the observer, ±π = the exhaust
+   plume does) — through the reviewed aspect factor (front 0.4× / side 0.7× / rear 1.0×)
+   and the weather factor (`IrPhysics.SeekerLockRange`). A shot beyond that aspect-scaled
+   lock is refused (`TryLaunchMissile`, IR types only — a radar seeker's lock does not
+   scale with the heat signature), and the pilot's envelope decision carries the same check
+   so decision and gate agree. The gate reads the contact's estimated position + velocity
+   (honest sensing); a zero-velocity estimate resolves the unknown aspect to the side
+   anchor. A new optional `minLaunchRange` field (default 0) carries the warhead-arming +
+   seeker-acquisition distance (500 m on the IR data — a representative value, no published
+   anchor). The rear-aspect Pk boost and the flare model read the *same* signature
+   geometry: the exhaust side is the hot side for the lock, the Pk boost, and the flare
+   effectiveness alike — one convention, pinned by a consistency test.
 - **Maneuvers.** Combat maneuvers are data too: a `ManeuverKind` plus its metadata in
   `Maneuvers` (24 named CFMs — combat spread, break, scissors, yo-yos, immelmann, split
   S, lag displacement roll, … — each with a scope, purpose, and duration). There is no

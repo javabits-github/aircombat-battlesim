@@ -628,6 +628,7 @@ public class MissileKinematicsTests
         LethalRadius = t.LethalRadius,
         SeekerRange = t.SeekerRange,
         SeekerError = t.SeekerError,
+        MinLaunchRange = t.MinLaunchRange,
         ReacquireDelay = t.ReacquireDelay,
         LaunchMass = t.LaunchMass,
         PropellantMass = t.PropellantMass,

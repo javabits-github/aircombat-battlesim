@@ -1921,6 +1921,20 @@ public sealed class Pilot
     {
         if (Aircraft.Loadout.Count(type) <= 0) return false;
         if (aspect > type.MaxAspect) return false;
+        // T4.3(b): IR launch doctrine — keep the pilot's envelope decision in step with the
+        // fire gate. An IR shot beyond the aspect-scaled seeker lock range is not planned
+        // (the gate would refuse it anyway): the seeker could not acquire a target whose hot
+        // side is turned away at that range. Same geometry as the gate — the signature aspect
+        // from the contact's estimated position/velocity, the lock range scaled by the IR
+        // signature factor and the weather.
+        if (!type.IsRadarGuided)
+        {
+            var tv = c.EstimatedVelocity;
+            var sigAspect = tv.Length < 1.0 ? Math.PI / 2
+                : IrPhysics.SignatureAspect(Aircraft.Pos, c.EstimatedPosition, Vec3.HeadingOf(tv));
+            if (dist > IrPhysics.SeekerLockRange(type.LockRange, sigAspect, _weather.MissileFactor))
+                return false;
+        }
         // Track-quality gate: a coasted (predicted) or low-quality track is not
         // launch-worthy — firing on a stale or jammed track wastes the missile. Shot
         // discipline scales with skill (T3.1c): a poor pilot fires on a marginal track,

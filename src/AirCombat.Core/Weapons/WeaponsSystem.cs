@@ -64,6 +64,30 @@ public sealed class WeaponsSystem
         if (dist > type.LaunchRange) return false;
         var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(estPos - launcher.Pos) - launcher.Heading));
         if (aspect > type.MaxAspect) return false;
+        // T4.3(b): IR launch doctrine — the seeker must see the target's hot side. The IR
+        // signature aspect (the angle between the target's estimated heading and the bearing
+        // from the estimated target to the launcher) scales the seeker's lock range: a tail
+        // chase sees the exhaust plume (full lock range), a head-on aspect sees the cold nose
+        // (0.4×). A shot beyond the aspect-scaled lock range is not taken — the seeker could
+        // not acquire it at launch, so firing would spend the missile on a lock that never
+        // forms. Honest: the estimated position + velocity, like every other gate term. This
+        // is the same signature geometry the fuze's rear-hemisphere Pk boost rewards, read at
+        // the launch end — the gate and the Pk agree on which aspects are good IR shots, so
+        // the gate's selectivity respects the boost instead of firing IR at any range/aspect.
+        if (!type.IsRadarGuided)
+        {
+            var tv = targetContact.EstimatedVelocity;
+            // No heading estimate (a stationary target) → the expected signature over an
+            // unknown aspect: the mean of the linear front→rear ramp is the side anchor.
+            var sigAspect = tv.Length < 1.0 ? Math.PI / 2
+                : IrPhysics.SignatureAspect(launcher.Pos, estPos, Vec3.HeadingOf(tv));
+            var irLock = IrPhysics.SeekerLockRange(type.LockRange, sigAspect,
+                _sim.WeatherAt(launcher.Pos).MissileFactor);
+            if (dist > irLock) return false;
+        }
+        // T4.3(b): the minimum launch range (warhead arming + seeker acquisition distance).
+        // 0 = absent; the 100 m physical floor above already applies to every missile.
+        if (dist < type.MinLaunchRange) return false;
         // Track-quality gate (defense in depth with the pilot's InEnvelope): a coasted
         // (predicted) or low-quality track is not launch-worthy — firing on a stale or
         // jammed track wastes the missile. Shot discipline scales with skill (T3.1c):

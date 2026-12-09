@@ -16,24 +16,26 @@ namespace AirCombat.Core.Tests;
 /// exit criterion). The canary asserts the guard matches the pinned set and pins the
 /// *current* anchor gap exactly.
 ///
-/// <para>After T4.3(a) (proportional navigation in the live <c>Steer</c>; the jet baselines
-/// moved, the WWII dogfight is guns-only and stands) the known gaps are: the eight
-/// modern-missile Pk anchors (the measured per-shot Pk, 0–0.036, still sits an order of
-/// magnitude below the published 0.3–0.8 — PN improved the fly-out but the terminal Pk
-/// roll still fails on most shots; the T4.3 work), the two modern gun Pk anchors (the
-/// modelled 20/30 mm rounds are 3–4× more lethal per round than the best published WWII
-/// figure — the anchor's "at most as lethal" premise predates the gun spec), the F-16's
-/// kill-ratio anchor (1.91, just under the 2 floor — the turn model narrowed the gun's
-/// turn-dependent opening), the WWII dogfight's time-to-first-kill anchor (56.1 s, below
-/// the 1-minute floor — the gun-lethal opening exchanges), and the WWII dogfight's gun Pk
-/// anchor (0.00218, above the 1/600 ceiling: the rate-weighted representative round is
-/// ~1.3× more lethal per round than the best published WWII figure — the crude
-/// dispersion model is the suspect; T4.3 territory). The guard is clean: the R-27, a
-/// dead weapon on the T4.2(b) baseline (828 shots, zero damaging hits), is live on the
-/// T4.3(a) baseline — 0 kills, but its gate-reach shots wound a target (the MiG-29's
-/// turn is weaker at altitude, so the R-27 actually catches up) — so no guard check
-/// fails on the unmutated model. If T4.3 closes any of these gaps, the pin fails on
-/// purpose: update the expected sets and the docs.</para>
+/// <para>After T4.3(b) (the IR launch doctrine — the aspect-scaled seeker lock gate +
+/// the minimum launch range; the jet baselines moved, the WWII dogfight is guns-only and
+/// stands) the known gaps are: the eight modern-missile Pk anchors (the measured
+/// per-shot Pk, 0–0.021, still sits an order of magnitude below the published 0.3–0.8 —
+/// the doctrine improved the *remaining* IR shots (the refused ones were the long-range
+/// head-on aspects the seeker could not lock), but the terminal Pk roll still fails on
+/// most shots; the T4.3 work), the two modern gun Pk anchors (the modelled 20/30 mm
+/// rounds are ~3× more lethal per round than the best published WWII figure — the
+/// anchor's "at most as lethal" premise predates the gun spec), the F-16's kill-ratio
+/// anchor (1.86, under the 2 floor — the doctrine re-shaped the battle), the WWII
+/// dogfight's time-to-first-kill anchor (56.1 s, below the 1-minute floor — the
+/// gun-lethal opening exchanges), and the WWII dogfight's gun Pk anchor (0.00218, above
+/// the 1/600 ceiling: the rate-weighted representative round is ~1.3× more lethal per
+/// round than the best published WWII figure — the crude dispersion model is the
+/// suspect; T4.3 territory). The guard is clean: the R-27, a dead weapon on the T4.2(b)
+/// baseline (828 shots, zero damaging hits), is live on the T4.3(b) baseline — 0 kills,
+/// but its gate-reach shots wound a target (the MiG-29's turn is weaker at altitude, so
+/// the R-27 actually catches up) — so no guard check fails on the unmutated model. If
+/// T4.3 closes any of these gaps, the pin fails on purpose: update the expected sets and
+/// the docs.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 /// </summary>
 public class OutcomeDistributionTests
