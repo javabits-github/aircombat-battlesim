@@ -201,8 +201,9 @@ every push to `main` and on PRs.
 │   ├── adding-content.md# how to add an aircraft / missile / map
 │   ├── tacview.md       # the TacView ACMI export
 │   ├── validation.md    # the canonical engagements and validation bands
-│   ├── realism-roadmap.md # the tier plans (T1-T3 done, T4 active)
-│   └── review-2026-12-03.md # the fresh review findings and recommendations
+│   ├── realism-roadmap.md # the tier plans (T1-T4 done)
+│   ├── review-2026-12-03.md # the fresh review findings and recommendations
+│   └── review-followup-plan.md # the post-review implementation plan (tracks A-D)
 ├── data/
 │   ├── aircraft/        # 34 aircraft model JSON files (modern + WWII + cold war)
 │   ├── missiles/        # 24 missile type JSON files

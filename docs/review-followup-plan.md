@@ -1,0 +1,219 @@
+# Post-review implementation plan (2026-12-09 whole-project review)
+
+Status: **A2 ✅, A3 ✅, A4 ✅** (2026-12-09 — the quick wins that need no decision).
+**A1 (license) + D1 (mirror) pending user decisions**; Tracks B–C not started.
+
+The 2026-12-09 whole-project review's findings, turned into commit-able work units in
+the repo's established style (exit criteria, S/M/L sizing, measurement-first, decision
+points resolved before implementation). The review's verdict: *the engineering culture
+is genuinely good — deterministic, honest, tested, self-critical — but it carries three
+structural debts (the gate↔flyout mirror duplication, the god files, the doc sprawl)
+and one legal gap (no license) that compound the longer they sit.*
+
+## Findings (summary)
+
+**Bad, in severity order:** (1) no license — the repo is public and legally unusable by
+anyone else; (2) the gate↔flyout defender-policy duplication — `MissileKinematics`'
+no-escape gate re-implements the live `BfmController` evasion laws, synced by comments
+only, and drift would silently invalidate the validation harness; (3) god files
+(`Pilot.cs` 2,242 lines / 57 methods, `WeaponsSystem.cs` 1,298, `MissileKinematics.cs`
+1,128, `PilotTests.cs` 2,774); (4) doc bloat + drift (`CHANGELOG.md` 345 KB at ~440
+chars/line, `validation.md` 994 lines, stale counts and status markers); (5) CI is
+single-platform and all-or-nothing (no fast/slow split; the cross-platform golden check
+is half-done); (6) validation covers only three pure air-to-air matchups, the BVR
+decisive-end gap is structural (0/100 decisive), and the two WWII anchors fail;
+(7) the residual missile Pk gaps sit an order of magnitude below the published floor
+(F22vSu35 AIM-9X/R-73/R-77; F16vMig29 R-27 zero kills); (8) magic constants scattered
+with prose-only documentation; (9) no replay/persistence; (10) solo-bus risk — one
+author, history on a Gitea host behind dynamic DNS; (11) no style/warning enforcement
+("warning-free" is a manual discipline).
+
+**Good (keep and protect):** enforced determinism (golden fingerprint, zero async,
+culture-robustness tests); zero-dependency core; honest sensing end-to-end; a validation
+harness with cited external anchors, mutation checks and dead-weapon guards; data-driven
+content with validating loaders; excellent commit hygiene; coherent sim depth (closed-loop
+BFM, PN + notch defense, two-body gate, per-aircraft guns, G-LOC/SA, EW depth).
+
+## The organizing principle — golden discipline
+
+The determinism contract makes a clean dividing line, and this plan is built on it:
+
+- **Behavior-preserving units (Tracks A + B).** No sim behavior changes, so the golden
+  fingerprint (`ModernBattle_Hashes_To_The_Golden`) must stay **byte-identical** — no
+  re-pin. A moved golden inside a B unit means the refactor *leaked* behavior: fix it
+  until it doesn't (or stop and reclassify the change as Track C).
+- **Behavior-changing units (Track C).** The W6 convention exactly: re-measure the
+  100-seed matrix, re-derive `ValidationBands` ±20%, **re-pin the golden in the same
+  commit** as the change, update the `OutcomeDistributionTests` pins (they fail on
+  purpose when a gap closes), and update `docs/validation.md` + CHANGELOG + TODO.
+
+No `pk` data edits and no anchor edits that merely bless a failure (the standing caution).
+
+## Track A — sustainability & hygiene (behavior-preserving; golden unchanged)
+
+### A1 — License + community files — XS, no risk — **pending decision 1**
+Add `LICENSE` (MIT / Apache-2.0 / GPLv3), `CONTRIBUTING.md`, issue/PR templates; link
+the license from `README.md`. Root files only; no code.
+
+### A2 — Warning/style enforcement — S, low risk — ✅ 2026-12-09
+`Directory.Build.props` with `TreatWarningsAsErrors` + a minimal `.editorconfig`
+matching the existing style. No analyzer packages (the zero-dependency convention
+extends to the build tooling). Landed **before** the Track-B refactors so they are held
+to the same bar. Acceptance: warning-free build with the gate on; fast suite green.
+
+### A3 — CI reshape — S–M, low risk — ✅ 2026-12-09 (matrix leg pending decision 2)
+The single all-or-nothing job splits into **fast** (build + `Category!=Slow`, ~2 min —
+the signal) and **slow** (the full suite incl. the golden fingerprint, the 100-seed
+matrix, the mutation checks), in parallel on every push/PR. The Windows leg of the
+bidirectional golden check stays a documented TODO until Gitea Actions' `matrix:`
+support on this host (Gitea 1.26.1) is verified — or until a GitHub mirror (D1) exists.
+No caching actions: the core has zero NuGet dependencies, so restore is already trivial
+and `actions/cache` depends on GitHub's cache backend.
+
+### A4 — Doc drift + a consistency test — S, no risk — ✅ 2026-12-09
+The missile count was stale everywhere (24 documented vs **25** on disk — `arm.json`,
+the generic ARM, makes five generics + twenty named); fixed in `AGENTS.md`/`README.md`.
+The roadmap's status markers caught up (T4.2/T4.3 ✅, the Tier-4 exit status written,
+sequencing rows 17–19). New `ContentCountTests` parses the numeric content claims out
+of the current-state docs and asserts them against `data/` — a content addition that
+forgets the docs now fails CI instead of drifting silently.
+
+### A5 — Doc taming — M, no risk (docs only)
+Move the per-unit "what T4.x changed" chronicles out of `docs/validation.md` (994
+lines) into a `docs/validation-history.md` appendix or the CHANGELOG; keep validation.md
+as the *live* reference (anchors, bands, baselines, current gaps/status). Wrap the
+~400-char lines in `TODO.md`/`CHANGELOG.md`. **Move, don't delete** — no factual loss.
+Acceptance: validation.md is a scannable reference (target < 400 lines).
+
+## Track B — structural refactors (behavior-preserving; golden must stay identical)
+
+**Rule for every B unit:** full suite green **and** golden byte-identical (no re-pin).
+
+### B1 — De-duplicate the gate↔flyout defender policy (the keystone) — M–L, HIGH risk
+The gate (`MissileKinematics.NoEscapeRange`/`SearchNoEscape`) re-implements the defender
+evasion *policy* the live `BfmController` flies (break-vs-dive F-pole decision, notch
+hold, phase timing); sync is enforced by comments only, and T4.3(d) had to update both
+sides by hand. Drift is silent and invalidates the gate — and therefore the whole
+validation harness. Extract the defender *policy* into a shared, testable **defender
+profile** consumed by both sides, keeping each side's *integration fidelity* separate
+(live = full flight model; gate = two-body approximation — that split is deliberate and
+stays). **Measurement-first:** (1) a cross-check test quantifying current gate-vs-live
+defender agreement across a geometry sweep (baseline it); (2) extract; (3) confirm the
+cross-check still passes **and** the golden is byte-identical. Seams:
+`BfmController.BreakAway/Notch/YoYo` (179/205/246); gate constants `BreakClimb` (291),
+`BreakClimbAltitude` (297), `BreakDuration` (342), `NotchDuration` (355);
+`NoEscapeRange` (509), `SearchNoEscape` (566). **If a pure extraction proves impossible
+without a behavior change, that is a finding** (the two have drifted) — document and
+escalate as a decision point.
+
+### B2 — Split `Pilot.cs` — M, medium risk
+2,242 lines / 57 methods, no regions. Split along existing seams into collaborators:
+**physiology** (G-LOC `_gloc`/`_gExposure`/`_glocRecovery`, SA `_sa`, reaction gate),
+**weapon employment** (`DoAttack`, `TryLaunch`, `TrySead`, `_postLaunchCrank`),
+**evasion selection** (`DoEvade`), with the **tactics state machine** (Inbound/Engage/
+Attack/Evade/Reform/Loiter/Escort/Rtb) staying as the orchestrator. Target: orchestrator
+~600 lines + each collaborator 400–600. Split `PilotTests.cs` (2,774 lines) to match.
+Acceptance: same public surface (or a thin façade); golden unchanged; each collaborator
+individually testable.
+
+### B3 — Central tuning registry — S–M, low risk
+Magic constants (MAW 7 km detection — TODO N4; the gate's quantization bands / 0.25 s
+step / 8-point scan; `reactionTime + 6.0` notch cap; 15 s post-launch crank; …) are
+documented in prose but scattered. Move the **same-valued** constants into a central,
+documented registry referenced from the code. Values unchanged; golden unchanged.
+Resolves or explicitly defers N4.
+
+## Track C — realism & coverage (behavior-changing; golden re-pinned, bands re-derived)
+
+**Rule for every C unit:** the W6 convention (re-measure, re-derive bands ±20%, re-pin
+golden in the same commit, update the pins + `docs/validation.md` + CHANGELOG + TODO).
+
+### C1 — Decisive-end gap (the biggest battle-arc hole) — M–L, medium risk — decision 5
+0/100 BVR battles end decisively — wounded jets bleed and the battle times out. Give
+the battle a reason to end: weapons/fuel expended → RTB → (optionally) a second
+engagement wave; or a scenario re-attack; or an extended cap with disengage-and-re-engage.
+**Mechanism is a decision point.** Acceptance: decisive ends in a meaningful fraction of
+BVR seeds; bands re-derived; golden re-pinned; documented.
+
+### C2 — WWII gun lethality (close the two WWII anchors) — M, medium risk
+Implement **marginal-hit damage semantics** (the documented next lever) to bring gun Pk
+≤ 1/600 and TTFK ≥ 60 s (current: 0.00200 / 56.2 s; the residual is arc-crossing
+dominated). Caution (from W5): the dispersion model is shared with the modern guns —
+verify the direction so they stay inside their re-anchored [0, 1/200] bands.
+
+### C3 — Residual Pk gaps — L, high risk — decision 4 (optional)
+F22vSu35 AIM-9X 0.061 / R-73 0.0095 / R-77 0.0264 vs the 0.1 floor; F16vMig29 R-27
+0 kills / 554 shots. The terminal Pk roll vs a defending target is the limiter. **The
+Tier-4 exit criterion was already met** via its "documented model gap" clause, so this
+is stretch work — and W2.3's measured finding (the defender's superhumanity may be the
+honest floor) says diminishing returns are likely. Recommendation: accept/document
+unless a specific new lever emerges.
+
+### C4 — Combined-arms validation — M–L, low risk (additive)
+Canonical **SEAD** (F-15EX vs SAM sites) and **naval-strike** engagements + external
+anchors (published loss-exchange ratios where they exist). Today only three pure
+air-to-air matchups are anchor-validated.
+
+### C5 — Named ARM content + bombs — M, low risk (data-driven)
+Named AGM-88 HARM-family missiles + bombs (unguided/cluster) for DEAD, replacing the
+generic `arm.json` placeholder (whose 150 km range is a stand-in). The open SEAD TODO.
+
+### C6 — Replay files — M, low risk
+Seed + input log → replayable session (cheap under determinism). Acceptance: record +
+playback reproduces the battle byte-for-byte.
+
+### C7 — Radar sweeps/flicker + track quality over time — M, low risk
+The last open sensor TODO. If it changes detections, golden re-pinned (Track C rule).
+
+### C8 — WASM bundle smoke test — M, low risk
+A headless smoke test of the *published* Blazor WASM bundle (not just the C# logic),
+so the deployed web artifact is exercised.
+
+## Track D — community & resilience
+
+### D1 — Mirror off the dedyn Gitea — XS, no risk — **pending decision 6**
+The remote is Gitea on `dedyn.io` (dynamic DNS) — a single point of failure for 188+
+commits of history. Mirror to GitHub (or keep a `git bundle` backup). Do this **early**,
+before any risky refactor. Also unblocks the A3 Windows matrix if Gitea Actions can't.
+
+### D2 — Release binaries + templates — S–M, low risk
+A self-contained terminal binary release (so non-.NET users can play without building);
+issue/PR templates (overlaps A1).
+
+## Definition of done (repo's, plus this plan's)
+
+- Code + tests + docs + CHANGELOG; `dotnet build` warning-free; `dotnet test --filter
+  "Category!=Slow"` green; full suite green before merge; determinism preserved.
+- **Track A + B units:** golden byte-identical (no re-pin). A moved golden in a B unit
+  is a bug.
+- **Track C units:** golden re-pinned in the same commit; bands re-derived ±20%;
+  `OutcomeDistribution` pins updated; `docs/validation.md` + CHANGELOG + TODO updated.
+- No `pk` data edits; no anchor edits that merely bless a failure.
+
+## Recommended execution order
+
+1. **D1** mirror (back up history first) → 2. **A1** license → 3. **A2** ✅ → 4. **A3** ✅
+→ 5. **A4** ✅ → 6. **B1** mirror extraction (keystone, measurement-first) → 7. **B2**
+Pilot split → 8. **B3** constants registry → 9. **A5** doc taming (parallelizable) →
+10. **C1** decisive-end → 11. **C2** WWII guns → 12. **C4** combined-arms validation →
+13. **C5** ARM content → 14. **C6** replay → 15. **C7** radar sweeps → 16. **C8** WASM
+smoke → 17. **C3** residual Pk (optional) → 18. **D2** release binaries.
+
+Rationale: back up history, make the warnings/CI gates mechanical, pay down the
+structural debt (B) *before* adding behavior-changing realism (C) so the realism work
+lands in clean code. A5 is docs-only and parallelizable. C3 is last/optional pending
+decision 4.
+
+## Decision points (for the user before implementation)
+
+1. **License (A1):** MIT vs Apache-2.0 vs GPLv3. *Read: Apache-2.0 or MIT for maximum
+   reuse; Apache-2.0 adds an express patent grant.*
+2. **CI matrix on Gitea (A3):** verify Gitea Actions' `matrix:` support on this host;
+   if absent, single-OS + documented manual Windows check, or run the matrix on a GitHub
+   mirror (D1).
+3. **Track-B refactors now or defer?** B1 is the highest-value-but-highest-risk. *Read:
+   do B1 now while the context is fresh; B2/B3 can follow.*
+4. **C3 residual Pk — invest or accept/document?** *Read: accept/document (the exit
+   criterion is already met; W2.3 found the defender may be the honest floor).*
+5. **Decisive-end mechanism (C1):** second wave / re-attack / extended cap.
+6. **Mirror destination (D1):** GitHub, another self-host, or a bundle backup?
