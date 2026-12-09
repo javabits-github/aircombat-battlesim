@@ -101,9 +101,9 @@ exchange ratio, and the expected time-to-first-kill.
 
 | Engagement | Pk anchors | Ratio anchor | TTFK anchor |
 |---|---|---|---|
-| `F16vMig29` | AIM-120D, AIM-9X, R-27, R-73: [0.1, 0.8] each; gun [0, 1/600] | ≥ 2.0 (no ceiling) | [400, 1200] s |
+| `F16vMig29` | AIM-120D, AIM-9X, R-27, R-73: [0.1, 0.8] each; gun [0, 1/200] | ≥ 2.0 (no ceiling) | [400, 1200] s |
 | `SpitfirevBf109` | gun [1/4500, 1/600] | [0.8, 2.0] | [60, 300] s |
-| `F22vSu35` | AIM-120D, AIM-9X, R-77, R-73: [0.1, 0.8] each; gun [0, 1/600] | ≥ 1.5 (no ceiling) | [400, 1200] s |
+| `F22vSu35` | AIM-120D, AIM-9X, R-77, R-73: [0.1, 0.8] each; gun [0, 1/200] | ≥ 1.5 (no ceiling) | [400, 1200] s |
 
 The sources:
 
@@ -117,13 +117,14 @@ The sources:
   the ceiling is the published high end. A modern missile that kills fewer than 1 in 10
   of its shots in the canonical engagement is below every published reference; one that
   kills more than 4 in 5 is above them.
-- **Guns.** The only published per-round (air-to-air) references are WWII: ~608 rounds
-  per kill (the Japanese 7.7mm, Japanese Army data — the best case; the US survey of the
-  same gun gives 800) to ~4,500 (30-caliber combat reports). The modern gun is anchored
-  at [0, 1/600] — *at most* as lethal per round as the best published figure, no floor
-  (it is a fallback weapon in a BVR engagement; the dead-weapon guard covers the
-  zero-damage side). The WWII dogfight's gun is anchored at the full published spread,
-  [1/4500, 1/600].
+- **Guns.** The WWII per-round references: ~608 rounds per kill (the Japanese 7.7mm,
+  Japanese Army data — the best case; the US survey of the same gun gives 800) to
+  ~4,500 (30-caliber combat reports). The modern gun is anchored at [0, 1/200] — *at
+  most* as lethal per round as the published Vietnam-era 20 mm references (202 rounds
+  for Priester/Pankhurst 1967, F-4C + SUU-16 pod; 300 rounds for Handley 2 Jun 1972,
+  F-4E M61A1 against a MiG-19 — the more generous bound), no floor (it is a fallback
+  weapon in a BVR engagement; the dead-weapon guard covers the zero-damage side). The
+  WWII dogfight's gun is anchored at the full published spread, [1/4500, 1/600].
 - **Exchange ratios.** F-16 vs MiG-29: the documented records are lopsided (F-16: 73–81
   confirmed kills for 1–2 losses; MiG-29: 0 kills for 15 losses — migflug; in Kosovo 1999
   F-16/F-15 pilots killed nine MiG-29s, mostly with the AIM-120, and the MiG-29s returned

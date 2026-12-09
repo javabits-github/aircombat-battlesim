@@ -62,7 +62,7 @@ public class ExternalAnchorTests
             Weapons = new Dictionary<string, WeaponOutcome>
             {
                 ["AIM-120D"] = new(812, 90),   // Pk 0.111 — inside [0.1, 0.8]
-                ["gun"] = new(43_367, 3),      // Pk 0.00007 — inside [0, 1/600]
+                ["gun"] = new(43_367, 3),      // Pk 0.00007 — inside [0, 1/200]
             },
         };
         Assert.True(CheckAnchors(inRange, "Anchor Pk (AIM-120D)").Pass);
@@ -73,7 +73,7 @@ public class ExternalAnchorTests
             Weapons = new Dictionary<string, WeaponOutcome>
             {
                 ["AIM-120D"] = new(1180, 23),  // Pk 0.0195 — the T4.2(b) measured baseline: below the published floor
-                ["gun"] = new(89_902, 61),     // Pk 0.00068 — inside [0, 1/600]
+                ["gun"] = new(89_902, 61),     // Pk 0.00068 — inside [0, 1/200]
             },
         };
         Assert.False(CheckAnchors(belowFloor, "Anchor Pk (AIM-120D)").Pass);

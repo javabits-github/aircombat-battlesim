@@ -52,11 +52,12 @@ public sealed record ExternalAnchors
 /// fewer than 1 in 10 of its shots in the canonical engagement is below every published
 /// reference; one that kills more than 4 in 5 is above them.</para>
 ///
-/// <para><b>Guns.</b> The only published per-round (air-to-air) references are WWII:
-/// ~608 rounds per kill (the Japanese 7.7mm, Japanese Army data — the best case; the US
-/// survey of the same gun gives 800) to ~4,500 (30-caliber combat reports). The modern
-/// gun is anchored at [0, 1/600] — at most as lethal per round as the best published
-/// figure, no floor (it is a fallback weapon in a BVR engagement; the dead-weapon guard
+/// <para><b>Guns.</b> The WWII per-round references: ~608 rounds per kill (the Japanese
+/// 7.7mm, Japanese Army data — the best case; the US survey of the same gun gives 800)
+/// to ~4,500 (30-caliber combat reports). The modern gun is anchored at [0, 1/200] —
+/// at most as lethal per round as the published Vietnam-era 20 mm references (202 rounds
+/// for Priester/Pankhurst 1967, 300 rounds for Handley 2 Jun 1972 — the more generous
+/// bound), no floor (it is a fallback weapon in a BVR engagement; the dead-weapon guard
 /// covers the zero-damage side). The WWII dogfight's gun is anchored at the full published
 /// spread, [1/4500, 1/600].</para>
 ///
@@ -99,12 +100,12 @@ public static class ExternalAnchorCatalog
         "FAS: 30–48% vs an unengaged fighter; floor 0.1 = contested discount");
 
     /// <summary>
-    /// The modern gun: at most as lethal per round as the best published WWII figure
-    /// (608 rounds/kill); no floor — a fallback weapon, the dead-weapon guard covers the
-    /// zero-damage side.
+    /// The modern gun: at most as lethal per round as the published Vietnam-era 20 mm
+    /// references (202–300 rounds/kill); no floor — a fallback weapon, the dead-weapon
+    /// guard covers the zero-damage side.
     /// </summary>
-    private static readonly Anchor ModernGun = new(new Band { Min = 0, Max = 1.0 / 600 },
-        "WWII rounds-per-kill 608–4500 (the best published figure bounds a modern gun)");
+    private static readonly Anchor ModernGun = new(new Band { Min = 0, Max = 1.0 / 200 },
+        "Vietnam 20 mm gun kills: 202 rounds (Priester/Pankhurst 1967), 300 rounds (Handley 2 Jun 1972) — the more generous bound");
 
     /// <summary>The WWII gun: the documented rounds-per-kill spread.</summary>
     private static readonly Anchor WwiiGun = new(new Band { Min = 1.0 / 4500, Max = 1.0 / 600 },
