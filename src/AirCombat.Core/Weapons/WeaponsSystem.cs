@@ -594,6 +594,19 @@ public sealed class WeaponsSystem
             if (m.State == MissileState.Dead) continue;
             m.Age += dt;
 
+            // The load factor is the guidance turn command: it is only defined for the tick
+            // that runs a steer. Reset it to the straight-flight value (1 g — the same
+            // convention Steer uses for a collision-course fly-out) so a tick that does
+            // *not* steer — a decoy coast, a dead target, a midcourse coast, the post-burnout
+            // Coast state — does not carry the previous turn's load into the drag model. A
+            // missile that stops commanding a turn relaxes to straight flight; it does not
+            // sustain the old load and keep paying the induced drag (K·cl²) for a turn it is
+            // not making. Steer overwrites this whenever it steers, so a maneuvering missile
+            // is unaffected. This also aligns the fly-out with the gate's Intercept, which
+            // recomputes its load factor every step and never freezes one — without it a
+            // missile decoyed mid-turn coasts while bleeding speed at its old turn's drag.
+            m.LoadFactor = 1.0;
+
             // T3.2(c) ARM: a pure ARM (air-launched, anti-radiation) homes on the best
             // radiating emitter (a ground SAM site, or a radiating aircraft) — ground-first,
             // then nearest. It keeps its current target while that is still a live emitter of

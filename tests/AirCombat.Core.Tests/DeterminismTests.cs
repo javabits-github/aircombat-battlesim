@@ -105,8 +105,17 @@ public class DeterminismTests
     /// counter to a Doppler/PN seeker: at the beam the radial velocity the seeker needs
     /// collapses toward zero) and deterministic — the same-seed determinism canary still
     /// passes — so the new golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-09 for the Tier-4 exit load-factor fix: `StepMissiles`
+    /// resets the missile's `LoadFactor` to 1.0 at the top of each tick, so a non-steering
+    /// tick (a decoy coast, a dead target, post-burnout coast) relaxes to straight flight
+    /// instead of sustaining the previous turn's induced drag — every coasting missile's
+    /// energy changes, the event sequence and the end state move, and the fingerprint
+    /// moved. The change is intended (drag was charged for turns not being made) and
+    /// deterministic — the same-seed determinism canary still passes — so the new golden
+    /// is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "a437e2fc565c61cb91791f658f650b9eb174e280279e1fcea65d1e2629eab2c0";
+    private const string ModernBattleGolden = "ece1d7ad051cfd659a65b9b8ec1e329c80256e3c7d0bdf4e5a48d5ccc376de50";
 
     [Fact]
     [Trait("Category", "Slow")]
