@@ -205,6 +205,43 @@ public class BfmControllerTests
     }
 
     [Fact]
+    public void The_Notch_Flies_Perpendicular_And_Holds_The_Beam()
+    {
+        // T4.3(d): the notch law — turn toward the away-side beam proportional to how
+        // far the aspect still is from it, then hold it (the radial velocity the radar
+        // seeker sees collapses toward zero; the PN command dies with the closing speed).
+        var a = NewAircraft(new Vec3(0, 0, 8_000)); // facing north
+
+        // Head-on: π/2 short of the beam — the notch starts as hard as a break (the away
+        // side), level, full power (the hold is flown hot, like the break).
+        var headOn = BfmState.Of(a, new Vec3(0, 5_000, 8_000), new Vec3(0, -300, 0));
+        var c = BfmController.Commands(a, headOn, ManeuverKind.Notch);
+        Assert.Equal(-BfmController.MaxTurn, c.Turn, 6);
+        Assert.Equal(0.0, c.Climb, 6);   // level: an aspect maneuver, not an energy trade
+        Assert.Equal(1.0, c.Throttle, 6);
+        Assert.True(c.Afterburner);
+
+        // Quartering (45° off the nose): proportional — TurnGain·(π/4), not saturated.
+        var quarter = BfmState.Of(a, new Vec3(3_535.5, 3_535.5, 8_000), new Vec3(0, -300, 0));
+        var cq = BfmController.Commands(a, quarter, ManeuverKind.Notch);
+        Assert.Equal(-BfmController.TurnGain * (Math.PI / 4), cq.Turn, 6);
+        Assert.True(Math.Abs(cq.Turn) < BfmController.MaxTurn, "a quartering aspect must not saturate");
+
+        // On the beam: hold — wings straight through the notch.
+        var beam = BfmState.Of(a, new Vec3(5_000, 0, 8_000), new Vec3(0, -300, 0));
+        Assert.Equal(0.0, BfmController.Commands(a, beam, ManeuverKind.Notch).Turn, 6);
+
+        // Past the beam (the missile swinging behind): still hold — never turn back
+        // toward the missile.
+        var past = BfmState.Of(a, new Vec3(4_045, -2_939, 8_000), new Vec3(0, -300, 0)); // aspect ~126°
+        Assert.Equal(0.0, BfmController.Commands(a, past, ManeuverKind.Notch).Turn, 6);
+
+        // The mirror side: a missile on the left beam turns the notch the other way.
+        var left = BfmState.Of(a, new Vec3(-3_535.5, 3_535.5, 8_000), new Vec3(0, -300, 0));
+        Assert.Equal(BfmController.TurnGain * (Math.PI / 4), BfmController.Commands(a, left, ManeuverKind.Notch).Turn, 6);
+    }
+
+    [Fact]
     public void Scissors_Turn_Hard_Away_At_Part_Power()
     {
         var a = NewAircraft(new Vec3(0, 0, 8_000));
@@ -297,7 +334,7 @@ public class BfmControllerTests
         foreach (var kind in new[] { ManeuverKind.Scissors, ManeuverKind.FlatScissors,
             ManeuverKind.RollingScissors, ManeuverKind.DefensiveSpiral,
             ManeuverKind.DefensiveSplit, ManeuverKind.CombatSpread,
-            ManeuverKind.OffensiveSplit, ManeuverKind.ThachWeave })
+            ManeuverKind.OffensiveSplit, ManeuverKind.ThachWeave, ManeuverKind.Notch })
         {
             Assert.False(BfmController.ShouldExit(a, onBeam, kind, 0, start), $"{kind}: 17° is not 90°");
             Assert.True(BfmController.ShouldExit(a, behind, kind, 0, start), $"{kind}: 90° should exit");
@@ -314,6 +351,13 @@ public class BfmControllerTests
         Assert.True(BfmController.ShouldExit(a, opened, ManeuverKind.Break, 0, start));
         Assert.True(BfmController.ShouldExit(a, opened, ManeuverKind.GunsDefense, 0, start));
         Assert.False(BfmController.ShouldExit(a, notYet, ManeuverKind.Break, 0, start));
+
+        // The notch (T4.3(d)) does *not* exit on a range opening: its job is to hold the
+        // beam while the missile lives (the safety cap bounds a single hold, and the pilot
+        // re-selects it while the threat persists), so a transient range opening while the
+        // missile is still inbound must not end it — the missile behind (the swing-around,
+        // pinned above) is the honest resolution.
+        Assert.False(BfmController.ShouldExit(a, opened, ManeuverKind.Notch, 0, start));
     }
 
     [Fact]
@@ -360,6 +404,7 @@ public class BfmControllerTests
         Assert.Equal((1.0, 12.0), BfmController.Durations(ManeuverKind.HighYoYo));
         Assert.Equal((1.0, 12.0), BfmController.Durations(ManeuverKind.LowYoYo));
         Assert.Equal((1.0, 3.0), BfmController.Durations(ManeuverKind.Break));
+        Assert.Equal((1.0, 6.0), BfmController.Durations(ManeuverKind.Notch));
         Assert.Equal((1.0, 8.0), BfmController.Durations(ManeuverKind.Scissors));
     }
 

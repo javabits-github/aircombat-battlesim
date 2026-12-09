@@ -16,27 +16,30 @@ namespace AirCombat.Core.Tests;
 /// exit criterion). The canary asserts the guard matches the pinned set and pins the
 /// *current* anchor gap exactly.
 ///
-/// <para>After T4.3(c) (damage and attrition — sensors and weapons degrade with
-/// integrity, wounded missiles go inoperable, badly damaged pilots abort for home; all
-/// three baselines moved, the dogfight for the first time since T4.2(d) because the gun
-/// rate now degrades too) the known gaps are: the eight modern-missile Pk anchors (the
-/// measured per-shot Pk, 0–0.043, still sits an order of magnitude below the published
-/// 0.3–0.8 — the terminal Pk roll still fails on most shots; the T4.3 work), the two
-/// modern gun Pk anchors (the modelled 20/30 mm rounds are ~2.4–3.5× more lethal per
-/// round than the best published WWII figure — the anchor's "at most as lethal" premise
-/// predates the gun spec), the F-16's kill-ratio anchor (1.96, under the 2 floor — the
-/// attrition re-shaped the battle), the WWII dogfight's time-to-first-kill anchor
+/// <para>After T4.3(d) (beam/notch evasion — a pilot evading a radar-guided missile
+/// flies its line of sight perpendicular and holds it; the gate's defender mirrors the
+/// phase) the known gaps are: the eight modern-missile Pk anchors (the measured
+/// per-shot Pk, 0–0.026, still sits an order of magnitude below the published
+/// 0.3–0.8 — the notch lowered the radar Pk further on both jets, but the terminal Pk
+/// roll still fails on most shots), the two modern gun Pk anchors (the modelled 20/30 mm
+/// rounds are ~2.2–3× more lethal per round than the best published WWII figure —
+/// the anchor's "at most as lethal" premise
+/// predates the gun spec), the WWII dogfight's time-to-first-kill anchor
 /// (56.2 s, below the 1-minute floor — the gun-lethal opening exchanges), and the WWII
 /// dogfight's gun Pk anchor (0.00214, above the 1/600 ceiling: the rate-weighted
 /// representative round is ~1.3× more lethal per round than the best published WWII
-/// figure — the crude dispersion model is the suspect; T4.3 territory). The guard is
+/// figure — the crude dispersion model is the suspect; Tier-4 territory). The F-16's
+/// kill-ratio anchor — the last non-Pk anchor gap of the BVR legs — is *closed*: the
+/// notch lowered both sides' radar-missile Pk, the battles leaned on the guns, and the
+/// exchange ratio reached 2.05 (was 1.96), over the documented ≥2.0 floor for the first
+/// time since T4.2(c) opened the gap. The guard is
 /// clean: the R-27, a dead weapon on the T4.2(b) baseline (828 shots, zero damaging
-/// hits), is live on the T4.3(c) baseline — 0 kills in 707 shots, but its gate-reach
+/// hits), is live on the T4.3(d) baseline — 0 kills in 602 shots, but its gate-reach
 /// shots wound a target (the MiG-29's turn is weaker at altitude, so the R-27 actually
 /// catches up) — so no guard check fails on the unmutated model. Neither jet leg ends a
-/// battle decisively inside the cap any more (the attrition gap — not banded, documented
-/// in validation.md and the roadmap). If T4.3 closes any of these gaps, the pin fails on
-/// purpose: update the expected sets and the docs.</para>
+/// battle decisively inside the cap any more (the Tier-4 decisive-end gap — not banded,
+/// documented in validation.md and the roadmap). If a future unit closes any of these
+/// gaps, the pin fails on purpose: update the expected sets and the docs.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 /// </summary>
 public class OutcomeDistributionTests
@@ -44,7 +47,7 @@ public class OutcomeDistributionTests
     [Fact, Trait("Category", "Slow")]
     public void F16_Vs_Mig29_The_Aggregate_Stays_In_Band() =>
         Assert_InBand(CanonicalEngagements.F16vMig29,
-            ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-27)", "Anchor Pk (R-73)", "Anchor Pk (gun)", "Anchor kill ratio"]);
+            ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-27)", "Anchor Pk (R-73)", "Anchor Pk (gun)"]);
 
     [Fact, Trait("Category", "Slow")]
     public void Spitfire_Vs_Bf109_The_Aggregate_Stays_In_Band() =>

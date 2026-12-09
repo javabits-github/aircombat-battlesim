@@ -60,6 +60,40 @@ public class MissileKinematicsTests
         SeekerError = 15,
     };
 
+    /// <summary>
+    /// The same missile as <see cref="EnergyType"/> but <b>radar-guided</b> (T4.3(d)):
+    /// every energy-model field verbatim, only the seeker differs — so a no-escape-range
+    /// comparison between the two isolates the gate's defender notch phase (the live
+    /// pilot notches a radar missile, not an IR one) from any motor/turn difference.
+    /// </summary>
+    private static MissileType RadarType(double proximity = 18) => new()
+    {
+        Name = "TestARH",
+        FoxNumber = 3,
+        IsRadarGuided = true,
+        Speed = 850,
+        MaxRange = 28_000,
+        LaunchRange = 8_000,
+        LockRange = 4_000,
+        MaxAspect = 1.2,
+        MaxTurnG = 45,
+        Pk = 0.75,
+        Proximity = proximity,
+        SeekerRange = 4_000,
+        SeekerError = 15,
+        // Energy model (T2.1): identical to EnergyType.
+        LaunchMass = 88,
+        PropellantMass = 60,
+        BoostThrust = 50_000,
+        BoostTime = 2.0,
+        SustainThrust = 12_000,
+        SustainTime = 4.0,
+        ReferenceArea = 0.02,
+        Cd0 = 0.15,
+        ClMax = 3.0,
+        LoftAngle = 0.0,
+    };
+
     private static Missile NewMissile(MissileType type, Vec3 pos, Vec3 vel) => new(1)
     {
         Type = type,
@@ -590,6 +624,32 @@ public class MissileKinematicsTests
         var rneShort = MissileKinematics.NoEscapeRange(t, lp, lv, tp, tv, 0.5, weather);
         var rneLong = MissileKinematics.NoEscapeRange(t, lp, lv, tp, tv, 1.5, weather);
         Assert.True(rneLong > rneShort, $"Expected a longer evade reflex to grow the no-escape range in a tail chase (short={rneShort}, long={rneLong})");
+    }
+
+    [Fact]
+    public void NoEscapeRange_Guidance_Flag_Is_In_The_Memo_Key()
+    {
+        // Regression (T4.3(d)): the defender profile branches on the seeker type — a
+        // radar-guided missile is notched first (the beam held level for the Notch safety
+        // cap, the live Notch law), an IR one breaks immediately (the plain Break phase).
+        // The memo's type hash must include the guidance flag, or two types identical
+        // except for the seeker would share a cache entry and the first caller's defender
+        // profile would win. The two profiles differ, so their no-escape ranges must too.
+        // Measured on the standard gate geometry (tail chase, 1 km — below the combat
+        // altitude floor, so both profiles are level and the difference is the beam-phase
+        // length: 3.5 s vs 6.5 s): the longer beam hold keeps the target inside the
+        // missile's closing zone longer before its cold turn, so the notch profile is
+        // tracked more easily in the gate's coarse model (radar ≈ 6.5 km vs IR ≈ 4.5 km).
+        // (The gate keeps the coarse lead-point predictor — the live fly-out's PN defeat
+        // at the beam is not mirrored here; the gate is a launch filter, T4.3(a) boundary.)
+        var ir = EnergyType();
+        var radar = RadarType();
+        var (lp, lv) = Launcher();
+        var (tp, tv) = TailChaseTarget(300);
+        var rIr = MissileKinematics.NoEscapeRange(ir, lp, lv, tp, tv, MissileKinematics.EvadeReactionTime, Weather.Clear());
+        var rRadar = MissileKinematics.NoEscapeRange(radar, lp, lv, tp, tv, MissileKinematics.EvadeReactionTime, Weather.Clear());
+        Assert.True(rRadar > rIr,
+            $"a radar-guided missile's notch defender must not share the IR break's cache entry (radar={rRadar}, ir={rIr})");
     }
 
     [Fact]

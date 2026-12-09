@@ -1595,7 +1595,13 @@ public sealed class Pilot
                         var aeroG = MissileKinematics.AeroG(t.Type, mawSpeed, t.Pos.Z, t.Age, sim.WeatherAt(threatPos));
                         missileTurnRate = Math.Min(t.Type.MaxTurnG, aeroG) * FlightModel.G / mawSpeed;
                     }
-                    SelectEvadeManeuver(threatPos, missileTurnRate, threatVel);
+                    // T4.3(d): the threat's seeker type — the RWR threat library names the
+                    // inbound missile (the same honest read the pitbull state and the radio
+                    // call use), and it decides whether the notch is on the menu: a
+                    // radar-guided seeker is defeated by flying its line of sight; an IR
+                    // one is not (the notch is a radar-seeker countermeasure).
+                    SelectEvadeManeuver(threatPos, missileTurnRate, threatVel,
+                        threat?.Type.IsRadarGuided == true);
                 }
             }
         }
@@ -1818,12 +1824,16 @@ public sealed class Pilot
     /// Pick a defensive maneuver for the current evasion. The choice depends on the
     /// missile's aspect (behind / side / ahead), its range, and our speed and altitude:
     /// a lag-displacement roll if it is behind, a hard break if it is very close (a
-    /// guns defense — break away and climb out — when we are low), a speed-bleed (high
-    /// yo-yo, pitchback, or scissors) if we are fast, a speed-gain (low yo-yo or
-    /// unloaded extension) if we are slow (a wings-level turn when too low to dive),
-    /// a split or scissors at mid range, else a defensive spiral to bleed energy.
+    /// guns defense — break away and climb out — when we are low), a <b>notch</b> if it
+    /// is radar-guided (T4.3(d): fly its line of sight perpendicular — the radar seeker's
+    /// PN command dies with the closing speed), a speed-bleed (high yo-yo, pitchback, or
+    /// scissors) if we are fast, a speed-gain (low yo-yo or unloaded extension) if we are
+    /// slow (a wings-level turn when too low to dive), a split or scissors at mid range,
+    /// else a defensive spiral to bleed energy. The F-pole override below still wins
+    /// over the notch: a jet that cannot out-turn the missile escapes with energy instead.
     /// </summary>
-    private void SelectEvadeManeuver(Vec3 threatPos, double? missileTurnRate, Vec3? threatVel = null)
+    private void SelectEvadeManeuver(Vec3 threatPos, double? missileTurnRate, Vec3? threatVel = null,
+        bool radarGuided = false)
     {
         var a = Aircraft;
         var dist = (a.Pos - threatPos).Length;
@@ -1838,6 +1848,15 @@ public sealed class Pilot
             aspect > Math.PI * 0.6 ? ManeuverKind.LagDisplacementRoll :  // behind: roll to make it overshoot
             dist < 2_000 ? (a.Altitude < 3_000 ? ManeuverKind.GunsDefense : // very close + low: break away and climb out
                              ManeuverKind.Break) :                          // very close + high: hard break
+            // T4.3(d): the notch — a radar-guided missile is defeated by flying its line
+            // of sight perpendicular: the radial velocity its seeker sees collapses toward
+            // zero, and the PN command (proportional to the closing speed, clamped at
+            // zero — T4.3(a)) dies with it. The MAW only warns inside ~7 km, so every
+            // evasion is already in the missile's terminal band; below 2 km the missile
+            // is committed (the break above), and one behind has already been notched or
+            // passed (the roll above). An IR missile gets no notch: a heat seeker is not
+            // a Doppler seeker — the beam break and the energy maneuvers remain its counters.
+            radarGuided ? ManeuverKind.Notch :
             fast ? (a.Altitude > 8_000 ? ManeuverKind.HighYoYoDefense :   // fast + high: climb to shed speed
                     a.Altitude < 3_000 ? ManeuverKind.FlatScissors :      // fast + low: wings-level turns
                     (onSide ? ManeuverKind.RollingScissors : ManeuverKind.Pitchback)) :

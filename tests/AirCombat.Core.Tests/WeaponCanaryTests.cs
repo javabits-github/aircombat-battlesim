@@ -44,10 +44,14 @@ public class WeaponCanaryTests
     /// terminal Pk roll is part of the flyout, so a model change (the T4.1(b) R-27 motor
     /// fix and SARH illumination gate shifted the RNG stream) can move the seed — and the
     /// T4.3(a) proportional-navigation guidance did again, re-aiming every missile fly-out
-    /// and moving the Pk roll's draw. A 20-seed sweep under PN re-pinned it to 1002
-    /// (re-pin on a failure, like the determinism golden).
+    /// and moving the Pk roll's draw. A 20-seed sweep under PN re-pinned it to 1002, and
+    /// the T4.3(d) notch gate moved the stream again (the target's return-fire decisions
+    /// read the no-escape gate, whose defender model gained the notch phase): a 100-seed
+    /// sweep re-pinned it to 1003 — the fly-out never moved (the 40 km shot still fuzes
+    /// inside 7 m); only the Pk roll's draw did (re-pin on a failure, like the
+    /// determinism golden).
     /// </summary>
-    private const int Seed = 1002;
+    private const int Seed = 1003;
 
     [Fact]
     public void TailChase_Aim9x_From_4km_Hits_A_NonManeuvering_Target()

@@ -252,8 +252,11 @@ public class PilotTests
     /// Set up a pilot evading a missile at the given bearing (from the aircraft) and
     /// range, with the given speed and altitude, and return the pilot after one update
     /// tick. Only the pilot is updated (not the flight model), so the geometry is stable.
+    /// The missile's seeker type defaults to the built-in IR; <paramref name="type"/>
+    /// swaps it (T4.3(d): the radar-guided types take the notch).
     /// </summary>
-    private Pilot EvadeSetup(double speed, double alt, double bearing, double range)
+    private Pilot EvadeSetup(double speed, double alt, double bearing, double range,
+        MissileType? type = null)
     {
         var sim = NewSim();
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, alt));
@@ -267,7 +270,7 @@ public class PilotTests
 
         var m = new Missile(sim.NextId())
         {
-            Type = MissileTypes.Ir,
+            Type = type ?? MissileTypes.Ir,
             LauncherId = 999,
             Faction = Faction.Red,
             TargetId = a.Id,
@@ -299,6 +302,46 @@ public class PilotTests
         var pilot = EvadeSetup(speed, alt, bearing, range);
         Assert.Equal(PilotState.Evade, pilot.State);
         Assert.Equal(expected, pilot.ActiveManeuver);
+    }
+
+    /// <summary>
+    /// The same selection table for a <b>radar-guided</b> missile (T4.3(d)): the notch is
+    /// the radar-seeker countermeasure — fly the missile's line of sight perpendicular and
+    /// hold it (the PN command dies with the closing speed). It wins over the energy bands
+    /// (a radar missile in the terminal band is notched whatever the speed/altitude), but
+    /// the committed-missile branches still come first: one behind has already been notched
+    /// or passed (the lag-displacement roll), one within 2 km is committed (the break).
+    /// </summary>
+    [Theory]
+    [InlineData(ManeuverKind.Notch, 300, 5_000, 0, 3_000)]                   // moderate, mid, ahead
+    [InlineData(ManeuverKind.Notch, 300, 5_000, Math.PI / 2, 3_000)]         // moderate, mid, on side
+    [InlineData(ManeuverKind.Notch, 500, 10_000, 0, 3_000)]                  // fast, high: notch beats the shed
+    [InlineData(ManeuverKind.Notch, 150, 5_000, 0, 3_000)]                   // slow, close: notch beats the gain
+    [InlineData(ManeuverKind.LagDisplacementRoll, 300, 5_000, Math.PI, 3_000)] // behind: roll beats the notch
+    [InlineData(ManeuverKind.Break, 300, 5_000, 0, 1_000)]                   // very close, high: break beats the notch
+    [InlineData(ManeuverKind.GunsDefense, 300, 1_000, 0, 1_000)]             // very close, low: break beats the notch
+    public void Evade_Selection_Radar_Guided_Missiles_Get_The_Notch(
+        ManeuverKind expected, double speed, double alt, double bearing, double range)
+    {
+        var pilot = EvadeSetup(speed, alt, bearing, range, MissileTypes.Arh);
+        Assert.Equal(PilotState.Evade, pilot.State);
+        Assert.Equal(expected, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void The_Same_Geometry_Notches_A_Radar_Missile_But_Not_An_IR_One()
+    {
+        // The seeker type is the whole difference (T4.3(d)): a heat seeker is not a Doppler
+        // seeker — flying its line of sight perpendicular does not blind it, so the IR
+        // missile keeps the energy/geometry picks (the table above), while the radar one is
+        // notched. The honest basis is the RWR threat library's seeker-type read — the same
+        // one the pitbull state and the radio call use (no god view).
+        var radar = EvadeSetup(300, 5_000, 0, 3_000, MissileTypes.Arh);
+        var ir = EvadeSetup(300, 5_000, 0, 3_000);
+        Assert.Equal(PilotState.Evade, radar.State);
+        Assert.Equal(ManeuverKind.Notch, radar.ActiveManeuver);
+        Assert.Equal(PilotState.Evade, ir.State);
+        Assert.Equal(ManeuverKind.DefensiveSplit, ir.ActiveManeuver);
     }
 
     /// <summary>

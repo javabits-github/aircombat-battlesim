@@ -237,7 +237,7 @@ the single most important design rule in the project.
   motion, scaled by the closing speed — so the missile nulls the line of sight (a
   collision-course fly-out) instead of chasing an extrapolated intercept point; the closing
   speed is clamped at zero, so a non-closing aspect gets no command instead of a reversed
-  one (the honest PN beam weakness that notch/beam evasion exploits). The launch gate's
+  one (the honest PN beam weakness that the T4.3(d) notch evasion exploits). The launch gate's
   two-body mirror keeps its coarser lead-point predictor — a deliberate boundary: the gate
   is a launch filter, not the fly-out. The same model is integrated over
   a straight flight to estimate the **launch envelope** (T2.1b): the maximum range and the
@@ -260,7 +260,7 @@ the single most important design rule in the project.
    geometry: the exhaust side is the hot side for the lock, the Pk boost, and the flare
    effectiveness alike — one convention, pinned by a consistency test.
 - **Maneuvers.** Combat maneuvers are data too: a `ManeuverKind` plus its metadata in
-  `Maneuvers` (24 named CFMs — combat spread, break, scissors, yo-yos, immelmann, split
+  `Maneuvers` (25 named CFMs — combat spread, break, notch, scissors, yo-yos, immelmann, split
   S, lag displacement roll, … — each with a scope, purpose, and duration). There is no
   per-maneuver class, and the fixed-duration profiles are retired (T2.5d): the duration
   survives only as a safety cap. The closed-loop BFM (T2.5) decides *when* and *how
@@ -268,7 +268,7 @@ the single most important design rule in the project.
   and a target *estimate* — angle-off, range, closing/cross-track rates, aspect,
   elevation, specific energy (Ps), corner speed, and the energy margin above the corner
   state — and `BfmController` (`AI/BfmController.cs`) maps each maneuver onto a guidance
-  law (pursuit/lead/lag aim, break, scissors, yo-yo, roll, reposition) that computes its
+  law (pursuit/lead/lag aim, break, notch, scissors, yo-yo, roll, reposition) that computes its
   commands from that state each tick, so the turn effort and the afterburner follow the
   geometry and energy instead of a clock. Each maneuver has a trigger (it fires only when
   its geometry/energy condition holds — including the defensive trigger, which makes a
@@ -407,9 +407,11 @@ The launch gate also enforces the **launch envelope** (T2.1b/T4.1b): a missile i
 if the target is within its *no-escape range* — the range within which the missile can still
 intercept the target before it runs out of energy. T4.1(b) made that estimate a full
 two-body integration: the defender flies straight through the evade reflex (the T1.4
-0.5 s representative), then runs the live `DoEvade` profile — a break to the beam with a
-shallow dive when it can out-turn the missile, or a turn cold directly away from the
-missile (the live fallback), a full-rate dive and the afterburner when it cannot — and the
+0.5 s representative), then runs the live `DoEvade` profile — T4.3(d): a **radar-guided**
+missile is *notched* first (the beam held level for the `Notch` safety cap, the live
+`Notch` law), an IR missile gets the plain break to the beam with a shallow dive when the
+defender can out-turn the missile, or a turn cold directly away from the missile (the live
+fallback) — and a full-rate dive and the afterburner when it cannot — and the
 missile flies the gate's own two-body `Intercept` — a coarser lead-point predictor, a
 deliberate T4.3(a) boundary: the gate is a launch filter, not the fly-out, which now flies
 proportional navigation — plus the `StepSpeed` energy model, from the live

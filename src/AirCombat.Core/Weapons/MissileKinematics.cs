@@ -342,6 +342,19 @@ public static class MissileKinematics
     private const double BreakDuration = 3.0;
 
     /// <summary>
+    /// The duration (s) of the defensive notch against a <b>radar-guided</b> missile
+    /// (T4.3(d)): the live evade's notch safety cap (<c>Maneuvers.Duration(Notch)</c>
+    /// = 6 s). The gate's defender notches a radar missile first — holding the beam
+    /// (the live <c>Notch</c> law: level, perpendicular to the line of sight) — because
+    /// the live pilot now does: the notch collapses the radial velocity the PN seeker
+    /// needs, so a gate defender that kept breaking instead would bless shots the
+    /// fly-out defeats. After the cap the defender keeps breaking directly away (the
+    /// same <c>DoEvade</c> escape phase as the break profile). An IR missile keeps the
+    /// plain beam break: a heat seeker is not a Doppler seeker.
+    /// </summary>
+    private const double NotchDuration = 6.0;
+
+    /// <summary>
     /// The guidance acceleration-lead time (s) of the gate's two-body mirror: the target's
     /// turn acceleration is extrapolated for at most this long, so a turning target's
     /// acceleration cannot aim the missile kilometres off against a steady one. (The live
@@ -604,17 +617,21 @@ public static class MissileKinematics
     /// its proximity fuze to fire before it runs out of energy? The target runs the
     /// representative defensive sequence (the live <c>DoEvade</c> profile, measured against
     /// the live sim): straight on its current velocity during the evade reflex, then —
-    /// depending on the F-pole check (can it out-turn the missile?) — either a break
-    /// toward the beam with a shallow dive (the live <c>BreakAway</c> law), or — if it
+    /// depending on the F-pole check (can it out-turn the missile?) — either a beam phase
+    /// (T4.3(d): a <b>notch</b> — the beam held level for the <c>Notch</c> safety cap —
+    /// against a radar-guided missile, the live <c>Notch</c> law; the plain
+    /// <c>BreakAway</c> beam break with a shallow dive against an IR one), or — if it
     /// cannot out-turn the missile — turns cold directly away from it (the live
     /// <c>DoEvade</c> fallback), a full-rate dive (the live <c>YoYo</c> law) and the
     /// afterburner, trading altitude for the speed to out-run it. Both are suppressed
     /// to level flight below the combat-altitude floor (the live
     /// <c>ApplyCombatAltitudeHold</c>) and capped at the representative max speed; the
-    /// break is time-limited (the <c>Break</c> safety cap), after which the pilot keeps
-    /// breaking directly away from the missile (the <c>DoEvade</c> fallback). The missile
-    /// is guided exactly as the live <c>Steer</c> and stepped by the same energy model
-    /// (<see cref="StepSpeed"/>), so the gate and the fly-out agree.
+    /// beam phase is time-limited (the <c>Break</c>/<c>Notch</c> safety caps), after
+    /// which the pilot keeps breaking directly away from the missile (the <c>DoEvade</c>
+    /// fallback). The missile flies the gate's coarser lead-point predictor (the
+    /// T4.3(a) boundary — the live fly-out's proportional navigation is not mirrored
+    /// here: the gate is a launch filter, not the fly-out) and is stepped by the same
+    /// energy model (<see cref="StepSpeed"/>).
     ///
     /// <para>The kill test is the live <b>swept</b> proximity fuze: each step compares the
     /// missile's path segment against the target's swept path (the four endpoint-to-segment
@@ -665,9 +682,14 @@ public static class MissileKinematics
         var beam = tTan.Length > 1.0 ? tTan.Normalized : BeamSide(los);
         // The live evade is a time-limited maneuver (the Break's safety cap), after which
         // the pilot keeps breaking away from the missile at full throttle (the DoEvade
-        // fallback) — the escape phase. The F-pole extension is sustained instead (the
-        // live BFM re-selects it each tick while the F-pole holds), so it has no phase.
+        // fallback) — the escape phase. T4.3(d): a radar-guided missile is *notched*
+        // first — the defender holds the beam (the live Notch law) for the notch's safety
+        // cap before the same escape phase — so the gate's defender shows the same phase
+        // (otherwise it would bless shots the fly-out defeats). The F-pole extension is
+        // sustained instead (the live BFM re-selects it each tick while the F-pole holds),
+        // so it has no phase.
         var breakEnd = reactionTime + BreakDuration;
+        var notchEnd = reactionTime + NotchDuration;
         // The afterburner cap: the representative max speed, or the entry speed if the
         // defender is already faster than the representative airframe.
         var tSpeedCap = Math.Max(tSpeed0, DefenderMaxSpeed);
@@ -689,27 +711,33 @@ public static class MissileKinematics
                 if (age >= reactionTime)
                 {
                     defenderTurn = DefenderTurnRate(tSpeed); // the turn rate follows the (gaining) speed
-                    // The vertical command (the live BFM's climb command, m/s): the break
-                    // is a shallow dive above its threshold (a climb below it); the F-pole
-                    // extension is a full-rate dive. Both are suppressed to level flight
-                    // below the combat-altitude floor (the live ApplyCombatAltitudeHold).
+                    // The vertical command (the live BFM's climb command, m/s): the notch
+                    // phase is level (the live Notch law — an aspect maneuver, not an
+                    // energy trade); the break is a shallow dive above its threshold (a
+                    // climb below it); the F-pole extension is a full-rate dive. All are
+                    // suppressed to level flight below the combat-altitude floor (the live
+                    // ApplyCombatAltitudeHold).
                     var climbCmd = canOutTurn
-                        ? (tPos.Z > BreakClimbAltitude ? -BreakClimb : BreakClimb)
+                        ? (t.IsRadarGuided && age < notchEnd ? 0.0 // the notch phase: level
+                           : tPos.Z > BreakClimbAltitude ? -BreakClimb : BreakClimb)
                         : -ExtensionClimb;
                     if (tPos.Z < CombatAltitudeFloor) climbCmd = 0.0;
                     var climb = Math.Asin(MathUtil.Clamp(climbCmd / Math.Max(1.0, tSpeed), -1.0, 1.0));
-                    // The heading: break toward the beam (the DoEvade out-turn case), then
-                    // turn cold; or, when the defender cannot out-turn the missile, turn
-                    // cold directly — directly away from the missile. The unloaded
+                    // The heading: notch/break toward the beam (the DoEvade out-turn case),
+                    // then turn cold; or, when the defender cannot out-turn the missile,
+                    // turn cold directly — directly away from the missile. The unloaded
                     // extension is a *running* dive (the live DoEvade fallback turns away
                     // from the threat: `away = HeadingOf(a.Pos - threatPos)`), not a dive
                     // along the current heading. A head-on target that keeps its heading
                     // is not escaping at all — treating that as the extension is what let
                     // the gate bless 40–80 km shots that expired short (the defender was
                     // modeled flying *into* the missile, so its escape cost nothing).
+                    // T4.3(d): a radar-guided missile gets the longer notch phase (the beam
+                    // held until the notch cap), an IR missile the plain break phase.
                     var away = (tPos - mPos).Normalized;
+                    var beamPhaseEnd = t.IsRadarGuided ? notchEnd : breakEnd;
                     var baseDir = canOutTurn
-                        ? (age < breakEnd ? beam : away)
+                        ? (age < beamPhaseEnd ? beam : away)
                         : away;
                     var dest = WithClimb(baseDir, climb);
                     var angle = AngleBetween(tDir, dest);
@@ -1053,14 +1081,16 @@ public static class MissileKinematics
     /// <summary>
     /// A deterministic hash of the fields the no-escape integration reads (exact double
     /// bits — the fields are static per type, so there is no per-call variation to
-    /// quantize): the energy-model fields, the turn limit, and the proximity-fuze radius.
-    /// Two types that differ only in non-integration fields (the seeker error, the Pk)
-    /// share a cache entry — the no-escape range does not depend on them — while a mutated
-    /// catalog (the T4.1f mutation check) hashes differently and never reads a stale
-    /// entry. LaunchRange and LethalRadius are folded in too (harmless over-keying: the
-    /// caller applies LaunchRange as a cap, and the fuze uses Proximity, not LethalRadius,
-    /// but keeping them makes a future field use safe). The hash is cached per type
-    /// instance: the gate runs for every missile × contact every tick.
+    /// quantize): the energy-model fields, the turn limit, the proximity-fuze radius, and
+    /// the seeker type (T4.3(d): the defender profile branches on it — a radar-guided
+    /// missile is notched, an IR one is not). Two types that differ only in non-integration
+    /// fields (the seeker error, the Pk) share a cache entry — the no-escape range does not
+    /// depend on them — while a mutated catalog (the T4.1f mutation check) hashes
+    /// differently and never reads a stale entry. LaunchRange and LethalRadius are folded
+    /// in too (harmless over-keying: the caller applies LaunchRange as a cap, and the fuze
+    /// uses Proximity, not LethalRadius, but keeping them makes a future field use safe).
+    /// The hash is cached per type instance: the gate runs for every missile × contact
+    /// every tick.
     /// </summary>
     private static readonly ConcurrentDictionary<MissileType, long> _typeHashCache = new();
 
@@ -1078,6 +1108,7 @@ public static class MissileKinematics
                 h *= 1099511628211L;
             }
         }
+        Mix(t.IsRadarGuided ? 1.0 : 0.0); // T4.3(d): the defender profile reads the seeker type
         Mix(t.Speed);
         Mix(t.MaxTurnG);
         Mix(t.Proximity);

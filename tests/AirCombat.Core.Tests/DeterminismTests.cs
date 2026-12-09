@@ -96,8 +96,17 @@ public class DeterminismTests
     /// fingerprint moves. The change is intended (attrition, not just wipeout, decides a
     /// battle) and deterministic — the same-seed determinism canary still passes — so the
     /// new golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-08 for T4.3(d): the notch — a pilot evading a radar-guided
+    /// missile now flies its line of sight perpendicular (the `Notch` BFM law) instead of
+    /// the energy/geometry picks, and the gate's defender mirrors the phase — so every BVR
+    /// evade in the battle (and every launch the no-escape gate blesses) changes, the event
+    /// sequence moves, and the fingerprint moves. The change is intended (the classic
+    /// counter to a Doppler/PN seeker: at the beam the radial velocity the seeker needs
+    /// collapses toward zero) and deterministic — the same-seed determinism canary still
+    /// passes — so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "b4701e46bccf61bfc93ef0327582977b2e79135d35fb44007d85f11e1e443beb";
+    private const string ModernBattleGolden = "a437e2fc565c61cb91791f658f650b9eb174e280279e1fcea65d1e2629eab2c0";
 
     [Fact]
     [Trait("Category", "Slow")]
