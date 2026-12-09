@@ -114,8 +114,18 @@ public class DeterminismTests
     /// moved. The change is intended (drag was charged for turns not being made) and
     /// deterministic — the same-seed determinism canary still passes — so the new golden
     /// is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-09 for W2.2a (the beam-authority floor):
+    /// `GuidanceLaw.PnAcceleration` now floors the closing-speed clamp at
+    /// `BeamAuthorityFloor × |missile speed|` — a non-closing aspect gets a residual
+    /// command in the LOS-drift direction (overshoot recovery) instead of a starved
+    /// zero. Every missile that crosses the beam flies differently — the event sequence
+    /// and the terminal state move, and the fingerprint moved. The change is intended
+    /// (a real seeker's authority degrades on a beam aspect, it does not vanish) and
+    /// deterministic — the same-seed determinism canary still passes — so the new
+    /// golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "ece1d7ad051cfd659a65b9b8ec1e329c80256e3c7d0bdf4e5a48d5ccc376de50";
+    private const string ModernBattleGolden = "2ec725f267292f21cbf388b892b638d84126624489ff9499964ff9887b5a49d7";
 
     [Fact]
     [Trait("Category", "Slow")]

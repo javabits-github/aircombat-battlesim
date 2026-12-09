@@ -1117,8 +1117,10 @@ public sealed class WeaponsSystem
         // intercept. The seeker track supplies the relative motion (its position +
         // velocity); the CA acceleration estimate stays part of the seeker model (it is
         // recorded above for the pitbull's fixed-point extrapolation) but is no longer
-        // extrapolated into the steer. The closing-speed clamp lives in the law: a
-        // non-closing aspect gets no command instead of a reversed one.
+        // extrapolated into the steer. The closing-speed clamp (floored — see GuidanceLaw)
+        // lives in the law: a non-closing aspect gets a reduced residual command instead of
+        // a reversed one, so an overshooting missile keeps a beam-turn authority and dies in
+        // the engagement area instead of flying straight past.
         var aCmd = GuidanceLaw.PnAcceleration(m.Vel, toTarget, dist, estVel);
 
         var current = m.Vel.Normalized;

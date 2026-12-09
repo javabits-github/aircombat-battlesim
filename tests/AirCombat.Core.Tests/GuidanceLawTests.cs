@@ -7,9 +7,11 @@ namespace AirCombat.Core.Tests;
 /// <summary>
 /// T4.3(a): the proportional-navigation law in isolation (<see cref="GuidanceLaw"/>) — the
 /// pure math the live <c>Steer</c> calls. These test the law's physics directly (no sim, no
-/// RNG): the collision-course fixed point, the closing-speed clamp (the honest PN beam
-/// weakness T4.3(d) will exploit), the <c>N·V_c·λ̇</c> magnitude and lateral direction, and
-/// the law's linearity in the closing speed and the LOS rate.
+/// RNG): the collision-course fixed point, the closing-speed clamp and its beam-authority
+/// floor (the honest PN beam weakness T4.3(d) exploits — reduced authority on a beam aspect,
+/// never a reversed command and never a hard zero for a moving missile), the
+/// <c>N·V_c·λ̇</c> magnitude and lateral direction, and the law's linearity in the closing
+/// speed and the LOS rate.
 /// </summary>
 public class GuidanceLawTests
 {
@@ -133,6 +135,78 @@ public class GuidanceLawTests
         var fast = GuidanceLaw.PnAcceleration(new Vec3(300, -400, 0), los, los.Length, targetVel);
 
         Assert.Equal(2 * slow.Y, fast.Y, 6); // λ̇ doubled (v⊥ 200 → 400), command doubled
+    }
+
+    /// <summary>
+    /// The beam-authority floor: at a non-closing aspect with the missile still flying, the
+    /// command degrades to a reduced residual in the drift direction instead of vanishing.
+    /// This is the overshoot recovery — a missile that has flown past a breaking target keeps
+    /// a residual turn authority (the real seeker's autopilot does not go limp on a beam
+    /// aspect) instead of flying straight past and expiring kilometres away. The residual is
+    /// <c>N·(floor·|v_missile|)·λ̇</c> — small: the notch weakness stays honest (a held
+    /// perfect break still defeats the missile), it is no longer a hard zero.
+    /// </summary>
+    [Fact]
+    public void NonClosingAspect_MovingMissile_Commands_Floored_Residual_Not_Zero()
+    {
+        // The missile flies east at 1000 m/s; the target 1 km ahead recedes east at 1200 m/s
+        // (outrunning it along the LOS) and drifts north at 50 m/s. The radial relative motion
+        // is +200 m/s (receding), so the clamp floors the closing speed at
+        // 0.05 · 1000 = 50 m/s; the command is N · 50 · (50/1000) = 10 m/s² north — the drift
+        // direction (the residual turns toward the LOS drift), never reversed (textbook PN
+        // would command 4 · (−200) · 0.05 = −40 m/s² south) and never zero (the hard clamp).
+        var missileVel = new Vec3(1000, 0, 0);
+        var los = new Vec3(1_000, 0, 0);
+        var targetVel = new Vec3(1_200, 50, 0);
+
+        var cmd = GuidanceLaw.PnAcceleration(missileVel, los, los.Length, targetVel);
+
+        Assert.Equal(0.0, cmd.X, 6);        // no component along the LOS (purely lateral)
+        Assert.Equal(10.0, cmd.Y, 6);       // N · floor · λ̇ = 4 · 50 · 0.05, north (the drift)
+        Assert.Equal(0.0, cmd.Z, 6);
+        Assert.Equal(10.0, cmd.Length, 6);
+    }
+
+    /// <summary>
+    /// The floor is the missile's own residual authority, not a licence to out-track the
+    /// defender: at the same drift and range, the floored residual command is a small fraction
+    /// of the closing-scaled command the same geometry produces while closing. The beam
+    /// weakness T4.3(d) exploits is reduced, not restored — a held perfect break still beats
+    /// the missile.
+    /// </summary>
+    [Fact]
+    public void BeamAuthority_Residual_Is_A_Small_Fraction_Of_Closing_Command()
+    {
+        var los = new Vec3(1_000, 0, 0);
+        var missileVel = new Vec3(1_000, 0, 0);
+
+        // Same drift (50 m/s north), two aspects: the receding target (outrunning the missile
+        // along the LOS — floored residual) vs a head-on closing target (west at 800 m/s into
+        // the missile's east at 1000 — V_c = 1800, full closing-scaled command).
+        var receding = GuidanceLaw.PnAcceleration(missileVel, los, los.Length, new Vec3(1_200, 50, 0));
+        var closing = GuidanceLaw.PnAcceleration(missileVel, los, los.Length, new Vec3(-800, 50, 0));
+
+        // The residual is the 5% floor; the closing command scales with V_c = 1800 m/s.
+        Assert.Equal(10.0, receding.Y, 6);                 // 4 · (0.05·1000) · 0.05
+        Assert.Equal(360.0, closing.Y, 6);                 // 4 · 1800 · 0.05
+        Assert.True(receding.Length < 0.05 * closing.Length,
+            "the beam residual must stay a small fraction of the closing command — the notch weakness");
+    }
+
+    /// <summary>
+    /// A stationary missile has no floor: authority scales with the missile's own speed, so a
+    /// jet (or a missile) that has bled to a standstill commands nothing at a non-closing
+    /// aspect — the residual is a property of the airframe's speed, not a free turn authority.
+    /// </summary>
+    [Fact]
+    public void StationaryMissile_NonClosing_Still_Commands_Nothing()
+    {
+        var los = new Vec3(1_000, 0, 0);
+        var targetVel = new Vec3(1_200, 50, 0); // receding + drifting
+
+        var cmd = GuidanceLaw.PnAcceleration(Vec3.Zero, los, los.Length, targetVel);
+
+        Assert.Equal(0.0, cmd.Length, 9); // floor = 0.05 · 0 = 0: no authority, no command
     }
 
     /// <summary>

@@ -23,13 +23,20 @@ namespace AirCombat.Core.Weapons;
 /// seeker's Kalman track supplies <c>v</c> (its velocity estimate), and the CA acceleration
 /// estimate stays part of the seeker model — it is no longer extrapolated into a lead point.</para>
 ///
-/// <para><b>The closing-speed clamp.</b> Textbook PN reverses its command when the aspect
-/// stops closing (<c>V_c &lt; 0</c> — a target that has crossed behind and is pulling
-/// away): the sign of the gain flips and the missile turns the wrong way. A real seeker's
-/// authority simply vanishes in that geometry instead — the law clamps <c>V_c</c> at zero,
-/// so a non-closing aspect gets no command (the missile flies straight on its current
-/// course). This is the PN beam weakness that notch/beam evasion (T4.3(d)) exploits,
-/// modelled honestly rather than papered over.</para>
+/// <para><b>The closing-speed clamp, floored.</b> Textbook PN reverses its command when the
+/// aspect stops closing (<c>V_c &lt; 0</c> — a target that has crossed behind and is pulling
+/// away): the sign of the gain flips and the missile turns the wrong way. The law clamps
+/// <c>V_c</c> at zero so the command never reverses — but a hard zero is an idealisation: a
+/// real seeker's authority does not vanish at a beam aspect, it <i>degrades to a residual</i>
+/// (the autopilot keeps a minimum turn ability while the LOS still drifts). The clamp is
+/// therefore floored at <see cref="BeamAuthorityFloor"/> of the missile's own speed: a
+/// non-closing aspect gets a reduced command in the drift direction (the overshoot recovery
+/// and the residual beam authority) instead of none. This keeps the PN beam weakness that
+/// notch/beam evasion (T4.3(d)) exploits honest — the authority on a beam aspect is
+/// <i>reduced</i>, not restored (a held perfect break still defeats the missile) — while
+/// removing the unphysical failure the hard clamp produced: a missile that overshot its
+/// break flew straight past the target, aspect receding, command starved to zero, and
+/// expired tens of kilometres away instead of dying in the engagement area.</para>
 ///
 /// <para><b>Pure and testable.</b> A static function of its inputs — no RNG, no state —
 /// shared by every live <c>Steer</c> call site (the terminal seeker, the midcourse datalink,
@@ -51,9 +58,20 @@ public static class GuidanceLaw
     public const double NavigationGain = 4.0;
 
     /// <summary>
+    /// The beam-authority floor (fraction of the missile's own speed): the residual closing
+    /// speed the clamp degrades to at a non-closing aspect, standing in for the real seeker's
+    /// residual turn authority while the LOS still drifts (see the class remarks). A stationary
+    /// missile has no floor — authority scales with the missile's own speed, so a jet that has
+    /// bled to a crawl keeps only the crawl's authority.
+    /// </summary>
+    public const double BeamAuthorityFloor = 0.05;
+
+    /// <summary>
     /// The proportional-navigation command acceleration (m/s²) for one guidance step:
-    /// <c>N·V_c·v⊥/|r|</c> (see the class remarks for the law and the clamp). Zero on a
-    /// collision course (the LOS not rotating) and at a non-closing aspect (the clamp).
+    /// <c>N·V_c·v⊥/|r|</c> (see the class remarks for the law and the floored clamp). Zero on
+    /// a collision course (the LOS not rotating); at a non-closing aspect the closing speed
+    /// degrades to the <see cref="BeamAuthorityFloor"/> residual instead of vanishing — a
+    /// reduced command in the drift direction, never a reversed one.
     /// </summary>
     /// <param name="missileVel">The missile's current velocity (m/s).</param>
     /// <param name="los">The LOS vector, missile → target estimate (m).</param>
@@ -65,7 +83,10 @@ public static class GuidanceLaw
         var rHat = los / dist;
         var vRel = targetVel - missileVel;
         var radial = Vec3.Dot(vRel, rHat);
-        var closing = Math.Max(0.0, -radial); // the clamp: authority vanishes, never reverses
+        // The clamp, floored: authority degrades to a residual at a non-closing aspect
+        // instead of vanishing — and never reverses (the command stays in the drift).
+        var floor = BeamAuthorityFloor * missileVel.Length;
+        var closing = Math.Max(floor, -radial);
         var vPerp = vRel - rHat * radial;     // the LOS-relative drift (the λ̇ direction)
         return vPerp * (NavigationGain * closing / dist);
     }
