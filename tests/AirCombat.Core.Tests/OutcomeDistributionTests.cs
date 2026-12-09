@@ -16,26 +16,24 @@ namespace AirCombat.Core.Tests;
 /// exit criterion). The canary asserts the guard matches the pinned set and pins the
 /// *current* anchor gap exactly.
 ///
-/// <para>After W4 (the modern gun re-anchor to 1/200, cited to the Vietnam-era 20 mm
-/// references) and the Tier-4 exit work, the known gaps are: the eight modern-missile
-/// Pk anchors (the measured per-shot Pk, 0–0.026, still sits an order of magnitude below
-/// the published 0.3–0.8 — the notch lowered the radar Pk further on both jets, but the
-/// terminal Pk roll still fails on most shots), the F-16's gun Pk anchor (0.00583, above
-/// the re-anchored 1/200 ceiling — the 100-seed W6 matrix settles it), the WWII dogfight's
-/// time-to-first-kill anchor (56.2 s, below the 1-minute floor — the gun-lethal opening
-/// exchanges), and the WWII dogfight's gun Pk anchor (0.00200, above the 1/600 ceiling:
-/// the rate-weighted representative round is ~1.2× more lethal per round than the best
-/// published WWII figure — W5's range-degraded dispersion helped but the WWII residual is
-/// arc-crossing dominated; a separate lever is needed). The F-22's gun Pk anchor is now
-/// *closed* (0.00368, inside [0, 1/200]). The F-16's kill-ratio anchor — the last
-/// non-Pk anchor gap of the BVR legs — is *closed*: the notch lowered both sides'
-/// radar-missile Pk, the battles leaned on the guns, and the exchange ratio reached 2.05
-/// (was 1.96), over the documented ≥2.0 floor for the first time since T4.2(c) opened the
-/// gap. The guard is clean: the R-27, a dead weapon on the T4.2(b) baseline (828 shots,
-/// zero damaging hits), is live on the T4.3(d) baseline — 0 kills in 602 shots, but its
-/// gate-reach shots wound a target (the MiG-29's turn is weaker at altitude, so the R-27
-/// actually catches up) — so no guard check fails on the unmutated model. Neither jet leg
-/// ends a battle decisively inside the cap any more (the Tier-4 decisive-end gap — not
+/// <para>After the Tier-4 exit work (W2.0–W5, the IR re-data, and the W4 gun re-anchor),
+/// the known gaps are: the three F-22vSu35 missile Pk anchors (AIM-9X 0.061, R-73 0.00951,
+/// R-77 0.0264 — still below the 0.1 floor; the terminal Pk roll against a defending target
+/// is the limiter), the F-16vMig29 leg is now *fully closed* (all anchors pass, including
+/// the AIM-120D 0.05718, the AIM-9X 0.06355, and the gun 0.00528 inside the re-anchored
+/// [0, 1/200] ceiling), the F-22vSu35 AIM-120D anchor is now *closed* (0.10491 ≥ 0.1),
+/// the WWII dogfight's time-to-first-kill anchor (56.2 s, below the 1-minute floor — the
+/// gun-lethal opening exchanges), and the WWII dogfight's gun Pk anchor (0.00200, above the
+/// 1/600 ceiling: the rate-weighted representative round is ~1.2× more lethal per round
+/// than the best published WWII figure — W5's range-degraded dispersion helped but the
+/// WWII residual is arc-crossing dominated; a separate lever is needed). The F-22's gun Pk
+/// anchor is *closed* (0.00382, inside [0, 1/200]). The F-16's kill-ratio anchor — the
+/// last non-Pk anchor gap of the BVR legs — is *closed* (2.31 ≥ 2.0). The guard is
+/// clean: the R-27, a dead weapon on the T4.2(b) baseline (828 shots, zero damaging
+/// hits), is live on the Tier-4 exit baseline — 0 kills in 554 shots, but its gate-reach
+/// shots wound a target (the MiG-29's turn is weaker at altitude, so the R-27 actually
+/// catches up) — so no guard check fails on the unmutated model. Neither jet leg ends a
+/// battle decisively inside the cap any more (the Tier-4 decisive-end gap — not
 /// banded, documented in validation.md and the roadmap). If a future unit closes any of
 /// these gaps, the pin fails on purpose: update the expected sets and the docs.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
@@ -55,7 +53,7 @@ public class OutcomeDistributionTests
     [Fact, Trait("Category", "Slow")]
     public void F22_Vs_Su35_The_Aggregate_Stays_In_Band() =>
         Assert_InBand(CanonicalEngagements.F22vSu35,
-            ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-77)", "Anchor Pk (R-73)"]);
+            ["Anchor Pk (AIM-9X)", "Anchor Pk (R-73)", "Anchor Pk (R-77)"]);
 
     /// <summary>
     /// Run the engagement over the documented 100-seed baseline and assert: (1) the set

@@ -31,10 +31,10 @@ public class ValidationMatrixTests
     /// A synthetic F-16vMiG-29 aggregate: the given kill counts, with the other banded
     /// dimensions at the measured 100-seed baseline (the median TTFK and the per-weapon
     /// tallies) so each test isolates a single failing dimension. The per-weapon tallies
-    /// are the post-T4.3(d) measured baseline (the authoritative aggregate is the
+    /// are the Tier-4 exit measured baseline (the authoritative aggregate is the
     /// <c>OutcomeDistributionTests</c> canary); they sit in band for the re-anchored
     /// <see cref="ValidationBands.F16vMig29"/>. The R-27 is not a dead weapon on the
-    /// T4.3(d) baseline either (0 kills, but its gate-reach shots wound a target — the
+    /// Tier-4 exit baseline either (0 kills, but its gate-reach shots wound a target — the
     /// MiG-29's turn is weaker at altitude, so the R-27 actually catches up), so the
     /// synthetic carries one damaging hit to keep the dead-weapon guard silent, as on
     /// the real baseline; a test that wants the guard to fire builds its own dead
@@ -54,25 +54,25 @@ public class ValidationMatrixTests
         DecisiveEnds = 0,
         BattlesWithKills = Math.Max(blueKills, redKills),
         TotalDuration = seeds * 1000.0,
-        MedianTimeToFirstKill = 439.6,   // the measured T4.3(d) 100-seed baseline (in band)
+        MedianTimeToFirstKill = 408.6,   // the measured Tier-4 exit 100-seed baseline (in band)
         BlueSurvivors = seeds * 8 - redKills,    // survivors = not shot down by the enemy
         RedSurvivors = seeds * 8 - blueKills,
         BlueCrashes = 0,
         RedCrashes = 0,
         BlueLanded = 0,
         RedLanded = 0,
-        Weapons = new Dictionary<string, WeaponOutcome>   // the measured T4.3(d) 100-seed baseline (in band)
+        Weapons = new Dictionary<string, WeaponOutcome>   // the measured Tier-4 exit 100-seed baseline (in band)
         {
-            ["AIM-120D"] = new(798, 11),
-            // The R-27 fired 602 times and killed none on the T4.3(d) baseline, but its
+            ["AIM-120D"] = new(857, 49),
+            // The R-27 fired 554 times and killed none on the Tier-4 exit baseline, but its
             // gate-reach shots wounded at least one target (the MiG-29's turn is weaker
             // at altitude, so the R-27 actually catches up): one damaging hit keeps the
             // dead-weapon guard silent, as on the real baseline. The R-73 / AIM-9X each
             // killed, so the guard is silent for them (a kill is a damaging hit).
-            ["R-27"] = new(602, 0, 1),
-            ["R-73"] = new(893, 6),
-            ["AIM-9X"] = new(669, 4),
-            ["gun"] = new(73_043, 360),
+            ["R-27"] = new(554, 0, 1),
+            ["R-73"] = new(921, 19),
+            ["AIM-9X"] = new(771, 49),
+            ["gun"] = new(77_654, 410),
         },
     };
 
@@ -82,11 +82,11 @@ public class ValidationMatrixTests
     [Fact]
     public void The_Measured_Baseline_Is_In_Band()
     {
-        // The measured 100-seed baseline after T4.3(d) (256 vs 125, ratio 2.05): every
-        // banded quantity sits inside its band, and the dead-weapon guard stays silent
+        // The measured 100-seed baseline after the Tier-4 exit work (368 vs 159, ratio 2.31):
+        // every banded quantity sits inside its band, and the dead-weapon guard stays silent
         // (the R-27's gate-reach shots wound a target on this baseline, so the T4.2(b)
         // dead weapon is live again).
-        var a = Aggregate(256, 125);
+        var a = Aggregate(368, 159);
         var failed = ValidationMatrix.Check(a).Where(c => !c.Pass).Select(c => c.Describe()).ToArray();
         Assert.True(failed.Length == 0, string.Join("; ", failed));
     }
@@ -133,12 +133,12 @@ public class ValidationMatrixTests
     [Fact]
     public void A_One_Sided_Win_Is_Unbounded_Above()
     {
-        // 250 vs 0: the ratio is +∞ — above any threshold, and the direction holds; with
-        // the other dimensions at their in-band baseline values (the Blue kill rate 2.5
-        // is inside the ±20% band around the T4.3(d) baseline 2.56) every check passes —
+        // 370 vs 0: the ratio is +∞ — above any threshold, and the direction holds; with
+        // the other dimensions at their in-band baseline values (the Blue kill rate 3.7
+        // is inside the ±20% band around the Tier-4 exit baseline 3.68) every check passes —
         // the dead-weapon guard stays silent too (the synthetic R-27 carries a damaging
         // hit, as on the real baseline).
-        var a = Aggregate(250, 0);
+        var a = Aggregate(370, 0);
         Assert.Equal(double.PositiveInfinity, a.KillRatio);
         Assert.True(Check(a, "Kill ratio").Pass);
         Assert.True(Check(a, "Direction").Pass);

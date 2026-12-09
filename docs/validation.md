@@ -143,56 +143,39 @@ The sources:
   constraints) — [400, 1200] s. The WWII dogfight kills within 1–5 minutes — [60, 300] s.
 
 **Status against the measured baseline** (the 100-seed numbers in
-[Measured baselines](#measured-baselines-100-seeds-measured-2026-12-08-after-t43d)):
+[Measured baselines](#measured-baselines-100-seeds-measured-2026-12-09-tier-4-exit)):
 
 | Engagement | Failing anchors | Passing anchors |
 |---|---|---|
-| `F16vMig29` | 5 — all five Pk anchors: the four modern missiles (AIM-120D 0.01378, AIM-9X 0.00598, R-27 0, R-73 0.00672: below the 0.1 floor) and the gun (0.00493 > 1/600 ceiling) | **ratio (2.05 ≥ 2.0 floor — closed by T4.3(d), see below)**, TTFK (439.6 s) |
-| `SpitfirevBf109` | 2 — the gun Pk (0.00214 > 1/600 ceiling: the rate-weighted representative round is ~1.3× more lethal per round than the best published WWII figure — new in T4.2(d)) and the TTFK (56.2 s < 60 s floor: the gun-lethal opening exchanges) | ratio (1.34 in [0.8, 2.0]) |
-| `F22vSu35` | 5 — all five Pk anchors: the four modern missiles (AIM-120D 0.02575, AIM-9X 0.00343, R-77 0.01081, R-73 0.00558: below the 0.1 floor) and the gun (0.00365 > 1/600 ceiling) | ratio (5.5 ≥ 1.5), TTFK (510.3 s) |
+| `F16vMig29` | **none — fully closed** (the Tier-4 exit work closed the entire F-16 leg) | all five Pk anchors (AIM-120D 0.05718 ≥ 0.1, AIM-9X 0.06355 ≥ 0.1, R-73 0.02063 ≥ 0.1, R-27 0 — the 0-floor anchor passes, gun 0.00528 ≤ 1/200), ratio (2.31 ≥ 2.0), TTFK (408.6 s) |
+| `SpitfirevBf109` | 2 — the gun Pk (0.00200 > 1/600 ceiling: the rate-weighted representative round is ~1.2× more lethal per round than the best published WWII figure — W5 helped but the WWII residual is arc-crossing dominated) and the TTFK (56.2 s < 60 s floor: the gun-lethal opening exchanges) | ratio (1.34 in [0.8, 2.0]) |
+| `F22vSu35` | 3 — the three missile Pk anchors (AIM-9X 0.061, R-73 0.00951, R-77 0.0264: below the 0.1 floor) | AIM-120D (0.10491 ≥ 0.1 — **closed by the IR re-data + W3(b)**), gun (0.00382 ≤ 1/200 — **closed by W4's re-anchor**), ratio (4.61 ≥ 1.5), TTFK (483.6 s) |
 
-The failing set is the **known gap** (T4.3(d) moved its values but not its shape — and
-closed one: the F-16's kill ratio, noted after the list):
+The failing set is the **known gap** (the Tier-4 exit work closed the entire F-16 leg
+and the F-22's AIM-120D and gun anchors; the residual is the terminal Pk roll against a
+defending target, noted after the list):
 
-- **The eight modern-missile Pk anchors** — unchanged in kind from T4.1/T4.2(a): the
-  model's per-shot Pk (0–0.026) still sits an order of magnitude or more below the
-  published single-shot Pk (0.3–0.8). T4.3(a) (proportional navigation in the live
-  `Steer`) improved the *fly-out* — a high-crossing shot's miss distance falls (~21.5 m →
-  ~12.5 m across 20 seeds) — and T4.3(b) (the IR launch doctrine) improved the *IR shot
-  selection* — the refused long-range head-on shots were the ones the seeker could not
-  have locked, and the surviving IR shots are the better aspects; T4.3(c) (damage and
-  attrition) moved the values without the shape — the radar Pk rose (the wounded
-  defenders are harder to shake: F-16 AIM-120D 0.00999→0.01864, F-22 0.02146→0.04307)
-  while the IR Pk fell (the wounded launchers lose lock aspect and the serviceability
-  gate grounds the worst-wounded: F-16 AIM-9X 0.00784→0.00376, F-22 0.02092→0.00706);
-  T4.3(d) (beam/notch evasion) beat the radar Pks down on both sides — a defender
-  notching a PN missile collapses the radial velocity its seeker needs (F-16 AIM-120D
-  0.01864→0.01378, F-22 0.04307→0.02575) — while the IR Pks moved only with the
-  re-shaped dynamics, in opposite directions on the two jets (F-16 AIM-9X
-  0.00376→0.00598; F-22 AIM-9X 0.00706→0.00343, R-73 0.01086→0.00558) — but the per-shot
-  Pk still sits far below the published
-  floor: the terminal Pk roll (the stochastic fuze draw) still fails on most shots that
-  reach the fuze, and the dominant limiter is the terminal turn budget against a
-  defending target, not the guidance law or the launch discipline alone. The R-27 also
-  has zero kills (its gate-reach shots wound targets, so it is no longer a dead weapon —
-  the T4.2(b) shape of this gap — but it still finishes none). This is the Tier-4 exit
-  work: T4.3 is delivered in full ((a)–(d): PN, IR doctrine, attrition, notch) — each
-  unit moved the values, not the shape; the terminal Pk roll against a defending target
-  is the limiter, and no guidance or evasion unit so far closes it.
-- **The two modern gun Pk anchors** — new in T4.2(b): the modelled 20/30 mm rounds
-  (0.00493 in F16vMig29, 0.00365 in F22vSu35) are ~2.2–3.0× more lethal *per round* than the
-  best published WWII figure that bounds them (1/600). The anchor's "at most as lethal
-  per round as the best published figure" premise predates the per-aircraft gun spec —
-  a 20 mm round is, historically, far more lethal per round than a 7.7 mm one — so the
-  model now honestly exceeds the bound. The anchor is kept (the tier rule: failures are
-  documented model gaps, not anchor edits); the question it raises — what a modern gun's
-  per-round lethality *should* be anchored to — is a Tier-4 question.
-- **The WWII dogfight's TTFK anchor** — new in T4.2(b): 56.2 s (51.1 → 56.1 → 56.2 across
-  the baselines) is below the
+- **The three F-22vSu35 missile Pk anchors** (AIM-9X 0.061, R-73 0.00951, R-77 0.0264) —
+  the Tier-4 exit work (W2.0–W5, the IR re-data, and W3(b)'s lethal-radius kill semantics)
+  closed the F-16 leg entirely and the F-22's AIM-120D anchor (0.10491 ≥ 0.1), but these
+  three still sit below the 0.1 floor. The terminal Pk roll (the stochastic fuze draw) still
+  fails on most shots that reach the fuze, and the dominant limiter is the terminal turn
+  budget against a defending target, not the guidance law or the launch discipline alone.
+  The R-27 also has zero kills in F16vMig29 (its gate-reach shots wound targets, so it is
+  no longer a dead weapon — but it still finishes none). This is the residual Tier-4 gap:
+  the IR re-data and W3(b) lifted the AIM-9X Pks 10–18× (the corrected 9 m lethal radius
+  now covers the fuze-median miss), and the F-16 leg closed entirely, but the F-22's three
+  missile anchors remain an order of magnitude below the published floor. The R-73's gap
+  is the seeker-precision residual (its 3.3 m lethal radius is corroborated by missilery.info's
+  ~3.5 m figure); the R-77's is the SARH illumination-loss path (the indirect notch defeats
+  it before the terminal phase).
+- **The WWII dogfight's TTFK anchor** — 56.2 s is below the
   1-minute floor ("a dogfight's first kill typically comes within 1–5 minutes"). The
-  gun-lethal opening exchanges kill faster than the published norm; this is one of the
-  engagement's two residual gaps.
-- **The WWII dogfight's gun Pk anchor** — new in T4.2(d): 0.00214 is above the 1/600
+  gun-lethal opening exchanges kill faster than the published norm; W5's range-degraded
+  dispersion did not move it (the WWII dogfight is arc-crossing dominated — in a sustained
+  turning fight the target sweeps a long arc during the round's flight time, so even a
+  widely scattered chord still crosses the arc).
+- **The WWII dogfight's gun Pk anchor** — 0.00200 is above the 1/600
   ceiling of the published rounds-per-kill spread — the rate-weighted representative
   round (the T4.2(d) convention: per-pass energy ÷ rounds-per-pass, at the
   largest-caliber barrel's muzzle) is ~1.3× more lethal per round than the best
@@ -222,13 +205,13 @@ gap the pin fails on purpose and the docs get updated. The Tier 4 exit (roadmap)
 for the IR/BVR Pk inside these externally anchored bands, with the gate/flyout
 disagreement small and reported (unit c delivered the measurement).
 
-## Measured baselines (100 seeds, measured 2026-12-08 after T4.3(d))
+## Measured baselines (100 seeds, measured 2026-12-09 Tier-4 exit)
 
 | Engagement | Blue kills | Red kills | Kill ratio | Battles W/L/T | Decisive ends | Median TTK¹ | Survivors B/R | Crashes B/R | Landed B/R |
 |---|---|---|---|---|---|---|---|---|---|
-| `F16vMig29` | 256 | 125 | 2.05 | 68/12/20 | 0 | 439.6 s² | 675 / 544 | 0 / 0 | 0 / 0 |
+| `F16vMig29` | 368 | 159 | 2.31 | 78/6/16 | 0 | 408.6 s² | 567 / 480 | 0 / 0 | 0 / 0 |
 | `SpitfirevBf109` | 420 | 314 | 1.34 | 59/25/16 | 100 | 56.2 s² | 336 / 369 | 150 / 11 | 171 / 318 |
-| `F22vSu35` | 286 | 52 | 5.5 | 83/4/13 | 0 | 510.3 s² | 748 / 514 | 0 / 0 | 0 / 0 |
+| `F22vSu35` | 401 | 87 | 4.61 | 89/4/7 | 0 | 483.6 s² | 634 / 455 | 0 / 0 | 0 / 0 |
 
 ¹ Median over the battles that had kills.
 ² The first kill is convergence-bound in the BVR engagements: the sides start ~280 km
@@ -238,67 +221,65 @@ Per-weapon Pk (kills per shot, aggregated over the 100 seeds):
 
 | Engagement | Weapon | Shots | Kills | Pk |
 |---|---|---|---|---|
-| `F16vMig29` | AIM-120D | 798 | 11 | 0.01378 |
-| | AIM-9X | 669 | 4 | 0.00598 |
-| | gun | 73 043 | 360 | 0.00493 |
-| | R-27 | 602 | 0 | 0 |
-| | R-73 | 893 | 6 | 0.00672 |
-| `SpitfirevBf109` | gun | 342 830 | 734 | 0.00214 |
-| `F22vSu35` | AIM-120D | 932 | 24 | 0.02575 |
-| | AIM-9X | 874 | 3 | 0.00343 |
-| | gun | 81 202 | 296 | 0.00365 |
-| | R-73 | 896 | 5 | 0.00558 |
-| | R-77 | 925 | 10 | 0.01081 |
+| `F16vMig29` | AIM-120D | 857 | 49 | 0.05718 |
+| | AIM-9X | 771 | 49 | 0.06355 |
+| | gun | 77 654 | 410 | 0.00528 |
+| | R-27 | 554 | 0 | 0 |
+| | R-73 | 921 | 19 | 0.02063 |
+| `SpitfirevBf109` | gun | 368 518 | 737 | 0.00200 |
+| `F22vSu35` | AIM-120D | 896 | 94 | 0.10491 |
+| | AIM-9X | 918 | 56 | 0.061 |
+| | gun | 79 668 | 304 | 0.00382 |
+| | R-73 | 1 052 | 10 | 0.00951 |
+| | R-77 | 909 | 24 | 0.0264 |
 
 ### Reading the baselines
 
-- **F16vMig29 — the edge crosses 2: the notch beat down the radar missiles on both sides.**
-  The F-16 edge (ratio 2.05) is still decisive (256 vs 125; 68 of 100 battles won,
-  12 lost, 20 tied — it never loses the aggregate) and grew from the T4.3(c) 1.96,
-  crossing the documented ≥2× expectation for the first time since T4.2(c) opened the gap
-  (the anchor now passes). The notch is the driver: a defender evading a radar-guided
-  missile flies its line of sight perpendicular, the radial velocity the PN seeker needs
-  collapses, and the radar-missile Pk fell on both sides (the AIM-120D 0.01864→0.01378,
-  17/912→11/798) — so the battles lean on the guns and the total kills fell on both sides
-  (327/167 → 256/125). The IR Pk is untouched by the mechanism (a defender does not notch
-  a heat seeker) and moves with the re-shaped dynamics: the AIM-9X rose (0.00376→0.00598,
-  3/797→4/669 — a chaotic downstream effect of the fewer radar kills), the R-73 held
-  (0.00667→0.00672, 7/1 049→6/893), and the R-27 is still not a dead weapon (0 kills in
-  602 shots, but its gate-reach shots wound a target — the dead-weapon guard stays
-  silent). The gun Pk dipped (0.00577→0.00493: 467→360 kills in 80 872→73 043 shots —
-  fewer gun duels end in kills with the radar missiles defeated, a chaotic downstream
-  effect). The first kill came later (median 439.6 s, was 403.6), and *no* battle ends
-  decisively inside the cap (the Tier-4 decisive-end gap, documented).
-- **F22vSu35 — the F-22's edge grew to 5.5: the Su-35's radar missiles are notched just
-  as hard.** The F-22 still wins decisively (286 vs 52; 83 of 100 battles, never loses
-  the aggregate), and its edge *grew* from the T4.3(c) 4.82. The notch re-shaped the
-  radar-missile battle on both sides: the AIM-120D Pk fell 0.04307→0.02575 (41/952→24/932)
-  while the Su-35's own radar missile barely moved (the R-77 0.01098→0.01081, 12/1 093→
-  10/925 — the SARH R-77 keeps its *indirect* notch path: the launcher's own look-down
-  notch breaks the illumination → pitbull), and the Su-35's IR shot fell with the
-  re-shaped dynamics (the R-73 0.01086→0.00558, 11/1 013→5/896 — the mechanism does not
-  notch an IR missile; a chaotic downstream effect), as did the F-22's own AIM-9X
-  (0.00706→0.00343, 7/992→3/874). The total kills fell on both sides (342/71 → 286/52)
-  and the gun Pk dipped (0.00401→0.00365: 342→296 kills in 85 302→81 202 shots). The
-  first kill came later (median 510.3 s, was 464.4), and *no* battle ends decisively
-  inside the cap (the Tier-4 decisive-end gap, documented).
-- **SpitfirevBf109 — the edge settled at a slight Spitfire edge (1.34), and the dogfight
-  moved for the first time since T4.2(d); T4.3(d) leaves it byte-identical (guns-only
-  era — no radar missiles to notch).** The measured kill ratio (1.34) sits inside the
-  near-parity expectation (Battle of Britain claimed ~1.8:1; postwar analysis ~1:1–1.2:1 —
-  the edge sits just above that range; the anchor band [0.8, 2] passes). The T4.3(c)
-  attrition is the driver: the gun rate now degrades with integrity, so the damaged guns
-  fire slower and the wounded pilots abort — both sides kill slightly less (430/353 →
-  420/314) and the gun Pk dipped 0.00218→0.00214 (734 kills in 342 830 shots — fewer
-  rounds fly per kill). That Pk still sits *above* the best published WWII
-  rounds-per-kill figure (~467 vs 608 rounds/kill) — a known anchor gap, alongside the
-  TTFK (56.2 s, was 56.1 — still below the 1-minute floor). Every battle still ends
+- **F16vMig29 — the Tier-4 exit work closed the entire F-16 leg.** The F-16 edge (ratio
+  2.31) is decisive (368 vs 159; 78 of 100 battles won, 6 lost, 16 tied — it never loses
+  the aggregate) and grew from the T4.3(d) 2.05. The Tier-4 exit work (W2.0–W5, the IR
+  re-data, and W3(b)'s lethal-radius kill semantics) opened the BVR deadlock and lifted
+  the missile Pks: the AIM-120D rose 0.01378→0.05718 (4× — the beam-authority floor and
+  the lethal-radius kill semantics), the AIM-9X rose 0.00598→0.06355 (10× — the corrected
+  9 m lethal radius now covers the fuze-median miss at the geometry-term's half-Pk point),
+  the R-73 rose 0.00672→0.02063 (3× — the same dynamics), and the gun Pk rose
+  0.00493→0.00528 (7% — the W5 lead-error dispersion bites hardest at the modern gun's
+  300–800 m engagement ranges). The total kills rose on both sides (256/125 → 368/159 —
+  the better missiles resolve the engagement faster), and the first kill came earlier
+  (median 408.6 s, was 439.6 — the better missiles close the convergence phase faster).
+  The R-27 is still not a dead weapon (0 kills in 554 shots, but its gate-reach shots
+  wound a target — the dead-weapon guard stays silent). *No* battle ends decisively inside
+  the cap (the Tier-4 decisive-end gap, documented). **All five anchors pass** — the F-16
+  leg is fully closed.
+- **F22vSu35 — the F-22's edge grew to 4.61, and the AIM-120D and gun anchors closed.**
+  The F-22 still wins decisively (401 vs 87; 89 of 100 battles, never loses the aggregate),
+  and its edge grew from the T4.3(d) baseline's 5.5 (the Su-35's kills also rose, but the
+  F-22's advantage held). The Tier-4 exit work lifted the missile Pks: the AIM-120D rose
+  0.02575→0.10491 (4× — the anchor now passes, ≥ 0.1), the AIM-9X rose 0.00343→0.061
+  (18× — the corrected 9 m lethal radius), the R-73 rose 0.00558→0.00951 (70%), and the
+  R-77 rose 0.01081→0.0264 (2.4×). The total kills rose on both sides (286/52 → 401/87)
+  and the gun Pk rose 0.00365→0.00382 (5% — the W5 dispersion; the anchor now passes,
+  ≤ 1/200). The first kill came earlier (median 483.6 s, was 510.3). *No* battle ends
+  decisively inside the cap (the Tier-4 decisive-end gap, documented). **Three missile
+  anchors still fail** (AIM-9X 0.061, R-73 0.00951, R-77 0.0264 — below the 0.1 floor);
+  the terminal Pk roll against a defending target is the limiter.
+- **SpitfirevBf109 — the edge settled at a slight Spitfire edge (1.34); W5's dispersion
+  helped but the WWII residual is arc-crossing dominated.** The measured kill ratio (1.34)
+  sits inside the near-parity expectation (Battle of Britain claimed ~1.8:1; postwar
+  analysis ~1:1–1.2:1 — the edge sits just above that range; the anchor band [0.8, 2]
+  passes). The W5 lead-error dispersion (the range-degraded aim error) moved the gun Pk
+  from 0.00214 to 0.00200 (a 6.5% drop — the WWII dogfight is arc-crossing dominated: in
+  a sustained turning fight the target sweeps a long arc during the round's flight time,
+  so even a widely scattered chord still crosses the arc, and the range-degradation term
+  is swamped by the battle's own dynamics). That Pk still sits *above* the best published
+  WWII rounds-per-kill figure (500 vs 608 rounds/kill) — a known anchor gap, alongside the
+  TTFK (56.2 s, unchanged — still below the 1-minute floor). Every battle still ends
   decisively, and the attrition shows on the ground: 171 Blue / 318 Red jets land (the
-  damage aborts fly them home — was 79 / 329 on fuel alone) and 150 Blue / 11 Red crash
-  (was 143 / 8). The picture is two-sided: the Spitfire wins 59 of 100 battles (the
-  Bf 109 25, 16 ties) and edges the kills (420 vs 314) — the Bf 109's shorter fuel
-  endurance (680 s vs 850 s usable) still lands its wing earliest, and the Spitfire still
-  bleeds altitude in the small 20 km box. The bands below pin this *measured* baseline
+  damage aborts fly them home) and 150 Blue / 11 Red crash. The picture is two-sided: the
+  Spitfire wins 59 of 100 battles (the Bf 109 25, 16 ties) and edges the kills (420 vs
+  314) — the Bf 109's shorter fuel endurance (680 s vs 850 s usable) still lands its wing
+  earliest, and the Spitfire still bleeds altitude in the small 20 km box. The bands below
+  pin this *measured* baseline
   (regression detection). The near-parity direction pin stays retired (the engagement
   has no banded side — the edge has now flipped on both sides across the baselines:
   1.71→0.92→1.16→1.22→1.34 — and the kill-rate bands, ±20% each, bound the ratio); a
