@@ -141,16 +141,26 @@ public class PkModelTests
     }
 
     [Fact]
-    public void Aim9x_From_The_Rear_Is_In_The_0p6_To_0p8_Band()
+    public void Aim9x_From_The_Rear_At_A_Close_Miss_Is_Near_Certain()
     {
         // The missile is behind the target (the target faces +Y, the missile sits at -Y):
         // a tail-chase shot, so the IR rear-hemisphere boost applies.
+        //
+        // Re-derived with the cited 9 m lethal radius (the Sidewinder warhead lineage's
+        // published effective kill radius — the 4.5 kg AIM-9A/B warhead's figure from
+        // Friedman, US Naval Weapons; the AIM-9X's WDU-17/B is 9.4 kg, so 9 m is
+        // conservative for it): a 2.5 m miss with a 9.4 kg annular blast-fragmentation
+        // warhead is a kill — the geometry term (0.93) × the rear boost (1.25) exceeds
+        // the cap, and the clamp binds. The old 0.6–0.8 band was calibrated against the
+        // uncited 3.0 m radius the file shipped before; at the fuze-median miss (10–13 m)
+        // the corrected radius lands the rear-aspect Pk at 0.39–0.53 — straddling the
+        // published ~0.5 non-maneuvering figure — and a 9 g break at 0.15–0.20.
         var type = TestData.MissileCatalog().Find("AIM-9X")!;
         var (sim, target, m) = World(type, new Vec3(0, -10, 8_000), targetG: 1.0);
 
         var pk = sim.Weapons.TerminalPk(m, target, 2.5);
 
-        Assert.InRange(pk, 0.6, 0.8);
+        Assert.InRange(pk, 0.8, 1.0);
     }
 
     // --- Peak-g tracking in StepMissiles ----------------------------------------

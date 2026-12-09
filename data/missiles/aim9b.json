@@ -10,7 +10,7 @@
   "maxTurnG": 11,
   "pk": 0.95,
   "proximity": 15,
-  "lethalRadius": 5.0,
+  "lethalRadius": 9.0,
   "seekerRange": 3000,
   "seekerError": 10,
   "minLaunchRange": 500,
