@@ -68,6 +68,26 @@ public sealed record Band
 /// radar Pk fell with the dynamics); the WWII dogfight stands byte-identical (guns-only).
 /// The eight modern-missile Pk anchors still fail in kind (the gap T4.3(c)–(d) closes).
 /// The same ±20% rule, character-preserving, on the new baseline.
+/// T4.3(c) (damage and attrition — sensors and weapons degrade with integrity, wounded
+/// missiles go inoperable, badly damaged pilots abort for home) is the seventh: the
+/// attrition pulled wounded jets out of the fight, so every baseline moved and the two
+/// BVR engagements' *decisive* ends fell to zero (the wounded bleed speed and altitude
+/// and the battle times out instead of resolving — the Tier-4 decisive-end gap,
+/// documented, not tuned away). Total kills fell on both sides of both jets (F-16
+/// 359→327 / MiG-29 193→167; F-22 390→342 / Su-35 119→71 — the Su-35's killed nearly
+/// in half), the F-16's edge grew (1.86→1.96) and the F-22's grew more (3.28→4.82),
+/// the radar-missile Pk rose on both sides (the wounded defenders are harder to shake
+/// and the merge dynamics shifted — F-16 AIM-120D 0.00999→0.01864, F-22
+/// 0.02146→0.04307), the IR Pk fell on both (the wounded launchers lose lock aspect
+/// and the serviceability gate grounds the worst-wounded — F-16 AIM-9X
+/// 0.00784→0.00376, F-22 0.02092→0.00706), and the close-range weapons fire less (the
+/// aborts pull jets out of the merge: F-16 gun shots 93 718→80 872). The WWII
+/// dogfight's baseline moved for the first time since T4.2(d): the gun rate now degrades
+/// with integrity, so even the guns-only era is no longer frozen across combat-model
+/// units (it stays byte-identical under the missile-motor mutation — no missiles fly
+/// there) — 430/353 → 420/314 (ratio 1.22→1.34, still inside the near-parity anchor)
+/// and the gun Pk 0.00218→0.00214. The eight modern-missile Pk anchors still fail in kind (the gap
+/// T4.3(d) closes). The same ±20% rule, character-preserving, on the new baseline.
 /// </summary>
 public sealed record EngagementBands
 {
@@ -129,108 +149,111 @@ public sealed record EngagementBands
 public static class ValidationBands
 {
     /// <summary>
-    /// F-16 vs MiG-29 (BVR) — the T4.3(b) baseline: the F-16 destroys 359, the MiG-29
-    /// 193 (kill ratio 1.86, 100 seeds). The IR launch doctrine (the aspect-scaled
-    /// seeker lock gate + the 500 m minimum launch range) re-shaped IR employment:
-    /// fewer IR launches (the AIM-9X 893 vs 910, the R-73 1 169 vs 1 287 — the refused
-    /// shots are the long-range head-on ones the seeker could not have locked and the
-    /// point-blank ones before the warhead arms), and the remaining IR shots are the
-    /// better aspects (the AIM-9X Pk rose 0.00659→0.00784, the R-73 0.00622→0.00684).
-    /// The edge held (1.91→1.86 — the documented ≥2× expectation stays a known anchor
-    /// gap; the guard keeps its decisive-edge floor of 1.5). The first kill comes at
-    /// about the same time (median 407.3 s, was 409.3) and one battle still ends
-    /// decisively. The radar-missile Pk moved with the re-shaped battle dynamics (the
-    /// AIM-120D 0.01424→0.00999, 14/983→10/1001 — the changed IR engagement timing
-    /// shifts who shoots whom and when; a chaotic downstream effect, not a direct IR
-    /// one) and the gun Pk fell (0.00606→0.00562: the merge geometry shifted, 581→527
-    /// gun kills). The R-27 is still not a dead weapon (0 kills, but its gate-reach
-    /// shots wound a target). T4.1e ±20% headroom, re-derived on the T4.3(b) baseline;
-    /// the zero-kill R-27 keeps its 0 floor and fixed ceiling.
+    /// F-16 vs MiG-29 (BVR) — the T4.3(c) baseline: the F-16 destroys 327, the MiG-29
+    /// 167 (kill ratio 1.96, 100 seeds). Damage and attrition re-shaped the battle:
+    /// wounded jets see less, shoot less (the serviceability gate and the degraded gun
+    /// rate), and abort below 0.35 integrity — so the close-range weapons fire less
+    /// (the AIM-9X 893→797, the R-73 1 169→1 049, the gun 93 718→80 872 shots) and
+    /// the total kills fell on both sides (359/193 → 327/167). The edge grew
+    /// (1.86→1.96 — the documented ≥2× expectation stays a known anchor gap; the
+    /// guard keeps its decisive-edge floor of 1.5), but *no* battle ends decisively
+    /// inside the cap any more (was 1; the wounded bleed out and the battle times out:
+    /// 70W / 14L / 16T by kills). The first kill comes at about the same time (median
+    /// 403.6 s, was 407.3). The radar-missile Pk rose (the AIM-120D 0.00999→0.01864,
+    /// 10/1 001→17/912 — the wounded defenders are harder to shake and the merge
+    /// dynamics shifted, a chaotic downstream effect), the IR Pk fell (the AIM-9X
+    /// 0.00784→0.00376, 7/893→3/797; the R-73 0.00684→0.00667, 8/1 169→7/1 049 — the
+    /// wounded launchers lose lock aspect and the serviceability gate grounds the
+    /// worst-wounded), and the gun Pk rose slightly (0.00562→0.00577: 527→467 kills in
+    /// fewer shots). The R-27 is still not a dead weapon (0 kills in 707 shots, but
+    /// its gate-reach shots wound a target). T4.1e ±20% headroom, re-derived on the
+    /// T4.3(c) baseline; the zero-kill R-27 keeps its 0 floor and fixed ceiling.
     /// </summary>
     public static readonly EngagementBands F16vMig29 = new()
     {
         Engagement = "F16vMig29",
-        BlueKillRate = new Band { Min = 2.872, Max = 4.308 },    // baseline 3.59 (±20%)
-        RedKillRate = new Band { Min = 0, Max = 2.316 },         // baseline 1.93 (0 floor: a more lopsided F-16 win is not a regression; 1.2× ceiling)
-        MinKillRatio = 1.5,                                     // baseline 1.86 (a decisive F-16 edge; the documented ≥2× is a known anchor gap; no upper bound)
+        BlueKillRate = new Band { Min = 2.616, Max = 3.924 },    // baseline 3.27 (±20%)
+        RedKillRate = new Band { Min = 0, Max = 2.004 },         // baseline 1.67 (0 floor: a more lopsided F-16 win is not a regression; 1.2× ceiling)
+        MinKillRatio = 1.5,                                     // baseline 1.96 (a decisive F-16 edge; the documented ≥2× is a known anchor gap; no upper bound)
         BlueMustNotLose = true,
-        TimeToFirstKill = new Band { Min = 325.84, Max = 488.76 }, // baseline 407.3 s (±20%)
+        TimeToFirstKill = new Band { Min = 322.88, Max = 484.32 }, // baseline 403.6 s (±20%)
         WeaponPk = new Dictionary<string, Band>
         {
-            ["AIM-120D"] = new Band { Min = 0.00799, Max = 0.01199 },  // baseline 0.00999 (10/1001; ±20%)
-            ["R-27"] = new Band { Min = 0, Max = 0.02 },               // baseline 0 kills (0/766) — not a dead weapon (its gate-reach shots wound a target); 0 baseline, so the ceiling stays fixed
-            ["R-73"] = new Band { Min = 0.00547, Max = 0.00821 },      // baseline 0.00684 (8/1169; ±20%)
-            ["AIM-9X"] = new Band { Min = 0.00627, Max = 0.00941 },    // baseline 0.00784 (7/893; ±20%)
-            ["gun"] = new Band { Min = 0.0045, Max = 0.00675 },       // baseline 0.00562 (527/93718; ±20%)
+            ["AIM-120D"] = new Band { Min = 0.01491, Max = 0.02237 },  // baseline 0.01864 (17/912; ±20%)
+            ["R-27"] = new Band { Min = 0, Max = 0.02 },               // baseline 0 kills (0/707) — not a dead weapon (its gate-reach shots wound a target); 0 baseline, so the ceiling stays fixed
+            ["R-73"] = new Band { Min = 0.00534, Max = 0.00801 },      // baseline 0.00667 (7/1049; ±20%)
+            ["AIM-9X"] = new Band { Min = 0.00301, Max = 0.00452 },    // baseline 0.00376 (3/797; ±20%)
+            ["gun"] = new Band { Min = 0.00462, Max = 0.00693 },       // baseline 0.00577 (467/80872; ±20%)
         },
     };
 
     /// <summary>
-    /// Spitfire vs Bf 109 (WWII dogfight) — the T4.2(d) baseline (100 seeds): the
-    /// Spitfire destroys 430, the Bf 109 353 (kill ratio 1.22) — the re-calibration
-    /// (the sea-level-equilibrium speed convention, the rate-weighted representative
-    /// round over each airframe's real guns) left a slight Spitfire edge, inside the
-    /// historical near-parity band (postwar analysis: ~1:1–1.2:1; the anchor is
-    /// [0.8, 2]). Both sides kill more than on the T4.2(c) baseline (334/288): the
-    /// Spitfire's rep. round is now its 20 mm Hispano (more lethal than the unit-(b)
-    /// .50 draft), the Bf 109's its real G-6 fit (2× 13 mm MG 131 + MG 151/20 — the
-    /// 13 mm barrels pull the rate-weighted energy down), and the gun Pk rose
-    /// 0.00113 → 0.00218 (783 kills in 359 890 shots — the battles are shorter, so
-    /// fewer rounds fly). The first kill is about the same (median 56.1 s, was 51.1 —
-    /// still below the 1-minute TTFK anchor floor), and every battle still ends
-    /// decisively. The gun Pk is *above* the best published WWII rounds-per-kill
-    /// figure (~460 vs 608 rounds/kill) — a documented model gap (the dispersion
-    /// model is the crude part; T4.3 territory), not an anchor edit. The direction
-    /// pin stays retired (the near-parity engagement has no banded side — the edge
-    /// has flipped on both sides across the baselines: 1.71 → 0.92 → 1.16 → 1.22);
-    /// the kill-rate bands (±20% each) and the gun Pk band carry the regression
-    /// detection. T4.1e headroom, re-derived on the T4.2(d) baseline.
+    /// Spitfire vs Bf 109 (WWII dogfight) — the T4.3(c) baseline (100 seeds): the
+    /// Spitfire destroys 420, the Bf 109 314 (kill ratio 1.34) — the dogfight moved
+    /// for the first time since T4.2(d): the gun rate now degrades with integrity
+    /// (T4.3(c)), so the battles are no longer mutation-invariant. The edge settled at
+    /// a slight Spitfire edge (1.22→1.34 — still inside the historical near-parity
+    /// band; the anchor is [0.8, 2]), both sides kill slightly less (430/353 →
+    /// 420/314 — the damaged guns fire slower and the wounded abort), the gun Pk
+    /// dipped 0.00218→0.00214 (734 kills in 342 830 shots — fewer rounds fly per
+    /// kill), and the first kill is about the same (median 56.2 s, was 56.1 — still
+    /// below the 1-minute TTFK anchor floor). Every battle still ends decisively, and
+    /// the attrition shows: 171 Blue / 318 Red jets land (the damage aborts fly them
+    /// home) and 150 Blue / 11 Red crash. The gun Pk is *above* the best published
+    /// WWII rounds-per-kill figure (~467 vs 608 rounds/kill) — a documented model gap
+    /// (the dispersion model is the crude part; T4.3 territory), not an anchor edit.
+    /// The direction pin stays retired (the near-parity engagement has no banded side
+    /// — the edge has flipped on both sides across the baselines: 1.71 → 0.92 → 1.16
+    /// → 1.22 → 1.34); the kill-rate bands (±20% each) and the gun Pk band carry the
+    /// regression detection. T4.1e headroom, re-derived on the T4.3(c) baseline.
     /// </summary>
     public static readonly EngagementBands SpitfirevBf109 = new()
     {
         Engagement = "SpitfirevBf109",
-        BlueKillRate = new Band { Min = 3.44, Max = 5.16 },     // baseline 4.30 (±20%)
-        RedKillRate = new Band { Min = 2.824, Max = 4.236 },    // baseline 3.53 (±20%)
-        MinKillRatio = 1.0,                                     // baseline 1.22 (a slight Spitfire edge inside the near-parity band: no decisiveness requirement; the kill-rate bands bound the ratio)
-        BlueMustNotLose = false,                                // the edge is a slight Spitfire parity (430 vs 353 kills; 50 of 100 battles Spitfire-won, 30 Bf 109-won), but the pin stays retired: the near-parity engagement has no banded side, and the edge has flipped on both sides across the baselines
-        TimeToFirstKill = new Band { Min = 44.88, Max = 67.32 }, // baseline 56.1 s (±20%)
+        BlueKillRate = new Band { Min = 3.36, Max = 5.04 },     // baseline 4.20 (±20%)
+        RedKillRate = new Band { Min = 2.512, Max = 3.768 },    // baseline 3.14 (±20%)
+        MinKillRatio = 1.0,                                     // baseline 1.34 (a slight Spitfire edge inside the near-parity band: no decisiveness requirement; the kill-rate bands bound the ratio)
+        BlueMustNotLose = false,                                // the edge is a slight Spitfire parity (420 vs 314 kills; 59 of 100 battles Spitfire-won, 25 Bf 109-won), but the pin stays retired: the near-parity engagement has no banded side, and the edge has flipped on both sides across the baselines
+        TimeToFirstKill = new Band { Min = 44.96, Max = 67.44 }, // baseline 56.2 s (±20%)
         WeaponPk = new Dictionary<string, Band>
         {
-            ["gun"] = new Band { Min = 0.00174, Max = 0.00262 }, // baseline 0.00218 (783/359890; ±20%)
+            ["gun"] = new Band { Min = 0.00171, Max = 0.00257 }, // baseline 0.00214 (734/342830; ±20%)
         },
     };
 
     /// <summary>
-    /// F-22 vs Su-35S (stealth BVR) — the T4.3(b) baseline: the F-22 destroys 390, the
-    /// Su-35 119 (kill ratio 3.28, 100 seeds) — the F-22's edge *shrank* (3.81→3.28)
-    /// but stays clear: the IR doctrine improved the IR shots on both sides (the F-22's
-    /// AIM-9X Pk rose 0.01637→0.02092, 20/1222→25/1195; the Su-35's R-73 rose
-    /// 0.00771→0.00873, 12/1557→12/1375 — fewer, better-aspect shots), while the
-    /// radar-missile Pk fell with the re-shaped battle dynamics (the AIM-120D
-    /// 0.03598→0.02146, 38/1056→23/1072; the R-77 0.01395→0.01055, 17/1219→13/1232)
-    /// and the Su-35's aggregate kills rose 103→119. The gun Pk rose (0.00408→0.00444:
-    /// 436 kills in 98 282 shots — the WVR passes are denser). The first kill comes
-    /// slightly later (median 482.9 s, was 476.2), and one battle ends decisively (was
-    /// 2). The F-22 still wins decisively (91 of 100 battles, never loses the
-    /// aggregate), and the "decisive" threshold stays at 1.5. T4.1e ±20% headroom,
-    /// re-derived on the T4.3(b) baseline; every weapon kills in the baseline, so all
-    /// five get ±20% bands.
+    /// F-22 vs Su-35S (stealth BVR) — the T4.3(c) baseline: the F-22 destroys 342, the
+    /// Su-35 71 (kill ratio 4.82, 100 seeds) — the F-22's edge *grew* (3.28→4.82):
+    /// the attrition hurt the Su-35 far more (119→71 kills — its wounded jets see less
+    /// and abort) than the F-22 (390→342), while the F-22's first-look advantage lets
+    /// it keep shooting into a degrading fight. The radar Pk rose on both sides (the
+    /// AIM-120D 0.02146→0.04307, 23/1 072→41/952; the R-77 0.01055→0.01098,
+    /// 13/1 232→12/1 093 — the wounded defenders are harder to shake), the IR Pk fell
+    /// on the F-22 side (the AIM-9X 0.02092→0.00706, 25/1 195→7/992 — the wounded
+    /// launchers lose lock aspect) and rose on the Su-35's (the R-73
+    /// 0.00873→0.01086, 12/1 375→11/1 013), and the gun Pk dipped (0.00444→0.00401:
+    /// 342 kills in 85 302 shots — the degraded gun rate and fewer merges). The first
+    /// kill comes slightly sooner (median 464.4 s, was 482.9), and *no* battle ends
+    /// decisively inside the cap any more (was 1; 90W / 2L / 8T by kills). The F-22
+    /// still wins decisively (never loses the aggregate), and the "decisive" threshold
+    /// stays at 1.5. T4.1e ±20% headroom, re-derived on the T4.3(c) baseline; every
+    /// weapon kills in the baseline, so all five get ±20% bands.
     /// </summary>
     public static readonly EngagementBands F22vSu35 = new()
     {
         Engagement = "F22vSu35",
-        BlueKillRate = new Band { Min = 3.12, Max = 4.68 },    // baseline 3.90 (±20%)
-        RedKillRate = new Band { Min = 0, Max = 1.428 },       // baseline 1.19 (0 floor: a more lopsided F-22 win is not a regression; 1.2× ceiling)
-        MinKillRatio = 1.5,                                     // baseline 3.28 (a clear F-22 edge; no upper bound)
+        BlueKillRate = new Band { Min = 2.736, Max = 4.104 },    // baseline 3.42 (±20%)
+        RedKillRate = new Band { Min = 0, Max = 0.852 },         // baseline 0.71 (0 floor: a more lopsided F-22 win is not a regression; 1.2× ceiling)
+        MinKillRatio = 1.5,                                     // baseline 4.82 (a clear F-22 edge; no upper bound)
         BlueMustNotLose = true,
-        TimeToFirstKill = new Band { Min = 386.32, Max = 579.48 }, // baseline 482.9 s (±20%)
+        TimeToFirstKill = new Band { Min = 371.52, Max = 557.28 }, // baseline 464.4 s (±20%)
         WeaponPk = new Dictionary<string, Band>
         {
-            ["AIM-120D"] = new Band { Min = 0.01716, Max = 0.02575 },  // baseline 0.02146 (23/1072; ±20%)
-            ["R-77"] = new Band { Min = 0.00844, Max = 0.01266 },      // baseline 0.01055 (13/1232; ±20%)
-            ["R-73"] = new Band { Min = 0.00698, Max = 0.01047 },      // baseline 0.00873 (12/1375; ±20%)
-            ["AIM-9X"] = new Band { Min = 0.01674, Max = 0.0251 },     // baseline 0.02092 (25/1195; ±20%)
-            ["gun"] = new Band { Min = 0.00355, Max = 0.00532 },      // baseline 0.00444 (436/98282; ±20%)
+            ["AIM-120D"] = new Band { Min = 0.03445, Max = 0.05168 },  // baseline 0.04307 (41/952; ±20%)
+            ["R-77"] = new Band { Min = 0.00878, Max = 0.01317 },      // baseline 0.01098 (12/1093; ±20%)
+            ["R-73"] = new Band { Min = 0.00869, Max = 0.01303 },      // baseline 0.01086 (11/1013; ±20%)
+            ["AIM-9X"] = new Band { Min = 0.00565, Max = 0.00847 },    // baseline 0.00706 (7/992; ±20%)
+            ["gun"] = new Band { Min = 0.00321, Max = 0.00481 },      // baseline 0.00401 (342/85302; ±20%)
         },
     };
 

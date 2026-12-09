@@ -750,7 +750,7 @@ public sealed class Pilot
             PendingKind.Evade =>
                 (sim.GetEwSuite(a.Id)?.InboundMissile ?? sim.IncomingMissileOn(a.Id)) != null,
             PendingKind.SamBreak => SamBreakWarranted(sim) != null,
-            PendingKind.Rtb => a.Fuel < BingoFuel(sim),
+            PendingKind.Rtb => a.Fuel < BingoFuel(sim) || a.Integrity < AbortIntegrity, // T4.3(c): a damage abort stays warranted (integrity only falls)
             PendingKind.EnterAttack =>
                 (d.TargetId ?? TargetId) is { } tid && ContactFor(tid) is { } c && InWeaponEnvelope(c),
             PendingKind.Disengage => DisengageWarranted(sim),
@@ -786,7 +786,12 @@ public sealed class Pilot
                 State = PilotState.Rtb;
                 StateTime = 0;
                 TaskPoint = sim.Area.BasePosition(Squadron.Faction);
-                sim.RaiseEvent(SimEventType.Fuel, $"{a.Callsign} low fuel, returning to base");
+                // T4.3(c): name the cause — the fuel call keeps its Fuel event, a damage
+                // abort is general information (there is no "damaged" event kind).
+                if (a.Fuel < BingoFuel(sim))
+                    sim.RaiseEvent(SimEventType.Fuel, $"{a.Callsign} low fuel, returning to base");
+                else
+                    sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} badly damaged, returning to base");
                 break;
             case PendingKind.EnterAttack:
                 if (d.TargetId.HasValue) TargetId = d.TargetId;
@@ -1038,12 +1043,16 @@ public sealed class Pilot
             _samBreakEngaged = false; // the RWR is quiet, or we left the envelope
         }
 
-        // 2. Fuel emergency (distance-aware bingo): return to base when the fuel drops below
-        // the bingo level — the fuel needed to reach base at the current airspeed plus the
-        // reserve to hold on arrival. A jet far from base RTBs earlier than one near it.
-        // RTB is a discrete decision: held for the reaction time (the pilot keeps its
-        // current plan meanwhile); with ReactionTime == 0 it applies immediately.
-        if (a.Fuel < BingoFuel(sim) && State != PilotState.Rtb)
+        // 2. Return to base — fuel emergency or damage (T4.3c). Fuel: the distance-aware
+        // bingo level (the fuel needed to reach base at the current airspeed plus the
+        // reserve to hold on arrival; a jet far from base RTBs earlier than one near it).
+        // Damage: a badly damaged airframe (Integrity below the abort threshold) ends the
+        // sortie — the attrition feed (a wounded pilot flies home and lands instead of
+        // keeping the fight, so a faction that bleeds damage runs out of fighters; the
+        // battle-end check reads a landed jet as out of the fight). RTB is a discrete decision: held
+        // for the reaction time (the pilot keeps its current plan meanwhile); with
+        // ReactionTime == 0 it applies immediately.
+        if ((a.Fuel < BingoFuel(sim) || a.Integrity < AbortIntegrity) && State != PilotState.Rtb)
             SetState(sim, PilotState.Rtb, PendingKind.Rtb);
 
         switch (State)
@@ -1328,6 +1337,21 @@ public sealed class Pilot
         var speed = Math.Max(a.Airspeed, a.Model.StallSpeed); // avoid a blowup when very slow
         return dist / speed * a.Model.FuelBurn + a.Model.FuelReserve;
     }
+
+    /// <summary>
+    /// The integrity level below which a pilot aborts the mission (T4.3c): a badly
+    /// damaged airframe — a missile hit that did not destroy the jet (fuze damage
+    /// 0.5–0.9) or sustained gun damage — ends the sortie. The pilot RTBs exactly like
+    /// a fuel emergency (the same discrete decision through the reaction gate) and
+    /// lands at base; a landed jet is safe but no longer flying, so the battle-end
+    /// check reads it as out of the fight and attrition can decide a battle without a
+    /// total wipeout. It sits below
+    /// <see cref="Aircraft.MissilesServiceable"/>'s 0.5 line, so the two agree: a
+    /// glancing missile hit strips the missiles but leaves the jet fighting with its
+    /// gun; a heavier hit ends the sortie. Representative doctrine value, no published
+    /// anchor (the representative-data convention). Internal for tests.
+    /// </summary>
+    internal const double AbortIntegrity = 0.35;
 
     /// <summary>
     /// Whether a contact is within visual range (WVR): the pilot's own weather-adjusted
@@ -1920,6 +1944,9 @@ public sealed class Pilot
     private bool InEnvelope(MissileType type, Contact c, double dist, double aspect)
     {
         if (Aircraft.Loadout.Count(type) <= 0) return false;
+        // T4.3(c): a wounded jet's launch systems are dead — the gate (TryLaunchMissile)
+        // refuses the shot, so the pilot does not plan it either (decision/gate agreement).
+        if (!Aircraft.MissilesServiceable) return false;
         if (aspect > type.MaxAspect) return false;
         // T4.3(b): IR launch doctrine — keep the pilot's envelope decision in step with the
         // fire gate. An IR shot beyond the aspect-scaled seeker lock range is not planned
@@ -1965,7 +1992,10 @@ public sealed class Pilot
         // RCS or jamming state. At the default 1.0 the gate is a no-op.
         if (type.IsRadarGuided && SensorRangePct < 1.0)
         {
-            var sensorRange = Aircraft.Model.RadarRange * _sensorFactor * SensorRangePct;
+            // T4.3(c): the pilot's own sensor-range model carries the damage factor too —
+            // a wounded jet's radar sees less, so it holds fire until the contact is
+            // inside the *degraded* picture (the same factor the sensors use).
+            var sensorRange = Aircraft.Model.RadarRange * _sensorFactor * Aircraft.EffectiveSensorFactor * SensorRangePct;
             if (dist >= sensorRange) return false;
         }
         // Data-link fire-control coordination: a long-range (radar-guided) shot is held

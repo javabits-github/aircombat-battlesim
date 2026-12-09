@@ -144,6 +144,29 @@ shrinking linearly to zero at skill 1 (a top-skill pilot is exactly on time). Th
 happens once per armed decision (a re-trigger of what is already pending consumes none),
 so same seed ⇒ same draws ⇒ same battle.
 
+**Damage and attrition (T4.3(c)).** Damage degrades the whole jet, not just its g: the
+`EffectiveMaxG` precedent (linear damage ramps with a floor) extends to the sensor suite
+and the weapons. `EffectiveSensorFactor` (0.5 + 0.5·Integrity) shrinks the radar, IRST,
+and IR-seeker reach — the sensors run earlier in the tick and read the observer's own
+integrity, and the pilot's sensor-range fire-control term carries the same factor
+(decision/gate agreement); visual range is the pilot's eyes and is not damageable.
+`EffectiveGunRate` (the same ramp) slows a jammed gun mount. Missiles are binary —
+`MissilesServiceable` (Integrity ≥ 0.5): a jet hit by a missile (fuze damage 0.5–0.9)
+that survives takes its launch/arming systems with it, so the fire gate (`TryLaunchMissile`,
+`TryLaunchArm`) refuses every missile and the pilot's envelope decision agrees. And a
+badly damaged pilot aborts the mission: below `AbortIntegrity` (0.35) the RTB trigger
+fires exactly like a fuel emergency (same discrete decision, same reaction gate, cause
+named in the event), the jet flies home and lands — a landed jet is safe but no longer
+flying, so the battle-end check (the flying count) reads it as out of the fight. That is
+the attrition end condition: a wing that bleeds damage runs out of fighters without a
+total wipeout — its jets abort one by one, land, and when the last one is down or home
+the battle is decided. (A jet flying home still counts until it lands or is shot down:
+a wounded jet on its way home is a real target.) The thresholds are representative doctrine
+values, no published anchor (the representative-data convention); at full integrity every
+factor is 1.0, so undamaged battles are bit-for-bit unchanged. Known gaps: a damaged
+jammer is not yet modelled (the EW side reads the pristine `JammerPower`), and ground
+units/ships keep their own simpler damage rules.
+
 ## Data-driven design
 
 The core has **no per-type classes**. Aircraft, missiles, maps and weather are plain data;

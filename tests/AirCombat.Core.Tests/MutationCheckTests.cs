@@ -25,28 +25,30 @@ namespace AirCombat.Core.Tests;
 /// no-escape integration shrinks the envelope to almost nothing and every flight collapses
 /// under drag, so the missiles that still fire (point-blank, on the launcher's inherited
 /// speed) cannot damage a defending target — the dead-weapon guard fires for every missile
-/// that shot and never damaged anything (all four in the T4.3(b) measurement: 3 / 6 / 20 /
-/// 21 shots in F16vMig29), and the Blue kill rate (2.24 &lt; 2.872), the kill ratio (1.49
-/// &lt; 1.5), the three missile Pk floors (AIM-120D 0/3, R-73
-/// 0/21, AIM-9X 0/20), and the gun Pk (0.00404 &lt; 0.0045) fall out too — 10 failing
-/// checks; only the Red kill rate (1.5 against the 2.316 ceiling), the direction, the
-/// time-to-kill (477.8 s in [325.84, 488.76]), and the R-27 Pk (0 in [0, 0.02]) stay in
-/// band. The F22vSu35 leg is the same shape (236/70: 10 failures — the Blue rate 2.36
-/// &lt; 3.12, the four Pk floors, the four guards, the gun 0.00292 &lt; 0.00355).
+/// that shot and never damaged anything (all four in the T4.3(c) measurement: 5 / 4 / 15 /
+/// 27 shots in F16vMig29), and the Blue kill rate (2.01 &lt; 2.616), the kill ratio (1.38
+/// &lt; 1.5), the three missile Pk floors (AIM-120D 0/5, R-73
+/// 0/27, AIM-9X 0/15), and the gun Pk (0.00403 &lt; 0.00462) fall out too — 10 failing
+/// checks; only the Red kill rate (1.46 against the 2.004 ceiling), the direction, the
+/// time-to-kill (480 s in [322.88, 484.32]), and the R-27 Pk (0 in [0, 0.02]) stay in
+/// band. The F22vSu35 leg is the same shape (204/40: 10 failures — the Blue rate 2.04
+/// &lt; 2.736, the four Pk floors, the four guards, the gun 0.00272 &lt; 0.00321).
 /// A 50% motor cut is subtler: the missiles still fly (slower, shorter), so the
 /// dead-weapon guard stays silent (every missile that fires still damages something).
 /// T4.1e narrowed the guard
 /// headroom to ±20% precisely so this case is no longer absorbed: measured over the
-/// T4.3(b) 100-seed baseline, halving every missile's thrust fails two checks in
-/// F16vMig29 — both Pk *ceilings* (the AIM-120D 0.02275 &gt; 0.01199, the R-73
-/// 0.01104 &gt; 0.00821: the gate's shrunken envelope
-/// admits fewer launches — 835 / 453 against the 1 001 / 1 169 baseline — and the shorter
-/// terminal flight loses less energy to seeker
-/// noise, so the Pk rises out of the band; the AIM-9X's 0.00935 now lands *inside* its
-/// re-derived band [0.00627, 0.00941]) — and four in F22vSu35 (the AIM-120D
-/// 0.03413 &gt; 0.02575 ceiling — flipped from the T4.3(a) floor failure, the R-77
-/// 0.0063 &lt; 0.00844 floor, the R-73 0.00364 &lt; 0.00698 floor — flipped from ceiling,
-/// the AIM-9X 0.00755 &lt; 0.01674 floor). <see
+/// T4.3(c) 100-seed baseline, halving every missile's thrust fails three checks in
+/// F16vMig29 — all Pk *ceilings* (the AIM-120D 0.02314 &gt; 0.02237, the R-73
+/// 0.00937 &gt; 0.00801, the AIM-9X 0.00573 &gt; 0.00452: the gate's shrunken envelope
+/// admits fewer launches — 778 / 427 / 349 against the 912 / 1 049 / 797 baseline — and
+/// the shorter terminal flight loses less energy to seeker
+/// noise, so the Pk rises out of the band; the AIM-9X flipped from *inside* its band on
+/// the T4.3(b) re-derivation to a ceiling failure here — the T4.3(c) baseline's IR Pk
+/// fell 0.00784→0.00376, dragging its ceiling down to 0.00452) — and two in F22vSu35
+/// (the R-77 0.00257 &lt; 0.00878 floor, the R-73 0.00701 &lt; 0.00869 floor — both
+/// Su-35 radar missiles; the F-22's AIM-120D 0.04385 and AIM-9X 0.00771 flipped back
+/// *inside* their bands — the T4.3(c) baseline moved their Pk, up 0.02146→0.04307 and
+/// down 0.02092→0.00706). <see
 /// cref="Halved_Missile_Motor_Fails_The_Matrix"/> pins the F-16vMiG-29 leg: the Pk /
 /// kill-rate bands, not the guard, are its detectors. (See <c>docs/validation.md</c>.)
 /// </para>
@@ -55,9 +57,9 @@ namespace AirCombat.Core.Tests;
 /// dead-motor missile is still *launched* at close range (the gate's envelope is small, not
 /// zero) and inherits the launcher's speed, so it can score point-blank; the gun is
 /// unaffected. An aggregate kill rate can therefore stay inside its band even though every
-/// missile is broken — in the T4.3(b) measurement the Red rate does (1.5 against the
-/// 2.316 ceiling; the gun does all 374 kills) — but that is a coincidence of how far the
-/// mutation moves the aggregate, not a guarantee: the Blue rate (2.24 against the 2.872
+/// missile is broken — in the T4.3(c) measurement the Red rate does (1.46 against the
+/// 2.004 ceiling; the gun does all 347 kills) — but that is a coincidence of how far the
+/// mutation moves the aggregate, not a guarantee: the Blue rate (2.01 against the 2.616
 /// floor) happens to fall out in this measurement, and a slightly different mutation size
 /// would not. The unambiguous detector is the dead-weapon guard
 /// (a weapon that fired but never produced a <c>Kill</c> or <c>Hit</c>), which the test
@@ -67,7 +69,7 @@ namespace AirCombat.Core.Tests;
 /// fail on sampling noise (a low-kill weapon dropping to zero kills trips the dead-weapon
 /// guard), so "the matrix fails" would not be a discriminating assertion. At the documented
 /// 100-seed baseline the unmutated matrix passes every check (the guard is clean after
-/// T4.3(b) — the R-27, a dead weapon on the T4.2(b) baseline, is live again; the
+/// T4.3(c) — the R-27, a dead weapon on the T4.2(b) baseline, is live again; the
 /// <c>OutcomeDistributionTests</c> canary pins that), so a failure of the mutated run is
 /// attributable to the mutation.</para>
 ///
@@ -111,9 +113,10 @@ public class MutationCheckTests
         // The T4.1e sensitivity reference: a 50% motor cut is no longer absorbed by the
         // guard headroom (±20%). The dead-weapon guard stays silent here (the halved
         // missiles still damage something), so the detectors are the Pk / kill-rate
-        // bands: assert at least one of them fails, not an exact set — in the T4.3(b)
-        // measurement it is the AIM-120D and R-73 Pk ceilings (the AIM-9X's 0.00935
-        // lands inside its re-derived band), and the set will move with the model.
+        // bands: assert at least one of them fails, not an exact set — in the T4.3(c)
+        // measurement it is all three Pk ceilings (the AIM-120D, the R-73, and the
+        // AIM-9X — which flipped from inside its band on the T4.3(b) re-derivation),
+        // and the set will move with the model.
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         var catalog = TestData.MissileCatalog();
         var mutated = new MissileCatalog(catalog.Missiles.Select(HalveThrust));

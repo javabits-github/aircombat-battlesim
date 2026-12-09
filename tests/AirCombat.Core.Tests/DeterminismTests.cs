@@ -87,8 +87,17 @@ public class DeterminismTests
     /// (the seeker can only acquire the aspects and ranges it can actually lock) and
     /// deterministic — the same-seed determinism canary still passes — so the new golden
     /// is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-08 for T4.3(c): wipeout/attrition — damage now degrades the
+    /// sensor suite's reach and the gun's rate (the `EffectiveMaxG` doctrine), a jet hit by
+    /// a missile that survives loses its launch systems, and a badly damaged pilot aborts
+    /// the mission (RTB) and lands — so wounded jets leave the fight instead of fighting on
+    /// at full effectiveness, the event sequence and the end positions move, and the
+    /// fingerprint moves. The change is intended (attrition, not just wipeout, decides a
+    /// battle) and deterministic — the same-seed determinism canary still passes — so the
+    /// new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "5a664299cd10e6e143020a5b27e0a1bfb93f497f5124a2f5fb8f9efb78a12cb4";
+    private const string ModernBattleGolden = "b4701e46bccf61bfc93ef0327582977b2e79135d35fb44007d85f11e1e443beb";
 
     [Fact]
     [Trait("Category", "Slow")]

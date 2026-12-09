@@ -200,6 +200,39 @@ public sealed class Aircraft : IEntity
     public double EffectiveMaxG => Model.MaxG * (0.45 + 0.55 * Integrity);
 
     /// <summary>
+    /// Effective sensor-suite reach after damage (T4.3c): a wounded airframe's radar,
+    /// IRST, and IR seeker lose reach — the suite keeps at least half of it (a linear
+    /// damage ramp with a 0.5 floor, the same doctrine as <see cref="EffectiveMaxG"/>:
+    /// systems degrade with integrity, never below a floor while the jet flies). Visual
+    /// range is the pilot's eyes and is not damageable. The fire gate's sensor-range term
+    /// (the pilot's <c>InEnvelope</c>) reads the same factor, so the decision and the
+    /// gate agree (the T4.3(b) agreement rule). Representative doctrine coefficients, no
+    /// published anchor (the representative-data convention).
+    /// </summary>
+    public double EffectiveSensorFactor => 0.5 + 0.5 * Integrity;
+
+    /// <summary>
+    /// Effective gun rate of fire after damage (T4.3c): a damaged gun mount jams — the
+    /// cyclic rate falls with integrity on the same 0.5-floor ramp as the sensor suite.
+    /// The gun never stops firing entirely short of death (the jet is destroyed at
+    /// Integrity ≤ 0), so the floor only ever binds wounded jets.
+    /// </summary>
+    public double EffectiveGunRate => Model.GunRatePerSecond * (0.5 + 0.5 * Integrity);
+
+    /// <summary>
+    /// Whether the missile launch/arming systems still work (T4.3c): a jet hit by a
+    /// missile (fuze damage 0.5–0.9) that survives takes the launch bar and arming wiring
+    /// with it — below half integrity the air-to-air missiles cannot be fired at all (the
+    /// gun still does, at a degraded rate). A jet hit that hard also aborts its mission
+    /// (the pilot's abort threshold, <c>Pilot.AbortIntegrity</c>, sits below this one, so
+    /// the two lines agree: a glancing missile hit strips the missiles but leaves the jet
+    /// fighting with its gun; a heavier hit ends the sortie). Binary, like the real
+    /// systems: the launch controls either work or they do not. Representative doctrine
+    /// value, no published anchor.
+    /// </summary>
+    public bool MissilesServiceable => Integrity >= 0.5;
+
+    /// <summary>
     /// The turn-limit inputs at the current state (T4.2c): dynamic pressure, available
     /// thrust, and parasitic drag at the standard-atmosphere density (the weather's
     /// sea-level variation is a second-order effect, as in <see cref="CornerSpeed"/>).

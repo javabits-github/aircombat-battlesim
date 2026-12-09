@@ -136,23 +136,23 @@ public class ExternalAnchorTests
     [Fact]
     public void The_Measured_Baseline_Passes_Only_The_Wwii_Ratio_Anchor()
     {
-        // The Spitfire dogfight's measured numbers (the T4.2(d) baseline: 430 vs 353,
-        // ratio 1.22): the ratio sits inside the near-parity band [0.8, 2] (a slight
-        // Spitfire edge, at the top of the postwar ~1:1–1.2:1 analysis) and is the only
-        // passing anchor. The gun Pk (0.00218) is above the 1/600 ceiling of the WWII
+        // The Spitfire dogfight's measured numbers (the T4.3(c) baseline: 420 vs 314,
+        // ratio 1.34): the ratio sits inside the near-parity band [0.8, 2] (a slight
+        // Spitfire edge, just above the postwar ~1:1–1.2:1 analysis) and is the only
+        // passing anchor. The gun Pk (0.00214) is above the 1/600 ceiling of the WWII
         // rounds-per-kill spread [1/4500, 1/600] — the rate-weighted representative
-        // round is ~1.3× more lethal per round than the best published figure (~460 vs
+        // round is ~1.3× more lethal per round than the best published figure (~467 vs
         // 608 rounds/kill; new in T4.2(d), the crude dispersion model is the suspect) —
-        // and the time-to-first-kill (56.1 s) is below the 1-minute floor: the
+        // and the time-to-first-kill (56.2 s) is below the 1-minute floor: the
         // gun-lethal opening exchanges (both are the known gaps the
         // OutcomeDistributionTests canary pins for this leg). The synthetic
         // representative aggregate (the canary's shape) pins all three without a battle.
-        var a = Aggregate(430, 353) with
+        var a = Aggregate(420, 314) with
         {
-            MedianTimeToFirstKill = 56.1,
+            MedianTimeToFirstKill = 56.2,
             Weapons = new Dictionary<string, WeaponOutcome>
             {
-                ["gun"] = new(359_890, 783),   // Pk 0.00218
+                ["gun"] = new(342_830, 734),   // Pk 0.00214
             },
         };
         var anchors = ExternalAnchorCatalog.SpitfirevBf109;

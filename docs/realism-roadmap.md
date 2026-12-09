@@ -696,8 +696,22 @@ canonical 33-minute battle never wipes out).
   IRCCM/flare-rejection numbers invented). Long-range IR shots are now refused by the
   gate; the rear-aspect hit-rate half of the acceptance is T4.3(c)–(d) territory (the
   gate only decides *which* shots are taken, not how they end).
-- (c) **Wipeout/attrition.** A mission-level end condition, and damage that degrades
-  sensors and weapons as well as g (the `EffectiveMaxG` precedent).
+- (c) **Wipeout/attrition** — ✅ DONE (2026-12-08). Damage now degrades the whole jet, not
+  just its g: `Aircraft.EffectiveSensorFactor` (0.5 + 0.5·Integrity, the `EffectiveMaxG`
+  doctrine) shrinks the radar/IRST/IR-seeker reach in `SensorSystem` and the pilot's
+  sensor-range fire-control term alike (decision/gate agreement; visual range is the
+  pilot's eyes and is not damageable), and `EffectiveGunRate` (the same ramp) slows a
+  jammed gun mount. Missiles are binary — `MissilesServiceable` (Integrity ≥ 0.5): a jet
+  hit by a missile (fuze damage 0.5–0.9) that survives takes its launch/arming systems with
+  it, so `TryLaunchMissile`/`TryLaunchArm` refuse every missile and the pilot's envelope
+  agrees. And the mission-level end condition: below `Pilot.AbortIntegrity` (0.35) a pilot
+  aborts the sortie exactly like a fuel emergency (same discrete decision, same reaction
+  gate, cause named in the event), flies home, and lands — the battle-end check reads a
+  landed jet as out of the fight, so a wing that bleeds damage runs out of fighters
+  without a total wipeout. At full integrity every factor is 1.0: undamaged battles are
+  bit-for-bit unchanged (only the damage path and the golden move). Known gaps: a damaged
+  jammer is not yet modelled (the EW side reads the pristine `JammerPower`), and
+  ground units/ships keep their own simpler damage rules.
 - (d) **Beam/notch evasion** in `DoEvade`, tied to the same defender model the gate uses.
 
 **Acceptance**
@@ -718,6 +732,20 @@ canonical 33-minute battle never wipes out).
     how they end. Measured: the refused shots were the long-range head-on ones, and the
     surviving IR shots are the better aspects — the IR Pk rose on both sides of both
     engagements (T4.3(b) baseline).
+  - *Progress (2026-12-08, T4.3(c)):* The mission-level end condition exists and is
+    pinned: a badly damaged pilot (integrity < 0.35) aborts the sortie exactly like a
+    fuel emergency, flies home, and lands — and the battle-end check reads a landed jet
+    as out of the fight, so a wing that bleeds damage runs out of fighters without a
+    total wipeout (`AttritionTests.Attrition_Decides_The_Battle_With_Zero_Kills`). But
+    the canonical BVR battle still does not reach a decisive end within the tick cap —
+    and T4.3(c) moved it the *wrong* way: the decisive ends fell to **0/100** on both
+    F16vMig29 and F22vSu35 (each was 1 after T4.3(b)) — the wounded jets bleed speed and
+    altitude and the battle times out instead of resolving; attrition made the jets less
+    lethal, not the battles more decisive. Documented as the Tier-4 gap, not hand-tuned
+    (the tier rule: a failure is a documented model gap, not an anchor/band edit). The
+    attrition shows where battles *do* end: the WWII dogfight's 171 Blue / 318 Red landings
+    (the damage aborts fly them home) where the T4.3(b) baseline had 79 / 329 on fuel
+    alone.
 
 **Risk:** PN changes every missile outcome; land it after T4.1 so the harness can tell an
 improvement from a regression.
@@ -728,13 +756,16 @@ improvement from a regression.
 
 - IR and BVR Pk in the canonical matchups sit inside externally anchored bands, and the
   gate/flyout disagreement is small and reported.
-  - *Progress (2026-12-08, T4.3(a)–(b)):* PN is in the live `Steer` (the high-crossing
-    miss distance falls, ~21.5 m → ~12.5 m across 20 seeds) and the IR launch doctrine is
+  - *Progress (2026-12-08, T4.3(a)–(c)):* PN is in the live `Steer` (the high-crossing
+    miss distance falls, ~21.5 m → ~12.5 m across 20 seeds), the IR launch doctrine is
     in the gate (the long-range head-on IR shots are refused; the surviving IR shots are
-    the better aspects — the IR Pk rose on both sides of both engagements). The eight
-    modern-missile Pk anchors (0–0.021 measured vs a 0.1 floor) are the gap T4.3(c)–(d)
-    closes; the gate/flyout disagreement is deliberate and reported (the gate keeps its
-    coarser lead-point predictor as a launch filter).
+    the better aspects — the IR Pk rose on both sides of both engagements), and damage
+    now degrades the whole jet — sensor reach, gun rate, missile serviceability — with a
+    damage abort that decides battles by attrition (T4.3(c)). The eight modern-missile
+    Pk anchors (0–0.043 measured vs a 0.1 floor) are the gap T4.3(d) closes — T4.3(c)
+    moved their values (the radar Pk rose, the IR Pk fell) but not their shape; the
+    gate/flyout disagreement is deliberate and reported (the gate keeps its coarser
+    lead-point predictor as a launch filter).
 - The harness fails on a deliberate regression (mutation check) and on a dead weapon.
 - A prop's speed and a fighter's turn are physical (no clamp plateau, no lumped
   sustained/instantaneous conflation).

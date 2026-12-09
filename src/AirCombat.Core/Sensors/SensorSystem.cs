@@ -193,15 +193,22 @@ public sealed class SensorSystem
             // unaffected: they do not emit. Note the one-tick lag: this reads the RadarOn
             // the pilot set at the end of the *previous* tick (the sensors run before the
             // pilots in the tick), the same deliberate-lag pattern as the jammer read.
-            var radarRange = a.RadarOn ? a.Model.RadarRange * w.SensorFactor : 0;
+            // T4.3(c): airframe damage shrinks the sensor suite's reach — the linear
+            // damage ramp with a 0.5 floor (Aircraft.EffectiveSensorFactor), the same
+            // doctrine as EffectiveMaxG. It rides the radar range here, the IR lock and
+            // IRST ranges below (the seeker/IRST are electronics too), and the SEAD
+            // ground-radar range further down; visual range is the pilot's eyes and is
+            // not damageable. At full integrity the factor is 1.0 — undamaged battles
+            // are bit-for-bit unchanged.
+            var radarRange = a.RadarOn ? a.Model.RadarRange * w.SensorFactor * a.EffectiveSensorFactor : 0;
             var visualRange = a.Model.VisualRange * w.Visibility * (1.0 - 0.5 * w.Precipitation);
             var ir = _sim.MissileCatalog.FindIr();
-            var irLockRange = ir != null ? ir.LockRange * w.MissileFactor : 0;
+            var irLockRange = ir != null ? ir.LockRange * w.MissileFactor * a.EffectiveSensorFactor : 0;
             // IRST (T2.4): the observer's passive infrared search. Clouds and precipitation
             // absorb IR, so the weather factor applies up front; the target's aspect and
             // altitude factors are applied per target below (they are properties of the
             // target, like RCS). 0 = no IRST fitted (the pre-IRST eras).
-            var irstRange = a.Model.IrstRange * w.IrFactor;
+            var irstRange = a.Model.IrstRange * w.IrFactor * a.EffectiveSensorFactor;
 
             // T3.1c: a better pilot gets a better track out of the same sensor — skill
             // scales the radar contact quality (0.85 at skill 0 .. 1.15 at skill 1, 1.0
@@ -362,7 +369,7 @@ public sealed class SensorSystem
             var groundContacts = new List<Contact>(4);
             if (a.RadarOn)
             {
-                var groundRange = a.Model.RadarRange * w.SensorFactor;
+                var groundRange = a.Model.RadarRange * w.SensorFactor * a.EffectiveSensorFactor; // T4.3(c): damage shrinks the suite's SEAD reach too
                 foreach (var g in _sim.GroundUnits)
                 {
                     if (!g.Alive || g.Faction == a.Faction) continue;

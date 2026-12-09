@@ -52,6 +52,11 @@ public sealed class WeaponsSystem
         if (!target.Alive || target.Faction == launcher.Faction) return false;
         if (!launcher.Alive) return false;
         if (launcher.Loadout.Count(type) <= 0) return false;
+        // T4.3(c): a jet hit by a missile that survives takes its launch/arming systems
+        // with it — below half integrity the missiles cannot be fired at all (the gun
+        // still does, at a degraded rate: Aircraft.EffectiveGunRate). The pilot's
+        // InEnvelope carries the same check (the decision/gate agreement rule).
+        if (!launcher.MissilesServiceable) return false;
 
         // Fire gate on the sensor estimate (honest), not the true position/aspect.
         var estPos = targetContact.EstimatedPosition;
@@ -239,6 +244,7 @@ public sealed class WeaponsSystem
         if (emitter is not { Alive: true } || emitter.Faction == launcher.Faction) return false;
         if (!launcher.Alive) return false;
         if (launcher.Loadout.Count(type) <= 0) return false;
+        if (!launcher.MissilesServiceable) return false; // T4.3(c): a wounded jet's launch systems are dead (as in TryLaunchMissile)
 
         var dist = (emitterEstimate - launcher.Pos).Length;
         if (dist < 100) return false; // too close to launch
@@ -474,8 +480,10 @@ public sealed class WeaponsSystem
         var accuracy = shooter.Skill * (1.0 - aspect / maxAspect) * (1.0 - 0.4 * dist / maxRange);
 
         // The gun's cyclic rate (rounds/s): the airframe's spec (T4.2b), or the generic
-        // gun's 20 — accumulated so fractional rounds carry over.
-        var acc = (_gunAccum.TryGetValue(shooter.Id, out var a) ? a : 0.0) + shooter.Model.GunRatePerSecond * dt;
+        // gun's 20, scaled by damage (T4.3c: EffectiveGunRate — a jammed gun mount fires
+        // slower on the same 0.5-floor damage ramp as the sensor suite); accumulated so
+        // fractional rounds carry over.
+        var acc = (_gunAccum.TryGetValue(shooter.Id, out var a) ? a : 0.0) + shooter.EffectiveGunRate * dt;
         var rounds = (int)acc;
         _gunAccum[shooter.Id] = acc - rounds;
         rounds = Math.Min(rounds, shooter.Loadout.GunAmmo);
