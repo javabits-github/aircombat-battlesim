@@ -65,10 +65,26 @@ public sealed class Contact
     /// IRST track never is (it is a passive awareness picture — coarse and RCS-independent,
     /// so it tells the pilot a stealth target is out there, but it is not a fire-control
     /// solution; the pilot launches on its radar/IR/visual fix instead).
+    ///
+    /// <para><b>The fire-and-forget exemption.</b> An ARH missile (<see
+    /// cref="MissileType.IsFireAndForget"/>) homes on its <i>own</i> seeker after launch —
+    /// the launcher's track only cues it and feeds midcourse updates. A jamming-degraded
+    /// but <i>fresh</i> radar fix is therefore launch-worthy for one even below the quality
+    /// bar: the terminal acquisition does not ride the launcher's track the way a SARH's
+    /// illumination does. A SARH (or anything else) keeps the full bar. The exemption
+    /// relaxes the radar quality bar only — coasted tracks and IRST pictures stay
+    /// never-launch-worthy for every weapon, and the IR/visual exception is unchanged.</para>
     /// </summary>
-    public bool IsLaunchWorthy(double minQuality) =>
+    /// <param name="minQuality">The skill-scaled quality bar for a radar track
+    /// (<see cref="MinQualityForSkill"/>).</param>
+    /// <param name="fireAndForget">The weapon being launched is fire-and-forget (an ARH):
+    /// a fresh radar fix suffices, the quality bar does not apply. Default false — every
+    /// existing caller and every non-ARH weapon is unchanged.</param>
+    public bool IsLaunchWorthy(double minQuality, bool fireAndForget = false) =>
         !IsCoasted && Source is not SensorType.InfraredSearch &&
-        (Source is SensorType.Infrared or SensorType.Visual || Quality >= minQuality);
+        (Source is SensorType.Infrared or SensorType.Visual
+         || (fireAndForget && Source is SensorType.Radar)
+         || Quality >= minQuality);
 
     /// <summary>
     /// The minimum track quality a pilot of the given skill will launch on (0..1). Shot

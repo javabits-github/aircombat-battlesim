@@ -763,6 +763,42 @@ public class SensorSystemTests
     }
 
     [Fact]
+    public void A_Fire_And_Force_Arh_Launches_On_A_Fresh_Jammed_Track_Below_The_Bar()
+    {
+        // W2.1b: an ARH missile homes on its own seeker after launch — the launcher's
+        // track only cues it and feeds midcourse updates. A jamming-degraded but fresh
+        // (non-coasted) radar fix is launch-worthy for it even below the skill bar; the
+        // same track is below the bar for a SARH, whose terminal homing rides the
+        // launcher's illumination (a poor track predicts a poor shot).
+        var jammed = Track(0.4, SensorType.Radar, coasted: false);
+        Assert.True(jammed.IsLaunchWorthy(Contact.MinQualityForSkill(0.5), fireAndForget: true),
+            "a fresh jammed radar fix cues a fire-and-forget ARH");
+        Assert.False(jammed.IsLaunchWorthy(Contact.MinQualityForSkill(0.5), fireAndForget: false),
+            "the same track is below the bar for a non-fire-and-forget weapon");
+    }
+
+    [Fact]
+    public void Fire_And_Force_Never_Blesses_A_Coasted_Or_Irst_Track()
+    {
+        // The exemption relaxes the radar quality bar only. A coasted track is a pure
+        // prediction, not a fix; an IRST picture is passive awareness, not a fire-control
+        // solution — neither is launch-worthy for any weapon, fire-and-forget or not.
+        Assert.False(Track(0.9, SensorType.Radar, coasted: true).IsLaunchWorthy(0.45, fireAndForget: true));
+        Assert.False(Track(0.8, SensorType.InfraredSearch, coasted: false).IsLaunchWorthy(0.45, fireAndForget: true));
+    }
+
+    [Fact]
+    public void Fire_And_Force_Keeps_The_Ir_Visual_And_Above_Bar_Exceptions()
+    {
+        // A fresh IR/visual lock stays launch-worthy for everything (the flag only ever
+        // rides a radar missile), and an above-bar radar track is launch-worthy with or
+        // without it — the exemption never lowers anything else.
+        Assert.True(Track(0.1, SensorType.Infrared, coasted: false).IsLaunchWorthy(0.45, fireAndForget: true));
+        Assert.True(Track(0.1, SensorType.Visual, coasted: false).IsLaunchWorthy(0.45, fireAndForget: true));
+        Assert.True(Track(0.8, SensorType.Radar, coasted: false).IsLaunchWorthy(0.45, fireAndForget: true));
+    }
+
+    [Fact]
     public void Skill_Scales_The_Observers_Radar_Track_Quality()
     {
         // Two observers with the same radar at the same position see the same target: the

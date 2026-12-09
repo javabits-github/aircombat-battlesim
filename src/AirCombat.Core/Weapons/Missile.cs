@@ -66,6 +66,24 @@ public sealed class MissileType
     /// </summary>
     public bool IsSemiActive => IsRadarGuided && FoxNumber == 2;
 
+    /// <summary>
+    /// Whether this missile is <b>fire-and-forget</b>: an active-radar (ARH, Fox 3) seeker
+    /// that acquires and homes on the target autonomously after launch — the launcher's
+    /// radar is not needed for the kill. Derived from the Fox convention, like
+    /// <see cref="IsSemiActive"/>: an ARH (or an anti-radiation missile, Fox 3) is
+    /// <c>true</c>; a SARH (Fox 2 — its terminal homing rides the launcher's
+    /// illumination), an IR (Fox 1), or a command-guided SAM (Fox 0) is <c>false</c>.
+    ///
+    /// <para>The flag relaxes the <i>launcher's</i> track-quality requirement at the
+    /// launch decision (the <c>fireAndForget</c> exemption in
+    /// <see cref="Contact.IsLaunchWorthy"/>): the launcher's track cues the missile and
+    /// feeds its midcourse updates, but the terminal acquisition is the missile's own
+    /// seeker — a jamming-degraded yet <i>fresh</i> (non-coasted) radar fix is enough
+    /// to launch one. A SARH keeps the full quality bar: a poor launcher track predicts
+    /// a poor illumination the missile's semi-active seeker cannot work with.</para>
+    /// </summary>
+    public bool IsFireAndForget => IsRadarGuided && FoxNumber == 3;
+
     /// <summary>Flight speed (m/s).</summary>
     public required double Speed { get; init; }
     /// <summary>Maximum range (m, energy-limited).</summary>

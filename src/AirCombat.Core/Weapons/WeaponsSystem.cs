@@ -97,8 +97,11 @@ public sealed class WeaponsSystem
         // (predicted) or low-quality track is not launch-worthy — firing on a stale or
         // jammed track wastes the missile. Shot discipline scales with skill (T3.1c):
         // a poor pilot fires on a marginal track, a top-skill pilot holds fire until it
-        // is good.
-        if (!targetContact.IsLaunchWorthy(Contact.MinQualityForSkill(launcher.Skill))) return false;
+        // is good. W2.1b: the fire-and-forget exemption mirrors the pilot's — an ARH
+        // (Fox 3) homes on its own seeker, so a fresh jamming-degraded radar fix cues
+        // it; a SARH keeps the full bar. Same predicate, same flag: decision and gate
+        // agree (the T4.3(c) rule).
+        if (!targetContact.IsLaunchWorthy(Contact.MinQualityForSkill(launcher.Skill), type.IsFireAndForget)) return false;
         // T2.1(b): the launch envelope from the energy model (launch altitude/speed + target
         // altitude + the target's radial velocity), not the scalar LaunchRange. The no-escape
         // range (the range within which the missile can close on a fleeing target) is the

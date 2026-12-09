@@ -1984,8 +1984,12 @@ public sealed class Pilot
         // Track-quality gate: a coasted (predicted) or low-quality track is not
         // launch-worthy — firing on a stale or jammed track wastes the missile. Shot
         // discipline scales with skill (T3.1c): a poor pilot fires on a marginal track,
-        // a top-skill pilot holds fire until it is good.
-        if (!c.IsLaunchWorthy(Contact.MinQualityForSkill(Aircraft.Skill)))
+        // a top-skill pilot holds fire until it is good. W2.1b: the fire-and-forget
+        // exemption — an ARH homes on its own seeker after launch, so a fresh
+        // (non-coasted) radar fix cues it even when jamming has degraded the track's
+        // quality below the bar; a SARH keeps the full bar. The gate
+        // (WeaponsSystem.TryLaunchMissile) mirrors the same predicate and flag.
+        if (!c.IsLaunchWorthy(Contact.MinQualityForSkill(Aircraft.Skill), type.IsFireAndForget))
         {
             // Emission-control relaxation (T2.4b): a stealth airframe flying silent
             // (radar off) may hold only a passive (IRST) picture of its target, and a

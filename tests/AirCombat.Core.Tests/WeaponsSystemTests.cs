@@ -1102,6 +1102,72 @@ public class WeaponsSystemTests
             $"expected the active shot to keep homing on the data-linked picture (closest {activeMiss:F0} m)");
     }
 
+    // --- W2.1b: the fire-and-forget launch-quality exemption -------------------------
+    // The jamming quality cliff (T3.2(a)) collapses a radar track's quality inside the
+    // jammer's envelope, below the skill-scaled launch bar — so a BVR engagement against
+    // a jamming defender degenerates to visual-range shots. An ARH missile homes on its
+    // *own* seeker after launch: the launcher's track only cues it and feeds midcourse
+    // updates, so a jamming-degraded but fresh (non-coasted) radar fix is enough to
+    // launch one. A SARH keeps the full bar — its terminal homing rides the launcher's
+    // illumination, and a poor track predicts a poor shot.
+
+    [Fact]
+    public void Only_Active_Radar_Missiles_Are_Fire_And_Forget()
+    {
+        // The exemption is driven by the type's own Fox convention (the catalog's data):
+        // Fox 3 (ARH) is fire-and-forget; SARH (Fox 2), IR (Fox 1), and the
+        // command-guided SAM (Fox 0) are not.
+        var catalog = TestData.MissileCatalog();
+        foreach (var name in new[] { "AIM-120D", "Meteor", "R-77", "PL-15", "ARM" })
+            Assert.True(catalog.Find(name)!.IsFireAndForget, $"{name}: an active-radar missile is fire-and-forget");
+        foreach (var name in new[] { "AIM-7", "R-27" })
+            Assert.False(catalog.Find(name)!.IsFireAndForget, $"{name}: a semi-active missile needs the launcher's radar");
+        foreach (var name in new[] { "AIM-9X", "R-73", "SAM" })
+            Assert.False(catalog.Find(name)!.IsFireAndForget, $"{name}: not an active-radar missile");
+    }
+
+    [Fact]
+    public void The_Gate_Launches_An_Arh_On_A_Fresh_Jammed_Track_But_Holds_A_Sarh()
+    {
+        // The gate half of the exemption (the pilot's InEnvelope mirrors the same
+        // predicate and flag — decision/gate agreement, the T4.3(c) rule): the same
+        // jamming-degraded but fresh radar fix (quality 0.40, below the 0.45 bar for a
+        // default-skill launcher) launches the ARH and holds the SARH. Geometry is the
+        // illumination test's proven-flying 50 km shot — only the Fox number and the
+        // track quality differ.
+        var sim = NewBigSim();
+        static MissileType Bvr(string name, int fox) => new()
+        {
+            Name = name, FoxNumber = fox, IsRadarGuided = true,
+            Speed = 1_372, MaxRange = 90_000, LaunchRange = 90_000, LockRange = 90_000,
+            MaxAspect = 1.5, MaxTurnG = 40, Pk = 0.55, Proximity = 25,
+            SeekerRange = 40_000, SeekerError = 8,
+        };
+        var arh = Bvr("ARH", 3);
+        var sarh = Bvr("SARH", 2);
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 100_000, 8_000),
+            new Loadout().WithMissile(arh, 4).WithMissile(sarh, 4));
+        launcher.Heading = 0; // north
+        var target = NewAircraft(sim, Faction.Red, new Vec3(100_000, 150_000, 8_000));
+        target.Heading = 0; target.Speed = 300; // fleeing north
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        // A jamming-degraded but fresh (non-coasted) radar fix: quality 0.40 < 0.45.
+        var jammed = new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = target.Pos,
+            EstimatedVelocity = target.Velocity,
+            Range = 50_000, Quality = 0.40, Source = SensorType.Radar,
+        };
+
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, jammed, sarh),
+            "a SARH must hold on a track below the quality bar — its terminal homing needs the launcher's illumination");
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, jammed, arh),
+            "an ARH launches on a fresh (non-coasted) radar fix even below the bar — its own seeker does the acquisition");
+        Assert.Single(sim.Missiles);
+    }
+
     /// <summary>
     /// Launch a BVR missile at a target 50 km out (beyond its 40 km seeker range), guide
     /// it for 5 s on a radar illumination picture, then drop the launcher's *own* radar

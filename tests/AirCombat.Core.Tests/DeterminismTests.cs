@@ -124,8 +124,16 @@ public class DeterminismTests
     /// (a real seeker's authority degrades on a beam aspect, it does not vanish) and
     /// deterministic — the same-seed determinism canary still passes — so the new
     /// golden is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-09 for W2.1b (the fire-and-forget launch exemption): an
+    /// ARH (Fox 3) missile now launches on a fresh — even jamming-degraded — radar fix,
+    /// below the skill-scaled quality bar; a SARH keeps the bar. *Which* missiles fire
+    /// against a jamming defender changes (the BVR deadlock opens), so the event sequence
+    /// and the fingerprint moved. The change is intended (the missile's own seeker does
+    /// the terminal acquisition — the launcher's track only cues it) and deterministic —
+    /// the same-seed determinism canary still passes — so the new golden is the correct
+    /// pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "2ec725f267292f21cbf388b892b638d84126624489ff9499964ff9887b5a49d7";
+    private const string ModernBattleGolden = "cec75715523bdbfd48b14534145f77f256cb14455b3e83e87f6aee28a46b4f1b";
 
     [Fact]
     [Trait("Category", "Slow")]
