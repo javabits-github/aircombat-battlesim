@@ -26,9 +26,9 @@ namespace AirCombat.Core.Tests;
 ///
 /// <para><b>The assertion is a hit</b> (the proximity fuse fired and the terminal Pk roll
 /// succeeded — <see cref="ShotOutcome.Kill"/> or <see cref="ShotOutcome.Hit"/>), matching
-/// the roadmap's acceptance wording ("…hits"). A single hit deals 0.5–0.9 integrity
-/// damage, so one shot against a full-integrity target wounds rather than destroys: the
-/// canary pins the flyout (the shot reaches the target), not the damage model.</para>
+/// the roadmap's acceptance wording ("…hits"). W3(b): a detonation inside the warhead's
+/// lethal radius is now a kill (outside it, a wound) — the canary still pins the flyout
+/// (the shot reaches the target), not which side of the lethal radius the fuze lands on.</para>
 ///
 /// <para><b>The T4.3(a) high-crossing canary is different.</b> It asserts the <b>miss
 /// distance</b> falls (a 20-seed sweep under PN, bound 17 m), not a hit — the terminal Pk

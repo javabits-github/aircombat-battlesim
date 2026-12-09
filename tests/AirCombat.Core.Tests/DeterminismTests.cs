@@ -132,8 +132,16 @@ public class DeterminismTests
     /// the terminal acquisition — the launcher's track only cues it) and deterministic —
     /// the same-seed determinism canary still passes — so the new golden is the correct
     /// pin.</para>
+    /// <para>Re-pinned 2026-12-09 for W3(b) (the lethal-radius kill): a warhead that
+    /// detonates inside its lethal radius is now a kill instead of a wound — the
+    /// canonical battle's hit outcomes, the Kill/Hit event sequence, and the jets that
+    /// end the battle alive all change, and the fingerprint moved. The change is
+    /// intended (fragmentation inside the lethal radius is an airframe kill; the old
+    /// wound-everything semantics let a pristine jet survive any single missile) and
+    /// deterministic — the same-seed determinism canary still passes — so the new golden
+    /// is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "cec75715523bdbfd48b14534145f77f256cb14455b3e83e87f6aee28a46b4f1b";
+    private const string ModernBattleGolden = "a7f966eeee12867792d23f8bd7347d00cc77a2814eef5d69e4ed8d8c19cc7a66";
 
     [Fact]
     [Trait("Category", "Slow")]

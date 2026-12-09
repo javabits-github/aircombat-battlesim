@@ -912,17 +912,14 @@ public sealed class WeaponsSystem
                 var pk = target is Aircraft a2 ? TerminalPk(m, a2, fuseDist) : TerminalPkStatic(m, fuseDist);
                 if (_sim.Rng.NextDouble() < pk)
                 {
-                    var killed = false;
-                    if (target is Aircraft a3)
-                    {
-                        ApplyDamage(a3, 0.5 + _sim.Rng.NextDouble() * 0.4, LauncherName(m));
-                        killed = !a3.Alive;
-                    }
-                    else if (target is GroundUnit g3)
-                    {
-                        ApplyDamageToGround(g3, 0.5 + _sim.Rng.NextDouble() * 0.4, LauncherName(m));
-                        killed = !g3.Alive;
-                    }
+                    // W3(b): the consequence of a successful roll is the detonation
+                    // distance — inside the warhead's lethal radius it is a kill, not a
+                    // wound (see the ApplyMissileHit* helpers).
+                    var killed = target is Aircraft a3
+                        ? ApplyMissileHitOnAircraft(a3, fuseDist, m.Type, LauncherName(m))
+                        : target is GroundUnit g3
+                            ? ApplyMissileHitOnGround(g3, fuseDist, m.Type, LauncherName(m))
+                            : false;
                     _sim.RaiseEvent(SimEventType.Hit, $"{m.Type.Name} hit {displayName}");
                     RecordShot(m, killed ? ShotOutcome.Kill : ShotOutcome.Hit, fuseDist);
                 }
@@ -953,12 +950,65 @@ public sealed class WeaponsSystem
         if (!target.Alive) return;
         target.Integrity -= amount;
         if (target.Integrity <= 0)
+            DestroyGroundUnit(target, sourceName);
+    }
+
+    /// <summary>
+    /// Destroy a ground unit: the emitter goes dark and the kill is raised. Shared by
+    /// the attrition path (<see cref="ApplyDamageToGround"/>) and the warhead path
+    /// (<see cref="ApplyMissileHitOnGround"/>).
+    /// </summary>
+    private void DestroyGroundUnit(GroundUnit target, string sourceName)
+    {
+        target.Alive = false;
+        target.Integrity = 0.0;
+        target.RadarState = RadarState.Off; // a destroyed emitter goes dark
+        _sim.RaiseEvent(SimEventType.Kill, $"{target.Name} destroyed by {sourceName}");
+    }
+
+    /// <summary>
+    /// W3(b): the consequence of a successful missile fuze roll against an aircraft. A
+    /// warhead that detonates **inside its lethal radius** is a kill, not a wound: the
+    /// fragmentation energy density at that range is catastrophic for an airframe (the
+    /// geometry term in <see cref="TerminalPk"/> already treats the lethal radius as
+    /// "the Pk halves here" — inside it, a successful roll destroys the target; the
+    /// probability of the roll itself is unchanged). Outside the lethal radius the old
+    /// wound semantics apply (0.5–0.9 integrity damage — a hit that survives wounds and
+    /// degrades the jet per the T4.3(c) attrition model; a wounded target can still be
+    /// finished off). Before W3(b) every successful roll was a wound, so a single
+    /// missile hit could never kill a pristine jet — kills came only from second hits,
+    /// which the external Pk anchors (and the physics) do not support.
+    /// </summary>
+    /// <returns>True if the target was destroyed by this hit.</returns>
+    internal bool ApplyMissileHitOnAircraft(Aircraft target, double fuseDist, MissileType type, string sourceName)
+    {
+        if (!target.Alive) return false;
+        if (fuseDist <= type.EffectiveLethalRadius)
         {
-            target.Alive = false;
-            target.Integrity = 0.0;
-            target.RadarState = RadarState.Off; // a destroyed emitter goes dark
-            _sim.RaiseEvent(SimEventType.Kill, $"{target.Name} destroyed by {sourceName}");
+            FlightModel.Destroy(target, sourceName);
+            _sim.RaiseEvent(SimEventType.Kill, $"{target.Callsign} destroyed by {sourceName}");
+            return true;
         }
+        ApplyDamage(target, 0.5 + _sim.Rng.NextDouble() * 0.4, sourceName);
+        return !target.Alive;
+    }
+
+    /// <summary>
+    /// W3(b): the missile fuze consequence against a ground unit — the same lethal-radius
+    /// kill semantics as <see cref="ApplyMissileHitOnAircraft"/> (a SAM site hit inside
+    /// the warhead's lethal radius is destroyed; outside it, the wound semantics apply).
+    /// </summary>
+    /// <returns>True if the unit was destroyed by this hit.</returns>
+    internal bool ApplyMissileHitOnGround(GroundUnit target, double fuseDist, MissileType type, string sourceName)
+    {
+        if (!target.Alive) return false;
+        if (fuseDist <= type.EffectiveLethalRadius)
+        {
+            DestroyGroundUnit(target, sourceName);
+            return true;
+        }
+        ApplyDamageToGround(target, 0.5 + _sim.Rng.NextDouble() * 0.4, sourceName);
+        return !target.Alive;
     }
 
     // --- T3.2(c): anti-radiation seeking (home-on-jam + ARM/SEAD) ---------------------
