@@ -1641,6 +1641,46 @@ public class WeaponsSystemTests
             "a slower round (715 m/s) must scatter wider than a faster one (1020 m/s)");
     }
 
+    [Fact]
+    public void Aim_Error_Grows_Super_Linearly_With_Range()
+    {
+        // W5 — the WWII gun-Pk suspect (docs/validation.md): the fixed sight cone alone
+        // did not degrade with range the way real gunnery does. The lead-error term
+        // (½·a·tGo²) makes the second doubling of range cost more error than the first:
+        // the impact displacement grows with the square of the round's time of flight.
+        const double acc = 0.3, df = 0.17, v = 850;
+        var e300 = GunPhysics.AimError(300, acc, df, v);
+        var e600 = GunPhysics.AimError(600, acc, df, v);
+        var e1200 = GunPhysics.AimError(1200, acc, df, v);
+        Assert.True(e300 < e600 && e600 < e1200, "aim error must grow with range");
+        Assert.True(e1200 - e600 > e600 - e300,
+            $"the second 600 m must cost more error than the first ({e1200 - e600:F1} vs {e600 - e300:F1} m)");
+    }
+
+    [Fact]
+    public void Aim_Error_Falls_With_Muzzle_Velocity()
+    {
+        // A faster round arrives sooner (smaller tGo) — less time for the target to
+        // maneuver off the lead point — so at the same range and accuracy it carries
+        // less lead error and scatters less.
+        var slow = GunPhysics.AimError(800, 0.25, 0.15, 800);
+        var fast = GunPhysics.AimError(800, 0.25, 0.15, 1100);
+        Assert.True(fast < slow,
+            $"a faster round must carry less lead error ({fast:F1} vs {slow:F1} m)");
+    }
+
+    [Fact]
+    public void Aim_Error_Vanishes_At_Full_Accuracy_And_Grows_With_Inaccuracy_And_Cone()
+    {
+        // Both error sources scale with the shooter's inaccuracy: a fully accurate shot
+        // scatters nothing, and a wider sight cone scatters more at the same skill.
+        Assert.Equal(0.0, GunPhysics.AimError(800, 1.0, 0.15, 900), 9);
+        Assert.True(GunPhysics.AimError(800, 0.5, 0.15, 900) < GunPhysics.AimError(800, 0.1, 0.15, 900),
+            "a more accurate shot must scatter less");
+        Assert.True(GunPhysics.AimError(800, 0.3, 0.15, 900) < GunPhysics.AimError(800, 0.3, 0.25, 900),
+            "a wider sight cone must scatter more");
+    }
+
     // --- Decoy → re-acquire (R7) ---------------------------------------------------
 
     [Fact]

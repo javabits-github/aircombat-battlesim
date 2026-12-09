@@ -509,9 +509,13 @@ public sealed class WeaponsSystem
         // Lead the (estimated) target to where it will be when the round arrives.
         var aim = estPos + targetContact.EstimatedVelocity * tGo;
 
-        // Aim error: worse with distance and low skill; the coefficient is the gun's
-        // own (T4.2b) — the round's muzzle velocity and its mounting shape it.
-        var err = (1.0 - accuracy) * dist * model.DispersionFactor;
+        // Aim error (W5): the sight cone — worse with distance and low skill, its
+        // coefficient the gun's own (T4.2b: muzzle velocity and mounting shape it) —
+        // plus the lead error: the aim point is tGo seconds ahead, and the target's
+        // maneuvering during that flight displaces the impact point ~½·a·tGo², so the
+        // error degrades super-linearly with range, the way real gunnery does (the
+        // WWII gun-Pk suspect, docs/validation.md). See GunPhysics.AimError.
+        var err = GunPhysics.AimError(dist, accuracy, model.DispersionFactor, bulletSpeed);
         aim += new Vec3(
             (_sim.Rng.NextDouble() * 2 - 1) * err,
             (_sim.Rng.NextDouble() * 2 - 1) * err,

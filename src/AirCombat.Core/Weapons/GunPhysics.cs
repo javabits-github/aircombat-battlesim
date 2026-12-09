@@ -11,8 +11,10 @@ namespace AirCombat.Core.Weapons;
 ///
 /// <para>A model that declares no gun spec (all four gun fields zero) is the <i>generic
 /// gun</i>: exactly the legacy constants (20 rounds/s, 1000 m/s, 0.02 damage, the base
-/// dispersion) — a spec-less airframe (the fictional Fencer, hand-built test models)
-/// keeps byte-identical gun behaviour.</para>
+/// sight cone) — a spec-less airframe (the fictional Fencer, hand-built test models)
+/// keeps the legacy sight behaviour; the W5 lead-error term applies to every gun, and a
+/// spec-less round flies at the generic 1000 m/s, so its lead window is the reference
+/// one.</para>
 /// </summary>
 public static class GunPhysics
 {
@@ -36,6 +38,36 @@ public static class GunPhysics
 
     /// <summary>A wing-mounted gun's dispersion multiplier (its barrels are offset from the aim point).</summary>
     public const double WingDispersionFactor = 1.25;
+
+    /// <summary>
+    /// The lumped defensive-maneuver acceleration (m/s², ≈2.5 g) that drives the lead-error
+    /// term of <see cref="AimError"/> (W5): the lead solution points a round at where the
+    /// target will be <c>tGo = dist/v</c> seconds from now, but a target that maneuvers
+    /// during that flight displaces the impact point by roughly ½·a·tGo² (a doubly
+    /// integrated acceleration). That is the range degradation real gunnery has — the
+    /// fixed sight cone alone did not degrade with range (the WWII gun-Pk suspect,
+    /// docs/validation.md) — and it is why a slower round (longer tGo) scatters wider at
+    /// a given range. A lumped constant, like the missile's induced-drag factor: the
+    /// target's actual effort varies, but its defensive-burst scale does not.
+    /// </summary>
+    public const double LeadManeuverAcceleration = 24.5;
+
+    /// <summary>
+    /// The aim error (m) of a round fired at <paramref name="dist"/> meters by a shooter
+    /// of <paramref name="accuracy"/>, through a gun whose sight coefficient is
+    /// <paramref name="dispersionFactor"/> and whose round flies at
+    /// <paramref name="muzzleVelocity"/> m/s. Two error sources: the sight cone — the
+    /// fraction of range a fully inaccurate round scatters over, the gun's own coefficient
+    /// (T4.2b) — and the lead error (W5) — the target's maneuvering during the round's
+    /// flight time, ~½·a·tGo², which grows with the square of the time of flight (so
+    /// super-linearly with range, and inversely with muzzle velocity). Both scale with
+    /// the shooter's inaccuracy (1 − accuracy).
+    /// </summary>
+    public static double AimError(double dist, double accuracy, double dispersionFactor, double muzzleVelocity)
+    {
+        var tGo = dist / muzzleVelocity;
+        return (1.0 - accuracy) * (dist * dispersionFactor + 0.5 * LeadManeuverAcceleration * tGo * tGo);
+    }
 
     /// <summary>
     /// Damage per direct hit for a round of the given kinetic energy (J): the reference

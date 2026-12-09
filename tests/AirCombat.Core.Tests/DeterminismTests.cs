@@ -140,8 +140,15 @@ public class DeterminismTests
     /// wound-everything semantics let a pristine jet survive any single missile) and
     /// deterministic — the same-seed determinism canary still passes — so the new golden
     /// is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-09 for W5 (the lead-error dispersion): the aim error now
+    /// carries a lead-error term (½·a·tGo²) on top of the fixed sight cone — the range
+    /// degradation real gunnery has (the WWII gun-Pk suspect, docs/validation.md). The
+    /// canonical battle's merge-phase gun fights scatter wider at range, so their hit
+    /// outcomes, damage, and survivors change, and the fingerprint moved. The change is
+    /// intended and deterministic — the same-seed determinism canary still passes — so
+    /// the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "a7f966eeee12867792d23f8bd7347d00cc77a2814eef5d69e4ed8d8c19cc7a66";
+    private const string ModernBattleGolden = "f66ff545f9ad525d1a0f0bee7a276c8e73fe0515803727f671646921fbdaf4b1";
 
     [Fact]
     [Trait("Category", "Slow")]

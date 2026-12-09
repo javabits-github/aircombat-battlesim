@@ -256,10 +256,13 @@ public sealed class AircraftModel
         : GunPhysics.GenericDamage;
 
     /// <summary>
-    /// The aim-error coefficient (fraction of range at full inaccuracy, T4.2b): the base
+    /// The sight-error coefficient (fraction of range at full inaccuracy, T4.2b): the base
     /// 0.15, scaled by the round's time of flight (a slower round lets the target move
     /// off the aim point more: √(1000/v)) and by the mounting (a wing mount scatters
-    /// 25% wider). A spec-less (generic) gun is exactly the legacy 0.15.
+    /// 25% wider). A spec-less (generic) gun is exactly the legacy 0.15. The lead-error
+    /// term (W5 — the target's maneuvering during the round's flight time) is added on
+    /// top by <see cref="Weapons.GunPhysics.AimError"/>; this coefficient stays the
+    /// gun's own sight cone.
     /// </summary>
     public double DispersionFactor =>
         GunPhysics.BaseDispersion
