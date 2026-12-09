@@ -252,8 +252,11 @@ public class PilotTests
     /// Set up a pilot evading a missile at the given bearing (from the aircraft) and
     /// range, with the given speed and altitude, and return the pilot after one update
     /// tick. Only the pilot is updated (not the flight model), so the geometry is stable.
+    /// The missile's seeker type defaults to the built-in IR; <paramref name="type"/>
+    /// swaps it (T4.3(d): the radar-guided types take the notch).
     /// </summary>
-    private Pilot EvadeSetup(double speed, double alt, double bearing, double range)
+    private Pilot EvadeSetup(double speed, double alt, double bearing, double range,
+        MissileType? type = null)
     {
         var sim = NewSim();
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, alt));
@@ -267,7 +270,7 @@ public class PilotTests
 
         var m = new Missile(sim.NextId())
         {
-            Type = MissileTypes.Ir,
+            Type = type ?? MissileTypes.Ir,
             LauncherId = 999,
             Faction = Faction.Red,
             TargetId = a.Id,
@@ -299,6 +302,46 @@ public class PilotTests
         var pilot = EvadeSetup(speed, alt, bearing, range);
         Assert.Equal(PilotState.Evade, pilot.State);
         Assert.Equal(expected, pilot.ActiveManeuver);
+    }
+
+    /// <summary>
+    /// The same selection table for a <b>radar-guided</b> missile (T4.3(d)): the notch is
+    /// the radar-seeker countermeasure — fly the missile's line of sight perpendicular and
+    /// hold it (the PN command dies with the closing speed). It wins over the energy bands
+    /// (a radar missile in the terminal band is notched whatever the speed/altitude), but
+    /// the committed-missile branches still come first: one behind has already been notched
+    /// or passed (the lag-displacement roll), one within 2 km is committed (the break).
+    /// </summary>
+    [Theory]
+    [InlineData(ManeuverKind.Notch, 300, 5_000, 0, 3_000)]                   // moderate, mid, ahead
+    [InlineData(ManeuverKind.Notch, 300, 5_000, Math.PI / 2, 3_000)]         // moderate, mid, on side
+    [InlineData(ManeuverKind.Notch, 500, 10_000, 0, 3_000)]                  // fast, high: notch beats the shed
+    [InlineData(ManeuverKind.Notch, 150, 5_000, 0, 3_000)]                   // slow, close: notch beats the gain
+    [InlineData(ManeuverKind.LagDisplacementRoll, 300, 5_000, Math.PI, 3_000)] // behind: roll beats the notch
+    [InlineData(ManeuverKind.Break, 300, 5_000, 0, 1_000)]                   // very close, high: break beats the notch
+    [InlineData(ManeuverKind.GunsDefense, 300, 1_000, 0, 1_000)]             // very close, low: break beats the notch
+    public void Evade_Selection_Radar_Guided_Missiles_Get_The_Notch(
+        ManeuverKind expected, double speed, double alt, double bearing, double range)
+    {
+        var pilot = EvadeSetup(speed, alt, bearing, range, MissileTypes.Arh);
+        Assert.Equal(PilotState.Evade, pilot.State);
+        Assert.Equal(expected, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void The_Same_Geometry_Notches_A_Radar_Missile_But_Not_An_IR_One()
+    {
+        // The seeker type is the whole difference (T4.3(d)): a heat seeker is not a Doppler
+        // seeker — flying its line of sight perpendicular does not blind it, so the IR
+        // missile keeps the energy/geometry picks (the table above), while the radar one is
+        // notched. The honest basis is the RWR threat library's seeker-type read — the same
+        // one the pitbull state and the radio call use (no god view).
+        var radar = EvadeSetup(300, 5_000, 0, 3_000, MissileTypes.Arh);
+        var ir = EvadeSetup(300, 5_000, 0, 3_000);
+        Assert.Equal(PilotState.Evade, radar.State);
+        Assert.Equal(ManeuverKind.Notch, radar.ActiveManeuver);
+        Assert.Equal(PilotState.Evade, ir.State);
+        Assert.Equal(ManeuverKind.DefensiveSplit, ir.ActiveManeuver);
     }
 
     /// <summary>
@@ -504,7 +547,7 @@ public class PilotTests
         var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_220, 20_500, alt),
             new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0);
         sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
-        var target = NewAircraft(sim, Faction.Red, new Vec3(20_220, 25_000, alt)); // 4.5 km ahead, in the IR envelope
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_220, 23_000, alt)); // 2.5 km ahead, in the IR envelope (T4.3(b): the aspect-scaled seeker lock)
         sim.Aircraft.Add(target);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(leader); sq.Members.Add(wingman);
@@ -669,8 +712,9 @@ public class PilotTests
         var sim = NewSim();
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
         sim.Aircraft.Add(a);
-        // 5 km ahead: inside the IR envelope (8 km) and inside visual range (6 km) — WVR.
-        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 25_000, 8_000));
+        // 2.5 km ahead: inside the IR's aspect-scaled seeker lock (T4.3(b)) and inside
+        // visual range (6 km) — WVR.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 22_500, 8_000));
         sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
@@ -746,8 +790,9 @@ public class PilotTests
         // a re-shot at the same WVR target), so the post-launch spread runs to completion.
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 1));
         sim.Aircraft.Add(a);
-        // 5 km ahead: inside the IR envelope (8 km) and inside visual range (6 km) — WVR.
-        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 25_000, 8_000));
+        // 2.5 km ahead: inside the IR's aspect-scaled seeker lock (T4.3(b)) and inside
+        // visual range (6 km) — WVR.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 22_500, 8_000));
         sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
@@ -762,7 +807,7 @@ public class PilotTests
         Assert.Equal(ManeuverKind.CombatSpread, pilot.ActiveManeuver);
 
         // Run the 5 s combat spread to completion, then a few more ticks: the maneuver is
-        // over, so the pilot navigates to the intercept point (5 km away — close enough
+        // over, so the pilot navigates to the intercept point (2.5 km away — close enough
         // that NavigateTo drops the afterburner).
         for (var i = 0; i < 55; i++)
             pilot.Update(sim, 0.1);
@@ -919,7 +964,7 @@ public class PilotTests
     {
         var sim = NewSim();
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
-        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 25_000, 8_000)); // 5 km ahead, in envelope
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 22_500, 8_000)); // 2.5 km ahead, in envelope (T4.3(b): the aspect-scaled seeker lock)
         var c = NewAircraft(sim, Faction.Red, new Vec3(30_000, 30_000, 8_000)); // NOT in A's picture
         sim.Aircraft.Add(a); sim.Aircraft.Add(b); sim.Aircraft.Add(c);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -962,13 +1007,14 @@ public class PilotTests
         var pilot = new Pilot { Aircraft = a, Squadron = sq };
         sim.AddPilot(pilot);
 
-        // The sensor *estimate* is due north (straight ahead) — 5 km, in the IR envelope.
+        // The sensor *estimate* is due north (straight ahead) — 2.5 km, in the IR envelope
+        // (T4.3(b): the aspect-scaled seeker lock).
         a.Contacts.Add(new Contact
         {
             TargetId = b.Id,
-            EstimatedPosition = new Vec3(20_000, 25_000, 8_000), // due north
+            EstimatedPosition = new Vec3(20_000, 22_500, 8_000), // due north
             EstimatedVelocity = Vec3.Zero,
-            Range = 5_000,
+            Range = 2_500,
             Quality = 1.0,
             Source = SensorType.Radar,
         });
@@ -1124,7 +1170,7 @@ public class PilotTests
         Assert.Contains("Bandit", RadioCalls(sim)[^1]);
 
         // The contact closes into the IR envelope → the pilot transitions to Attack.
-        contact.EstimatedPosition = new Vec3(20_000, 25_000, 8_000); // 5 km ahead, in envelope
+        contact.EstimatedPosition = new Vec3(20_000, 22_500, 8_000); // 2.5 km ahead, in envelope (T4.3(b))
         pilot.Update(sim, 0.1);
 
         Assert.Contains(RadioCalls(sim), m => m.Contains("Weapons free"));
@@ -1144,7 +1190,7 @@ public class PilotTests
         var sim = NewSim();
         var loadout = new Loadout().WithMissile(type, 4);
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), loadout, heading: 0);
-        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 25_000, 8_000)); // 5 km ahead, in every AAM envelope
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 22_500, 8_000)); // 2.5 km ahead, in every AAM envelope (T4.3(b): the IR's aspect-scaled lock is 2.8 km)
         sim.Aircraft.Add(a); sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
@@ -1228,16 +1274,46 @@ public class PilotTests
     [Fact]
     public void The_Sensor_Gate_Does_Not_Affect_Ir_Missiles()
     {
-        // Radar range 5 km, gate 0.9 → 4.5 km. The contact at 5.5 km is outside the gate
-        // but inside the IR's 8 km launch range: the IR is not radar-guided, so it
-        // launches regardless of the gate.
-        var (sim, pilot, a, b) = GateSetup(5_000, 0.9, MissileTypes.Ir, 5_500);
+        // Radar range 2.5 km, gate 0.9 → 2.25 km. The contact at 2.5 km is outside the gate
+        // but inside the IR's aspect-scaled seeker lock (T4.3(b): 2.8 km at the
+        // unknown-aspect anchor): the IR is not radar-guided, so it launches regardless of
+        // the gate.
+        var (sim, pilot, a, b) = GateSetup(2_500, 0.9, MissileTypes.Ir, 2_500);
 
         pilot.Update(sim, 0.1);
 
         Assert.Equal(PilotState.Attack, pilot.State);
         Assert.Single(sim.Missiles);
         Assert.Contains(RadioCalls(sim), m => m.Contains("Fox 1"));
+    }
+
+    [Fact]
+    public void An_Ir_Shot_Beyond_The_AspectScaled_Lock_Is_Not_Taken()
+    {
+        // T4.3(b): the pilot's envelope decision agrees with the fire gate (the codebase's
+        // explicit agreement rule). A head-on contact at 5 km is beyond the IR's
+        // front-aspect seeker lock (0.4× the 4 km lock = 1.6 km): the pilot does not plan
+        // the shot — it stays Engage with no missile and no Fox 1 — because the gate would
+        // refuse it anyway. (The tail-chase side of the pair is the gate test
+        // Ir_Rear_Aspect_Inside_The_Full_Lock_Is_Taken; the canary pins the fly-out.)
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 25_000, 8_000), heading: Math.PI);
+        sim.Aircraft.Add(a); sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactFlying(b, a.Pos, Math.PI));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Engage, pilot.State);
+        Assert.Empty(sim.Missiles);
+        Assert.DoesNotContain(RadioCalls(sim), m => m.Contains("Fox 1"));
     }
 
     // --- Emission control (T2.4b): silent stealth attack entry ----------------------
@@ -1538,7 +1614,7 @@ public class PilotTests
 
         // The contact closes into the IR envelope → the pilot transitions to Attack and
         // launches on the same tick.
-        contact.EstimatedPosition = new Vec3(20_000, 25_000, 8_000); // 5 km ahead, in envelope
+        contact.EstimatedPosition = new Vec3(20_000, 22_500, 8_000); // 2.5 km ahead, in envelope (T4.3(b))
         pilot.Update(sim, 0.1);
 
         // Both the "Weapons free" transition call and the "Fox 1" launch call are made —

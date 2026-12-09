@@ -70,6 +70,13 @@ public sealed class MissileTypeFile
     /// re-acquire (a decoy is permanent). Optional — defaults to 0.
     /// </summary>
     public double ReacquireDelay { get; set; }
+    /// <summary>
+    /// Minimum launch range (m) (T4.3(b)): closer than this, no launch — the warhead has
+    /// not armed and the seeker has not acquired. Optional — defaults to 0 (the universal
+    /// 100 m physical floor applies). The IR missiles declare a representative arming +
+    /// acquisition distance.
+    /// </summary>
+    public double MinLaunchRange { get; set; }
 
     // --- Energy model (T2.1) -------------------------------------------------------
     // All optional; 0 = absent (the legacy constant-speed model). A file that declares
@@ -138,6 +145,8 @@ public sealed class MissileTypeFile
             throw new InvalidDataException($"Missile '{Name}': seekerError must be non-negative (got {SeekerError}).");
         if (ReacquireDelay < 0)
             throw new InvalidDataException($"Missile '{Name}': reacquireDelay must be non-negative (got {ReacquireDelay}).");
+        if (MinLaunchRange < 0)
+            throw new InvalidDataException($"Missile '{Name}': minLaunchRange must be non-negative (got {MinLaunchRange}).");
         if (LoftAngle < 0)
             throw new InvalidDataException($"Missile '{Name}': loftAngle must be non-negative (got {LoftAngle}).");
         // The energy fields: 0 = absent (the documented legacy-model sentinel); negative is garbage.
@@ -166,6 +175,7 @@ public sealed class MissileTypeFile
             SeekerRange = SeekerRange,
             SeekerError = SeekerError,
             ReacquireDelay = ReacquireDelay,
+            MinLaunchRange = MinLaunchRange,
             LaunchMass = LaunchMass,
             PropellantMass = PropellantMass,
             BoostThrust = BoostThrust,

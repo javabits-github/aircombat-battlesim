@@ -169,7 +169,9 @@ public class BfmRegressionTests
     {
         var sim = NewBattle();
         // Blue is mid-speed (300 m/s) and Red (fast, 450 m/s) attacks it from the side with
-        // IR missiles. Red opens 3.4 km out so its missile's seeker stays live through the
+        // IR missiles. Red opens 2.6 km out — inside the IR's aspect-scaled seeker lock
+        // (T4.3(b): the crossing aspect reads ≈0.7–0.85× the 4 km lock as Red swings around)
+        // — so its missile's seeker stays live through the
         // merge (an active pursuit, not a lost round coasting off): the missile turns hard on
         // Blue and the aspect sweeps around quickly. As Red swings around, Blue is the one
         // being chased: in its rear hemisphere at guns/missile range, energy-rich and not yet
@@ -179,7 +181,7 @@ public class BfmRegressionTests
         var blue = AddFighter(sim, Faction.Blue,
             new Vec3(20_000, 20_000, 8_000), new Vec3(0, 300, 0), Guns());
         var red = AddFighter(sim, Faction.Red,
-            new Vec3(23_400, 20_000, 8_000), new Vec3(-450, 0, 0),
+            new Vec3(22_600, 20_000, 8_000), new Vec3(-450, 0, 0),
             new Loadout().WithMissile(MissileTypes.Ir, 4));
         sim.RecordStartingAircraft();
 

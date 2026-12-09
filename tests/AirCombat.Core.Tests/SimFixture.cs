@@ -85,6 +85,25 @@ public static class SimFixture
     };
 
     /// <summary>
+    /// A sensor contact on <paramref name="target"/> as seen from <paramref name="from"/>,
+    /// with a velocity estimate: the target flies at <paramref name="targetHeading"/>
+    /// (rad, the heading convention) at <paramref name="speed"/> m/s. The IR launch gate
+    /// (T4.3(b)) reads the estimated velocity to resolve the target's signature aspect, so
+    /// tests of the aspect-scaled lock need a contact that carries one;
+    /// <see cref="ContactOn"/> leaves it at zero (the unknown-aspect anchor).
+    /// </summary>
+    public static Contact ContactFlying(Aircraft target, Vec3 from, double targetHeading,
+        double speed = 300, SensorType source = SensorType.Radar) => new()
+    {
+        TargetId = target.Id,
+        EstimatedPosition = target.Pos,
+        EstimatedVelocity = Vec3.FromHeading(targetHeading) * speed,
+        Range = (target.Pos - from).Length,
+        Quality = 1.0,
+        Source = source,
+    };
+
+    /// <summary>
     /// A sensor contact on <paramref name="target"/> as seen from <paramref name="from"/>:
     /// the true position (a perfect estimate), the true range, full quality, from
     /// <paramref name="source"/>. Tests that need a noisy estimate override the fields.

@@ -45,6 +45,7 @@ public class ManeuverTests
     [InlineData(ManeuverKind.Break, ManeuverScope.Solo, ManeuverPurpose.Defensive)]
     [InlineData(ManeuverKind.Scissors, ManeuverScope.Solo, ManeuverPurpose.Defensive)]
     [InlineData(ManeuverKind.LagDisplacementRoll, ManeuverScope.Solo, ManeuverPurpose.Defensive)]
+    [InlineData(ManeuverKind.Notch, ManeuverScope.Solo, ManeuverPurpose.Defensive)]
     [InlineData(ManeuverKind.LowYoYo, ManeuverScope.Solo, ManeuverPurpose.Energy)]
     [InlineData(ManeuverKind.HighYoYo, ManeuverScope.Solo, ManeuverPurpose.Energy)]
     [InlineData(ManeuverKind.UnloadedExtension, ManeuverScope.Solo, ManeuverPurpose.Energy)]

@@ -663,20 +663,133 @@ to `LaunchRange`). Battles rarely reach a decision (0 decisive ends in 10 BVR se
 canonical 33-minute battle never wipes out).
 
 **Changes**
-- (a) **Proportional navigation** in `Steer`, using the seeker's track for the closing
-  velocity; keep the CA estimate as the seeker model.
-- (b) **IR launch doctrine.** Aspect- and range-dependent IR gates; flare susceptibility
-  scaled by aspect; a minimum launch range; the rear-aspect Pk boost respected by the
-  gate.
-- (c) **Wipeout/attrition.** A mission-level end condition, and damage that degrades
-  sensors and weapons as well as g (the `EffectiveMaxG` precedent).
-- (d) **Beam/notch evasion** in `DoEvade`, tied to the same defender model the gate uses.
+- (a) **Proportional navigation** — ✅ DONE (2026-12-08). `GuidanceLaw.PnAcceleration`
+  (`a = N·V_c·λ̇`, N = 4, the closing speed clamped at zero so a non-closing aspect gets no
+  command instead of a reversed one) replaces the lead-point extrapolation in all three
+  `Steer` call sites (terminal seeker, midcourse datalink, pitbull); the CA acceleration
+  estimate stays part of the seeker model (recorded for the pitbull) but is no longer
+  extrapolated into an intercept point. A high-crossing shot's miss distance falls (~21.5 m
+  → ~12.5 m across 20 seeds; the acceptance pin). The launch gate's two-body mirror keeps
+  its coarser lead-point predictor — a deliberate T4.3(a) boundary: the gate is a launch
+  filter, and leaving it on the old law keeps the AI's fire decisions (and the validation
+  baseline) untouched while the live fly-out gets the real law.
+- (b) **IR launch doctrine** — ✅ DONE (2026-12-08). The IR seeker now acquires on the
+  target's *signature aspect*: `IrPhysics.SignatureAspect` (the angle between the target's
+  heading and the bearing from the target to the observer — 0 = the cold nose faces the
+  observer, ±π = the exhaust plume does) scales the lock range through the reviewed
+  `IrPhysics.AspectFactor` (front 0.4× / side 0.7× / rear 1.0×, linear ramp) and the
+  weather factor (`IrPhysics.SeekerLockRange`). `WeaponsSystem.TryLaunchMissile` refuses an
+  IR shot beyond that aspect-scaled lock — the seeker could not acquire it at launch — and
+  the pilot's `InEnvelope` carries the same check (the decision/gate agreement rule). The
+  gate reads the contact's estimated position + velocity (honest sensing); a zero-velocity
+  estimate resolves the unknown aspect to the side anchor (0.7×, the mean of the front→rear
+  ramp — the same convention as `MissileKinematics.RadialAspect`). No new lock-range
+  numbers: the gate reuses each type's `LockRange` data. A new optional `minLaunchRange`
+  field (default 0 → the universal 100 m floor) carries the warhead-arming +
+  seeker-acquisition distance — 500 m on the 8 IR data files and the built-in IR, a
+  representative value with no published anchor (the representative-data convention); the
+  radar files leave it absent. The rear-aspect Pk boost needs no new mechanism: the gate
+  and the T2.2b flare model (`DecoyProbability`) read the *same* signature geometry with
+  the same sign convention — the exhaust side is the hot side for the seeker lock, the
+  rear-hemisphere Pk boost, and the flare effectiveness alike — pinned by a consistency
+  test. Flare susceptibility is unchanged (the T2.2b model is already aspect-scaled; no
+  IRCCM/flare-rejection numbers invented). Long-range IR shots are now refused by the
+  gate; the rear-aspect hit-rate half of the acceptance is T4.3(c)–(d) territory (the
+  gate only decides *which* shots are taken, not how they end).
+- (c) **Wipeout/attrition** — ✅ DONE (2026-12-08). Damage now degrades the whole jet, not
+  just its g: `Aircraft.EffectiveSensorFactor` (0.5 + 0.5·Integrity, the `EffectiveMaxG`
+  doctrine) shrinks the radar/IRST/IR-seeker reach in `SensorSystem` and the pilot's
+  sensor-range fire-control term alike (decision/gate agreement; visual range is the
+  pilot's eyes and is not damageable), and `EffectiveGunRate` (the same ramp) slows a
+  jammed gun mount. Missiles are binary — `MissilesServiceable` (Integrity ≥ 0.5): a jet
+  hit by a missile (fuze damage 0.5–0.9) that survives takes its launch/arming systems with
+  it, so `TryLaunchMissile`/`TryLaunchArm` refuse every missile and the pilot's envelope
+  agrees. And the mission-level end condition: below `Pilot.AbortIntegrity` (0.35) a pilot
+  aborts the sortie exactly like a fuel emergency (same discrete decision, same reaction
+  gate, cause named in the event), flies home, and lands — the battle-end check reads a
+  landed jet as out of the fight, so a wing that bleeds damage runs out of fighters
+  without a total wipeout. At full integrity every factor is 1.0: undamaged battles are
+  bit-for-bit unchanged (only the damage path and the golden move). Known gaps: a damaged
+  jammer is not yet modelled (the EW side reads the pristine `JammerPower`), and
+  ground units/ships keep their own simpler damage rules.
+- (d) **Beam/notch evasion** — ✅ DONE (2026-12-08). A pilot evading a **radar-guided**
+  missile now flies its line of sight perpendicular and holds it — the classic counter to a
+  Doppler/PN seeker. New `ManeuverKind.Notch` (defensive, solo, a 6 s safety cap between
+  the break's 3 s and the defensive spiral's 8 s — the live loop re-selects it while the
+  missile lives, so the total hold can exceed the cap) + the `BfmController.Notch` law:
+  turn toward the away-side beam proportional to how far the aspect still is from it
+  (saturating at max turn — a head-on start turns as hard as a break), then hold wings
+  straight through the notch (never turning back toward the missile if the aspect
+  overshoots), level flight, full afterburner. The exit is the defensive family's
+  (the reference has swung ≥ 90° around the nose — the missile is behind); a transient
+  range opening does *not* end it. Selection (`SelectEvadeManeuver`): the notch sits after
+  the committed-missile branches (one behind has already been notched or passed — the lag
+  roll; one within 2 km is committed — the break) and before the fast/slow energy bands,
+  and the F-pole override still wins (a jet that cannot out-turn the missile escapes with
+  energy). The honest basis is the RWR threat library's seeker-type read — the same one the
+  pitbull state and the radio call use; an IR missile gets no notch (a heat seeker is not a
+  Doppler seeker — the beam break and the energy maneuvers remain its counters). The
+  physical mechanism needs no seeker-level blind: the PN closing-speed clamp (T4.3(a)) is
+  it — at the beam the radial velocity the seeker sees collapses toward zero and the PN
+  command (clamped at zero) dies with it, for any PN-guided missile, radar or IR alike
+  (geometrically honest: a perpendicular flyer also zeroes the range rate). A seeker-level
+  track-blind was deliberately *not* added: it would break the high-crossing acceptance pin
+  (a crossing target has radial ≈ 0 but is being engaged) and contradict ARH
+  notch-resistance reality; SARH keeps its existing indirect path (launcher look-down
+  notch → illumination loss → pitbull). The gate's defender mirrors the phase
+  (`MissileKinematics.Intercept`): a radar-guided type holds the beam level for the notch
+  duration before the same escape phase, an IR type keeps the plain 3 s break — otherwise
+  the gate would bless shots the fly-out defeats. The memo's type hash now includes the
+  guidance flag (the defender profile reads it; a collision would let the first caller's
+  profile win — regression-pinned), and the stale "guided exactly as the live Steer"
+  remark (left over from T4.3(a)) is corrected: the gate keeps its coarser lead-point
+  predictor as a launch filter. Known simplification: no seeker-level notch resistance for
+  ARH — documented, the PN clamp defeats them anyway.
 
 **Acceptance**
 - A high-crossing shot's miss distance falls with PN versus the current steer.
 - IR shots inside 5 km rear-aspect hit at a plausible rate; long-range IR shots are not
   taken.
 - A canonical BVR battle can reach a decisive end within the tick cap.
+  - *Progress (2026-12-08, T4.3(b)):* "long-range IR shots are not taken" is enforced —
+    the aspect-scaled seeker lock gate refuses an IR shot beyond the range the seeker can
+    acquire at that aspect (pinned: a 4 km head-on shot against an AIM-9X — beyond its
+    3.2 km front-aspect lock — is refused; a 3 km head-on shot inside the front lock is
+    taken). The tail-chase half settles at 1 km in the acceptance test: at 5 km the
+    *pre-existing* no-escape envelope (T2.1b) binds first (measured no-escape 1519 m
+    against a 300 m/s fleeing target — the boost-only AIM-9X cannot intercept a running
+    target at that range), not the new gate; the refusal side proves the gate's aspect
+    contribution. The rear-aspect *hit rate* is the remaining half: the gate decides which
+    shots are taken, and the outcome distribution decides how they end (T4.3(c)–(d),
+    delivered — see the (d) progress note below: the hit-rate half stays open). Measured:
+    the refused shots were the long-range head-on ones, and the surviving IR shots are
+    the better aspects — the IR Pk rose on both sides of both engagements (T4.3(b)
+    baseline).
+  - *Progress (2026-12-08, T4.3(c)):* The mission-level end condition exists and is
+    pinned: a badly damaged pilot (integrity < 0.35) aborts the sortie exactly like a
+    fuel emergency, flies home, and lands — and the battle-end check reads a landed jet
+    as out of the fight, so a wing that bleeds damage runs out of fighters without a
+    total wipeout (`AttritionTests.Attrition_Decides_The_Battle_With_Zero_Kills`). But
+    the canonical BVR battle still does not reach a decisive end within the tick cap —
+    and T4.3(c) moved it the *wrong* way: the decisive ends fell to **0/100** on both
+    F16vMig29 and F22vSu35 (each was 1 after T4.3(b)) — the wounded jets bleed speed and
+    altitude and the battle times out instead of resolving; attrition made the jets less
+    lethal, not the battles more decisive. Documented as the Tier-4 gap, not hand-tuned
+    (the tier rule: a failure is a documented model gap, not an anchor/band edit). The
+    attrition shows where battles *do* end: the WWII dogfight's 171 Blue / 318 Red landings
+    (the damage aborts fly them home) where the T4.3(b) baseline had 79 / 329 on fuel
+    alone.
+  - *Progress (2026-12-08, T4.3(d)):* the notch is implemented and pinned — a pilot
+    evading a radar-guided missile flies its line of sight perpendicular and holds it
+    (the `Notch` law; the gate's defender mirrors the phase). The hit-rate half stays
+    open as a documented gap: the mechanism does not touch the IR missile (a heat seeker
+    is not a Doppler seeker) and the IR Pks moved only with the re-shaped dynamics
+    (F-16 AIM-9X 0.00376→0.00598; F-22 AIM-9X 0.00706→0.00343) — what the notch beat
+    down was the radar missiles' Pk (F-16 AIM-120D 0.01864→0.01378, F-22 0.04307→0.02575).
+    The decisive-end criterion stays open too: T4.3(d) keeps both jet legs at 0/100
+    (the Tier-4 gap, unchanged). The unit's headline: the F-16's kill ratio crossed the
+    documented ≥2× anchor floor (1.96→2.05) — the first non-Pk anchor gap the BVR legs
+    close.
 
 **Risk:** PN changes every missile outcome; land it after T4.1 so the harness can tell an
 improvement from a regression.
@@ -687,6 +800,20 @@ improvement from a regression.
 
 - IR and BVR Pk in the canonical matchups sit inside externally anchored bands, and the
   gate/flyout disagreement is small and reported.
+  - *Progress (2026-12-08, T4.3(a)–(d)):* PN is in the live `Steer` (the high-crossing
+    miss distance falls, ~21.5 m → ~12.5 m across 20 seeds), the IR launch doctrine is
+    in the gate (the long-range head-on IR shots are refused; the surviving IR shots are
+    the better aspects — the IR Pk rose on both sides of both engagements), damage
+    now degrades the whole jet — sensor reach, gun rate, missile serviceability — with a
+    damage abort that decides battles by attrition (T4.3(c)), and a pilot evading a
+    radar-guided missile notches it (T4.3(d) — the beam hold collapses the PN seeker's
+    radial velocity; the radar Pks fell on both sides of both jets). T4.3 closed one
+    anchor: the F-16's kill ratio crossed the documented ≥2× floor (2.05). The eight
+    modern-missile Pk anchors (0–0.026 measured vs a 0.1 floor) are the remaining gap —
+    every T4.3 unit moved their values, not their shape; the terminal Pk roll against a
+    defending target is the limiter, and the Tier-4 exit work owns it. The gate/flyout
+    disagreement is deliberate and reported (the gate keeps its coarser
+    lead-point predictor as a launch filter).
 - The harness fails on a deliberate regression (mutation check) and on a dead weapon.
 - A prop's speed and a fighter's turn are physical (no clamp plateau, no lumped
   sustained/instantaneous conflation).

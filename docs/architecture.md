@@ -144,6 +144,29 @@ shrinking linearly to zero at skill 1 (a top-skill pilot is exactly on time). Th
 happens once per armed decision (a re-trigger of what is already pending consumes none),
 so same seed ⇒ same draws ⇒ same battle.
 
+**Damage and attrition (T4.3(c)).** Damage degrades the whole jet, not just its g: the
+`EffectiveMaxG` precedent (linear damage ramps with a floor) extends to the sensor suite
+and the weapons. `EffectiveSensorFactor` (0.5 + 0.5·Integrity) shrinks the radar, IRST,
+and IR-seeker reach — the sensors run earlier in the tick and read the observer's own
+integrity, and the pilot's sensor-range fire-control term carries the same factor
+(decision/gate agreement); visual range is the pilot's eyes and is not damageable.
+`EffectiveGunRate` (the same ramp) slows a jammed gun mount. Missiles are binary —
+`MissilesServiceable` (Integrity ≥ 0.5): a jet hit by a missile (fuze damage 0.5–0.9)
+that survives takes its launch/arming systems with it, so the fire gate (`TryLaunchMissile`,
+`TryLaunchArm`) refuses every missile and the pilot's envelope decision agrees. And a
+badly damaged pilot aborts the mission: below `AbortIntegrity` (0.35) the RTB trigger
+fires exactly like a fuel emergency (same discrete decision, same reaction gate, cause
+named in the event), the jet flies home and lands — a landed jet is safe but no longer
+flying, so the battle-end check (the flying count) reads it as out of the fight. That is
+the attrition end condition: a wing that bleeds damage runs out of fighters without a
+total wipeout — its jets abort one by one, land, and when the last one is down or home
+the battle is decided. (A jet flying home still counts until it lands or is shot down:
+a wounded jet on its way home is a real target.) The thresholds are representative doctrine
+values, no published anchor (the representative-data convention); at full integrity every
+factor is 1.0, so undamaged battles are bit-for-bit unchanged. Known gaps: a damaged
+jammer is not yet modelled (the EW side reads the pristine `JammerPower`), and ground
+units/ships keep their own simpler damage rules.
+
 ## Data-driven design
 
 The core has **no per-type classes**. Aircraft, missiles, maps and weather are plain data;
@@ -208,13 +231,36 @@ the single most important design rule in the project.
   mass, a propellant, a thrust profile, and an aerodynamic drag/lift, and
   `MissileKinematics` integrates the speed (thrust − drag − gravity) and bounds the turn
   by the available aero g (`q·S·ClMax/m`). A type without those fields falls back to the
-  legacy constant-speed model, so old data keeps working. The same model is integrated over
+  legacy constant-speed model, so old data keeps working. The **guidance law** (T4.3(a)) is
+  **proportional navigation** (`GuidanceLaw.PnAcceleration`): the commanded acceleration is
+  `N·V_c·λ̇` (N = 4) — the LOS rate taken directly from the guidance estimate's relative
+  motion, scaled by the closing speed — so the missile nulls the line of sight (a
+  collision-course fly-out) instead of chasing an extrapolated intercept point; the closing
+  speed is clamped at zero, so a non-closing aspect gets no command instead of a reversed
+  one (the honest PN beam weakness that the T4.3(d) notch evasion exploits). The launch gate's
+  two-body mirror keeps its coarser lead-point predictor — a deliberate boundary: the gate
+  is a launch filter, not the fly-out. The same model is integrated over
   a straight flight to estimate the **launch envelope** (T2.1b): the maximum range and the
   *no-escape range* (the range within which the missile can still close on a fleeing
   target), both as a function of launch altitude/speed and target altitude. The launch gate
   and the pilot's weapon selection use that estimate (see [Honest sensing](#honest-sensing)).
+   The **IR launch doctrine** (T4.3(b)) adds an aspect term: an IR seeker acquires on the
+   target's heat signature, so its lock range scales with the *signature aspect* — the angle
+   between the target's heading and the bearing from the target to the observer
+   (`IrPhysics.SignatureAspect`; 0 = the cold nose faces the observer, ±π = the exhaust
+   plume does) — through the reviewed aspect factor (front 0.4× / side 0.7× / rear 1.0×)
+   and the weather factor (`IrPhysics.SeekerLockRange`). A shot beyond that aspect-scaled
+   lock is refused (`TryLaunchMissile`, IR types only — a radar seeker's lock does not
+   scale with the heat signature), and the pilot's envelope decision carries the same check
+   so decision and gate agree. The gate reads the contact's estimated position + velocity
+   (honest sensing); a zero-velocity estimate resolves the unknown aspect to the side
+   anchor. A new optional `minLaunchRange` field (default 0) carries the warhead-arming +
+   seeker-acquisition distance (500 m on the IR data — a representative value, no published
+   anchor). The rear-aspect Pk boost and the flare model read the *same* signature
+   geometry: the exhaust side is the hot side for the lock, the Pk boost, and the flare
+   effectiveness alike — one convention, pinned by a consistency test.
 - **Maneuvers.** Combat maneuvers are data too: a `ManeuverKind` plus its metadata in
-  `Maneuvers` (24 named CFMs — combat spread, break, scissors, yo-yos, immelmann, split
+  `Maneuvers` (25 named CFMs — combat spread, break, notch, scissors, yo-yos, immelmann, split
   S, lag displacement roll, … — each with a scope, purpose, and duration). There is no
   per-maneuver class, and the fixed-duration profiles are retired (T2.5d): the duration
   survives only as a safety cap. The closed-loop BFM (T2.5) decides *when* and *how
@@ -222,7 +268,7 @@ the single most important design rule in the project.
   and a target *estimate* — angle-off, range, closing/cross-track rates, aspect,
   elevation, specific energy (Ps), corner speed, and the energy margin above the corner
   state — and `BfmController` (`AI/BfmController.cs`) maps each maneuver onto a guidance
-  law (pursuit/lead/lag aim, break, scissors, yo-yo, roll, reposition) that computes its
+  law (pursuit/lead/lag aim, break, notch, scissors, yo-yo, roll, reposition) that computes its
   commands from that state each tick, so the turn effort and the afterburner follow the
   geometry and energy instead of a clock. Each maneuver has a trigger (it fires only when
   its geometry/energy condition holds — including the defensive trigger, which makes a
@@ -361,10 +407,14 @@ The launch gate also enforces the **launch envelope** (T2.1b/T4.1b): a missile i
 if the target is within its *no-escape range* — the range within which the missile can still
 intercept the target before it runs out of energy. T4.1(b) made that estimate a full
 two-body integration: the defender flies straight through the evade reflex (the T1.4
-0.5 s representative), then runs the live `DoEvade` profile — a break to the beam with a
-shallow dive when it can out-turn the missile, or a turn cold directly away from the
-missile (the live fallback), a full-rate dive and the afterburner when it cannot — and the
-missile flies the *same* `Steer` + `StepSpeed` model it will fly live, from the live
+0.5 s representative), then runs the live `DoEvade` profile — T4.3(d): a **radar-guided**
+missile is *notched* first (the beam held level for the `Notch` safety cap, the live
+`Notch` law), an IR missile gets the plain break to the beam with a shallow dive when the
+defender can out-turn the missile, or a turn cold directly away from the missile (the live
+fallback) — and a full-rate dive and the afterburner when it cannot — and the
+missile flies the gate's own two-body `Intercept` — a coarser lead-point predictor, a
+deliberate T4.3(a) boundary: the gate is a launch filter, not the fly-out, which now flies
+proportional navigation — plus the `StepSpeed` energy model, from the live
 missile's initial state (the L2 inherited launch velocity), with the swept proximity fuze
 and a terrain kill. The design `LaunchRange` is kept as a hard cap on top. The estimate is
 memoized per (type, geometry class) on the canonical inputs, so the gate runs for every
@@ -487,7 +537,7 @@ and asserting byte-identity; CI runs with real ICU (the old
 | Flight physics | `src/AirCombat.Core/FlightModel.cs` |
 | AI pilots | `src/AirCombat.Core/AI/Pilot.cs` (state machine), `AI/Maneuvers.cs` (maneuver metadata — durations are safety caps), `AI/BfmState.cs` + `AI/BfmController.cs` (closed-loop BFM: laws, triggers, exits), `AI/Radio.cs` (radio calls) |
 | Sensors / EW | `src/AirCombat.Core/Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs` |
-| Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`, `GunPhysics` + `GunMounting`) |
+| Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`, `GunPhysics` + `GunMounting`, `GuidanceLaw` — the proportional-navigation law the live `Steer` flies) |
 | Ground / naval | `src/AirCombat.Core/Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs` |
 | Aircraft | `src/AirCombat.Core/Aircraft/` (`Aircraft`, `AircraftModel`, `Loadout`, `AircraftModelLoader`) |
 | Setup / maps | `src/AirCombat.Core/Scenario.cs`, `BattleArea.cs`, `MapLoader.cs`, `Terrain.cs`, `Weather.cs` |

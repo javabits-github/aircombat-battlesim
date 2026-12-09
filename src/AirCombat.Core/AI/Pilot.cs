@@ -750,7 +750,7 @@ public sealed class Pilot
             PendingKind.Evade =>
                 (sim.GetEwSuite(a.Id)?.InboundMissile ?? sim.IncomingMissileOn(a.Id)) != null,
             PendingKind.SamBreak => SamBreakWarranted(sim) != null,
-            PendingKind.Rtb => a.Fuel < BingoFuel(sim),
+            PendingKind.Rtb => a.Fuel < BingoFuel(sim) || a.Integrity < AbortIntegrity, // T4.3(c): a damage abort stays warranted (integrity only falls)
             PendingKind.EnterAttack =>
                 (d.TargetId ?? TargetId) is { } tid && ContactFor(tid) is { } c && InWeaponEnvelope(c),
             PendingKind.Disengage => DisengageWarranted(sim),
@@ -786,7 +786,12 @@ public sealed class Pilot
                 State = PilotState.Rtb;
                 StateTime = 0;
                 TaskPoint = sim.Area.BasePosition(Squadron.Faction);
-                sim.RaiseEvent(SimEventType.Fuel, $"{a.Callsign} low fuel, returning to base");
+                // T4.3(c): name the cause — the fuel call keeps its Fuel event, a damage
+                // abort is general information (there is no "damaged" event kind).
+                if (a.Fuel < BingoFuel(sim))
+                    sim.RaiseEvent(SimEventType.Fuel, $"{a.Callsign} low fuel, returning to base");
+                else
+                    sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} badly damaged, returning to base");
                 break;
             case PendingKind.EnterAttack:
                 if (d.TargetId.HasValue) TargetId = d.TargetId;
@@ -1038,12 +1043,16 @@ public sealed class Pilot
             _samBreakEngaged = false; // the RWR is quiet, or we left the envelope
         }
 
-        // 2. Fuel emergency (distance-aware bingo): return to base when the fuel drops below
-        // the bingo level — the fuel needed to reach base at the current airspeed plus the
-        // reserve to hold on arrival. A jet far from base RTBs earlier than one near it.
-        // RTB is a discrete decision: held for the reaction time (the pilot keeps its
-        // current plan meanwhile); with ReactionTime == 0 it applies immediately.
-        if (a.Fuel < BingoFuel(sim) && State != PilotState.Rtb)
+        // 2. Return to base — fuel emergency or damage (T4.3c). Fuel: the distance-aware
+        // bingo level (the fuel needed to reach base at the current airspeed plus the
+        // reserve to hold on arrival; a jet far from base RTBs earlier than one near it).
+        // Damage: a badly damaged airframe (Integrity below the abort threshold) ends the
+        // sortie — the attrition feed (a wounded pilot flies home and lands instead of
+        // keeping the fight, so a faction that bleeds damage runs out of fighters; the
+        // battle-end check reads a landed jet as out of the fight). RTB is a discrete decision: held
+        // for the reaction time (the pilot keeps its current plan meanwhile); with
+        // ReactionTime == 0 it applies immediately.
+        if ((a.Fuel < BingoFuel(sim) || a.Integrity < AbortIntegrity) && State != PilotState.Rtb)
             SetState(sim, PilotState.Rtb, PendingKind.Rtb);
 
         switch (State)
@@ -1330,6 +1339,21 @@ public sealed class Pilot
     }
 
     /// <summary>
+    /// The integrity level below which a pilot aborts the mission (T4.3c): a badly
+    /// damaged airframe — a missile hit that did not destroy the jet (fuze damage
+    /// 0.5–0.9) or sustained gun damage — ends the sortie. The pilot RTBs exactly like
+    /// a fuel emergency (the same discrete decision through the reaction gate) and
+    /// lands at base; a landed jet is safe but no longer flying, so the battle-end
+    /// check reads it as out of the fight and attrition can decide a battle without a
+    /// total wipeout. It sits below
+    /// <see cref="Aircraft.MissilesServiceable"/>'s 0.5 line, so the two agree: a
+    /// glancing missile hit strips the missiles but leaves the jet fighting with its
+    /// gun; a heavier hit ends the sortie. Representative doctrine value, no published
+    /// anchor (the representative-data convention). Internal for tests.
+    /// </summary>
+    internal const double AbortIntegrity = 0.35;
+
+    /// <summary>
     /// Whether a contact is within visual range (WVR): the pilot's own weather-adjusted
     /// visual range (the same formula the sensor uses). Honest — the pilot knows its own
     /// eyes, not the target's. BFM (close-in combat maneuvers: the combat spread, the
@@ -1571,7 +1595,13 @@ public sealed class Pilot
                         var aeroG = MissileKinematics.AeroG(t.Type, mawSpeed, t.Pos.Z, t.Age, sim.WeatherAt(threatPos));
                         missileTurnRate = Math.Min(t.Type.MaxTurnG, aeroG) * FlightModel.G / mawSpeed;
                     }
-                    SelectEvadeManeuver(threatPos, missileTurnRate, threatVel);
+                    // T4.3(d): the threat's seeker type — the RWR threat library names the
+                    // inbound missile (the same honest read the pitbull state and the radio
+                    // call use), and it decides whether the notch is on the menu: a
+                    // radar-guided seeker is defeated by flying its line of sight; an IR
+                    // one is not (the notch is a radar-seeker countermeasure).
+                    SelectEvadeManeuver(threatPos, missileTurnRate, threatVel,
+                        threat?.Type.IsRadarGuided == true);
                 }
             }
         }
@@ -1794,12 +1824,16 @@ public sealed class Pilot
     /// Pick a defensive maneuver for the current evasion. The choice depends on the
     /// missile's aspect (behind / side / ahead), its range, and our speed and altitude:
     /// a lag-displacement roll if it is behind, a hard break if it is very close (a
-    /// guns defense — break away and climb out — when we are low), a speed-bleed (high
-    /// yo-yo, pitchback, or scissors) if we are fast, a speed-gain (low yo-yo or
-    /// unloaded extension) if we are slow (a wings-level turn when too low to dive),
-    /// a split or scissors at mid range, else a defensive spiral to bleed energy.
+    /// guns defense — break away and climb out — when we are low), a <b>notch</b> if it
+    /// is radar-guided (T4.3(d): fly its line of sight perpendicular — the radar seeker's
+    /// PN command dies with the closing speed), a speed-bleed (high yo-yo, pitchback, or
+    /// scissors) if we are fast, a speed-gain (low yo-yo or unloaded extension) if we are
+    /// slow (a wings-level turn when too low to dive), a split or scissors at mid range,
+    /// else a defensive spiral to bleed energy. The F-pole override below still wins
+    /// over the notch: a jet that cannot out-turn the missile escapes with energy instead.
     /// </summary>
-    private void SelectEvadeManeuver(Vec3 threatPos, double? missileTurnRate, Vec3? threatVel = null)
+    private void SelectEvadeManeuver(Vec3 threatPos, double? missileTurnRate, Vec3? threatVel = null,
+        bool radarGuided = false)
     {
         var a = Aircraft;
         var dist = (a.Pos - threatPos).Length;
@@ -1814,6 +1848,15 @@ public sealed class Pilot
             aspect > Math.PI * 0.6 ? ManeuverKind.LagDisplacementRoll :  // behind: roll to make it overshoot
             dist < 2_000 ? (a.Altitude < 3_000 ? ManeuverKind.GunsDefense : // very close + low: break away and climb out
                              ManeuverKind.Break) :                          // very close + high: hard break
+            // T4.3(d): the notch — a radar-guided missile is defeated by flying its line
+            // of sight perpendicular: the radial velocity its seeker sees collapses toward
+            // zero, and the PN command (proportional to the closing speed, clamped at
+            // zero — T4.3(a)) dies with it. The MAW only warns inside ~7 km, so every
+            // evasion is already in the missile's terminal band; below 2 km the missile
+            // is committed (the break above), and one behind has already been notched or
+            // passed (the roll above). An IR missile gets no notch: a heat seeker is not
+            // a Doppler seeker — the beam break and the energy maneuvers remain its counters.
+            radarGuided ? ManeuverKind.Notch :
             fast ? (a.Altitude > 8_000 ? ManeuverKind.HighYoYoDefense :   // fast + high: climb to shed speed
                     a.Altitude < 3_000 ? ManeuverKind.FlatScissors :      // fast + low: wings-level turns
                     (onSide ? ManeuverKind.RollingScissors : ManeuverKind.Pitchback)) :
@@ -1920,7 +1963,24 @@ public sealed class Pilot
     private bool InEnvelope(MissileType type, Contact c, double dist, double aspect)
     {
         if (Aircraft.Loadout.Count(type) <= 0) return false;
+        // T4.3(c): a wounded jet's launch systems are dead — the gate (TryLaunchMissile)
+        // refuses the shot, so the pilot does not plan it either (decision/gate agreement).
+        if (!Aircraft.MissilesServiceable) return false;
         if (aspect > type.MaxAspect) return false;
+        // T4.3(b): IR launch doctrine — keep the pilot's envelope decision in step with the
+        // fire gate. An IR shot beyond the aspect-scaled seeker lock range is not planned
+        // (the gate would refuse it anyway): the seeker could not acquire a target whose hot
+        // side is turned away at that range. Same geometry as the gate — the signature aspect
+        // from the contact's estimated position/velocity, the lock range scaled by the IR
+        // signature factor and the weather.
+        if (!type.IsRadarGuided)
+        {
+            var tv = c.EstimatedVelocity;
+            var sigAspect = tv.Length < 1.0 ? Math.PI / 2
+                : IrPhysics.SignatureAspect(Aircraft.Pos, c.EstimatedPosition, Vec3.HeadingOf(tv));
+            if (dist > IrPhysics.SeekerLockRange(type.LockRange, sigAspect, _weather.MissileFactor))
+                return false;
+        }
         // Track-quality gate: a coasted (predicted) or low-quality track is not
         // launch-worthy — firing on a stale or jammed track wastes the missile. Shot
         // discipline scales with skill (T3.1c): a poor pilot fires on a marginal track,
@@ -1951,7 +2011,10 @@ public sealed class Pilot
         // RCS or jamming state. At the default 1.0 the gate is a no-op.
         if (type.IsRadarGuided && SensorRangePct < 1.0)
         {
-            var sensorRange = Aircraft.Model.RadarRange * _sensorFactor * SensorRangePct;
+            // T4.3(c): the pilot's own sensor-range model carries the damage factor too —
+            // a wounded jet's radar sees less, so it holds fire until the contact is
+            // inside the *degraded* picture (the same factor the sensors use).
+            var sensorRange = Aircraft.Model.RadarRange * _sensorFactor * Aircraft.EffectiveSensorFactor * SensorRangePct;
             if (dist >= sensorRange) return false;
         }
         // Data-link fire-control coordination: a long-range (radar-guided) shot is held

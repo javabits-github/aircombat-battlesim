@@ -253,6 +253,7 @@ public class LoaderFuzzTests
         [InlineData("seekerRange", -1)]
         [InlineData("seekerError", -1)]
         [InlineData("reacquireDelay", -1)]
+        [InlineData("minLaunchRange", -1)]
         [InlineData("loftAngle", -1)]
         [InlineData("launchMass", -1)]
         [InlineData("propellantMass", -1)]
@@ -271,11 +272,24 @@ public class LoaderFuzzTests
         [InlineData("seekerRange")]
         [InlineData("lethalRadius")]
         [InlineData("reacquireDelay")]
+        [InlineData("minLaunchRange")]
         [InlineData("loftAngle")]
         [InlineData("launchMass")]
         [InlineData("cd0")]
         public void Zero_Keeps_Its_Documented_Meaning(string field) =>
             Assert.NotNull(MissileTypeLoader.LoadJson(Mutate(Base, field, 0)));
+
+        [Fact]
+        public void MinLaunchRange_Is_Optional_And_Defaults_To_Zero()
+        {
+            // Absent (the Base file declares no minLaunchRange): 0 — the universal 100 m
+            // physical floor applies (T4.3(b): the IR missiles declare a representative
+            // arming + acquisition distance; radar types leave the field absent).
+            Assert.Equal(0.0, MissileTypeLoader.LoadJson(Base).MinLaunchRange, 9);
+            // Present: the loader maps it through to the runtime type.
+            var json = Mutate(Base, "minLaunchRange", 500);
+            Assert.Equal(500.0, MissileTypeLoader.LoadJson(json).MinLaunchRange, 9);
+        }
 
         [Fact]
         public void Zero_Energy_Fields_Mean_The_Legacy_Model()

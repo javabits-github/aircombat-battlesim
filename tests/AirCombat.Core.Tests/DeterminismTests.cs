@@ -72,8 +72,41 @@ public class DeterminismTests
     /// fingerprint moved again. The change is intended (era-appropriate turn authority)
     /// and deterministic — the same-seed determinism canary still passes — so the new
     /// golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-08 for T4.3(a): the live `Steer` now flies proportional
+    /// navigation (`GuidanceLaw.PnAcceleration`) instead of extrapolating a lead point, so
+    /// every missile fly-out in the battle re-aims — the event sequence and where the jets
+    /// end up both move — and the fingerprint moved again. The change is intended (the real
+    /// terminal-seeker law) and deterministic — the same-seed determinism canary still
+    /// passes — so the new golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-08 for T4.3(b): the IR launch doctrine — the aspect-scaled
+    /// seeker lock gate (a head-on shot beyond 0.4× the lock range is not taken) and the
+    /// 500 m minimum launch range on the IR types — changes *which* IR missiles fire in
+    /// the battle, so the event sequence and the fingerprint moved. The change is intended
+    /// (the seeker can only acquire the aspects and ranges it can actually lock) and
+    /// deterministic — the same-seed determinism canary still passes — so the new golden
+    /// is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-08 for T4.3(c): wipeout/attrition — damage now degrades the
+    /// sensor suite's reach and the gun's rate (the `EffectiveMaxG` doctrine), a jet hit by
+    /// a missile that survives loses its launch systems, and a badly damaged pilot aborts
+    /// the mission (RTB) and lands — so wounded jets leave the fight instead of fighting on
+    /// at full effectiveness, the event sequence and the end positions move, and the
+    /// fingerprint moves. The change is intended (attrition, not just wipeout, decides a
+    /// battle) and deterministic — the same-seed determinism canary still passes — so the
+    /// new golden is the correct pin.</para>
+    ///
+    /// <para>Re-pinned 2026-12-08 for T4.3(d): the notch — a pilot evading a radar-guided
+    /// missile now flies its line of sight perpendicular (the `Notch` BFM law) instead of
+    /// the energy/geometry picks, and the gate's defender mirrors the phase — so every BVR
+    /// evade in the battle (and every launch the no-escape gate blesses) changes, the event
+    /// sequence moves, and the fingerprint moves. The change is intended (the classic
+    /// counter to a Doppler/PN seeker: at the beam the radial velocity the seeker needs
+    /// collapses toward zero) and deterministic — the same-seed determinism canary still
+    /// passes — so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "7b9294529b1d0534ee506b95eed5802c75b647a555646098eed91b8bc07ba013";
+    private const string ModernBattleGolden = "a437e2fc565c61cb91791f658f650b9eb174e280279e1fcea65d1e2629eab2c0";
 
     [Fact]
     [Trait("Category", "Slow")]

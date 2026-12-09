@@ -48,6 +48,8 @@ public enum ManeuverKind
     RollingScissors,
     /// <summary>A roll to make an inbound missile overshoot.</summary>
     LagDisplacementRoll,
+    /// <summary>Fly perpendicular to an inbound radar missile's line of sight (T4.3(d)).</summary>
+    Notch,
 
     // --- Energy management ---
     /// <summary>Dive to convert altitude into speed.</summary>
@@ -165,6 +167,14 @@ public static class Maneuvers
         ManeuverKind.FlatScissors => 5.0,
         ManeuverKind.RollingScissors => 6.0,
         ManeuverKind.LagDisplacementRoll => 3.0,
+        // The notch is a *hold* (the beam is flown until the missile's seeker goes cold),
+        // not a discrete evasive action like the break: the classic anti-radar-missile
+        // maneuver runs for as long as the threat lives, so its safety cap is longer than
+        // the break's — but bounded (the MAW band and the missile's own energy end it).
+        // A representative value between the break (3 s) and the defensive spiral (8 s);
+        // the live loop re-selects it after the cap while the missile lives, so the total
+        // hold can exceed it.
+        ManeuverKind.Notch => 6.0,
         ManeuverKind.LowYoYo => 6.0,
         ManeuverKind.HighYoYo => 6.0,
         ManeuverKind.HighYoYoDefense => 6.0,
@@ -216,6 +226,7 @@ public static class Maneuvers
         ManeuverKind.FlatScissors => ManeuverPurpose.Defensive,
         ManeuverKind.RollingScissors => ManeuverPurpose.Defensive,
         ManeuverKind.LagDisplacementRoll => ManeuverPurpose.Defensive,
+        ManeuverKind.Notch => ManeuverPurpose.Defensive,
         ManeuverKind.LowYoYo => ManeuverPurpose.Energy,
         ManeuverKind.HighYoYo => ManeuverPurpose.Energy,
         ManeuverKind.HighYoYoDefense => ManeuverPurpose.Energy,

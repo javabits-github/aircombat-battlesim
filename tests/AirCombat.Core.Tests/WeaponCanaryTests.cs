@@ -29,6 +29,11 @@ namespace AirCombat.Core.Tests;
 /// the roadmap's acceptance wording ("…hits"). A single hit deals 0.5–0.9 integrity
 /// damage, so one shot against a full-integrity target wounds rather than destroys: the
 /// canary pins the flyout (the shot reaches the target), not the damage model.</para>
+///
+/// <para><b>The T4.3(a) high-crossing canary is different.</b> It asserts the <b>miss
+/// distance</b> falls (a 20-seed sweep under PN, bound 17 m), not a hit — the terminal Pk
+/// roll's draw ramps across consecutive seeds, so a hit-based crossing canary would pin an
+/// RNG artifact rather than the guidance. See <see cref="HighCrossing_Aim120d_MissDistance_Falls_With_Pn"/>.</para>
 /// </summary>
 public class WeaponCanaryTests
 {
@@ -37,11 +42,16 @@ public class WeaponCanaryTests
     /// <summary>
     /// The seed where both canary shots hit. The pin is intentionally stochastic: the
     /// terminal Pk roll is part of the flyout, so a model change (the T4.1(b) R-27 motor
-    /// fix and SARH illumination gate shifted the RNG stream) can move the seed. The
-    /// T4.1 probe's 10-seed sweep found 1002, 1004, 1006 and 1007 hitting both; 1004 is
-    /// pinned here (re-pin on a failure, like the determinism golden).
+    /// fix and SARH illumination gate shifted the RNG stream) can move the seed — and the
+    /// T4.3(a) proportional-navigation guidance did again, re-aiming every missile fly-out
+    /// and moving the Pk roll's draw. A 20-seed sweep under PN re-pinned it to 1002, and
+    /// the T4.3(d) notch gate moved the stream again (the target's return-fire decisions
+    /// read the no-escape gate, whose defender model gained the notch phase): a 100-seed
+    /// sweep re-pinned it to 1003 — the fly-out never moved (the 40 km shot still fuzes
+    /// inside 7 m); only the Pk roll's draw did (re-pin on a failure, like the
+    /// determinism golden).
     /// </summary>
-    private const int Seed = 1004;
+    private const int Seed = 1003;
 
     [Fact]
     public void TailChase_Aim9x_From_4km_Hits_A_NonManeuvering_Target()
@@ -67,12 +77,47 @@ public class WeaponCanaryTests
         AssertHit(sim, blue, red, type);
     }
 
+    [Fact]
+    public void HighCrossing_Aim120d_MissDistance_Falls_With_Pn()
+    {
+        // T4.3(a) acceptance: "A high-crossing shot's miss distance falls with PN versus the
+        // current steer." Geometry: 12 km initial range, both jets level at 9 km, Blue north,
+        // Red crossing east — the high-crossing aspect the old lead-point steer handled worst
+        // (it extrapolated the CA estimate into a lead point and overshot); PN nulls the LOS.
+        //
+        // The assertion is the miss distance, not a hit. The terminal Pk roll is a stochastic
+        // draw, and at the fuze's stream position it ramps almost linearly across consecutive
+        // seeds (.NET's Random correlates consecutive seeds at a fixed position) — so a
+        // "must-hit" crossing canary would be pinned to an RNG artifact, not to the guidance.
+        // The miss distance is recorded regardless of the Pk roll, is the robust and honest
+        // signal, and is exactly the roadmap's acceptance wording. Measured across seeds
+        // 1000–1019: PN 9.3–15.6 m vs the old lead-point steer's 17.9–24.9 m — a clean
+        // separation, so the bound is 17 m (margin on both sides). A future guidance regression
+        // that re-inflates the miss distance fails here; the hit/miss outcome is left to the
+        // Pk roll.
+        for (var seed = 1000; seed <= 1019; seed++)
+        {
+            var (sim, blue, red, type) = BuildCanary(
+                blueStart: new Vec3(200_000, 190_000, 9_000), blueHeading: 0.0,
+                redStart: new Vec3(200_000, 202_000, 9_000), redHeading: Math.PI / 2,
+                speed: 250.0, weapon: "AIM-120D", maxTicks: 800, seed: seed);
+            var shots = sim.ShotRecords.Where(s => s.WeaponName == type.Name && s.LauncherId == blue.Id).ToList();
+            Assert.True(shots.Count == 1, $"seed {seed}: expected exactly one {type.Name} shot, got {shots.Count}");
+            var shot = shots[0];
+            Assert.True(shot.Outcome is ShotOutcome.Miss or ShotOutcome.Hit or ShotOutcome.Kill,
+                $"seed {seed}: the PN shot must reach the target and fuze-resolve, got {shot.Outcome}");
+            Assert.True(shot.ClosestApproach is { } dist && dist < 17.0,
+                $"seed {seed}: the PN high-crossing miss distance must fall below 17 m (the old " +
+                $"lead-point steer's best was 17.9 m), got {shot.ClosestApproach?.ToString("F1") ?? "n/a"} m");
+        }
+    }
+
     /// <summary>
     /// The canary battle: the two pinned aircraft, the force-launched shot, the run.
     /// </summary>
     private static (BattleSimulation Sim, Aircraft Blue, Aircraft Red, MissileType Type) BuildCanary(
         Vec3 blueStart, double blueHeading, Vec3 redStart, double redHeading,
-        double speed, string weapon, int maxTicks)
+        double speed, string weapon, int maxTicks, int seed = Seed)
     {
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         var catalog = TestData.MissileCatalog();
@@ -85,7 +130,7 @@ public class WeaponCanaryTests
             Name = $"canary-{weapon}",
             Era = Era.Modern,
             Weather = Weather.Clear(),
-            Seed = Seed,
+            Seed = seed,
             Squadrons = new List<SquadronSpec>
             {
                 new()

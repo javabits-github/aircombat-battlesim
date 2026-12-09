@@ -23,7 +23,10 @@ public class WeaponsSystemTests
     {
         var sim = NewSim();
         var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 5_000, 8_000)); // 5 km ahead, in the 8 km envelope
+        // 2.5 km ahead: inside the 8 km launch range and inside the IR's aspect-scaled
+        // seeker lock (T4.3(b): the contact carries no velocity estimate, so the gate reads
+        // the unknown-aspect anchor — 0.7× the 4 km lock = 2.8 km).
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 2_500, 8_000));
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
         var irBefore = launcher.Loadout.Count(MissileTypes.Ir);
@@ -216,14 +219,14 @@ public class WeaponsSystemTests
         var target = NewAircraft(sim, Faction.Red, new Vec3(0, 10_000, 8_000));
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
-        // But the sensor *estimate* is 5 km ahead — inside the envelope. An honest fire
-        // gate acts on the estimate (so it launches); a god-view gate would read the true
-        // 10 km and refuse.
+        // But the sensor *estimate* is 2.5 km ahead — inside the envelope (and inside the
+        // IR's aspect-scaled seeker lock, T4.3(b)). An honest fire gate acts on the estimate
+        // (so it launches); a god-view gate would read the true 10 km and refuse.
         var contact = new Contact
         {
             TargetId = target.Id,
-            EstimatedPosition = new Vec3(0, 5_000, 8_000), // 5 km, in envelope
-            Range = 5_000,
+            EstimatedPosition = new Vec3(0, 2_500, 8_000), // 2.5 km, in envelope
+            Range = 2_500,
             Quality = 1.0,
             Source = SensorType.Radar,
         };
@@ -259,6 +262,118 @@ public class WeaponsSystemTests
             "The gun gate must use the contact estimate, not the target's true position");
     }
 
+    // --- T4.3(b): IR launch doctrine — the aspect-scaled seeker lock ----------------
+    // An IR seeker acquires on the target's heat signature, so its lock range scales with
+    // the signature aspect: a tail chase sees the exhaust plume (full lock range), a
+    // head-on aspect sees the cold nose (0.4×). A shot beyond the aspect-scaled lock is
+    // not taken — the seeker could not acquire it at launch. The gate reads the contact's
+    // estimated position + velocity (honest sensing); a contact with no velocity estimate
+    // (ContactOn) reads the unknown-aspect anchor (0.7×, the mean of the front→rear ramp).
+
+    [Fact]
+    public void Ir_HeadOn_Beyond_The_Front_Aspect_Lock_Is_Refused()
+    {
+        // Head-on, the seeker sees the cold nose — the AIM-9X's 8 km lock scales to
+        // 0.4× = 3.2 km, so a 4 km head-on shot is not taken (the old gate took it:
+        // the seeker's lock would never form, spending the missile on a lock that never
+        // acquires). This is a pure aspect-gate refusal — the gate rejects on the lock
+        // range before the (pre-existing) no-escape envelope is computed. The launcher
+        // faces the target (aspect 0), so nothing else refuses.
+        var sim = NewSim();
+        var type = TestData.MissileCatalog().Find("AIM-9X")!;
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout().WithMissile(type, 4), heading: 0);
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 24_000, 8_000), heading: Math.PI);
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactFlying(target, launcher.Pos, Math.PI), type));
+        Assert.Empty(sim.Missiles);
+    }
+
+    [Fact]
+    public void Ir_Rear_Aspect_Inside_The_Full_Lock_Is_Taken()
+    {
+        // The tail-chase side of the acceptance ("a tail-chase IR shot inside 5 km"):
+        // from behind, the seeker sees the exhaust plume — the full 8 km lock applies,
+        // and the new gate does not refuse at any tail-aspect range the (pre-existing)
+        // envelope allows. 1 km: the no-escape envelope (T2.1b — a maneuvering target
+        // breaks after the evade reflex, and the missile must out-turn and out-climb it)
+        // is the binding constraint on a tail-chase shot against a 300 m/s target at
+        // this speed — ~1.5 km here — and that is the reviewed model, not the new gate.
+        // The gate's contribution is the aspect scaling, pinned by the head-on refusal
+        // above (same launcher, opposite target heading).
+        var sim = NewSim();
+        var type = TestData.MissileCatalog().Find("AIM-9X")!;
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout().WithMissile(type, 4), heading: 0);
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_000), heading: 0);
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactFlying(target, launcher.Pos, 0.0), type),
+            "A tail-chase IR shot inside the seeker's lock range must be taken");
+        Assert.Single(sim.Missiles);
+    }
+
+    [Fact]
+    public void Ir_HeadOn_Inside_The_Front_Lock_Is_Taken()
+    {
+        // Head-on is not refused outright — only beyond the front-aspect lock. At 3 km
+        // (inside the AIM-9X's 3.2 km front-aspect lock) the head-on shot is taken: the
+        // gate is range-selective by aspect, not a blanket head-on ban.
+        var sim = NewSim();
+        var type = TestData.MissileCatalog().Find("AIM-9X")!;
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout().WithMissile(type, 4), heading: 0);
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 23_000, 8_000), heading: Math.PI);
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactFlying(target, launcher.Pos, Math.PI), type),
+            "A head-on IR shot inside the front-aspect lock must be taken");
+        Assert.Single(sim.Missiles);
+    }
+
+    [Fact]
+    public void Ir_Below_The_Minimum_Launch_Range_Is_Refused()
+    {
+        // The minimum launch range (T4.3(b): warhead arming + seeker acquisition
+        // distance, 500 m on the IR data): a tail-chase shot at 300 m is refused — the
+        // warhead has not armed and the seeker has not acquired — while at 600 m it is
+        // taken. The 100 m physical floor still applies to every type.
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0);
+        var near = NewAircraft(sim, Faction.Red, new Vec3(20_000, 20_300, 8_000), heading: 0);
+        var far = NewAircraft(sim, Faction.Red, new Vec3(20_000, 20_600, 8_000), heading: 0);
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(near); sim.Aircraft.Add(far);
+
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactFlying(near, launcher.Pos, 0.0), MissileTypes.Ir),
+            "A shot inside the minimum launch range must be refused");
+        Assert.Empty(sim.Missiles);
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactFlying(far, launcher.Pos, 0.0), MissileTypes.Ir),
+            "A shot outside the minimum launch range must be taken");
+    }
+
+    [Fact]
+    public void Radar_Missiles_Are_Unaffected_By_The_Ir_Lock_Gate()
+    {
+        // The IR doctrine is IR-only: a radar seeker's lock does not scale with the
+        // target's heat signature. The same head-on geometry that refuses the AIM-9X at
+        // 5 km (front-aspect lock 3.2 km) launches the ARH — its radar lock reaches far
+        // beyond the shot regardless of aspect.
+        var sim = NewSim();
+        var ir = TestData.MissileCatalog().Find("AIM-9X")!;
+        var arh = TestData.MissileCatalog().Find("AIM-120D")!;
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout().WithMissile(ir, 2).WithMissile(arh, 2), heading: 0);
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 25_000, 8_000), heading: Math.PI);
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        var contact = ContactFlying(target, launcher.Pos, Math.PI);
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, contact, ir));
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, contact, arh),
+            "A radar-guided shot must not be scaled by the IR signature aspect");
+    }
+
     // --- Guidance ----------------------------------------------------------------
 
     [Fact]
@@ -268,23 +383,28 @@ public class WeaponsSystemTests
         // Launch from the map *center* (not a corner): the seeker's small position error
         // makes the missile drift a metre or two, and a corner launch would push it
         // outside the battle area, where X13's bounds check destroys it before it can
-        // turn. The geometry (target 3 km north, then 2 km east) is unchanged.
+        // turn. The target starts *off-axis* — 1.4 km east, 2.3 km north of the launcher
+        // (≈2.7 km, inside the IR's aspect-scaled seeker lock, T4.3(b)) — a crossing shot
+        // the missile must turn onto. (T4.3(a): the old geometry moved
+        // the target to the side mid-flight; PN's command scales with the closing speed,
+        // so a pure beam aspect — the target due abeam, V_c = 0 — gets no command at all
+        // (the honest PN beam weakness T4.3(d) exploits), and a teleported target kicks
+        // the seeker's velocity estimate into making the aspect look non-closing. An
+        // off-axis closing target from the start is the geometry PN must turn on.)
         var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 23_000, 8_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(21_400, 22_300, 8_000));
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
         Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
         var m = Assert.Single(sim.Missiles);
 
-        // Coast out, then move the target to the side so the seeker must turn.
-        for (var i = 0; i < 15; i++) sim.Weapons.StepMissiles(0.1); // 1.5 s > 1.2 s coast
-        target.Pos = new Vec3(22_000, m.Pos.Y, 8_000); // now due east of the missile
-
+        // Fly out: the seeker holds the off-axis target and the PN command turns the
+        // missile east onto it.
         var xBefore = m.Vel.X;
-        for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1);
+        for (var i = 0; i < 15; i++) sim.Weapons.StepMissiles(0.1);
 
         Assert.True(m.Vel.X > xBefore,
-            $"Expected the missile to turn east toward the target (Vx {xBefore:F1} -> {m.Vel.X:F1})");
+            $"Expected the missile to turn east toward the off-axis target (Vx {xBefore:F1} -> {m.Vel.X:F1})");
     }
 
     // --- P3: the seeker keeps up with a turning (evading) target ------------------
@@ -451,21 +571,29 @@ public class WeaponsSystemTests
     {
         var sim = NewSim();
         var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
-        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 23_000, 8_000)); // 3 km north
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 22_500, 8_000)); // 2.5 km north, inside the IR's aspect-scaled seeker lock (T4.3(b))
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
         Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
         var m = Assert.Single(sim.Missiles);
 
-        // Move the target far out (beyond the 4 km seeker range) so the missile coasts
-        // straight with no guidance, and step past burnout (8 s > 6 s total burn) so it is
-        // decaying under drag rather than accelerating under thrust.
-        target.Pos = new Vec3(20_000, 30_000, 8_000); // 10 km north, beyond the seeker range
+        // Move the target far out *and off to the side* (beyond the 4 km seeker range)
+        // so the missile coasts straight with no guidance, and step past burnout (8 s >
+        // 6 s total burn) so it is decaying under drag rather than accelerating under
+        // thrust. The off-axis placement matters (T4.3(a)): the coasting missile closes
+        // north, and the target re-enters the seeker ring near the end of the coast at a
+        // ~50° bearing — so the missile must turn hard to chase it, with no teleport and
+        // no transient. (A dead-north far target would re-acquire on a collision course —
+        // no turn, no bleed — and a teleported target kicks the seeker's velocity estimate
+        // into making the aspect look non-closing: PN's command scales with the closing
+        // speed, and V_c ≤ 0 gets no command at all — the honest PN beam weakness
+        // T4.3(d) exploits.)
+        target.Pos = new Vec3(23_000, 29_000, 8_000); // ~9.5 km out, north-east: beyond the seeker range
         for (var i = 0; i < 80; i++) sim.Weapons.StepMissiles(0.1);
         var straightSpeed = m.Speed; // decaying under drag (flying straight)
 
-        // Move the target to the side (within the seeker range) so the missile must turn hard.
-        target.Pos = new Vec3(m.Pos.X + 3_000, m.Pos.Y, 8_000); // 3 km east, within the 4 km seeker range
+        // The missile re-acquired the off-axis target during the coast; one more second
+        // of chase is a turn at (near) the available aero g.
         for (var i = 0; i < 10; i++) sim.Weapons.StepMissiles(0.1); // 1 s of hard turn
         var turnSpeed = m.Speed; // < straightSpeed (the induced drag from the turn bled energy)
 

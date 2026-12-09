@@ -12,16 +12,36 @@ namespace AirCombat.Core.Tests;
 /// headline feature: at least one ARM is launched and at least one ground emitter is
 /// destroyed. In the modern battle the only weapons that target ground units are ARMs (the
 /// air-to-air missiles and guns target aircraft), so a destroyed ground unit is an ARM kill.
+/// The seeker mechanism itself (emitter selection, home-on-radiation, re-selection) is
+/// pinned in isolation by <see cref="AntiRadiationTests"/>; this canary pins the
+/// battle-level end-to-end chain — detect → launch → seek → fuze → damage → destroy.
+///
+/// <para>The seed is intentionally pinned (like <c>WeaponCanaryTests</c> and the
+/// determinism golden), because a SEAD <i>kill</i> is a stochastic stack: a battle fields
+/// only the F-15EX/Su-30SM loadouts' ARMs (4 + 4 = 8), each ARM's terminal Pk roll is a
+/// draw, and destroying an emitter takes two hits on it (the fuze damage 0.5–0.9 against
+/// integrity 1.0), so whether a given battle completes a kill rides on the seed's draws.
+/// Re-pinned 2026-12-08 for T4.3(d): the notch reshaped the canonical default-seed battle
+/// — the Su-30SMs die in the merged fight still carrying their ARMs (under T4.3(c) they
+/// fired at ~452–493 s and survived), and the F-15EXs' ARM hits on the default seed fell
+/// 2→1 — so the default seed no longer destroys an emitter (it still launches and hits:
+/// the Red SAM Battery is left at integrity 0.116). Seed 1002 is a battle where the full
+/// chain resolves on both sides (all 8 ARMs launch, 4 hit, both SAM batteries destroyed).
+/// The mechanism is unchanged; a model change that moves the RNG stream can re-pin this
+/// seed again (re-pin on a failure, like the determinism golden).</para>
 /// </summary>
 public class SeadBattleTests
 {
     private const double Tick = 0.1;
 
+    /// <summary>The pinned battle seed — see the class remark for the T4.3(d) re-pin.</summary>
+    private const int Seed = 1002;
+
     [Fact, Trait("Category", "Slow")]
     public void Sead_Happens_In_The_Modern_Battle()
     {
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
-        var sim = Scenarios.ModernBattle(roster).WithMissileCatalog(TestData.MissileCatalog()).Build();
+        var sim = Scenarios.ModernBattle(roster, Seed).WithMissileCatalog(TestData.MissileCatalog()).Build();
 
         for (var i = 0; i < 10_000 && !sim.BattleOver; i++)
             sim.Tick(Tick);

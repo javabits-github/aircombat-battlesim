@@ -13,8 +13,10 @@ namespace AirCombat.Core.AI;
 /// <para><b>The laws.</b> A small set of guidance laws, each a pure function of the state:
 /// <see cref="Aim"/> (pursuit/lead/lag — a proportional turn toward the aim point, which
 /// is the reference led or lagged by the intercept angle), <see cref="BreakAway"/> (a
-/// hard turn away from the threat), <see cref="ScissorsTurn"/> (a hard sustained turn
-/// that trades energy for angle), <see cref="YoYo"/> (a wings-level climb/dive energy
+/// hard turn away from the threat), <see cref="Notch"/> (fly perpendicular to an inbound
+/// radar missile's line of sight and hold it — T4.3(d)), <see cref="ScissorsTurn"/> (a
+/// hard sustained turn that trades energy for angle), <see cref="YoYo"/> (a wings-level
+/// climb/dive energy
 /// conversion), <see cref="Roll"/> (a 360° roll that displaces the reference's lag
 /// geometry), and <see cref="Reposition"/> (a 180° turn with a loop and a roll to
 /// upright). <see cref="Commands"/> maps each <see cref="ManeuverKind"/> onto a law —
@@ -101,6 +103,9 @@ public static class BfmController
         ManeuverKind.ThachWeave => side > 0 ? BreakAway(a, s, 0, +100) : Aim(a, s, leadFactor: +1),
         ManeuverKind.Break => BreakAway(a, s, 0, a.Altitude > 3_000 ? -80 : +80),
         ManeuverKind.GunsDefense => BreakAway(a, s, 0, +100),
+        // T4.3(d): the notch — fly perpendicular to an inbound radar missile's line of
+        // sight and hold it (the radial velocity the PN law needs collapses toward zero).
+        ManeuverKind.Notch => Notch(a, s),
         ManeuverKind.Pitchback => YoYo(a, s, up: true),
         ManeuverKind.DefensiveSpiral => ScissorsTurn(a, s, 0, -60),
         ManeuverKind.Scissors => ScissorsTurn(a, s, 0, -50),
@@ -178,6 +183,37 @@ public static class BfmController
         {
             Turn = dir * MaxTurn,
             Climb = MathUtil.Clamp(climb, -MaxClimb, MaxClimb),
+            Throttle = 1.0,
+            Afterburner = true,
+        };
+    }
+
+    /// <summary>
+    /// The notch (T4.3(d)): fly perpendicular to the line of sight of an inbound
+    /// <b>radar-guided</b> missile and hold it — the classic counter to a Doppler/PN
+    /// seeker. The law turns toward the beam point on the side the break would turn
+    /// (the away side), proportional to how far the aspect still is from the beam and
+    /// saturating at <see cref="MaxTurn"/> (a head-on start turns as hard as a break);
+    /// once at the beam it holds — wings straight through the notch (the radial velocity
+    /// the missile's seeker sees collapses toward zero, and the PN command — proportional
+    /// to the closing speed, clamped at zero — vanishes with it), never turning back
+    /// toward the missile if the aspect overshoots. Level flight, full power: the notch
+    /// is an aspect maneuver, flown hot to hold it against the missile's lead. The exit
+    /// (<see cref="ShouldExit"/>) is the defensive family's: the reference has swung
+    /// ≥ 90° around the nose — the missile is behind, the notch has paid off.
+    /// </summary>
+    public static ControlCommands Notch(Aircraft a, BfmState s)
+    {
+        // The away turn direction (the Break convention: turn away from the threat).
+        var dir = s.Aspect >= 0 ? -1.0 : 1.0;
+        // How far the aspect still is from the away-side beam (π/2): positive = short of
+        // it (turn), zero or negative = at/past it (hold — no turn back toward the missile).
+        var toBeam = Math.PI / 2 - Math.Abs(s.Aspect);
+        var turn = toBeam > 0 ? dir * MathUtil.Clamp(TurnGain * toBeam, 0, MaxTurn) : 0.0;
+        return new()
+        {
+            Turn = turn,
+            Climb = 0,
             Throttle = 1.0,
             Afterburner = true,
         };
@@ -406,6 +442,12 @@ public static class BfmController
         // --- Defensive turns: the reference has swung around (or the range opened). ---
         ManeuverKind.Break or ManeuverKind.GunsDefense =>
             AwayFromStart(s, start) || s.Range - start.Range > 1_500,
+        // The notch (T4.3(d)) ends on the swing-around alone: its job is to *hold* the
+        // beam while the missile lives (the safety cap bounds a single hold; the pilot
+        // re-selects it while the threat persists), so a range that opens transiently
+        // while the missile is still inbound must not end it — the missile behind
+        // (the swing-around) is the honest resolution.
+        ManeuverKind.Notch => AwayFromStart(s, start),
         // The solo scissors family also ends when the defensive trigger no longer holds
         // (the reference has swung out of the rear hemisphere, or the range has opened):
         // in a mutual scissors both aircraft turn, so the reference stays behind and the

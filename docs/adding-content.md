@@ -269,7 +269,7 @@ through" stealth. `AircraftDataTests` pins the exact four-airframe stealth set.
 | `speed` | number | Design **maximum** flight speed, m/s. With the energy model (below) this is a cap: the missile accelerates under thrust and bleeds speed to drag, so its actual speed is usually below it. |
 | `maxRange` | number | Maximum range, m (energy-limited). |
 | `launchRange` | number | Maximum launch range, m — a hard cap. With the energy model the launch gate also enforces the *no-escape range* (the range within which the missile can still close on a fleeing target, estimated from the energy model); the usable range is the lesser of the two. |
-| `lockRange` | number | Maximum lock range, m. |
+| `lockRange` | number | Maximum lock range, m. For IR types the *effective* lock range scales with the target's signature aspect (T4.3(b): front 0.4× / side 0.7× / rear 1.0× of this value — `IrPhysics.SeekerLockRange`); a radar seeker's lock does not. |
 | `maxAspect` | number | Maximum aspect for lock, rad. |
 | `maxTurnG` | number | Maximum guidance load factor, g. The turn rate follows from this and the current speed (ω = `maxTurnG · g / speed`), so a fast missile turns through fewer degrees per second than a slow one at the same limit. Real values: ~10–20 g early IR/SARH, 40–60 g modern imaging-IR, 20–40 g modern radar. (The legacy `turnRate` field is still accepted and read as g — its old values were load factors, not rad/s — but new files should use `maxTurnG`.) |
 | `pk` | number | Base hit probability, 0..1: the *maximum* Pk (at a 0 m miss). A warhead that detonates against the airframe is a near-certain kill, so every shipped missile is calibrated to 0.95 (T2.2(c)). The terminal Pk is this scaled down by the miss distance relative to `lethalRadius`, the target's peak load factor, the weather, and — for IR — the approach aspect (see below). |
@@ -277,6 +277,7 @@ through" stealth. `AircraftDataTests` pins the exact four-airframe stealth set.
 | `lethalRadius` | number | The warhead's lethal radius, m: the miss distance at which the geometry term is halved (0.5). **Optional** — if 0, it defaults to 70% of `proximity` (the blast is lethal well inside the fuze's detonation radius) — but every shipped missile declares one, calibrated to its measured miss distance (below). |
 | `seekerRange` | number | Seeker acquisition range, m. |
 | `seekerError` | number | Base seeker position error, m. |
+| `minLaunchRange` | number | Minimum launch range, m: inside it the shot is refused (the warhead has not armed and the seeker has not acquired). Optional, default 0 (the universal 100 m physical floor still applies). The IR types declare a representative arming + acquisition distance (500 m — no published anchor; the representative-data convention); radar types leave it absent. |
 | `reacquireDelay` | number | Seconds after a decoy before the seeker re-acquires the true target; `0` = a decoy is permanent. Optional, default 0. |
 | `launchMass` | number | Total mass at launch, propellant included, kg. **Optional** — energy model (below). |
 | `propellantMass` | number | Propellant mass, kg; burns at a constant rate over `boostTime` + `sustainTime`. |
@@ -323,7 +324,10 @@ at 10 g).
   is a near-certain kill, so every shipped missile is calibrated to 0.95.
 - **Weather** multiplies on top (`Weather.MissileFactor`).
 - For **IR**, a rear-aspect (tail-chase) approach gets a 1.25× boost — the seeker has a
-  clear view of the target's high-IR-signature tail.
+  clear view of the target's high-IR-signature tail. The launch gate reads the *same*
+  signature geometry (T4.3(b)): the aspect-scaled seeker lock range decides which IR shots
+  are taken, and the exhaust side is the hot side for the lock, this boost, and the flare
+  effectiveness alike — one convention end to end.
 
 The Pk is a pure function of the fuze-time state (miss distance, peak g, aspect,
 weather) — it draws no RNG; the kill/miss roll against it uses the battle's seeded RNG

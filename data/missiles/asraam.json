@@ -13,6 +13,7 @@
   "lethalRadius": 10.4,
   "seekerRange": 6000,
   "seekerError": 6,
+  "minLaunchRange": 500,
   "launchMass": 97,
   "propellantMass": 54,
   "boostThrust": 35000.0,
