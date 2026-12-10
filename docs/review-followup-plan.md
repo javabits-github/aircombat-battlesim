@@ -5,8 +5,12 @@ Status: **A1 ✅, A2 ✅ `98c8084`, A3 ✅ `aef953e`, A4 ✅ `cc4b801`, A5 ✅ `
 `df5a3b1`). **B1 ✅ `34dee49` + the card extraction** (2026-12-09 — the keystone: the
 12-geometry cross-check baseline, then the `AI.DefenderProfile` card — a *pure*
 extraction, every pinned line and the golden byte-identical; findings + decision points
-in validation.md's gate section). **D1 (mirror) deferred by user decision 2026-12-09**
-(single-host risk accepted for now); B2/B3 + Track C not started.
+in validation.md's gate section). **B2 ✅ `9e3e4a4` + `553cf50` + `5f4d3cc` + the test
+split** (2026-12-09 — `Pilot.cs` 2,242 → 1,637 lines: the physiology / weapon-employment
+/ evasion collaborators extracted, the test file split to match; golden byte-identical at
+every step; the residual orchestrator size documented in the B2 section below).
+**D1 (mirror) deferred by user decision 2026-12-09** (single-host risk accepted for now);
+B3 + Track C not started.
 
 The 2026-12-09 whole-project review's findings, turned into commit-able work units in
 the repo's established style (exit criteria, S/M/L sizing, measurement-first, decision
@@ -127,7 +131,7 @@ cross-check still passes **and** the golden is byte-identical. Seams:
 without a behavior change, that is a finding** (the two have drifted) — document and
 escalate as a decision point.
 
-### B2 — Split `Pilot.cs` — M, medium risk
+### B2 — Split `Pilot.cs` — M, medium risk — ✅ DONE 2026-12-09
 2,242 lines / 57 methods, no regions. Split along existing seams into collaborators:
 **physiology** (G-LOC `_gloc`/`_gExposure`/`_glocRecovery`, SA `_sa`, reaction gate),
 **weapon employment** (`DoAttack`, `TryLaunch`, `TrySead`, `_postLaunchCrank`),
@@ -136,6 +140,29 @@ Attack/Evade/Reform/Loiter/Escort/Rtb) staying as the orchestrator. Target: orch
 ~600 lines + each collaborator 400–600. Split `PilotTests.cs` (2,774 lines) to match.
 Acceptance: same public surface (or a thin façade); golden unchanged; each collaborator
 individually testable.
+
+**Landed as** `9e3e4a4` (physiology) + `553cf50` (weapon employment) + `5f4d3cc`
+(evasion) + the test split. Each collaborator follows the `PilotRadio` pattern (internal
+sealed class, back-reference, created in the ctor, reads the pilot's live state at call
+time); the pilot keeps its exact public surface. Actual sizes: orchestrator `Pilot.cs`
+**1,637**, `PilotPhysiology` **357**, `PilotWeaponEmployment` **314**, `PilotEvasion`
+**222** (plus the pre-existing `PilotRadio` 195). The tests split by behaviour-under-test
+into `PilotTests` (tactics) + `PilotEvasionTests` + `PilotWeaponEmploymentTests` +
+`PilotRadioTests` + `PilotPhysiologyTests`; the shared `RadioCalls` helper moved to
+`SimFixture`. Golden byte-identical after every step (no re-pin); the 12 B1 cross-check
+PIN lines unchanged.
+
+**Honest deviation from the target sizes:** the orchestrator landed at ~1,637 lines, not
+~600, and the collaborators below the 400–600 band. The three *named* seams are exactly
+what the spec lists, and that is what was extracted — the residual orchestrator is the
+genuine tactics core: the state machine's order handling, `UpdateBody`'s per-tick
+orchestration (~355 lines: the missile-inbound / SAM-break / state branches), maneuver
+*execution* (`StepManeuver`, the BFM joins), navigation, altitude safety, and the RTB
+landing. Cutting those further would mean inventing seams the spec did not name (a
+fourth "maneuver execution / navigation" collaborator is the obvious candidate) for the
+sake of hitting a number — left as an optional follow-up rather than forced. The
+acceptance criteria that matter (same public surface, golden unchanged, each collaborator
+individually testable) are met.
 
 ### B3 — Central tuning registry — S–M, low risk
 Magic constants (MAW 7 km detection — TODO N4; the gate's quantization bands / 0.25 s
@@ -216,7 +243,7 @@ issue/PR templates (overlaps A1).
 ## Recommended execution order
 
 1. **D1** mirror (back up history first) → 2. **A1** license → 3. **A2** ✅ → 4. **A3** ✅
-→ 5. **A4** ✅ → 6. **B1** mirror extraction (keystone, measurement-first) → 7. **B2**
+→ 5. **A4** ✅ → 6. **B1** mirror extraction (keystone, measurement-first) → 7. **B2** ✅
 Pilot split → 8. **B3** constants registry → 9. **A5** doc taming (parallelizable) →
 10. **C1** decisive-end → 11. **C2** WWII guns → 12. **C4** combined-arms validation →
 13. **C5** ARM content → 14. **C6** replay → 15. **C7** radar sweeps → 16. **C8** WASM
@@ -234,8 +261,8 @@ decision 4.
    mirror for now, the matrix stays a documented TODO (single-OS CI; the manual
    Windows check noted in `ci.yml`). Revisit if a mirror appears or Gitea's `matrix:`
    support is verified on this host.
-3. **Track-B refactors now or defer?** B1 is the highest-value-but-highest-risk. *Read:
-   do B1 now while the context is fresh; B2/B3 can follow.* **Open.**
+3. **Track-B refactors now or defer?** ✅ **RESOLVED 2026-12-09 — done, not deferred**
+   (B1 + B2 landed; B3 is the remainder).
 4. **C3 residual Pk — invest or accept/document?** *Read: accept/document (the exit
    criterion is already met; W2.3 found the defender may be the honest floor).* **Open.**
 5. **Decisive-end mechanism (C1):** second wave / re-attack / extended cap. **Open.**

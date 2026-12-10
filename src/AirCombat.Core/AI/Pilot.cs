@@ -111,6 +111,16 @@ internal readonly struct PendingDecision
 /// Crucially, the pilot only knows about the world through its <see cref="Aircraft.Contacts"/>
 /// (the sensor picture) — it has no god view. Skill (0..1) shapes reaction time, aim,
 /// evasion and countermeasure timing.
+///
+/// <para>The pilot is the tactics <b>orchestrator</b>: the state machine, the per-tick
+/// order handling, the maneuver execution, the navigation, and the altitude/RTB safety
+/// live here. The layers it delegates to are collaborators in the <see cref="PilotRadio"/>
+/// pattern (internal sealed classes holding a back-reference, created in the constructor,
+/// reading the pilot's live state at call time): <see cref="PilotPhysiology"/> (G-LOC,
+/// situational awareness, the reaction gate), <see cref="PilotWeaponEmployment"/> (the
+/// launch envelope, the missile choice, the cooldowns, SEAD), <see cref="PilotEvasion"/>
+/// (the missile evade, the head-on defense), and <see cref="PilotRadio"/> (the radio
+/// calls). The public surface is unchanged by the split.</para>
 /// </summary>
 public sealed class Pilot
 {

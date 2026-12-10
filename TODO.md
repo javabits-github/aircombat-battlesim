@@ -99,7 +99,12 @@ it per the W6 convention).
       `AI.DefenderProfile` card extraction — *pure*: every PIN line and the golden byte-identical,
       fast suite green. Findings + three decision points (lift-cap gap, policy subset, MAW band)
       in validation.md's gate section)
-- [ ] **B2 — split `Pilot.cs`** / **B3 — central tuning registry**
+- [x] **B2 — split `Pilot.cs`** (done 2026-12-09: `9e3e4a4` + `553cf50` + `5f4d3cc` + the test
+       split — the physiology / weapon-employment / evasion collaborators extracted (the `PilotRadio`
+       pattern), `Pilot.cs` 2,242 → 1,637 lines, `PilotTests.cs` (2,774) split by behaviour-under-test
+       into five files; golden byte-identical at every step, no re-pin; the residual orchestrator size
+       documented honestly in the plan's B2 section)
+- [ ] **B3 — central tuning registry**
 - [ ] **C1–C8** — decisive-end, WWII guns, residual Pk (optional), combined-arms validation, ARM
       content, replay, radar sweeps, WASM smoke — see the plan for sizing + decision points
 - [x] **Backfill the Tier-4 exit CHANGELOG entries** (`bb98279`–`5119c3a` — done 2026-12-09: one

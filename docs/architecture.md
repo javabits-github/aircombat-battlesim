@@ -540,7 +540,7 @@ and asserting byte-identity; CI runs with real ICU (the old
 |---|---|
 | Simulation loop + state | `src/AirCombat.Core/BattleSimulation.cs` |
 | Flight physics | `src/AirCombat.Core/FlightModel.cs` |
-| AI pilots | `src/AirCombat.Core/AI/Pilot.cs` (state machine), `AI/Maneuvers.cs` (maneuver metadata — durations are safety caps), `AI/BfmState.cs` + `AI/BfmController.cs` (closed-loop BFM: laws, triggers, exits), `AI/Radio.cs` (radio calls) |
+| AI pilots | `src/AirCombat.Core/AI/Pilot.cs` (the tactics state machine — the orchestrator), its collaborators: `AI/PilotPhysiology.cs` (G-LOC, SA, reaction gate), `AI/PilotWeaponEmployment.cs` (launch envelope, missile choice, cooldowns, SEAD), `AI/PilotEvasion.cs` (missile evade, head-on defense), `AI/PilotRadio.cs` (radio calls); `AI/Maneuvers.cs` (maneuver metadata — durations are safety caps), `AI/BfmState.cs` + `AI/BfmController.cs` (closed-loop BFM: laws, triggers, exits), `AI/Radio.cs` (radio phrases) |
 | Sensors / EW | `src/AirCombat.Core/Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs` |
 | Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`, `GunPhysics` + `GunMounting`, `GuidanceLaw` — the proportional-navigation law the live `Steer` flies) |
 | Ground / naval | `src/AirCombat.Core/Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs` |

@@ -12,7 +12,6 @@ using static AirCombat.Core.Tests.SimFixture;
 
 namespace AirCombat.Core.Tests;
 
-
 /// <summary>
 /// Tests for the pilot's evasion layer (<see cref="PilotEvasion"/>): the inbound-missile
 /// response — the maneuver selection table for the situation (behind / very close /

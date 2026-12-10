@@ -12,7 +12,6 @@ using static AirCombat.Core.Tests.SimFixture;
 
 namespace AirCombat.Core.Tests;
 
-
 /// <summary>
 /// Tests for the pilot's weapon-employment layer (<see cref="PilotWeaponEmployment"/>):
 /// honest target acquisition and aim (the pilot acts only on its own sensor picture —

@@ -12,7 +12,6 @@ using static AirCombat.Core.Tests.SimFixture;
 
 namespace AirCombat.Core.Tests;
 
-
 /// <summary>
 /// Tests for the pilot's physiology layer (<see cref="PilotPhysiology"/>): the reaction
 /// gate (the per-kind reflex delays, the armed-decision window and its re-validation,

@@ -12,7 +12,6 @@ using static AirCombat.Core.Tests.SimFixture;
 
 namespace AirCombat.Core.Tests;
 
-
 /// <summary>
 /// Tests for the pilot's radio step (<see cref="PilotRadio"/>): the right call is raised
 /// for the right situation (bandit, contact with the clock bearing, missile inbound,

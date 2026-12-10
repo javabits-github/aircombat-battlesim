@@ -3,6 +3,50 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **B2 — split `Pilot.cs` into collaborators** (2026-12-09, `9e3e4a4` + `553cf50` +
+      `5f4d3cc` + the test split). The 2,242-line god file splits along the three seams the
+      review named, each collaborator following the pre-existing `PilotRadio` pattern
+      (internal sealed class, back-reference to the pilot, created in the ctor, reading the
+      pilot's live state at call time). The tactics state machine stays the orchestrator and
+      keeps the exact public surface. **Pure extraction at every step:** same predicates,
+      same constants, same call order, no RNG draw moved (the shot's Pk rolls live in the
+      weapons system) — verified by the golden staying byte-identical after each commit
+      (no re-pin) and B1's 12 cross-check PIN lines unchanged.
+  - **Physiology** (`9e3e4a4` → `AI/PilotPhysiology.cs`, 357 lines): the G-LOC model (the
+    exposure clock, the skill-scaled threshold, the recovery), the situational awareness
+    under workload, and the reaction gate (the per-kind reflex delays, the armed-decision
+    window, its re-validation). `Pilot.cs` 2,242 → 2,016.
+  - **Weapon employment** (`553cf50` → `AI/PilotWeaponEmployment.cs`, 314 lines): the launch
+    envelope — the no-escape zone plus the aspect / track-quality / sensor-range / data-link
+    gates — the missile choice, the launch cooldown + the post-launch crank window (T2.1c),
+    and the SEAD side action (T3.2(c)). The weather inputs to the envelope estimate move with
+    it. `DoAttack` stays in the pilot (the lost-target transition, the post-launch spread,
+    the radio calls, the disengage decision, the guns) and asks the layer for the shot;
+    `InWeaponEnvelope` is a thin read-through. `Pilot.cs` 2,016 → 1,808.
+  - **Evasion** (`5f4d3cc` → `AI/PilotEvasion.cs`, 222 lines): `DoEvade` (the selection table
+    for the situation, the F-pole turn-capability estimate from the MAW's picture, the pitbull
+    break, the coordinated defensive split, the hard-break fallback), `SelectEvadeManeuver`
+    (with the F-pole override), and the head-on defense (`HeadOnAircraft` + `DoThachWeave`).
+    The tactics stay in the pilot: the missile-inbound branch, the gated SAM break-away (a
+    discrete EW side action, not a maneuver selection), and the evade exit. `Pilot.cs`
+    1,808 → 1,637.
+  - **The test split** (by behaviour-under-test; all 88 test names byte-identical before/after,
+    verified by diff; every test still drives the pilot through its public surface):
+    `PilotTests.cs` (2,774) → `PilotTests.cs` 718 (the tactics) + `PilotEvasionTests.cs` 376 +
+    `PilotWeaponEmploymentTests.cs` 505 + `PilotRadioTests.cs` 433 + `PilotPhysiologyTests.cs`
+    776. The shared `RadioCalls` helper moves to `SimFixture` (the one-source rule its own doc
+    states); the identical private copy in `AttritionTests` goes with it.
+  - **Honest deviation from the plan's target sizes:** the orchestrator landed at ~1,637 lines,
+    not ~600, and the collaborators below the 400–600 band. The residual orchestrator is the
+    genuine tactics core — the state machine's order handling, `UpdateBody`'s per-tick
+    orchestration, maneuver *execution* (the BFM joins), navigation, altitude safety, and the
+    RTB landing. Cutting those further would mean inventing seams the spec did not name (a
+    fourth "maneuver execution / navigation" collaborator is the obvious candidate) to hit a
+    number; left as an optional follow-up, documented in the plan's B2 section. The acceptance
+    criteria that matter — same public surface, golden unchanged, each collaborator individually
+    testable — are met.
+  - **Verification:** build 0 warnings after every step; fast suite 1,083 green after every step;
+    golden byte-identical after every step; full suite (both categories) green at the end.
 - [x] **B1 — gate↔flyout defender-policy extraction (the keystone)** (2026-12-09,
       `34dee49` + this). The no-escape gate's two-body defender model and the live
       `BfmController` each carried their own copy of the same evasion policy (the
