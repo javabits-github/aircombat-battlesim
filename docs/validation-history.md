@@ -281,13 +281,27 @@ and the median TTFK is unchanged on all three legs. The anchor-gap set is unchan
 (F16 5, F22 3, WWII 2): C1 moves the baseline values, not any anchor status (the
 current status is in [`validation.md`](validation.md)).
 
+**C2 re-derived them an eleventh time** (the marginal-hit gun damage — a round's damage
+scales with how close its path came — pulled every gun Pk down 38–44% and re-shaped the
+merges: the WWII dogfight's baseline moves for the first time since T4.3(c), the F-16's
+edge grows 2.46 → 3.12, the F-22's decisive ends fall 46 → 27): the same ±20% rule, the
+same character, new baselines — and two guard-state/anchor-state changes: the F-16's R-27
+is a dead weapon again (641 shots, 0 damaging hits — the first guard-state change since
+T4.2(b), and the retired `The_Baseline_Aggregate_Does_Not_Trip_The_Guard` fast test is
+replaced by the `The_Measured_Baseline_Is_In_Band` pin), and the F-22's AIM-120D anchor
+re-opens below the 0.1 floor (0.10009 → 0.09109 — dynamics coupling). The gun anchors
+close where C2 was scoped: WWII 0.00201 → 0.00125 (1/600) and F-16 0.00518 → 0.00317
+(1/200); the F-22 gun (0.0023) stays inside. The anchor-gap set moves F16 5 → 4, WWII
+2 → 1, F22 3 → 4 (the current status is in [`validation.md`](validation.md)).
+
 ## The AIM-120D Pk trajectory (as of T4.3(d))
 
 
 *(Written at T4.3(d), when the anchor still failed and the baseline was 0.01378.
-The Tier-4 exit closed it — the AIM-120D Pk is 0.05718 in F16vMig29 and 0.10491 in
-F22vSu35, both ≥ 0.1 — so the trajectory below is history; the current state is in
-[`validation.md`](validation.md).)*
+The Tier-4 exit closed the F22 side of it (0.10491 ≥ 0.1), but C2's re-shaped dynamics
+re-opened it (0.09109 — 9% below the floor, a documented dynamics coupling); the F16
+side never reached the floor (0.06485) — so the trajectory below is history; the current
+state is in [`validation.md`](validation.md).)*
 
 **The AIM-120D Pk is still below the T4.1 tier target.** The bands above are
 regression headroom around the *measured* baseline (0.01378 in F16vMig29), not an
@@ -430,6 +444,73 @@ armed jets loitering near base with weapons left) and the **dry jet 200+ km from
 that cannot land inside the cap — both documented in `validation.md`, neither a
 regression.
 
+## C2 — the marginal-hit gun damage: the WWII gun anchor closes (2026-12-10)
+
+**Unit:** Track C, C2 — WWII gun lethality (the plan: "close the two WWII anchors" —
+gun Pk ≤ 1/600 and TTFK ≥ 60 s — scoped as the marginal-hit damage semantics, the
+documented next lever).
+
+**What changed:** the marginal-hit damage semantics in `StepBullets` — a round's damage
+scales with how close its path actually came: full inside the 8 m lethal radius
+(`GunPhysics.LethalRadius`), tapering linearly to zero at the 20 m sweep edge
+(`GunPhysics.SweepRadius` — moved from the `StepBullets` literal). Deterministic (no new
+RNG draws). The gun-side analogue of the missile's T2.2 miss-distance lethality (the
+`L²/(L²+d²)` geometry × base Pk) — with a weapon-appropriate shape: the missile form gives
+0.5 at the lethal radius, which is wrong for gun *damage* (a round that resolves did
+resolve — what varies is how much of it lands on the airframe), and its aggressive falloff
+was measured to break the exchange-ratio anchor. The dispersion/aim model (W5) is
+untouched.
+
+**Why this mechanism (measurement-first):** the WWII gun-Pk suspect, documented since
+T4.2(d), was "the crude dispersion model" — but W5's range-degraded lead error (the honest
+fix for that suspect) moved the WWII gun Pk only 0.00214 → 0.00200. What W5 did *not*
+change: every path inside the 20 m sweep — including a 19 m near-miss (the measured hit
+miss-distance p50 is 14.6 m) — dealt full round damage. The measured first-kill miss
+distances cluster around the lethal radius (p50 ≈ 11.1 m; 33/100 inside 8 m), so the
+taper bites exactly where the data says it should.
+
+**The design-space sweep (measured, WWII 100 seeds):**
+
+| Variant | Gun Pk | TTFK | Ratio | Verdict |
+|---|---|---|---|---|
+| Baseline (C1) | 0.00201 ✗ | 56.2 s ✗ | 1.48 ✓ | 2 anchors fail |
+| **R=8 linear (shipped)** | **0.00125 ✓** | **57.7 s ✗** | **1.69 ✓** | **1 anchor fails — best centering** |
+| R=5 linear | 0.00106 ✓ | 58.1 s ✗ | 1.85 ✓ | 1 anchor fails, closer to the ratio edge |
+| R=8 quadratic | 0.00093 ✓ | 58.4 s ✗ | 2.15 ✗ | 2 anchors fail |
+| R=8 hard cutoff | 0.00033 ✓ | 75.9 s ✓ | 2.85 ✗ | 2 anchors fail + 11/100 kill-less battles |
+
+**Measured effect (100 seeds, the C2 baselines in `validation.md`):** gun Pk fell 38–44%
+on all three legs (a consistent direction — a genuine mechanism effect, not a leg
+artifact): WWII 0.00201 → 0.00125 (**the 1/600 anchor closes**; ~800 rounds/kill, inside
+the published spread), F16 0.00518 → 0.00317 (**the 1/200 anchor closes** — the F-16
+leg's fifth anchor), F22 0.00409 → 0.0023 (stays inside). The WWII kills fall (436/295 →
+349/207 — the ratio 1.48 → 1.69, still inside the near-parity band; the decisive ends
+stay 100/100) and the modern legs re-shape with them: the F-16's edge grows (2.46 → 3.12)
+and its gun fires more (80 426 → 92 071 shots — the merges run longer), the F-22's
+decisive ends fall 46 → 27 (fewer gun kills, fewer wipeouts), and **the F-22's AIM-120D
+re-opens below the 0.1 floor** (0.10009 → 0.09109 — a documented dynamics coupling; the
+Tier-4 exit work had closed it). **The F-16's R-27 is a dead weapon again** (641 shots, 0
+damaging hits — the C1 "live" state was dynamics-dependent): the first guard-state change
+since T4.2(b), pinned in `OutcomeDistributionTests` (the retired
+`The_Baseline_Aggregate_Does_Not_Trip_The_Guard` fast test is replaced by the
+`The_Measured_Baseline_Is_In_Band` pin of the new guard state). The WWII TTFK moves
+56.2 → 57.7 s — still under the 60 s floor.
+
+**Why the TTFK anchor stays open (the documented residual):** the first kill is
+**pass-geometry limited, not damage limited** — the sweep above proves it from the damage
+side (the steeper variants buy the median only by breaking the exchange balance; even the
+hard within-8 m cutoff that lifts TTFK to 75.9 s leaves Pk 0.00033 near the anchor floor
+and 11/100 kill-less battles), consistent with W5's finding that dispersion does not move
+TTFK and the plan's own "arc-crossing dominated" note. In a sustained turning fight the
+target sweeps a long arc during the round's flight time, so the opening sustained tracking
+pass lands enough hits — even at reduced per-round damage — to secure the kill within the
+merge dance's timing. The WWII failing-anchor set shrinks 2 → 1.
+
+**Bands + golden:** the bands were re-derived an eleventh time (±20%,
+character-preserving — the chronicle is the `ValidationBands` class doc); the golden was
+re-pinned (the 5k modern window contains merge-phase gun fights — the W5 precedent). The
+anchor-gap set moves F16 5 → 4, WWII 2 → 1, F22 3 → 4 (total 10 → 9).
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one
@@ -445,6 +526,7 @@ faction's jets all destroyed or landed) across the T4.x units, 100 seeds per leg
 | T4.3(d) (the notch) | 0 | 0 | kept at 0 |
 | The Tier-4 exit (W2.0–W6) | 4 | 2 | **corrected (the C1 investigation):** the committed "0 \| 0" was a carried-forward assumption, not a measurement — re-measuring the baseline (identical dynamics: the kills 368/159 and 401/87 match exactly) found true wipeouts, e.g. F16 seed 1003 at 661.8 s |
 | C1 (the weapons-expended RTB + the extended 25k cap) | 88 | 46 | a dry jet flies home and lands; the longer cap lets the ~226 km home leg complete (WWII stays 100/100) |
+| C2 (the marginal-hit gun damage) | 85 | 27 | fewer gun kills → fewer wipeouts (WWII stays 100/100) |
 
 The attrition moved the question the *wrong* way — attrition made the jets less
 lethal, not the battles more decisive. **Correction (the C1 investigation):** the "0"

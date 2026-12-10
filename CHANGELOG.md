@@ -3,6 +3,59 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **C2 — WWII gun lethality: the marginal-hit gun damage — the WWII gun-Pk anchor
+      closes** (2026-12-10, code `eaa3b62`). The plan's WWII gun unit: bring the gun Pk
+      inside 1/600 (and try for TTFK ≥ 60 s) via the documented lever — the marginal-hit
+      damage semantics. The old model dealt full round damage for every path within the
+      20 m sweep; the measured hit miss-distance p50 is 14.6 m, so most "hits" were
+      marginal passes scoring full damage — the gun-Pk suspect documented since T4.2(d)
+      (W5's range-degraded dispersion moved it only 0.00214 → 0.00200, because it fixed
+      the *aim*; what it did not change was the damage on the 11–15 m passes).
+  - **The mechanism:** `GunPhysics.SweepRadius` 20 m (the old `StepBullets` literal —
+    moved here because the taper and the detection edge are the same number),
+    `LethalRadius` 8 m (a lumped constant, like the missile's induced-drag factor: the
+    airframe's own ~1–2 m plus fragment/blast reach ~5–6 m), and `MarginalHitFactor` —
+    1.0 inside the lethal radius, tapering linear to 0 at the sweep edge.
+    `WeaponsSystem.StepBullets` applies it at resolution. The gun-side analogue of the
+    missile's T2.2 miss-distance lethality, with a weapon-appropriate shape (the missile
+    `L²/(L²+d²)` form gives 0.5 at the lethal radius — wrong for gun damage, and its
+    aggressive falloff was measured to break the exchange-ratio anchor). Deterministic:
+    no new RNG draws. The W5 caution verified — the direction is a uniform −38…−44% Pk
+    fall on all three legs, and both modern guns keep their direction inside [0, 1/200].
+  - **The design-space sweep (WWII 100 seeds, measured):** R=8 linear is the best
+    centering — R=5 linear (Pk 0.00106, TTFK 58.1 s) sits closer to the ratio edge; R=8
+    quadratic (58.4 s) breaks the ratio anchor (2.15); R=8 hard cutoff lifts TTFK to
+    75.9 s only by gutting the lethality spread (Pk 0.00033, ratio 2.85, 11/100
+    kill-less battles). The first kill is pass-geometry limited, not damage limited.
+  - **Result (100 seeds):** gun Pk fell a consistent −38…−44% on all three legs — WWII
+    **0.00201 → 0.00125 (the 1/600 anchor closes**; ~800 rounds/kill, inside the
+    published spread), F-16 **0.00518 → 0.00317 (the 1/200 anchor closes)**, F-22
+    0.00409 → 0.0023 (stays inside). The re-shaped dynamics move the rest: WWII kills
+    436/295 → 349/207 (ratio 1.48 → 1.69, decisive ends 100/100); F-16 edge 2.46 →
+    3.12, decisive ends 88 → 85, gun shots 80 426 → 92 071 (the merges run longer),
+    TTFK 408.6 → 428.0 s; F-22 kills 499/125 → 379/94, decisive ends 46 → 27, TTFK
+    483.6 → 511.4 s. The **WWII TTFK anchor stays open as a documented residual**
+    (56.2 → 57.7 s, still < 60 s — the leg's failing set shrinks 2 → 1).
+  - **Two anchor-state changes:** the F-22's AIM-120D **re-opens** 0.10009 → 0.09109
+    (the ≥0.1 anchor was closed by the Tier-4 exit work; the taper reshapes every merge
+    and the missile Pks move with them — a documented dynamics coupling, not an anchor
+    edit), and the F-16's R-27 is a **dead weapon again** (641 shots, 0 damaging hits —
+    the C1 "live" state was dynamics-dependent; the first guard-state change since
+    T4.2(b), pinned). Anchor-gap set: F16 5 → 4, WWII 2 → 1, F22 3 → 4 (total 10 → 9).
+  - **Bands re-derived an eleventh time** (±20%, character-preserving — the WWII
+    dogfight's baseline moves for the first time since T4.3(c); the zero-kill R-27 keeps
+    its 0 floor and fixed ceiling). The golden re-pinned (`f7090955…` — the 5k modern
+    window contains merge-phase gun fights, the W5 precedent). Pins updated:
+    `OutcomeDistributionTests` (the three legs' failing-anchor sets + the dead-R-27
+    guard), `ValidationMatrixTests` (the `Aggregate` fixture is the C2 baseline; the
+    retired `The_Baseline_Aggregate_Does_Not_Trip_The_Guard` — its guard-clean premise
+    is exactly what C2 overturns — is replaced by the `The_Measured_Baseline_Is_In_Band`
+    pin), `MutationCheckTests` doc. Three new marginal-hit unit tests
+    (`WeaponsSystemTests`).
+  - **Verification:** build 0 warnings; full suite (both categories) green: 1,104 tests,
+    0 failed (Core 868 incl. the golden + every Slow canary, 31m49s; Terminal 126;
+    Web 73; MapGen 37).
+
 - [x] **C1 — the decisive-end gap: the weapons-expended RTB + the extended modern cap**
       (2026-12-09, `9ef881b`). The plan's biggest battle-arc hole (decision point 5,
       resolved with option D). The committed docs carried the assumption that 0/100 BVR

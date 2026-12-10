@@ -113,7 +113,17 @@ it per the W6 convention).
       to the kill tally; decisive ends 4 → 88/100 F16vMig29, 2 → 46/100 F22vSu35, WWII
       100/100; bands re-derived a tenth time; golden unchanged; the docs corrected the
       carried-forward "0/100" assumption — the true pre-C1 counts were 4/2)
-- [ ] **C2–C8** — WWII guns, residual Pk (optional), combined-arms validation, ARM
+- [x] **C2 — WWII gun lethality: the marginal-hit gun damage** (done 2026-12-10:
+      `eaa3b62` — round damage scales with path miss-distance: full inside the 8 m
+      lethal radius, tapering linear to 0 at the 20 m sweep edge; gun Pk −38…−44% on
+      all three legs — WWII 0.00201 → 0.00125 (the 1/600 anchor closes), F-16
+      0.00518 → 0.00317 (the 1/200 anchor closes), F-22 0.00409 → 0.0023 (stays
+      inside); the WWII TTFK stays open as a documented residual — 56.2 → 57.7 s,
+      pass-geometry limited, measured by a design-space sweep; the F-22's AIM-120D
+      re-opens at 0.09109 (dynamics coupling) and the F-16's R-27 is a dead weapon
+      again (641 shots, 0 damaging hits); bands re-derived an eleventh time; golden
+      re-pinned; anchor-gap set 10 → 9)
+- [ ] **C3–C8** — residual Pk (optional), combined-arms validation, ARM
       content, replay, radar sweeps, WASM smoke — see the plan for sizing + decision points
 - [x] **Backfill the Tier-4 exit CHANGELOG entries** (`bb98279`–`5119c3a` — done 2026-12-09: one
       backfilled entry, per-commit sub-bullets from the commit log + the W6 baseline summary)

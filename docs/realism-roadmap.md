@@ -807,6 +807,20 @@ canonical 33-minute battle never wipes out).
     anchor-gap set is unchanged. Documented residuals (out of C1 scope): the armed
     stand-off (healthy armed jets loitering near base) and the dry jet 200+ km from base
     that cannot land inside the cap.
+  - *Progress (2026-12-10, C2):* the gun anchor the unit was scoped for closes — the
+    marginal-hit gun damage (a round's damage scales with how close its path actually came:
+    full inside the 8 m lethal radius, tapering linearly to zero at the 20 m sweep edge;
+    the gun-side analogue of T2.2's miss-distance lethality) pulls gun Pk down 38–44% on
+    all three legs: WWII 0.00201 → 0.00125 (inside 1/600 — the long-standing WWII gap
+    closes, ~800 rounds/kill inside the published spread), F-16 0.00518 → 0.00317 (inside
+    1/200 — the F-16 leg's fifth anchor), F-22 0.00409 → 0.0023 (stays inside). The WWII
+    TTFK anchor stays open as a documented residual (56.2 → 57.7 s, still < 60 s): the
+    design-space sweep shows the first kill is pass-geometry limited, not damage limited.
+    The re-shaped dynamics move the rest: the decisive-end counts slip (F16 88 → 85, F22
+    46 → 27; WWII stays 100/100), the F-22's AIM-120D anchor re-opens at 0.09109
+    (dynamics coupling), and the F-16's R-27 is a dead weapon again (641 shots, 0 damaging
+    hits). The bands were re-derived an eleventh time (±20%, character-preserving); the
+    golden was re-pinned (the 5k window contains merge-phase gun fights).
 
 **Risk:** PN changes every missile outcome; land it after T4.1 so the harness can tell an
 improvement from a regression.
@@ -836,23 +850,27 @@ improvement from a regression.
   sustained/instantaneous conflation).
 - `dotnet build` warning-free; full suite green; determinism preserved.
 
-**Status (2026-12-09, Tier-4 exit complete; corrected by the C1 investigation):** the
-externally anchored bands exist (T4.1e) and now carry real weight. The Tier-4 exit work
-(W2.0–W6 + the IR re-data) closed the F-22's AIM-120D (0.10491 ≥ 0.1) and gun
-(0.00382 ≤ 1/200 — re-anchored with citation to the Vietnam-era 20 mm kills), and lifted
-the IR Pks 10–18× (the AIM-9X/AIM-9B lethal radius re-sourced to the cited 9 m).
+**Status (2026-12-09, Tier-4 exit complete; corrected by the C1 investigation; updated
+by C2):** the externally anchored bands exist (T4.1e) and now carry real weight. The
+Tier-4 exit work (W2.0–W6 + the IR re-data) closed the F-22's AIM-120D (0.10491 ≥ 0.1)
+and gun (0.00382 ≤ 1/200 — re-anchored with citation to the Vietnam-era 20 mm kills), and
+lifted the IR Pks 10–18× (the AIM-9X/AIM-9B lethal radius re-sourced to the cited 9 m).
 **Correction (the C1 investigation):** this status previously claimed the exit work closed
 the *entire F-16 leg* ("all five anchors") — that was wrong; the anchor-gap pins
 contradict it (F16vMig29's five Pk anchors failed then and fail now). The remaining
 failures are **documented model gaps** — the exit criterion's honest path, not anchor
-edits: the five F16vMig29 Pk anchors (AIM-120D 0.05666, AIM-9X 0.06226, R-73 0.02052,
-R-27 zero kills — below the 0.1 floor; the gun 0.00518 above the 1/200 ceiling), the
-three F-22vSu35 missile Pk anchors (AIM-9X 0.06715, R-73 0.01124, R-77 0.02655 — the
-terminal Pk roll against a defending target is the limiter), and the two WWII anchors
-(gun Pk 0.00201 > 1/600, TTFK 56.2 s < 60 s — arc-crossing dominated; the values are the
-C1 baseline). C1 (the post-review Track C) also closed the decisive-end gap — see the
-acceptance progress entry above. The mutation check and the dead-weapon guard fail as
-designed (T4.1d/f, extended T4.1e); the gate/flyout disagreement is measured and reported
+edits: the four F16vMig29 missile Pk anchors (AIM-120D 0.06485, AIM-9X 0.06133, R-73
+0.02505, R-27 zero kills — below the 0.1 floor), the four F-22vSu35 missile Pk anchors
+(AIM-120D 0.09109, AIM-9X 0.05779, R-73 0.0064, R-77 0.03585 — the terminal Pk roll
+against a defending target is the limiter; the F-22's AIM-120D re-opened on the C2
+re-shaped dynamics), and the one WWII anchor (TTFK 57.7 s < 60 s — pass-geometry limited,
+not damage limited; the values are the C2 baseline). C1 (the post-review Track C) closed
+the decisive-end gap, and C2 closed the WWII gun-Pk anchor (0.00201 → 0.00125, inside
+1/600) and the F-16 gun anchor (0.00518 → 0.00317, inside 1/200) — see the acceptance
+progress entry above. The mutation check and the dead-weapon guard fail as
+designed (T4.1d/f, extended T4.1e; under C2 the R-27 is a dead weapon on the unmutated
+F16vMig29 baseline — 641 shots, 0 damaging hits — and the canary pins it); the
+gate/flyout disagreement is measured and reported
 (T4.1c); the build/suite/determinism criteria hold. The post-review follow-up plan
 ([review-followup-plan.md](review-followup-plan.md)) tracks what remains.
 

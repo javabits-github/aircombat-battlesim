@@ -223,22 +223,44 @@ anchor-gap set is unchanged (F16 5, F22 3, WWII 2); documented (`validation.md`,
 the armed stand-off (healthy armed jets loitering near base) and the dry jet 200+ km
 from base that cannot land inside the cap.
 
-### C2 — WWII gun lethality (close the two WWII anchors) — M, medium risk
+### C2 — WWII gun lethality (close the two WWII anchors) — M, medium risk — ✅ DONE 2026-12-10
 Implement **marginal-hit damage semantics** (the documented next lever) to bring gun Pk
 ≤ 1/600 and TTFK ≥ 60 s (current: 0.00200 / 56.2 s; the residual is arc-crossing
 dominated). Caution (from W5): the dispersion model is shared with the modern guns —
 verify the direction so they stay inside their re-anchored [0, 1/200] bands.
 
+**Resolved 2026-12-10 — implemented: the marginal-hit damage semantics** (`StepBullets`:
+a round's damage scales with how close its path came — full inside the 8 m
+`GunPhysics.LethalRadius`, tapering linearly to zero at the 20 m `GunPhysics.SweepRadius`;
+deterministic, no new RNG draws; the gun-side analogue of the missile's T2.2
+miss-distance lethality, with a weapon-appropriate shape — the missile's `L²/(L²+d²)`
+form was measured to break the exchange-ratio anchor). The W5 caution verified: the gun
+direction is a uniform −38…−44% Pk fall on all three legs, and both modern guns stay
+inside [0, 1/200] (F16 0.00518 → 0.00317 — **the 1/200 anchor closes**; F22 0.00409 →
+0.0023 — stays inside). **The WWII gun-Pk anchor closes: 0.00201 → 0.00125** (inside
+1/600; ~800 rounds/kill, inside the published spread). **The TTFK anchor stays open as a
+documented residual** (56.2 → 57.7 s, still < 60): the design-space sweep (5 m lethal
+radius / quadratic taper / hard cutoff — measured, `validation-history.md`) shows the
+first kill is pass-geometry limited, not damage limited; every steeper variant buys the
+median only by breaking the exchange-ratio anchor (hard cutoff: ratio 2.85, Pk 0.00033,
+11/100 kill-less battles). The failing-anchor set: WWII 2 → 1, F16 5 → 4 (gun closed),
+F22 3 → 4 (the AIM-120D re-opens at 0.09109 — dynamics coupling, documented); the
+F-16's R-27 is a dead weapon again (641 shots, 0 damaging hits — the first guard-state
+change since T4.2(b), pinned). Bands re-derived (the eleventh re-derivation, ±20%,
+character-preserving); the golden re-pinned (the 5k window contains merge-phase gun
+fights); documented (`validation.md`, `validation-history.md`, CHANGELOG, TODO).
+
 ### C3 — Residual Pk gaps — L, high risk — decision 4 (optional)
-F22vSu35 AIM-9X 0.06715 / R-73 0.01124 / R-77 0.02655 vs the 0.1 floor; F16vMig29's
-five Pk anchors (AIM-120D 0.05666, AIM-9X 0.06226, R-73 0.02052, R-27 0 kills / 618
-shots below the 0.1 floor; the gun 0.00518 above the 1/200 ceiling) — the C1
-investigation corrected the earlier "F-16 leg closed" claim (the pins never supported
-it; see `validation-history.md`). The terminal Pk roll vs a defending target is the
-limiter. **The Tier-4 exit criterion was already met** via its "documented model gap"
-clause, so this is stretch work — and W2.3's measured finding (the defender's
-superhumanity may be the honest floor) says diminishing returns are likely.
-Recommendation: accept/document unless a specific new lever emerges.
+F22vSu35 AIM-120D 0.09109 / AIM-9X 0.05779 / R-73 0.0064 / R-77 0.03585 vs the 0.1
+floor; F16vMig29's four missile Pk anchors (AIM-120D 0.06485, AIM-9X 0.06133, R-73
+0.02505, R-27 0 kills / 641 shots below the 0.1 floor) — the C1 investigation corrected
+the earlier "F-16 leg closed" claim (the pins never supported it; see
+`validation-history.md`), and C2's re-shaped dynamics moved the values again (the F-22's
+AIM-120D re-opened at 0.09109 — dynamics coupling; the F-16's gun anchor closed). The
+terminal Pk roll vs a defending target is the limiter. **The Tier-4 exit criterion was
+already met** via its "documented model gap" clause, so this is stretch work — and W2.3's
+measured finding (the defender's superhumanity may be the honest floor) says diminishing
+returns are likely. Recommendation: accept/document unless a specific new lever emerges.
 
 ### C4 — Combined-arms validation — M–L, low risk (additive)
 Canonical **SEAD** (F-15EX vs SAM sites) and **naval-strike** engagements + external
