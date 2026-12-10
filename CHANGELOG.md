@@ -11,7 +11,7 @@ so `TODO.md` stays a lean working file (open work + recent review findings).
     measured snapshots (the T4.1(b) gate attribution, the T4.1(c) gate/flyout table,
     the T4.1(f) mutation measurements) move **verbatim** — move, don't delete — with
     new framing: the Tier-4 exit chronicle (W2.0–W6, from the commit log + the
-    `ValidationBands.cs` baseline comments — the CHANGELOG backfill gap) and the
+    `ValidationBands.cs` baseline comments — since backfilled into the CHANGELOG) and the
     decisive-end count history. En route, fixed a **real drift**: the bands table
     still showed the T4.3(d) bands after W6 had re-derived `ValidationBands.cs`
     (verified programmatically against the code — all 20 guard bands, none missing);
@@ -37,9 +37,9 @@ so `TODO.md` stays a lean working file (open work + recent review findings).
       (structural refactors), C (realism/coverage), D (resilience), each with the repo's done
       criteria and the golden discipline (behavior-preserving units leave the golden byte-identical;
       behavior-changing ones re-pin it per the W6 convention). The quick wins that need no decision
-      landed first. *(First entry since T4.3(d): the eight Tier-4 exit commits `bb98279`–`5119c3a`
-      predate this entry — their record lives in `docs/validation.md` + the plan file; backfilling
-      their CHANGELOG entries is a noted gap.)*
+      landed first. *(The eight Tier-4 exit commits `bb98279`–`5119c3a` predate this entry —
+      their record is the commit log + `docs/validation.md`; the backfilled CHANGELOG entry is
+      below.)*
   - **A4 — doc drift + a consistency test** (`cc4b801`). The missile count was stale everywhere (24
     documented vs 25 on disk — `arm.json`, the generic ARM, makes five generics + twenty named);
     fixed in `AGENTS.md`/`README.md`; the roadmap's status markers caught up (T4.2/T4.3 ✅ DONE with
@@ -71,6 +71,133 @@ so `TODO.md` stays a lean working file (open work + recent review findings).
     2026-12-09: the license (A1 — Apache-2.0) and the mirror (D1 — skip for now, deferred; revisit
     before Track B lands). Still open: the CI matrix fallback (A3 — stays a documented TODO while
     single-host) and the Track-B/C appetite (plan decisions 3–5).
+
+- [x] **Tier-4 exit — W2.0–W6 + the IR re-data** (2026-12-09; backfilled from the commit log
+      the same day). The eight exit commits (`bb98279`–`5119c3a`) between the T4.3 merge
+      (`29a1092`) and the post-review work: the missile fly-out repairs, the cited IR kill
+      radius, the Vietnam-era gun re-anchor, and the W6 band re-derivation on the new 100-seed
+      baseline. The exit closed the entire F-16 leg and the F-22's AIM-120D + gun anchors; the
+      residual is the F-22's three missile Pk anchors (the documented model gap, plan decision
+      4). The per-unit chronicle also lives in `docs/validation-history.md`.
+  - **W2.0 (`bb98279`) — the missile load factor resets every tick.** `LoadFactor` is the
+    guidance turn command, defined only for the tick that steers; `StepMissiles` now resets it
+    to 1.0 at the top of each missile tick, so a non-steering tick (decoy coast, dead target,
+    midcourse coast, post-burnout Coast) stops carrying the previous turn's load into the drag
+    model — a missile that stops commanding a turn relaxes to straight flight instead of paying
+    induced drag (K·cl²) for a turn it is not making. Aligns the fly-out with the gate's
+    `Intercept`, which recomputes its load factor every step and never freezes one.
+    Mechanism-verified (a decoy window that carried g=40 now reads g=1.0; the 10-seed aggregate
+    is too noisy to validate alone). Golden re-pinned per the convention — every coasting
+    missile's energy changes the canonical battle.
+  - **W2.2a (`ed1fec0`) — floor the PN closing clamp.** `GuidanceLaw.PnAcceleration` clamps the
+    closing speed at zero on non-closing aspects (textbook PN would reverse the command; the
+    clamp keeps it honest) — but a hard zero is an idealisation: a real seeker's authority
+    degrades on a beam aspect, it does not vanish. The clamp now floors at
+    `BeamAuthorityFloor` (0.05) × |missile speed| — a non-closing aspect gets a reduced command
+    in the LOS-drift direction (overshoot recovery), never a reversed one, and a stationary
+    missile keeps zero authority. The mechanism it fixes: an overshooting missile — at launch
+    speed the AIM-120D's 40 g turn radius is v²/g ≈ 4.8 km, larger than the 3–6 km engagement
+    range the scenario fights in — flew past a breaking target, its aspect went non-closing,
+    the command starved to zero, and it expired 20–70 km away instead of dying in the
+    engagement area. The notch weakness stays honest (the residual is ~5% of the closing-scaled
+    command; a held perfect break still defeats the missile — pinned). 10-seed attribution: the
+    floor is the sole driver of the R-77 kill (Pk 0 → 0.037) and the main driver of the
+    AIM-120D gains; net missile kills across the matchups 7 → 6 → 11. Three new
+    `GuidanceLawTests` pins; golden re-pinned.
+  - **W2.1b (`d5442c2`) — fire-and-forget ARH exemption on the launch quality bar.** The
+    measured BVR deadlock (the W2.1 probe): inside the jammer's 30 km envelope the radar track
+    quality collapses (0.91 → 0.45) under the skill-scaled launch bar (0.46), so the pilot
+    holds fire — every launch in a canonical matchup is a ≤6 km visual-range shot and the BVR
+    phase is never exercised. An ARH missile homes on its own seeker after launch — the
+    launcher's track only cues it and feeds midcourse updates — so a jamming-degraded but fresh
+    (non-coasted) radar fix is enough to launch one: `Contact.IsLaunchWorthy` gains a
+    `fireAndForget` flag (default false — every existing caller unchanged), data-driven off the
+    type's Fox convention (`MissileType.IsFireAndForget => IsRadarGuided && FoxNumber == 3`). A
+    SARH (Fox 2) keeps the full bar — its terminal homing rides the launcher's illumination;
+    IR, IRST, coasted tracks, and the command SAM are unaffected. Both production call sites
+    (the pilot's `InEnvelope` and the gate's `TryLaunchMissile`) pass the same flag —
+    decision/gate agreement stays structural (the T4.3(c) rule). Golden re-pinned (which
+    missiles fire against a jamming defender changed).
+  - **W3(b) (`66953c3`) — a warhead inside its lethal radius is a kill, not a wound.** Every
+    successful fuze roll applied 0.5–0.9 integrity damage, so a single missile hit could never
+    kill a pristine jet (1.0 − 0.9 = 0.1) — kills came only from second hits on wounded
+    targets, and guns did ~85% of the killing. That is not what a fragmentation warhead does:
+    inside (or at) the lethal radius, a successful roll now destroys the target; outside it,
+    the wound semantics apply unchanged (the T4.3(c) attrition model — a hit that survives
+    wounds and degrades the jet; second hits still finish it). The Pk probability itself is
+    untouched — only the consequence of a successful roll changes. Aircraft and ground units
+    share the semantics (a SAM site hit inside the radius is destroyed, its emitter goes dark);
+    the kill path skips the wound-damage RNG draw, so the stream shifts — golden re-pinned, the
+    canary seed 1003 held. Six new `WeaponsSystemTests` pins.
+  - **W5 (`3435f54`) — gun aim error degrades with range (the lead-error term).** The aim error
+    was a fixed sight cone — a fraction of range that never degraded the way real gunnery does.
+    A round is aimed at a lead solution tGo = dist/v seconds ahead, but a target that maneuvers
+    during that flight displaces the impact point by ~½·a·tGo² (a doubly integrated
+    acceleration): the error must grow with the square of the flight time — super-linearly with
+    range, inversely with muzzle velocity. `GunPhysics.AimError` now carries both terms (the
+    sight cone + the lead error, the latter a lumped 2.5 g defensive-maneuver acceleration — a
+    constant standing in for a varying effort, like the missile's induced-drag factor); the
+    per-gun sight cone (`AircraftModel.DispersionFactor`) is untouched, so the T4.2b pins hold.
+    Measured (10 seeds, same-seed): the modern guns respond exactly as the physics predicts (the
+    F-16's gun Pk 0.00646 → 0.00562, the F-22's 0.00373 → 0.00325, −13% each — which helps them
+    against the re-anchored 1/200 ceiling); the WWII dogfight does NOT respond (0.00194 →
+    0.00206, within 10-seed variance, TTFK unchanged ~56 s) — it is arc-crossing dominated: in
+    a sustained turning fight the target sweeps a long arc during the round's flight time, so
+    even a widely scattered chord still crosses the arc, and the range-degradation term (which
+    bites hardest at 600–1200 m) is swamped by the battle's own dynamics. The WWII residual is
+    therefore not a range-dispersion problem; the next lever (the marginal-hit damage semantics
+    — every path within the 20 m sweep deals full round damage, hit miss-distance p50 is
+    14.8 m) is measured and documented, not guessed here. Three new pins; golden re-pinned with
+    its rationale in `DeterminismTests`.
+  - **IR re-data (`88ec059`) — AIM-9X/AIM-9B lethal radius 9 m (the cited kill radius).** The
+    Sidewinder warhead lineage's published effective kill radius is 9 m (30 ft) — the 4.5 kg
+    blast-fragmentation warhead of the AIM-9A/B, per Friedman's *US Naval Weapons* (Conway
+    1983); the AIM-9X's WDU-17/B annular blast-fragmentation warhead is 9.4 kg, so 9 m is
+    conservative for it. The AIM-9X had shipped with a 3.0 m lethal radius — less than a third
+    of the radius of the lighter warhead it derives from. At the fuze-median miss distance
+    (10–13 m) the corrected radius lands the rear-aspect Pk at 0.39–0.53, straddling the
+    published ~0.5 non-maneuvering figure (a 9 g defensive break: 0.15–0.20). The R-73's
+    3.3 m is corroborated by missilery.info's ~3.5 m figure and is kept as-is. The
+    `PkModelTests` band re-pinned (the old [0.6, 0.8] was calibrated against the uncited 3.0 m
+    radius; the new pin reflects the corrected physics). The golden is byte-identical — the
+    5000-tick window reaches no IR fuze event, so the data change doesn't perturb the
+    fingerprint.
+  - **W4 (`821c44a`) — modern gun anchor re-cited to 1/200 (the Vietnam 20 mm kills).** The
+    modern gun anchor was [0, 1/600] — borrowing the best WWII per-round figure (608 rounds
+    per kill, the Japanese 7.7 mm) to bound a 20/30 mm round; the docs' own note flagged the
+    premise ("bound a modern gun by the best WWII figure") as predating the per-aircraft gun
+    spec. The published Vietnam-era references: 202 rounds per kill (Priester/Pankhurst, 1967,
+    F-4C + SUU-16 pod, ~45 s engagement) and 300 rounds (Maj. Handley, 2 Jun 1972, F-4E M61A1
+    against a MiG-19 at Mach 1.2). The re-anchor is [0, 1/200] — the more generous of the two,
+    as the at-most bound, cited to both engagements; the WWII [1/4500, 1/600] band is
+    untouched. Against the post-W5/post-IR 10-seed measurements: F22vSu35's gun (0.00368) now
+    sits inside the anchor; F16vMig29's (0.00583) is still 1.2× over — the 100-seed W6 matrix
+    settles it. The model's own per-round physics (energy-scaled damage: 20 mm ≈ 0.33/hit vs
+    .303 = 0.02/hit) independently produces the 2–3× ratio the citation says. The
+    `OutcomeDistributionTests` pin drops "Anchor Pk (gun)" from F22vSu35's expected failing
+    set; the anchor table + sources in validation.md carry the new citation.
+  - **W6 (`5119c3a`) — re-derive the validation bands on the new 100-seed baseline.** The full
+    100-seed matrix (~12 min) completed: the exit work reshaped the battle dynamics and closed
+    the entire F-16 leg plus the F-22's AIM-120D and gun anchors. The new baselines:
+    **F16vMig29 368/159 (ratio 2.31) — all five anchors pass, the F-16 leg fully closed** (the
+    AIM-9X up 10× on the cited 9 m radius, the AIM-120D up 4× on the beam-authority floor +
+    lethal-radius kill semantics, the gun up 7% on W5's dispersion); **F22vSu35 401/87 (ratio
+    4.61)** — the AIM-120D (0.10491 ≥ 0.1) and gun (0.00382 ≤ 1/200) anchors now pass, three
+    missile anchors still fail (AIM-9X 0.061, R-73 0.00951, R-77 0.0264 — the residual Tier-4
+    gap; the terminal Pk roll against a defending target is the limiter); **SpitfirevBf109
+    420/314 (ratio 1.34)** unchanged (W5 moved the gun Pk 0.00214 → 0.00200, −6.5%; the TTFK
+    stays 56.2 s, below the 1-minute floor — the WWII residual is arc-crossing dominated).
+    `ValidationBands` re-derived on the same ±20% character-preserving rule (the ninth
+    re-derivation); the `OutcomeDistributionTests` pin updated (F16vMig29 now expects an empty
+    failing-anchor set), `ValidationMatrixTests`' synthetic baseline updated to the new 100-seed
+    numbers, and validation.md's anchor-status table + measured-baselines section + narrative
+    reflect the exit state.
+  - **Golden discipline across the eight:** five re-pins with their rationale in
+    `DeterminismTests` (W2.0, W2.2a, W2.1b, W3(b), W5 — each behavior-changing, each
+    deterministic; the same-seed canary green at every step), one byte-identical (the IR re-data
+    — no IR fuze event in the golden window), two golden-neutral (W4, W6 — anchor/band data +
+    test pins only). Fast suite green at every commit (the recorded counts climb 1061 → 1075 as
+    the new pins land).
 
 - [x] **T4.3(d) — Beam/notch evasion** (2026-12-08). The fourth and last unit of T4.3 (missile
       guidance and engagement depth): a pilot evading a **radar-guided** missile now *notches* it —

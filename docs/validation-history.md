@@ -328,11 +328,11 @@ the last non-Pk anchor gap of the BVR legs.
 
 ## The Tier-4 exit (W2.0–W6 + the IR re-data, 2026-12-09)
 
-The Tier-4 exit sequence — eight commits (`bb98279`–`5119c3a`, local `main` after
+The Tier-4 exit sequence — eight commits (`bb98279`–`5119c3a`, `main` after
 the T4.3 merge `29a1092`) — closed the F-16 leg entirely and two of the F-22's
 five anchors. (These commits predate the CHANGELOG's post-review entry; their
 record is the commit log, the `ValidationBands.cs` baseline comments, and this
-section — the CHANGELOG backfill is a tracked TODO item.)
+section — the CHANGELOG backfill landed 2026-12-09.)
 
 - **W2.0 (`bb98279`) — the missile load factor resets every tick.** A non-steering
   tick relaxes to straight flight instead of sustaining the old turn's induced

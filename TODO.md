@@ -98,8 +98,8 @@ it per the W6 convention).
 - [ ] **B2 — split `Pilot.cs`** / **B3 — central tuning registry**
 - [ ] **C1–C8** — decisive-end, WWII guns, residual Pk (optional), combined-arms validation, ARM
       content, replay, radar sweeps, WASM smoke — see the plan for sizing + decision points
-- [ ] **Backfill the Tier-4 exit CHANGELOG entries** (`bb98279`–`5119c3a` — the eight exit commits
-      predate the post-review entry; their record lives in `docs/validation.md`)
+- [x] **Backfill the Tier-4 exit CHANGELOG entries** (`bb98279`–`5119c3a` — done 2026-12-09: one
+      backfilled entry, per-commit sub-bullets from the commit log + the W6 baseline summary)
 
 ## Code review findings (2026-11-17)
 > Full-project review (physics, AI, sensors, EW, ground, weapons, battle core, terminal, tests,
