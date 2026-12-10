@@ -411,7 +411,12 @@ two-body integration: the defender flies straight through the evade reflex (the 
 missile is *notched* first (the beam held level for the `Notch` safety cap, the live
 `Notch` law), an IR missile gets the plain break to the beam with a shallow dive when the
 defender can out-turn the missile, or a turn cold directly away from the missile (the live
-fallback) — and a full-rate dive and the afterburner when it cannot — and the
+fallback) — and a full-rate dive and the afterburner when it cannot. The defender's
+evasion *policy* — the phase timing (the Break/Notch safety caps), the climb rules, the
+altitude floor, the hard-bank turn skeleton — is one shared card, `AI.DefenderProfile`
+(B1), that the live `BfmController` reads too; each side keeps its own integration
+fidelity (the gate: a representative airframe in the two-body model, a 0.5 s reflex). And
+the
 missile flies the gate's own two-body `Intercept` — a coarser lead-point predictor, a
 deliberate T4.3(a) boundary: the gate is a launch filter, not the fly-out, which now flies
 proportional navigation — plus the `StepSpeed` energy model, from the live

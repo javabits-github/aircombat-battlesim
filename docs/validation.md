@@ -352,7 +352,12 @@ beyond it. T4.1b replaced the old radial-only model (the target flees directly a
   out-turn escape branches break with a shallow dive above their threshold, a climb below
   it). Both
   branches hold level below the combat-altitude floor and are capped at the representative
-  max speed. Its radial escape is not the whole story. (An earlier draft flew the
+  max speed. The evasion *policy* — the phase timing (the Break/Notch safety caps), the
+  climb rules (±80 m/s around 3 km, the −150 m/s extension), the altitude floor, and the
+  hard-bank turn skeleton — is read from the shared `AI.DefenderProfile` card (B1): the
+  same card the live BFM flies, so the two sides cannot drift by a one-sided edit (see
+  [the defender policy card](#the-defender-policy-card-b1) below). Its radial escape is
+  not the whole story. (An earlier draft flew the
   no-out-turn branch straight on its current heading, which for a head-on target flew
   *into* the missile and produced 76–86 km no-escape ranges — the escape direction is the
   fix that makes the gate conservative.)
@@ -429,6 +434,58 @@ the gate stays sound. The gate also has no map access: its terrain kill is the f
 `z = 0` datum, not `Terrain.HeightAt`, so on a real-elevation map it can bless a shot the
 live sim would fly into a ridge. The canonical validation maps are flat; a terrain-aware
 gate is future work.
+
+### The defender policy card (B1)
+
+The gate's defender model and the live `BfmController` used to each carry their own copy
+of the same evasion numbers — the break/notch phase caps, the climb rules, the altitude
+floor, the hard-bank turn skeleton — and the sync was enforced by comments only (T4.3(d)
+had to update both sides by hand). B1 extracted the policy into one card,
+`AI.DefenderProfile`, consumed by both sides; each side's *integration fidelity* stays
+separate and deliberate (live: the full flight model with the real airframe and a
+skill-scaled 1–3 s reaction; gate: a representative airframe in the two-body model with
+the fixed 0.5 s reflex — it reacts *faster* than any live pilot, the safe direction for a
+launch filter). The live `Aircraft.InstantaneousTurnRate` and the gate's
+`MissileKinematics.DefenderTurnRate` are now the same `acos(1/n)` skeleton; the flight
+model's own bank resolution is the *realization* side and stays in `FlightModel`.
+
+The extraction was **measurement-first**: `DefenderPolicyCrossCheckTests` runs a
+12-geometry sweep (AIM-120D/AIM-9X × head-on/tail/beam × 10/25 km) with both sides on
+the same launch state — the live battle (launcher pinned straight, defender free to fly
+its own evasion policy) against the traced two-body `Intercept` — and pins the measured
+agreement (verdict, first live maneuver, divergence maxima). The extraction was then
+verified **pure**: all 12 pinned lines and the golden came out byte-identical, so the
+card is a faithful de-duplication — the drift the cross-check measures is *within* the
+policy, not in the constants:
+
+- **Verdict agreement 8/12.** The gate is *conservative* on three head-on shots it would
+  refuse that the fly-out reaches (AIM-120D head-on 25 km, AIM-9X head-on 10/25 km — the
+  AIM-9X head-on 10 km `Miss` is a reached shot whose Pk roll failed): safe for the fire
+  gate. It is *optimistic* on one (AIM-120D beam 10 km: the gate says intercept, the live
+  PN fly-out cannot convert a 90° beam aspect — the missile overshoots, spirals, and ends
+  `OutOfEnergy` at ~305 s; a guidance-law divergence, secondary to defender policy).
+- **Policy subset.** The gate models notch/break/extension; the live pilot flies a much
+  larger set — `LagDisplacementRoll` on tail chases, `DefensiveSpiral`, `LowYoYo` cycles
+  under the F-pole override, `DefensiveSplit`, `Scissors`. Radar head-on → notch matches
+  the gate; the rest is gate-unmodelled.
+- **MAW timing.** The gate's defender evades from launch + 0.5 s; the live MAW only warns
+  inside 7 km — for shots launched beyond that band the gate's defender is manoeuvring
+  while the live one still flies straight (the dominant early divergence).
+- **Trajectory divergence is verdict-level, not trajectory-level** (up to 50.6 km position
+  / 149 m/s speed / 1185 m altitude between the two defender models).
+
+**Decision points the card leaves open** (each a deliberate model change — re-pin the
+cross-check, re-run the validation matrix):
+
+1. **The lift-cap gap.** The live `InstantaneousTurnRate` caps the hard bank at the wing's
+   lift capacity (the AoA limit, T4.2c); the gate's `DefenderTurnRate` does not (the gate
+   does not know the target's wing), so its defender turn is slightly optimistic at low
+   dynamic pressure.
+2. **The policy subset.** Extending the gate's defender to the live maneuver set (lag
+   rolls, yo-yos, spirals) would change its verdicts.
+3. **The MAW band.** Making the gate's defender respect the 7 km warning band would make
+   it *less* conservative on distant shots (blessing more) — the current from-launch
+   assumption is the safe one and stays until a decision says otherwise.
 
 ## Gate/flyout agreement (T4.1c)
 

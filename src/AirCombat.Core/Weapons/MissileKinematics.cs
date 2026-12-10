@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Threading;
+using AirCombat.Core.AI;
 using AirCombat.Core.Air;
 using AirCombat.Core.Vectors;
 
@@ -267,53 +268,23 @@ public static class MissileKinematics
     public const double DefenderMaxG = 7.0;
 
     /// <summary>
-    /// The representative defender's turn rate (rad/s) at a given speed: the sim's own
-    /// instantaneous-turn formula (<c>Aircraft.InstantaneousTurnRate</c>) with the
-    /// representative G limit — a transient bank beyond the sustained limit, capped at the
-    /// 13 g structural ceiling. This is the turn rate the live <c>DoEvade</c> F-pole check
-    /// compares against the missile's, so the gate's break-vs-dive decision mirrors the
-    /// live defender's.
+    /// The representative defender's turn rate (rad/s) at a given speed: the shared
+    /// hard-bank skeleton (<see cref="DefenderProfile.HardBankTurnRate"/>) with the gate's
+    /// representative sustained G limit — the same formula the live
+    /// <c>Aircraft.InstantaneousTurnRate</c> uses (minus its lift-capacity cap: the gate
+    /// does not know the target's wing), so the gate's break-vs-dive decision mirrors the
+    /// live defender's F-pole check.
     /// </summary>
-    public static double DefenderTurnRate(double speed)
-    {
-        var v = Math.Max(1.0, speed);
-        var hardG = Math.Min(DefenderMaxG * 1.8, 13.0);
-        var hardBank = Math.Acos(1.0 / Math.Max(1.01, hardG));
-        return FlightModel.G * Math.Tan(hardBank) / v;
-    }
+    public static double DefenderTurnRate(double speed) =>
+        DefenderProfile.HardBankTurnRate(speed, DefenderMaxG);
 
-    /// <summary>
-    /// The break's climb command (m/s): mirrors the live <c>BreakAway</c> law — a shallow
-    /// dive (−80 m/s) above the break-altitude threshold, a climb (+80 m/s) below it. The
-    /// live break spends energy to buy separation, and a low break climbs out instead of
-    /// diving into the deck.
-    /// </summary>
-    private const double BreakClimb = 80.0;
-
-    /// <summary>
-    /// The altitude (m) at which the live break switches from a dive to a climb
-    /// (<c>ManeuverKind.Break => BreakAway(a, s, 0, a.Altitude > 3_000 ? -80 : +80)</c>).
-    /// </summary>
-    private const double BreakClimbAltitude = 3_000.0;
-
-    /// <summary>
-    /// The F-pole extension's dive command (m/s): mirrors the live <c>YoYo</c> law (the
-    /// UnloadedExtension/LowYoYo profile: a wings-level dive at the pilot's full climb
-    /// command, <c>MaxClimb</c> = 150 m/s) — when the defender cannot out-turn the
-    /// missile, a turning maneuver is futile; it trades altitude for the speed to out-run
-    /// it.
-    /// </summary>
-    private const double ExtensionClimb = 150.0;
-
-    /// <summary>
-    /// The combat-altitude floor (m): the live <c>ApplyCombatAltitudeHold</c> forces a
-    /// climbing command on any evading jet below the squadron's combat altitude
-    /// (<c>Squadron.DefaultCombatAltitude</c> = 5 km), so a low defender flies level — it
-    /// cannot sustain a dive (a measured live profile at 1 km is level flight, not a dive).
-    /// The gate mirrors it with a flat floor: below it, the defender's vertical command is
-    /// suppressed to level flight.
-    /// </summary>
-    private const double CombatAltitudeFloor = 5_000.0;
+    // The defender evasion policy — the phase timing (the Break/Notch safety caps), the
+    // climb rules (±80 m/s around 3 km, the 150 m/s extension), the combat-altitude floor,
+    // the F-pole turn-capability rule — lives in AI.DefenderProfile (B1): the same card the
+    // live BFM flies, consumed at the use sites below. What remains in this file is the
+    // gate's integration fidelity: the representative airframe (DefenderMaxG above,
+    // DefenderAccel/DefenderMaxSpeed below) and reflex (EvadeReactionTime above) that
+    // instantiate that card in the two-body model.
 
     /// <summary>
     /// The representative afterburner acceleration (m/s²): every live evade branch lights
@@ -330,29 +301,6 @@ public static class MissileKinematics
     /// its own speed (it cannot accelerate beyond its airframe's limit).
     /// </summary>
     private const double DefenderMaxSpeed = 650.0;
-
-    /// <summary>
-    /// The duration (s) of the defensive break: the live evade's safety cap
-    /// (<c>Maneuvers.Duration(Break)</c> = 3 s; the closed-loop BFM usually ends it
-    /// earlier, on its exit condition). After it, the live pilot keeps breaking away from
-    /// the missile at full throttle (the <c>DoEvade</c> fallback) — the escape phase. The
-    /// F-pole extension is sustained instead (the live BFM re-selects it each tick while
-    /// the F-pole holds), so it has no phase change.
-    /// </summary>
-    private const double BreakDuration = 3.0;
-
-    /// <summary>
-    /// The duration (s) of the defensive notch against a <b>radar-guided</b> missile
-    /// (T4.3(d)): the live evade's notch safety cap (<c>Maneuvers.Duration(Notch)</c>
-    /// = 6 s). The gate's defender notches a radar missile first — holding the beam
-    /// (the live <c>Notch</c> law: level, perpendicular to the line of sight) — because
-    /// the live pilot now does: the notch collapses the radial velocity the PN seeker
-    /// needs, so a gate defender that kept breaking instead would bless shots the
-    /// fly-out defeats. After the cap the defender keeps breaking directly away (the
-    /// same <c>DoEvade</c> escape phase as the break profile). An IR missile keeps the
-    /// plain beam break: a heat seeker is not a Doppler seeker.
-    /// </summary>
-    private const double NotchDuration = 6.0;
 
     /// <summary>
     /// The guidance acceleration-lead time (s) of the gate's two-body mirror: the target's
@@ -698,8 +646,8 @@ public static class MissileKinematics
         // (otherwise it would bless shots the fly-out defeats). The F-pole extension is
         // sustained instead (the live BFM re-selects it each tick while the F-pole holds),
         // so it has no phase.
-        var breakEnd = reactionTime + BreakDuration;
-        var notchEnd = reactionTime + NotchDuration;
+        var breakEnd = reactionTime + DefenderProfile.BreakDuration;
+        var notchEnd = reactionTime + DefenderProfile.NotchDuration;
         // The afterburner cap: the representative max speed, or the entry speed if the
         // defender is already faster than the representative airframe.
         var tSpeedCap = Math.Max(tSpeed0, DefenderMaxSpeed);
@@ -730,9 +678,10 @@ public static class MissileKinematics
                     // ApplyCombatAltitudeHold).
                     climbCmd = canOutTurn
                         ? (t.IsRadarGuided && age < notchEnd ? 0.0 // the notch phase: level
-                           : tPos.Z > BreakClimbAltitude ? -BreakClimb : BreakClimb)
-                        : -ExtensionClimb;
-                    if (tPos.Z < CombatAltitudeFloor) climbCmd = 0.0;
+                           : tPos.Z > DefenderProfile.BreakClimbAltitude
+                               ? -DefenderProfile.BreakClimb : DefenderProfile.BreakClimb)
+                        : -DefenderProfile.MaxClimb;
+                    if (tPos.Z < DefenderProfile.CombatAltitudeFloor) climbCmd = 0.0;
                     var climb = Math.Asin(MathUtil.Clamp(climbCmd / Math.Max(1.0, tSpeed), -1.0, 1.0));
                     // The heading: notch/break toward the beam (the DoEvade out-turn case),
                     // then turn cold; or, when the defender cannot out-turn the missile,

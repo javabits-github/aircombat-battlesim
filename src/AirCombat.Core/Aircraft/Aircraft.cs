@@ -1,4 +1,5 @@
 using AirCombat.Core;
+using AirCombat.Core.AI;
 using AirCombat.Core.Entities;
 using AirCombat.Core.Vectors;
 using AirCombat.Core.Sensors;
@@ -285,17 +286,17 @@ public sealed class Aircraft : IEntity
     /// sustained limit, bought with excess energy — capped at the hard G-limit and the
     /// wing's lift capacity (the AoA limit, T4.2c): below the corner speed for that
     /// load the wing cannot hold it. Faster than the sustained rate but bleeds speed and
-    /// altitude hard (see <see cref="FlightModel.Step"/>).
+    /// altitude hard (see <see cref="FlightModel.Step"/>). The shared hard-bank skeleton
+    /// (<see cref="DefenderProfile.HardBankTurnRate"/>, B1) — the same formula the
+    /// no-escape gate's defender model uses for its F-pole check.
     /// </summary>
     public double InstantaneousTurnRate
     {
         get
         {
-            var v = Math.Max(1.0, Airspeed);
             var (q, _, _) = TurnInputs();
-            var hardG = Math.Min(EffectiveMaxG * 1.8, 13.0);
-            var hardBank = Math.Acos(1.0 / Math.Max(1.01, Math.Min(hardG, FlightModel.LiftLimit(Model, q))));
-            return FlightModel.G * Math.Tan(hardBank) / v;
+            var liftCap = FlightModel.LiftLimit(Model, q);
+            return DefenderProfile.HardBankTurnRate(Airspeed, EffectiveMaxG, liftCap);
         }
     }
 
@@ -306,9 +307,9 @@ public sealed class Aircraft : IEntity
         {
             var v = Math.Max(1.0, Airspeed);
             var (q, _, _) = TurnInputs();
-            var hardG = Math.Min(EffectiveMaxG * 1.8, 13.0);
-            var hardBank = Math.Acos(1.0 / Math.Max(1.01, Math.Min(hardG, FlightModel.LiftLimit(Model, q))));
-            return v * v / (FlightModel.G * Math.Tan(hardBank));
+            var liftCap = FlightModel.LiftLimit(Model, q);
+            var load = DefenderProfile.HardLoadFactor(EffectiveMaxG, liftCap);
+            return v * v / (FlightModel.G * Math.Tan(DefenderProfile.HardBank(load)));
         }
     }
 

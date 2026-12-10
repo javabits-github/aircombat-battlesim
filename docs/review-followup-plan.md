@@ -2,8 +2,11 @@
 
 Status: **A1 ✅, A2 ✅ `98c8084`, A3 ✅ `aef953e`, A4 ✅ `cc4b801`, A5 ✅ `7979116` +
 `5d57086`** (2026-12-09 — the quick wins, all five; the plan itself landed as
-`df5a3b1`). **D1 (mirror) deferred by user decision 2026-12-09** (single-host risk
-accepted for now); Tracks B–C not started.
+`df5a3b1`). **B1 ✅ `34dee49` + the card extraction** (2026-12-09 — the keystone: the
+12-geometry cross-check baseline, then the `AI.DefenderProfile` card — a *pure*
+extraction, every pinned line and the golden byte-identical; findings + decision points
+in validation.md's gate section). **D1 (mirror) deferred by user decision 2026-12-09**
+(single-host risk accepted for now); B2/B3 + Track C not started.
 
 The 2026-12-09 whole-project review's findings, turned into commit-able work units in
 the repo's established style (exit criteria, S/M/L sizing, measurement-first, decision

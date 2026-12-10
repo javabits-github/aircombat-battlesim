@@ -3,6 +3,77 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **B1 — gate↔flyout defender-policy extraction (the keystone)** (2026-12-09,
+      `34dee49` + this). The no-escape gate's two-body defender model and the live
+      `BfmController` each carried their own copy of the same evasion policy (the
+      break/notch phase caps, the climb rules, the altitude floor, the hard-bank turn
+      skeleton) and the sync was enforced by comments only — T4.3(d) had to update both
+      sides by hand. Drift is silent and invalidates the gate, and with it the whole
+      validation harness. Done measurement-first, per the plan's B1 spec.
+  - **Measurement baseline** (`34dee49`). `MissileKinematics.Intercept` gains an inert
+    trace hook (an optional `DefenderSample` list — the gate records its defender's
+    age/pos/speed/climb per step only when traced; the simulation never traces, so the
+    golden is untouched). New `DefenderPolicyCrossCheckTests`: a 12-geometry sweep
+    (AIM-120D/AIM-9X × head-on/tail/beam × 10/25 km) runs both sides on the same launch
+    state — the live battle (launcher pinned straight, defender free to fly its own
+    evasion policy, no countermeasures) against the traced two-body model — and pins the
+    measured agreement (verdict, first live maneuver, divergence maxima; the 360 s cap is
+    the gate's own `MaxTimeOfFlight` budget). Measured: verdict agreement **8/12** — the
+    gate is conservative on three head-on shots it would refuse that the fly-out reaches
+    (AIM-120D head-on 25 km, AIM-9X head-on 10/25 km; the AIM-9X head-on 10 km `Miss` is
+    a *reached* shot whose Pk roll failed) and optimistic on one (AIM-120D beam 10 km —
+    the PN law cannot convert a 90° aspect, the missile spirals and ends `OutOfEnergy` at
+    ~305 s: a guidance-law divergence, not defender policy). The policy subset is
+    measured too: the gate models notch/break/extension; the live pilot flies a much
+    larger set (lag rolls, yo-yos, spirals, splits, scissors, the F-pole override).
+    Timing: the gate evades from launch + 0.5 s; the live MAW only warns inside 7 km.
+    Trajectory divergence up to 50.6 km pos / 149 m/s / 1185 m alt — the gate's value is
+    verdict-level, not trajectory-level. Harness finding: a launcher on the battle-area
+    corner (0,0) has its missile killed by the `X < 0 || Y < 0` left-area check on a
+    -0.0 guidance transient (both beam shots died at 1.4 s); the sweep origin sits 50 km
+    inside the corner.
+  - **The extraction** (this). New `AI.DefenderProfile` — the shared policy card: the
+    phase timing (`Maneuvers.Duration` of Break/Notch — single source, no private copy),
+    the climb rules (±80 m/s around 3 km, the 150 m/s extension), the combat-altitude
+    floor (`Squadron.DefaultCombatAltitude`), and the hard-bank skeleton (`HardBank` /
+    `HardLoadFactor` / `HardBankTurnRate` — the `acos(1/n)` formula). Both consumers
+    read it: the gate drops its six private constants (`BreakClimb`,
+    `BreakClimbAltitude`, `ExtensionClimb`, `CombatAltitudeFloor`, `BreakDuration`,
+    `NotchDuration`) and `DefenderTurnRate` routes through the skeleton at the
+    representative G; the live side reads the card in `BfmController` (`MaxClimb`, the
+    Break law's threshold/magnitude) and in `Aircraft` (both hard-bank turn properties —
+    bit-identical operation order). `FlightModel`'s own bank resolution stays: it is the
+    *realization* side of the skeleton (the physics both sides sit on), not a policy
+    consumer. The integration-fidelity split is deliberate and stays (live: the full
+    flight model, the real airframe, a skill-scaled 1–3 s reaction; gate: a
+    representative airframe in the two-body model, the fixed 0.5 s reflex — it reacts
+    *faster* than any live pilot, the safe direction for a launch filter).
+  - **Pure-extraction confirmed.** The plan's escalation clause ("if a pure extraction
+    proves impossible without a behavior change, that is a finding") did *not* fire: all
+    12 pinned cross-check lines and the golden (`f66ff54…`) came out byte-identical, the
+    build is warning-free, and the fast suite is green (1083 = 1077 + the 6 new profile
+    tests). The drift the cross-check measures is *within* the policy (the maneuver
+    subset, the MAW timing), not in the constants — the card de-duplicates faithfully.
+  - **New tests.** `DefenderProfileTests` (6): the card carries the historical values
+    (the drift canary), the phase durations are the maneuver caps, the altitude floor is
+    the squadron default, the Break law reads the card, the hard-bank formula is
+    preserved (profile vs the literal pre-B1 closed form), and the gate's defender rate
+    is the skeleton at the representative G.
+  - **Docs + decision points.** `validation.md`'s gate section gains the card + a
+    cross-check subsection with the measured findings and three decision points (each a
+    deliberate model change — re-pin the cross-check, re-run the validation matrix): the
+    lift-cap gap (the gate's turn rate has no AoA lift cap, the live one does), the
+    policy subset (extending the gate's defender to the live maneuver set would change
+    its verdicts), and the MAW band (respecting the 7 km warning band would make the gate
+    *less* conservative on distant shots — the from-launch assumption is the safe one).
+    `architecture.md` + the plan's status line updated; `TODO.md` marks B1 done.
+  - **A corrected count.** The baseline commit's prose (and the test's baseline comment)
+    initially called the split "conservative on two, optimistic on two" — the AIM-9X
+    head-on 10 km `Miss` is a *reached* shot (the fuze fired, the Pk roll failed), so it
+    is the third conservative case, not an optimistic one: 3/1. Fixed by amending the
+    unpushed baseline commit before the extraction landed; the pinned lines were always
+    correct.
+
 - [x] **Post-review A5 — doc taming** (2026-12-09). The last quick win, in two commits.
   - **A5 (1/2) — validation.md's chronicles move out** (`7979116`). The 994-line
     validation.md splits into the live reference (639 lines) + the new

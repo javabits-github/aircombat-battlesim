@@ -94,7 +94,11 @@ it per the W6 convention).
       single-host risk accepted — revisit before the Track-B refactors)
 - [x] **A5 — doc taming** (`7979116` + `5d57086`, 2026-12-09 — validation.md's chronicles moved
       to `validation-history.md`, the stale bands table fixed, TODO/CHANGELOG wrapped at 100 cols)
-- [ ] **B1 — gate↔flyout defender-policy extraction** (the keystone; measurement-first; high risk)
+- [x] **B1 — gate↔flyout defender-policy extraction** (the keystone; measurement-first; high risk —
+      done 2026-12-09: baseline `34dee49` (12-geometry cross-check, verdict agreement 8/12) + the
+      `AI.DefenderProfile` card extraction — *pure*: every PIN line and the golden byte-identical,
+      fast suite green. Findings + three decision points (lift-cap gap, policy subset, MAW band)
+      in validation.md's gate section)
 - [ ] **B2 — split `Pilot.cs`** / **B3 — central tuning registry**
 - [ ] **C1–C8** — decisive-end, WWII guns, residual Pk (optional), combined-arms validation, ARM
       content, replay, radar sweeps, WASM smoke — see the plan for sizing + decision points

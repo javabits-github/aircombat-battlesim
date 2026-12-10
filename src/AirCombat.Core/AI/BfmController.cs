@@ -58,8 +58,12 @@ public static class BfmController
     /// </summary>
     public const double TurnGain = 2.0;
 
-    /// <summary>Maximum commanded climb/dive rate (m/s) — the maneuver profiles' ±150.</summary>
-    public const double MaxClimb = 150.0;
+    /// <summary>
+    /// Maximum commanded climb/dive rate (m/s) — the maneuver profiles' ±150. The defender
+    /// policy card owns the number (<see cref="DefenderProfile.MaxClimb"/>, B1): the F-pole
+    /// extension's dive and this clamp are the same authority.
+    /// </summary>
+    public const double MaxClimb = DefenderProfile.MaxClimb;
 
     /// <summary>Roll rate for roll-based maneuvers (rad/s) — about the profiles' 360°-in-4-s.</summary>
     public const double MaxRoll = 2.0;
@@ -101,7 +105,9 @@ public static class BfmController
         // The breaker (+1) breaks away from the attacker and climbs; the straight (-1)
         // flies on to draw the attacker (the side selects the role, not a direction).
         ManeuverKind.ThachWeave => side > 0 ? BreakAway(a, s, 0, +100) : Aim(a, s, leadFactor: +1),
-        ManeuverKind.Break => BreakAway(a, s, 0, a.Altitude > 3_000 ? -80 : +80),
+        ManeuverKind.Break => BreakAway(a, s, 0,
+            a.Altitude > DefenderProfile.BreakClimbAltitude
+                ? -DefenderProfile.BreakClimb : DefenderProfile.BreakClimb),
         ManeuverKind.GunsDefense => BreakAway(a, s, 0, +100),
         // T4.3(d): the notch — fly perpendicular to an inbound radar missile's line of
         // sight and hold it (the radial velocity the PN law needs collapses toward zero).
