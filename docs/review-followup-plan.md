@@ -1,8 +1,8 @@
 # Post-review implementation plan (2026-12-09 whole-project review)
 
-Status: **A4 ✅ `cc4b801`, A2 ✅ `98c8084`, A3 ✅ `aef953e`** (2026-12-09 — the quick
-wins that need no decision; the plan itself landed as `df5a3b1`). **A1 (license) + D1
-(mirror) pending user decisions**; Tracks B–C not started.
+Status: **A1 ✅, A2 ✅ `98c8084`, A3 ✅ `aef953e`, A4 ✅ `cc4b801`** (2026-12-09 —
+the quick wins; the plan itself landed as `df5a3b1`). **D1 (mirror) deferred by user
+decision 2026-12-09** (single-host risk accepted for now); Tracks B–C not started.
 
 The 2026-12-09 whole-project review's findings, turned into commit-able work units in
 the repo's established style (exit criteria, S/M/L sizing, measurement-first, decision
@@ -52,9 +52,11 @@ No `pk` data edits and no anchor edits that merely bless a failure (the standing
 
 ## Track A — sustainability & hygiene (behavior-preserving; golden unchanged)
 
-### A1 — License + community files — XS, no risk — **pending decision 1**
-Add `LICENSE` (MIT / Apache-2.0 / GPLv3), `CONTRIBUTING.md`, issue/PR templates; link
-the license from `README.md`. Root files only; no code.
+### A1 — License + community files — XS, no risk — ✅ 2026-12-09 (decision 1: Apache-2.0)
+`LICENSE` (Apache-2.0, copyright line filled), `CONTRIBUTING.md` (the definition of
+done, the golden discipline, the core rules), issue templates (bug/feature) + a PR
+template carrying the definition-of-done checklist; `README.md` links the license and
+the new files. Root files only; no code.
 
 ### A2 — Warning/style enforcement — S, low risk — ✅ 2026-12-09
 `Directory.Build.props` with `TreatWarningsAsErrors` + a minimal `.editorconfig`
@@ -172,10 +174,12 @@ so the deployed web artifact is exercised.
 
 ## Track D — community & resilience
 
-### D1 — Mirror off the dedyn Gitea — XS, no risk — **pending decision 6**
+### D1 — Mirror off the dedyn Gitea — XS, no risk — **deferred 2026-12-09 (decision 6: skip for now)**
 The remote is Gitea on `dedyn.io` (dynamic DNS) — a single point of failure for 188+
-commits of history. Mirror to GitHub (or keep a `git bundle` backup). Do this **early**,
-before any risky refactor. Also unblocks the A3 Windows matrix if Gitea Actions can't.
+commits of history. The user deferred the mirror; the single-host risk is accepted for
+now. **Revisit before the Track-B refactors land** — history backup is cheap insurance
+once the refactors start moving the tree, and a GitHub mirror would also unblock the
+A3 Windows matrix leg.
 
 ### D2 — Release binaries + templates — S–M, low risk
 A self-contained terminal binary release (so non-.NET users can play without building);
@@ -205,16 +209,17 @@ structural debt (B) *before* adding behavior-changing realism (C) so the realism
 lands in clean code. A5 is docs-only and parallelizable. C3 is last/optional pending
 decision 4.
 
-## Decision points (for the user before implementation)
+## Decision points
 
-1. **License (A1):** MIT vs Apache-2.0 vs GPLv3. *Read: Apache-2.0 or MIT for maximum
-   reuse; Apache-2.0 adds an express patent grant.*
-2. **CI matrix on Gitea (A3):** verify Gitea Actions' `matrix:` support on this host;
-   if absent, single-OS + documented manual Windows check, or run the matrix on a GitHub
-   mirror (D1).
+1. **License (A1):** ✅ **RESOLVED 2026-12-09 — Apache-2.0** (A1 done).
+2. **CI matrix on Gitea (A3):** partially resolved by decision 6 — with no GitHub
+   mirror for now, the matrix stays a documented TODO (single-OS CI; the manual
+   Windows check noted in `ci.yml`). Revisit if a mirror appears or Gitea's `matrix:`
+   support is verified on this host.
 3. **Track-B refactors now or defer?** B1 is the highest-value-but-highest-risk. *Read:
-   do B1 now while the context is fresh; B2/B3 can follow.*
+   do B1 now while the context is fresh; B2/B3 can follow.* **Open.**
 4. **C3 residual Pk — invest or accept/document?** *Read: accept/document (the exit
-   criterion is already met; W2.3 found the defender may be the honest floor).*
-5. **Decisive-end mechanism (C1):** second wave / re-attack / extended cap.
-6. **Mirror destination (D1):** GitHub, another self-host, or a bundle backup?
+   criterion is already met; W2.3 found the defender may be the honest floor).* **Open.**
+5. **Decisive-end mechanism (C1):** second wave / re-attack / extended cap. **Open.**
+6. **Mirror destination (D1):** ✅ **RESOLVED 2026-12-09 — skip for now** (D1 deferred;
+   revisit before Track B lands).

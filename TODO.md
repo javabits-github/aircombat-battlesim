@@ -30,8 +30,8 @@ The whole-project review's findings are tracked in [`docs/review-followup-plan.m
 - [x] **A2 — warnings are errors** (`Directory.Build.props` + `.editorconfig`, 2026-12-09)
 - [x] **A3 — CI fast/slow split** (`.github/workflows/ci.yml`, 2026-12-09)
 - [x] **A4 — doc drift fixes + `ContentCountTests`** (2026-12-09)
-- [ ] **A1 — license** (pending decision: MIT / Apache-2.0 / GPLv3)
-- [ ] **D1 — mirror off the dedyn Gitea** (pending decision: destination)
+- [x] **A1 — license** (Apache-2.0, 2026-12-09 — LICENSE + CONTRIBUTING + issue/PR templates)
+- [ ] **D1 — mirror off the dedyn Gitea** — deferred 2026-12-09 (user decision: skip for now; single-host risk accepted — revisit before the Track-B refactors)
 - [ ] **A5 — doc taming** (validation.md chronicles out; wrap the ~400-char lines in TODO/CHANGELOG)
 - [ ] **B1 — gate↔flyout defender-policy extraction** (the keystone; measurement-first; high risk)
 - [ ] **B2 — split `Pilot.cs`** / **B3 — central tuning registry**

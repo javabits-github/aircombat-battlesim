@@ -185,6 +185,7 @@ every push to `main` and on PRs.
 - [`GLOSSARY.md`](GLOSSARY.md) — the acronyms and terms as used in this codebase.
 - [`TODO.md`](TODO.md) — the current task breakdown and review findings.
 - [`CHANGELOG.md`](CHANGELOG.md) — the completed-work log (moved out of `TODO.md`).
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to contribute (definition of done, golden discipline).
 
 ## Repository layout
 
@@ -196,6 +197,8 @@ every push to `main` and on PRs.
 ├── GLOSSARY.md          # acronyms and terms as used in this codebase
 ├── TODO.md             # current task breakdown and review findings
 ├── CHANGELOG.md         # completed-work log (moved out of TODO.md)
+├── LICENSE              # Apache-2.0
+├── CONTRIBUTING.md      # how to contribute (definition of done, golden discipline)
 ├── docs/
 │   ├── architecture.md  # the canonical architecture (tick order, data-driven, determinism)
 │   ├── adding-content.md# how to add an aircraft / missile / map
@@ -241,3 +244,5 @@ every push to `main` and on PRs.
 
 See [`AGENTS.md`](AGENTS.md) for the contributor guide, [`docs/`](docs/) for the
 architecture and how-to docs, and [`TODO.md`](TODO.md) for the current task breakdown.
+
+Licensed under the **Apache License 2.0** — see [`LICENSE`](LICENSE).
