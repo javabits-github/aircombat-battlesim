@@ -120,10 +120,10 @@ public sealed class Pilot
     public required Squadron Squadron { get; init; }
 
     /// <summary>
-    /// Create the pilot and its collaborators (Q5: the radio step; B2: the physiology and
-    /// weapon-employment layers). Each collaborator is created here (not in a field
-    /// initializer, where <c>this</c> is unavailable) and holds a reference back to this
-    /// pilot to read its live <see cref="State"/> / <see cref="Aircraft"/> /
+    /// Create the pilot and its collaborators (Q5: the radio step; B2: the physiology,
+    /// weapon-employment, and evasion layers). Each collaborator is created here (not in a
+    /// field initializer, where <c>this</c> is unavailable) and holds a reference back to
+    /// this pilot to read its live <see cref="State"/> / <see cref="Aircraft"/> /
     /// <see cref="Squadron"/>. The init properties are set after the constructor body runs,
     /// but the collaborators only store the reference here — they read them at call time,
     /// once the pilot is fully constructed.
@@ -133,6 +133,7 @@ public sealed class Pilot
         _radio = new(this);
         _physiology = new(this);
         _weapons = new(this);
+        _evasion = new(this);
     }
 
     /// <summary>
@@ -227,11 +228,12 @@ public sealed class Pilot
     /// </summary>
     public Vec3 ManeuverReferenceVelocity => _maneuverRefVel;
 
-    // Control commands consumed by the flight model.
+    // Control commands consumed by the flight model. The setters are internal: the evasion
+    // collaborator (B2) writes the hard-break commands directly.
     /// <summary>Desired yaw rate (rad/s, + = right) for this tick.</summary>
-    public double TurnCommand { get; private set; }
+    public double TurnCommand { get; internal set; }
     /// <summary>Desired climb rate (m/s, + = up) for this tick.</summary>
-    public double ClimbCommand { get; private set; }
+    public double ClimbCommand { get; internal set; }
     /// <summary>
     /// Desired roll rate (rad/s, + = right wing down) for roll-based combat maneuvers
     /// (barrel rolls, splits, immelmanns, lag-displacement rolls). The flight model
@@ -295,6 +297,13 @@ public sealed class Pilot
     // InWeaponEnvelope read-through the state machine uses to decide whether a target is
     // worth attacking.
     private readonly PilotWeaponEmployment _weapons;
+    // Evasion layer (B2: split into <see cref="PilotEvasion"/>). The inbound-missile
+    // evasion (DoEvade — the maneuver selection for the situation, the F-pole estimate from
+    // the MAW's picture, and the hard-break fallback) and the head-on defense
+    // (HeadOnAircraft / DoThachWeave) live there; the pilot keeps the tactics — the
+    // missile-inbound branch, the gated SAM break-away, and the evade exit — and the
+    // maneuver execution the layer drives.
+    private readonly PilotEvasion _evasion;
     // The maneuver that began this tick (set in StartManeuver on the rising edge — the
     // maneuver was None before — and cleared each tick in Update). Drives the Maneuver
     // event so a maneuver is logged once when it starts, not every tick it runs. No RNG,
@@ -306,16 +315,11 @@ public sealed class Pilot
     // is inside visual range. No RNG.
     private bool _wasInVisualRange;
 
-    private const double MaxTurn = 2.2; // rad/s of commanded yaw
+    internal const double MaxTurn = 2.2; // rad/s of commanded yaw
     // Minimum safe altitude above the terrain (m AGL). Below this, a descending aircraft
     // pulls up hard (see the terrain-avoidance check in UpdateBody) so a pursuit dive, a
     // maneuver, or a navigation leg never carries it into the ground.
     private const double MinSafeAltitude = 500;
-    // The minimum (MAW-estimated) missile speed (m/s) at which the F-pole is reliable (T2.1c).
-    // The MAW's velocity estimate converges to the true speed over a few ticks; a fresh fix
-    // reads ~0, so below this threshold the MAW has not converged and the pilot falls back
-    // to the usual (aspect/range/speed/altitude) evasion selection.
-    private const double MinReliableMissileSpeed = 100.0;
     // (The G-LOC / SA / reaction-variance constants live in <see cref="PilotPhysiology"/>.)
 
     /// <summary>React to a new squadron order by entering the appropriate state.</summary>
@@ -676,7 +680,7 @@ public sealed class Pilot
                 // (The fallback to the true position only applies to a pilot-less-of-EW-suite
                 // aircraft, which the built-in scenarios never create.)
                 var estimate = ew?.InboundMissileEstimate ?? threat.Pos;
-                DoEvade(sim, estimate, threat, dt);
+                _evasion.DoEvade(sim, estimate, threat, dt);
                 ApplyAltitudeSafety(sim); // a low evasion must not dive into the ground
                 return;
             }
@@ -934,12 +938,12 @@ public sealed class Pilot
         // current maneuver and leave the pilot coasting, so the pilot keeps its plan.
         if (HasLiveMate() && State != PilotState.Evade && _physiology.GateFree)
         {
-            var headOn = HeadOnAircraft(sim);
+            var headOn = _evasion.HeadOnAircraft(sim);
             if (headOn != null)
             {
                 if (_maneuver != ManeuverKind.ThachWeave)
                     ClearManeuver(); // the head-on threat supersedes any other maneuver
-                DoThachWeave(sim, headOn, dt);
+                _evasion.DoThachWeave(sim, headOn, dt);
                 return;
             }
         }
@@ -1256,126 +1260,12 @@ public sealed class Pilot
             a.Afterburner = true;
     }
 
-    /// <summary>
-    /// Evade an inbound missile with a combat maneuver. <paramref name="threatPos"/> is the
-    /// MAW's *estimated* missile position (X10) — a bearing + rough range, not the missile's
-    /// true position — so the evasion is honest and carries the MAW's error. <paramref
-    /// name="threat"/> is the true missile (read for its pitbull state, consistent with
-    /// reading its seeker type for the radio call). The pilot picks a defensive maneuver for
-    /// the situation (see <see cref="SelectEvadeManeuver"/>) and runs it; if none is active
-    /// it falls back to the classic hard break.
-    /// </summary>
-    private void DoEvade(BattleSimulation sim, Vec3 threatPos, Missile? threat, double dt)
-    {
-        var a = Aircraft;
-        // The MAW's estimated missile velocity (honest sensing) feeds the BFM state's
-        // lead angle and exit rules; zero when the MAW has not converged.
-        var threatVel = sim.GetEwSuite(a.Id)?.InboundMissileVelocity ?? Vec3.Zero;
-        if (_maneuver == ManeuverKind.None)
-        {
-            // A missile in pitbull mode (datalink lost) is committed to a fixed intercept
-            // point — it cannot re-aim. The best defense is to turn away from that point:
-            // a hard break the missile cannot follow (T2.1c).
-            if (threat is { PitbullActive: true })
-            {
-                StartManeuver(ManeuverKind.Break, threatPos, 0, threatVel);
-            }
-            else
-            {
-                // If a live mate is also evading, the element splits in opposite directions
-                // (coordinated defensive split) so the missile cannot cover both; otherwise
-                // pick the usual solo defensive maneuver for the situation.
-                var mateEvading = Squadron.Members.Any(m => m.Alive && m.Id != a.Id &&
-                    sim.GetPilot(m.Id) is { State: PilotState.Evade });
-                if (mateEvading)
-                    StartManeuver(ManeuverKind.DefensiveSplit, threatPos, RoleSide(), threatVel);
-                else
-                {
-                    // The F-pole (T2.1c): the MAW's estimated missile speed, and (if the MAW
-                    // has converged) the missile's turn capability. The pilot uses this to
-                    // decide whether a turning maneuver is effective (see SelectEvadeManeuver).
-                    var mawSpeed = sim.GetEwSuite(a.Id)?.InboundMissileVelocity?.Length ?? 0.0;
-                    double? missileTurnRate = null;
-                    if (mawSpeed > MinReliableMissileSpeed && threat is { } t)
-                    {
-                        // T3.3: the field at the MAW's *estimated* threat position (honest:
-                        // the pilot infers the weather where it thinks the missile is).
-                        var aeroG = MissileKinematics.AeroG(t.Type, mawSpeed, t.Pos.Z, t.Age, sim.WeatherAt(threatPos));
-                        missileTurnRate = Math.Min(t.Type.MaxTurnG, aeroG) * FlightModel.G / mawSpeed;
-                    }
-                    // T4.3(d): the threat's seeker type — the RWR threat library names the
-                    // inbound missile (the same honest read the pitbull state and the radio
-                    // call use), and it decides whether the notch is on the menu: a
-                    // radar-guided seeker is defeated by flying its line of sight; an IR
-                    // one is not (the notch is a radar-seeker countermeasure).
-                    SelectEvadeManeuver(threatPos, missileTurnRate, threatVel,
-                        threat?.Type.IsRadarGuided == true);
-                }
-            }
-        }
-        if (_maneuver != ManeuverKind.None && StepManeuver(threatPos, threatVel, dt))
-            return;
-        // Fallback: the classic hard break away from the threat.
-        var away = Vec3.HeadingOf(a.Pos - threatPos);
-        var err = MathUtil.WrapAngle(away - a.Heading);
-        TurnCommand = MathUtil.Clamp(err * 3.0, -MaxTurn, MaxTurn);
-        ClimbCommand = (a.Altitude > threatPos.Z ? -80 : 80) * (0.5 + a.Skill * 0.5);
-        a.Throttle = 1.0;
-        a.Afterburner = true;
-    }
-
-    /// <summary>
-    /// The first enemy contact on a head-on collision course that is a *genuine* threat, or
-    /// null. A contact qualifies if it is not our current target, is inside our guns
-    /// envelope (&lt; 1500 m — close enough to actually guns-attack us, matching
-    /// <see cref="InWeaponEnvelope"/>), is ahead of us (aspect &lt; 0.35 rad), and is closing
-    /// fast (&gt; 200 m/s). Honest: uses the sensor contact (estimated position/velocity),
-    /// not truth.
-    ///
-    /// <para>The guns-envelope range is deliberate: a Thach weave is a defense against a
-    /// head-on *attack*, so it must only fire when the aircraft is an *imminent* guns threat,
-    /// not one merely approaching at long range. (Firing at 2500 m made it trigger on every
-    /// converging aircraft in a dense battle — 55% of all maneuvers — crowding out the
-    /// offensive maneuvers and stalling the battle.)</para>
-    /// </summary>
-    private Contact? HeadOnAircraft(BattleSimulation sim)
-    {
-        var a = Aircraft;
-        foreach (var c in a.Contacts)
-        {
-            if (c.TargetId == TargetId) continue; // not our current target
-            var e = sim.GetAircraft(c.TargetId);
-            if (e is not { Alive: true } || e.Faction == a.Faction) continue;
-            var toContact = c.EstimatedPosition - a.Pos;
-            var dist = toContact.Length;
-            if (dist >= 1_500) continue; // not in the guns envelope — not an imminent threat
-            var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(toContact) - a.Heading));
-            if (aspect >= 0.35) continue; // not head-on
-            var closing = -Vec3.Dot(toContact.Normalized, c.EstimatedVelocity - a.Velocity);
-            if (closing <= 200) continue; // not closing fast
-            return c;
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// Run a Thach weave against a head-on aircraft: the leader (side +1) breaks hard away
-    /// and climbs while the wingman (side -1) flies on to draw the attacker, then the
-    /// element attacks from behind. Started once; stepped for its duration.
-    /// </summary>
-    private void DoThachWeave(BattleSimulation sim, Contact contact, double dt)
-    {
-        var a = Aircraft;
-        if (_maneuver == ManeuverKind.None)
-        {
-            StartManeuver(ManeuverKind.ThachWeave, contact.EstimatedPosition,
-                Squadron.RoleOf(a) == 0 ? 1 : -1, contact.EstimatedVelocity);
-            sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} runs a Thach weave");
-        }
-        if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, contact.EstimatedVelocity, dt))
-            return;
-        // The weave just completed; the caller returns, so no further action this tick.
-    }
+    // (The evasion layer — DoEvade (the maneuver selection for the situation, the F-pole
+    // estimate from the MAW's picture, and the hard-break fallback) and the head-on defense
+    // (HeadOnAircraft / DoThachWeave) — lives in <see cref="PilotEvasion"/> (B2); the
+    // missile-inbound branch and the head-on branch above call into it. The SAM break-away
+    // stays in the pilot: it is a gated EW side action wired to the reaction gate and the
+    // re-validation, not a maneuver selection.)
 
     // --- Combat-maneuver execution ------------------------------------------------
 
@@ -1388,7 +1278,7 @@ public sealed class Pilot
     /// (Evade/Attack) start immediately to avoid a double delay. Re-starting an
     /// already-active maneuver is not a new start, so it is never gated.
     /// </summary>
-    private void StartManeuver(ManeuverKind kind, Vec3? reference, int side = 0, Vec3? refVel = null,
+    internal void StartManeuver(ManeuverKind kind, Vec3? reference, int side = 0, Vec3? refVel = null,
         bool defense = false)
     {
         var wasNone = _maneuver == ManeuverKind.None;
@@ -1457,7 +1347,7 @@ public sealed class Pilot
     /// safety cap is reached; a minimum duration keeps a just-started maneuver committed so
     /// an already-true exit condition cannot make it flap.</para>
     /// </summary>
-    private bool StepManeuver(Vec3? reference, Vec3 refVel, double dt)
+    internal bool StepManeuver(Vec3? reference, Vec3 refVel, double dt)
     {
         if (_maneuver == ManeuverKind.None) return false;
         var firstTick = _maneuverTime == 0;
@@ -1495,7 +1385,7 @@ public sealed class Pilot
     /// pair thus splits 1+1 and a 4-ship fans out 2+2, so the element breaks in opposite
     /// directions and acts as one.
     /// </summary>
-    private int RoleSide() => Squadron.RoleOf(Aircraft) % 2 == 0 ? 1 : -1;
+    internal int RoleSide() => Squadron.RoleOf(Aircraft) % 2 == 0 ? 1 : -1;
 
     /// <summary>Whether any other aircraft in the squadron is alive (a mate to coordinate with).</summary>
     private bool HasLiveMate() => Squadron.Members.Any(m => m.Alive && m.Id != Aircraft.Id);
@@ -1523,67 +1413,6 @@ public sealed class Pilot
             return StepManeuver(matePilot.ManeuverReference, matePilot.ManeuverReferenceVelocity, dt);
         }
         return false;
-    }
-
-    /// <summary>
-    /// Pick a defensive maneuver for the current evasion. The choice depends on the
-    /// missile's aspect (behind / side / ahead), its range, and our speed and altitude:
-    /// a lag-displacement roll if it is behind, a hard break if it is very close (a
-    /// guns defense — break away and climb out — when we are low), a <b>notch</b> if it
-    /// is radar-guided (T4.3(d): fly its line of sight perpendicular — the radar seeker's
-    /// PN command dies with the closing speed), a speed-bleed (high yo-yo, pitchback, or
-    /// scissors) if we are fast, a speed-gain (low yo-yo or unloaded extension) if we are
-    /// slow (a wings-level turn when too low to dive), a split or scissors at mid range,
-    /// else a defensive spiral to bleed energy. The F-pole override below still wins
-    /// over the notch: a jet that cannot out-turn the missile escapes with energy instead.
-    /// </summary>
-    private void SelectEvadeManeuver(Vec3 threatPos, double? missileTurnRate, Vec3? threatVel = null,
-        bool radarGuided = false)
-    {
-        var a = Aircraft;
-        var dist = (a.Pos - threatPos).Length;
-        var toThreat = Vec3.HeadingOf(threatPos - a.Pos);
-        var aspect = Math.Abs(MathUtil.WrapAngle(toThreat - a.Heading));
-        var onSide = aspect > Math.PI * 0.3; // the missile is on our side, not ahead
-
-        var fast = a.Airspeed > a.Model.MaxSpeed * 0.7;
-        var slow = a.Airspeed < a.Model.StallSpeed * 1.5;
-
-        var maneuver =
-            aspect > Math.PI * 0.6 ? ManeuverKind.LagDisplacementRoll :  // behind: roll to make it overshoot
-            dist < 2_000 ? (a.Altitude < 3_000 ? ManeuverKind.GunsDefense : // very close + low: break away and climb out
-                             ManeuverKind.Break) :                          // very close + high: hard break
-            // T4.3(d): the notch — a radar-guided missile is defeated by flying its line
-            // of sight perpendicular: the radial velocity its seeker sees collapses toward
-            // zero, and the PN command (proportional to the closing speed, clamped at
-            // zero — T4.3(a)) dies with it. The MAW only warns inside ~7 km, so every
-            // evasion is already in the missile's terminal band; below 2 km the missile
-            // is committed (the break above), and one behind has already been notched or
-            // passed (the roll above). An IR missile gets no notch: a heat seeker is not
-            // a Doppler seeker — the beam break and the energy maneuvers remain its counters.
-            radarGuided ? ManeuverKind.Notch :
-            fast ? (a.Altitude > 8_000 ? ManeuverKind.HighYoYoDefense :   // fast + high: climb to shed speed
-                    a.Altitude < 3_000 ? ManeuverKind.FlatScissors :      // fast + low: wings-level turns
-                    (onSide ? ManeuverKind.RollingScissors : ManeuverKind.Pitchback)) :
-            slow ? (a.Altitude < 3_000 ? ManeuverKind.FlatScissors :      // slow + low: turn, don't dive into the ground
-                    (dist < 5_000 ? ManeuverKind.LowYoYo :                // slow + close: dive, then pull up
-                    ManeuverKind.UnloadedExtension)) :                     // slow + far: pure dive to gain speed
-            dist < 5_000 ? (onSide ? ManeuverKind.Scissors : ManeuverKind.DefensiveSplit) :
-            ManeuverKind.DefensiveSpiral;                                 // far: bleed energy
-
-        // F-pole (T2.1c): the missile's turn capability (the F-pole) is the boundary of how
-        // hard it can turn. If the MAW has converged (a non-null turn rate) and the pilot
-        // cannot out-turn the missile (its own turn authority is below the missile's), a
-        // turning maneuver is futile — the missile will follow the pilot's turn. In that
-        // case the pilot uses energy to escape instead: a dive to gain the speed to out-run
-        // the missile (an unloaded extension if it is too low to yo-yo, a low yo-yo if not).
-        // The turn rates share the same aero-g model (MissileKinematics.AeroG, in g), so
-        // the comparison is honest: it fires for genuinely agile missiles (high ClMax·S/m
-        // in dense air) and not for fast ones in thin air, whose turn is aero-limited.
-        if (missileTurnRate is { } mtr && a.InstantaneousTurnRate <= mtr)
-            maneuver = a.Altitude < 3_000 ? ManeuverKind.UnloadedExtension : ManeuverKind.LowYoYo;
-
-        StartManeuver(maneuver, threatPos, 0, threatVel);
     }
 
     /// <summary>
