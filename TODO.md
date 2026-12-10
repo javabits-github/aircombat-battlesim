@@ -92,7 +92,8 @@ it per the W6 convention).
 - [x] **A1 — license** (Apache-2.0, 2026-12-09 — LICENSE + CONTRIBUTING + issue/PR templates)
 - [ ] **D1 — mirror off the dedyn Gitea** — deferred 2026-12-09 (user decision: skip for now;
       single-host risk accepted — revisit before the Track-B refactors)
-- [ ] **A5 — doc taming** (validation.md chronicles out; wrap the ~400-char lines in TODO/CHANGELOG)
+- [x] **A5 — doc taming** (`7979116` + `5d57086`, 2026-12-09 — validation.md's chronicles moved
+      to `validation-history.md`, the stale bands table fixed, TODO/CHANGELOG wrapped at 100 cols)
 - [ ] **B1 — gate↔flyout defender-policy extraction** (the keystone; measurement-first; high risk)
 - [ ] **B2 — split `Pilot.cs`** / **B3 — central tuning registry**
 - [ ] **C1–C8** — decisive-end, WWII guns, residual Pk (optional), combined-arms validation, ARM

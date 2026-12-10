@@ -1,8 +1,9 @@
 # Post-review implementation plan (2026-12-09 whole-project review)
 
-Status: **A1 ✅, A2 ✅ `98c8084`, A3 ✅ `aef953e`, A4 ✅ `cc4b801`** (2026-12-09 —
-the quick wins; the plan itself landed as `df5a3b1`). **D1 (mirror) deferred by user
-decision 2026-12-09** (single-host risk accepted for now); Tracks B–C not started.
+Status: **A1 ✅, A2 ✅ `98c8084`, A3 ✅ `aef953e`, A4 ✅ `cc4b801`, A5 ✅ `7979116` +
+`5d57086`** (2026-12-09 — the quick wins, all five; the plan itself landed as
+`df5a3b1`). **D1 (mirror) deferred by user decision 2026-12-09** (single-host risk
+accepted for now); Tracks B–C not started.
 
 The 2026-12-09 whole-project review's findings, turned into commit-able work units in
 the repo's established style (exit criteria, S/M/L sizing, measurement-first, decision
@@ -81,12 +82,26 @@ sequencing rows 17–19). New `ContentCountTests` parses the numeric content cla
 of the current-state docs and asserts them against `data/` — a content addition that
 forgets the docs now fails CI instead of drifting silently.
 
-### A5 — Doc taming — M, no risk (docs only)
+### A5 — Doc taming — M, no risk (docs only) — ✅ 2026-12-09 (`7979116` + `5d57086`)
 Move the per-unit "what T4.x changed" chronicles out of `docs/validation.md` (994
 lines) into a `docs/validation-history.md` appendix or the CHANGELOG; keep validation.md
 as the *live* reference (anchors, bands, baselines, current gaps/status). Wrap the
 ~400-char lines in `TODO.md`/`CHANGELOG.md`. **Move, don't delete** — no factual loss.
 Acceptance: validation.md is a scannable reference (target < 400 lines).
+
+Landed: the chronicles (the per-unit "what T4.x changed" bullets, the band
+re-derivation narrative, the AIM-120D Pk trajectory, the dated measured snapshots)
+moved **verbatim** to the new `docs/validation-history.md`, with new framing — the
+Tier-4 exit chronicle (W2.0–W6, from the commit log + the `ValidationBands.cs`
+baseline comments) and the decisive-end count history. **The < 400-line target is
+missed honestly**: 639 lines — the file is scannable and the chronicles (the actual
+bloat) are gone, but getting under 400 would mean cutting live-reference facts.
+Fixed en route: the **stale bands table** (it still showed the T4.3(d) bands after
+W6 re-derived the code — verified programmatically against `ValidationBands.cs`),
+three **pre-existing broken anchors** (`#gate-flyout-agreement-t41c` — GitHub strips
+the `/` from the heading), and a stale "until the Tier 4 exit" tense (verified
+against `Program.cs`'s exit-code logic). TODO/CHANGELOG wrapped at 100 columns,
+content-preserving by construction + a whitespace-strip equality check.
 
 ## Track B — structural refactors (behavior-preserving; golden must stay identical)
 

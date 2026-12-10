@@ -3,6 +3,35 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Post-review A5 — doc taming** (2026-12-09). The last quick win, in two commits.
+  - **A5 (1/2) — validation.md's chronicles move out** (`7979116`). The 994-line
+    validation.md splits into the live reference (639 lines) + the new
+    `docs/validation-history.md` (529): the per-unit "what T4.x changed" chronicles,
+    the band re-derivation narrative, the AIM-120D Pk trajectory, and the dated
+    measured snapshots (the T4.1(b) gate attribution, the T4.1(c) gate/flyout table,
+    the T4.1(f) mutation measurements) move **verbatim** — move, don't delete — with
+    new framing: the Tier-4 exit chronicle (W2.0–W6, from the commit log + the
+    `ValidationBands.cs` baseline comments — the CHANGELOG backfill gap) and the
+    decisive-end count history. En route, fixed a **real drift**: the bands table
+    still showed the T4.3(d) bands after W6 had re-derived `ValidationBands.cs`
+    (verified programmatically against the code — all 20 guard bands, none missing);
+    three **pre-existing broken anchors** (`#gate-flyout-agreement-t41c` — GitHub
+    strips the `/` from the heading); and a stale "until the Tier 4 exit" tense
+    (verified against `Program.cs`'s exit-code logic). The < 400-line target is
+    missed honestly (639): scannable, chronicles gone, but the live-reference facts
+    stay. The README's docs list + tree gain the new doc (and one more "Tier 4
+    active" stale — A4 fixed the tree, missed the list).
+  - **A5 (2/2) — TODO/CHANGELOG wrapped** (`5d57086`). The review's "~440
+    chars/line" complaint: 360 CHANGELOG lines over 400 chars (max 2740) + 90 in
+    TODO, wrapped at 100 columns (the width the recent entries already used) —
+    CHANGELOG 784 → 4078 lines, TODO 262 → 1177, zero lines over 100.
+    Content-preserving by construction (a space may only become a newline + the
+    list item's content-column indent — repeating a marker would start a new item)
+    and by check (whitespace-strip equality before/after; the 115 `- [x]` entry
+    count unchanged).
+  - **Docs-only:** no sim behavior changed, golden untouched, build warning-free,
+    fast suite green (1076).
+
 - [x] **Post-review quick wins + the follow-up plan** (2026-12-09). The 2026-12-09 whole-project
       review's findings are tracked in `docs/review-followup-plan.md` — tracks A (hygiene), B
       (structural refactors), C (realism/coverage), D (resilience), each with the repo's done
