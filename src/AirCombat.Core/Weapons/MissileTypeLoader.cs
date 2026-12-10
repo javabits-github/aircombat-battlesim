@@ -18,6 +18,12 @@ namespace AirCombat.Core.Weapons;
 /// </code>
 /// The energy fields (launchMass … loftAngle) are optional; a file without them uses the
 /// legacy constant-speed model.
+///
+/// <para>C5: an unguided <b>bomb</b> is the minimal file — <c>name</c>, <c>isBomb: true</c>,
+/// <c>pk</c> (the area lethality), and <c>lethalRadius</c> (the blast radius); the
+/// missile-only fields are exempt (see <see cref="MissileType.IsBomb"/> and
+/// <see cref="ToType"/>). Example: <c>{ "name": "Mk-82", "isBomb": true, "pk": 0.85,
+/// "lethalRadius": 15 }</c>.</para>
 /// </summary>
 public sealed class MissileTypeFile
 {
@@ -34,6 +40,15 @@ public sealed class MissileTypeFile
     /// defaults to false (a normal radar-guided seeker tracks the RCS return).
     /// </summary>
     public bool IsAntiRadiation { get; set; }
+    /// <summary>
+    /// Whether this type is an unguided bomb (C5): a gravity-delivered munition with no
+    /// motor, guidance, or seeker, detonating on impact over an area. Optional — defaults
+    /// to false (a guided missile). A bomb file declares <c>pk</c> (the area lethality)
+    /// and <c>lethalRadius</c> (the blast radius); the missile-only fields (speed, ranges,
+    /// proximity fuse, guidance limit, seeker) are exempt — the loader requires the blast
+    /// radius instead (see <see cref="ToType"/>).
+    /// </summary>
+    public bool IsBomb { get; set; }
     /// <summary>Flight speed (m/s).</summary>
     public double Speed { get; set; }
     /// <summary>Maximum range (m, energy-limited).</summary>
@@ -113,29 +128,47 @@ public sealed class MissileTypeFile
     /// negative values and a zero speed / range / fuse are rejected: they would make the
     /// missile non-functional (a zero-speed missile never flies, a zero range cap ends it
     /// at launch, a zero proximity fuse never detonates).
+    ///
+    /// <para>C5: a <b>bomb</b> (<see cref="IsBomb"/>) is exempt from the missile-only
+    /// requirements — it has no guidance limit (it does not steer), no motor speed (it
+    /// inherits the release aircraft's velocity), no range envelope (its reach is the
+    /// ballistic throw the release solution computes), and no proximity fuse (it
+    /// detonates on impact). What a bomb must declare instead is its <b>blast radius</b>
+    /// (<see cref="LethalRadius"/> &gt; 0): an area weapon without an area is inert.</para>
     /// </summary>
     public MissileType ToType()
     {
         // maxTurnG wins; the legacy turnRate is read as g (the unit its values were in).
+        // A bomb is exempt: it has no guidance surfaces to limit (C5).
         var maxTurnG = MaxTurnG > 0 ? MaxTurnG : TurnRate ?? 0;
-        if (maxTurnG <= 0)
+        if (maxTurnG <= 0 && !IsBomb)
             throw new InvalidDataException(
                 $"Missile '{Name}' has no guidance limit: set maxTurnG (g).");
 
-        // T3.4(e): non-physical / non-functional values.
-        if (Speed <= 0)
-            throw new InvalidDataException($"Missile '{Name}': speed must be positive (got {Speed}).");
+        // T3.4(e): non-physical / non-functional values. The missile-only requirements
+        // (speed, the range envelope) are exempt for a bomb (C5); the proximity fuse is
+        // exempt below (a bomb's zero is its documented impact-fuze sentinel).
+        if (!IsBomb)
+        {
+            if (Speed <= 0)
+                throw new InvalidDataException($"Missile '{Name}': speed must be positive (got {Speed}).");
+            if (MaxRange <= 0)
+                throw new InvalidDataException($"Missile '{Name}': maxRange must be positive (got {MaxRange}).");
+            if (LaunchRange <= 0)
+                throw new InvalidDataException($"Missile '{Name}': launchRange must be positive (got {LaunchRange}).");
+        }
+        if (IsBomb && LethalRadius <= 0)
+            throw new InvalidDataException(
+                $"Bomb '{Name}': blast radius (lethalRadius) must be positive (got {LethalRadius}).");
         if (Pk < 0 || Pk > 1)
             throw new InvalidDataException($"Missile '{Name}': pk must be in [0, 1] (got {Pk}).");
-        if (MaxRange <= 0)
-            throw new InvalidDataException($"Missile '{Name}': maxRange must be positive (got {MaxRange}).");
-        if (LaunchRange <= 0)
-            throw new InvalidDataException($"Missile '{Name}': launchRange must be positive (got {LaunchRange}).");
         if (LockRange < 0)
             throw new InvalidDataException($"Missile '{Name}': lockRange must be non-negative (got {LockRange}).");
         if (MaxAspect < 0)
             throw new InvalidDataException($"Missile '{Name}': maxAspect must be non-negative (got {MaxAspect}).");
-        if (Proximity <= 0)
+        // A bomb's zero proximity is its documented impact-fuze sentinel (C5): it has no
+        // proximity fuse — the terrain impact is the fuze. A missile's must be positive.
+        if (!IsBomb && Proximity <= 0)
             throw new InvalidDataException($"Missile '{Name}': proximity must be positive (got {Proximity}).");
         if (LethalRadius < 0)
             throw new InvalidDataException($"Missile '{Name}': lethalRadius must be non-negative (got {LethalRadius}).");
@@ -163,6 +196,7 @@ public sealed class MissileTypeFile
             FoxNumber = FoxNumber,
             IsRadarGuided = IsRadarGuided,
             IsAntiRadiation = IsAntiRadiation,
+            IsBomb = IsBomb,
             Speed = Speed,
             MaxRange = MaxRange,
             LaunchRange = LaunchRange,
@@ -216,7 +250,13 @@ public static class MissileTypeLoader
     public static MissileCatalog LoadDirectory(string directory)
     {
         var missiles = new List<MissileType>();
-        foreach (var path in Directory.GetFiles(directory, "*.json"))
+        // Sorted, not filesystem order (C5): the catalog's enumeration order is
+        // content-deterministic — `FindIr` (the sensors' IR lock range) reads the first
+        // non-radar-guided entry, and a plain Directory.GetFiles order varies by machine
+        // and shifts when files are added (the C5 bomb files jumped the queue to the top
+        // of the raw order). Ordinal comparison is culture-invariant, so the same files
+        // give the same catalog — and the same battle — on every platform.
+        foreach (var path in Directory.GetFiles(directory, "*.json").OrderBy(p => p, StringComparer.Ordinal))
             missiles.Add(Load(path));
         return new MissileCatalog(missiles);
     }

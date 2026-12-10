@@ -301,6 +301,56 @@ public class ValidationMatrixTests
         Assert.False(Check(a, "Pk (gun)").Pass);   // the gun band catches the drought instead
     }
 
+    [Fact]
+    public void An_All_Overkill_Weapon_Is_Exempted_From_The_Guard()
+    {
+        // C5: the AGM-88E case. Every shot lost its launch designation to a sibling kill
+        // (the salvo killed the designated battery before the follow-ons could reach it —
+        // they re-target a distant emitter and attrite): that is overkill, not a dead
+        // flyout, so the guard stays silent and the leg's guard stays clean. (The counting
+        // rule is pinned by ShotRecordTests' TargetLost test; the end-to-end evidence is
+        // the 100-seed canary.)
+        var a = Aggregate(318, 102) with
+        {
+            Weapons = new Dictionary<string, WeaponOutcome>
+            {
+                ["AIM-120D"] = new(879, 57),
+                ["R-27"] = new(641, 5),    // live here — the fixture's dead R-27 would add a second guard failure
+                ["R-73"] = new(998, 25),
+                ["AIM-9X"] = new(750, 46),
+                ["AGM-88E"] = new(1600, 0, 0, 0, 0, 1600),  // fired, 0 damaging — every shot overkill
+                ["gun"] = new(92_071, 292),
+            },
+        };
+        Assert.True(ValidationMatrix.AllPass(a));   // the exemption keeps the guard clean
+    }
+
+    [Fact]
+    public void One_Shot_That_Faced_A_Surviving_Target_Trips_The_Guard()
+    {
+        // The exemption is all-or-nothing: a weapon that ever faced a live target still
+        // carries the dead-weapon evidence. 1599 of 1600 shots overkill, one shot expired
+        // short of a surviving emitter — that one shot is the T4.1d regression, and the
+        // guard fires (a zeroed-motor weapon — every shot faces a surviving target — is
+        // the extreme case: TargetLost stays 0 and the mutation canary detects it).
+        var a = Aggregate(318, 102) with
+        {
+            Weapons = new Dictionary<string, WeaponOutcome>
+            {
+                ["AIM-120D"] = new(879, 57),
+                ["R-27"] = new(641, 5),
+                ["R-73"] = new(998, 25),
+                ["AIM-9X"] = new(750, 46),
+                ["AGM-88E"] = new(1600, 0, 0, 0, 0, 1599),  // one shot faced a surviving target
+                ["gun"] = new(92_071, 292),
+            },
+        };
+        var dead = Check(a, "Dead weapon (AGM-88E)");
+        Assert.False(dead.Pass);
+        Assert.Contains("0 damaging hits", dead.Detail);
+        Assert.False(ValidationMatrix.AllPass(a));
+    }
+
     // The old "The_Baseline_Aggregate_Does_Not_Trip_The_Guard" (T4.3(d)-era) is retired:
     // its premise — a guard-clean unmutated baseline — is exactly what C2 overturns (the
     // R-27 is a dead weapon again on the C2 dynamics). Its successor is pinned by

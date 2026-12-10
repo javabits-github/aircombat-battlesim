@@ -156,6 +156,48 @@ public class ShotRecordTests
         Assert.Equal(11.0 / 3.0, Ratio(11, 3), 9); // the d2 baseline
     }
 
+    [Fact]
+    public void TargetLost_Counts_Overkill_Shots_By_Launch_Designation()
+    {
+        // C5: the dead-weapon guard's exemption evidence, at the source. A shot counts as
+        // TargetLost when (1) it no longer pursues its *launch* designation (an ARM
+        // re-selected away or went dark when the designated emitter died) and (2) a
+        // different shot destroyed that designation at or before its own resolution. A
+        // shot still locked on its launch target never counts — a non-ARM missile (the
+        // mutated-R-27 case) cannot diverge from its designation, so a genuinely dead
+        // weapon stays detectable. A same-weapon sibling counts as evidence (salvo
+        // overkill is overkill), and a kill at the very tick of resolution counts (the
+        // boundary is inclusive). The battle is built but never ticked — the records are
+        // synthetic (ids 50/77 name no entity; the kill tallies ignore them).
+        var sim = CanonicalEngagements.F16vMig29.CreateScenario(Roster, Catalog, 1005).Build();
+
+        // The designated battery (id 50) dies to the C's salvo at t=100; the E's
+        // follow-ons re-select a surviving emitter (77), go dark, or stay locked on 50.
+        sim.ShotRecords.Add(new Shot(100, "AGM-88C", 1, Faction.Blue, 50, Faction.Red, ShotOutcome.Kill, false, false, 2, 50));
+        sim.ShotRecords.Add(new Shot(120, "AGM-88E", 2, Faction.Blue, 77, Faction.Red, ShotOutcome.Expired, false, false, 40_000, 50));
+        sim.ShotRecords.Add(new Shot(130, "AGM-88E", 2, Faction.Blue, 50, Faction.Red, ShotOutcome.Expired, false, false, 30_000, 50));
+        sim.ShotRecords.Add(new Shot(140, "AGM-88E", 2, Faction.Blue, null, null, ShotOutcome.Expired, false, false, null, 50));
+        sim.ShotRecords.Add(new Shot(150, "AGM-88C", 1, Faction.Blue, 77, Faction.Red, ShotOutcome.Expired, false, false, 50_000, 50));
+        sim.ShotRecords.Add(new Shot(100, "AGM-88E", 2, Faction.Blue, 77, Faction.Red, ShotOutcome.Expired, false, false, 45_000, 50));
+
+        var o = EngagementOutcome.FromSimulation("F16vMig29", 1005, sim);
+
+        // E: 4 shots — re-selected (120), dark (140), and same-tick-as-the-kill (100) are
+        // overkill; the one still locked on 50 (130) is not.
+        var e = o.Weapons["AGM-88E"];
+        Assert.Equal(4, e.Shots);
+        Assert.Equal(3, e.TargetLost);
+
+        // C: the killing shot (100) is damaging; the later sibling (150) lost its
+        // designation to a same-weapon sibling kill — evidence is "a different shot",
+        // not "a different weapon".
+        var c = o.Weapons["AGM-88C"];
+        Assert.Equal(2, c.Shots);
+        Assert.Equal(1, c.Kills);
+        Assert.Equal(1, c.DamagingHits);
+        Assert.Equal(1, c.TargetLost);
+    }
+
     // --- the gate/flyout agreement flag (T4.1c) -----------------------------------
 
     [Fact]

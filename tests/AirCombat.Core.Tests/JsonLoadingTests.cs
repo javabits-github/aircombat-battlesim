@@ -473,30 +473,47 @@ public class JsonLoadingTests
     {
         var dir = TestData.MissilesDataDir();
         var files = Directory.GetFiles(dir, "*.json");
-        // The repo ships 25 missile types (four generic + twenty-one named, incl. five
-        // cold-war early missiles); pin the set so a dropped file is caught.
+        // The repo ships 29 missile types (four generic + twenty-five named, incl. five
+        // cold-war early missiles and the C5 named ARMs + bombs); pin the set so a dropped
+        // file is caught.
         var catalog = MissileTypeLoader.LoadDirectory(dir);
-        Assert.Equal(25, catalog.Missiles.Count);
-        Assert.Equal(25, files.Length);
+        Assert.Equal(29, catalog.Missiles.Count);
+        Assert.Equal(29, files.Length);
         var names = catalog.Missiles.Select(m => m.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
         var expected = new[]
         {
-            "AIM-120D", "AIM-7", "AIM-9X", "ARH", "ARM", "ASRAAM", "IR", "IRIS-T", "MICA-EM",
+            "AIM-120D", "AIM-7", "AIM-9X", "ARH", "ASRAAM", "IR", "IRIS-T", "MICA-EM",
             "MICA-IR", "Meteor", "PL-10", "PL-15", "R-27", "R-33", "R-35", "R-73", "R-77",
             "SAM", "SARH",
             // Cold-war early missiles (no re-acquire: 0 = a decoy is permanent).
             "AIM-4C", "AIM-7B", "AIM-9B", "R-3", "R-5",
+            // C5: the named anti-radiation missiles (the HARM family + the Kh-31P) and the
+            // unguided/cluster bombs (the generic arm.json stand-in is gone).
+            "AGM-88C", "AGM-88E", "Kh-31P", "CBU-87", "Mk-82",
         }.OrderBy(n => n, StringComparer.Ordinal).ToArray();
         Assert.Equal(expected, names);
 
         foreach (var m in catalog.Missiles)
         {
             Assert.False(string.IsNullOrWhiteSpace(m.Name), "missile name is empty");
+            if (m.IsBomb)
+            {
+                // C5: a bomb is a gravity-delivered area weapon — the missile-only fields
+                // (speed, the range envelope, the proximity fuse, the guidance limit, the
+                // seeker) are absent (the loader exempts them), and what it must declare is
+                // its blast radius (lethalRadius) and its area lethality (pk).
+                CheckRange(m.Pk, 0.3, 1.0, $"{m.Name} pk (area lethality)");
+                CheckRange(m.LethalRadius, 5, 200, $"{m.Name} blast radius (m)");
+                Assert.True(m.Speed <= 0 && m.MaxRange <= 0 && m.LaunchRange <= 0 && m.Proximity <= 0,
+                    $"{m.Name}: a bomb declares no speed/ranges/proximity fuse (gravity-delivered, impact-fuzed)");
+                Assert.True(m.MaxTurnG <= 0, $"{m.Name}: a bomb has no guidance limit (it does not steer)");
+                continue;
+            }
             CheckRange(m.Speed, 100, 3_000, $"{m.Name} speed (m/s)");
             CheckRange(m.MaxRange, 1_000, 200_000, $"{m.Name} max range (m)");
-            // The 160 km upper bound admits the long-range anti-radiation stand-in (arm.json,
-            // 150 km — T3.2(c) SEAD); a real HARM is far shorter, so this is generous by
-            // design (the named real-world ARMs, when added, will sit well below it).
+            // The 160 km upper bound admits the named HARM family (AGM-88C/E, 148 km
+            // standoff — the C5 SEAD content); the old arm.json stand-in (150 km) is gone
+            // and the named files sit just under this bound.
             CheckRange(m.LaunchRange, 1_000, 160_000, $"{m.Name} launch range (m)");
             Assert.True(m.LaunchRange <= m.MaxRange, $"{m.Name}: launch range must not exceed max range");
             CheckRange(m.LockRange, 100, 100_000, $"{m.Name} lock range (m)");
@@ -515,7 +532,10 @@ public class JsonLoadingTests
                 $"{m.Name}: every shipped missile declares a lethal radius (T2.2(c))");
             Assert.True(m.LethalRadius <= m.Proximity,
                 $"{m.Name}: lethal radius ({m.LethalRadius} m) must not exceed the proximity fuse radius ({m.Proximity} m)");
-            CheckRange(m.SeekerRange, 100, 100_000, $"{m.Name} seeker range (m)");
+            // The 160 km upper bound matches the launch-range bound: the C5 named ARMs
+            // (AGM-88C/E 148 km, Kh-31P 110 km) are emitter-limited passive seekers —
+            // their acquisition range is their launch range (the C4 reachability fix).
+            CheckRange(m.SeekerRange, 100, 160_000, $"{m.Name} seeker range (m)");
             CheckRange(m.SeekerError, 1, 100, $"{m.Name} seeker error (m)");
 
             // The energy fields (T2.1d): every shipped missile uses the energy model, so
@@ -550,6 +570,7 @@ public class JsonLoadingTests
 
         foreach (var m in catalog.Missiles)
         {
+            if (m.IsBomb) continue; // C5: a bomb does not steer — no guidance limit, no turn rate
             var omega = m.MaxTurnRate(m.Speed);
             // The implied load factor at design speed is exactly MaxTurnG (the definition).
             Assert.Equal(m.MaxTurnG, omega * m.Speed / 9.81, 6);

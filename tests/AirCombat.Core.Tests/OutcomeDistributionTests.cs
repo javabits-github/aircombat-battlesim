@@ -50,6 +50,28 @@ namespace AirCombat.Core.Tests;
 /// model's 0.0127 sits inside the published Vietnam SA-2 band). The ground-kill rate (1.0
 /// sites/battle — the fixed SAM battery, the only emitter reliably inside the placeholder
 /// ARM's seeker acquisition along the route) is banded, not anchored.</para>
+///
+/// <para>C5 (the named HARM content — AGM-88C/E, Kh-31P, + bombs — replacing the
+/// placeholder ARM) re-derived the fourth leg's bands around the measured reality:
+/// <b>stand-off suppression</b>. The salvo goes out at 110–148 km (seeker range =
+/// launch range, Mach 2.5) and the first AGM-88C kills the fixed battery while the
+/// package is still ~40 km away; the battery never fires (0 of 8 missiles), so the Red
+/// kill rate pins [0, 0], the SAM band is dropped (the SAM never fires), and the
+/// time-to-first-kill band is dropped (no aircraft kill in any battle). The AGM-88C Pk
+/// (0.0625 — 100/1600) lands exactly in the C4 ARM band: the same effectiveness under
+/// its real name. The AGM-88E fires 1600× with 0 damaging hits — <b>salvo overkill</b>
+/// (the battery died to the C's first, so every E re-targets a distant emitter and
+/// attrites): the dead-weapon guard's <c>TargetLost</c> exemption (C5), and the guard
+/// stays clean. The anchor set moved with the character: the loss-exchange gap closed
+/// (the stand-off strike is loss-free — 0.0 per site destroyed, inside the published
+/// at-most bounds), the HARM Pk anchor re-keyed to AGM-88C still fails (the per-shot
+/// dilution gap — the historical figures are per-mission/per-site, the salvo fields
+/// 4 ARMs per jet at one battery), and the SAM anchor is now unmeasurable (the SAM
+/// never fires — kept as a documented gap, not edited away). All 100 battles are
+/// identical: 100/100 decisive ("Blue stands down", the C1 dry-wing exit at ~4174 s),
+/// 8/8 jets land, 0/0/100 W/L/T. The bombs never release at the battle level (the
+/// route's geometry is the binding constraint — the accepted caveat; the mechanism is
+/// pinned by BombTests).</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 /// </summary>
 public class OutcomeDistributionTests
@@ -73,8 +95,8 @@ public class OutcomeDistributionTests
     [Fact, Trait("Category", "Slow")]
     public void F15Ex_Vs_Sam_Network_The_Aggregate_Stays_In_Band() =>
         Assert_InBand(CanonicalEngagements.F15ExvSamNetwork,
-            ["Anchor Pk (ARM)", "Anchor loss per ground kill"],
-            []); // the guard is clean: every band holds and neither ARM nor SAM is a dead weapon
+            ["Anchor Pk (AGM-88C)", "Anchor Pk (SAM)"],
+            []); // the guard is clean: every band holds; the AGM-88E's 0 damage is salvo overkill (the TargetLost exemption, C5), not a dead weapon
 
     /// <summary>
     /// Run the engagement over the documented 100-seed baseline and assert: (1) the set

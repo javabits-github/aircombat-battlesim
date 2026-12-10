@@ -18,12 +18,15 @@ namespace AirCombat.Core.AI;
 /// <para>The pilot owns one of these. It reads the pilot's live <see cref="Pilot.Aircraft"/>,
 /// <see cref="Pilot.LaunchRangePct"/>, <see cref="Pilot.SensorRangePct"/>, and
 /// <see cref="Pilot.IsUnconscious"/>, and owns the weapon-employment state: the launch
-/// cooldown, the post-launch crank, the per-emitter SEAD cooldown, and the current weather
+/// cooldown, the post-launch crank, the per-emitter SEAD cooldown, the per-target bomb
+/// release cooldown (C5), and the current weather
 /// inputs to the envelope estimate. The <i>tactics</i> stay in the pilot — the Attack
 /// state's DoAttack asks this layer for the shot (<see cref="TryLaunchMissile"/>) and flies
 /// the post-launch spread itself (the radio call is the pilot's too); the envelope is also
 /// the same predicate the state machine reads to decide whether a target is worth attacking
-/// (<see cref="InWeaponEnvelope"/>).</para>
+/// (<see cref="InWeaponEnvelope"/>). The side actions (SEAD's <see cref="TrySead"/> and the
+/// C5 bomb release <see cref="TryBomb"/>) bypass the envelope entirely — they are ground
+/// weapons, not part of the air fight.</para>
 ///
 /// <para>No RNG is used in this layer (the shot's Pk rolls live in the weapons system), so
 /// it never shifts the sim's RNG sequence (the battle dynamics stay deterministic).</para>
@@ -51,6 +54,14 @@ internal sealed class PilotWeaponEmployment
     private readonly Dictionary<int, double> _seadCooldown = new();
     // How long (s) the pilot waits before re-launching an ARM at the same emitter.
     private const double SeadCooldown = 20.0;
+    // C5 (DEAD): per-target bomb release cooldown. After a bomb release at a ground
+    // target, the pilot does not re-attack that target until this expires — enough time
+    // for the bomb to fall and detonate, and for the target to drive out of the next
+    // release solution. Keyed by target id; pure bookkeeping (no RNG), so the battle
+    // stays deterministic.
+    private readonly Dictionary<int, double> _bombCooldown = new();
+    // How long (s) the pilot waits before re-attacking the same ground target with a bomb.
+    private const double BombCooldown = 60.0;
     // The current weather sensor factor (updated each tick from the sim's weather). The
     // pilot's own radar range is Model.RadarRange * this; it is the reference for the
     // sensor-range launch gate (honest sensing: the pilot knows its own radar, not the
@@ -159,6 +170,82 @@ internal sealed class PilotWeaponEmployment
             _seadCooldown[emitterId] = sim.Time + SeadCooldown;
     }
 
+    /// <summary>
+    /// C5 (DEAD): the bomb side action — if the aircraft carries bombs and its radar holds
+    /// an enemy ground target, compute the <b>ballistic release solution</b> (the
+    /// closed-form gravity parabola from the aircraft's current state — the same
+    /// integration the bomb flies, <see cref="PredictBombImpact"/>) and release when the
+    /// predicted impact point lands within the bomb's blast radius of the target. Like
+    /// <see cref="TrySead"/> this is a <i>side action</i>: it does not interrupt the
+    /// pilot's air task (the jet keeps its state and target — a real strike package that
+    /// happens to fly over its target releases; it does not break off the mission to aim).
+    ///
+    /// <para>The gate is the solution itself: a bomb that would land short, long, or off
+    /// to the side is not released — the honest unguided-bombing discipline (hold fire
+    /// until the computing gunsight says the bomb lands on the target). A moving target
+    /// drives out of the solution between release and impact (the fall takes tens of
+    /// seconds) — unguided bombs hit static sites; a mobile emitter that keeps moving is
+    /// a real-world miss, not a model bug. The picture is <see cref="Aircraft.GroundContacts"/>
+    /// (the radar's ground picture — honest sensing: the pilot acts on its estimate, never
+    /// on truth). An unconscious pilot (G-LOC) does not release offensive weapons.</para>
+    /// </summary>
+    internal void TryBomb(BattleSimulation sim)
+    {
+        if (_pilot.IsUnconscious) return;
+        var a = _pilot.Aircraft;
+        var bombs = a.Loadout.GetBombs();
+        if (bombs.Count == 0) return; // no bombs carried — not a ground-attack platform
+
+        foreach (var c in a.GroundContacts)
+        {
+            var g = sim.GetGroundUnit(c.TargetId);
+            if (g is not { Alive: true } || g.Faction == a.Faction) continue;
+            if (_bombCooldown.TryGetValue(c.TargetId, out var until) && sim.Time < until)
+                continue; // still cooling down on this target
+
+            // One solution per contact: the impact point is type-independent — every
+            // bomb released from this state flies the same gravity parabola.
+            var impact = PredictBombImpact(sim, a.Pos, a.Velocity, c.EstimatedPosition);
+            if (impact is null) continue;
+
+            // Release the first carried bomb whose blast radius covers the predicted
+            // impact (loadout order — the wide-pattern cluster ahead of the direct-hit
+            // general-purpose bomb).
+            foreach (var type in bombs)
+            {
+                var off = impact.Value - c.EstimatedPosition;
+                if (off.Length > type.EffectiveLethalRadius) continue;
+                if (sim.Weapons.TryDropBomb(a, c.TargetId, type))
+                {
+                    _bombCooldown[c.TargetId] = sim.Time + BombCooldown;
+                    return; // one bomb per target per solution
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The closed-form ballistic release solution (C5): where a bomb released from
+    /// <paramref name="pos"/> with velocity <paramref name="vel"/> lands. Solves
+    /// <c>z₀ + v_z·t − ½g·t² = terrain</c> for the fall time and evaluates the parabola
+    /// at that <c>t</c> — the same gravity-only integration the bomb flies (the
+    /// trapezoidal form is exact for constant acceleration), so the release gate and the
+    /// fly-out agree to the metre. The terrain height is taken at the <i>target</i>: an
+    /// impact within the blast radius is within metres of it, so that is the terrain
+    /// that matters (a steep-slope difference is the honest error of a solution computed
+    /// from one point). Null when no fall solution exists (the aircraft is at or below
+    /// the target's ground level).
+    /// </summary>
+    private static Vec3? PredictBombImpact(BattleSimulation sim, Vec3 pos, Vec3 vel, Vec3 targetPos)
+    {
+        var terrainZ = sim.Area.Terrain.HeightAt(targetPos.X, targetPos.Y);
+        var drop = pos.Z - terrainZ;
+        if (drop <= 0) return null; // at or below the target's ground — no fall to solve
+        var disc = vel.Z * vel.Z + 2 * FlightModel.G * drop;
+        var tFall = (vel.Z + Math.Sqrt(disc)) / FlightModel.G; // the positive root (disc > 0 for drop > 0)
+        return pos + vel * tFall + new Vec3(0, 0, -0.5 * FlightModel.G * tFall * tFall);
+    }
+
     // --- the launch envelope (the weapon-employment gate) -----------------------------
 
     /// <summary>Whether a contact is inside any weapon envelope (using the sensor estimate).</summary>
@@ -167,9 +254,10 @@ internal sealed class PilotWeaponEmployment
         var a = _pilot.Aircraft;
         var dist = (c.EstimatedPosition - a.Pos).Length;
         var aspect = AspectToContact(c);
-        // Anti-radiation missiles are SEAD (ground) weapons, not air-to-air: they do not
-        // put an aircraft target "in weapon envelope" for the air fight (see ChooseWeapon).
-        return a.Loadout.Missiles.Any(ml => !ml.Type.IsAntiRadiation && InEnvelope(ml.Type, c, dist, aspect))
+        // Anti-radiation missiles are SEAD (ground) weapons, and bombs (C5) are
+        // gravity-delivered area weapons — neither is air-to-air: they do not put an
+        // aircraft target "in weapon envelope" for the air fight (see ChooseWeapon).
+        return a.Loadout.Missiles.Any(ml => !ml.Type.IsAntiRadiation && !ml.Type.IsBomb && InEnvelope(ml.Type, c, dist, aspect))
             || (a.Loadout.GunAmmo > 0 && dist < 1_500 && aspect < 0.55);
     }
 
@@ -294,9 +382,12 @@ internal sealed class PilotWeaponEmployment
         // own radiation, not an aircraft's RCS, so they are never a candidate for the
         // air-to-air shot. The pilot fires them at ground emitters via TrySead (T3.2(c)),
         // not here — an ARM aimed at a manoeuvring aircraft would have no radiation to home
-        // on (a non-jamming bandit is silent) and would coast uselessly.
+        // on (a non-jamming bandit is silent) and would coast uselessly. Bombs (C5) are
+        // area weapons released on a ballistic solution (TryBomb) — also never a candidate
+        // for the air-to-air shot: a bomb has no guidance to bring it onto a manoeuvring
+        // aircraft, and dropping one "at" a fighter is not a weapon-employment decision.
         return _pilot.Aircraft.Loadout.Missiles
-            .Where(ml => !ml.Type.IsAntiRadiation && InEnvelope(ml.Type, c, dist, aspect))
+            .Where(ml => !ml.Type.IsAntiRadiation && !ml.Type.IsBomb && InEnvelope(ml.Type, c, dist, aspect))
             .OrderByDescending(ml => ml.Type.LaunchRange)
             .Select(ml => ml.Type)
             .FirstOrDefault();

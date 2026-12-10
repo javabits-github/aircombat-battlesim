@@ -49,6 +49,24 @@ public sealed class MissileType
     public bool IsAntiRadiation { get; init; }
 
     /// <summary>
+    /// Whether this type is an unguided <b>bomb</b> (C5): a gravity-delivered munition
+    /// released from the carrier aircraft with no motor, no guidance, and no seeker. A
+    /// bomb flies a ballistic parabola under gravity (it inherits the release aircraft's
+    /// velocity), has no proximity fuse, and detonates on <b>impact</b> — its warhead
+    /// or submunitions spray over an area, so <see cref="LethalRadius"/> carries the
+    /// bomb's <b>blast radius</b> (the area-damage extent; the terminal-Pk model reads
+    /// it exactly like a warhead's lethal radius: full effect at the impact point, half
+    /// at the edge). The weapons system steps bombs on their own ballistic branch and
+    /// resolves them at terrain impact; the pilot releases them through a computed
+    /// ballistic (CCIP-style) release solution rather than a launch envelope. Everything
+    /// else a missile declares — seeker, guidance limits, energy model — is absent (0)
+    /// for a bomb: the guidance-category flags stay false, and the loader exempts the
+    /// missile-only fields (speed, ranges, proximity fuse, guidance limit) while
+    /// requiring the blast radius instead.
+    /// </summary>
+    public bool IsBomb { get; init; }
+
+    /// <summary>
     /// Whether this missile's seeker is <b>semi-active</b> radar homing (SARH): a passive
     /// receiver that can only track the target while the <i>launcher's</i> radar keeps
     /// illuminating it. Derived from the Fox convention (2 = SARH) so a new missile is
@@ -424,8 +442,12 @@ public sealed class MissileCatalog
     public MissileType? Find(string name) =>
         _byName.TryGetValue(name, out var m) ? m : null;
 
-    /// <summary>The first non-radar-guided (IR) missile, or null if the catalog has none.</summary>
-    public MissileType? FindIr() => Missiles.FirstOrDefault(m => !m.IsRadarGuided);
+    /// <summary>
+    /// The first non-radar-guided (IR) missile, or null if the catalog has none. A bomb
+    /// (C5) is not an IR missile — it has no seeker at all — so it never wins this lookup
+    /// (the sensors read it for the IR lock range; a bomb's zero fields would blank it).
+    /// </summary>
+    public MissileType? FindIr() => Missiles.FirstOrDefault(m => !m.IsRadarGuided && !m.IsBomb);
 }
 
 /// <summary>The flight phase of a live missile.</summary>
@@ -510,6 +532,16 @@ public sealed class Missile : IEntity
     /// knows which target to re-lock onto once the decoy burns out.
     /// </summary>
     public int? OriginalTargetId { get; set; }
+
+    /// <summary>
+    /// The target this missile was designated against at launch (C5) — unlike
+    /// <see cref="OriginalTargetId"/> (which an ARM re-selection updates to the current
+    /// designation for the decoy re-lock), this is never overwritten: the mismatch between
+    /// the two is a midcourse re-selection, and the shot record's overkill evidence reads
+    /// it (a shot whose launch designation was destroyed by a sibling weapon before this
+    /// one resolved was overkill, not a dead flyout — the dead-weapon guard's exemption).
+    /// </summary>
+    public int? LaunchTargetId { get; set; }
 
     /// <summary>
     /// The missile's <see cref="Age"/> at the moment it was decoyed, so the weapons

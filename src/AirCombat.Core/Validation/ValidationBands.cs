@@ -163,6 +163,29 @@ public sealed record Band
 /// seeker acquisition, no midcourse update for ground emitters) — the C5 gap, banded
 /// here as measured and anchored against the published Desert Storm HARM record.
 /// The same ±20% rule, character-preserving, on the new baseline.
+/// C5 (the named HARM content — AGM-88C/E + Kh-31P replacing the placeholder ARM, plus
+/// the CBU-87/Mk-82 bombs) is the thirteenth re-derivation and the first that rewrites
+/// an engagement's *character*: the C4 reachability fix (seeker range = launch range)
+/// at Mach 2.5 turns the F15ExvSamNetwork leg into stand-off suppression — the salvo
+/// goes out at 110–148 km, the first AGM-88C kills the fixed battery while the package
+/// is still ~40 km away, and the battery never fires (0 of 8 missiles). The Red kill
+/// rate goes 0.14 → 0 (the [0, 0] pin — the 0-baseline precedent: it pins, it does not
+/// widen), the SAM band drops (the SAM never fires), and the TTFK band drops (no
+/// aircraft kill in any battle). The AGM-88C Pk (0.0625 — 100/1600) lands exactly in
+/// the C4 ARM band: the same effectiveness under its real name, so the band survives
+/// the re-key. The AGM-88E fires 1600× with 0 damaging hits — salvo overkill (the
+/// battery died to the C's first, so every E re-targets a distant emitter and attrites)
+/// — exempted by the dead-weapon guard's new <c>TargetLost</c> evidence (a shot whose
+/// launch designation was destroyed by a sibling kill is overkill, not a dead flyout;
+/// any shot that faced a surviving target still trips the guard, so the zeroed-motor
+/// mutation canary stays detectable — non-ARM missiles never diverge from their launch
+/// designation). The ground-kill rate is unchanged (1.0 sites/battle — the EW radar and
+/// the mobile SAM survive). All 100 battles are identical: 100/100 decisive ("Blue
+/// stands down", the C1 dry-wing exit), 8/8 jets land, 0/0/100 W/L/T. The three
+/// pure-air legs are untouched: no leg fields an F-15EX/Su-30SM, and the sorted catalog
+/// order (the FindIr determinism fix) picks the same IR lock range it always did (R-3 →
+/// AIM-9B, both 3000 — the sensors read only the lock range). The same ±20% rule,
+/// character-preserving, on the new baseline — except the two 0-baseline pins.
 /// </summary>
 public sealed record EngagementBands
 {
@@ -334,43 +357,46 @@ public static class ValidationBands
     };
 
     /// <summary>
-    /// F-15EX strike package vs SAM network (SEAD, C4) — the combined-arms leg's C4
-    /// baseline (100 seeds): the one-sided engagement (Red fields ground units only —
-    /// the standard Red ground footprint scaled ×10). The package destroys exactly one
-    /// site per battle (the fixed SAM battery — the only emitter reliably inside the
-    /// placeholder ARM's 40 km seeker acquisition along the ~390 km route; the EW radar
-    /// and the roaming mobile SAM stay out of reach) at a cost of 0.14 aircraft per
-    /// battle (14 SAM kills across 100 battles — the IADS stays lethal for the whole
-    /// engagement; no suppression dynamics). The air-side kill tallies are structural:
-    /// Blue kills 0 aircraft (no Red aircraft exist), so the Blue kill-rate band is the
-    /// [0, 0] pin of the one-sidedness; the Red kill rate (SAM attrition on the package)
-    /// is the banded loss side. The ARM Pk (0.0625 — 100 kills / 1600 shots) is
-    /// reachability-limited, not Pk-limited: 87% of ARM shots terrain-impact (the 150 km
-    /// launch envelope vs the 40 km seeker acquisition, no midcourse update for ground
-    /// emitters) — the C5 gap, banded as measured. The SAM Pk (0.0127 — 14/1102) sits
-    /// inside the published Vietnam SA-2 band (see the anchor catalog). The ground-kill
-    /// rate is the SEAD mission metric (1.0 sites/battle). The median time-to-first-kill
-    /// (824 s) is the first *SAM shootdown* — measured over only 13 of 100 battles (the
-    /// thin loss sample), banded with the small-n caveat documented. 71 of 100 battles
-    /// end decisively (60 "Blue stands down" — the wing lands, kill tie; 11 "Red wins" —
-    /// a SAM kill and the wing is gone); 29 time out at the 45 000-tick cap (durations
-    /// are censored — no duration band). The same ±20% rule, character-preserving, on
-    /// the new baseline; the structural [0, 0] Blue kill-rate band is the one deviation
-    /// (a 0 baseline pins, it does not widen).
+    /// F-15EX strike package vs SAM network (SEAD, C5) — the C4 engagement with the named
+    /// HARM content (AGM-88C/E, Kh-31P) instead of the placeholder ARM. The character is
+    /// <b>stand-off suppression</b>: the salvo (8 jets × 4 ARMs, the 20 s per-emitter
+    /// cooldown) goes out at 110–148 km — the AGM-88's seeker range equals its launch range
+    /// (the C4 reachability fix) at Mach 2.5 — and the first AGM-88C kills the fixed battery
+    /// at t≈514 s while the package is still ~40 km away. The battery never fires (0 of 8
+    /// missiles: a 28 s contact window, the package outside its launch envelope at contact),
+    /// so the Red kill rate is 0 across all 100 seeds — the [0, 0] pin of the one-sidedness
+    /// (the structural Blue [0, 0] analogue: a 0 baseline pins, it does not widen). No
+    /// aircraft kill in any battle → no time-to-first-kill to band (dropped, not zeroed).
+    /// The AGM-88C Pk (0.0625 — 100 kills / 1600 shots) lands exactly in the C4 ARM band:
+    /// the same effectiveness under its real name, so the band survives the re-key. The
+    /// AGM-88E fires 1600× with 0 damaging hits — <b>salvo overkill</b>: the battery died to
+    /// the C's first, so every E re-targets a distant emitter and attrites (the dead-weapon
+    /// guard's <c>TargetLost</c> exemption, C5); unbanded, since the E's 0 Pk is an
+    /// artifact of the salvo economics, not a character to pin. The Kh-31P never appears
+    /// (Red fields no aircraft). The SAM band is dropped: the SAM never fires (the Vietnam
+    /// anchor becomes unmeasurable — a documented gap, not an anchor edit). The ground-kill
+    /// rate is unchanged from C4 (1.0 sites/battle — the EW radar and the roaming mobile SAM
+    /// survive; the fixed battery is the one emitter the route kills). All 100 battles are
+    /// identical: 100/100 decisive ("Blue stands down" at ~4174 s, the C1 dry-wing exit),
+    /// 8/8 jets land, 0 losses, 0/0/100 W/L/T. The same ±20% rule on the new baseline; the
+    /// [0, 0] Red kill-rate band is the character pin (suppression must work, losses must
+    /// stay zero). Bombs: 0 released — the battle-level geometry is the binding constraint
+    /// (the 9 km-altitude ballistic solution drifts ~13 km downrange; the route passes
+    /// 4.5–46.6 km from the targets), the accepted caveat — the mechanism is pinned by the
+    /// unit canaries (BombTests).
     /// </summary>
     public static readonly EngagementBands F15ExvSamNetwork = new()
     {
         Engagement = "F15ExvSamNetwork",
         BlueKillRate = new Band { Min = 0, Max = 0 },              // baseline 0.0 — structural: Red fields no aircraft, so Blue can never kill one (the one-sidedness pin)
-        RedKillRate = new Band { Min = 0.112, Max = 0.168 },       // baseline 0.14 (14 SAM kills / 100 battles; ±20%)
-        MinKillRatio = 1.0,                                        // no decisiveness requirement — the one-sided engagement has no kill-ratio to band (Blue 0 / Red 14)
+        RedKillRate = new Band { Min = 0, Max = 0 },               // baseline 0.0 (0 SAM kills / 100 battles) — stand-off suppression: the battery dies before the package enters its envelope (the C5 character pin)
+        MinKillRatio = 1.0,                                        // no decisiveness requirement — the one-sided engagement has no kill-ratio to band (Blue 0 / Red 0)
         BlueMustNotLose = false,                                   // the strike mission is not a dominance pin — the loss-exchange anchor (aircraft lost per site destroyed) carries the realism check
-        TimeToFirstKill = new Band { Min = 659.2, Max = 988.8 },   // baseline 824 s (±20%) — the first SAM shootdown, over only 13 of 100 battles (small-n, documented)
-        GroundKillRate = new Band { Min = 0.8, Max = 1.2 },        // baseline 1.0 sites/battle (the SEAD mission metric; ±20%)
+        TimeToFirstKill = null,                                    // no aircraft kill in any battle (stand-off suppression) — unmeasurable, dropped (C5)
+        GroundKillRate = new Band { Min = 0.8, Max = 1.2 },        // baseline 1.0 sites/battle (the SEAD mission metric; unchanged from C4 — the EW radar + mobile SAM survive)
         WeaponPk = new Dictionary<string, Band>
         {
-            ["ARM"] = new Band { Min = 0.05, Max = 0.075 },        // baseline 0.0625 (100/1600; ±20%) — reachability-limited (the C5 gap)
-            ["SAM"] = new Band { Min = 0.010163, Max = 0.015245 }, // baseline 0.0127 (14/1102; ±20%, six decimals so the band does not round away)
+            ["AGM-88C"] = new Band { Min = 0.05, Max = 0.075 },    // baseline 0.0625 (100/1600; ±20%) — the C4 ARM band survives the re-key (the same effectiveness under its real name)
         },
     };
 

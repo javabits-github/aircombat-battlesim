@@ -1120,7 +1120,7 @@ public class WeaponsSystemTests
         // Fox 3 (ARH) is fire-and-forget; SARH (Fox 2), IR (Fox 1), and the
         // command-guided SAM (Fox 0) are not.
         var catalog = TestData.MissileCatalog();
-        foreach (var name in new[] { "AIM-120D", "Meteor", "R-77", "PL-15", "ARM" })
+        foreach (var name in new[] { "AIM-120D", "Meteor", "R-77", "PL-15", "AGM-88C", "AGM-88E", "Kh-31P" })
             Assert.True(catalog.Find(name)!.IsFireAndForget, $"{name}: an active-radar missile is fire-and-forget");
         foreach (var name in new[] { "AIM-7", "R-27" })
             Assert.False(catalog.Find(name)!.IsFireAndForget, $"{name}: a semi-active missile needs the launcher's radar");

@@ -441,6 +441,12 @@ public sealed class Pilot
         // pilot's state or target; the air task continues. Runs even mid-engagement, like a
         // real SEAD aircraft that carries ARMs alongside its air-to-air load.
         _weapons.TrySead(sim);
+        // C5 (DEAD): the bomb side action — if we carry bombs and the ballistic release
+        // solution lands one on a radar-detected ground target, release it (per-target
+        // cooldown). Like SEAD it does not change the pilot's state or target: a strike
+        // package that happens to fly over its target releases; it does not break off the
+        // mission to aim.
+        _weapons.TryBomb(sim);
         // If the jet left the Rtb state mid-flare-down (e.g. an inbound missile triggered
         // an evade), cancel the landing so the terrain-avoidance pull-up is restored — a
         // jet that is not on a controlled approach must not be allowed to reach the ground.

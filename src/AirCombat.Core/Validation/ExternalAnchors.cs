@@ -212,19 +212,24 @@ public static class ExternalAnchorCatalog
     };
 
     /// <summary>
-    /// F-15EX strike package vs SAM network (SEAD, C4) — the combined-arms leg's published
-    /// references: the SAM Pk inside the Vietnam SA-2 band, the ARM Pk below the Desert
-    /// Storm HARM record (the reachability gap — C5), and the loss exchange above the
-    /// published SEAD ceiling (the undiminished-IADS gap). The kill-ratio anchor is
-    /// retired (a one-sided battle has no air-side exchange ratio). See the class summary
-    /// for the full citations.
+    /// F-15EX strike package vs SAM network (SEAD, C5) — the combined-arms leg's published
+    /// references under stand-off suppression: the HARM Pk below the Desert Storm record
+    /// (the per-shot dilution gap — the historical figures count per-mission/per-site
+    /// successes, while the salvo fields 4 ARMs per jet at one battery and every
+    /// follow-on attrites on a re-targeted emitter), and the SAM anchor now unmeasurable
+    /// (the SAM never fires — the battery dies to the first AGM-88C before the package
+    /// enters its launch envelope; kept as a documented gap, not edited away). The loss-
+    /// exchange anchor closed under C5: the stand-off strike is loss-free (0.0 per site
+    /// destroyed, inside the published at-most bounds — the Bekaa 1982 loss-free strike
+    /// day). The kill-ratio anchor is retired (a one-sided battle has no air-side exchange
+    /// ratio). See the class summary for the full citations.
     /// </summary>
     public static readonly ExternalAnchors F15ExvSamNetwork = new()
     {
         Engagement = "F15ExvSamNetwork",
         WeaponPk = new Dictionary<string, Anchor>
         {
-            ["ARM"] = new(new Band { Min = 0.2, Max = 0.4 },
+            ["AGM-88C"] = new(new Band { Min = 0.2, Max = 0.4 },
                 "Desert Storm HARM: F-4G 200 sites / 1,000 missiles = 0.20; 35th TFW 254 radars / 905 = 28% success (CSIS/GWAPS); ceiling 0.4 discounts the F/A-18 ~50%-of-75"),
             ["SAM"] = new(new Band { Min = 0.009, Max = 0.057 },
                 "Vietnam SAM effectiveness (Momyer, Air Power in Three Wars): SA-2/SA-3 5.7% (1965) to 0.9% (1968), 1.15% (Linebacker II) — the published spread's ends"),

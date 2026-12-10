@@ -51,11 +51,12 @@ public sealed class Loadout
 
     /// <summary>
     /// Whether the aircraft can fight air-to-air: guns or any *air-to-air* missile with
-    /// rounds left. Anti-radiation missiles are SEAD (ground-attack) weapons — the same
-    /// filter the weapon-envelope check applies — so a jet carrying only ARMs has no air
-    /// fight left and counts as weapons-dry (C1's weapons-expended RTB trigger reads this).
+    /// rounds left. Anti-radiation missiles are SEAD (ground-attack) weapons and bombs
+    /// (C5) are area-delivery ground weapons — the same filter the weapon-envelope check
+    /// applies — so a jet carrying only ARMs or only bombs has no air fight left and
+    /// counts as weapons-dry (C1's weapons-expended RTB trigger reads this).
     /// </summary>
-    public bool HasAirToAirWeapons => GunAmmo > 0 || Missiles.Any(ml => ml.Count > 0 && !ml.Type.IsAntiRadiation);
+    public bool HasAirToAirWeapons => GunAmmo > 0 || Missiles.Any(ml => ml.Count > 0 && !ml.Type.IsAntiRadiation && !ml.Type.IsBomb);
 
     /// <summary>
     /// The first anti-radiation missile type (an ARM) with rounds left, or null if the
@@ -65,6 +66,16 @@ public sealed class Loadout
     /// </summary>
     public MissileType? GetAntiRadiation() =>
         Missiles.FirstOrDefault(ml => ml.Count > 0 && ml.Type.IsAntiRadiation)?.Type;
+
+    /// <summary>
+    /// The bomb types (C5: the DEAD area weapons) carried with rounds left, in loadout
+    /// order — or empty if the aircraft carries none. Like <see cref="GetAntiRadiation"/>,
+    /// this filters on the type's own <see cref="MissileType.IsBomb"/> flag, so a new bomb
+    /// is a data file; the pilot's release solution (the CCIP-style gate in
+    /// <c>PilotWeaponEmployment.TryBomb</c>) picks among them.
+    /// </summary>
+    public IReadOnlyList<MissileType> GetBombs() =>
+        Missiles.Where(ml => ml.Count > 0 && ml.Type.IsBomb).Select(ml => ml.Type).ToArray();
 
     /// <summary>Copy this loadout (countermeasures and missile counts are consumed in place, so pilots clone before spending).</summary>
     public Loadout Clone()

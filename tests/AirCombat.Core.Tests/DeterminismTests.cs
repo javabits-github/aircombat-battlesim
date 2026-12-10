@@ -156,8 +156,18 @@ public class DeterminismTests
     /// change, and the fingerprint moved. The change is intended (the gun-side analogue of
     /// the missile's T2.2 miss-distance lethality) and deterministic — the same-seed
     /// determinism canary still passes — so the new golden is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-10 for C5 (the named HARM content + bombs): the placeholder
+    /// ARM is replaced by the AGM-88C/E (F-15EX) and the Kh-31P (Su-30SM), and the F-15EX
+    /// carries CBU-87/Mk-82 bombs — the canonical battle fields both airframes over ground
+    /// targets, so the SEAD and bomb employment changes (the ARMs' 148 km seeker reach and
+    /// Mach 2.5 fly-out replace the 40 km subsonic placeholder's; the bomb drop solution is
+    /// new machinery), and the fingerprint moved. The sorted catalog load (the FindIr
+    /// determinism fix) is order-neutral here — the IR lock range it feeds is unchanged
+    /// (R-3 → AIM-9B, both 3000). The change is intended (the real weapons, not placeholders)
+    /// and deterministic — the same-seed determinism canary still passes — so the new golden
+    /// is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "f7090955cf66feac5f4b6913feeabe15d57d340efead4a2c4fbbf985dae4afb7";
+    private const string ModernBattleGolden = "dd67b55dc963267609697bca78c831e3cbf5443a17f9db6108a7b5e7952dd3c7";
 
     [Fact]
     [Trait("Category", "Slow")]

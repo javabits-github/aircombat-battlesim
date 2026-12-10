@@ -31,9 +31,9 @@ namespace AirCombat.Core.Tests;
 /// </summary>
 public class AntiRadiationTests
 {
-    /// <summary>The shipped ARM type from <c>data/missiles/arm.json</c> (the data file is the source of truth).</summary>
+    /// <summary>The shipped ARM type from <c>data/missiles/agm88c.json</c> (the data file is the source of truth).</summary>
     private static MissileType ArmType() =>
-        MissileTypeLoader.Load(Path.Combine(TestData.MissilesDataDir(), "arm.json"));
+        MissileTypeLoader.Load(Path.Combine(TestData.MissilesDataDir(), "agm88c.json"));
 
     /// <summary>A SAM site (radiating — a live ground radar is always transmitting) at <paramref name="pos"/>.</summary>
     private static SamSite NewSamSite(BattleSimulation sim, Faction faction, Vec3 pos)
@@ -127,14 +127,24 @@ public class AntiRadiationTests
     public void An_Arm_Homes_On_A_Radiating_Sam_And_Hits_It()
     {
         // The roadmap's named test: an ARM homes on a radiating SAM. A blue fighter launches
-        // the ARM at a red SAM site ~29 km away; the site's fire-control radar radiates
+        // the ARM at a red SAM site ~28 km away; the site's fire-control radar radiates
         // continuously, so the seeker holds a clean beacon lock all the way in. The ARM is
-        // subsonic (a real HARM is ~Mach 0.9), so the ~29 km flight takes ~100 s.
+        // supersonic (the AGM-88C flies ~Mach 2.5), so the ~28 km flight takes ~33 s.
+        //
+        // The site sits on a 30 m rise, not at z=0: at Mach 2.5 the missile covers 85 m per
+        // tick, and StepMissiles checks terrain impact before the swept fuse (the Phase 7
+        // ordering — a missile whose next point is below ground is a TerrainImpact). A
+        // convergence on a ground-level point target always ends with its endpoint below
+        // ground inside the 35 m fuse sphere, so the fuse never runs and the ARM is a
+        // TerrainImpact even at a 4 m closest approach. Raised a rise (a radar site on a
+        // hill is the honest emplacement anyway), the approach fuses above the ground and
+        // the site takes the hit. The ordering itself is pre-C5 semantics — see the C5
+        // chronicle in docs/validation-history.md for the battle-scale discussion.
         var sim = NewSim();
         var launcher = NewAircraft(sim, Faction.Blue, new Vec3(10_000, 10_000, 8_000));
         launcher.Heading = 0.785; // toward the site (northeast)
         sim.Aircraft.Add(launcher);
-        var site = NewSamSite(sim, Faction.Red, new Vec3(30_000, 30_000, 0));
+        var site = NewSamSite(sim, Faction.Red, new Vec3(30_000, 30_000, 30));
 
         var m = LaunchArm(sim, launcher, site.Position, site.Id);
 

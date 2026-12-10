@@ -46,8 +46,11 @@ public class SeadBattleTests
         for (var i = 0; i < 10_000 && !sim.BattleOver; i++)
             sim.Tick(Tick);
 
-        var armLaunches = sim.Events.Count(e => e.Type == SimEventType.Launch && e.Message.Contains("launches ARM"));
-        var armGroundHits = sim.Events.Count(e => e.Type == SimEventType.Hit && e.Message.StartsWith("ARM hit"));
+        var armLaunches = sim.Events.Count(e => e.Type == SimEventType.Launch
+            && (e.Message.Contains("launches AGM-88") || e.Message.Contains("launches Kh-31P")));
+        var armGroundHits = sim.Events.Count(e => e.Type == SimEventType.Hit
+            && (e.Message.StartsWith("AGM-88") || e.Message.StartsWith("Kh-31P"))
+            && e.Message.Contains(" hit "));
         var groundUnitsDestroyed = sim.GroundUnits.Count(g => !g.Alive);
 
         Assert.True(armLaunches > 0,

@@ -69,4 +69,13 @@ public sealed record Shot(
     // ARMs (no gate), and gun rounds.
     bool GatePredictedHit,
     // Closest approach to the target (m) at resolution, or null if there was no live target.
-    double? ClosestApproach);
+    double? ClosestApproach,
+    // The target the missile was *designated* against at launch (C5) — the designation an
+    // anti-radiation seeker may have re-selected mid-flight (TargetId above is the target
+    // at resolution, so a mismatch between the two is a re-selection). Null for gun rounds
+    // and anything launched without a designation. This is the evidence the dead-weapon
+    // guard's overkill exemption reads: a shot whose designated target was destroyed by a
+    // sibling weapon before this one resolved was overkill, not a dead flyout (C5:
+    // AGM-88E — every shot's battery died to an AGM-88C first, so the E's zero damage is
+    // salvo economics, not an unreachable flyout).
+    int? LaunchTargetId = null);

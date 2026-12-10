@@ -30,6 +30,9 @@
   "missiles": [
     { "name": "AIM-9X", "count": 4 },
     { "name": "AIM-120D", "count": 8 },
-    { "name": "ARM", "count": 2 }
+    { "name": "AGM-88C", "count": 2 },
+    { "name": "AGM-88E", "count": 2 },
+    { "name": "CBU-87", "count": 2 },
+    { "name": "Mk-82", "count": 2 }
   ]
 }

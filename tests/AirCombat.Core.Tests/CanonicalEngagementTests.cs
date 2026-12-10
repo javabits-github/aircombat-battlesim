@@ -137,9 +137,14 @@ public class CanonicalEngagementTests
             Assert.Equal(centroid, s.Order.Point);
         });
 
-        // Each jet carries the SEAD loadout: 2×ARM (the anti-radiation missile count).
+        // Each jet carries the C5 SEAD loadout: 4×ARM (the named HARM family — AGM-88C×2
+        // + AGM-88E×2; the generic arm.json stand-in is gone) and 4 bombs (CBU-87×2 +
+        // Mk-82×2 — the DEAD area weapons).
         Assert.All(sim.Aircraft, a =>
-            Assert.Equal(2, a.Loadout.Missiles.Where(ml => ml.Type.IsAntiRadiation).Sum(ml => ml.Count)));
+        {
+            Assert.Equal(4, a.Loadout.Missiles.Where(ml => ml.Type.IsAntiRadiation).Sum(ml => ml.Count));
+            Assert.Equal(4, a.Loadout.Missiles.Where(ml => ml.Type.IsBomb).Sum(ml => ml.Count));
+        });
 
         // The cap is raised above the modern default: the ~390 km transit + the fuel-bingo
         // RTB home leg needs the extra time (the 25k default left the package loitering).
@@ -197,7 +202,7 @@ public class CanonicalEngagementTests
         Assert.Equal(new[] { "R-73", "R-77" }, MissileNames(flanker));
 
         var eagle = FirstAircraft(CanonicalEngagements.F15ExvSamNetwork, Faction.Blue);
-        Assert.Equal(new[] { "AIM-9X", "AIM-120D", "ARM" }, MissileNames(eagle));
+        Assert.Equal(new[] { "AIM-9X", "AIM-120D", "AGM-88C", "AGM-88E", "CBU-87", "Mk-82" }, MissileNames(eagle));
     }
 
     [Fact]

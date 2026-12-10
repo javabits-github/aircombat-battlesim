@@ -21,8 +21,18 @@ namespace AirCombat.Core.Validation;
 /// these. <see cref="GateDisagreement"/> is the expired-short fraction of the gate's
 /// predictions (null when the weapon made no gate prediction) — the number that drives
 /// the gate's calibration.</para>
+///
+/// <para><b>Overkill (C5).</b> <c>TargetLost</c> counts shots whose <i>launch</i>
+/// designation was destroyed by a different shot (a sibling kill) before this one
+/// resolved — the shot was overkill, not a dead flyout. The dead-weapon guard (T4.1d)
+/// reads it as its exemption: a weapon with zero damaging hits fails <i>unless</i> every
+/// one of its shots lost its designation this way — the salvo killed the designated
+/// target before the follow-ons could reach it (C5: AGM-88E — the battery died to an
+/// AGM-88C first, so the E's zero damage is salvo economics, not an unreachable flyout).
+/// Any shot that faced a surviving target still trips the guard, so a genuinely dead
+/// weapon stays detectable.</para>
 /// </summary>
-public sealed record WeaponOutcome(int Shots, int Kills, int DamagingHits = 0, int GatePredicted = 0, int GateReached = 0)
+public sealed record WeaponOutcome(int Shots, int Kills, int DamagingHits = 0, int GatePredicted = 0, int GateReached = 0, int TargetLost = 0)
 {
     /// <summary>Kills per shot (0 when the weapon never fired).</summary>
     public double Pk => Shots == 0 ? 0.0 : (double)Kills / Shots;
@@ -142,22 +152,58 @@ public sealed record EngagementOutcome
         var blueGroundVictims = new HashSet<int>(); // C4: Red ground units destroyed by Blue
         var redGroundVictims = new HashSet<int>();  // C4: Blue ground units destroyed by Red
         double? firstKill = null;
-        var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging, int GatePredicted, int GateReached)>();
+        var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging, int GatePredicted, int GateReached, int TargetLost)>();
 
-        foreach (var s in sim.ShotRecords)
+        // C5: overkill evidence for the dead-weapon guard's exemption — the shot indices
+        // (into ShotRecords) that killed each target. A shot whose *launch* designation
+        // was destroyed by a different shot before this one resolved was overkill, not a
+        // dead flyout (the guard exempts a weapon only when every one of its shots lost
+        // its designation this way).
+        var killIdxByTarget = new Dictionary<int, List<int>>();
+        for (var i = 0; i < sim.ShotRecords.Count; i++)
         {
+            var k = sim.ShotRecords[i];
+            if (k.Outcome == ShotOutcome.Kill && k.TargetId is { } kid)
+            {
+                if (!killIdxByTarget.TryGetValue(kid, out var idxList))
+                    killIdxByTarget[kid] = idxList = new List<int>();
+                idxList.Add(i);
+            }
+        }
+
+        for (var i = 0; i < sim.ShotRecords.Count; i++)
+        {
+            var s = sim.ShotRecords[i];
             // Tuples are value types: read the running tally, mutate the copy, write it
             // back — otherwise the dictionary entry would keep the stale value. (Per-weapon
             // kills count every kill shot; the aircraft tallies below dedupe victims, so in
             // an overkill case the per-weapon total can exceed TotalKills.)
             var w = weapons.TryGetValue(s.WeaponName, out var existing)
                 ? existing
-                : (Shots: 0, Kills: 0, Damaging: 0, GatePredicted: 0, GateReached: 0);
+                : (Shots: 0, Kills: 0, Damaging: 0, GatePredicted: 0, GateReached: 0, TargetLost: 0);
             w.Shots++;
             if (s.Outcome == ShotOutcome.Kill)
                 w.Kills++;
             if (s.Outcome is ShotOutcome.Kill or ShotOutcome.Hit)
                 w.Damaging++;
+            // C5: overkill evidence — the missile is no longer pursuing its launch
+            // designation (an ARM re-selected away or went dark when the designated
+            // emitter died), and a *different* shot destroyed that designation at or
+            // before this shot resolved. A non-ARM missile never diverges from its
+            // launch designation (only an ARM's seeker re-selects; a decoy re-lock
+            // restores the same id), so a genuinely dead weapon's shots never count
+            // here and the T4.1d guard stays honest.
+            if (s.LaunchTargetId is { } lid
+                && (s.TargetId is null || s.TargetId.Value != lid)
+                && killIdxByTarget.TryGetValue(lid, out var killers))
+            {
+                foreach (var k in killers)
+                    if (k != i && sim.ShotRecords[k].Time <= s.Time)
+                    {
+                        w.TargetLost++;
+                        break;
+                    }
+            }
             // T4.1c: the gate/flyout agreement diagnostic. A gate-predicted shot either
             // reached the target (Hit / Kill / Miss — it closed to the proximity fuze gate,
             // whether or not the terminal Pk roll succeeded) or expired short; the split
@@ -196,8 +242,8 @@ public sealed record EngagementOutcome
         var (redFlying, redLanded, redCrashes) = Tally(Faction.Red);
 
         var weaponOutcomes = new Dictionary<string, WeaponOutcome>(weapons.Count);
-        foreach (var (name, (shots, kills, damaging, gatePredicted, gateReached)) in weapons)
-            weaponOutcomes[name] = new WeaponOutcome(shots, kills, damaging, gatePredicted, gateReached);
+        foreach (var (name, (shots, kills, damaging, gatePredicted, gateReached, targetLost)) in weapons)
+            weaponOutcomes[name] = new WeaponOutcome(shots, kills, damaging, gatePredicted, gateReached, targetLost);
 
         return new EngagementOutcome
         {

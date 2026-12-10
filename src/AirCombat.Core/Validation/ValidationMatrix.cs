@@ -148,7 +148,7 @@ public static class ValidationMatrix
         int blueCrashes = 0, redCrashes = 0;
         int blueLanded = 0, redLanded = 0;
         var firstKills = new List<double>(seeds);
-        var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging, int GatePredicted, int GateReached)>();
+        var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging, int GatePredicted, int GateReached, int TargetLost)>();
 
         for (var seed = 0; seed < seeds; seed++)
         {
@@ -180,12 +180,13 @@ public static class ValidationMatrix
                 // otherwise the dictionary entry would keep the stale value.
                 var acc = weapons.TryGetValue(name, out var existing)
                     ? existing
-                    : (Shots: 0, Kills: 0, Damaging: 0, GatePredicted: 0, GateReached: 0);
+                    : (Shots: 0, Kills: 0, Damaging: 0, GatePredicted: 0, GateReached: 0, TargetLost: 0);
                 acc.Shots += w.Shots;
                 acc.Kills += w.Kills;
                 acc.Damaging += w.DamagingHits;
                 acc.GatePredicted += w.GatePredicted;
                 acc.GateReached += w.GateReached;
+                acc.TargetLost += w.TargetLost;
                 weapons[name] = acc;
             }
         }
@@ -201,8 +202,8 @@ public static class ValidationMatrix
         }
 
         var weaponOutcomes = new Dictionary<string, WeaponOutcome>(weapons.Count);
-        foreach (var (name, (shots, kills, damaging, gatePredicted, gateReached)) in weapons)
-            weaponOutcomes[name] = new WeaponOutcome(shots, kills, damaging, gatePredicted, gateReached);
+        foreach (var (name, (shots, kills, damaging, gatePredicted, gateReached, targetLost)) in weapons)
+            weaponOutcomes[name] = new WeaponOutcome(shots, kills, damaging, gatePredicted, gateReached, targetLost);
 
         return new EngagementAggregate
         {
@@ -309,12 +310,23 @@ public static class ValidationMatrix
         // (WeaponCanaryTests) pin the positive side. "gun" is exempt: it is a fallback,
         // not a catalog entry, and a gun that fires without killing is a balance issue
         // (the kill-rate bands catch it), not a dead weapon.
+        //
+        // C5 exemption — overkill is not a dead flyout: a shot whose *launch* designation
+        // was destroyed by a different shot before it resolved (WeaponOutcome.TargetLost)
+        // never faced its target; the salvo killed it first. A weapon with zero damaging
+        // hits is exempted only when *every* shot lost its designation this way (C5:
+        // AGM-88E — the battery died to an AGM-88C first, so the E's zero damage is salvo
+        // economics). Any shot that faced a surviving target still trips the guard, and a
+        // genuinely dead weapon (its flyout cannot reach a live target — the T4.1d
+        // premise, e.g. a zeroed motor) stays detectable: its shots never diverge from
+        // their launch designation, so TargetLost stays 0.
         foreach (var (weapon, w) in a.Weapons)
         {
             // A kill is itself a damaging hit (DamagingHits counts Kill + Hit); the
             // explicit Kills check keeps hand-built aggregates that predate the field
             // honest without forcing every caller to populate it.
             if (weapon == "gun" || w.Shots == 0 || w.Kills > 0 || w.DamagingHits > 0) continue;
+            if (w.TargetLost >= w.Shots) continue; // every shot was overkill — not a dead flyout (C5)
             checks.Add(new($"Dead weapon ({weapon})", false,
                 $"{w.Shots} shots, 0 damaging hits — the weapon fired but never damaged a target"));
         }
