@@ -5,23 +5,17 @@ on:
     branches: [ main ]
   pull_request:
 
-# One job at a time per branch/PR; cancel superseded runs.
+# One run at a time per branch/PR; cancel superseded runs.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-and-test:
-    name: Build + test
-    # T3.4(b): the golden-hash determinism canary (DeterminismTests.ModernBattle_Hashes_To_The_Golden,
-    # a Slow test) runs in the Test step below and must hold on every platform. Its golden
-    # constant was computed on Windows, so running it here on Linux verifies Linux-matches-Windows.
-    # Once a windows-latest runner is available, complete the bidirectional check with a matrix:
-    #   strategy:
-    #     matrix:
-    #       os: [ ubuntu-latest, windows-latest ]
-    #   runs-on: ${{ matrix.os }}
-    # and add ${{ matrix.os }} to the concurrency group above so the two legs don't cancel each other.
+  # Fast gate (post-review A3, 2026-12-09): build + everything except the Slow
+  # canaries (~2 min). This is the signal for "did I break the model"; the slow
+  # job below is the full-suite check the repo convention requires on every push.
+  fast:
+    name: Build + fast tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -36,5 +30,37 @@ jobs:
       - name: Build
         run: dotnet build AirCombat.slnx -c Release
 
-      - name: Test
+      - name: Test (fast)
+        run: dotnet test AirCombat.slnx -c Release --no-build --filter "Category!=Slow"
+
+  # Full suite: the Slow canaries — the 80k/10k-tick battle smoke tests, the golden
+  # determinism fingerprint (T3.4(b): the golden constant was computed on Windows,
+  # so this Linux leg verifies Linux-matches-Windows), the 100-seed
+  # OutcomeDistribution matrix (~33 min), and the T4.1(f) mutation checks (~30 min).
+  #
+  # Once a windows-latest runner is available, complete the bidirectional check with
+  # a matrix (Gitea 1.26 Actions is GitHub-Actions-compatible; verify `matrix:`
+  # support on this host first — see docs/review-followup-plan.md decision 2):
+  #   strategy:
+  #     matrix:
+  #       os: [ ubuntu-latest, windows-latest ]
+  #   runs-on: ${{ matrix.os }}
+  # and add ${{ matrix.os }} to the concurrency group above so the two legs don't
+  # cancel each other.
+  slow:
+    name: Full suite (Slow canaries)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build AirCombat.slnx -c Release
+
+      - name: Test (full)
         run: dotnet test AirCombat.slnx -c Release --no-build
