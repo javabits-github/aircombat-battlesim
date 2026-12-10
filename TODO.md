@@ -123,8 +123,20 @@ it per the W6 convention).
       re-opens at 0.09109 (dynamics coupling) and the F-16's R-27 is a dead weapon
       again (641 shots, 0 damaging hits); bands re-derived an eleventh time; golden
       re-pinned; anchor-gap set 10 → 9)
-- [ ] **C3–C8** — residual Pk (optional), combined-arms validation, ARM
-      content, replay, radar sweeps, WASM smoke — see the plan for sizing + decision points
+- [x] **C4 — combined-arms validation: the SEAD engagement** (done 2026-12-10:
+       `1d68af6` — `F15ExvSamNetwork`, the fourth canonical engagement: 8× F-15EX strike
+       package vs the standard Red ground footprint scaled ×10, one-sided (Red fields no
+       aircraft); the harness gains an optional `RedModel` + `GroundUnits`, ground-kill
+       tallies + the loss-exchange metric. Baseline: exactly 1 site/battle (the fixed
+       battery — the only emitter in the placeholder ARM's reach) at 0.14 aircraft
+       lost/site; guard clean; two anchors fail as documented gaps (ARM Pk 0.0625 vs the
+       Desert Storm HARM floor 0.2 — the reachability gap, C5; loss exchange 0.14 vs the
+       published ceiling 0.1 — the undiminished IADS); the SAM Pk anchor passes (0.0127
+       inside the Vietnam SA-2 band); bands re-derived a twelfth time; golden byte-
+       identical. Naval strike deferred (ships invincible by design — M9; no anti-ship
+       weapons until C5+))
+- [ ] **C3, C5–C8** — residual Pk (optional), ARM content, replay, radar sweeps, WASM
+      smoke — see the plan for sizing + decision points
 - [x] **Backfill the Tier-4 exit CHANGELOG entries** (`bb98279`–`5119c3a` — done 2026-12-09: one
       backfilled entry, per-commit sub-bullets from the commit log + the W6 baseline summary)
 

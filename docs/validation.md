@@ -22,15 +22,23 @@ re-derivation history, and the dated measured snapshots — are in
 | `F16vMig29` | Modern | F-16 Fighting Falcon | MiG-29 Fulcrum | 8v8, 400 km box, both engaging the center | BVR: radar range, data link, active vs semi-active missiles |
 | `SpitfirevBf109` | WWII | Spitfire Mk IX | Bf 109 G-6 | 8v8, 20 km box, both engaging the center | Guns-only dogfight: no radar, no missiles, no countermeasures |
 | `F22vSu35` | Modern | F-22 Raptor | Su-35S Flanker-E | 8v8, 400 km box, both engaging the center | Stealth BVR: ~90× RCS asymmetry, fire-and-forget active |
+| `F15ExvSamNetwork` | Modern | F-15EX Eagle II (SEAD load: 2×ARM each) | — ground units only: EW radar + fixed SAM battery + mobile SAM truck | 8v0, 400 km box, the package engages the ground deployment's centroid (~390 km in) | Combined arms (C4): SEAD strike against a ground-based IADS — the one-sided leg |
 
-All three are pure air combat (no ground units or ships) so the matchup isolates the two
-airframes and their weapons. Definitions: `src/AirCombat.Core/Validation/CanonicalEngagements.cs`.
+The first three are pure air combat (no ground units or ships) so the matchup isolates
+the two airframes and their weapons; the fourth (C4) is the combined-arms leg — a
+one-sided SEAD engagement (the harness gained an optional `RedModel` + `GroundUnits`;
+the defending side fields ground units only, so the battle's only air-side loss
+mechanism is SAM attrition on the package). Definitions:
+`src/AirCombat.Core/Validation/CanonicalEngagements.cs`.
 
 ## Method
 
 - **Seeds.** Each engagement is run over 100 seeds (1000–1099); every battle is capped
   at the engagement's tick limit — the two modern BVR engagements at 25k ticks (2500 s),
-  the WWII dogfight at 10k ticks (1000 s), at the 0.1 s tick.
+  the WWII dogfight at 10k ticks (1000 s), the C4 SEAD engagement at 45k ticks (4500 s —
+  the defended area sits ~390 km from the package's start, so the transit + the
+  fuel-bingo RTB home leg need the extra time; the 25k default left the package
+  loitering at battle end), at the 0.1 s tick.
 - **Determinism ⇒ fixed aggregates.** Each seed's battle is deterministic (the
   determinism canaries pin same-seed ⇒ same battle, across platforms), so the 100-seed
   aggregate is a *fixed* number. Neither reference is a statistical tolerance: the
@@ -41,10 +49,14 @@ airframes and their weapons. Definitions: `src/AirCombat.Core/Validation/Canonic
   diagnostic `Shot` records to the *killer* — the event stream cannot see gun hits), the
   exchange ratio (the d2 convention: 1.0 for 0-0, +∞ for one-sided), time-to-first-kill,
   per-weapon Pk (kills per shot), and the final state (flying / landed / crashed — a dead
-  jet no kill shot names is a crash; a landed jet is safe, not a loss). The aggregate
-  (`ValidationMatrix`) reduces them over the seeds: kill rates, the aggregate ratio, the
-  win/loss/tie distribution (by kills), decisive ends, the median time-to-first-kill
-  (over the battles that had kills), and the per-weapon Pk.
+  jet no kill shot names is a crash; a landed jet is safe, not a loss). On the combined-arms
+  leg (C4) two more quantities join: the **ground kills** (sites destroyed — a SAM-site kill
+  is not an aircraft loss, and the two tallies stay separate) and the **loss exchange**
+  (attacker aircraft lost per defender site destroyed, +∞ when no site was destroyed — every
+  loss bought nothing, the worst exchange). The aggregate (`ValidationMatrix`) reduces them
+  over the seeds: kill rates, the aggregate ratio, the win/loss/tie distribution (by kills),
+  decisive ends, the median time-to-first-kill (over the battles that had kills), the
+  per-weapon Pk, and — on the C4 leg — the ground-kill rate and the loss exchange.
 - **Decisive ends.** A battle ends early when one faction has no jets *flying* (all
   destroyed or all landed at base). C1 (the weapons-expended RTB + the extended 25k cap)
   gave the modern BVR engagements a reason to end: a jet that has expended its last
@@ -58,6 +70,14 @@ airframes and their weapons. Definitions: `src/AirCombat.Core/Validation/Canonic
   the WWII dogfight, fuel exhaustion lands jets (the gun-dry RTB reinforces it), so a
   decisive end usually means one side's air force retired to base while the other kept
   flying (100 of 100 battles end decisively).
+- **One-sided ends (C4).** The SEAD engagement's defending side fields no aircraft, so it
+  can never be wiped out (the L5 rule): the battle ends when the *strike package's* wing
+  is gone — all destroyed or all landed — or at the cap. The end label follows the d2 kill
+  convention: a wing that lost a jet to a SAM loses outright ("Red wins"); a wing that came
+  home with no losses stands down on the 0-0 kill tie ("Blue stands down"). Measured at the
+  C4 baseline: 71 of 100 decisive (60 stand-downs — the package reached the defended area,
+  destroyed the fixed battery, and flew home loss-free; 11 "Red wins" — at least one jet
+  shot down); the other 29 time out at the cap with the wing still flying.
 - **Runners.** `ValidationMatrix` (Core) runs the matrix, `Check`s the aggregate
   against the guard bands, and `CheckAnchors` compares it against the external anchors;
   the Slow tests (unit e) and the terminal's `--validate` mode (unit d) both drive it.
@@ -88,6 +108,18 @@ pinned in `ExternalAnchorCatalog`.
   scales with RCS to the ¼ power) — it sees and shoots first, with a fire-and-forget
   active, against the Su-35's comparable raw performance. Expectation: a decisive F-22
   lethality edge, in the same shape as the F-16's.
+- **F-15EX strike package vs SAM network (SEAD, C4): suppress the network at a thin cost.**
+  The published SEAD record is an *at-most* loss exchange: Desert Storm lost ~10 coalition
+  aircraft to SAMs for ~200+ sites destroyed (≈0.05 per site); Bekaa Valley 1982 destroyed
+  19 batteries loss-free on the strike day and 29–30 over the campaign with 2 aircraft lost
+  (≈0.07). Expectation: the package penetrates, kills the radiating emitters it can reach
+  (ARM vs radar), and takes only thin SAM attrition in return — a loss exchange at or below
+  ~0.1 aircraft per site, with the SAM Pk inside the published Vietnam SA-2 band. Two
+  documented deviations are *model gaps the plan names*, not regressions: the placeholder
+  ARM's reachability (150 km launch envelope vs 40 km seeker acquisition, no midcourse for
+  ground emitters — the C5 content closes it) and the IADS's undiminished lethality (no
+  suppression or radar-shutdown dynamics — the model's SAM keeps shooting for the whole
+  engagement, so the exchange sits above the published ceiling).
 
 ## External anchors (T4.1e)
 
@@ -100,13 +132,15 @@ Tier 4 exit criterion), while a value outside a guard band is a **regression aga
 current baseline**. `ValidationMatrix.CheckAnchors` compares the aggregate against the
 anchors: one check per anchored quantity — each anchored weapon's Pk (a weapon that
 never fired fails a positive-floor anchor and passes a 0-floor one), the historical
-exchange ratio, and the expected time-to-first-kill.
+exchange ratio, the C4 combined-arms loss exchange (aircraft lost per site destroyed),
+and the expected time-to-first-kill.
 
-| Engagement | Pk anchors | Ratio anchor | TTFK anchor |
-|---|---|---|---|
-| `F16vMig29` | AIM-120D, AIM-9X, R-27, R-73: [0.1, 0.8] each; gun [0, 1/200] | ≥ 2.0 (no ceiling) | [400, 1200] s |
-| `SpitfirevBf109` | gun [1/4500, 1/600] | [0.8, 2.0] | [60, 300] s |
-| `F22vSu35` | AIM-120D, AIM-9X, R-77, R-73: [0.1, 0.8] each; gun [0, 1/200] | ≥ 1.5 (no ceiling) | [400, 1200] s |
+| Engagement | Pk anchors | Ratio anchor | Loss-exchange anchor | TTFK anchor |
+|---|---|---|---|---|
+| `F16vMig29` | AIM-120D, AIM-9X, R-27, R-73: [0.1, 0.8] each; gun [0, 1/200] | ≥ 2.0 (no ceiling) | — | [400, 1200] s |
+| `SpitfirevBf109` | gun [1/4500, 1/600] | [0.8, 2.0] | — | [60, 300] s |
+| `F22vSu35` | AIM-120D, AIM-9X, R-77, R-73: [0.1, 0.8] each; gun [0, 1/200] | ≥ 1.5 (no ceiling) | — | [400, 1200] s |
+| `F15ExvSamNetwork` | ARM [0.2, 0.4]; SAM [0.009, 0.057] | — (retired: a one-sided battle has no air-side exchange ratio) | [0, 0.1] aircraft lost per site destroyed | — (no published SEAD TTFK reference — banded only) |
 
 The sources:
 
@@ -144,6 +178,26 @@ The sources:
   ~280 km apart and close at ~600 m/s combined): the first kill cannot happen before
   ~7 minutes, and a BVR engagement resolves within ~20 minutes (fuel/weapon
   constraints) — [400, 1200] s. The WWII dogfight kills within 1–5 minutes — [60, 300] s.
+  The SEAD leg has no published time-to-first-kill reference (the first kill is a SAM
+  shootdown deep inside a penetration, not a merge) — it is banded, not anchored.
+- **Combined-arms (C4).** The SAM Pk is anchored at the only published per-missile SAM
+  kill-probability series — Vietnam-era: Momyer's *Air Power in Three Wars* table (via
+  the Air Force Magazine Vietnam almanac) puts SA-2/SA-3 effectiveness at 5.7% (1965,
+  194 launches / 11 losses), 2.8% (1966), 1.75% (1967), 0.9% (1968), and 1.15% (Linebacker
+  II 1972) — the band is the published spread's two ends, [0.009, 0.057]. The era caveat
+  is documented: the model's SAM is a modern battery against a fast-transiting package
+  (short exposure), not a 1965 SA-2 against slower aircraft — but the published band is
+  the best available reference. The ARM Pk is anchored at the Desert Storm HARM record —
+  [0.2, 0.4]: the F-4Gs (35th + 52nd TFW) fired 1,000 air-to-ground missiles and destroyed
+  200 Iraqi missile sites (0.20; official history via Defense Media Network); the 35th TFW
+  alone fired 905 and recorded 254 radars destroyed, a 28% success rate (CSIS/GWAPS); the
+  ceiling 0.4 discounts the F/A-18's ~50%-of-75 hit rate. The loss exchange is an *at-most*
+  bound — [0, 0.1] aircraft lost per site destroyed: Desert Storm lost only ~10 coalition
+  aircraft to SAMs for the whole war against ~200+ sites destroyed (≈0.05); Bekaa Valley
+  1982 destroyed 19 batteries loss-free on the strike day and 29–30 over the campaign with
+  2 aircraft lost (both to ground fire, none to SAMs — ≈0.07). The kill-ratio anchor is
+  retired on this leg (a one-sided battle has no air-side exchange ratio to anchor) — the
+  loss exchange replaces it.
 
 **Status against the measured baseline** (the 100-seed numbers in
 [Measured baselines](#measured-baselines-100-seeds-measured-2026-12-10-c2)):
@@ -153,10 +207,13 @@ The sources:
 | `F16vMig29` | 4 — the four missile Pk anchors: AIM-120D (0.06485), AIM-9X (0.06133), R-73 (0.02505), R-27 (0 kills) below the 0.1 floor | gun (0.00317 ≤ 1/200 — closed by C2), ratio (3.12 ≥ 2.0), TTFK (428.0 s) |
 | `SpitfirevBf109` | 1 — the TTFK (57.7 s < 60 s floor: the first kill is pass-geometry limited, not damage limited — the C2 design-space sweep measured it) | gun (0.00125 in [1/4500, 1/600] — closed by C2), ratio (1.69 in [0.8, 2.0]) |
 | `F22vSu35` | 4 — the four missile Pk anchors (AIM-120D 0.09109, AIM-9X 0.05779, R-73 0.0064, R-77 0.03585: below the 0.1 floor; the AIM-120D re-opened on the C2 re-shaped dynamics — 9% below the floor) | gun (0.0023 ≤ 1/200), ratio (4.03 ≥ 1.5), TTFK (511.4 s) |
+| `F15ExvSamNetwork` | 2 — the ARM Pk (0.0625, below the Desert Storm HARM floor of 0.2 — the reachability gap) and the loss exchange (0.14 aircraft per site destroyed, above the published SEAD ceiling of 0.1 — the undiminished IADS) | SAM Pk (0.0127 in [0.009, 0.057] — inside the Vietnam SA-2 band) |
 
-The failing set is the **known gap** (the residual is the terminal Pk roll against a
-defending target, noted after the list — the F-16's four missile Pk anchors and the F-22's
-four missile anchors all sit below the published floors):
+The failing set is the **known gap**: the three pure-air legs' residual is the terminal Pk
+roll against a defending target (the F-16's four missile Pk anchors and the F-22's four
+missile anchors all sit below the published floors), and the C4 leg's two are the SEAD
+content gaps the plan names (the ARM reachability and the IADS lethality — noted after the
+list):
 
 - **The four F-16vMig29 missile Pk anchors** (AIM-120D 0.06485, AIM-9X 0.06133, R-73
   0.02505, R-27 0) — below the 0.1 floor. The terminal Pk roll (the stochastic fuze draw)
@@ -189,6 +246,24 @@ four missile anchors all sit below the published floors):
   first kill lands enough hits — even at reduced per-round damage — within the first
   sustained pass, so the timing is the merge dance's, not the damage grind's. Documented
   residual: the leg's last failing anchor (the failing set shrank 2 → 1).
+- **The C4 ARM Pk anchor** (0.0625) — below the Desert Storm HARM floor of 0.2. The
+  failure is **reachability, not Pk**: the placeholder `arm.json` has no energy fields
+  (a legacy constant 300 m/s) and a 150 km launch-range stand-in against a 40 km seeker
+  acquisition, and ground emitters never feed the data link — so an ARM launched beyond
+  ~40 km goes dark, coasts, and terrain-impacts: **87% of ARM shots** (1395/1600) end as
+  terrain impacts. The shots that do resolve reach the emitter (closest approach p50 ≈ 22 m,
+  max 35 m), so the in-envelope Pk is not the limiter. C5's named HARM content (midcourse,
+  energy model, real seeker) is what closes this gap — the failing anchor is the gap's pin,
+  not a regression.
+- **The C4 loss-exchange anchor** (0.14 aircraft per site destroyed) — above the published
+  SEAD ceiling of 0.1. Two compounding causes: the model's IADS stays lethal for the whole
+  engagement (no suppression or radar-shutdown dynamics — a SAM battery that has been shot
+  at keeps shooting), and the thin SEAD kill count (exactly 1 site per battle — the fixed
+  battery, the only emitter reliably inside the placeholder ARM's seeker acquisition along
+  the ~390 km route; the EW radar and the roaming mobile SAM stay out of reach) makes each
+  air loss buy less. The published exchanges (~0.05–0.07) come from campaigns where
+  suppression and multi-site kills both applied. C5's ARM content (more sites reachable) is
+  the first lever; a suppression dynamic is the second.
 
 C2 closed the two gun anchors it was scoped for: the **WWII gun Pk** (0.00201 → 0.00125 —
 inside the 1/600 ceiling; ~800 rounds/kill, inside the published spread of 7.7 mm ~608
@@ -211,19 +286,33 @@ WWII gun and the F-16 gun) and the F-22 gun stays closed, but the F-16's four mi
 anchors and the F-22's four missile anchors (its AIM-120D among them — it re-opened at
 0.09109 on the C2 re-shaped dynamics) remain below the published floors; the residual
 failing set above is the documented model gap (whether to invest in it further is the
-plan's decision point 4).
+plan's decision point 4). C4 adds the combined-arms leg's two failing anchors — the ARM Pk
+(the placeholder's reachability gap; C5's named HARM content closes it) and the loss
+exchange (the undiminished IADS; a suppression dynamic is the lever) — both pinned as
+known gaps, neither a regression.
 
-## Measured baselines (100 seeds, measured 2026-12-10, C2)
+## Measured baselines (100 seeds, measured 2026-12-10, C2 + C4)
 
 | Engagement | Blue kills | Red kills | Kill ratio | Battles W/L/T | Decisive ends | Median TTK¹ | Survivors B/R | Crashes B/R | Landed B/R |
 |---|---|---|---|---|---|---|---|---|---|
 | `F16vMig29` | 318 | 102 | 3.12 | 78/7/15 | 85 | 428.0 s² | 698 / 473 | 0 / 9 | 449 / 435 |
 | `SpitfirevBf109` | 349 | 207 | 1.69 | 67/18/15 | 100 | 57.7 s² | 429 / 434 | 164 / 17 | 213 / 395 |
 | `F22vSu35` | 379 | 94 | 4.03 | 94/1/5 | 27 | 511.4 s² | 705 / 421 | 1 / 0 | 484 / 255 |
+| `F15ExvSamNetwork` | 0 | 14 | 0.00 | 0/13/87 | 71 | 824.0 s³ | 786 / 0 | 0 / 0 | 701 / 0 |
 
 ¹ Median over the battles that had kills.
 ² The first kill is convergence-bound in the BVR engagements: the sides start ~280 km
 apart and close on the center before any shot is possible.
+³ The SEAD TTFK is the first *SAM shootdown*, measured over only 13 of 100 battles (the
+thin loss sample — small n, documented; the 824 s is the median of those 13).
+
+The C4 leg's mission metric is the ground-kill rate: **100 sites destroyed / 100 battles
+= 1.0 per battle** — exactly the fixed SAM battery every battle (the only emitter
+reliably inside the placeholder ARM's 40 km seeker acquisition along the ~390 km route;
+the EW radar and the roaming mobile SAM stay out of reach) — for a combined-arms loss
+exchange of **0.14 aircraft lost per site destroyed**. Red fields no aircraft, so the
+Red-side survivor/crash/landed columns are zero (aircraft-only statistics; the ground
+tallies are separate).
 
 Per-weapon Pk (kills per shot, aggregated over the 100 seeds):
 
@@ -240,6 +329,8 @@ Per-weapon Pk (kills per shot, aggregated over the 100 seeds):
 | | gun | 112 012 | 258 | 0.0023 |
 | | R-73 | 1 406 | 9 | 0.0064 |
 | | R-77 | 1 283 | 46 | 0.03585 |
+| `F15ExvSamNetwork` | ARM | 1 600 | 100 | 0.0625 |
+| | SAM | 1 102 | 14 | 0.0127 |
 
 ### Reading the baselines
 
@@ -294,6 +385,21 @@ Per-weapon Pk (kills per shot, aggregated over the 100 seeds):
   has now flipped on both sides across the baselines:
   1.71→0.92→1.16→1.22→1.34→1.48→1.69 — and the kill-rate bands, ±20% each, bound the
   ratio); a deliberate balance change updates the bands consciously.
+- **F15ExvSamNetwork — the SEAD mission shape: one site per battle, at 0.14 aircraft
+  (the C4 leg's first measurement).** The package penetrates the ~390 km route and
+  destroys exactly one site per battle — the fixed SAM battery, the only emitter
+  reliably inside the placeholder ARM's 40 km seeker acquisition (the EW radar and the
+  roaming mobile SAM stay out of reach; 87% of ARM shots terrain-impact beyond it) —
+  for a loss exchange of 0.14 aircraft per site destroyed. The exchange splits cleanly:
+  60 of 100 battles end as loss-free stand-downs (the wing reaches the defended area,
+  kills the battery, and flies home); 11 end "Red wins" (at least one jet shot down —
+  14 SAM kills across the 13 battles that had kills); 29 time out at the cap with the
+  wing still flying (85 jets). The SAM Pk (0.0127 — 14/1102) sits inside the published
+  Vietnam SA-2 band; the ARM Pk (0.0625 — 100/1600) sits below the Desert Storm HARM
+  floor — the reachability gap C5 owns, not a guidance defect (the resolved shots reach
+  the emitter, p50 ≈ 22 m). The median TTFK (824 s) is the first *SAM shootdown*, over
+  only 13 of 100 battles (small n). The guard is clean: every band holds and neither
+  weapon is dead (ARM 116 damaging hits, SAM 34).
 
 The per-unit chronicles — what T4.1(a) through T4.3(d) each changed in these baselines —
 are in [validation-history.md](validation-history.md).
@@ -311,7 +417,8 @@ regression against the baseline, a value outside an anchor is a model gap to clo
 Per engagement: the kill-rate bands, the minimum kill ratio (the "decisive" threshold;
 no upper bound — a more lopsided win for the banded side is not a regression, because
 the kill-rate bands bound it from above), the direction pin (where the expectation is
-one-sided), the median time-to-first-kill band, and per-weapon Pk bands — **every
+one-sided), the median time-to-first-kill band, — on the C4 leg — the ground-kill
+rate (the SEAD mission metric), — and per-weapon Pk bands — **every
 weapon that fires in the baseline gets a band** (T4.1(d); the old "skip weapons with
 fewer than 3 kills" rule is retired, so a low-kill weapon like the F-16's AIM-9X is
 pinned too). A band with a 0 floor pins the Pk's upper side; its zero-kill side is
@@ -329,23 +436,34 @@ it — every check in band. The narrowed rule is uniform and character-preservin
 1.2× ceiling on every band, and a 0.8× floor where the band already had one. 0-floor
 bands keep their floor — the zero-damage side of a missile is the dead-weapon guard's
 duty, and a more lopsided win for the banded side is not a regression — and a
-0-baseline Pk keeps its fixed ceiling. The bands have been re-derived eleven times as the
+0-baseline Pk keeps its fixed ceiling. The bands have been re-derived twelve times as the
 measured baseline moved — T4.2(a) through T4.3(d) (eight times), the Tier-4 exit (W6,
-the ninth), C1 (the tenth — the first to change *how the battle ends*), and C2 (the
+the ninth), C1 (the tenth — the first to change *how the battle ends*), C2 (the
 eleventh — the gun-lethality re-derivation; the WWII dogfight's baseline moves for the
-first time since T4.3(c)) — each time the same ±20% rule, the same character, new
-baselines; the re-derivation chronicle is in [validation-history.md](validation-history.md).
+first time since T4.3(c)), and C4 (the twelfth — the combined-arms SEAD leg's first
+measurement; the first to band a ground-kill quantity and the first whose baseline is
+structurally lopsided, so the Blue kill-rate band is the [0, 0] pin of the one-sidedness
+rather than a ±20% widening of a positive baseline) — each time the same ±20% rule,
+the same character, new baselines; the re-derivation chronicle is in
+[validation-history.md](validation-history.md).
 
-| Engagement | Blue kill rate | Red kill rate | Min ratio | Direction | Median TTFK | Pk bands |
-|---|---|---|---|---|---|---|
-| `F16vMig29` | [2.544, 3.816] (base 3.18) | [0, 1.224] (base 1.02) | ≥ 1.5 (base 3.12) | Blue never loses | [342.4, 513.6] s (base 428.0) | AIM-120D [0.05188, 0.07782]; R-27 [0, 0.02]; R-73 [0.02004, 0.03006]; AIM-9X [0.04907, 0.0736]; gun [0.00254, 0.00381] |
-| `SpitfirevBf109` | [2.792, 4.188] (base 3.49) | [1.656, 2.484] (base 2.07) | — (base 1.69; near-parity, no requirement) | — (near-parity; no banded side) | [46.16, 69.24] s (base 57.7) | gun [0.000997, 0.001495] |
-| `F22vSu35` | [3.032, 4.548] (base 3.79) | [0, 1.128] (base 0.94) | ≥ 1.5 (base 4.03) | Blue never loses | [409.12, 613.68] s (base 511.4) | AIM-120D [0.07287, 0.1093]; R-77 [0.02868, 0.04302]; R-73 [0.00512, 0.00768]; AIM-9X [0.04623, 0.06935]; gun [0.00184, 0.00276] |
+| Engagement | Blue kill rate | Red kill rate | Min ratio | Direction | Median TTFK | Ground kills | Pk bands |
+|---|---|---|---|---|---|---|---|
+| `F16vMig29` | [2.544, 3.816] (base 3.18) | [0, 1.224] (base 1.02) | ≥ 1.5 (base 3.12) | Blue never loses | [342.4, 513.6] s (base 428.0) | — | AIM-120D [0.05188, 0.07782]; R-27 [0, 0.02]; R-73 [0.02004, 0.03006]; AIM-9X [0.04907, 0.0736]; gun [0.00254, 0.00381] |
+| `SpitfirevBf109` | [2.792, 4.188] (base 3.49) | [1.656, 2.484] (base 2.07) | — (base 1.69; near-parity, no requirement) | — (near-parity; no banded side) | [46.16, 69.24] s (base 57.7) | — | gun [0.000997, 0.001495] |
+| `F22vSu35` | [3.032, 4.548] (base 3.79) | [0, 1.128] (base 0.94) | ≥ 1.5 (base 4.03) | Blue never loses | [409.12, 613.68] s (base 511.4) | — | AIM-120D [0.07287, 0.1093]; R-77 [0.02868, 0.04302]; R-73 [0.00512, 0.00768]; AIM-9X [0.04623, 0.06935]; gun [0.00184, 0.00276] |
+| `F15ExvSamNetwork` | [0, 0] (base 0 — structural: Red fields no aircraft, so Blue can never kill one — the one-sidedness pin) | [0.112, 0.168] (base 0.14) | — (no requirement — one-sided; the loss-exchange anchor carries the realism check) | — (the strike mission is not a dominance pin) | [659.2, 988.8] s (base 824; n=13 — small-n, documented) | [0.8, 1.2] (base 1.0) | ARM [0.05, 0.075]; SAM [0.010163, 0.015245] |
 
 The per-weapon Pk bands carry a specific duty beyond the aggregate ratio: a
 guidance-model regression that *preserves* the aggregate ratio (the T3.4(d1) failure
 mode — the R-27 behaving like the fire-and-forget AIM-120D) would still swap the two
 sides' missile Pk and fail these.
+
+The C4 leg's ARM Pk band ([0.05, 0.075]) pins the placeholder's reachability-limited Pk
+as measured (0.0625); its anchor — the Desert Storm HARM floor of 0.2 — fails, the
+documented gap C5's named HARM content closes (see
+[External anchors](#external-anchors-t41e)). The SAM Pk anchor (the Vietnam SA-2 band
+[0.009, 0.057]) passes at 0.0127.
 
 The F22vSu35 AIM-120D Pk anchor was closed by the Tier-4 exit work (the beam-authority
 floor, the lethal-radius kill semantics, and the PN closing-clamp floor — 0.10491 →
@@ -578,15 +696,16 @@ directory falls back to the built-in catalog with a warning, a missing aircraft
 directory is a hard error.
 
 The same matrix runs as the Slow test category in Core (unit e), so a band violation
-fails `dotnet test` as well: the `OutcomeDistributionTests` canary runs the three
-100-seed matrices and asserts the guard passes — clean at the C1 baseline
-(the R-27, the T4.2(b) dead weapon, is live: its gate-reach shots wound a target), so
-no guard check fails on the unmutated model — while pinning the current failing-anchor
-set, and `MutationCheckTests` runs the degraded-catalog mutations
-([below](#mutation-check-t41f)). Timing on a dev machine (measured at the C1
-baseline): the full 100-seed matrix takes ~15 min (F16vMig29 ~7 min, F22vSu35
-~7 min, the WWII dogfight seconds — C1's decisive ends cut most battles short;
-the extended cap only bounds the unresolved ones), and the mutation checks ~8 min
+fails `dotnet test` as well: the `OutcomeDistributionTests` canary runs the four
+100-seed matrices and asserts the failing check sets *exactly* — the guard's known
+gaps (the F-16's R-27 dead weapon since C2 — 641 shots, 0 damaging hits; the other
+three legs' guards are clean, the SEAD leg included) and the current failing-anchor
+set — so the moment the model changes either set, the pin fails on purpose. And
+`MutationCheckTests` runs the degraded-catalog mutations
+([below](#mutation-check-t41f)). Timing on a dev machine: the full 100-seed matrix
+takes ~16 min (F16vMig29 ~7 min, F22vSu35 ~7 min, the SEAD leg ~1.5 min, the WWII
+dogfight seconds — the decisive ends cut most battles short; the extended cap only
+bounds the unresolved ones), and the mutation checks ~8 min
 each (both F16vMig29 × 100 seeds — the zeroed motor 8m12s, the halved motor 7m47s;
 the old numbers ran the battles full-strength to the cap, but under C1 the spent
 wings fly home and land, so even the ties end early).

@@ -511,6 +511,74 @@ character-preserving — the chronicle is the `ValidationBands` class doc); the 
 re-pinned (the 5k modern window contains merge-phase gun fights — the W5 precedent). The
 anchor-gap set moves F16 5 → 4, WWII 2 → 1, F22 3 → 4 (total 10 → 9).
 
+## C4 — combined-arms validation: the SEAD engagement (2026-12-10)
+
+**Unit:** Track C, C4 — combined-arms validation (the plan: "canonical **SEAD** (F-15EX
+vs SAM sites) and **naval-strike** engagements + external anchors (published loss-exchange
+ratios where they exist)"). The naval-strike half is **deferred** (user-confirmed): ships
+are invincible *by design* (TODO M9 — `Ship.Alive`/`Integrity` are get-only constants) and
+no anti-ship weapons exist (bombs are C5) — a naval leg would measure all zeros. It lands
+when ship damageability + anti-ship munitions exist (C5+).
+
+**What changed (harness, additive — the golden is byte-identical):** `CanonicalEngagement`
+gained an optional `RedModel` (nullable) + `GroundUnits` — a one-sided engagement fields the
+Blue package against a ground deployment, and its engage point is the deployment's centroid
+(the defended area) rather than the box center. `EngagementOutcome`/`EngagementAggregate`
+gained optional ground-kill fields (defaulted — the hand-built test aggregates stay
+source-compatible) + `LossPerGroundKill` (+∞ when no site was destroyed — every loss bought
+nothing, the worst exchange); `Run` aggregates them; `Check` emits the ground-kill-rate band
+check; `CheckAnchors` emits the loss-exchange check. `F15ExvSamNetwork` is the fourth
+canonical engagement, appended to `All` in the bands and anchor catalogs alike (index-parity
+pinned by `ExternalAnchorTests` + `ValidationMatrixTests`).
+
+**Geometry (measured, the plan's option B):** the standard Red ground footprint
+(`Scenarios.StandardGroundUnits`) scaled ×10 to the modern 400 km box — the EW radar
+(360k, 330k; 60 km range), the fixed SAM battery (310k, 310k; 8 missiles), the mobile SAM
+truck (280k, 360k; 4 missiles, 20 m/s). The 8× F-15EX package (the SEAD load: 2×ARM each)
+starts from the Blue corner (50k, 50k) and engages the centroid (316.7k, 333.3k) — a ~390 km
+route. The cap went 25k → 45k ticks: at 25k the package was still loitering at battle end
+(the transit + the fuel-bingo RTB home leg need the extra time).
+
+**The baseline (100 seeds, seeds 1000–1099):** the air-side exchange is structurally
+lopsided — Blue kills 0 aircraft (Red fields none), Red kills 14 (SAM attrition on the
+package) — ratio 0.00; the mission metric is exactly 1.0 sites/battle (100 across 100
+battles — the fixed battery every time; the EW radar and the roaming mobile SAM stay out
+of the placeholder ARM's reach), loss exchange 0.14 aircraft per site. W/L/T 0/13/87;
+decisive ends 71/100 under the one-sided end semantics (60 loss-free stand-downs — the wing
+reaches the target and flies home; 11 "Red wins" — at least one jet shot down); 29 time out
+at the cap (85 jets still flying). Median TTFK 824 s — the first *SAM shootdown*, over only
+13 of 100 battles (small n). Per-weapon: ARM 100/1600, Pk 0.0625 (**87% terrain-impact** —
+the reachability gap); SAM 14/1102, Pk 0.0127.
+
+**Bands (the twelfth re-derivation):** ±20%, character-preserving, on the new baseline. The
+one structural deviation: the Blue kill-rate band is the [0, 0] pin of the one-sidedness —
+a 0 baseline pins, it does not widen (the ±20% rule has no positive baseline to work from).
+The ground-kill rate is the first *ground* quantity banded ([0.8, 1.2], base 1.0). The TTFK
+band carries the small-n caveat (n=13). The ARM/SAM Pk bands pin the measured values
+([0.05, 0.075] / [0.010163, 0.015245]).
+
+**Anchors (three published references, one per anchored quantity):** the **SAM Pk**
+[0.009, 0.057] — Momyer's Vietnam SA-2/SA-3 effectiveness table (5.7% 1965 → 1.15%
+Linebacker II) — **passes** at 0.0127 (the era caveat documented: a modern battery against
+a fast-transiting package, short exposure). The **ARM Pk** [0.2, 0.4] — the Desert Storm
+HARM record (F-4G 200 sites / 1,000 missiles = 0.20; 35th TFW 254/905 = 28%) — **fails** at
+0.0625: the reachability gap (150 km launch envelope vs 40 km seeker acquisition, no
+midcourse for ground emitters), the C5 work — the failing anchor is the gap's pin, not a
+regression. The **loss exchange** [0, 0.1] — Desert Storm ~0.05, Bekaa ~0.07 (at-most
+bounds) — **fails** at 0.14: the IADS stays lethal for the whole engagement (no suppression
+or radar-shutdown dynamics) and the thin kill count makes each loss buy less. The kill-ratio
+anchor is retired on this leg (a one-sided battle has no air-side exchange ratio) — the
+loss exchange replaces it. No published SEAD TTFK reference — banded only.
+
+**Guards + golden:** the guard is **clean** — every band holds and neither weapon is dead
+(ARM 116 damaging hits, SAM 34). The golden is byte-identical (`f7090955…`): the extension
+is additive and the three pure-air legs are untouched (the `ModernBattle_Hashes_To_The_Golden`
+pin + the three air-to-air canaries confirm). The ARM data itself is **not** touched: the
+golden ModernBattle contains ARM-vs-ground activity against the generic `arm.json`
+placeholder, so an ARM content change would re-pin the golden — C5 owns replacing it with
+the named HARM-family missiles (the plan's text), and C4 measured and pinned the placeholder's
+gap for it.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

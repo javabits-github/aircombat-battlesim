@@ -3,6 +3,48 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **C4 — combined-arms validation: the F-15EX strike package vs SAM network (SEAD)**
+      (2026-12-10, code `1d68af6`). The plan's combined-arms unit: a canonical SEAD
+      engagement with external anchors (published loss-exchange ratios where they exist).
+      The naval-strike half is **deferred** (user-confirmed): ships are invincible by
+      design (TODO M9) and no anti-ship weapons exist until C5+ — a naval leg would
+      measure all zeros.
+  - **The leg:** `F15ExvSamNetwork` — the fourth canonical engagement, one-sided (Red
+    fields ground units only): 8× F-15EX (the SEAD load: 2×ARM each) against the standard
+    Red ground footprint scaled ×10 (EW radar + fixed SAM battery + mobile SAM truck),
+    engaging the deployment's centroid across a ~390 km route; cap 25k → 45k ticks (the
+    fuel-bingo RTB home leg needs the extra time; 25k left the package loitering at
+    battle end). The harness gains an optional `RedModel` + `GroundUnits` (the pure-air
+    legs are byte-identical), optional ground-kill fields on the outcome/aggregate
+    (+`LossPerGroundKill`, +∞ when no site was destroyed), a ground-kill-rate band check,
+    and a loss-exchange anchor check.
+  - **The baseline (100 seeds):** the air-side exchange is structurally lopsided — Blue
+    kills 0 aircraft (Red fields none), Red kills 14 (SAM attrition on the package) — but
+    the mission metric is exactly 1.0 sites/battle (the fixed battery every time — the
+    only emitter inside the placeholder ARM's 40 km seeker acquisition along the route),
+    for a loss exchange of 0.14 aircraft per site. 71/100 decisive under the one-sided
+    end semantics (60 loss-free stand-downs, 11 "Red wins"); 29 time out at the cap.
+    ARM Pk 0.0625 (1600 shots, 87% terrain-impact), SAM Pk 0.0127 (1102 shots).
+  - **Bands (the twelfth ±20% re-derivation):** the one structural deviation — the Blue
+    kill-rate band is the [0, 0] pin of the one-sidedness (a 0 baseline pins, it does not
+    widen); the ground-kill rate is the first *ground* quantity banded ([0.8, 1.2]); the
+    TTFK band carries the small-n caveat (n=13 — the first *SAM shootdown*).
+  - **Anchors:** three published references — the SAM Pk [0.009, 0.057] (Momyer's Vietnam
+    SA-2 effectiveness table) **passes** at 0.0127; the ARM Pk [0.2, 0.4] (the Desert
+    Storm HARM record) **fails** at 0.0625 — the reachability gap (150 km launch envelope
+    vs 40 km seeker acquisition, no midcourse for ground emitters), which C5's named HARM
+    content closes; the loss exchange [0, 0.1] (Desert Storm ~0.05 + Bekaa ~0.07, at-most
+    bounds) **fails** at 0.14 — the IADS stays lethal for the whole engagement (no
+    suppression or radar-shutdown dynamics). The kill-ratio anchor is retired on this leg
+    (one-sided). The guard is clean; the two failing anchors are pinned as the documented
+    gaps.
+  - **Golden + scope:** byte-identical `f7090955…` — the extension is additive (the
+    `ModernBattle_Hashes_To_The_Golden` pin + the three air-to-air canaries confirm; the
+    full suite 1,107 tests, 0 failed). The ARM data is *not* touched: the golden
+    ModernBattle contains ARM-vs-ground activity against the generic `arm.json`
+    placeholder, so an ARM content change would re-pin the golden — C5 owns replacing it
+    with the named HARM-family missiles.
+
 - [x] **C2 — WWII gun lethality: the marginal-hit gun damage — the WWII gun-Pk anchor
       closes** (2026-12-10, code `eaa3b62`). The plan's WWII gun unit: bring the gun Pk
       inside 1/600 (and try for TTFK ≥ 60 s) via the documented lever — the marginal-hit

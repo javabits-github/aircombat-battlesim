@@ -262,14 +262,37 @@ already met** via its "documented model gap" clause, so this is stretch work —
 measured finding (the defender's superhumanity may be the honest floor) says diminishing
 returns are likely. Recommendation: accept/document unless a specific new lever emerges.
 
-### C4 — Combined-arms validation — M–L, low risk (additive)
+### C4 — Combined-arms validation — M–L, low risk (additive) — **done 2026-12-10**
 Canonical **SEAD** (F-15EX vs SAM sites) and **naval-strike** engagements + external
 anchors (published loss-exchange ratios where they exist). Today only three pure
 air-to-air matchups are anchor-validated.
 
+**Done:** the SEAD leg ships — `F15ExvSamNetwork`, a one-sided engagement (the harness
+gains an optional `RedModel` + `GroundUnits`; the defending side fields ground units
+only). The 8× F-15EX strike package flies into the standard Red ground footprint scaled
+×10 (EW radar + fixed SAM battery + mobile SAM truck), engaging the deployment's
+centroid. New banded/anchored quantities: the ground-kill rate (the SEAD mission metric)
+and the combined-arms loss exchange (attacker aircraft lost per site destroyed). Three
+published anchors (Vietnam SA-2 Pk via Momyer; Desert Storm HARM Pk; Bekaa/Desert Storm
+loss exchange). The guard is clean; **two anchors fail as documented model gaps** — the
+ARM Pk (0.0625, below the Desert Storm HARM floor: the reachability gap) and the loss
+exchange (0.14, above the published SEAD ceiling: the undiminished IADS). The golden is
+byte-identical (the extension is additive — the three pure-air legs are unchanged).
+
+**Naval-strike deferred (scope deviation, user-confirmed 2026-12-10):** there is nothing
+for a naval-strike engagement to strike today — ships are invincible *by design* (TODO M9:
+`Ship.Alive`/`Integrity` are get-only constants; "resolving weapons against ships remains
+a Later feature") and no anti-ship weapons exist (bombs are C5). A naval-strike leg would
+measure all zeros. It lands when ship damageability + anti-ship munitions exist (C5+).
+
 ### C5 — Named ARM content + bombs — M, low risk (data-driven)
 Named AGM-88 HARM-family missiles + bombs (unguided/cluster) for DEAD, replacing the
 generic `arm.json` placeholder (whose 150 km range is a stand-in). The open SEAD TODO.
+(C4 measured the placeholder's reachability gap and pinned it as a failing anchor — the
+ARM Pk sits at 0.0625 against the published Desert Storm HARM record of ~0.2–0.28,
+because the 150 km launch envelope outruns the 40 km seeker acquisition with no midcourse
+update for ground emitters; 87% of ARM shots terrain-impact. C5's named HARM content is
+what closes that gap.)
 
 ### C6 — Replay files — M, low risk
 Seed + input log → replayable session (cheap under determinism). Acceptance: record +
@@ -310,9 +333,10 @@ issue/PR templates (overlaps A1).
 1. **D1** mirror (back up history first) → 2. **A1** license → 3. **A2** ✅ → 4. **A3** ✅
 → 5. **A4** ✅ → 6. **B1** mirror extraction (keystone, measurement-first) → 7. **B2** ✅
 Pilot split → 8. **B3** ✅ constants registry → 9. **A5** doc taming (parallelizable) →
-10. **C1** decisive-end → 11. **C2** WWII guns → 12. **C4** combined-arms validation →
-13. **C5** ARM content → 14. **C6** replay → 15. **C7** radar sweeps → 16. **C8** WASM
-smoke → 17. **C3** residual Pk (optional) → 18. **D2** release binaries.
+10. **C1** decisive-end → 11. **C2** WWII guns → 12. **C4** ✅ combined-arms validation
+(SEAD leg done; naval-strike deferred to C5+) → 13. **C5** ARM content → 14. **C6**
+replay → 15. **C7** radar sweeps → 16. **C8** WASM smoke → 17. **C3** residual Pk
+(optional) → 18. **D2** release binaries.
 
 Rationale: back up history, make the warnings/CI gates mechanical, pay down the
 structural debt (B) *before* adding behavior-changing realism (C) so the realism work
