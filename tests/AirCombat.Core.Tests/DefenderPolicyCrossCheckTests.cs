@@ -1,0 +1,343 @@
+using AirCombat.Core;
+using AirCombat.Core.Air;
+using AirCombat.Core.AI;
+using AirCombat.Core.Squadrons;
+using AirCombat.Core.Weapons;
+using AirCombat.Core.Vectors;
+using Xunit.Abstractions;
+
+namespace AirCombat.Core.Tests;
+
+/// <summary>
+/// B1 measurement-first: the gate-vs-live defender cross-check. The no-escape gate
+/// (<see cref="MissileKinematics"/>'s two-body model) re-implements the defender evasion
+/// *policy* the live <see cref="BfmController"/> flies — the phase schedule (notch or break
+/// to the beam, then the cold turn away; the F-pole extension when the defender cannot
+/// out-turn), the phase timing (the Break/Notch safety caps), the climb rules (level notch,
+/// ±80 break around 3 km, −150 extension, the combat-altitude floor), and the direction
+/// rules (beam vs cold-away) — and the sync is enforced by comments only (T4.3(d) had to
+/// update both sides by hand). Drift is silent and invalidates the gate, and with it the
+/// validation harness.
+///
+/// <para><b>The measurement.</b> A geometry sweep (missile × aspect × range) runs both
+/// sides on the same launch state: the live side is a real battle — the launcher pinned
+/// straight, the defender free to run its own DoEvade policy (no countermeasures, so the
+/// shot is not decoyed; no weapons on either side, so nothing else flies) — and the gate
+/// side is the traced two-body <see cref="MissileKinematics.Intercept"/> on the same
+/// geometry. The test pins the measured agreement: the verdict pattern (does the gate's
+/// intercept prediction match how the live shot actually resolved), the defender's
+/// maneuver sequence (what the live policy flies), and the defender trajectory divergence
+/// (the two defender models' positions/speeds over time).</para>
+///
+/// <para><b>The divergences are the documented coarseness, measured.</b> The gate assumes
+/// the defender evades from launch (the live MAW only warns inside 7 km —
+/// <see cref="BattleSimulation.IncomingMissileOn"/>), flies the true-state defender (the
+/// live pilot has noisy estimates), uses a representative airframe (the launcher does not
+/// know the target's), and integrates two-body against the full flight model. This test
+/// baselines all of it: the B1 policy extraction must leave every pinned number unchanged
+/// (and the golden byte-identical), or the policy drifted — re-pin like the golden, with
+/// the rationale, only on a deliberate model change.</para>
+/// </summary>
+public class DefenderPolicyCrossCheckTests
+{
+    private const double Tick = 0.1;
+
+    /// <summary>The canary seed (the cross-check inherits the canary battle's seed).</summary>
+    private const int Seed = 1003;
+
+    private const double Altitude = 6_000;
+    private const double Speed = 250.0;
+
+    /// <summary>
+    /// The formation origin: 50 km inside the battle-area corner. The corner itself (0,0)
+    /// is a trap — a missile that drifts a hair west/south of it trips the left-area check
+    /// (<c>X &lt; 0 || Y &lt; 0</c>) before its fly-out means anything (the beam geometries
+    /// died that way in the first measurement: the launcher sat on the corner, the missile
+    /// flew ballistically along the X=0 edge, and a -0.0 transient ended the shot at 1.4 s).
+    /// </summary>
+    private static readonly Vec3 Origin = new(50_000, 50_000, Altitude);
+
+    /// <summary>
+    /// The tick cap (360 s): the live fly-out gets at least the gate model's own time
+    /// budget (<see cref="MissileKinematics"/>'s <c>MaxTimeOfFlight</c> is 300 s), so a
+    /// shot that is still flying at the cap is a model divergence, not a measurement
+    /// artifact. Measured: the longest is the AIM-120D beam chase (~305 s — the PN law
+    /// cannot convert a 90° beam aspect, the missile overshoots, spirals, and ends
+    /// <see cref="ShotOutcome.OutOfEnergy"/>). A shot that does not resolve inside the cap
+    /// is a finding, not a pass.
+    /// </summary>
+    private const int MaxTicks = 3600;
+
+    private readonly ITestOutputHelper _output;
+
+    public DefenderPolicyCrossCheckTests(ITestOutputHelper output) => _output = output;
+
+    /// <summary>
+    /// The pinned baseline — the measured summary lines (re-pin only deliberately, like
+    /// the golden: the B1 policy extraction must leave every line identical; a change here
+    /// is a behavior change in the gate or the live policy and needs the rationale).
+    /// Measured 2026-12-09: verdict agreement 8/12 — the gate is conservative on three
+    /// head-on shots it would refuse that the fly-out reaches (AIM-120D head-on 25 km,
+    /// AIM-9X head-on 10/25 km; the AIM-9X head-on 10 km Miss is a *reached* shot whose
+    /// Pk roll failed — safe for the fire gate), and optimistic on one (the AIM-120D beam
+    /// chase, where the PN law cannot convert a 90° aspect and the missile ends
+    /// OutOfEnergy at ~305 s). The divergence maxima are the two defender models'
+    /// coarseness: the gate
+    /// evades from launch (the live MAW only warns inside 7 km) with a representative
+    /// airframe's break/notch/extension profile, the live pilot flies its own full
+    /// maneuver set (lag rolls, yo-yos, spirals, splits, scissors) on the real flight
+    /// model.
+    /// </summary>
+    private static readonly string[] ExpectedBaseline =
+    [
+        "AIM-120D head-on 10km gate=intercept live=Kill reached=True first=Notch n=1 max=(1820m,56m/s,58m)",
+        "AIM-120D head-on 25km gate=no-escape live=Hit reached=True first=Notch n=1 max=(6758m,46m/s,584m)",
+        "AIM-120D tail 10km gate=intercept live=Kill reached=True first=LagDisplacementRoll n=2 max=(2254m,7m/s,224m)",
+        "AIM-120D tail 25km gate=no-escape live=OutOfEnergy reached=False first=LowYoYo n=39 max=(43919m,46m/s,977m)",
+        "AIM-120D beam 10km gate=intercept live=OutOfEnergy reached=False first=Break n=12 max=(28583m,149m/s,1185m)",
+        "AIM-120D beam 25km gate=no-escape live=OutOfEnergy reached=False first=Break n=3 max=(50599m,107m/s,1129m)",
+        "AIM-9X head-on 10km gate=no-escape live=Miss reached=True first=LowYoYo n=4 max=(3717m,84m/s,303m)",
+        "AIM-9X head-on 25km gate=no-escape live=Hit reached=True first=DefensiveSpiral n=1 max=(10933m,32m/s,1009m)",
+        "AIM-9X tail 10km gate=no-escape live=Expired reached=False first=LagDisplacementRoll n=37 max=(19331m,120m/s,995m)",
+        "AIM-9X tail 25km gate=no-escape live=Expired reached=False first=LowYoYo n=15 max=(19531m,66m/s,892m)",
+        "AIM-9X beam 10km gate=no-escape live=OutOfEnergy reached=False first=Break n=2 max=(19354m,89m/s,1007m)",
+        "AIM-9X beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(18967m,124m/s,1179m)",
+    ];
+
+    private sealed record Telemetry(double Time, Vec3 Pos, double Speed);
+
+    private sealed record GeometryResult(
+        string Weapon,
+        string Aspect,
+        double RangeM,
+        bool GateSaysIntercept,
+        string LiveOutcome,
+        bool Reached,
+        double ResolveTime,
+        IReadOnlyList<(ManeuverKind Kind, double StartT)> Maneuvers,
+        IReadOnlyList<(double Age, double PosGap, double SpeedDelta, double AltDelta)> Divergence,
+        double MaxPosGap,
+        double MaxSpeedDelta,
+        double MaxAltDelta);
+
+    [Fact]
+    public void GateVsLive_DefenderPolicyAgreement_Baseline()
+    {
+        var results = new List<GeometryResult>();
+        foreach (var weapon in new[] { "AIM-120D", "AIM-9X" })
+        foreach (var aspect in new[] { "head-on", "tail", "beam" })
+        foreach (var range in new[] { 10_000, 25_000 })
+            results.Add(RunGeometry(weapon, aspect, range));
+
+        _output.WriteLine("");
+        _output.WriteLine("=== the gate-vs-live defender cross-check (12 geometries) ===");
+        _output.WriteLine("gate = the two-body Intercept prediction on the launch geometry;");
+        _output.WriteLine("live = how the real fly-out resolved (reached = Hit/Kill/Miss — the fuze fired);");
+        _output.WriteLine("divergence = the gate's traced defender vs the live defender at the probe ages.");
+        _output.WriteLine("");
+        foreach (var r in results)
+        {
+            _output.WriteLine(
+                $"{r.Weapon,-9} {r.Aspect,-8} {r.RangeM / 1000,2} km: gate={(r.GateSaysIntercept ? "intercept" : "no-escape  ")} " +
+                $"live={r.LiveOutcome,-14} ({r.ResolveTime,5:0.0}s) reached={r.Reached,-5} agree={(r.GateSaysIntercept == r.Reached ? "YES" : "NO ")}");
+            _output.WriteLine($"    maneuvers: {(r.Maneuvers.Count == 0 ? "(none — the defender never evaded)" : string.Join(", ", r.Maneuvers.Select(m => $"{m.Kind}@{m.StartT:0.0}s")))}");
+            _output.WriteLine("    divergence: " + (r.Divergence.Count == 0
+                ? "(no probe ages inside the resolve time)"
+                : string.Join("   ", r.Divergence.Select(d => $"t={d.Age,4:0}s gap={d.PosGap,7:0}m vΔ={d.SpeedDelta,4:0}m/s zΔ={d.AltDelta,4:0}m"))));
+            _output.WriteLine($"    maxima: posGap={r.MaxPosGap,7:0}m speedΔ={r.MaxSpeedDelta,4:0}m/s altΔ={r.MaxAltDelta,4:0}m");
+            _output.WriteLine("");
+        }
+
+        // Every shot resolves inside the cap — an unresolved shot is a finding.
+        Assert.All(results, r => Assert.True(r.ResolveTime > 0,
+            $"{r.Weapon} {r.Aspect} {r.RangeM / 1000} km: the shot did not resolve inside {MaxTicks * Tick:0} s"));
+
+        // --- the pinned baseline (measured 2026-12-09 — re-pin only on a deliberate model
+        // change, like the golden: the B1 policy extraction must leave every line identical) ---
+        var agreeCount = results.Count(r => r.GateSaysIntercept == r.Reached);
+        var gateSaysCount = results.Count(r => r.GateSaysIntercept);
+        _output.WriteLine($"=== aggregate: verdict agreement {agreeCount}/12 (gate says intercept on {gateSaysCount}/12) ===");
+        var summary = results.Select(r =>
+            $"{r.Weapon} {r.Aspect} {r.RangeM / 1000:0}km gate={(r.GateSaysIntercept ? "intercept" : "no-escape")} " +
+            $"live={r.LiveOutcome} reached={r.Reached} first={(r.Maneuvers.Count == 0 ? "none" : r.Maneuvers[0].Kind.ToString())} " +
+            $"n={r.Maneuvers.Count} max=({r.MaxPosGap:0}m,{r.MaxSpeedDelta:0}m/s,{r.MaxAltDelta:0}m)").ToArray();
+        foreach (var line in summary)
+            _output.WriteLine("PIN  " + line);
+        Assert.Equal(ExpectedBaseline, summary);
+    }
+
+    // --- the harness -------------------------------------------------------------------
+
+    private GeometryResult RunGeometry(string weapon, string aspect, double rangeM)
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+        var catalog = TestData.MissileCatalog();
+        var f16 = roster["F-16 Fighting Falcon"];
+        var mig = roster["MiG-29 Fulcrum"];
+        var type = catalog.Find(weapon) ?? throw new InvalidOperationException($"{weapon} not in the catalog");
+
+        // The launcher: 50 km inside the area corner, flying north (heading 0).
+        var blueStart = Origin;
+        const double blueHeading = 0.0;
+        // The defender's placement sets the aspect (its heading relative to the launcher→
+        // defender line of sight): head-on faces the launcher, tail flees it, beam crosses
+        // perpendicular to the line of sight.
+        var (redStart, redHeading) = aspect switch
+        {
+            "head-on" => (Origin + new Vec3(0, rangeM, 0), Math.PI),
+            "tail" => (Origin + new Vec3(0, rangeM, 0), 0.0),
+            "beam" => (Origin + new Vec3(rangeM, 0, 0), 0.0), // LOS due east; heading north = crossing
+            _ => throw new ArgumentOutOfRangeException(nameof(aspect)),
+        };
+
+        var scenario = new Scenario
+        {
+            Name = $"crosscheck-{weapon}-{aspect}-{rangeM / 1000:0}km",
+            Era = Era.Modern,
+            Weather = Weather.Clear(),
+            Seed = Seed,
+            Squadrons = new List<SquadronSpec>
+            {
+                new()
+                {
+                    Name = "Blue", Faction = Faction.Blue, Model = f16,
+                    Start = blueStart,
+                    Order = new SquadronOrder { Kind = OrderKind.Engage,
+                        Point = blueStart + Vec3.FromHeading(blueHeading) * 100_000 },
+                    Skill = 0.55, Count = 1,
+                    // The launcher carries nothing (its pilot cannot fire; the cross-check
+                    // shot is force-launched below) and is pinned straight every tick.
+                    Loadout = new Loadout(0, 0, 0),
+                },
+                new()
+                {
+                    Name = "Red", Faction = Faction.Red, Model = mig,
+                    Start = redStart,
+                    Order = new SquadronOrder { Kind = OrderKind.Engage,
+                        Point = redStart + Vec3.FromHeading(redHeading) * 100_000 },
+                    Skill = 0.55, Count = 1,
+                    // The defender carries nothing either: no return fire (nothing else
+                    // flies to perturb the comparison) and no countermeasures (the gate's
+                    // defender model has no decoy phase — a decoyed shot would not be a
+                    // policy comparison). It is *free* to run its own evasion policy.
+                    Loadout = new Loadout(0, 0, 0),
+                },
+            },
+        }.WithMissileCatalog(catalog);
+
+        var sim = scenario.Build();
+        var blue = sim.Aircraft.Single(a => a.Faction == Faction.Blue);
+        var red = sim.Aircraft.Single(a => a.Faction == Faction.Red);
+
+        SetStraight(blue, blueStart, blueHeading, Speed);
+        SetStraight(red, redStart, redHeading, Speed);
+
+        Assert.True(sim.Weapons.LaunchMissile(blue, red, type),
+            $"{weapon} {aspect} {rangeM / 1000} km: the cross-check shot failed to launch");
+
+        // The gate side: the two-body intercept on the same launch state, traced. The
+        // production gate's inputs (WeaponsSystem.TryLaunchMissile): the launcher's true
+        // state at launch (the missile inherits it), the no-escape reaction constant, the
+        // scenario weather.
+        var trace = new List<MissileKinematics.DefenderSample>();
+        var gateSays = MissileKinematics.Intercept(type, blue.Pos, blue.Velocity,
+            red.Pos, red.Velocity, MissileKinematics.EvadeReactionTime, Weather.Clear(), trace);
+
+        // The live side: the defender flies its own policy; the launcher is pinned.
+        var telemetry = new List<Telemetry>();
+        var maneuvers = new List<(ManeuverKind Kind, double StartT)>();
+        var lastManeuver = ManeuverKind.None;
+        Shot? shot = null;
+        for (var i = 0; i < MaxTicks && shot is null; i++)
+        {
+            sim.Tick(Tick);
+            PinStraight(blue, blueStart, blueHeading, Speed, sim.Time);
+            telemetry.Add(new Telemetry(sim.Time, red.Pos, red.Speed));
+            var m = sim.GetPilot(red.Id)?.ActiveManeuver ?? ManeuverKind.None;
+            if (m != lastManeuver && m != ManeuverKind.None)
+                maneuvers.Add((m, sim.Time));
+            lastManeuver = m;
+            shot = sim.ShotRecords.FirstOrDefault(s => s.WeaponName == type.Name && s.LauncherId == blue.Id);
+        }
+
+        var reached = shot is { Outcome: ShotOutcome.Hit or ShotOutcome.Kill or ShotOutcome.Miss };
+        var resolveTime = shot?.Time ?? 0.0;
+
+        // The divergence at the probe ages (clamped to the resolve time): the gate's
+        // traced defender vs the live defender — position gap, speed delta, altitude delta.
+        var divergence = new List<(double Age, double PosGap, double SpeedDelta, double AltDelta)>();
+        var maxPos = 0.0;
+        var maxSpd = 0.0;
+        var maxAlt = 0.0;
+        foreach (var age in new[] { 2.0, 4.0, 6.0, 8.0, 10.0, 15.0, 20.0, 30.0, 45.0, 60.0, 90.0, 120.0 })
+        {
+            if (age > resolveTime) break;
+            var g = Nearest(trace, age);
+            var l = Nearest(telemetry, age);
+            if (l is null) continue; // no live sample at this age (the gate trace is never empty)
+            var posGap = (g.Pos - l.Pos).Length;
+            var spdDelta = Math.Abs(g.Speed - l.Speed);
+            var altDelta = Math.Abs(g.Pos.Z - l.Pos.Z);
+            divergence.Add((age, posGap, spdDelta, altDelta));
+            maxPos = Math.Max(maxPos, posGap);
+            maxSpd = Math.Max(maxSpd, spdDelta);
+            maxAlt = Math.Max(maxAlt, altDelta);
+        }
+
+        return new GeometryResult(weapon, aspect, rangeM, gateSays,
+            shot?.Outcome.ToString() ?? "unresolved", reached, resolveTime, maneuvers,
+            divergence, maxPos, maxSpd, maxAlt);
+    }
+
+    private static MissileKinematics.DefenderSample Nearest(List<MissileKinematics.DefenderSample> trace, double age)
+    {
+        MissileKinematics.DefenderSample best = default;
+        var bestDist = double.MaxValue;
+        foreach (var s in trace)
+        {
+            var d = Math.Abs(s.Age - age);
+            if (d < bestDist) { bestDist = d; best = s; }
+        }
+        return best;
+    }
+
+    private static Telemetry? Nearest(List<Telemetry> telemetry, double age)
+    {
+        Telemetry? best = null;
+        var bestDist = double.MaxValue;
+        foreach (var s in telemetry)
+        {
+            var d = Math.Abs(s.Time - age);
+            if (d < bestDist) { bestDist = d; best = s; }
+        }
+        return best;
+    }
+
+    // --- the straight-line pin (mirrors the weapon canaries) ----------------------------
+
+    private static void SetStraight(Aircraft a, Vec3 pos, double heading, double speed)
+    {
+        a.Pos = pos;
+        a.PrevPos = pos;
+        a.Heading = heading;
+        a.Speed = speed;
+        a.ClimbRate = 0.0;
+        a.Bank = 0.0;
+        a.RollAttitude = 0.0;
+        a.Throttle = 1.0;
+        a.Afterburner = false;
+    }
+
+    private static void PinStraight(Aircraft a, Vec3 start, double heading, double speed, double t)
+    {
+        var dir = Vec3.FromHeading(heading);
+        var pos = start + dir * (speed * t);
+        a.Pos = pos;
+        a.PrevPos = pos - dir * (speed * Tick);
+        a.Heading = heading;
+        a.Speed = speed;
+        a.ClimbRate = 0.0;
+        a.Bank = 0.0;
+        a.RollAttitude = 0.0;
+    }
+}

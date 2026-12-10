@@ -612,6 +612,16 @@ public static class MissileKinematics
     }
 
     /// <summary>
+    /// One sample of the gate's defender model (B1 measurement scaffolding): the age (s),
+    /// position, speed (m/s), and commanded vertical velocity (m/s) of the two-body
+    /// defender at one integration step. <see cref="Intercept"/> records them only when a
+    /// trace list is supplied — the gate-vs-live defender cross-check observes the policy
+    /// the gate models against the live pilot's; the simulation never traces, so the
+    /// gate's behaviour (and the golden) is unchanged.
+    /// </summary>
+    internal readonly record struct DefenderSample(double Age, Vec3 Pos, double Speed, double ClimbCmd);
+
+    /// <summary>
     /// The two-body intercept check (T4.1b): does a missile of type <paramref name="t"/>,
     /// launched from <paramref name="launchPos"/> with <paramref name="launchVel"/>, get
     /// its proximity fuze to fire before it runs out of energy? The target runs the
@@ -645,7 +655,7 @@ public static class MissileKinematics
     /// deliberate coarseness (the gate is a launch filter, not a fire-control solution),
     /// and the canonical validation maps are flat.</para>
     /// </summary>
-    internal static bool Intercept(MissileType t, Vec3 launchPos, Vec3 launchVel, Vec3 targetPos, Vec3 targetVel, double reactionTime, Weather weather)
+    internal static bool Intercept(MissileType t, Vec3 launchPos, Vec3 launchVel, Vec3 targetPos, Vec3 targetVel, double reactionTime, Weather weather, List<DefenderSample>? defenderTrace = null)
     {
         var up = new Vec3(0, 0, 1);
         var toT0 = targetPos - launchPos;
@@ -708,6 +718,7 @@ public static class MissileKinematics
             // --- Target step: the reflex, then the break/extension, then the escape ---
             if (tSpeed0 > 1.0)
             {
+                var climbCmd = 0.0; // the reflex: straight and level (no vertical command)
                 if (age >= reactionTime)
                 {
                     defenderTurn = DefenderTurnRate(tSpeed); // the turn rate follows the (gaining) speed
@@ -717,7 +728,7 @@ public static class MissileKinematics
                     // climb below it); the F-pole extension is a full-rate dive. All are
                     // suppressed to level flight below the combat-altitude floor (the live
                     // ApplyCombatAltitudeHold).
-                    var climbCmd = canOutTurn
+                    climbCmd = canOutTurn
                         ? (t.IsRadarGuided && age < notchEnd ? 0.0 // the notch phase: level
                            : tPos.Z > BreakClimbAltitude ? -BreakClimb : BreakClimb)
                         : -ExtensionClimb;
@@ -754,6 +765,7 @@ public static class MissileKinematics
                     tDir = LevelOut(tDir);
                 }
                 tVel = tDir * tSpeed;
+                defenderTrace?.Add(new DefenderSample(age, tPos, tSpeed, climbCmd)); // B1 measurement scaffolding
             }
             // The target's acceleration (the finite difference of its velocity) — the
             // deterministic stand-in for the live (noisy) acceleration estimate: zero on
