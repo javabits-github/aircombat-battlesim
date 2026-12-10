@@ -1,0 +1,399 @@
+using AirCombat.Core;
+using AirCombat.Core.AI;
+using AirCombat.Core.Air;
+using AirCombat.Core.EW;
+using AirCombat.Core.Geo;
+using AirCombat.Core.Ground;
+using AirCombat.Core.Sensors;
+using AirCombat.Core.Squadrons;
+using AirCombat.Core.Vectors;
+using AirCombat.Core.Weapons;
+using static AirCombat.Core.Tests.SimFixture;
+
+namespace AirCombat.Core.Tests;
+
+
+/// <summary>
+/// Tests for the pilot's evasion layer (<see cref="PilotEvasion"/>): the inbound-missile
+/// response — the maneuver selection table for the situation (behind / very close /
+/// radar-guided notch / energy bands), the pitbull hard break, and the F-pole energy
+/// escape — plus the head-on defense (the Thach weave and the coordinated defensive
+/// split). The reaction gate that delays the evade decision is the physiology layer's;
+/// its gate-behaviour tests live in <see cref="PilotPhysiologyTests"/>. Every test
+/// drives the pilot through its public surface (no collaborator internals).
+/// </summary>
+
+public class PilotEvasionTests
+{
+    // --- Missile inbound ---------------------------------------------------------
+
+    [Fact]
+    public void An_Inbound_Missile_Triggers_Evade()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // A live enemy missile inbound, within the 7 km missile-approach band.
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(21_000, 20_000, 8_000), // 1 km ahead
+            Vel = new Vec3(-100, 0, 0),
+        };
+        sim.Missiles.Add(m);
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Evade, pilot.State);
+        Assert.True(a.Afterburner, "Expected the pilot to light afterburners while evading");
+    }
+
+    // --- Combat-maneuver execution ---------------------------------------------------
+
+    [Fact]
+    public void Evading_A_Missile_Behind_Runs_A_Lag_Displacement_Roll()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // A live enemy missile inbound from behind (due south) → aspect ≈ π.
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(20_000, 19_000, 8_000), // 1 km behind
+            Vel = new Vec3(0, 100, 0),
+        };
+        sim.Missiles.Add(m);
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Evade, pilot.State);
+        // The missile is behind → a lag-displacement roll: a hard roll, no turn, afterburners.
+        Assert.True(Math.Abs(pilot.RollCommand) > 1.0,
+            $"Expected a lag-displacement roll, got RollCommand {pilot.RollCommand:F2}");
+        Assert.Equal(0.0, pilot.TurnCommand, 9);
+        Assert.True(a.Afterburner, "Expected afterburners while rolling");
+    }
+
+    // --- Combat-maneuver selection (every maneuver reachable) ---------------------
+
+    /// <summary>
+    /// Set up a pilot evading a missile at the given bearing (from the aircraft) and
+    /// range, with the given speed and altitude, and return the pilot after one update
+    /// tick. Only the pilot is updated (not the flight model), so the geometry is stable.
+    /// The missile's seeker type defaults to the built-in IR; <paramref name="type"/>
+    /// swaps it (T4.3(d): the radar-guided types take the notch).
+    /// </summary>
+    private Pilot EvadeSetup(double speed, double alt, double bearing, double range,
+        MissileType? type = null)
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, alt));
+        a.Speed = speed;
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        var m = new Missile(sim.NextId())
+        {
+            Type = type ?? MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = a.Pos + Vec3.FromHeading(bearing) * range,
+            Vel = Vec3.FromHeading(bearing + Math.PI) * 300, // closing in
+        };
+        sim.Missiles.Add(m);
+
+        pilot.Update(sim, 0.1);
+        return pilot;
+    }
+
+    [Theory]
+    [InlineData(ManeuverKind.LagDisplacementRoll, 300, 5_000, Math.PI, 3_000)]    // behind
+    [InlineData(ManeuverKind.Break, 300, 5_000, 0, 1_000)]                        // very close, high
+    [InlineData(ManeuverKind.GunsDefense, 300, 1_000, 0, 1_000)]                   // very close, low
+    [InlineData(ManeuverKind.HighYoYoDefense, 500, 10_000, 0, 3_000)]              // fast, high
+    [InlineData(ManeuverKind.FlatScissors, 500, 1_000, Math.PI / 2, 3_000)]        // fast, low
+    [InlineData(ManeuverKind.RollingScissors, 500, 5_000, Math.PI / 2, 3_000)]     // fast, mid, on side
+    [InlineData(ManeuverKind.Pitchback, 500, 5_000, 0, 3_000)]                     // fast, mid, ahead
+    [InlineData(ManeuverKind.LowYoYo, 150, 5_000, 0, 3_000)]                       // slow, close
+    [InlineData(ManeuverKind.UnloadedExtension, 150, 5_000, 0, 6_000)]             // slow, far
+    [InlineData(ManeuverKind.Scissors, 300, 5_000, Math.PI / 2, 3_000)]            // moderate, mid, on side
+    [InlineData(ManeuverKind.DefensiveSplit, 300, 5_000, 0, 3_000)]                // moderate, mid, ahead
+    [InlineData(ManeuverKind.DefensiveSpiral, 300, 5_000, 0, 6_000)]               // moderate, far
+    public void Evade_Selection_Matches_The_Tactical_Situation(
+        ManeuverKind expected, double speed, double alt, double bearing, double range)
+    {
+        var pilot = EvadeSetup(speed, alt, bearing, range);
+        Assert.Equal(PilotState.Evade, pilot.State);
+        Assert.Equal(expected, pilot.ActiveManeuver);
+    }
+
+    /// <summary>
+    /// The same selection table for a <b>radar-guided</b> missile (T4.3(d)): the notch is
+    /// the radar-seeker countermeasure — fly the missile's line of sight perpendicular and
+    /// hold it (the PN command dies with the closing speed). It wins over the energy bands
+    /// (a radar missile in the terminal band is notched whatever the speed/altitude), but
+    /// the committed-missile branches still come first: one behind has already been notched
+    /// or passed (the lag-displacement roll), one within 2 km is committed (the break).
+    /// </summary>
+    [Theory]
+    [InlineData(ManeuverKind.Notch, 300, 5_000, 0, 3_000)]                   // moderate, mid, ahead
+    [InlineData(ManeuverKind.Notch, 300, 5_000, Math.PI / 2, 3_000)]         // moderate, mid, on side
+    [InlineData(ManeuverKind.Notch, 500, 10_000, 0, 3_000)]                  // fast, high: notch beats the shed
+    [InlineData(ManeuverKind.Notch, 150, 5_000, 0, 3_000)]                   // slow, close: notch beats the gain
+    [InlineData(ManeuverKind.LagDisplacementRoll, 300, 5_000, Math.PI, 3_000)] // behind: roll beats the notch
+    [InlineData(ManeuverKind.Break, 300, 5_000, 0, 1_000)]                   // very close, high: break beats the notch
+    [InlineData(ManeuverKind.GunsDefense, 300, 1_000, 0, 1_000)]             // very close, low: break beats the notch
+    public void Evade_Selection_Radar_Guided_Missiles_Get_The_Notch(
+        ManeuverKind expected, double speed, double alt, double bearing, double range)
+    {
+        var pilot = EvadeSetup(speed, alt, bearing, range, MissileTypes.Arh);
+        Assert.Equal(PilotState.Evade, pilot.State);
+        Assert.Equal(expected, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void The_Same_Geometry_Notches_A_Radar_Missile_But_Not_An_IR_One()
+    {
+        // The seeker type is the whole difference (T4.3(d)): a heat seeker is not a Doppler
+        // seeker — flying its line of sight perpendicular does not blind it, so the IR
+        // missile keeps the energy/geometry picks (the table above), while the radar one is
+        // notched. The honest basis is the RWR threat library's seeker-type read — the same
+        // one the pitbull state and the radio call use (no god view).
+        var radar = EvadeSetup(300, 5_000, 0, 3_000, MissileTypes.Arh);
+        var ir = EvadeSetup(300, 5_000, 0, 3_000);
+        Assert.Equal(PilotState.Evade, radar.State);
+        Assert.Equal(ManeuverKind.Notch, radar.ActiveManeuver);
+        Assert.Equal(PilotState.Evade, ir.State);
+        Assert.Equal(ManeuverKind.DefensiveSplit, ir.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_HeadOn_Aircraft_With_A_Mate_Triggers_A_ThachWeave()
+    {
+        var sim = NewSim();
+        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(gunAmmo: 300), heading: 0);
+        leader.Speed = 300;
+        var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 7_900), new Loadout(gunAmmo: 300), heading: 0);
+        wingman.Speed = 300;
+        sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
+        // The leader's current target (off to the side, in the guns envelope).
+        var c = NewAircraft(sim, Faction.Red, new Vec3(20_300, 20_500, 8_000));
+        sim.Aircraft.Add(c);
+        // A head-on enemy (directly ahead, closing fast) that is NOT the leader's target.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_000), heading: Math.PI);
+        b.Speed = 300;
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(leader); sq.Members.Add(wingman);
+        var lpilot = new Pilot { Aircraft = leader, Squadron = sq };
+        var wpilot = new Pilot { Aircraft = wingman, Squadron = sq };
+        sim.AddPilot(lpilot); sim.AddPilot(wpilot);
+
+        // The leader sees both; c has the higher quality so it is the target, and b is the
+        // head-on threat. The weave supersedes the guns attack on c.
+        leader.Contacts.Add(new Contact { TargetId = c.Id, EstimatedPosition = c.Pos, EstimatedVelocity = Vec3.Zero, Range = (c.Pos - leader.Pos).Length, Quality = 1.0, Source = SensorType.Radar });
+        leader.Contacts.Add(new Contact { TargetId = b.Id, EstimatedPosition = b.Pos, EstimatedVelocity = b.Velocity, Range = (b.Pos - leader.Pos).Length, Quality = 0.5, Source = SensorType.Radar });
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        lpilot.Update(sim, 0.1);
+
+        Assert.Equal(ManeuverKind.ThachWeave, lpilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_Mate_Also_Evading_Triggers_A_Coordinated_DefensiveSplit()
+    {
+        var sim = NewSim();
+        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 5_000));
+        leader.Speed = 300;
+        var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 5_000));
+        wingman.Speed = 300;
+        sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(leader); sq.Members.Add(wingman);
+        var lpilot = new Pilot { Aircraft = leader, Squadron = sq };
+        var wpilot = new Pilot { Aircraft = wingman, Squadron = sq };
+        sim.AddPilot(lpilot); sim.AddPilot(wpilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // Both have an inbound missile ahead at moderate range → both evade. The wingman
+        // (updated second) sees the leader in Evade and runs a coordinated defensive split.
+        foreach (var a in new[] { leader, wingman })
+        {
+            var m = new Missile(sim.NextId())
+            {
+                Type = MissileTypes.Ir,
+                LauncherId = 999,
+                Faction = Faction.Red,
+                TargetId = a.Id,
+                Pos = a.Pos + Vec3.FromHeading(0) * 3_000,
+                Vel = Vec3.FromHeading(Math.PI) * 300, // closing in
+            };
+            sim.Missiles.Add(m);
+        }
+
+        lpilot.Update(sim, 0.1);
+        wpilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Evade, wpilot.State);
+        Assert.Equal(ManeuverKind.DefensiveSplit, wpilot.ActiveManeuver);
+    }
+
+    // --- Hard break and energy escape (the F-pole) ------------------------------------
+
+    [Fact]
+    public void A_Pitbull_Missile_Is_Evaded_With_A_Hard_Break()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        // ReactionTime = 0 (the default): the evade reflex applies immediately.
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // A live enemy missile inbound, in pitbull mode (datalink lost — committed to a
+        // fixed intercept point, cannot re-aim), within the 7 km missile-approach band.
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(21_000, 20_000, 8_000), // 1 km ahead
+            Vel = new Vec3(-100, 0, 0),
+            PitbullActive = true,
+        };
+        sim.Missiles.Add(m);
+
+        pilot.Update(sim, 0.1); // MAW → evade (immediate) → DoEvade
+
+        Assert.Equal(PilotState.Evade, pilot.State);
+        // A pitbull missile is committed to a fixed point and cannot re-aim, so the pilot
+        // turns away with a hard break (the missile cannot follow) rather than the usual
+        // situation-dependent defensive maneuver.
+        Assert.Equal(ManeuverKind.Break, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_Pilot_That_Cannot_Outturn_The_Missile_Escapes_With_Energy_The_Fpole()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), heading: 0);
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        // ReactionTime = 0 (the default): the missile-approach reflex applies immediately.
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        var ew = new ElectronicWarfareSuite { Aircraft = a };
+        sim.AddEwSuite(ew);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // A live enemy missile inbound from 6 km ahead (inside the 7 km MAW band): a very
+        // agile type (high ClMax·S/m) whose available aero g exceeds the pilot's turn
+        // authority even in the thin air at 8000 m.
+        var m = new Missile(sim.NextId())
+        {
+            Type = new MissileType
+            {
+                Name = "Agile IR", FoxNumber = 1, IsRadarGuided = false,
+                Speed = 850, MaxRange = 28_000, LaunchRange = 8_000, LockRange = 4_000,
+                MaxAspect = 1.2, MaxTurnG = 45, Pk = 0.75, Proximity = 18,
+                SeekerRange = 4_000, SeekerError = 15,
+                LaunchMass = 80, PropellantMass = 50, BoostThrust = 50_000, BoostTime = 2.0,
+                SustainThrust = 12_000, SustainTime = 4.0,
+                ReferenceArea = 0.05, Cd0 = 0.15, ClMax = 6.0,
+            },
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(20_000, 26_000, 8_000), // 6 km ahead (north)
+            Vel = new Vec3(0, -850, 0),            // closing at 850 m/s
+        };
+        sim.Missiles.Add(m);
+
+        // Drive the MAW's estimated missile velocity directly (a testability seam that
+        // sidesteps the noisy MAW track, which would otherwise need many ticks to converge).
+        // At 850 m/s in the thin air at 8000 m this missile's available aero g is ~63 g,
+        // above its 45 g design cap: it turns at ~0.52 rad/s, faster than the pilot
+        // (300 m/s, 8 g airframe: ~0.42 rad/s). The F-pole says a turning maneuver is
+        // futile; the pilot must escape with energy instead.
+        ew.InboundMissileVelocity = new Vec3(0, -850, 0);
+
+        pilot.Update(sim, 0.1); // MAW → evade (immediate) → DoEvade → F-pole
+
+        Assert.Equal(PilotState.Evade, pilot.State);
+        // The F-pole: the pilot cannot out-turn the missile, so it escapes with energy — a
+        // dive to gain the speed to out-run it. At 8000 m it has the altitude for a low
+        // yo-yo (a dive, then a pull-up); below 3000 m it would be an unloaded extension.
+        Assert.Equal(ManeuverKind.LowYoYo, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_Pilot_That_Can_Outturn_The_Missile_Uses_The_Usual_Defensive_Maneuver()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), heading: 0);
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        var ew = new ElectronicWarfareSuite { Aircraft = a };
+        sim.AddEwSuite(ew);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        // A fast enemy IR missile inbound from 6 km ahead.
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(20_000, 26_000, 8_000), // 6 km ahead (north)
+            Vel = new Vec3(0, -850, 0),            // closing at its design speed
+        };
+        sim.Missiles.Add(m);
+
+        // A fast missile (850 m/s) in the thin air at 8000 m is aero-limited: it can only
+        // pull ~11 g, a turn rate (~0.13 rad/s) the pilot (300 m/s, 8 g airframe: ~0.42
+        // rad/s) easily out-turns. The F-pole does NOT fire (the pilot is not below the
+        // missile's turn capability): a turning maneuver is effective, so the pilot uses
+        // the usual situation-dependent defensive maneuver (a defensive spiral at this
+        // range), not the energy escape.
+        ew.InboundMissileVelocity = new Vec3(0, -850, 0);
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Evade, pilot.State);
+        Assert.Equal(ManeuverKind.DefensiveSpiral, pilot.ActiveManeuver);
+    }
+
+}

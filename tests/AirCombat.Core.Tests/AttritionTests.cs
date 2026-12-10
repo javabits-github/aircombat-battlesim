@@ -175,9 +175,6 @@ public class AttritionTests
         return (sim, pilot, a, b);
     }
 
-    private static List<string> RadioCalls(BattleSimulation sim) =>
-        sim.Events.Where(e => e.Type == SimEventType.Radio).Select(e => e.Message).ToList();
-
     // --- The damage abort (attrition's feed) -----------------------------------------
 
     [Fact]

@@ -1,3 +1,4 @@
+using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.EW;
 using AirCombat.Core.Geo;
@@ -116,4 +117,8 @@ public static class SimFixture
         Quality = 1.0,
         Source = source,
     };
+
+    /// <summary>The radio calls (message text) in the battle log, in order.</summary>
+    public static List<string> RadioCalls(BattleSimulation sim) =>
+        sim.Events.Where(e => e.Type == SimEventType.Radio).Select(e => e.Message).ToList();
 }
