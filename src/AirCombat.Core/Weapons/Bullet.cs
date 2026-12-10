@@ -33,7 +33,11 @@ public sealed class Bullet : IEntity
     /// <summary>Seconds before the round expires (range-limited).</summary>
     public double Lifetime { get; set; } = 2.0;
 
-    /// <summary>Damage dealt on a direct hit.</summary>
+    /// <summary>
+    /// The round's full damage. At resolution the damage is scaled by the marginal-hit
+    /// factor (C2 — <see cref="GunPhysics.MarginalHitFactor"/>): full inside the lethal
+    /// radius, tapering linearly to zero at the sweep edge.
+    /// </summary>
     public double Damage { get; set; } = 0.01;
 
     /// <summary>Whether the round is still live (false once it hits or expires).</summary>

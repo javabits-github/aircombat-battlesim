@@ -78,10 +78,11 @@ namespace AirCombat.Core.Tests;
 /// <para><b>100 seeds, not fewer.</b> At a small seed count the *unmutated* matrix can
 /// fail on sampling noise (a low-kill weapon dropping to zero kills trips the dead-weapon
 /// guard), so "the matrix fails" would not be a discriminating assertion. At the documented
-/// 100-seed baseline the unmutated matrix passes every check (the guard is clean after
-/// T4.3(d) — the R-27, a dead weapon on the T4.2(b) baseline, is live again; the
-/// <c>OutcomeDistributionTests</c> canary pins that), so a failure of the mutated run is
-/// attributable to the mutation.</para>
+/// 100-seed baseline the only failing check is the R-27 dead-weapon guard (C2's re-shaped
+/// dynamics put the R-27 back to a dead weapon — 641 shots, 0 damaging hits; pinned by the
+/// <c>OutcomeDistributionTests</c> canary), and the zero-motor mutation trips that same
+/// guard on *every* missile it fires, so a failure of the mutated run is still attributable
+/// to the mutation.</para>
 ///
 /// <para><b>Only the missile-dependent engagements move.</b> The WWII dogfight is guns-only
 /// (no missiles in the era), so its aggregate is byte-identical under the mutation and

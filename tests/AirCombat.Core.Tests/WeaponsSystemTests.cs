@@ -1681,6 +1681,84 @@ public class WeaponsSystemTests
             "a wider sight cone must scatter more");
     }
 
+    // --- C2: marginal-hit damage ----------------------------------------------------
+
+    [Fact]
+    public void Marginal_Hit_Factor_Tapers_Linearly_From_The_Lethal_Radius()
+    {
+        // C2 — the WWII gun-Pk lever (docs/validation.md): a round's damage scales with
+        // how close its path actually came. Full inside the lethal radius, tapering
+        // linearly to zero at the sweep edge (the detection envelope), clamped beyond.
+        Assert.Equal(1.0, GunPhysics.MarginalHitFactor(0.0), 9);
+        Assert.Equal(1.0, GunPhysics.MarginalHitFactor(GunPhysics.LethalRadius), 9); // boundary: still full
+        Assert.Equal(0.75, GunPhysics.MarginalHitFactor(11.0), 9);                   // (20-11)/(20-8)
+        Assert.Equal(0.5, GunPhysics.MarginalHitFactor(14.0), 9);                    // the old p50 hit miss
+        Assert.Equal(0.0, GunPhysics.MarginalHitFactor(GunPhysics.SweepRadius), 9);  // boundary: nothing
+        Assert.Equal(0.0, GunPhysics.MarginalHitFactor(30.0), 9);                    // clamped past the edge
+    }
+
+    [Fact]
+    public void Bullet_Marginal_Hit_Deals_Partial_Damage()
+    {
+        // A round whose path passes 14 m off the target — inside the 20 m sweep, beyond
+        // the 8 m lethal radius — resolves as a hit at half the round's damage
+        // ((20−14)/(20−8) = 0.5), not the full damage the old model dealt for every
+        // path within the sweep.
+        var sim = NewSim();
+        var shooter = NewAircraft(sim, Faction.Blue, new Vec3(0, -1_000, 8_000), new Loadout(gunAmmo: 100));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 0, 8_000));
+        sim.Aircraft.Add(shooter); sim.Aircraft.Add(target);
+
+        var b = new Bullet(sim.NextId())
+        {
+            Faction = Faction.Blue,
+            LauncherId = shooter.Id,
+            TargetId = target.Id,
+            Pos = new Vec3(0, 14, 8_000), // a straight line 14 m off the target
+            Vel = new Vec3(1_000, 0, 0),
+            Lifetime = 5,
+            Damage = 0.02,
+        };
+        sim.Bullets.Add(b);
+
+        var integrityBefore = target.Integrity;
+        for (var i = 0; i < 20 && b.Alive; i++)
+            sim.Weapons.StepBullets(0.1);
+
+        Assert.False(b.Alive, "the round resolves inside the sweep");
+        Assert.Equal(integrityBefore - 0.01, target.Integrity, 9); // 0.02 × 0.5 — half damage
+    }
+
+    [Fact]
+    public void Bullet_Outside_The_Sweep_Deals_No_Damage()
+    {
+        // A round that passes 25 m off — beyond the 20 m sweep — never resolves against
+        // the target: it expires with the target untouched (unchanged from before C2).
+        var sim = NewSim();
+        var shooter = NewAircraft(sim, Faction.Blue, new Vec3(0, -1_000, 8_000), new Loadout(gunAmmo: 100));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 0, 8_000));
+        sim.Aircraft.Add(shooter); sim.Aircraft.Add(target);
+
+        var b = new Bullet(sim.NextId())
+        {
+            Faction = Faction.Blue,
+            LauncherId = shooter.Id,
+            TargetId = target.Id,
+            Pos = new Vec3(0, 25, 8_000),
+            Vel = new Vec3(1_000, 0, 0),
+            Lifetime = 2,
+            Damage = 0.02,
+        };
+        sim.Bullets.Add(b);
+
+        var integrityBefore = target.Integrity;
+        for (var i = 0; i < 30 && b.Alive; i++)
+            sim.Weapons.StepBullets(0.1);
+
+        Assert.False(b.Alive, "the round expires");
+        Assert.Equal(integrityBefore, target.Integrity, 9);
+    }
+
     // --- Decoy → re-acquire (R7) ---------------------------------------------------
 
     [Fact]

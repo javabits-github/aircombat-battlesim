@@ -15,6 +15,12 @@ namespace AirCombat.Core.Weapons;
 /// keeps the legacy sight behaviour; the W5 lead-error term applies to every gun, and a
 /// spec-less round flies at the generic 1000 m/s, so its lead window is the reference
 /// one.</para>
+///
+/// <para>A round's damage is no longer all-or-nothing (C2): the sweep that detects the
+/// hit is coarse (a timestep artifact), but the damage scales with how close the round's
+/// path actually came — full inside the <see cref="LethalRadius"/>, tapering linearly to
+/// zero at the <see cref="SweepRadius"/> (the marginal-hit semantics; see
+/// <see cref="MarginalHitFactor"/>).</para>
 /// </summary>
 public static class GunPhysics
 {
@@ -38,6 +44,42 @@ public static class GunPhysics
 
     /// <summary>A wing-mounted gun's dispersion multiplier (its barrels are offset from the aim point).</summary>
     public const double WingDispersionFactor = 1.25;
+
+    /// <summary>
+    /// The sweep radius (m): the detection envelope of a gun round — a round whose path
+    /// passes within it of a target is a potential hit. A coarse value by necessity: at
+    /// 870 m/s a round moves 87 m per 0.1 s tick, so the hit test is a segment-vs-point
+    /// sweep, not a point intersection (the old literal 20 lived in
+    /// <c>WeaponsSystem.StepBullets</c>; C2 moved it here because the marginal-hit taper
+    /// and the detection edge are the same number — they live together now).
+    /// </summary>
+    public const double SweepRadius = 20.0;
+
+    /// <summary>
+    /// The lethal radius (m) of a gun round (C2): within it a round is a hit and deals
+    /// full damage. Beyond it — out to the <see cref="SweepRadius"/> — its effect tapers
+    /// linearly to zero: a round that passes 15 m off a fighter cannot do the damage of
+    /// one that passes through it. The old model dealt the full round damage for every
+    /// path within the sweep — the documented WWII gun-Pk lever (the hit miss-distance
+    /// p50 is 14.6 m, so most "hits" were marginal passes scoring full damage). A lumped
+    /// constant, like the missile's induced-drag factor: the true fragment pattern varies
+    /// with caliber and round type, but the reach that matters against a fighter-sized
+    /// target does not — the airframe's own radius (~1–2 m) plus the fragment/blast reach
+    /// (~5–6 m).
+    /// </summary>
+    public const double LethalRadius = 8.0;
+
+    /// <summary>
+    /// The marginal-hit damage factor (C2) for a round whose path passed
+    /// <paramref name="dist"/> meters from the target: 1.0 at or inside the
+    /// <see cref="LethalRadius"/>, tapering linearly to 0.0 at the
+    /// <see cref="SweepRadius"/> (clamped at both ends). The fraction of the round's
+    /// full damage it deals when it resolves against the target.
+    /// </summary>
+    public static double MarginalHitFactor(double dist) =>
+        dist <= LethalRadius
+            ? 1.0
+            : Math.Max(0.0, (SweepRadius - dist) / (SweepRadius - LethalRadius));
 
     /// <summary>
     /// The lumped defensive-maneuver acceleration (m/s², ≈2.5 g) that drives the lead-error

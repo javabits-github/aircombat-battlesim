@@ -534,7 +534,12 @@ public sealed class WeaponsSystem
         });
     }
 
-    /// <summary>Advance all live gun rounds: fly, expire, and resolve hits (swept).</summary>
+    /// <summary>
+    /// Advance all live gun rounds: fly, expire, and resolve hits (swept). A round that
+    /// passes within the <see cref="GunPhysics.SweepRadius"/> of a target deals its damage
+    /// scaled by the <see cref="GunPhysics.MarginalHitFactor"/> (C2: full inside the lethal
+    /// radius, tapering to zero at the sweep edge).
+    /// </summary>
     public void StepBullets(double dt)
     {
         foreach (var b in _sim.Bullets)
@@ -571,13 +576,18 @@ public sealed class WeaponsSystem
 
             // Swept proximity: the round's path segment this tick vs the target.
             var dist = PointToSegment(target.Pos, prev, b.Pos);
-            if (dist < 20)
+            if (dist < GunPhysics.SweepRadius)
             {
                 b.Alive = false;
                 var source = _sim.GetAircraft(b.LauncherId)?.Callsign ?? "?";
+                // C2: marginal-hit damage — the round's damage scales with how close its
+                // path actually came: full inside the lethal radius, tapering linearly to
+                // zero at the sweep edge (the old model dealt the full round damage for
+                // every path within the sweep — the documented WWII gun-Pk lever).
+                var damage = b.Damage * GunPhysics.MarginalHitFactor(dist);
                 // The target was alive (checked above), so if it is not after the damage
                 // the round delivered the killing blow.
-                ApplyDamage(target, b.Damage, source);
+                ApplyDamage(target, damage, source);
                 RecordShot(b, target.Alive ? ShotOutcome.Hit : ShotOutcome.Kill, dist);
             }
         }

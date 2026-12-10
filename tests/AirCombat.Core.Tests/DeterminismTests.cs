@@ -147,8 +147,17 @@ public class DeterminismTests
     /// outcomes, damage, and survivors change, and the fingerprint moved. The change is
     /// intended and deterministic — the same-seed determinism canary still passes — so
     /// the new golden is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-10 for C2 (the marginal-hit gun damage): a round's damage
+    /// now scales with how close its path actually came — full inside the 8 m lethal
+    /// radius, tapering linearly to zero at the 20 m sweep edge, instead of full damage
+    /// for every path inside the sweep. The canonical battle's merge-phase gun fights deal
+    /// less damage per round (the WWII gun-Pk lever — the hit miss-distance p50 is 11–15
+    /// m, outside the lethal radius), so their hit outcomes, damage, kills, and survivors
+    /// change, and the fingerprint moved. The change is intended (the gun-side analogue of
+    /// the missile's T2.2 miss-distance lethality) and deterministic — the same-seed
+    /// determinism canary still passes — so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "f66ff545f9ad525d1a0f0bee7a276c8e73fe0515803727f671646921fbdaf4b1";
+    private const string ModernBattleGolden = "f7090955cf66feac5f4b6913feeabe15d57d340efead4a2c4fbbf985dae4afb7";
 
     [Fact]
     [Trait("Category", "Slow")]

@@ -16,27 +16,25 @@ namespace AirCombat.Core.Tests;
 /// exit criterion). The canary asserts the guard matches the pinned set and pins the
 /// *current* anchor gap exactly.
 ///
-/// <para>After C1 (the weapons-expended RTB + the extended modern cap), the known gaps are:
-/// the five F-16vMig29 Pk anchors (AIM-120D 0.05666, AIM-9X 0.06226, R-73 0.02052 — all
-/// below the 0.1 floor; R-27 0 kills — below the 0.1 floor; and the gun 0.00518, above the
-/// 1/200 ceiling: the F-16's gun is marginally more lethal per round than the published
-/// Vietnam-era 20 mm references), the three F-22vSu35 missile Pk anchors (AIM-9X 0.06715,
-/// R-73 0.01124, R-77 0.02655 — below the 0.1 floor; the terminal Pk roll against a
-/// defending target is the limiter), and the two WWII anchors (the gun Pk 0.00201, above the
-/// 1/600 ceiling — the rate-weighted representative round is ~1.2× more lethal per round than
-/// the best published WWII figure, arc-crossing dominated; C2 owns it — and the TTFK 56.2 s,
-/// below the 1-minute floor, the gun-lethal opening exchanges). Closed: the F-22vSu35
-/// AIM-120D anchor (0.10009 ≥ 0.1) and gun anchor (0.00409 ≤ 1/200), and the F-16's
-/// kill-ratio anchor (2.46 ≥ 2.0). The guard is clean: the R-27, a dead weapon on the
-/// T4.2(b) baseline (828 shots, zero damaging hits), is live — 0 kills in 618 shots, but its
-/// gate-reach shots wound a target (the MiG-29's turn is weaker at altitude, so the R-27
-/// actually catches up) — so no guard check fails on the unmutated model. The decisive-end
-/// gap is closed: C1's weapons-expended RTB + the extended cap end 88/100 F16vMig29 and
-/// 46/100 F22vSu35 battles decisively (the re-measured pre-C1 truth was 4/100 and 2/100 —
-/// true wipeouts, not the 0 the docs carried forward), and the WWII dogfight stays at
-/// 100/100 (not banded — decisive ends are documented in validation.md and the roadmap).
-/// If a future unit closes any of these gaps, the pin fails on purpose: update the expected
-/// sets and the docs.</para>
+/// <para>After C2 (the marginal-hit gun damage — a round's damage scales with how close
+/// its path came: full inside the 8 m lethal radius, tapering to zero at the 20 m sweep
+/// edge), the known gaps are: the four F-16vMig29 Pk anchors (AIM-120D 0.06485, AIM-9X
+/// 0.06133, R-73 0.02505 — all below the 0.1 floor; R-27 0 kills — below the 0.1 floor),
+/// the four F-22vSu35 missile Pk anchors (AIM-120D 0.09109, AIM-9X 0.05779, R-73 0.0064,
+/// R-77 0.03585 — below the 0.1 floor; the AIM-120D re-opened on the C2 re-shaped
+/// dynamics — the terminal Pk roll against a defending target is the limiter), and the
+/// one WWII anchor (the TTFK 57.7 s, below the 1-minute floor — the first kill is
+/// pass-geometry limited, not damage limited; the design-space sweep measured it). Closed
+/// by C2: the WWII gun anchor (0.00201 → 0.00125, inside the 1/600 ceiling) and the F-16
+/// gun anchor (0.00518 → 0.00317, inside the 1/200 ceiling); the F-22 gun anchor (0.0023)
+/// and the F-16 kill-ratio anchor (3.12 ≥ 2.0) stay closed. The guard is *not* clean for
+/// the first time since T4.2(b): the F-16's R-27 is a dead weapon again on the C2
+/// baseline (641 shots, 0 damaging hits — the C1 "live" state was dynamics-dependent), so
+/// the dead-weapon guard fires on the unmutated F16vMig29 model; the WWII and F22 legs'
+/// guards are clean. The decisive-end counts move with the re-shaped dynamics (85/100
+/// F16vMig29, 27/100 F22vSu35, 100/100 WWII — not banded; documented in validation.md
+/// and the roadmap). If a future unit closes any of these gaps, the pin fails on purpose:
+/// update the expected sets and the docs.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 /// </summary>
 public class OutcomeDistributionTests
@@ -44,17 +42,18 @@ public class OutcomeDistributionTests
     [Fact, Trait("Category", "Slow")]
     public void F16_Vs_Mig29_The_Aggregate_Stays_In_Band() =>
         Assert_InBand(CanonicalEngagements.F16vMig29,
-            ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-27)", "Anchor Pk (R-73)", "Anchor Pk (gun)"]);
+            ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-27)", "Anchor Pk (R-73)"],
+            ["Dead weapon (R-27)"]);
 
     [Fact, Trait("Category", "Slow")]
     public void Spitfire_Vs_Bf109_The_Aggregate_Stays_In_Band() =>
         Assert_InBand(CanonicalEngagements.SpitfirevBf109,
-            ["Anchor Pk (gun)", "Anchor median time-to-first-kill"]);
+            ["Anchor median time-to-first-kill"]);
 
     [Fact, Trait("Category", "Slow")]
     public void F22_Vs_Su35_The_Aggregate_Stays_In_Band() =>
         Assert_InBand(CanonicalEngagements.F22vSu35,
-            ["Anchor Pk (AIM-9X)", "Anchor Pk (R-73)", "Anchor Pk (R-77)"]);
+            ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-73)", "Anchor Pk (R-77)"]);
 
     /// <summary>
     /// Run the engagement over the documented 100-seed baseline and assert: (1) the set
