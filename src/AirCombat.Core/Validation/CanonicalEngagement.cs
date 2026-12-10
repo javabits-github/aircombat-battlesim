@@ -58,7 +58,9 @@ public sealed record CanonicalEngagement
     /// <summary>The engage point's altitude (meters) — where the two sides converge.</summary>
     public double CenterAltitude { get; init; } = 9_000;
 
-    /// <summary>The battle cap in ticks (10k = 1000 s at the 0.1 s tick).</summary>
+    /// <summary>The battle cap in ticks (10k = 1000 s at the 0.1 s tick; the two modern
+    /// BVR engagements raise it to 25k — C1: the 400 km box needs the extra time for the
+    /// RTB home leg, the WWII dogfight resolves inside the default).</summary>
     public int MaxTicks { get; init; } = 10_000;
 
     /// <summary>Total aircraft per side (squadrons × count).</summary>

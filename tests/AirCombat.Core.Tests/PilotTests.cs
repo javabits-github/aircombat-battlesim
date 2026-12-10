@@ -394,7 +394,7 @@ public class PilotTests
     public void A_Fast_Jet_Merging_Gently_Does_Not_YoYo()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(gunAmmo: 300));
         a.Speed = 500; // > 0.8 * MaxSpeed (472)
         sim.Aircraft.Add(a);
         // 2 km out, 70° off the nose: inside visual range, but closing only ~171 m/s
@@ -626,8 +626,10 @@ public class PilotTests
         var sim = NewSim();
         // 300 m (below the 500 m minimum safe altitude) and descending. The state logic
         // (a search loiter toward the 0 m task point) would command a descent, but the
-        // terrain-avoidance check must override it with a hard pull-up.
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 300));
+        // terrain-avoidance check must override it with a hard pull-up. The gun keeps the
+        // jet out of C1's weapons-dry RTB, so the descent under test is the loiter's —
+        // not a return-home climb.
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 300), new Loadout(gunAmmo: 300));
         a.ClimbRate = -50; // descending
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -649,7 +651,9 @@ public class PilotTests
         var sim = NewSim();
         // 300 m (below the threshold) but *level* (not descending): the aircraft is not in
         // immediate danger, so the pull-up must not fire (it would waste energy climbing).
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 300));
+        // The gun keeps the jet out of C1's weapons-dry RTB, so the command under test is
+        // the loiter's descent — not a return-home climb.
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 300), new Loadout(gunAmmo: 300));
         a.ClimbRate = 0; // level flight
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };

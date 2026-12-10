@@ -208,9 +208,11 @@ public class AttritionTests
     {
         // The abort threshold sits below the launch-systems line: a glancing missile
         // hit (0.35 ≤ I < 0.5) strips the missiles but leaves the jet fighting with
-        // its gun — it does not abort. (0.34 aborts — the pair's other side.)
+        // its gun — it does not abort. (0.34 aborts — the pair's other side.) The gun
+        // is also what keeps the jet out of C1's weapons-dry RTB: the abort under test
+        // is the *damage* trigger, not the weapons trigger.
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), fuel: 2_000);
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(gunAmmo: 300), fuel: 2_000);
         a.Integrity = 0.40;
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -260,10 +262,11 @@ public class AttritionTests
         // damaged, aborts (RTB), flies home and lands — a landed jet is safe but no
         // longer flying, so the faction's flying count reaches zero and the battle is
         // decided. No kill was needed: a wing that bleeds damage runs out of fighters
-        // without a total wipeout. (The red jet exists so the result is unambiguous;
-        // it never fires.)
+        // without a total wipeout. The gun keeps the abort attributable to the *damage*
+        // trigger alone (C1: a weapons-dry jet RTBs regardless). The red jet exists so
+        // the flying-count end is unambiguous; it never fires.
         var sim = NewSim();
-        var blue = NewAircraft(sim, Faction.Blue, new Vec3(4_000, 4_000, 500)); // at its base, low
+        var blue = NewAircraft(sim, Faction.Blue, new Vec3(4_000, 4_000, 500), new Loadout(gunAmmo: 300)); // at its base, low
         blue.Integrity = 0.34;
         var red = NewAircraft(sim, Faction.Red, new Vec3(30_000, 30_000, 8_000)); // pilotless: wings-level, harmless
         sim.Aircraft.Add(blue); sim.Aircraft.Add(red);
@@ -278,7 +281,10 @@ public class AttritionTests
             sim.Tick(0.1);
 
         Assert.True(sim.BattleOver, "The battle should end once the last blue jet is home");
-        Assert.Equal("Red wins", sim.Result);
+        // C1 label fix: a landed jet is safe, not a loss — with a 0-0 kill exchange the
+        // done side *stands down* instead of losing. The old rule labelled the standing
+        // side the winner whenever the other side's jets had all landed.
+        Assert.Equal("Blue stands down", sim.Result);
         Assert.True(blue.Landed, "The aborted jet lands at base (it made it home, not a loss)");
         Assert.True(blue.Alive, "A landed jet is still Alive");
         Assert.Equal(0, sim.Events.Count(e => e.Type == SimEventType.Kill));

@@ -766,16 +766,27 @@ public sealed class Pilot
             _samBreakEngaged = false; // the RWR is quiet, or we left the envelope
         }
 
-        // 2. Return to base — fuel emergency or damage (T4.3c). Fuel: the distance-aware
-        // bingo level (the fuel needed to reach base at the current airspeed plus the
-        // reserve to hold on arrival; a jet far from base RTBs earlier than one near it).
-        // Damage: a badly damaged airframe (Integrity below the abort threshold) ends the
-        // sortie — the attrition feed (a wounded pilot flies home and lands instead of
-        // keeping the fight, so a faction that bleeds damage runs out of fighters; the
-        // battle-end check reads a landed jet as out of the fight). RTB is a discrete decision: held
-        // for the reaction time (the pilot keeps its current plan meanwhile); with
-        // ReactionTime == 0 it applies immediately.
-        if ((a.Fuel < BingoFuel(sim) || a.Integrity < AbortIntegrity) && State != PilotState.Rtb)
+        // 2. Return to base — fuel emergency, damage, or no weapons left (T4.3c, C1).
+        // Fuel: the distance-aware bingo level (the fuel needed to reach base at the
+        // current airspeed plus the reserve to hold on arrival; a jet far from base RTBs
+        // earlier than one near it). Damage: a badly damaged airframe (Integrity below the
+        // abort threshold) ends the sortie — the attrition feed (a wounded pilot flies home
+        // and lands instead of keeping the fight, so a faction that bleeds damage runs out
+        // of fighters; the battle-end check reads a landed jet as out of the fight).
+        // Weapons (C1): a jet with no air-to-air weapons left (no missiles — anti-radiation
+        // rounds are SEAD ground weapons — and no gun rounds) has no mission in the air
+        // fight: it goes home instead of ghosting (the measured BVR residual — dry jets sat
+        // in Engage/Loiter 200+ km from base for thousands of seconds while the battle timed
+        // out around them). One deferral: a pilot whose *last* shot is still in the air
+        // supports it to resolution first (the T2.1c post-launch crank — abandoning the crank
+        // while the missile flies would strand the last shot), so the trigger waits for the
+        // outgoing missile to resolve. RTB is a discrete decision: held for the reaction time
+        // (the pilot keeps its current plan meanwhile); with ReactionTime == 0 it applies
+        // immediately.
+        var weaponsExpended = !a.Loadout.HasAirToAirWeapons
+            && !sim.Missiles.Any(m => m.Alive && m.LauncherId == a.Id);
+        if ((a.Fuel < BingoFuel(sim) || a.Integrity < AbortIntegrity || weaponsExpended)
+            && State != PilotState.Rtb)
             SetState(sim, PilotState.Rtb, PendingKind.Rtb);
 
         switch (State)

@@ -28,6 +28,14 @@ public static class CanonicalEngagements
         Era = Era.Modern,
         BlueModel = "F-16 Fighting Falcon",
         RedModel = "MiG-29 Fulcrum",
+        // C1: the extended cap. The 400 km box puts the engagement area ~226 km from
+        // either base and the RTB home leg takes ~350–600 s, so the 10k cap timed out
+        // battles while jets were still flying home (zero landings at 10k on both jet
+        // legs). 25k ticks (2500 s) lets the fuel-bingo / damage / weapons-expended RTBs
+        // complete — the measured decisive-end count went 4/100 → ~17/20 (F16vMig29) at
+        // this cap. The WWII leg keeps the 10k default (its 20 km box and the props'
+        // short endurance resolve every battle inside it).
+        MaxTicks = 25_000,
     };
 
     /// <summary>Spitfire Mk IX (Blue) vs Bf 109 G-6 (Red), 8v8 on the WWII 20 km box, guns only.</summary>
@@ -50,6 +58,11 @@ public static class CanonicalEngagements
         Era = Era.Modern,
         BlueModel = "F-22 Raptor",
         RedModel = "Su-35S Flanker-E",
+        // C1: the extended cap (see F16vMig29) — the same 400 km geometry and the same
+        // RTB-home-leg arithmetic; the F-22/Su-35's 9000 kg fuel makes the fuel-bingo
+        // RTBs later still, so the cap matters more on this leg (measured 2/100 → ~9/20
+        // at 25k before the weapons-expended RTB landed).
+        MaxTicks = 25_000,
     };
 
     /// <summary>All canonical engagements, in order.</summary>

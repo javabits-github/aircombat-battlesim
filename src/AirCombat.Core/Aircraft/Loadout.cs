@@ -50,9 +50,12 @@ public sealed class Loadout
     }
 
     /// <summary>
-    /// Whether the aircraft can fight air-to-air: guns or any missile with rounds left.
+    /// Whether the aircraft can fight air-to-air: guns or any *air-to-air* missile with
+    /// rounds left. Anti-radiation missiles are SEAD (ground-attack) weapons — the same
+    /// filter the weapon-envelope check applies — so a jet carrying only ARMs has no air
+    /// fight left and counts as weapons-dry (C1's weapons-expended RTB trigger reads this).
     /// </summary>
-    public bool HasAirToAirWeapons => GunAmmo > 0 || Missiles.Any(ml => ml.Count > 0);
+    public bool HasAirToAirWeapons => GunAmmo > 0 || Missiles.Any(ml => ml.Count > 0 && !ml.Type.IsAntiRadiation);
 
     /// <summary>
     /// The first anti-radiation missile type (an ARM) with rounds left, or null if the

@@ -61,8 +61,8 @@ public class DefenderPolicyCrossCheckTests
     /// The tick cap (360 s): the live fly-out gets at least the gate model's own time
     /// budget (<see cref="MissileKinematics"/>'s <c>MaxTimeOfFlight</c> is 300 s), so a
     /// shot that is still flying at the cap is a model divergence, not a measurement
-    /// artifact. Measured: the longest is the AIM-120D beam chase (~305 s — the PN law
-    /// cannot convert a 90° beam aspect, the missile overshoots, spirals, and ends
+    /// artifact. Measured: the longest is the AIM-120D beam 25 km chase (282 s — the PN
+    /// law cannot convert a 90° beam aspect, the missile overshoots, spirals, and ends
     /// <see cref="ShotOutcome.OutOfEnergy"/>). A shot that does not resolve inside the cap
     /// is a finding, not a pass.
     /// </summary>
@@ -76,32 +76,38 @@ public class DefenderPolicyCrossCheckTests
     /// The pinned baseline — the measured summary lines (re-pin only deliberately, like
     /// the golden: the B1 policy extraction must leave every line identical; a change here
     /// is a behavior change in the gate or the live policy and needs the rationale).
-    /// Measured 2026-12-09: verdict agreement 8/12 — the gate is conservative on three
-    /// head-on shots it would refuse that the fly-out reaches (AIM-120D head-on 25 km,
-    /// AIM-9X head-on 10/25 km; the AIM-9X head-on 10 km Miss is a *reached* shot whose
-    /// Pk roll failed — safe for the fire gate), and optimistic on one (the AIM-120D beam
-    /// chase, where the PN law cannot convert a 90° aspect and the missile ends
-    /// OutOfEnergy at ~305 s). The divergence maxima are the two defender models'
-    /// coarseness: the gate
-    /// evades from launch (the live MAW only warns inside 7 km) with a representative
+    /// Re-pinned 2026-12-09 for C1 (the weapons-expended RTB): the unarmed defender now
+    /// flies home while evading, which moves the live fly-out details — the AIM-120D
+    /// head-on Kill/Hit resolves become Misses (the RTB-bound defender's evasion geometry),
+    /// the AIM-120D tail 25 km ends <see cref="ShotOutcome.TerrainImpact"/> instead of
+    /// OutOfEnergy, and the beam rows lose their evasions (the RTB home leg keeps the
+    /// missile outside the 7 km MAW band, so the live pilot never breaks and the missile
+    /// ends OutOfEnergy on its own energy budget). The verdict the test exists to guard is
+    /// unchanged: agreement 8/12, the same three conservative head-on shots (AIM-120D
+    /// head-on 25 km, AIM-9X head-on 10/25 km — the gate would refuse shots the fly-out
+    /// reaches; the AIM-9X head-on 10 km Miss is a *reached* shot whose Pk roll failed —
+    /// safe for the fire gate) and the same one optimistic beam chase (the AIM-120D beam
+    /// 10 km, where the PN law cannot convert a 90° aspect and the missile ends
+    /// OutOfEnergy). The divergence maxima are the two defender models' coarseness: the
+    /// gate evades from launch (the live MAW only warns inside 7 km) with a representative
     /// airframe's break/notch/extension profile, the live pilot flies its own full
     /// maneuver set (lag rolls, yo-yos, spirals, splits, scissors) on the real flight
     /// model.
     /// </summary>
     private static readonly string[] ExpectedBaseline =
     [
-        "AIM-120D head-on 10km gate=intercept live=Kill reached=True first=Notch n=1 max=(1820m,56m/s,58m)",
-        "AIM-120D head-on 25km gate=no-escape live=Hit reached=True first=Notch n=1 max=(6758m,46m/s,584m)",
-        "AIM-120D tail 10km gate=intercept live=Kill reached=True first=LagDisplacementRoll n=2 max=(2254m,7m/s,224m)",
-        "AIM-120D tail 25km gate=no-escape live=OutOfEnergy reached=False first=LowYoYo n=39 max=(43919m,46m/s,977m)",
-        "AIM-120D beam 10km gate=intercept live=OutOfEnergy reached=False first=Break n=12 max=(28583m,149m/s,1185m)",
-        "AIM-120D beam 25km gate=no-escape live=OutOfEnergy reached=False first=Break n=3 max=(50599m,107m/s,1129m)",
-        "AIM-9X head-on 10km gate=no-escape live=Miss reached=True first=LowYoYo n=4 max=(3717m,84m/s,303m)",
-        "AIM-9X head-on 25km gate=no-escape live=Hit reached=True first=DefensiveSpiral n=1 max=(10933m,32m/s,1009m)",
-        "AIM-9X tail 10km gate=no-escape live=Expired reached=False first=LagDisplacementRoll n=37 max=(19331m,120m/s,995m)",
-        "AIM-9X tail 25km gate=no-escape live=Expired reached=False first=LowYoYo n=15 max=(19531m,66m/s,892m)",
-        "AIM-9X beam 10km gate=no-escape live=OutOfEnergy reached=False first=Break n=2 max=(19354m,89m/s,1007m)",
-        "AIM-9X beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(18967m,124m/s,1179m)",
+        "AIM-120D head-on 10km gate=intercept live=Miss reached=True first=Notch n=1 max=(1744m,49m/s,61m)",
+        "AIM-120D head-on 25km gate=no-escape live=Miss reached=True first=Notch n=1 max=(6505m,37m/s,679m)",
+        "AIM-120D tail 10km gate=intercept live=Kill reached=True first=LagDisplacementRoll n=2 max=(2432m,7m/s,151m)",
+        "AIM-120D tail 25km gate=no-escape live=TerrainImpact reached=False first=Notch n=7 max=(23201m,117m/s,854m)",
+        "AIM-120D beam 10km gate=intercept live=OutOfEnergy reached=False first=none n=0 max=(35773m,129m/s,1091m)",
+        "AIM-120D beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(51231m,160m/s,954m)",
+        "AIM-9X head-on 10km gate=no-escape live=Miss reached=True first=DefensiveSpiral n=1 max=(3973m,43m/s,473m)",
+        "AIM-9X head-on 25km gate=no-escape live=Miss reached=True first=DefensiveSpiral n=1 max=(10951m,29m/s,1013m)",
+        "AIM-9X tail 10km gate=no-escape live=Expired reached=False first=LagDisplacementRoll n=39 max=(19335m,120m/s,877m)",
+        "AIM-9X tail 25km gate=no-escape live=Expired reached=False first=DefensiveSpiral n=8 max=(26699m,55m/s,994m)",
+        "AIM-9X beam 10km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(18149m,120m/s,1127m)",
+        "AIM-9X beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(18681m,119m/s,1276m)",
     ];
 
     private sealed record Telemetry(double Time, Vec3 Pos, double Speed);
@@ -216,7 +222,9 @@ public class DefenderPolicyCrossCheckTests
                     Order = new SquadronOrder { Kind = OrderKind.Engage,
                         Point = redStart + Vec3.FromHeading(redHeading) * 100_000 },
                     Skill = 0.55, Count = 1,
-                    // The defender carries nothing either: no return fire (nothing else
+                    // The defender carries nothing (C1): a weapons-dry jet now RTBs home,
+                    // so the comparison baseline is a defender that evades while bound for
+                    // base — the live policy as it stands. No return fire (nothing else
                     // flies to perturb the comparison) and no countermeasures (the gate's
                     // defender model has no decoy phase — a decoyed shot would not be a
                     // policy comparison). It is *free* to run its own evasion policy.

@@ -16,26 +16,27 @@ namespace AirCombat.Core.Tests;
 /// exit criterion). The canary asserts the guard matches the pinned set and pins the
 /// *current* anchor gap exactly.
 ///
-/// <para>After the Tier-4 exit work (W2.0–W5, the IR re-data, and the W4 gun re-anchor),
-/// the known gaps are: the three F-22vSu35 missile Pk anchors (AIM-9X 0.061, R-73 0.00951,
-/// R-77 0.0264 — still below the 0.1 floor; the terminal Pk roll against a defending target
-/// is the limiter), the F-16vMig29 leg is now *fully closed* (all anchors pass, including
-/// the AIM-120D 0.05718, the AIM-9X 0.06355, and the gun 0.00528 inside the re-anchored
-/// [0, 1/200] ceiling), the F-22vSu35 AIM-120D anchor is now *closed* (0.10491 ≥ 0.1),
-/// the WWII dogfight's time-to-first-kill anchor (56.2 s, below the 1-minute floor — the
-/// gun-lethal opening exchanges), and the WWII dogfight's gun Pk anchor (0.00200, above the
-/// 1/600 ceiling: the rate-weighted representative round is ~1.2× more lethal per round
-/// than the best published WWII figure — W5's range-degraded dispersion helped but the
-/// WWII residual is arc-crossing dominated; a separate lever is needed). The F-22's gun Pk
-/// anchor is *closed* (0.00382, inside [0, 1/200]). The F-16's kill-ratio anchor — the
-/// last non-Pk anchor gap of the BVR legs — is *closed* (2.31 ≥ 2.0). The guard is
-/// clean: the R-27, a dead weapon on the T4.2(b) baseline (828 shots, zero damaging
-/// hits), is live on the Tier-4 exit baseline — 0 kills in 554 shots, but its gate-reach
-/// shots wound a target (the MiG-29's turn is weaker at altitude, so the R-27 actually
-/// catches up) — so no guard check fails on the unmutated model. Neither jet leg ends a
-/// battle decisively inside the cap any more (the Tier-4 decisive-end gap — not
-/// banded, documented in validation.md and the roadmap). If a future unit closes any of
-/// these gaps, the pin fails on purpose: update the expected sets and the docs.</para>
+/// <para>After C1 (the weapons-expended RTB + the extended modern cap), the known gaps are:
+/// the five F-16vMig29 Pk anchors (AIM-120D 0.05666, AIM-9X 0.06226, R-73 0.02052 — all
+/// below the 0.1 floor; R-27 0 kills — below the 0.1 floor; and the gun 0.00518, above the
+/// 1/200 ceiling: the F-16's gun is marginally more lethal per round than the published
+/// Vietnam-era 20 mm references), the three F-22vSu35 missile Pk anchors (AIM-9X 0.06715,
+/// R-73 0.01124, R-77 0.02655 — below the 0.1 floor; the terminal Pk roll against a
+/// defending target is the limiter), and the two WWII anchors (the gun Pk 0.00201, above the
+/// 1/600 ceiling — the rate-weighted representative round is ~1.2× more lethal per round than
+/// the best published WWII figure, arc-crossing dominated; C2 owns it — and the TTFK 56.2 s,
+/// below the 1-minute floor, the gun-lethal opening exchanges). Closed: the F-22vSu35
+/// AIM-120D anchor (0.10009 ≥ 0.1) and gun anchor (0.00409 ≤ 1/200), and the F-16's
+/// kill-ratio anchor (2.46 ≥ 2.0). The guard is clean: the R-27, a dead weapon on the
+/// T4.2(b) baseline (828 shots, zero damaging hits), is live — 0 kills in 618 shots, but its
+/// gate-reach shots wound a target (the MiG-29's turn is weaker at altitude, so the R-27
+/// actually catches up) — so no guard check fails on the unmutated model. The decisive-end
+/// gap is closed: C1's weapons-expended RTB + the extended cap end 88/100 F16vMig29 and
+/// 46/100 F22vSu35 battles decisively (the re-measured pre-C1 truth was 4/100 and 2/100 —
+/// true wipeouts, not the 0 the docs carried forward), and the WWII dogfight stays at
+/// 100/100 (not banded — decisive ends are documented in validation.md and the roadmap).
+/// If a future unit closes any of these gaps, the pin fails on purpose: update the expected
+/// sets and the docs.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 /// </summary>
 public class OutcomeDistributionTests

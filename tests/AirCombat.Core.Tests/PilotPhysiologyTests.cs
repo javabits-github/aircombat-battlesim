@@ -285,7 +285,9 @@ public class PilotPhysiologyTests
     public void A_Gated_Maneuver_Starts_After_The_Reaction_Delay()
     {
         var sim = NewSim();
-        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        // The gun keeps the leader out of C1's weapons-dry RTB: the decision under test is
+        // the combat spread's, not a competing return-home decision on the same gate.
+        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(gunAmmo: 300));
         var wingman = NewAircraft(sim, Faction.Blue, new Vec3(19_500, 20_000, 8_000));
         var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 23_000, 8_000)); // 3 km ahead
         sim.Aircraft.Add(leader);

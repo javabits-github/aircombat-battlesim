@@ -495,9 +495,71 @@ public sealed class BattleSimulation
             }
             else
             {
-                Result = blueWiped ? "Red wins" : "Blue wins";
+                // One side is done, the other still flies. The old rule labelled the
+                // *other* side the winner whenever the done side's jets had all landed —
+                // a stand-down mislabel: the landed side survived, and the exchange may
+                // well have gone its way (measured: a 3-2 Blue kill win labelled "Red
+                // wins" when every Blue jet had landed safely). Label by the d2 kill
+                // convention (the one the W/L/T bands use, from the same source of truth —
+                // the shot records): the side with more aircraft kills wins; a done side
+                // whose wing was destroyed loses outright; on a kill tie the done side
+                // "stands down" — nobody destroyed more than the other, the battle ended
+                // because one wing withdrew.
+                Result = blueWiped
+                    ? LabelOneSidedEnd(AliveCount(Faction.Blue), doneIsBlue: true)
+                    : LabelOneSidedEnd(AliveCount(Faction.Red), doneIsBlue: false);
             }
             RaiseEvent(SimEventType.Wipeout, $"Battle over: {Result}");
         }
+    }
+
+    /// <summary>
+    /// The result label of a one-sided battle end (C1): <paramref name="doneAlive"/> is
+    /// the done side's alive count (0 = its wing was destroyed; > 0 = every survivor
+    /// landed — a stand-down, not a loss). A destroyed wing loses outright; a standing-
+    /// down wing's outcome follows the kill exchange (the d2 convention, from the shot
+    /// records — aircraft victims only, overkill deduped per victim), and a kill tie is
+    /// a stand-down, not a win for either side.
+    /// </summary>
+    /// <param name="doneAlive">The done side's alive (landed-or-flying) aircraft count.</param>
+    /// <param name="doneIsBlue">True when Blue is the done side, false when Red is.</param>
+    private string LabelOneSidedEnd(int doneAlive, bool doneIsBlue)
+    {
+        if (doneAlive == 0)
+            return doneIsBlue ? "Red wins" : "Blue wins"; // the done side's wing was destroyed
+
+        var (blueKills, redKills) = AircraftKillTally();
+        // blueKills = Red aircraft destroyed by Blue; redKills = Blue aircraft destroyed by Red.
+        var doneKills = doneIsBlue ? blueKills : redKills;
+        var otherKills = doneIsBlue ? redKills : blueKills;
+        if (doneKills > otherKills)
+            return doneIsBlue ? "Blue wins" : "Red wins"; // the done side won the exchange and survived
+        if (doneKills < otherKills)
+            return doneIsBlue ? "Red wins" : "Blue wins"; // the other side won the exchange
+        return doneIsBlue ? "Blue stands down" : "Red stands down"; // a kill tie: nobody won
+    }
+
+    /// <summary>
+    /// The per-faction aircraft-kill tally from the shot records — the same source of
+    /// truth as the validation harness (<c>Validation/EngagementOutcome</c>): a kill
+    /// shot's target is the victim, a ground-unit kill is not an aircraft loss, and
+    /// overkill dedupes per victim (several kill shots can name one dying jet). Returns
+    /// (BlueKills, RedKills) with the d2 convention: BlueKills = Red aircraft destroyed
+    /// by Blue weapons. Diagnostic-free by construction (Shot records never touch the
+    /// RNG), so it cannot perturb the deterministic battle.
+    /// </summary>
+    private (int BlueKills, int RedKills) AircraftKillTally()
+    {
+        var blueVictims = new HashSet<int>(); // Blue aircraft lost — Red's score
+        var redVictims = new HashSet<int>();   // Red aircraft lost — Blue's score
+        foreach (var s in ShotRecords)
+        {
+            if (s.Outcome != ShotOutcome.Kill || s.TargetId is not { } victimId) continue;
+            var victim = GetAircraft(victimId);
+            if (victim is null) continue; // a ground-unit kill, not an aircraft loss
+            if (victim.Faction == Faction.Blue) blueVictims.Add(victimId);
+            else redVictims.Add(victimId);
+        }
+        return (redVictims.Count, blueVictims.Count);
     }
 }
