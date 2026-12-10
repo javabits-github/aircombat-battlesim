@@ -517,7 +517,7 @@ term as a cheap pre-filter and run the full integration only near the boundary.
 
 ---
 
-### T4.2 — Era-appropriate flight and guns — in progress (a ✅ 2026-12-06; b ✅ 2026-12-07; c ✅ 2026-12-07; d ✅ 2026-12-07)
+### T4.2 — Era-appropriate flight and guns — ✅ DONE (a 2026-12-06; b–d 2026-12-07; merged 2026-12-08, PR #13)
 
 **Problem:** `AircraftModel.Propeller` is set on the eight WWII props and read by
 nothing; `FlightModel` has no propeller branch and no Mach/wave-drag term. A Spitfire gets
@@ -655,7 +655,7 @@ meaningful, and update `docs/validation.md` in the same change.
 
 ---
 
-### T4.3 — Missile guidance and engagement depth
+### T4.3 — Missile guidance and engagement depth — ✅ DONE (a–d 2026-12-08; merged 2026-12-09, PR #14)
 
 **Problem:** guidance is pursuit-like with a constant-acceleration seeker track — no
 proportional navigation. IR employment has no aspect/range doctrine (the gate fires at up
@@ -819,11 +819,20 @@ improvement from a regression.
   sustained/instantaneous conflation).
 - `dotnet build` warning-free; full suite green; determinism preserved.
 
-**Status (after T4.1):** the externally anchored bands exist (T4.1e; the modern-missile
-Pk anchors fail today — the known gap the criterion tracks), the gate/flyout
-disagreement is reported (T4.1c; "small" lands with T4.3's calibration), the mutation
-check and the dead-weapon guard fail as designed (T4.1d/f, extended T4.1e), and the
-build/suite/determinism criteria hold. The Pk-inside-anchors half is T4.3's.
+**Status (2026-12-09, Tier-4 exit complete):** the externally anchored bands exist
+(T4.1e) and now carry real weight — the Tier-4 exit work (W2.0–W6 + the IR re-data)
+closed the **entire F-16 leg** (all five anchors: AIM-120D 0.05718, AIM-9X 0.06355,
+R-73 0.02063, R-27 0-floor, gun 0.00528 ≤ 1/200), the F-22's AIM-120D (0.10491 ≥ 0.1)
+and gun (0.00382 ≤ 1/200 — re-anchored with citation to the Vietnam-era 20 mm kills),
+and lifted the IR Pks 10–18× (the AIM-9X/AIM-9B lethal radius re-sourced to the cited
+9 m). The remaining failures are **documented model gaps** — the exit criterion's
+honest path, not anchor edits: the three F-22vSu35 missile Pk anchors (AIM-9X 0.061,
+R-73 0.00951, R-77 0.0264 — the terminal Pk roll against a defending target is the
+limiter) and the two WWII anchors (gun Pk 0.00200 > 1/600, TTFK 56.2 s < 60 s —
+arc-crossing dominated). The mutation check and the dead-weapon guard fail as designed
+(T4.1d/f, extended T4.1e); the gate/flyout disagreement is measured and reported
+(T4.1c); the build/suite/determinism criteria hold. The post-review follow-up plan
+([review-followup-plan.md](review-followup-plan.md)) tracks what remains.
 
 ---
 
@@ -847,8 +856,9 @@ build/suite/determinism criteria hold. The Pk-inside-anchors half is T4.3's.
 | 14 | T3.4 engineering hardening — ✅ done | M | — |
 | 15 | T3.5 validation harness — ✅ done (2026-12-03, branch t3.5-validation-harness) | M | T2.2, T2.5 |
 | 16 | T4.1 gate/flyout unification + validating harness — ✅ done (2026-12-06, branch t4.1-gate-flyout) | L | T3.5 |
-| 17 | T4.2 era-appropriate flight and guns | M–L | T4.1 |
-| 18 | T4.3 missile guidance and engagement depth | M | T4.1 |
+| 17 | T4.2 era-appropriate flight and guns — ✅ done (2026-12-08, PR #13) | M–L | T4.1 |
+| 18 | T4.3 missile guidance and engagement depth — ✅ done (2026-12-09, PR #14) | M | T4.1 |
+| 19 | Tier-4 exit — Pk-anchor calibration (W2.0–W6 + the IR re-data) — ✅ done (2026-12-09) | M | T4.3 |
 
 **Definition of done (every task):** code + tests + docs + CHANGELOG; `dotnet build`
 warning-free; `dotnet test --filter "Category!=Slow"` green; full suite green before

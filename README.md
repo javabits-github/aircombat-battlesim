@@ -107,9 +107,9 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
   props (P-51D, Spitfire, Corsair, Yak-9, Bf 109, Fw 190, Zero, Bf 110), and eight cold-war
   jets (F-86F, F-4C, F-5E, F-104S, MiG-15, MiG-21, Su-15, MiG-23). Each names its default
   missiles (resolved against the missile catalog).
-- `data/missiles/*.json` — twenty-four missile types (four generics + twenty named
-  real-world missiles, incl. the cold-war AIM-9B, AIM-7B, AIM-4C, R-3, R-5): name, Fox
-  number, radar-vs-IR guidance, and tuning. A new missile is a new file here.
+- `data/missiles/*.json` — twenty-five missile types (five generics — IR, SARH, ARH, SAM,
+  ARM — + twenty named real-world missiles, incl. the cold-war AIM-9B, AIM-7B, AIM-4C,
+  R-3, R-5): name, Fox number, radar-vs-IR guidance, and tuning. A new missile is a new file here.
 - `data/maps/*.json` — nine maps (flat + heightmap) with bases and a WGS84 origin.
 
 How to add a new aircraft, missile, or map is in
@@ -206,7 +206,7 @@ every push to `main` and on PRs.
 │   └── review-followup-plan.md # the post-review implementation plan (tracks A-D)
 ├── data/
 │   ├── aircraft/        # 34 aircraft model JSON files (modern + WWII + cold war)
-│   ├── missiles/        # 24 missile type JSON files
+│   ├── missiles/        # 25 missile type JSON files
 │   └── maps/            # 9 map JSON files (flat + heightmap)
 ├── src/
 │   ├── AirCombat.Core/  # the simulation (zero NuGet deps)
