@@ -3,6 +3,51 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **C5 — named ARM content + bombs: the HARM family replaces the placeholder**
+      (2026-12-10, code `e71d8eb`). The plan's named-weapon unit: the generic `arm.json`
+      placeholder (a 150 km range stand-in) is replaced by the named AGM-88 HARM family +
+      bombs, closing the SEAD reachability gap C4 measured and pinned as a failing anchor.
+      The naval-strike half stays deferred (C5's bombs are air-to-ground, not anti-ship).
+  - **The data:** `arm.json` deleted; five named JSONs added — AGM-88C + AGM-88E (2× each,
+    F-15EX), Kh-31P (2×, Su-30SM), CBU-87 + Mk-82 bombs (2× each, F-15EX, `IsBomb`-flagged
+    with the blast radius as the lethal radius). The ARMs carry the C4 reachability fix
+    (seeker range = launch range — 148 km C/E, 110 km Kh-31P — at Mach 2.5).
+  - **The machinery:** a ballistic gravity-only bomb release solution
+    (`WeaponsSystem.TryDropBomb`/`StepBomb`/`DetonateBomb` — trapezoidal integration,
+    terrain-impact detonation, area damage reusing the lethal-radius model) + a CCIP-style
+    release gate (`PilotWeaponEmployment.TryBomb`/`PredictBombImpact`) + `Loadout.GetBombs()`;
+    `MissileType.IsBomb` + a loader exemption for the missile-only fields. No new tactic
+    state (a side action like TrySead).
+  - **Determinism fixes (ride-along):** `MissileCatalog.FindIr()` excludes bombs (the
+    lockRange-0 files had hijacked the pick and blanked every aircraft's IR lock range) and
+    `LoadDirectory` sorts ordinal (the catalog order was a latent determinism hazard). The
+    pure-air legs are order-neutral (the IR lock range is unchanged: R-3 → AIM-9B, both 3000).
+  - **The dead-weapon guard's TargetLost exemption:** the AGM-88E fires 1600× with 0 damaging
+    hits — salvo overkill (the battery died to an AGM-88C first), not a dead weapon. Each
+    `Shot`/`Missile` gains a `LaunchTargetId` (the launch designation, never overwritten);
+    `EngagementOutcome.FromSimulation` counts a shot's `TargetLost` when the missile no longer
+    pursues its designation and a different shot destroyed it. `ValidationMatrix.Check` exempts
+    a weapon only when every shot was overkill — ARM-only by construction, so a genuinely dead
+    weapon (the zeroed-motor case) stays detectable.
+  - **The baseline (100 seeds, all identical):** stand-off suppression — the salvo goes out at
+    110–148 km, the first AGM-88C kills the fixed battery at t≈514 s while the package is still
+    ~40 km away, the battery never fires (0 of 8 missiles), 100/100 decisive loss-free
+    stand-downs, 8/8 jets land, loss exchange 0.0 per site (the C4 0.14 gap closed). AGM-88C
+    Pk 0.0625 (the same effectiveness under its real name); AGM-88E 0/1600 (overkill); SAM 0
+    shots; bombs 0 released (the battle-level geometry is binding — the unit canaries pin the
+    mechanism).
+  - **Bands (the thirteenth ±20% re-derivation, the first to rewrite an engagement's
+    character):** the Red kill-rate band drops to the [0, 0] pin, the TTFK + SAM Pk bands drop,
+    the AGM-88C band ([0.05, 0.075]) survives the re-key, the AGM-88E is pinned by the
+    TargetLost exemption instead of a Pk band, the ground-kill rate ([0.8, 1.2]) is unchanged.
+  - **Anchors:** the loss exchange [0, 0.1] **closes** at 0.0; the AGM-88C Pk [0.2, 0.4]
+    (re-keyed from "ARM") still fails at 0.0625 (flyout attrition on re-targeted follow-ons,
+    not reachability); the SAM Pk [0.009, 0.057] is unmeasurable (the SAM never fires). The
+    SEAD leg's failing-anchor set changes identity, not count (2 → 2).
+  - **Golden + pure-air legs:** the golden re-pinned (`f7090955…` → `dd67b55d…`) — ModernBattle
+    fields both airframes over ground, so the SEAD/bomb employment moves the fingerprint. The
+    three pure-air legs are untouched (no leg fields an F-15EX/Su-30SM; the sorted catalog is
+    order-neutral). Full suite 1,122 tests, 0 failed.
 - [x] **C4 — combined-arms validation: the F-15EX strike package vs SAM network (SEAD)**
       (2026-12-10, code `1d68af6`). The plan's combined-arms unit: a canonical SEAD
       engagement with external anchors (published loss-exchange ratios where they exist).

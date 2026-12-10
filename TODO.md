@@ -135,7 +135,23 @@ it per the W6 convention).
        inside the Vietnam SA-2 band); bands re-derived a twelfth time; golden byte-
        identical. Naval strike deferred (ships invincible by design — M9; no anti-ship
        weapons until C5+))
-- [ ] **C3, C5–C8** — residual Pk (optional), ARM content, replay, radar sweeps, WASM
+- [x] **C5 — named ARM content + bombs: stand-off suppression** (done 2026-12-10:
+       `e71d8eb` — `arm.json` deleted; AGM-88C/E (F-15EX) + Kh-31P (Su-30SM) + CBU-87/
+       Mk-82 bombs (`IsBomb`, ballistic release + CCIP gate) added. The ARMs carry the C4
+       reachability fix (seeker = launch range, 148 km at Mach 2.5), closing the gap C4
+       pinned. Re-measurement rewrites the leg: **stand-off suppression** — the first
+       AGM-88C kills the fixed battery at 110–148 km before the package enters the SAM
+       envelope (0 of 8 SAM missiles fired), loss-exchange anchor **closes** (0.0 vs
+       [0, 0.1] — the C4 0.14 gap closed), 100/100 loss-free stand-downs, 8/8 land.
+       AGM-88C Pk anchor still fails (0.0625 < 0.2 — flyout attrition on re-targeted
+       follow-ons, not reachability); SAM anchor unmeasurable (the SAM never fires); the
+       AGM-88E's 0-kill baseline is exempted by the guard's new `TargetLost` evidence
+       (salvo overkill ≠ dead weapon; ARM-only by construction, so a dead weapon stays
+       detectable). Bands re-derived a thirteenth time; golden re-pinned (`dd67b55d…`).
+       Determinism fixes: `FindIr()` excludes bombs + `LoadDirectory` sorts ordinal (pure-
+       air legs untouched — the IR lock range is unchanged). Naval strike stays deferred
+       (bombs are air-to-ground, not anti-ship))
+- [ ] **C3, C6–C8** — residual Pk (optional), replay, radar sweeps, WASM
       smoke — see the plan for sizing + decision points
 - [x] **Backfill the Tier-4 exit CHANGELOG entries** (`bb98279`–`5119c3a` — done 2026-12-09: one
       backfilled entry, per-commit sub-bullets from the commit log + the W6 baseline summary)

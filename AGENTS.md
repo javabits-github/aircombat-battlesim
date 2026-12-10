@@ -35,7 +35,7 @@ The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet
 | `tests/AirCombat.MapGen.Tests` | xunit tests for the map generator's pure logic (CLI parsing, cell geometry, grid→JSON round-trip, elevation sources, preview). |
 | `tools/AirCombat.MapGen` | Console tool: generate a `data/maps/*.json` map (real SRTM elevation via OpenTopoData, or a local grid file) + an elevation-shaded SVG preview. References Core; no NuGet deps. |
 | `data/aircraft/` | 34 aircraft model JSON files across three eras: the Fencer + 17 modern (F-35C/A, F-22, F-15EX, F-16, F/A-18F, Typhoon, Rafale, Gripen, Su-35, Su-30SM, Su-34, MiG-29, MiG-31, MiG-35, J-20, J-10C), 8 WWII props (P-51D, Spitfire, Corsair, Yak-9, Bf 109, Fw 190, Zero, Bf 110), 8 cold-war jets (F-86F, F-4C, F-5E, F-104S, MiG-15, MiG-21, Su-15, MiG-23). Each names its default missiles. |
-| `data/missiles/` | 25 missile type JSON files (five generics — IR, SARH, ARH, SAM, ARM — + twenty named real-world missiles, incl. the cold-war AIM-9B/AIM-7B/AIM-4C/R-3/R-5). A new missile is a new file here. |
+| `data/missiles/` | 29 missile type JSON files (four generics — IR, SARH, ARH, SAM — + twenty-five named real-world weapons, incl. the cold-war AIM-9B/AIM-7B/AIM-4C/R-3/R-5 and the C5 named ARM family AGM-88C/AGM-88E/Kh-31P + the CBU-87/Mk-82 bombs, `isBomb`-flagged). A new missile is a new file here. |
 
 ## Core architecture
 

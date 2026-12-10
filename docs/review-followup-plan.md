@@ -285,14 +285,26 @@ for a naval-strike engagement to strike today — ships are invincible *by desig
 a Later feature") and no anti-ship weapons exist (bombs are C5). A naval-strike leg would
 measure all zeros. It lands when ship damageability + anti-ship munitions exist (C5+).
 
-### C5 — Named ARM content + bombs — M, low risk (data-driven)
+### C5 — Named ARM content + bombs — M, low risk (data-driven) — **done 2026-12-10**
 Named AGM-88 HARM-family missiles + bombs (unguided/cluster) for DEAD, replacing the
 generic `arm.json` placeholder (whose 150 km range is a stand-in). The open SEAD TODO.
-(C4 measured the placeholder's reachability gap and pinned it as a failing anchor — the
-ARM Pk sits at 0.0625 against the published Desert Storm HARM record of ~0.2–0.28,
-because the 150 km launch envelope outruns the 40 km seeker acquisition with no midcourse
-update for ground emitters; 87% of ARM shots terrain-impact. C5's named HARM content is
-what closes that gap.)
+
+**Done:** `arm.json` deleted; five named JSONs added — AGM-88C + AGM-88E (2× each, F-15EX),
+Kh-31P (2×, Su-30SM), and the CBU-87 + Mk-82 bombs (2× each, F-15EX, `IsBomb`-flagged with a
+ballistic gravity-only release solution + a CCIP-style drop gate). The ARMs carry the C4
+reachability fix (seeker range = launch range, 148 km at Mach 2.5), closing the gap C4 pinned.
+The re-measurement rewrites the leg's character: **stand-off suppression** — the first AGM-88C
+kills the fixed battery at 110–148 km before the package enters the SAM envelope (0 of 8 SAM
+missiles fired), so the loss-exchange anchor **closes** (0.0 vs [0, 0.1]; the C4 0.14 gap is
+closed), 100/100 battles are loss-free stand-downs, and all 8 jets land. The AGM-88C Pk anchor
+still fails (0.0625 < 0.2) — now on flyout attrition on re-targeted follow-ons (salvo overkill)
+rather than reachability; the SAM anchor is unmeasurable (the SAM never fires). The AGM-88E's
+0-kill baseline is exempted from the dead-weapon guard by the new `TargetLost` evidence (salvo
+overkill ≠ dead weapon; the exemption is ARM-only by construction, so a genuinely dead weapon
+stays detectable). Bands re-derived a thirteenth time; the golden re-pinned (`dd67b55d…`). Two
+determinism fixes ride along: `FindIr()` excludes bombs and `LoadDirectory` sorts ordinal (the
+pure-air legs are untouched — the IR lock range is unchanged). Naval strike stays deferred
+(bombs are air-to-ground, not anti-ship).
 
 ### C6 — Replay files — M, low risk
 Seed + input log → replayable session (cheap under determinism). Acceptance: record +

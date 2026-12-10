@@ -294,6 +294,29 @@ close where C2 was scoped: WWII 0.00201 → 0.00125 (1/600) and F-16 0.00518 →
 (1/200); the F-22 gun (0.0023) stays inside. The anchor-gap set moves F16 5 → 4, WWII
 2 → 1, F22 3 → 4 (the current status is in [`validation.md`](validation.md)).
 
+**C4 re-derived them a twelfth time** (the first combined-arms measurement: the SEAD leg's
+baseline is structurally one-sided, so the Blue kill-rate band is the [0, 0] pin of the
+one-sidedness rather than a ±20% widening of a positive baseline; the ground-kill rate is the
+first *ground* quantity banded ([0.8, 1.2]); the TTFK band carries the small-n caveat
+(n=13 — the first *SAM shootdown*)): the same ±20% rule, the same character, a new (and first
+ground) baseline. The ARM/SAM Pk bands pin the placeholder's measured values ([0.05, 0.075] /
+[0.010163, 0.015245]).
+
+**C5 re-derived them a thirteenth time** (the named HARM content + bombs — the first
+re-derivation to rewrite an engagement's *character*: the C4 reachability fix (seeker range =
+launch range) at Mach 2.5 turns the SEAD leg into stand-off suppression, so the Red kill-rate
+band drops to the [0, 0] pin of a 0 baseline (the battery dies before the package enters its
+SAM envelope), the TTFK band drops (no aircraft kill in any battle), the SAM Pk band drops
+(the SAM never fires), and the AGM-88E's 0-kill baseline is pinned by the dead-weapon guard's
+new TargetLost exemption instead of a Pk band): the same ±20% rule, the same character (the
+two 0-baseline pins excepted), new baselines. The AGM-88C Pk band ([0.05, 0.075]) survives
+the re-key (the same 0.0625 effectiveness under its real name); the loss-exchange anchor
+closes (0.0 — stand-off suppression is loss-free). The three pure-air legs are untouched (no
+leg fields an F-15EX/Su-30SM, and the sorted catalog order the FindIr determinism fix
+introduces picks the same IR lock range it always did — R-3 → AIM-9B, both 3000). The
+SEAD leg's anchor-gap set changes identity, not count: 2 → 2 (ARM Pk + loss exchange →
+AGM-88C Pk + the never-fired SAM).
+
 ## The AIM-120D Pk trajectory (as of T4.3(d))
 
 
@@ -578,6 +601,90 @@ golden ModernBattle contains ARM-vs-ground activity against the generic `arm.jso
 placeholder, so an ARM content change would re-pin the golden — C5 owns replacing it with
 the named HARM-family missiles (the plan's text), and C4 measured and pinned the placeholder's
 gap for it.
+
+## C5 — named ARM content + bombs: stand-off suppression (2026-12-10)
+
+**Unit:** Track C, C5 — named ARM content + bombs (the plan: "Named AGM-88 HARM-family
+missiles + bombs (unguided/cluster) for DEAD, replacing the generic `arm.json` placeholder
+whose 150 km range is a stand-in. The open SEAD TODO."). The naval-strike half stays
+deferred (ships invincible by design — TODO M9; C5's bombs are air-to-ground, not anti-ship,
+and no anti-ship weapon exists yet).
+
+**What changed (data + machinery — the golden re-pinned):** the generic `arm.json` placeholder
+is **deleted** and replaced by five named missile JSONs: **AGM-88C** + **AGM-88E** (the HARM
+family, 2× each on the F-15EX) and **Kh-31P** (2× on the Su-30SM), plus the **CBU-87** +
+**Mk-82** bombs (2× each on the F-15EX). The ARMs carry the C4 reachability fix (seeker range
+= launch range — 148 km C/E, 110 km Kh-31P — at Mach 2.5), the gap C4 measured and pinned as
+a failing anchor. The bombs are new machinery: an `IsBomb` flag on `MissileType` (with a
+loader exemption for the missile-only fields), a ballistic gravity-only release solution
+(`WeaponsSystem.TryDropBomb`/`StepBomb`/`DetonateBomb`, a CCIP-style gate in
+`PilotWeaponEmployment.TryBomb`), and the `Loadout.GetBombs()` accessor. Two determinism
+fixes ride along: `MissileCatalog.FindIr()` now excludes bombs (the lockRange-0 bomb files had
+hijacked the pick and blanked every aircraft's IR lock range), and `LoadDirectory` sorts
+ordinal (the catalog's enumeration order was a latent determinism hazard — filesystem order
+varies by machine and shifted when the bomb files were added).
+
+**The baseline (100 seeds, all identical):** the C4 reachability fix at Mach 2.5 rewrites the
+leg's character — **stand-off suppression**. The salvo goes out at 110–148 km (t≈340–470 s);
+the first AGM-88C kills the fixed battery at t≈514 s while the package is still ~40 km away,
+before the battery ever fires (0 of 8 missiles — the package stays outside its launch envelope
+the whole way in). All 100 battles are identical: 100/100 decisive loss-free stand-downs,
+8/8 jets land, loss exchange 0.0 per site destroyed (the C4 gap of 0.14 closed). The
+ground-kill rate is unchanged (1.0 — the EW radar + mobile SAM survive). Per-weapon: AGM-88C
+100/1600, Pk 0.0625 (the same effectiveness under its real name — 1096 expired, 400
+terrain-impact, 100 kill, 4 miss); AGM-88E 0/1600 (salvo overkill — every E re-targets a
+distant emitter after the battery is dead; 892 expired, 708 terrain-impact); SAM 0 shots
+(never fires); bombs 0 released (the battle-level geometry is binding — the 9 km-altitude
+ballistic solution drifts ~13 km downrange and the route passes 4.5–46.6 km from the targets;
+the mechanism is pinned by the unit canaries, `BombTests`, not the matrix). The Kh-31P is
+content only — the canonical engagement fields no Su-30SM (it is exercised by the golden
+`ModernBattle`, which fields both airframes over ground).
+
+**Bands (the thirteenth re-derivation):** ±20%, character-preserving, on the new baseline —
+the first to rewrite an engagement's *character*. The Red kill-rate band drops to the [0, 0]
+pin of a 0 baseline (stand-off suppression); the TTFK band drops (no aircraft kill in any
+battle); the SAM Pk band drops (the SAM never fires). The AGM-88C Pk band ([0.05, 0.075])
+survives the re-key (the same 0.0625). The AGM-88E carries no Pk band — its 0-kill baseline
+is pinned by the dead-weapon guard's new TargetLost exemption instead. The ground-kill rate is
+unchanged ([0.8, 1.2], base 1.0).
+
+**The dead-weapon guard's TargetLost exemption (the C5 machinery change):** the AGM-88E fires
+1600× with 0 damaging hits — but that is **salvo overkill**, not a dead weapon: the battery
+dies to the C's first, so every E re-targets a distant emitter and attrites. The guard would
+otherwise fail the leg. C5 adds the evidence that distinguishes overkill from a dead flyout:
+each `Shot`/`Missile` now carries a `LaunchTargetId` (the launch designation, never
+overwritten — unlike `OriginalTargetId`, which ARM re-selection overwrites), and
+`EngagementOutcome.FromSimulation` counts a shot's `TargetLost` when (1) the missile no longer
+pursues its launch designation (an ARM re-selected away or went dark) **and** (2) a
+*different* shot destroyed that designation at or before resolution (index-based self-exclusion;
+a same-weapon sibling counts — salvo overkill is overkill). The guard exempts a weapon only
+when `TargetLost >= Shots` (every shot overkill). The exemption is **ARM-only by construction**
+— non-ARM missiles never diverge from their launch designation, so a genuinely dead weapon
+stays detectable: a zeroed-motor AGM-88C still trips the guard (its shots can't reach, the
+battery survives, TargetLost stays 0), and the `MutationCheckTests` canary (F16vMig29 — no
+F-15EX fielded) is untouched. Pinned by the `ShotRecordTests` TargetLost test +
+`ValidationMatrixTests.An_All_Overkill_Weapon_Is_Exempted_From_The_Guard` /
+`One_Shot_That_Faced_A_Surviving_Target_Trips_The_Guard`.
+
+**Anchors:** the **loss exchange** [0, 0.1] **closes** at 0.0 (stand-off suppression is
+loss-free — the C4 gap closed). The **AGM-88C Pk** [0.2, 0.4] (the Desert Storm HARM record,
+re-keyed from "ARM") **still fails** at 0.0625 — now on flyout attrition on re-targeted
+follow-ons (salvo overkill) rather than the placeholder's reachability gap (which the named
+content closes). The **SAM Pk** [0.009, 0.057] (Momyer's Vietnam SA-2 table) is now
+**unmeasurable** — the SAM never fires, so the anchor's positive floor cannot be exercised (a
+documented gap, not a regression). The SEAD leg's failing-anchor set changes identity, not
+count: 2 → 2 (ARM Pk + loss exchange → AGM-88C Pk + never-fired SAM).
+
+**Golden + pure-air legs:** the golden re-pinned (`f7090955…` → `dd67b55d…`) — the canonical
+`ModernBattle` fields both airframes (F-15EX Blue, Su-30SM Red) over ground, so the SEAD and
+bomb employment changes the event sequence (the ARMs' 148 km seeker reach and Mach 2.5
+fly-out replace the 40 km subsonic placeholder's; the bomb drop solution is new machinery).
+The sorted catalog load is order-neutral here — the IR lock range it feeds is unchanged
+(R-3 → AIM-9B, both 3000; the sensors read only the lock range). The three pure-air legs are
+untouched: no leg fields an F-15EX/Su-30SM (so the C5 loadout content cannot move them) and
+the `OutcomeDistributionTests` pure-air pins are unchanged. The `SeadBattleTests` ModernBattle
+seed-1002 pin still resolves the full chain (armLaunches > 0, armGroundHits > 0,
+groundUnitsDestroyed > 0) under C5.
 
 ## The decisive-end counts (history)
 
