@@ -43,11 +43,7 @@ internal sealed class PilotWeaponEmployment
     // successful launch; decremented each tick (TickCooldowns) so it expires regardless of
     // state. Applied by the pilot's DoAttack (crank after the intercept navigation) while
     // the pilot still has the fuel for it (PostLaunchCrankArmed).
-    private double _postLaunchCrank;
-    // How long the post-launch afterburner runs (seconds). A fighter cranks for a few
-    // seconds after a launch to build the energy to escape a counter-attack; 15 s is a
-    // generous window that covers the post-launch spread + the first counter-attack.
-    private const double PostLaunchCrankDuration = 15.0;
+    private double _postLaunchCrank; // the duration is Tuning.Pilot.PostLaunchCrankDuration (B3)
     // SEAD (T3.2(c)): per-emitter ARM launch cooldown. After the pilot launches an ARM at a
     // ground emitter, it does not re-launch at that same emitter until this expires (enough
     // time for the ARM to reach it and hit or miss). Keyed by emitter id; pure bookkeeping
@@ -114,7 +110,7 @@ internal sealed class PilotWeaponEmployment
         if (type == null || _launchCooldown > 0) return null;
         if (!sim.Weapons.TryLaunchMissile(a, contact, type, _pilot.LaunchRangePct)) return null;
         _launchCooldown = Math.Max(0.5, 2.0 - a.Skill * 1.5);
-        _postLaunchCrank = PostLaunchCrankDuration; // crank to out-run the counter-attack
+        _postLaunchCrank = Tuning.Pilot.PostLaunchCrankDuration; // crank to out-run the counter-attack
         return type;
     }
 

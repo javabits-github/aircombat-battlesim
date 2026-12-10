@@ -330,7 +330,12 @@ public sealed class BattleSimulation
     public void RaiseEvent(SimEventType type, string message) =>
         Events.Add(new SimEvent(Time, type, message));
 
-    /// <summary>A live, non-decoyed missile currently inbound on an aircraft, if any.</summary>
+    /// <summary>
+    /// A live, non-decoyed missile currently inbound on an aircraft, if any. The detection
+    /// threshold is the MAW band (<see cref="Tuning.Ew.MawDetectionRange"/>) — a deliberate
+    /// sensor model (TODO N4: the band does not vary by missile type, weather, or the
+    /// airframe's sensors; the realism upgrade is deferred, the constant is central).
+    /// </summary>
     public Missile? IncomingMissileOn(int aircraftId)
     {
         var a = GetAircraft(aircraftId);
@@ -338,7 +343,7 @@ public sealed class BattleSimulation
         foreach (var m in Missiles)
         {
             if (m.State == MissileState.Dead || m.Decoyed || m.TargetId != aircraftId) continue;
-            if ((m.Pos - a.Pos).Length < 7_000) return m;
+            if ((m.Pos - a.Pos).Length < Tuning.Ew.MawDetectionRange) return m;
         }
         return null;
     }

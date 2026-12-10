@@ -1,0 +1,128 @@
+namespace AirCombat.Core;
+
+/// <summary>
+/// The central tuning registry (B3): the simulation's scattered magic constants, moved
+/// here <i>same-valued</i> — every value is byte-identical to its pre-B3 home, the golden
+/// is untouched — and documented in one place instead of prose scattered across the code
+/// (the 2026-12-09 review's finding: "magic constants … documented in prose but
+/// scattered"). The rule for this registry: a <i>move</i>, never a <i>change</i> — editing
+/// a value here is a deliberate model change (re-run the validation matrix, re-pin the
+/// golden if the behavior moves), which is exactly what <c>TuningRegistryTests</c> pins.
+///
+/// <para><b>What is not here.</b> The defender-evasion <i>policy</i> constants are not
+/// scattered tuning knobs but a shared card consumed by both the live BFM and the gate's
+/// two-body defender model — they live in <see cref="AI.DefenderProfile"/> (B1), and the
+/// gate's notch/break phase caps (<c>reactionTime + NotchDuration/BreakDuration</c>) are
+/// the card's, not duplicated here. Constants that live with one mechanism and are
+/// documented in place (the flight model's, the B2-era pilot collaborators') stay there;
+/// this registry holds the review-named set the prose pointed at but no single file owned:
+/// the MAW detection band (TODO N4), the no-escape gate's approximation constants, and
+/// the post-launch crank window.</para>
+/// </summary>
+public static class Tuning
+{
+    /// <summary>The EW / sensor-model constants.</summary>
+    public static class Ew
+    {
+        /// <summary>
+        /// The missile-approach-warning (MAW) detection band (m): the true-range gate
+        /// <see cref="BattleSimulation.IncomingMissileOn"/> uses to decide whether an
+        /// inbound missile is "on" an aircraft. A deliberate sensor model (a real MAW has
+        /// a detection range) and not a god-view leak — X10 made the missile's <i>position</i>
+        /// honest; this band is only the detection threshold. TODO N4: it does not vary by
+        /// missile type, weather, or the airframe's own sensors — that realism upgrade is a
+        /// model change (Track-C territory), explicitly deferred; this registry resolves
+        /// N4's "magic constant" half (documented, central, tunable), not its realism half.
+        /// </summary>
+        public const double MawDetectionRange = 7_000.0;
+    }
+
+    /// <summary>
+    /// The no-escape gate's approximation constants (<see cref="Weapons.MissileKinematics"/>):
+    /// the geometry-class quantization bands (the memo key and the canonical inputs share
+    /// them — the single source of truth for both), the two-body integration steps, and the
+    /// boundary search's resolution. They shape the launch filter's <i>fidelity</i> (how
+    /// coarsely it approximates the live two-body problem), not its policy — the defender's
+    /// evasion policy is <see cref="AI.DefenderProfile"/>'s.
+    /// </summary>
+    public static class Gate
+    {
+        // --- Geometry-class quantization bands --------------------------------------------
+        // The memo's key quantizes the gate's inputs into geometry classes, and the
+        // integration runs on the canonical representative of each class, so the cached
+        // value is a pure function of the key. The bands below are the single source of
+        // truth for both the key and the canonical inputs.
+
+        /// <summary>The launch-altitude band (m): 1 km.</summary>
+        public const double AltBand = 1_000.0;
+
+        /// <summary>The target-aspect band (rad): ~11°.</summary>
+        public const double AspectBand = 0.2;
+
+        /// <summary>The launch-aspect band (rad): ~17°.</summary>
+        public const double LaunchAspectBand = 0.3;
+
+        /// <summary>The speed band (m/s): 100 m/s.</summary>
+        public const double SpeedBand = 100.0;
+
+        /// <summary>The air-density band (kg/m³): 1 g/m³.</summary>
+        public const double DensityBand = 0.001;
+
+        /// <summary>The reflex-length band (s): 0.25 s.</summary>
+        public const double ReactionBand = 0.25;
+
+        /// <summary>
+        /// The reference range (m) of the canonical target: the search re-places the target
+        /// along the line of sight, so any value works — it only fixes the class's frame.
+        /// </summary>
+        public const double CanonicalRange = 1_000.0;
+
+        // --- Integration steps + search resolution ------------------------------------------
+
+        /// <summary>
+        /// The integration step (s) for the two-body intercept check: finer than the
+        /// straight-line range estimate's step (the turn dynamics need it) but still coarser
+        /// than the sim's 0.1 s tick — the estimate is a coarse launch gate, and the result
+        /// is memoized per geometry class, so the cost is bounded.
+        /// </summary>
+        public const double InterceptDt = 0.25;
+
+        /// <summary>
+        /// The coarser step (s) the intercept check uses in the coast phase (after burnout)
+        /// once the missile is far from the target. The swept proximity fuze needs the live
+        /// step while the missile is fast or close (a coarse step could tunnel past the fuse
+        /// boundary), but a coasting missile more than the gate's coast-accuracy range away
+        /// cannot reach the fuse in one step (at most <c>v·dt</c> + the target's own motion,
+        /// well under the range), so the wider step only coarsens a phase where the fuze
+        /// cannot fire. The 4-point fuze test is conservative (it can miss a kill, never
+        /// claim one), so the coarser step keeps the gate sound: it can only shrink the
+        /// no-escape range, never grow it.
+        /// </summary>
+        public const double CoastDt = 0.5;
+
+        /// <summary>
+        /// The number of scan intervals (n) the no-escape boundary search divides the
+        /// (capped) max range into — 8 intervals, 9 sample points. The scan includes
+        /// r = 0 (a degenerate intercept: the target is on our head) so the search always
+        /// has a lower bound; that matters for a target that can out-turn the missile (the
+        /// F-pole "break is effective" case): the intercept only succeeds at close range,
+        /// and the no-escape range is that close-range boundary. A few bisection steps
+        /// between the last hit and the first miss refine the found boundary.
+        /// </summary>
+        public const int ScanPoints = 8;
+    }
+
+    /// <summary>The pilot weapon-employment constants.</summary>
+    public static class Pilot
+    {
+        /// <summary>
+        /// How long (s) the post-launch afterburner runs (T2.1c). A fighter cranks for a
+        /// few seconds after a launch to build the energy to escape a counter-attack; 15 s
+        /// is a generous window that covers the post-launch spread + the first
+        /// counter-attack. Held by <c>PilotWeaponEmployment</c> (set on a successful
+        /// launch, decremented each tick so it expires regardless of state); the pilot's
+        /// DoAttack reads it (with its own fuel-reserve gate) to keep the afterburner on.
+        /// </summary>
+        public const double PostLaunchCrankDuration = 15.0;
+    }
+}

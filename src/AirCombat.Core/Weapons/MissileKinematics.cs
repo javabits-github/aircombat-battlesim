@@ -466,14 +466,14 @@ public static class MissileKinematics
         var key = new NoEscapeKey
         {
             TypeHash = TypeHash(t),
-            LaunchAlt = (int)(launchPos.Z / AltBand),
-            Aspect = (int)(RadialAspect(targetVel, los) / AspectBand),
-            LaunchAspect = (int)(LaunchAspectOf(launchVel, los) / LaunchAspectBand),
-            LaunchSpeed = (int)(launchVel.Length / SpeedBand),
-            TargetSpeed = (int)(targetVel.Length / SpeedBand),
+            LaunchAlt = (int)(launchPos.Z / Tuning.Gate.AltBand),
+            Aspect = (int)(RadialAspect(targetVel, los) / Tuning.Gate.AspectBand),
+            LaunchAspect = (int)(LaunchAspectOf(launchVel, los) / Tuning.Gate.LaunchAspectBand),
+            LaunchSpeed = (int)(launchVel.Length / Tuning.Gate.SpeedBand),
+            TargetSpeed = (int)(targetVel.Length / Tuning.Gate.SpeedBand),
             IsStationary = targetVel.Length < 1.0,
-            Density = (int)(weather.SeaLevelDensity / DensityBand),
-            Reaction = (int)(reactionTime / ReactionBand), // the reflex length is an input, so it keys the cache
+            Density = (int)(weather.SeaLevelDensity / Tuning.Gate.DensityBand),
+            Reaction = (int)(reactionTime / Tuning.Gate.ReactionBand), // the reflex length is an input, so it keys the cache
         };
 
         var memo = _noEscapeMemo;
@@ -528,7 +528,7 @@ public static class MissileKinematics
         // the missile (the F-pole "break is effective" case): the intercept only succeeds
         // at close range (the missile wins the race before the break completes), and the
         // no-escape range is that close-range boundary — not a far one.
-        const int n = 8;
+        const int n = Tuning.Gate.ScanPoints; // the scan resolution (the registry's value)
         var best = 0.0;
         var bestIdx = -1;
         for (var i = 0; i <= n; i++)
@@ -659,8 +659,8 @@ public static class MissileKinematics
             // The step size: the live dt while the missile is boosting, or is within
             // <see cref="CoastAccuracyRange"/> of the target (where the swept fuze needs
             // accuracy); the coarser coast step once it is burning off and far away (a
-            // kill is impossible that far out — see <see cref="CoastDt"/>).
-            var dt = PropellantExhausted(t, age) && lastDist > CoastAccuracyRange ? CoastDt : InterceptDt;
+            // kill is impossible that far out — see Tuning.Gate.CoastDt).
+            var dt = PropellantExhausted(t, age) && lastDist > CoastAccuracyRange ? Tuning.Gate.CoastDt : Tuning.Gate.InterceptDt;
             var tVelOld = tVel;
             var tPosPrev = tPos; // for the swept fuze
             // --- Target step: the reflex, then the break/extension, then the escape ---
@@ -856,32 +856,13 @@ public static class MissileKinematics
     }
 
     // --- Memoization (T4.1b) ---------------------------------------------------------
-
-    /// <summary>
-    /// The integration step (s) for the two-body intercept check: finer than the straight
-    /// <see cref="RangeDt"/> (the turn dynamics need it) but still coarser than the sim's
-    /// 0.1 s tick — the estimate is a coarse launch gate, and the result is memoized per
-    /// geometry class, so the cost is bounded.
-    /// </summary>
-    private const double InterceptDt = 0.25;
-
-    /// <summary>
-    /// The coarser step (s) the intercept check uses in the coast phase (after burnout)
-    /// once the missile is far from the target. The swept proximity fuze needs the live
-    /// step while the missile is fast or close (a coarse step could tunnel past the fuse
-    /// boundary), but a coasting missile more than <see cref="CoastAccuracyRange"/> away
-    /// cannot reach the fuse in one step (at most <c>v·dt</c> + the target's own motion,
-    /// well under the range), so the wider step only coarsens a phase where the fuze
-    /// cannot fire. The 4-point fuze test is conservative (it can miss a kill, never
-    /// claim one), so the coarser step keeps the gate sound: it can only shrink the
-    /// no-escape range, never grow it.
-    /// </summary>
-    private const double CoastDt = 0.5;
+    // The integration steps (InterceptDt / CoastDt) and the geometry bands moved to the
+    // central tuning registry (B3): Tuning.Gate. The memoization machinery stays here.
 
     /// <summary>
     /// The range (m) within which the intercept check keeps the live step size in the
-    /// coast phase (see <see cref="CoastDt"/>): closer than this, the missile can reach
-    /// the proximity fuse within a step, so the swept fuze needs the finer step.
+    /// coast phase (see <see cref="Tuning.Gate.CoastDt"/>): closer than this, the missile
+    /// can reach the proximity fuse within a step, so the swept fuze needs the finer step.
     /// </summary>
     private const double CoastAccuracyRange = 1_000.0;
 
@@ -955,32 +936,10 @@ public static class MissileKinematics
     // --- Canonical geometry (T4.1b) ---------------------------------------------------
     // The memo's key quantizes the gate's inputs into geometry classes, and the integration
     // runs on the canonical representative of each class, so the cached value is a pure
-    // function of the key. The bands below are the single source of truth for both the key
-    // and the canonical inputs.
-
-    /// <summary>The launch-altitude band (m): 1 km.</summary>
-    private const double AltBand = 1_000.0;
-
-    /// <summary>The target-aspect band (rad): ~11°.</summary>
-    private const double AspectBand = 0.2;
-
-    /// <summary>The launch-aspect band (rad): ~17°.</summary>
-    private const double LaunchAspectBand = 0.3;
-
-    /// <summary>The speed band (m/s): 100 m/s.</summary>
-    private const double SpeedBand = 100.0;
-
-    /// <summary>The air-density band (kg/m³): 1 g/m³.</summary>
-    private const double DensityBand = 0.001;
-
-    /// <summary>The reflex-length band (s): 0.25 s.</summary>
-    private const double ReactionBand = 0.25;
-
-    /// <summary>
-    /// The reference range (m) of the canonical target: the search re-places the target
-    /// along the line of sight, so any value works — it only fixes the class's frame.
-    /// </summary>
-    private const double CanonicalRange = 1_000.0;
+    // function of the key. The quantization bands are the single source of truth for both
+    // the key and the canonical inputs — they live in the central tuning registry (B3):
+    // Tuning.Gate (AltBand / AspectBand / LaunchAspectBand / SpeedBand / DensityBand /
+    // ReactionBand / CanonicalRange).
 
     /// <summary>
     /// The angle between the launch velocity and the line of sight (rad, 0 = nose on the
@@ -1009,22 +968,22 @@ public static class MissileKinematics
     private static (Vec3 launchPos, Vec3 launchVel, Vec3 targetPos, Vec3 targetVel, double reactionTime, Weather weather)
         CanonicalInputs(NoEscapeKey k)
     {
-        var launchPos = new Vec3(0, 0, (k.LaunchAlt + 0.5) * AltBand);
+        var launchPos = new Vec3(0, 0, (k.LaunchAlt + 0.5) * Tuning.Gate.AltBand);
         var los = new Vec3(1, 0, 0); // flat, east
-        var launchVel = Vec3.FromHeading(Math.PI / 2 + (k.LaunchAspect + 0.5) * LaunchAspectBand)
-            * ((k.LaunchSpeed + 0.5) * SpeedBand);
+        var launchVel = Vec3.FromHeading(Math.PI / 2 + (k.LaunchAspect + 0.5) * Tuning.Gate.LaunchAspectBand)
+            * ((k.LaunchSpeed + 0.5) * Tuning.Gate.SpeedBand);
         // A genuinely stationary target (speed < 1 m/s) is the Intercept's tSpeed0 < 1
         // special case (no break, no step). A moving target slower than one band is still
         // moving: band 0 canonicalises to the band midpoint (50 m/s), not to stationary —
         // otherwise a 99 m/s target would be modelled as a sitting duck and the gate would
         // be optimistic.
-        var targetSpeed = k.IsStationary ? 0.0 : (k.TargetSpeed + 0.5) * SpeedBand;
-        var aspect = (k.Aspect + 0.5) * AspectBand;
+        var targetSpeed = k.IsStationary ? 0.0 : (k.TargetSpeed + 0.5) * Tuning.Gate.SpeedBand;
+        var aspect = (k.Aspect + 0.5) * Tuning.Gate.AspectBand;
         // The target flies level, in the horizontal plane, at the class's aspect angle
         // (the sign of the tangential side is a mirror — the integration is symmetric).
         var targetVel = new Vec3(Math.Cos(aspect), Math.Sin(aspect), 0.0) * targetSpeed;
-        var targetPos = launchPos + los * CanonicalRange;
-        var reactionTime = (k.Reaction + 0.5) * ReactionBand;
+        var targetPos = launchPos + los * Tuning.Gate.CanonicalRange;
+        var reactionTime = (k.Reaction + 0.5) * Tuning.Gate.ReactionBand;
         return (launchPos, launchVel, targetPos, targetVel, reactionTime, CanonicalWeather(k.Density));
     }
 
@@ -1034,7 +993,7 @@ public static class MissileKinematics
     /// </summary>
     private static Weather CanonicalWeather(int densityBand)
     {
-        var rho = (densityBand + 0.5) * DensityBand;
+        var rho = (densityBand + 0.5) * Tuning.Gate.DensityBand;
         var kelvin = FlightModel.SeaLevelDensity / Math.Max(1e-9, Math.Abs(rho)) * 273.15;
         return new Weather { Temperature = kelvin - 273.15 }; // the getter clamps to [-60, 60] °C
     }
