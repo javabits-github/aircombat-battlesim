@@ -3,782 +3,4076 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
-- [x] **Post-review quick wins + the follow-up plan** (2026-12-09). The 2026-12-09 whole-project review's findings are tracked in `docs/review-followup-plan.md` — tracks A (hygiene), B (structural refactors), C (realism/coverage), D (resilience), each with the repo's done criteria and the golden discipline (behavior-preserving units leave the golden byte-identical; behavior-changing ones re-pin it per the W6 convention). The quick wins that need no decision landed first. *(First entry since T4.3(d): the eight Tier-4 exit commits `bb98279`–`5119c3a` predate this entry — their record lives in `docs/validation.md` + the plan file; backfilling their CHANGELOG entries is a noted gap.)*
-  - **A4 — doc drift + a consistency test** (`cc4b801`). The missile count was stale everywhere (24 documented vs 25 on disk — `arm.json`, the generic ARM, makes five generics + twenty named); fixed in `AGENTS.md`/`README.md`; the roadmap's status markers caught up (T4.2/T4.3 ✅ DONE with merge dates, the Tier-4 exit status written — it still said "after T4.1", sequencing rows 17–19 + the new exit row). New `ContentCountTests` parses the numeric content claims ("N aircraft model JSON files" etc.) out of the current-state docs and asserts them against `data/` — verified both ways: passes on the fixed docs, fails with a named doc/claim/count on an injected 24-vs-25 drift. Historical docs (reviews, this file) record their time and are not scanned.
-  - **A2 — warnings are errors** (`98c8084`). `Directory.Build.props` sets `TreatWarningsAsErrors` repo-wide + `AnalysisLevel=latest` (the SDK's newest built-in analyzer set — no packages; the zero-dependency convention extends to the build tooling; both verified warning-free on the full solution). `.editorconfig` matches the existing style (file-scoped namespaces, 4-space C#, LF, no trailing whitespace) — IDE-level only; the mechanical bar is the build. `AGENTS.md` gains the convention line. Landed **before** the Track-B refactors so they are held to the same bar.
-  - **A3 — CI reshape** (`aef953e`). The single all-or-nothing job splits into **fast** (build + `Category!=Slow`, ~2 min — the "did I break the model" signal) and **slow** (the full suite: the golden fingerprint, the battle smoke tests, the 100-seed matrix, the mutation checks), in parallel on every push/PR. No caching actions: the core has zero NuGet dependencies (restore is already trivial) and `actions/cache` needs GitHub's cache backend, which this Gitea host does not have. The Windows-matrix leg of the bidirectional golden check stays a documented TODO pending a Gitea `matrix:`-support check (plan decision 2).
+- [x] **Post-review quick wins + the follow-up plan** (2026-12-09). The 2026-12-09 whole-project
+      review's findings are tracked in `docs/review-followup-plan.md` — tracks A (hygiene), B
+      (structural refactors), C (realism/coverage), D (resilience), each with the repo's done
+      criteria and the golden discipline (behavior-preserving units leave the golden byte-identical;
+      behavior-changing ones re-pin it per the W6 convention). The quick wins that need no decision
+      landed first. *(First entry since T4.3(d): the eight Tier-4 exit commits `bb98279`–`5119c3a`
+      predate this entry — their record lives in `docs/validation.md` + the plan file; backfilling
+      their CHANGELOG entries is a noted gap.)*
+  - **A4 — doc drift + a consistency test** (`cc4b801`). The missile count was stale everywhere (24
+    documented vs 25 on disk — `arm.json`, the generic ARM, makes five generics + twenty named);
+    fixed in `AGENTS.md`/`README.md`; the roadmap's status markers caught up (T4.2/T4.3 ✅ DONE with
+    merge dates, the Tier-4 exit status written — it still said "after T4.1", sequencing rows 17–19
+    + the new exit row). New `ContentCountTests` parses the numeric content claims ("N aircraft
+    model JSON files" etc.) out of the current-state docs and asserts them against `data/` —
+    verified both ways: passes on the fixed docs, fails with a named doc/claim/count on an injected
+    24-vs-25 drift. Historical docs (reviews, this file) record their time and are not scanned.
+  - **A2 — warnings are errors** (`98c8084`). `Directory.Build.props` sets `TreatWarningsAsErrors`
+    repo-wide + `AnalysisLevel=latest` (the SDK's newest built-in analyzer set — no packages; the
+    zero-dependency convention extends to the build tooling; both verified warning-free on the full
+    solution). `.editorconfig` matches the existing style (file-scoped namespaces, 4-space C#, LF,
+    no trailing whitespace) — IDE-level only; the mechanical bar is the build. `AGENTS.md` gains the
+    convention line. Landed **before** the Track-B refactors so they are held to the same bar.
+  - **A3 — CI reshape** (`aef953e`). The single all-or-nothing job splits into **fast** (build +
+    `Category!=Slow`, ~2 min — the "did I break the model" signal) and **slow** (the full suite: the
+    golden fingerprint, the battle smoke tests, the 100-seed matrix, the mutation checks), in
+    parallel on every push/PR. No caching actions: the core has zero NuGet dependencies (restore is
+    already trivial) and `actions/cache` needs GitHub's cache backend, which this Gitea host does
+    not have. The Windows-matrix leg of the bidirectional golden check stays a documented TODO
+    pending a Gitea `matrix:`-support check (plan decision 2).
   - **A1 — Apache-2.0 license + community files.** `LICENSE` (Apache-2.0, the copyright
     line filled), `CONTRIBUTING.md` (the definition of done, the golden discipline, the
     core rules), issue templates (bug/feature) + a PR template carrying the
     definition-of-done checklist; `README.md` links the license and the new files.
     Decision 1 resolved 2026-12-09.
-  - **No sim behavior changed:** the golden fingerprint is untouched, the fast suite is green (1076 tests — +1 `ContentCountTests`), the build is warning-free with the new gate. Decisions resolved 2026-12-09: the license (A1 — Apache-2.0) and the mirror (D1 — skip for now, deferred; revisit before Track B lands). Still open: the CI matrix fallback (A3 — stays a documented TODO while single-host) and the Track-B/C appetite (plan decisions 3–5).
+  - **No sim behavior changed:** the golden fingerprint is untouched, the fast suite is green (1076
+    tests — +1 `ContentCountTests`), the build is warning-free with the new gate. Decisions resolved
+    2026-12-09: the license (A1 — Apache-2.0) and the mirror (D1 — skip for now, deferred; revisit
+    before Track B lands). Still open: the CI matrix fallback (A3 — stays a documented TODO while
+    single-host) and the Track-B/C appetite (plan decisions 3–5).
 
-- [x] **T4.3(d) — Beam/notch evasion** (2026-12-08). The fourth and last unit of T4.3 (missile guidance and engagement depth): a pilot evading a **radar-guided** missile now *notches* it — flies the missile's line of sight perpendicular and holds it — the classic counter to a Doppler/PN seeker. New `ManeuverKind.Notch` (defensive, solo, a 6 s safety cap between the break's 3 s and the defensive spiral's 8 s; the live loop re-selects it while the missile lives, so the total hold can exceed the cap) + the `BfmController.Notch` law: turn toward the away-side beam proportional to how far the aspect still is from it (saturating at max turn — a head-on start turns as hard as a break), then hold wings straight through the notch (never turning back toward the missile if the aspect overshoots), level flight, full throttle + afterburner; the exit is the defensive family's (the reference has swung ≥ 90° around the nose — the missile is behind), a transient range opening does *not* end it. Selection (`Pilot.SelectEvadeManeuver`): after the committed-missile branches (one behind has already been notched or passed — the lag roll; one within 2 km is committed — the break) and before the fast/slow energy bands; the F-pole override still wins (a jet that cannot out-turn the missile escapes with energy). The honest basis is the RWR threat library's seeker-type read — the same one the pitbull state and the radio call use; an IR missile gets no notch (a heat seeker is not a Doppler seeker). The physical mechanism needs no seeker-level blind: the PN closing-speed clamp (T4.3(a)) is it — at the beam the radial velocity the seeker sees collapses toward zero and the PN command (clamped at zero) dies with it, for any PN-guided missile alike (geometrically honest: a perpendicular flyer also zeroes the range rate). A seeker-level track-blind was deliberately *not* added (it would break the high-crossing acceptance pin and contradict ARH notch-resistance reality); SARH keeps its existing indirect path (launcher look-down notch → illumination loss → pitbull). The gate's defender mirrors the phase (`MissileKinematics.Intercept`): a radar-guided type holds the beam level for `NotchDuration = 6.0` s (`notchEnd = reactionTime + NotchDuration`) before the same escape phase, an IR type keeps the plain 3 s break — otherwise the gate would bless shots the fly-out defeats; the memo's type hash now includes `IsRadarGuided` (the defender profile reads it; a collision would let the first caller's profile win — regression-pinned), and the stale "guided exactly as the live Steer" remark (left over from T4.3(a)) is corrected. Known simplification: no seeker-level notch resistance for ARH — documented, the PN clamp defeats them anyway.
-  - **Measured (100 seeds):** F16vMig29 327/167 → **256/125** (ratio 1.96 → **2.05 — crosses the documented ≥2× anchor floor for the first time since T4.2(c) opened the gap**; battles 70W/14L/16T → 68W/12L/20T; decisive ends 0; TTFK 403.6 → 439.6 s; survivors 675/544). The notch is the driver: the radar-missile Pk fell on both sides (the AIM-120D 0.01864→0.01378, 17/912→11/798) and the battles lean on the guns (the gun Pk 0.00577→0.00493: 467→360 kills in 80 872→73 043 shots — fewer gun duels end in kills with the radar missiles defeated, a chaotic downstream effect). The IR Pk is untouched by the mechanism (a defender does not notch a heat seeker) and moves with the re-shaped dynamics: the AIM-9X 0.00376→0.00598 (3/797→4/669), the R-73 0.00667→0.00672 (7/1 049→6/893), the R-27 still not dead (0 kills in 602 shots, but its gate-reach shots wound a target). F22vSu35 342/71 → **286/52** (ratio 4.82 → **5.5**; 83W/4L/13T; decisive ends 0; TTFK 464.4 → 510.3 s; survivors 748/514): the notch re-shaped the radar-missile battle on both sides — the AIM-120D Pk fell 0.04307→0.02575 (41/952→24/932) while the Su-35's own R-77 barely moved (0.01098→0.01081, 12/1 093→10/925 — the SARH R-77 keeps its *indirect* notch path: the launcher's own look-down notch breaks the illumination → pitbull), and the IR shots fell with the re-shaped dynamics (the R-73 0.01086→0.00558, 11/1 013→5/896; the F-22's AIM-9X 0.00706→0.00343, 7/992→3/874); the gun Pk dipped (0.00401→0.00365: 342→296 kills in 85 302→81 202 shots). SpitfirevBf109 is **byte-identical** (guns-only era — no radar missiles to notch: 420/314, ratio 1.34, TTFK 56.2 s, landings 171/318, crashes 150/11). The gate/flyout agreement moved with the notch (the AIM-120D disagreement 77.08%→76.82% in F16vMig29, 58.19%→51.18% in F22vSu35 — the notch phase is in the gate's defender integration too); the honest residual stays ~23–49% short-range arrival.
-  - **Character change — the F-16's kill-ratio anchor closes:** 2.05 ≥ the documented ≥2× floor, the last non-Pk anchor gap of the BVR legs (the notch beat down the radar missiles on both sides, the battle leaned on the guns, and the F-16 never loses the aggregate). The eight modern-missile Pk anchors still fail (0–0.026 against the 0.1 floor — T4.3 delivered in full, (a)–(d): each unit moved the values, not the shape; the terminal Pk roll against a defending target is the limiter, and the Tier-4 exit work owns the gap), and the decisive ends stay 0 on both jet legs (the Tier-4 decisive-end gap, documented).
-  - **Bands re-derived an eighth time** (±20%, character-preserving, from the exact kills/shots ratios): F16vMig29 BlueKillRate [2.048, 3.072], RedKillRate [0, 1.5], TTFK [351.68, 527.52] s, AIM-120D [0.01103, 0.01654], R-27 [0, 0.02], R-73 [0.00538, 0.00806], AIM-9X [0.00478, 0.00717], gun [0.00394, 0.00591]; F22vSu35 [2.288, 3.432] / [0, 0.624] / [408.24, 612.36] s / AIM-120D [0.0206, 0.0309] / R-77 [0.00865, 0.01297] / R-73 [0.00446, 0.0067] / AIM-9X [0.00275, 0.00412] / gun [0.00292, 0.00437]; SpitfirevBf109 unchanged (byte-identical). The F-16's MinKillRatio stays 1.5 (the measured 2.05 cannot fail its own guard; ≥2× is now an anchor that *passes*).
-  - **Mutation check re-measured (100 seeds, the re-derived bands):** the zero-motor runs end 197/145 (F16vMig29; baseline 256/125) and 187/32 (F22vSu35; baseline 286/52) and each fails **10 checks** — the Blue kill rate (1.97 < 2.048 / 1.87 < 2.288), the kill ratio (1.36 < 1.5 on the F-16 leg — still failing since the PN baseline; 5.84 passes on the F-22 leg), the missile Pk floors (F16: AIM-120D 0/2, R-73 0/29, AIM-9X 0/17; F22: all four — 0/4, 0/3, 0/9, 0/79), the gun Pk (0.00392 < 0.00394 / 0.00254 < 0.00292: the gun does all the killing — 342 / 219), and all four dead-weapon guards on both legs (2/3/17/29 shots on F16vMig29, 4/3/9/79 on F22vSu35 — every one fired, none ever damaged a target; the R-73's single reaching shot on the F-22 leg is a Miss, not a Hit, so the guard fires there too). The Red kill rates (1.45 / 0.32), the directions, the TTFKs (480 / 581.8 s — the F-22's inside its [408.24, 612.36] band: the (d) baseline's later first kill pulled the ceiling up; under the (c) bands it failed), and the R-27 Pk stay in band. The halved motor fails **3** checks in F16vMig29 — one Pk *ceiling* and two *floors* (the AIM-120D 0.03058 > 0.01654, 20/654 — the selection effect amplified by the re-shaped baselines; the R-73 0.00325 < 0.00538, 1/308; the AIM-9X 0 < 0.00478, 0/244 — flipped from a ceiling failure on the T4.3(c) re-derivation: the (d) baseline's IR Pk rose 0.00376→0.00598, dragging its floor to 0.00478; the Blue rate 2.51 and the gun 0.00447 pass where the (c) bands failed them — a character change) — and **3** in F22vSu35 (the AIM-120D 0.04988 > 0.0309, 43/862; the AIM-9X 0.0056 > 0.00412, 2/357 — the (d) baseline's radar/IR Pks fell, dragging the ceilings down; the R-73 0.00422 < 0.00446, 1/237); the dead-weapon guard stays silent on both halved legs (the halved missiles still wound targets); both Slow tests pass (their assertions are the robust kind — "the matrix fails" + the guard / a Pk-or-kill-rate failure, not an exact set).
-  - **Golden re-pinned:** `ModernBattleGolden` `b4701e46…43beb` → `a437e2fc…ab2c0` (the notch changes the canonical battle's event sequence — defenders notch the radar missiles — so the jets' end positions move; the re-pin follows the T4.3(a)–(c) precedent — a combat change moves the golden — and the same-seed determinism canary still passes).
-  - **SEAD canary re-pinned (seed 1002):** the (d) notch reshapes the canonical default-seed battle and the SEAD canary's stochastic kill stack no longer closes on that stream: the Su-30SMs (Red's SEAD aircraft) die in the merged fight still carrying their ARMs (under T4.3(c) they fired at ~452–493 s and survived), and the F-15EXs' ARM hits on the default seed fall 2→1 — the Red SAM Battery is left at integrity 0.116 (it still launches and hits; destroying an emitter takes two hits on it — the fuze damage 0.5–0.9 against integrity 1.0 — a draw the default seed does not complete). The mechanism itself is unchanged (the (d) diff touches nothing in `TrySead`/`TryLaunchArm`/ground-contact detection, and `TryLaunchArm` has no no-escape gate; the seeker is pinned in isolation by `AntiRadiationTests`): a 20-seed sweep (seeds 1000–1019) destroys an emitter on **20/20 seeds** — three of them destroy both batteries — so the failure was a one-stream canary, not a regression. `SeadBattleTests` re-pinned to seed 1002 (a battle where the full chain resolves on both sides: all 8 ARMs launch, 4 hit, both SAM batteries destroyed), following the repo's re-pin precedent (`WeaponCanaryTests`, the determinism golden); the assertions are unchanged.
-  - **Files:** `AI/Maneuvers.cs` (the Notch metadata), `AI/BfmController.cs` (the Notch law), `AI/Pilot.cs` (the evade selection), `Weapons/MissileKinematics.cs` (the gate's notch mirror + the memo type hash), `Validation/ValidationBands.cs` (re-derived), `Validation/ExternalAnchors.cs` (comment), `docs/architecture.md` (the PN/notch + gate paragraphs), `docs/validation.md` (re-anchored tables + "What T4.3(d) changed"), `docs/realism-roadmap.md` (T4.3 done), `TODO.md`.
-  - **Tests:** `BfmControllerTests` (the Notch law flies perpendicular and holds the beam), `PilotTests` (the evade selection: 7 geometry cases — radar-guided missiles get the notch, the committed-missile branches and the F-pole override win where they should), `ManeuverTests` (the Notch metadata case), `MissileKinematicsTests` (the gate mirror notches a radar missile but not an IR one; the memo key carries the guidance flag), `OutcomeDistributionTests` (re-pinned: the F-16's kill-ratio anchor drops from the expected failing set), `MutationCheckTests` (doc comments re-measured), `ValidationMatrixTests`, `DeterminismTests` (the golden), `SeadBattleTests` (seed re-pinned 20261116 → 1002 — the notch reshapes the default-seed battle's ARM kill stack; assertions unchanged), `WeaponCanaryTests` (canary seed 1003), `ProgramTests` (comment).
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (1058, +11); full suite green (1074, +11 — the Slow golden passes on the re-pinned constant, the two Slow mutation tests on the re-measured numbers, the outcome canary on the re-derived bands, the SEAD canary on the re-pinned seed 1002).
-  - **Next:** T4.3 complete (a–d) — one PR. The Tier-4 exit's remaining half: the Pk-anchor calibration (the eight modern-missile Pk anchors; the terminal Pk roll is the limiter) and the decisive-end gap.
+- [x] **T4.3(d) — Beam/notch evasion** (2026-12-08). The fourth and last unit of T4.3 (missile
+      guidance and engagement depth): a pilot evading a **radar-guided** missile now *notches* it —
+      flies the missile's line of sight perpendicular and holds it — the classic counter to a
+      Doppler/PN seeker. New `ManeuverKind.Notch` (defensive, solo, a 6 s safety cap between the
+      break's 3 s and the defensive spiral's 8 s; the live loop re-selects it while the missile
+      lives, so the total hold can exceed the cap) + the `BfmController.Notch` law: turn toward the
+      away-side beam proportional to how far the aspect still is from it (saturating at max turn — a
+      head-on start turns as hard as a break), then hold wings straight through the notch (never
+      turning back toward the missile if the aspect overshoots), level flight, full throttle +
+      afterburner; the exit is the defensive family's (the reference has swung ≥ 90° around the nose
+      — the missile is behind), a transient range opening does *not* end it. Selection
+      (`Pilot.SelectEvadeManeuver`): after the committed-missile branches (one behind has already
+      been notched or passed — the lag roll; one within 2 km is committed — the break) and before
+      the fast/slow energy bands; the F-pole override still wins (a jet that cannot out-turn the
+      missile escapes with energy). The honest basis is the RWR threat library's seeker-type read —
+      the same one the pitbull state and the radio call use; an IR missile gets no notch (a heat
+      seeker is not a Doppler seeker). The physical mechanism needs no seeker-level blind: the PN
+      closing-speed clamp (T4.3(a)) is it — at the beam the radial velocity the seeker sees
+      collapses toward zero and the PN command (clamped at zero) dies with it, for any PN-guided
+      missile alike (geometrically honest: a perpendicular flyer also zeroes the range rate). A
+      seeker-level track-blind was deliberately *not* added (it would break the high-crossing
+      acceptance pin and contradict ARH notch-resistance reality); SARH keeps its existing indirect
+      path (launcher look-down notch → illumination loss → pitbull). The gate's defender mirrors the
+      phase (`MissileKinematics.Intercept`): a radar-guided type holds the beam level for
+      `NotchDuration = 6.0` s (`notchEnd = reactionTime + NotchDuration`) before the same escape
+      phase, an IR type keeps the plain 3 s break — otherwise the gate would bless shots the fly-out
+      defeats; the memo's type hash now includes `IsRadarGuided` (the defender profile reads it; a
+      collision would let the first caller's profile win — regression-pinned), and the stale "guided
+      exactly as the live Steer" remark (left over from T4.3(a)) is corrected. Known simplification:
+      no seeker-level notch resistance for ARH — documented, the PN clamp defeats them anyway.
+  - **Measured (100 seeds):** F16vMig29 327/167 → **256/125** (ratio 1.96 → **2.05 — crosses the
+    documented ≥2× anchor floor for the first time since T4.2(c) opened the gap**; battles
+    70W/14L/16T → 68W/12L/20T; decisive ends 0; TTFK 403.6 → 439.6 s; survivors 675/544). The notch
+    is the driver: the radar-missile Pk fell on both sides (the AIM-120D 0.01864→0.01378,
+    17/912→11/798) and the battles lean on the guns (the gun Pk 0.00577→0.00493: 467→360 kills in 80
+    872→73 043 shots — fewer gun duels end in kills with the radar missiles defeated, a chaotic
+    downstream effect). The IR Pk is untouched by the mechanism (a defender does not notch a heat
+    seeker) and moves with the re-shaped dynamics: the AIM-9X 0.00376→0.00598 (3/797→4/669), the
+    R-73 0.00667→0.00672 (7/1 049→6/893), the R-27 still not dead (0 kills in 602 shots, but its
+    gate-reach shots wound a target). F22vSu35 342/71 → **286/52** (ratio 4.82 → **5.5**;
+    83W/4L/13T; decisive ends 0; TTFK 464.4 → 510.3 s; survivors 748/514): the notch re-shaped the
+    radar-missile battle on both sides — the AIM-120D Pk fell 0.04307→0.02575 (41/952→24/932) while
+    the Su-35's own R-77 barely moved (0.01098→0.01081, 12/1 093→10/925 — the SARH R-77 keeps its
+    *indirect* notch path: the launcher's own look-down notch breaks the illumination → pitbull),
+    and the IR shots fell with the re-shaped dynamics (the R-73 0.01086→0.00558, 11/1 013→5/896; the
+    F-22's AIM-9X 0.00706→0.00343, 7/992→3/874); the gun Pk dipped (0.00401→0.00365: 342→296 kills
+    in 85 302→81 202 shots). SpitfirevBf109 is **byte-identical** (guns-only era — no radar missiles
+    to notch: 420/314, ratio 1.34, TTFK 56.2 s, landings 171/318, crashes 150/11). The gate/flyout
+    agreement moved with the notch (the AIM-120D disagreement 77.08%→76.82% in F16vMig29,
+    58.19%→51.18% in F22vSu35 — the notch phase is in the gate's defender integration too); the
+    honest residual stays ~23–49% short-range arrival.
+  - **Character change — the F-16's kill-ratio anchor closes:** 2.05 ≥ the documented ≥2× floor, the
+    last non-Pk anchor gap of the BVR legs (the notch beat down the radar missiles on both sides,
+    the battle leaned on the guns, and the F-16 never loses the aggregate). The eight modern-missile
+    Pk anchors still fail (0–0.026 against the 0.1 floor — T4.3 delivered in full, (a)–(d): each
+    unit moved the values, not the shape; the terminal Pk roll against a defending target is the
+    limiter, and the Tier-4 exit work owns the gap), and the decisive ends stay 0 on both jet legs
+    (the Tier-4 decisive-end gap, documented).
+  - **Bands re-derived an eighth time** (±20%, character-preserving, from the exact kills/shots
+    ratios): F16vMig29 BlueKillRate [2.048, 3.072], RedKillRate [0, 1.5], TTFK [351.68, 527.52] s,
+    AIM-120D [0.01103, 0.01654], R-27 [0, 0.02], R-73 [0.00538, 0.00806], AIM-9X [0.00478, 0.00717],
+    gun [0.00394, 0.00591]; F22vSu35 [2.288, 3.432] / [0, 0.624] / [408.24, 612.36] s / AIM-120D
+    [0.0206, 0.0309] / R-77 [0.00865, 0.01297] / R-73 [0.00446, 0.0067] / AIM-9X [0.00275, 0.00412]
+    / gun [0.00292, 0.00437]; SpitfirevBf109 unchanged (byte-identical). The F-16's MinKillRatio
+    stays 1.5 (the measured 2.05 cannot fail its own guard; ≥2× is now an anchor that *passes*).
+  - **Mutation check re-measured (100 seeds, the re-derived bands):** the zero-motor runs end
+    197/145 (F16vMig29; baseline 256/125) and 187/32 (F22vSu35; baseline 286/52) and each fails **10
+    checks** — the Blue kill rate (1.97 < 2.048 / 1.87 < 2.288), the kill ratio (1.36 < 1.5 on the
+    F-16 leg — still failing since the PN baseline; 5.84 passes on the F-22 leg), the missile Pk
+    floors (F16: AIM-120D 0/2, R-73 0/29, AIM-9X 0/17; F22: all four — 0/4, 0/3, 0/9, 0/79), the gun
+    Pk (0.00392 < 0.00394 / 0.00254 < 0.00292: the gun does all the killing — 342 / 219), and all
+    four dead-weapon guards on both legs (2/3/17/29 shots on F16vMig29, 4/3/9/79 on F22vSu35 — every
+    one fired, none ever damaged a target; the R-73's single reaching shot on the F-22 leg is a
+    Miss, not a Hit, so the guard fires there too). The Red kill rates (1.45 / 0.32), the
+    directions, the TTFKs (480 / 581.8 s — the F-22's inside its [408.24, 612.36] band: the (d)
+    baseline's later first kill pulled the ceiling up; under the (c) bands it failed), and the R-27
+    Pk stay in band. The halved motor fails **3** checks in F16vMig29 — one Pk *ceiling* and two
+    *floors* (the AIM-120D 0.03058 > 0.01654, 20/654 — the selection effect amplified by the
+    re-shaped baselines; the R-73 0.00325 < 0.00538, 1/308; the AIM-9X 0 < 0.00478, 0/244 — flipped
+    from a ceiling failure on the T4.3(c) re-derivation: the (d) baseline's IR Pk rose
+    0.00376→0.00598, dragging its floor to 0.00478; the Blue rate 2.51 and the gun 0.00447 pass
+    where the (c) bands failed them — a character change) — and **3** in F22vSu35 (the AIM-120D
+    0.04988 > 0.0309, 43/862; the AIM-9X 0.0056 > 0.00412, 2/357 — the (d) baseline's radar/IR Pks
+    fell, dragging the ceilings down; the R-73 0.00422 < 0.00446, 1/237); the dead-weapon guard
+    stays silent on both halved legs (the halved missiles still wound targets); both Slow tests pass
+    (their assertions are the robust kind — "the matrix fails" + the guard / a Pk-or-kill-rate
+    failure, not an exact set).
+  - **Golden re-pinned:** `ModernBattleGolden` `b4701e46…43beb` → `a437e2fc…ab2c0` (the notch
+    changes the canonical battle's event sequence — defenders notch the radar missiles — so the
+    jets' end positions move; the re-pin follows the T4.3(a)–(c) precedent — a combat change moves
+    the golden — and the same-seed determinism canary still passes).
+  - **SEAD canary re-pinned (seed 1002):** the (d) notch reshapes the canonical default-seed battle
+    and the SEAD canary's stochastic kill stack no longer closes on that stream: the Su-30SMs (Red's
+    SEAD aircraft) die in the merged fight still carrying their ARMs (under T4.3(c) they fired at
+    ~452–493 s and survived), and the F-15EXs' ARM hits on the default seed fall 2→1 — the Red SAM
+    Battery is left at integrity 0.116 (it still launches and hits; destroying an emitter takes two
+    hits on it — the fuze damage 0.5–0.9 against integrity 1.0 — a draw the default seed does not
+    complete). The mechanism itself is unchanged (the (d) diff touches nothing in
+    `TrySead`/`TryLaunchArm`/ground-contact detection, and `TryLaunchArm` has no no-escape gate; the
+    seeker is pinned in isolation by `AntiRadiationTests`): a 20-seed sweep (seeds 1000–1019)
+    destroys an emitter on **20/20 seeds** — three of them destroy both batteries — so the failure
+    was a one-stream canary, not a regression. `SeadBattleTests` re-pinned to seed 1002 (a battle
+    where the full chain resolves on both sides: all 8 ARMs launch, 4 hit, both SAM batteries
+    destroyed), following the repo's re-pin precedent (`WeaponCanaryTests`, the determinism golden);
+    the assertions are unchanged.
+  - **Files:** `AI/Maneuvers.cs` (the Notch metadata), `AI/BfmController.cs` (the Notch law),
+    `AI/Pilot.cs` (the evade selection), `Weapons/MissileKinematics.cs` (the gate's notch mirror +
+    the memo type hash), `Validation/ValidationBands.cs` (re-derived),
+    `Validation/ExternalAnchors.cs` (comment), `docs/architecture.md` (the PN/notch + gate
+    paragraphs), `docs/validation.md` (re-anchored tables + "What T4.3(d) changed"),
+    `docs/realism-roadmap.md` (T4.3 done), `TODO.md`.
+  - **Tests:** `BfmControllerTests` (the Notch law flies perpendicular and holds the beam),
+    `PilotTests` (the evade selection: 7 geometry cases — radar-guided missiles get the notch, the
+    committed-missile branches and the F-pole override win where they should), `ManeuverTests` (the
+    Notch metadata case), `MissileKinematicsTests` (the gate mirror notches a radar missile but not
+    an IR one; the memo key carries the guidance flag), `OutcomeDistributionTests` (re-pinned: the
+    F-16's kill-ratio anchor drops from the expected failing set), `MutationCheckTests` (doc
+    comments re-measured), `ValidationMatrixTests`, `DeterminismTests` (the golden),
+    `SeadBattleTests` (seed re-pinned 20261116 → 1002 — the notch reshapes the default-seed battle's
+    ARM kill stack; assertions unchanged), `WeaponCanaryTests` (canary seed 1003), `ProgramTests`
+    (comment).
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (1058, +11); full suite green
+    (1074, +11 — the Slow golden passes on the re-pinned constant, the two Slow mutation tests on
+    the re-measured numbers, the outcome canary on the re-derived bands, the SEAD canary on the
+    re-pinned seed 1002).
+  - **Next:** T4.3 complete (a–d) — one PR. The Tier-4 exit's remaining half: the Pk-anchor
+    calibration (the eight modern-missile Pk anchors; the terminal Pk roll is the limiter) and the
+    decisive-end gap.
 
-- [x] **T4.3(c) — Wipeout/attrition** (2026-12-08). The third unit of T4.3 (missile guidance and engagement depth): damage now degrades the whole jet, not just its g. `Aircraft` gains two integrity ramps on the `EffectiveMaxG` doctrine — `EffectiveSensorFactor` (0.5 + 0.5·Integrity) and `EffectiveGunRate` (the same ramp on the gun's cyclic rate) — and one binary gate, `MissilesServiceable` (Integrity ≥ 0.5). The sensor ramp shrinks the radar, IR-seeker-lock, and IRST reach in `SensorSystem` (the suite's SEAD reach too) and the pilot's sensor-range fire-control term alike (the decision/gate agreement rule); **visual range is the pilot's eyes and is not damageable**. The gun ramp slows a jammed gun mount in `WeaponsSystem.FireGuns`. The serviceability gate is binary because a missile hit's fuze damage is 0.5–0.9: a jet hit by a missile that survives takes its launch/arming systems with it, so `TryLaunchMissile`/`TryLaunchArm` refuse every missile and `Pilot.InEnvelope` agrees (its missile check mirrors the same 0.5 line). The thresholds are representative doctrine, not published anchors (the `minLaunchRange` convention): fuze damage 0.5 + rng·0.4 leaves a surviving missile hit at integrity ≤ 0.5 (missiles dead); below 0.35 a pilot aborts; the 0.35–0.5 regime keeps fighting with the gun only. And the mission-level end condition: below `Pilot.AbortIntegrity` (0.35, new internal constant) a pilot aborts the sortie exactly like a fuel emergency — the same discrete decision, the same reaction gate, the cause named in the Apply event (`Revalidate`'s damage clause + the cause-differentiated event) — flies home, and lands; the battle-end check reads a landed jet as out of the fight, so a wing that bleeds damage runs out of fighters without a total wipeout. **No new RNG draws**: every ramp is a pure function of integrity, so an undamaged battle is bit-identical and only the damage path and the golden move. Known gaps, documented: a damaged jammer is not yet modelled (the EW side reads the pristine `JammerPower`), and ground units/ships keep their own simpler damage rules.
-  - **Acceptance — the mission-level end condition.** The roadmap asks for a mission-level end condition and damage that degrades sensors and weapons as well as g. Delivered and pinned: the end condition exists (`AttritionTests.Attrition_Decides_The_Battle_With_Zero_Kills` — a battle ends with one wing landed and zero kills), and every factor is integrity-scaled (sensors, gun, missiles, g). Measured: the attrition did **not** raise the canonical BVR legs' decisive ends — they fell to **0/100** on both F16vMig29 and F22vSu35 (each was 1 after T4.3(b)): the wounded jets bleed speed and altitude and the battle times out instead of resolving; attrition made the jets less lethal, not the battles more decisive. Documented as the Tier-4 gap ("a canonical BVR battle can reach a decisive end within the tick cap"), not hand-tuned (the tier rule). The attrition shows where battles *do* end: the WWII dogfight's 171 Blue / 318 Red landings (the damage aborts fly them home) where the T4.3(b) baseline had 79 / 329 on fuel alone.
-  - **Measured (100 seeds, the seventh band re-derivation).** All three baselines moved — the WWII dogfight for the first time since T4.2(d), because its gun rate now degrades. F16vMig29 359/193 → **327/167** (ratio 1.86 → **1.96 — the edge grew**; TTFK 407.3 → 403.6 s; 70W/14L/16T; 0 decisive ends): the close-range weapons fire less (the aborts pull wounded jets out of the merge: the AIM-9X 893 → 797, the R-73 1 169 → 1 049, the gun 93 718 → 80 872 shots) and the total kills fell on both sides; the radar-missile Pk rose (the AIM-120D 0.00999 → **0.01864**, 10/1 001 → 17/912 — the wounded defenders are harder to shake), the IR Pk fell (the AIM-9X 0.00784 → **0.00376**, 7/893 → 3/797 — the wounded launchers lose lock aspect and the serviceability gate grounds the worst-wounded; the R-73 0.00684 → **0.00667**), and the gun Pk rose slightly (0.00562 → **0.00577**: 467 kills in fewer shots). F22vSu35 390/119 → **342/71** (ratio 3.28 → **4.82 — the F-22's edge grew more**: the attrition cut the Su-35's kills nearly in half while the F-22's fell less — the first-look advantage keeps shooting into a degrading fight; TTFK 482.9 → 464.4 s; 0 decisive ends): the radar Pk rose on both sides (the AIM-120D 0.02146 → **0.04307**, 23/1 072 → 41/952; the R-77 0.01055 → **0.01098**), the IR Pk fell on the F-22's side (the AIM-9X 0.02092 → **0.00706**, 25/1 195 → 7/992) and rose on the Su-35's (the R-73 0.00873 → **0.01086**, 12/1 375 → 11/1 013), and the gun Pk dipped (0.00444 → **0.00401**: 342 kills in 85 302 shots). SpitfirevBf109 430/353 → **420/314** (ratio 1.22 → **1.34**; TTFK 56.1 → 56.2 s; gun Pk 0.00218 → **0.00214** — the degraded gun rate fires slower, 734 kills in 342 830 shots); 171/318 jets land (the damage aborts) and 150/11 crash. The eight modern-missile Pk anchors **still fail in kind** (0–0.043 vs the 0.1 floor) — the attrition moved the values, not the shape; unit (d) (beam/notch evasion) closes the rest. The `OutcomeDistributionTests` anchor pins are unchanged (the same 6/2/5 failing set); the guard bands are re-derived (±20%, character-preserving) and the guard is clean on the unmutated model (the R-27 still wounds a target: 0 kills, 0/707).
-  - **Golden re-pinned:** `ModernBattleGolden` `5a66…12cb4` → `b4701e46…43beb` (the attrition moves the event sequence — wounded jets leave the fight instead of fighting on at full effectiveness — so the jets' end positions move; the re-pin follows the T4.1(a)/T4.3(a)/(b) precedent — a combat change moves the golden — and the same-seed determinism canary still passes).
-  - **Mutation check re-measured (100 seeds, the re-derived bands):** the zero-motor runs end 201/146 (F16vMig29; baseline 327/167) and 204/40 (F22vSu35; baseline 342/71) and each fails **10 checks** — the Blue kill rate (2.01 < 2.616 / 2.04 < 2.736), the kill ratio (1.38 < 1.5 on the F-16 leg — still failing since the PN baseline; 5.1 passes on the F-22 leg), the missile Pk floors (F16: AIM-120D 0/5, R-73 0/27, AIM-9X 0/15; F22: all four — 0/1, 0/3, 0/9, 0/77), the gun Pk (0.00403 < 0.00462 / 0.00272 < 0.00321: the gun does all the killing), and all four dead-weapon guards on both legs (5/4/15/27 shots on F16vMig29, 1/3/9/77 on F22vSu35 — every one fired, none ever damaged a target; the R-73's single reaching shot on the F-16 leg is a Miss, not a Hit, so the guard still fires); the Red kill rates (1.46 / 0.4), the directions, the TTFKs (480 / 537.2 s), and the R-27 Pk stay in band. The halved motor fails **3** checks in F16vMig29 — all Pk *ceilings* (the AIM-120D 0.02314 > 0.02237, 18/778; the R-73 0.00937 > 0.00801, 4/427; the AIM-9X 0.00573 > 0.00452, 2/349 — flipped from *inside* its band on the T4.3(b) re-derivation: the T4.3(c) baseline's IR Pk fell 0.00784→0.00376, dragging the ceiling to 0.00452) — and **2** in F22vSu35 (the R-77 0.00257 < 0.00878 floor, 2/777; the R-73 0.00701 < 0.00869 floor, 3/428 — the F-22's AIM-120D 0.04385 and AIM-9X 0.00771 flipped back *inside* their bands as the baseline moved their Pk up 0.02146→0.04307 and down 0.02092→0.00706); the dead-weapon guard stays silent on both halved legs (the halved missiles still wound targets); both Slow tests pass (their assertions are the robust kind — "the matrix fails" + the guard / a Pk-or-kill-rate failure, not an exact set).
-  - **Tests.** `AttritionTests` (new, 9: the two damage ramps hold a half floor; a damaged radar loses reach but the eyes do not; a damaged gun fires slower; a wounded jet cannot launch missiles; a wounded pilot does not plan the shot the gate would refuse — the decision/gate agreement; a badly damaged pilot aborts the mission; a glancing hit keeps the pilot fighting — the 0.35–0.5 gun-only regime; the damage abort survives the reaction gate — the T1.4 discipline; the attrition decides the battle with zero kills — the acceptance pin), `DeterminismTests` (the golden re-pinned), `ValidationMatrixTests` (the synthetic aggregate re-anchored to the T4.3(c) baseline), `ExternalAnchorTests` + `ProgramTests` (the re-anchored pins/comments), `OutcomeDistributionTests` (the doc comment re-anchored; the anchor pins unchanged), `MutationCheckTests` (doc comments re-measured — pending the four legs).
-  - **Docs.** `docs/realism-roadmap.md` (T4.3(c) marked done + the acceptance progress notes), `docs/architecture.md` (the attrition paragraph), `docs/validation.md` (the re-anchored tables + "what T4.3(c) changed" + the gate/flyout table + the mutation section re-measured), `CHANGELOG.md` (this entry).
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (1047, +9); full suite green (1063 — the Slow golden passes on the re-pinned constant, the two Slow mutation tests on the re-measured numbers, the outcome canary on the re-derived bands).
+- [x] **T4.3(c) — Wipeout/attrition** (2026-12-08). The third unit of T4.3 (missile guidance and
+      engagement depth): damage now degrades the whole jet, not just its g. `Aircraft` gains two
+      integrity ramps on the `EffectiveMaxG` doctrine — `EffectiveSensorFactor` (0.5 +
+      0.5·Integrity) and `EffectiveGunRate` (the same ramp on the gun's cyclic rate) — and one
+      binary gate, `MissilesServiceable` (Integrity ≥ 0.5). The sensor ramp shrinks the radar,
+      IR-seeker-lock, and IRST reach in `SensorSystem` (the suite's SEAD reach too) and the pilot's
+      sensor-range fire-control term alike (the decision/gate agreement rule); **visual range is the
+      pilot's eyes and is not damageable**. The gun ramp slows a jammed gun mount in
+      `WeaponsSystem.FireGuns`. The serviceability gate is binary because a missile hit's fuze
+      damage is 0.5–0.9: a jet hit by a missile that survives takes its launch/arming systems with
+      it, so `TryLaunchMissile`/`TryLaunchArm` refuse every missile and `Pilot.InEnvelope` agrees
+      (its missile check mirrors the same 0.5 line). The thresholds are representative doctrine, not
+      published anchors (the `minLaunchRange` convention): fuze damage 0.5 + rng·0.4 leaves a
+      surviving missile hit at integrity ≤ 0.5 (missiles dead); below 0.35 a pilot aborts; the
+      0.35–0.5 regime keeps fighting with the gun only. And the mission-level end condition: below
+      `Pilot.AbortIntegrity` (0.35, new internal constant) a pilot aborts the sortie exactly like a
+      fuel emergency — the same discrete decision, the same reaction gate, the cause named in the
+      Apply event (`Revalidate`'s damage clause + the cause-differentiated event) — flies home, and
+      lands; the battle-end check reads a landed jet as out of the fight, so a wing that bleeds
+      damage runs out of fighters without a total wipeout. **No new RNG draws**: every ramp is a
+      pure function of integrity, so an undamaged battle is bit-identical and only the damage path
+      and the golden move. Known gaps, documented: a damaged jammer is not yet modelled (the EW side
+      reads the pristine `JammerPower`), and ground units/ships keep their own simpler damage rules.
+  - **Acceptance — the mission-level end condition.** The roadmap asks for a mission-level end
+    condition and damage that degrades sensors and weapons as well as g. Delivered and pinned: the
+    end condition exists (`AttritionTests.Attrition_Decides_The_Battle_With_Zero_Kills` — a battle
+    ends with one wing landed and zero kills), and every factor is integrity-scaled (sensors, gun,
+    missiles, g). Measured: the attrition did **not** raise the canonical BVR legs' decisive ends —
+    they fell to **0/100** on both F16vMig29 and F22vSu35 (each was 1 after T4.3(b)): the wounded
+    jets bleed speed and altitude and the battle times out instead of resolving; attrition made the
+    jets less lethal, not the battles more decisive. Documented as the Tier-4 gap ("a canonical BVR
+    battle can reach a decisive end within the tick cap"), not hand-tuned (the tier rule). The
+    attrition shows where battles *do* end: the WWII dogfight's 171 Blue / 318 Red landings (the
+    damage aborts fly them home) where the T4.3(b) baseline had 79 / 329 on fuel alone.
+  - **Measured (100 seeds, the seventh band re-derivation).** All three baselines moved — the WWII
+    dogfight for the first time since T4.2(d), because its gun rate now degrades. F16vMig29 359/193
+    → **327/167** (ratio 1.86 → **1.96 — the edge grew**; TTFK 407.3 → 403.6 s; 70W/14L/16T; 0
+    decisive ends): the close-range weapons fire less (the aborts pull wounded jets out of the
+    merge: the AIM-9X 893 → 797, the R-73 1 169 → 1 049, the gun 93 718 → 80 872 shots) and the
+    total kills fell on both sides; the radar-missile Pk rose (the AIM-120D 0.00999 → **0.01864**,
+    10/1 001 → 17/912 — the wounded defenders are harder to shake), the IR Pk fell (the AIM-9X
+    0.00784 → **0.00376**, 7/893 → 3/797 — the wounded launchers lose lock aspect and the
+    serviceability gate grounds the worst-wounded; the R-73 0.00684 → **0.00667**), and the gun Pk
+    rose slightly (0.00562 → **0.00577**: 467 kills in fewer shots). F22vSu35 390/119 → **342/71**
+    (ratio 3.28 → **4.82 — the F-22's edge grew more**: the attrition cut the Su-35's kills nearly
+    in half while the F-22's fell less — the first-look advantage keeps shooting into a degrading
+    fight; TTFK 482.9 → 464.4 s; 0 decisive ends): the radar Pk rose on both sides (the AIM-120D
+    0.02146 → **0.04307**, 23/1 072 → 41/952; the R-77 0.01055 → **0.01098**), the IR Pk fell on the
+    F-22's side (the AIM-9X 0.02092 → **0.00706**, 25/1 195 → 7/992) and rose on the Su-35's (the
+    R-73 0.00873 → **0.01086**, 12/1 375 → 11/1 013), and the gun Pk dipped (0.00444 → **0.00401**:
+    342 kills in 85 302 shots). SpitfirevBf109 430/353 → **420/314** (ratio 1.22 → **1.34**; TTFK
+    56.1 → 56.2 s; gun Pk 0.00218 → **0.00214** — the degraded gun rate fires slower, 734 kills in
+    342 830 shots); 171/318 jets land (the damage aborts) and 150/11 crash. The eight modern-missile
+    Pk anchors **still fail in kind** (0–0.043 vs the 0.1 floor) — the attrition moved the values,
+    not the shape; unit (d) (beam/notch evasion) closes the rest. The `OutcomeDistributionTests`
+    anchor pins are unchanged (the same 6/2/5 failing set); the guard bands are re-derived (±20%,
+    character-preserving) and the guard is clean on the unmutated model (the R-27 still wounds a
+    target: 0 kills, 0/707).
+  - **Golden re-pinned:** `ModernBattleGolden` `5a66…12cb4` → `b4701e46…43beb` (the attrition moves
+    the event sequence — wounded jets leave the fight instead of fighting on at full effectiveness —
+    so the jets' end positions move; the re-pin follows the T4.1(a)/T4.3(a)/(b) precedent — a combat
+    change moves the golden — and the same-seed determinism canary still passes).
+  - **Mutation check re-measured (100 seeds, the re-derived bands):** the zero-motor runs end
+    201/146 (F16vMig29; baseline 327/167) and 204/40 (F22vSu35; baseline 342/71) and each fails **10
+    checks** — the Blue kill rate (2.01 < 2.616 / 2.04 < 2.736), the kill ratio (1.38 < 1.5 on the
+    F-16 leg — still failing since the PN baseline; 5.1 passes on the F-22 leg), the missile Pk
+    floors (F16: AIM-120D 0/5, R-73 0/27, AIM-9X 0/15; F22: all four — 0/1, 0/3, 0/9, 0/77), the gun
+    Pk (0.00403 < 0.00462 / 0.00272 < 0.00321: the gun does all the killing), and all four
+    dead-weapon guards on both legs (5/4/15/27 shots on F16vMig29, 1/3/9/77 on F22vSu35 — every one
+    fired, none ever damaged a target; the R-73's single reaching shot on the F-16 leg is a Miss,
+    not a Hit, so the guard still fires); the Red kill rates (1.46 / 0.4), the directions, the TTFKs
+    (480 / 537.2 s), and the R-27 Pk stay in band. The halved motor fails **3** checks in F16vMig29
+    — all Pk *ceilings* (the AIM-120D 0.02314 > 0.02237, 18/778; the R-73 0.00937 > 0.00801, 4/427;
+    the AIM-9X 0.00573 > 0.00452, 2/349 — flipped from *inside* its band on the T4.3(b)
+    re-derivation: the T4.3(c) baseline's IR Pk fell 0.00784→0.00376, dragging the ceiling to
+    0.00452) — and **2** in F22vSu35 (the R-77 0.00257 < 0.00878 floor, 2/777; the R-73 0.00701 <
+    0.00869 floor, 3/428 — the F-22's AIM-120D 0.04385 and AIM-9X 0.00771 flipped back *inside*
+    their bands as the baseline moved their Pk up 0.02146→0.04307 and down 0.02092→0.00706); the
+    dead-weapon guard stays silent on both halved legs (the halved missiles still wound targets);
+    both Slow tests pass (their assertions are the robust kind — "the matrix fails" + the guard / a
+    Pk-or-kill-rate failure, not an exact set).
+  - **Tests.** `AttritionTests` (new, 9: the two damage ramps hold a half floor; a damaged radar
+    loses reach but the eyes do not; a damaged gun fires slower; a wounded jet cannot launch
+    missiles; a wounded pilot does not plan the shot the gate would refuse — the decision/gate
+    agreement; a badly damaged pilot aborts the mission; a glancing hit keeps the pilot fighting —
+    the 0.35–0.5 gun-only regime; the damage abort survives the reaction gate — the T1.4 discipline;
+    the attrition decides the battle with zero kills — the acceptance pin), `DeterminismTests` (the
+    golden re-pinned), `ValidationMatrixTests` (the synthetic aggregate re-anchored to the T4.3(c)
+    baseline), `ExternalAnchorTests` + `ProgramTests` (the re-anchored pins/comments),
+    `OutcomeDistributionTests` (the doc comment re-anchored; the anchor pins unchanged),
+    `MutationCheckTests` (doc comments re-measured — pending the four legs).
+  - **Docs.** `docs/realism-roadmap.md` (T4.3(c) marked done + the acceptance progress notes),
+    `docs/architecture.md` (the attrition paragraph), `docs/validation.md` (the re-anchored tables +
+    "what T4.3(c) changed" + the gate/flyout table + the mutation section re-measured),
+    `CHANGELOG.md` (this entry).
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (1047, +9); full suite green
+    (1063 — the Slow golden passes on the re-pinned constant, the two Slow mutation tests on the
+    re-measured numbers, the outcome canary on the re-derived bands).
   - **Next:** T4.3(d) — beam/notch evasion.
 
-- [x] **T4.3(b) — IR launch doctrine** (2026-12-08). The second unit of T4.3 (missile guidance and engagement depth): an IR shot is now refused when the seeker could not have locked the target at launch. `WeaponsSystem.TryLaunchMissile` gains an **IR lock gate** (IR types only): the effective IR lock is `type.LockRange × IrPhysics.AspectFactor(signatureAspect) × w.MissileFactor` — the signature aspect is the angle between the target's estimated heading and the bearing from the estimated target to the launcher (`IrPhysics.SignatureAspect`, new: 0 = dead ahead, the cold nose, 0.4× lock; ±π = dead astern, the exhaust plume, full lock; a zero-velocity estimate anchors at the side aspect, 0.7×) — and a shot beyond it is not taken: firing would spend the missile on a lock that never forms. No new lock-range numbers: the gate reuses the type's own `lockRange` through the same `AspectFactor` the IRST/RCS models already use. A new optional **`minLaunchRange`** field (`MissileType`, default 0 → the universal 100 m floor; 500 m on the eight IR data files and the built-in IR — a representative warhead-arming + seeker-acquisition distance, no published anchor) refuses the point-blank shots a real IR missile could not arm for. **Rear-aspect Pk boost needs no new mechanism**: the gate, the fuze's rear-hemisphere factor (`IrRearHemisphereFactor`), and the flare model's `DecoyProbability` already read the *same* signature geometry — pinned by a consistency test (a tail-aspect decoy probability is exactly 3× a head-on one). `Pilot.InEnvelope` carries the same IR lock check (the decision/gate agreement rule), and the gate reads only `EstimatedPosition`/`EstimatedVelocity` (honest sensing). Gate ordering: 100 m floor → `LaunchRange` cap → `MaxAspect` → **IR lock gate** → `MinLaunchRange` → `IsLaunchWorthy` → no-escape envelope × `launchPct` → `BuildAndLaunch`; a forced `LaunchMissile` (the canaries) bypasses everything but the 100 m floor.
-  - **Acceptance — the geometry that binds.** The roadmap asks for IR shots inside 5 km rear-aspect to hit at a plausible rate and long-range IR shots to not be taken. Measured: a 5 km tail-chase shot against a 300 m/s fleeing target is refused by the *pre-existing* no-escape envelope (T2.1b — measured no-escape 1519 m at the test geometry), not by the new gate, so the rear-aspect "taken" acceptance test sits at 1 km (documented in the test); the refusal side proves the gate's aspect contribution at 4 km head-on (beyond the 3.2 km front lock — a pure aspect-gate refusal, since the IR gate runs before no-escape). The acceptance pair + a min-launch-range pair (300 m refused / 600 m taken) + a radar contrast (an ARH missile is unaffected on the same head-on geometry) are pinned in `WeaponsSystemTests`.
-  - **Measured (100 seeds, the sixth band re-derivation).** The WWII dogfight is **byte-identical** (guns only; no missiles). F16vMig29 400/209 → **359/193** (ratio 1.91 → **1.86 — the edge held**; TTFK 409.3 → 407.3 s, one decisive end): IR launches fell (the AIM-9X 910 → 893, the R-73 1 287 → 1 169 — the refused shots are the long-range head-on ones the seeker could not have locked and the point-blank ones before the warhead arms) and the remaining IR shots are the better aspects — the AIM-9X Pk rose 0.00659 → **0.00784**, the R-73 0.00622 → **0.00684**; the radar-missile Pk moved with the re-shaped battle dynamics (the AIM-120D 0.01424 → **0.00999**, 14/983 → 10/1001 — a chaotic downstream effect, not a direct IR one) and the gun Pk fell 0.00606 → **0.00562** (the merge geometry shifted). F22vSu35 392/103 → **390/119** (ratio 3.81 → **3.28 — the F-22's edge shrank**: the IR doctrine improved the IR shots on both sides — the F-22's AIM-9X 0.01637 → **0.02092** (20/1222 → 25/1195), the Su-35's R-73 0.00771 → **0.00873** (12/1557 → 12/1375, fewer but better-aspect) — while the radar-missile Pk fell with the dynamics (the AIM-120D 0.03598 → **0.02146**, the R-77 0.01395 → **0.01055**) and the Su-35's aggregate kills rose 103 → 119; TTFK 476.2 → 482.9 s, one decisive end (was 2)). The eight modern-missile Pk anchors **still fail in kind** (0–0.021 vs the 0.1 floor) — the doctrine improved the *selection* of IR shots, but the per-shot terminal Pk roll still fails on most shots that reach the fuze; units (c)–(d) close the rest. The `OutcomeDistributionTests` anchor pins are unchanged (the failing set is the same); the guard bands are re-derived (±20%, character-preserving) and the guard is clean on the unmutated model (the R-27 still wounds a target: 0 kills, 0/766).
-  - **Golden re-pinned:** `ModernBattleGolden` `1255…60d40` → `5a66…12cb4` (the IR gate changes which shots the canonical battle takes, so the event sequence and the jets' end positions move; the re-pin follows the T4.1(a)/T4.3(a) precedent — a weapons change moves the golden — and the same-seed determinism canary still passes).
-  - **Mutation check re-measured (100 seeds, the re-derived bands):** the zero-motor run ends 224/150 (baseline 359/193) and fails **10 checks** — the Blue kill rate (2.24 < 2.872), the kill ratio (1.49 < 1.5 — still failing since the PN baseline), the three missile Pk floors (AIM-120D 0/3, R-73 0/21, AIM-9X 0/20), the gun Pk (0.00404 < 0.0045: 374/92 567), and all four dead-weapon guards (3/6/20/21 shots, zero damaging hits); the Red kill rate (1.5), the direction, the TTFK (477.8 s), and the R-27 Pk stay in band. The F-22vSu-35 leg fails 10 too (the Blue rate 2.36 < 3.12, the four missile Pk floors — AIM-120D 0/1, R-77 0/3, AIM-9X 0/8, R-73 0/92 — the four dead-weapon guards, the gun Pk 0.00292 < 0.00355; the Red rate 0.7, the ratio 3.37, the TTFK 534.5 s in band). The halved motor fails **2** checks in F16vMig29 — both Pk *ceilings* (the AIM-120D 0.02275 > 0.01199, 19/835; the R-73 0.01104 > 0.00821, 5/453: the gate's shrunken envelope admits fewer launches and the shorter terminal flights lose less energy to seeker noise, so the Pk rises out of the band) — with the AIM-9X's 0.00935 (4/428) landing back *inside* its re-derived band [0.00627, 0.00941] — and **4** in F22vSu35 (the AIM-120D 0.03413 > 0.02575 ceiling — flipped from the T4.3(a) floor failure, the R-77 0.0063 < 0.00844 floor, the R-73 0.00364 < 0.00698 floor — flipped from ceiling, the AIM-9X 0.00755 < 0.01674 floor), the dead-weapon guard silent on both legs; both Slow tests pass (their assertions are the robust kind — "the matrix fails" + the guard / a Pk-or-kill-rate failure, not an exact set).
-  - **Tests.** `IrPhysicsTests` (the signature-aspect geometry: dead-ahead/abeam/dead-astern + the heading flip; `SeekerLockRange` front 1600 / side 2800 / rear 4000 at lock 4000, weather linear, the monotonic front→rear sweep), `WeaponsSystemTests` (the acceptance pair + the min-launch-range pair + the radar contrast, with a `ContactFlying` fixture helper — a contact with an estimated velocity, which the gate reads), `PilotTests` (the decision/gate agreement: an IR shot beyond the aspect-scaled lock is not taken, the pilot stays `Engage`, no Fox 1), `ElectronicWarfareTests` (the gate ↔ flare coherence: the tail/head-on lock ratio and the decoy-probability ratio are the same geometry, `pTail == 3 × pHeadOn` exactly), `LoaderFuzzTests` (`minLaunchRange` in the schema fuzz: absent → 0, negative rejected, explicit 500 read back), the 18 pre-T4.3(b) IR-geometry re-geometries in the quick suite (the side-anchor 0.7× lock moved the built-in IR's side lock to 2.8 km — the tests were re-geometried inside the new lock, no anchor edits), `DeterminismTests` (the golden re-pinned), `ValidationMatrixTests` (the synthetic aggregate re-anchored to the T4.3(b) baseline), `OutcomeDistributionTests` (the doc comment re-anchored; the anchor pins unchanged), `MutationCheckTests` + `MissileKinematicsTests` (the hand-clones carry the new `MinLaunchRange` — the mutated catalogs stay faithful to the schema), `ProgramTests` (the band comment).
-  - **Docs.** `docs/realism-roadmap.md` (T4.3(b) marked done + the acceptance progress note), `docs/architecture.md` (the IR launch-doctrine paragraph), `docs/adding-content.md` (the `minLaunchRange` schema row + the `lockRange` aspect-scaling note + the Terminal-Pk IR cross-reference), `docs/validation.md` (the re-anchored tables + "what T4.3(b) changed" + the gate/flyout table + the mutation section re-measured), `CHANGELOG.md` (this entry).
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (1038, +13); full suite green (1054 — the Slow golden passes on the re-pinned constant, the two Slow mutation tests on the re-measured numbers, the outcome canary on the re-derived bands).
+- [x] **T4.3(b) — IR launch doctrine** (2026-12-08). The second unit of T4.3 (missile guidance and
+      engagement depth): an IR shot is now refused when the seeker could not have locked the target
+      at launch. `WeaponsSystem.TryLaunchMissile` gains an **IR lock gate** (IR types only): the
+      effective IR lock is `type.LockRange × IrPhysics.AspectFactor(signatureAspect) ×
+      w.MissileFactor` — the signature aspect is the angle between the target's estimated heading
+      and the bearing from the estimated target to the launcher (`IrPhysics.SignatureAspect`, new: 0
+      = dead ahead, the cold nose, 0.4× lock; ±π = dead astern, the exhaust plume, full lock; a
+      zero-velocity estimate anchors at the side aspect, 0.7×) — and a shot beyond it is not taken:
+      firing would spend the missile on a lock that never forms. No new lock-range numbers: the gate
+      reuses the type's own `lockRange` through the same `AspectFactor` the IRST/RCS models already
+      use. A new optional **`minLaunchRange`** field (`MissileType`, default 0 → the universal 100 m
+      floor; 500 m on the eight IR data files and the built-in IR — a representative warhead-arming
+      + seeker-acquisition distance, no published anchor) refuses the point-blank shots a real IR
+      missile could not arm for. **Rear-aspect Pk boost needs no new mechanism**: the gate, the
+      fuze's rear-hemisphere factor (`IrRearHemisphereFactor`), and the flare model's
+      `DecoyProbability` already read the *same* signature geometry — pinned by a consistency test
+      (a tail-aspect decoy probability is exactly 3× a head-on one). `Pilot.InEnvelope` carries the
+      same IR lock check (the decision/gate agreement rule), and the gate reads only
+      `EstimatedPosition`/`EstimatedVelocity` (honest sensing). Gate ordering: 100 m floor →
+      `LaunchRange` cap → `MaxAspect` → **IR lock gate** → `MinLaunchRange` → `IsLaunchWorthy` →
+      no-escape envelope × `launchPct` → `BuildAndLaunch`; a forced `LaunchMissile` (the canaries)
+      bypasses everything but the 100 m floor.
+  - **Acceptance — the geometry that binds.** The roadmap asks for IR shots inside 5 km rear-aspect
+    to hit at a plausible rate and long-range IR shots to not be taken. Measured: a 5 km tail-chase
+    shot against a 300 m/s fleeing target is refused by the *pre-existing* no-escape envelope (T2.1b
+    — measured no-escape 1519 m at the test geometry), not by the new gate, so the rear-aspect
+    "taken" acceptance test sits at 1 km (documented in the test); the refusal side proves the
+    gate's aspect contribution at 4 km head-on (beyond the 3.2 km front lock — a pure aspect-gate
+    refusal, since the IR gate runs before no-escape). The acceptance pair + a min-launch-range pair
+    (300 m refused / 600 m taken) + a radar contrast (an ARH missile is unaffected on the same
+    head-on geometry) are pinned in `WeaponsSystemTests`.
+  - **Measured (100 seeds, the sixth band re-derivation).** The WWII dogfight is **byte-identical**
+    (guns only; no missiles). F16vMig29 400/209 → **359/193** (ratio 1.91 → **1.86 — the edge
+    held**; TTFK 409.3 → 407.3 s, one decisive end): IR launches fell (the AIM-9X 910 → 893, the
+    R-73 1 287 → 1 169 — the refused shots are the long-range head-on ones the seeker could not have
+    locked and the point-blank ones before the warhead arms) and the remaining IR shots are the
+    better aspects — the AIM-9X Pk rose 0.00659 → **0.00784**, the R-73 0.00622 → **0.00684**; the
+    radar-missile Pk moved with the re-shaped battle dynamics (the AIM-120D 0.01424 → **0.00999**,
+    14/983 → 10/1001 — a chaotic downstream effect, not a direct IR one) and the gun Pk fell 0.00606
+    → **0.00562** (the merge geometry shifted). F22vSu35 392/103 → **390/119** (ratio 3.81 → **3.28
+    — the F-22's edge shrank**: the IR doctrine improved the IR shots on both sides — the F-22's
+    AIM-9X 0.01637 → **0.02092** (20/1222 → 25/1195), the Su-35's R-73 0.00771 → **0.00873**
+    (12/1557 → 12/1375, fewer but better-aspect) — while the radar-missile Pk fell with the dynamics
+    (the AIM-120D 0.03598 → **0.02146**, the R-77 0.01395 → **0.01055**) and the Su-35's aggregate
+    kills rose 103 → 119; TTFK 476.2 → 482.9 s, one decisive end (was 2)). The eight modern-missile
+    Pk anchors **still fail in kind** (0–0.021 vs the 0.1 floor) — the doctrine improved the
+    *selection* of IR shots, but the per-shot terminal Pk roll still fails on most shots that reach
+    the fuze; units (c)–(d) close the rest. The `OutcomeDistributionTests` anchor pins are unchanged
+    (the failing set is the same); the guard bands are re-derived (±20%, character-preserving) and
+    the guard is clean on the unmutated model (the R-27 still wounds a target: 0 kills, 0/766).
+  - **Golden re-pinned:** `ModernBattleGolden` `1255…60d40` → `5a66…12cb4` (the IR gate changes
+    which shots the canonical battle takes, so the event sequence and the jets' end positions move;
+    the re-pin follows the T4.1(a)/T4.3(a) precedent — a weapons change moves the golden — and the
+    same-seed determinism canary still passes).
+  - **Mutation check re-measured (100 seeds, the re-derived bands):** the zero-motor run ends
+    224/150 (baseline 359/193) and fails **10 checks** — the Blue kill rate (2.24 < 2.872), the kill
+    ratio (1.49 < 1.5 — still failing since the PN baseline), the three missile Pk floors (AIM-120D
+    0/3, R-73 0/21, AIM-9X 0/20), the gun Pk (0.00404 < 0.0045: 374/92 567), and all four
+    dead-weapon guards (3/6/20/21 shots, zero damaging hits); the Red kill rate (1.5), the
+    direction, the TTFK (477.8 s), and the R-27 Pk stay in band. The F-22vSu-35 leg fails 10 too
+    (the Blue rate 2.36 < 3.12, the four missile Pk floors — AIM-120D 0/1, R-77 0/3, AIM-9X 0/8,
+    R-73 0/92 — the four dead-weapon guards, the gun Pk 0.00292 < 0.00355; the Red rate 0.7, the
+    ratio 3.37, the TTFK 534.5 s in band). The halved motor fails **2** checks in F16vMig29 — both
+    Pk *ceilings* (the AIM-120D 0.02275 > 0.01199, 19/835; the R-73 0.01104 > 0.00821, 5/453: the
+    gate's shrunken envelope admits fewer launches and the shorter terminal flights lose less energy
+    to seeker noise, so the Pk rises out of the band) — with the AIM-9X's 0.00935 (4/428) landing
+    back *inside* its re-derived band [0.00627, 0.00941] — and **4** in F22vSu35 (the AIM-120D
+    0.03413 > 0.02575 ceiling — flipped from the T4.3(a) floor failure, the R-77 0.0063 < 0.00844
+    floor, the R-73 0.00364 < 0.00698 floor — flipped from ceiling, the AIM-9X 0.00755 < 0.01674
+    floor), the dead-weapon guard silent on both legs; both Slow tests pass (their assertions are
+    the robust kind — "the matrix fails" + the guard / a Pk-or-kill-rate failure, not an exact set).
+  - **Tests.** `IrPhysicsTests` (the signature-aspect geometry: dead-ahead/abeam/dead-astern + the
+    heading flip; `SeekerLockRange` front 1600 / side 2800 / rear 4000 at lock 4000, weather linear,
+    the monotonic front→rear sweep), `WeaponsSystemTests` (the acceptance pair + the
+    min-launch-range pair + the radar contrast, with a `ContactFlying` fixture helper — a contact
+    with an estimated velocity, which the gate reads), `PilotTests` (the decision/gate agreement: an
+    IR shot beyond the aspect-scaled lock is not taken, the pilot stays `Engage`, no Fox 1),
+    `ElectronicWarfareTests` (the gate ↔ flare coherence: the tail/head-on lock ratio and the
+    decoy-probability ratio are the same geometry, `pTail == 3 × pHeadOn` exactly),
+    `LoaderFuzzTests` (`minLaunchRange` in the schema fuzz: absent → 0, negative rejected, explicit
+    500 read back), the 18 pre-T4.3(b) IR-geometry re-geometries in the quick suite (the side-anchor
+    0.7× lock moved the built-in IR's side lock to 2.8 km — the tests were re-geometried inside the
+    new lock, no anchor edits), `DeterminismTests` (the golden re-pinned), `ValidationMatrixTests`
+    (the synthetic aggregate re-anchored to the T4.3(b) baseline), `OutcomeDistributionTests` (the
+    doc comment re-anchored; the anchor pins unchanged), `MutationCheckTests` +
+    `MissileKinematicsTests` (the hand-clones carry the new `MinLaunchRange` — the mutated catalogs
+    stay faithful to the schema), `ProgramTests` (the band comment).
+  - **Docs.** `docs/realism-roadmap.md` (T4.3(b) marked done + the acceptance progress note),
+    `docs/architecture.md` (the IR launch-doctrine paragraph), `docs/adding-content.md` (the
+    `minLaunchRange` schema row + the `lockRange` aspect-scaling note + the Terminal-Pk IR
+    cross-reference), `docs/validation.md` (the re-anchored tables + "what T4.3(b) changed" + the
+    gate/flyout table + the mutation section re-measured), `CHANGELOG.md` (this entry).
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (1038, +13); full suite green
+    (1054 — the Slow golden passes on the re-pinned constant, the two Slow mutation tests on the
+    re-measured numbers, the outcome canary on the re-derived bands).
   - **Next:** T4.3(c) — wipeout/attrition + damage degrading sensors/weapons.
 
-- [x] **T4.3(a) — Proportional navigation** (2026-12-08). The first unit of T4.3 (missile guidance and engagement depth): the live missile's `Steer` now flies **proportional navigation** — the real terminal-seeker law — instead of the lead-point extrapolation it replaced. `GuidanceLaw.PnAcceleration` (new, `src/AirCombat.Core/Weapons/`) is a pure static function: the commanded acceleration is `N·V_c·λ̇` (N = 4, the classic mid-range gain) — the LOS rate taken *directly* from the guidance estimate's relative motion (`v⊥/|r|`, the rate the LOS unit vector rotates), scaled by the closing speed `V_c = −(v·r̂)` — so the missile **nulls the line of sight** (a collision-course fly-out) instead of chasing a predicted intercept point. The **closing-speed clamp** is the honest part: textbook PN flips the gain's sign when the aspect stops closing (`V_c < 0` — a target that has crossed behind and is pulling away), turning the missile the wrong way; the law clamps `V_c` at zero, so a non-closing aspect gets **no command** (the missile flies straight on its current course) — the PN beam weakness that notch/beam evasion (T4.3(d)) exploits, modelled honestly rather than papered over. The CA acceleration estimate stays part of the seeker model (recorded for the pitbull's fixed-point extrapolation) but is no longer extrapolated into a lead point.
-  - **The three `Steer` call sites** (terminal seeker — the Kalman track; midcourse datalink — the launcher's radar contact; pitbull — the fixed intercept point) all route through the one law; the dead `AccLeadTime` constant is deleted from `WeaponsSystem`. The **launch gate's two-body mirror keeps its coarser lead-point predictor** — a deliberate T4.3(a) boundary: the gate is a launch filter, not the fly-out, and leaving it on the old law keeps the AI's fire decisions (and the whole validation baseline's *launch* behaviour) untouched while the live missile's fly-out gets the real law. (Porting PN into the gate was tried and reverted: it broke three gate tests — the canonical-geometry launches are perpendicular to the LOS, where PN correctly commands nothing — and would have changed the AI's fire decisions, a combat-power regression out of scope for this unit.)
-  - **The acceptance pin — the high-crossing miss distance falls.** A 20-seed sweep (seeds 1000–1019, AIM-120D, 12 km initial range, both jets level at 9 km, Blue north / Red crossing east) measures the miss distance under PN vs the old lead-point steer: **PN 9.3–15.6 m (mean ~12.4) vs the old steer's 17.9–24.9 m (mean ~21.5)** — a clean separation. The new `WeaponCanaryTests.HighCrossing_Aim120d_MissDistance_Falls_With_Pn` canary asserts every seed's shot fuze-resolves with `ClosestApproach < 17 m` (margin on both sides). The assertion is the **miss distance, not a hit**: the terminal Pk roll is a stochastic draw that ramps almost linearly across consecutive seeds at the fuze's stream position (a .NET `Random` property), so a hit-based crossing canary would pin an RNG artifact rather than the guidance — documented in the test. The head-on canary's seed re-pinned 1004 → 1002 (PN re-aimed the fly-out and moved the Pk roll's draw).
-  - **Measured (100 seeds, the fifth band re-derivation).** The WWII dogfight is **byte-identical** (guns only; no missiles). F16vMig29 314/164 → **400/209** (ratio **1.91 — the edge held**; the kills rose on both sides as PN's gentler fly-out reaches the fuze more often, and the first kill came sooner, TTFK 437.2 → 409.3 s, with one decisive end appearing (was 0)); the AIM-120D Pk fell 0.02277 → **0.01424** (the shot count fell 1 054 → 983 and the kills 24 → 14 — PN burns less energy, so more shots reach the fuze, but the terminal Pk roll still fails on most), the gun Pk rose 0.00572 → **0.00606** (the battles are longer, so more rounds fly). F22vSu35 350/110 → **392/103** (ratio 3.18 → **3.81 — the F-22's edge grew**: its fire-and-forget active closes on a maneuvering target better under PN, the AIM-120D Pk 0.02955 → **0.03598**, 32 → 38 kills; the Su-35's R-77 rose 0.00781 → 0.01395, its R-73 fell 0.01206 → 0.00771; TTFK 481.2 → 476.2 s). The eight modern-missile Pk anchors **still fail in kind** (0–0.036 vs the 0.1 floor) — PN improved the fly-out, but the per-shot Pk is still an order of magnitude below the published floor, the dominant limiter being the terminal turn budget against a defending target, not the guidance law alone; units (b)–(d) close the rest. The `OutcomeDistributionTests` anchor pins are unchanged (the failing set is the same); the guard bands are re-derived (±20%, character-preserving) and the guard is clean on the unmutated model (the R-27 still wounds a target).
-  - **Golden re-pinned:** `ModernBattleGolden` `7b92…ba013` → `1255…60d40` (PN re-aims every missile fly-out in the canonical battle, so the event sequence and the jets' end positions move; the re-pin follows the T4.1(a) precedent — a guidance change moves the golden — and the same-seed determinism canary still passes).
-  - **Mutation check re-measured (100 seeds, the re-derived bands):** the zero-motor run ends 224/151 (baseline 400/209) and fails **10 checks** — the Blue kill rate (2.24 < 3.2), the kill ratio (1.48 < 1.5 — new on the PN baseline: the T4.2(c) mutation kept 1.52 ≥ 1.5), the three missile Pk floors (AIM-120D 0/3, R-73 0/29, AIM-9X 0/20), the gun Pk (0.00407 < 0.00485: 375/92 168), and all four dead-weapon guards (3/5/20/29 shots, zero damaging hits); the Red kill rate (1.51), the direction, the TTFK (477.8 s), and the R-27 Pk stay in band. The F-22vSu-35 leg fails 10 too (the Blue rate 2.4, the five Pk floors, the four dead-weapon guards; the Red rate 0.60, the ratio 4.00, the TTFK 530.5 s in band). The halved motor fails **3** checks in F16vMig29 — all Pk *ceilings* (the AIM-120D 0.02312 > 0.01709, the R-73 0.01027 > 0.00746, the AIM-9X 0.0167 > 0.00791: the gate's shrunken envelope admits fewer launches — 865 vs 983, 479 vs 910 — and the shorter terminal flights lose less energy to seeker noise, so the Pk rises out of the band; the T4.2(c) mutation fell below floors instead) — and **3** in F22vSu35 (the AIM-120D 0.02708 < 0.02879 floor, the R-77 0.0043 < 0.01116 floor, the R-73 0.0122 > 0.00925 ceiling), the dead-weapon guard silent on both legs; both Slow tests pass (their assertions are the robust kind — "the matrix fails" + the guard / a Pk-or-kill-rate failure, not an exact set).
-  - **Tests.** `GuidanceLawTests` (new, 7: the collision-course fixed point, the stationary-target fixed point, the closing-speed clamp — no command, never reversed, the off-axis `N·V_c·λ̇` magnitude/direction, linearity in `V_c` and in `λ̇`, the N = 4 gain), `WeaponCanaryTests` (the crossing canary + the `seed` parameter on `BuildCanary` + the seed re-pin + the class-doc note), `ShotRecordTests` / `WeaponsSystemTests` (the two beam tests redesigned around the teleport-vs-PN rule — pre-placed off-axis closing geometry instead of mid-window teleports, which kick the Kalman track's velocity estimate into a non-closing aspect), `ValidationMatrixTests` (the synthetic aggregate re-anchored to the T4.3(a) baseline), `OutcomeDistributionTests` (the doc comment re-anchored; the anchor pins unchanged), `DeterminismTests` (the golden re-pinned), `MutationCheckTests` (doc comments re-measured), `ProgramTests` (the band comment).
-  - **Docs.** `docs/realism-roadmap.md` (T4.3(a) marked done + the Tier-4 exit progress note), `docs/architecture.md` (the guidance-law paragraph + the gate paragraph's lead-point boundary + the "where things live" row), `docs/validation.md` (the re-anchored tables + "what T4.3(a) changed" + the canary section + the gate/flyout table + the mutation section re-measured), `CHANGELOG.md` (this entry).
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (1025); full suite green (1041, +8: the 7 `GuidanceLawTests` and the crossing canary — the Slow golden passes on the re-pinned constant, the two Slow mutation tests on the re-measured numbers).
+- [x] **T4.3(a) — Proportional navigation** (2026-12-08). The first unit of T4.3 (missile guidance
+      and engagement depth): the live missile's `Steer` now flies **proportional navigation** — the
+      real terminal-seeker law — instead of the lead-point extrapolation it replaced.
+      `GuidanceLaw.PnAcceleration` (new, `src/AirCombat.Core/Weapons/`) is a pure static function:
+      the commanded acceleration is `N·V_c·λ̇` (N = 4, the classic mid-range gain) — the LOS rate
+      taken *directly* from the guidance estimate's relative motion (`v⊥/|r|`, the rate the LOS unit
+      vector rotates), scaled by the closing speed `V_c = −(v·r̂)` — so the missile **nulls the line
+      of sight** (a collision-course fly-out) instead of chasing a predicted intercept point. The
+      **closing-speed clamp** is the honest part: textbook PN flips the gain's sign when the aspect
+      stops closing (`V_c < 0` — a target that has crossed behind and is pulling away), turning the
+      missile the wrong way; the law clamps `V_c` at zero, so a non-closing aspect gets **no
+      command** (the missile flies straight on its current course) — the PN beam weakness that
+      notch/beam evasion (T4.3(d)) exploits, modelled honestly rather than papered over. The CA
+      acceleration estimate stays part of the seeker model (recorded for the pitbull's fixed-point
+      extrapolation) but is no longer extrapolated into a lead point.
+  - **The three `Steer` call sites** (terminal seeker — the Kalman track; midcourse datalink — the
+    launcher's radar contact; pitbull — the fixed intercept point) all route through the one law;
+    the dead `AccLeadTime` constant is deleted from `WeaponsSystem`. The **launch gate's two-body
+    mirror keeps its coarser lead-point predictor** — a deliberate T4.3(a) boundary: the gate is a
+    launch filter, not the fly-out, and leaving it on the old law keeps the AI's fire decisions (and
+    the whole validation baseline's *launch* behaviour) untouched while the live missile's fly-out
+    gets the real law. (Porting PN into the gate was tried and reverted: it broke three gate tests —
+    the canonical-geometry launches are perpendicular to the LOS, where PN correctly commands
+    nothing — and would have changed the AI's fire decisions, a combat-power regression out of scope
+    for this unit.)
+  - **The acceptance pin — the high-crossing miss distance falls.** A 20-seed sweep (seeds
+    1000–1019, AIM-120D, 12 km initial range, both jets level at 9 km, Blue north / Red crossing
+    east) measures the miss distance under PN vs the old lead-point steer: **PN 9.3–15.6 m (mean
+    ~12.4) vs the old steer's 17.9–24.9 m (mean ~21.5)** — a clean separation. The new
+    `WeaponCanaryTests.HighCrossing_Aim120d_MissDistance_Falls_With_Pn` canary asserts every seed's
+    shot fuze-resolves with `ClosestApproach < 17 m` (margin on both sides). The assertion is the
+    **miss distance, not a hit**: the terminal Pk roll is a stochastic draw that ramps almost
+    linearly across consecutive seeds at the fuze's stream position (a .NET `Random` property), so a
+    hit-based crossing canary would pin an RNG artifact rather than the guidance — documented in the
+    test. The head-on canary's seed re-pinned 1004 → 1002 (PN re-aimed the fly-out and moved the Pk
+    roll's draw).
+  - **Measured (100 seeds, the fifth band re-derivation).** The WWII dogfight is **byte-identical**
+    (guns only; no missiles). F16vMig29 314/164 → **400/209** (ratio **1.91 — the edge held**; the
+    kills rose on both sides as PN's gentler fly-out reaches the fuze more often, and the first kill
+    came sooner, TTFK 437.2 → 409.3 s, with one decisive end appearing (was 0)); the AIM-120D Pk
+    fell 0.02277 → **0.01424** (the shot count fell 1 054 → 983 and the kills 24 → 14 — PN burns
+    less energy, so more shots reach the fuze, but the terminal Pk roll still fails on most), the
+    gun Pk rose 0.00572 → **0.00606** (the battles are longer, so more rounds fly). F22vSu35 350/110
+    → **392/103** (ratio 3.18 → **3.81 — the F-22's edge grew**: its fire-and-forget active closes
+    on a maneuvering target better under PN, the AIM-120D Pk 0.02955 → **0.03598**, 32 → 38 kills;
+    the Su-35's R-77 rose 0.00781 → 0.01395, its R-73 fell 0.01206 → 0.00771; TTFK 481.2 → 476.2 s).
+    The eight modern-missile Pk anchors **still fail in kind** (0–0.036 vs the 0.1 floor) — PN
+    improved the fly-out, but the per-shot Pk is still an order of magnitude below the published
+    floor, the dominant limiter being the terminal turn budget against a defending target, not the
+    guidance law alone; units (b)–(d) close the rest. The `OutcomeDistributionTests` anchor pins are
+    unchanged (the failing set is the same); the guard bands are re-derived (±20%,
+    character-preserving) and the guard is clean on the unmutated model (the R-27 still wounds a
+    target).
+  - **Golden re-pinned:** `ModernBattleGolden` `7b92…ba013` → `1255…60d40` (PN re-aims every missile
+    fly-out in the canonical battle, so the event sequence and the jets' end positions move; the
+    re-pin follows the T4.1(a) precedent — a guidance change moves the golden — and the same-seed
+    determinism canary still passes).
+  - **Mutation check re-measured (100 seeds, the re-derived bands):** the zero-motor run ends
+    224/151 (baseline 400/209) and fails **10 checks** — the Blue kill rate (2.24 < 3.2), the kill
+    ratio (1.48 < 1.5 — new on the PN baseline: the T4.2(c) mutation kept 1.52 ≥ 1.5), the three
+    missile Pk floors (AIM-120D 0/3, R-73 0/29, AIM-9X 0/20), the gun Pk (0.00407 < 0.00485: 375/92
+    168), and all four dead-weapon guards (3/5/20/29 shots, zero damaging hits); the Red kill rate
+    (1.51), the direction, the TTFK (477.8 s), and the R-27 Pk stay in band. The F-22vSu-35 leg
+    fails 10 too (the Blue rate 2.4, the five Pk floors, the four dead-weapon guards; the Red rate
+    0.60, the ratio 4.00, the TTFK 530.5 s in band). The halved motor fails **3** checks in
+    F16vMig29 — all Pk *ceilings* (the AIM-120D 0.02312 > 0.01709, the R-73 0.01027 > 0.00746, the
+    AIM-9X 0.0167 > 0.00791: the gate's shrunken envelope admits fewer launches — 865 vs 983, 479 vs
+    910 — and the shorter terminal flights lose less energy to seeker noise, so the Pk rises out of
+    the band; the T4.2(c) mutation fell below floors instead) — and **3** in F22vSu35 (the AIM-120D
+    0.02708 < 0.02879 floor, the R-77 0.0043 < 0.01116 floor, the R-73 0.0122 > 0.00925 ceiling),
+    the dead-weapon guard silent on both legs; both Slow tests pass (their assertions are the robust
+    kind — "the matrix fails" + the guard / a Pk-or-kill-rate failure, not an exact set).
+  - **Tests.** `GuidanceLawTests` (new, 7: the collision-course fixed point, the stationary-target
+    fixed point, the closing-speed clamp — no command, never reversed, the off-axis `N·V_c·λ̇`
+    magnitude/direction, linearity in `V_c` and in `λ̇`, the N = 4 gain), `WeaponCanaryTests` (the
+    crossing canary + the `seed` parameter on `BuildCanary` + the seed re-pin + the class-doc note),
+    `ShotRecordTests` / `WeaponsSystemTests` (the two beam tests redesigned around the
+    teleport-vs-PN rule — pre-placed off-axis closing geometry instead of mid-window teleports,
+    which kick the Kalman track's velocity estimate into a non-closing aspect),
+    `ValidationMatrixTests` (the synthetic aggregate re-anchored to the T4.3(a) baseline),
+    `OutcomeDistributionTests` (the doc comment re-anchored; the anchor pins unchanged),
+    `DeterminismTests` (the golden re-pinned), `MutationCheckTests` (doc comments re-measured),
+    `ProgramTests` (the band comment).
+  - **Docs.** `docs/realism-roadmap.md` (T4.3(a) marked done + the Tier-4 exit progress note),
+    `docs/architecture.md` (the guidance-law paragraph + the gate paragraph's lead-point boundary +
+    the "where things live" row), `docs/validation.md` (the re-anchored tables + "what T4.3(a)
+    changed" + the canary section + the gate/flyout table + the mutation section re-measured),
+    `CHANGELOG.md` (this entry).
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (1025); full suite green (1041,
+    +8: the 7 `GuidanceLawTests` and the crossing canary — the Slow golden passes on the re-pinned
+    constant, the two Slow mutation tests on the re-measured numbers).
   - **Next:** T4.3(b) — IR launch doctrine.
 
-- [x] **T4.2(d) — WWII re-calibration** (2026-12-07/08). The fourth and final unit of T4.2: the eight WWII prop files are re-derived from the physical model under one convention, and the bands are re-derived from the new baseline. No flight-model or weapons code changes — the unit is data + bands + tests + docs (the re-calibration is data under the existing model).
-  - **Flight — the sea-level-equilibrium convention.** Unit (a)'s prop data was a patchwork of published figures whose sea-level full-throttle equilibria were arbitrary (each airframe matched its field max at a different altitude, or never: the F4U-4's equilibrium sat 42% below its published max at sea level — 96.9 vs 230 m/s — and still only 66% of it at 7.6 km; the A6M5 ran 94% at sea level and 128% at 7.6 km, the Zero faster than the Mustang). The convention: the sea-level full-throttle thrust = drag equilibrium equals the published max speed — `maxThrust = P·η/v*` (η = 0.85, the power curve's kink at the published speed) and `cd0 = P·η/(v*·qS) − k·cl²` (qS = ½ρ₀v*²S, cl = mg/qS), over published mass/wing area/power/speed (combat weights: P-51D 3900 kg / 21.65 m², F4U-4 31.8 m², A6M5 2733 kg / 21.34 m², Bf 110 5800 kg). `maxSpeed` is the published maximum speed, consistently sourced (the unit-a values were a patchwork — some at sea level, some at altitude, some off the record entirely: Bf 109 210→177.8, F4U-4 230→199.2, Fw 190 210→181.1, Yak-9 194→182.5, A6M5 148→156.9, Bf 110 183→156.4, P-51D 195→195.3, Spitfire 182→182.5 m/s). Resulting `maxThrust`/`cd0`: Spitfire 5440 N / 0.0112, Bf 109 5187 / 0.0157, P-51D 4801 / 0.0092, F4U-4 6686 / 0.0081, Yak-9 3647 / 0.0098, Fw 190 5951 / 0.0159, A6M5 4572 / 0.0139, Bf 110 9337 / 0.0115 — all eight verify at eqSL/v* = 1.000 (the `FlightModelTests` equilibrium tests assert it: ±5% at sea level from two starting speeds). The accepted consequence (documented in `adding-content.md`): the supercharged engine holds power with altitude while drag falls, so the equilibrium climbs *above* the published figure with altitude (+12–17% at 3–4 km, +22–34% at 7.6 km) — a documented model gap (no engine density falloff), not a data error.
-  - **Guns — the rate-weighted representative round.** A mixed gun/cannon fit's representative round now carries the fit's *rate-weighted* average energy per round (per-pass energy ÷ rounds-per-pass — a gun that fires faster contributes more), flies at the largest-caliber barrel's muzzle velocity, and the fit's total cyclic rate is the sum over all barrels; `gunAmmo` is the sum of all barrels' magazines. (Unit (b)'s draft was count-weighted — it let a slow cannon dominate the fit's energy.) All eight re-derived from per-gun data: Spitfire (C wing: 2× Hispano Mk V + 4× .303 — rep. round the 20 mm Hispano: 5900 rpm, 870 m/s, 0.0378 kg, 1640 rounds), Bf 109 G-6 (2× MG 131 13 mm + 1× MG 151/20: 2020 rpm, 820 m/s, 0.0631 kg, 750), P-51D (6× .50: 4200 rpm, 890 m/s, 0.0419 kg, 1880), F4U-4 (6× .50: 4200 rpm, 890 m/s, 0.0419 kg, 2400), Yak-9 (1× Ns-23 + 1× UBS 12.7: 1250 rpm, 820 m/s, 0.0605 kg, 320), Fw 190 A-8 (2× MG 151/20 + 2× MG 131 13 mm: 2740 rpm, 820 m/s, 0.0733 kg, 1100), A6M5 (2× 7.7 + 2× 20 mm: 3200 rpm, 780 m/s, 0.0462 kg, 1650), Bf 110 C-4 (3× MG 17 + 2× MG FF/M — the file had inherited the Bf 109's MG 151/20 + MG 131 mix, which a C-4 did not carry: 4680 rpm, 700 m/s, 0.0343 kg, 1020).
-  - **Measured (100 seeds):** SpitfirevBf109 334/288 → **430/353** (ratio 1.16 → **1.22 — a slight Spitfire edge, inside the historical near-parity band** [0.8, 2]; battles 50W/30L/20T; decisive ends 100; TTFK 51.1 → 56.1 s — still below the 1-minute anchor floor; gun Pk 0.00113 → **0.00218** (783/359 890 — the battles shorten, so fewer rounds fly); landings 131/382 → 79/329 — the Bf 109's shorter fuel endurance (680 s vs 850 s usable) still lands its wing earlier; crashes 244/44 → 143/8). F16vMig29 and F22vSu35 are **byte-identical** to the T4.2(c) baseline (314/164 and 350/110 — jet-only engagements; the re-measured `--validate` run confirms it).
-  - **Character change — the WWII gun Pk anchor now fails:** 0.00218 is above the 1/600 ceiling of the published rounds-per-kill spread (the rate-weighted rep. round is ~1.3× more lethal per round than the best published WWII figure, the 7.7 mm at ~608 rounds/kill; the model: ~460) — a new documented model gap (the crude dispersion model is the suspect; T4.3 territory), not an anchor edit. The `OutcomeDistributionTests` canary pins the new exact failing set (6 anchors / 0 guards on F16vMig29, **2** / 0 on SpitfirevBf109 — gun Pk + TTFK, 5 / 0 on F22vSu35); the guard is clean on the re-derived bands.
-  - **Anchors after the re-derivation:** F16vMig29 fails 6 of 7 (unchanged). SpitfirevBf109 fails **2 of 3** — the gun Pk (0.00218 > 1/600 — new in T4.2(d)) and the TTFK (56.1 s < 60 s); passes the ratio (1.22 in [0.8, 2]). F22vSu35 fails 5 of 7 (unchanged). The tier rule holds (no `pk` edits, no anchor edits — the gun Pk failure is a documented model gap).
-  - **Files:** `data/aircraft/{spitfire,bf109,p51d,f4u4,yak9,fw190,a6m5,bf110}.json` (the eight props: `maxSpeed` → the consistently-sourced published maximum, derived `maxThrust`/`cd0`, the rate-weighted gun spec over each airframe's real guns, real magazine capacities), `Validation/ValidationBands.cs` (the SpitfirevBf109 bands re-derived: kill rates [3.44, 5.16]/[2.824, 4.236], TTFK [44.88, 67.32] s, gun Pk [0.00174, 0.00262]), `docs/architecture.md` (the representative-round paragraph), `docs/adding-content.md` (the `cd0`/`maxSpeed` derivation, the magazine-capacity rule, the rate-weighted rep. round), `docs/validation.md` (re-anchored tables + "what T4.2(d) changed"), `docs/realism-roadmap.md` (T4.2 done).
-  - **Tests:** `AircraftDataTests` (the References table → the consistently-sourced published maximums; the eight gun pins; the modern-vs-WWII lethality factor 5×→4× — the F-16's M61 round is now 4.7× the Spitfire's Hispano; the Spitfire/Bf 109 differ-by-~1.5× comment), `JsonLoadingTests` (the cd0 plausibility floor 0.01→0.005 — the F4U-4's 0.0081 is the minimum), `FlightModelTests` (the two equilibrium tests re-anchored: sea level settles *at* the published max (±5%, from 150 and from 1.5×max); rated altitude settles *above* it (>1.0×, ≤1.5× — the accepted consequence)), `CanonicalEngagementTests` (the gunAmmo pins 2400/410 → 1640/750), `ExternalAnchorTests` (the synthetic aggregate → the T4.2(d) baseline; the test renames to "passes only the ratio anchor"), `OutcomeDistributionTests` (the Spitfire pin gains the gun Pk anchor).
+- [x] **T4.2(d) — WWII re-calibration** (2026-12-07/08). The fourth and final unit of T4.2: the
+      eight WWII prop files are re-derived from the physical model under one convention, and the
+      bands are re-derived from the new baseline. No flight-model or weapons code changes — the unit
+      is data + bands + tests + docs (the re-calibration is data under the existing model).
+  - **Flight — the sea-level-equilibrium convention.** Unit (a)'s prop data was a patchwork of
+    published figures whose sea-level full-throttle equilibria were arbitrary (each airframe matched
+    its field max at a different altitude, or never: the F4U-4's equilibrium sat 42% below its
+    published max at sea level — 96.9 vs 230 m/s — and still only 66% of it at 7.6 km; the A6M5 ran
+    94% at sea level and 128% at 7.6 km, the Zero faster than the Mustang). The convention: the
+    sea-level full-throttle thrust = drag equilibrium equals the published max speed — `maxThrust =
+    P·η/v*` (η = 0.85, the power curve's kink at the published speed) and `cd0 = P·η/(v*·qS) −
+    k·cl²` (qS = ½ρ₀v*²S, cl = mg/qS), over published mass/wing area/power/speed (combat weights:
+    P-51D 3900 kg / 21.65 m², F4U-4 31.8 m², A6M5 2733 kg / 21.34 m², Bf 110 5800 kg). `maxSpeed` is
+    the published maximum speed, consistently sourced (the unit-a values were a patchwork — some at
+    sea level, some at altitude, some off the record entirely: Bf 109 210→177.8, F4U-4 230→199.2, Fw
+    190 210→181.1, Yak-9 194→182.5, A6M5 148→156.9, Bf 110 183→156.4, P-51D 195→195.3, Spitfire
+    182→182.5 m/s). Resulting `maxThrust`/`cd0`: Spitfire 5440 N / 0.0112, Bf 109 5187 / 0.0157,
+    P-51D 4801 / 0.0092, F4U-4 6686 / 0.0081, Yak-9 3647 / 0.0098, Fw 190 5951 / 0.0159, A6M5 4572 /
+    0.0139, Bf 110 9337 / 0.0115 — all eight verify at eqSL/v* = 1.000 (the `FlightModelTests`
+    equilibrium tests assert it: ±5% at sea level from two starting speeds). The accepted
+    consequence (documented in `adding-content.md`): the supercharged engine holds power with
+    altitude while drag falls, so the equilibrium climbs *above* the published figure with altitude
+    (+12–17% at 3–4 km, +22–34% at 7.6 km) — a documented model gap (no engine density falloff), not
+    a data error.
+  - **Guns — the rate-weighted representative round.** A mixed gun/cannon fit's representative round
+    now carries the fit's *rate-weighted* average energy per round (per-pass energy ÷
+    rounds-per-pass — a gun that fires faster contributes more), flies at the largest-caliber
+    barrel's muzzle velocity, and the fit's total cyclic rate is the sum over all barrels; `gunAmmo`
+    is the sum of all barrels' magazines. (Unit (b)'s draft was count-weighted — it let a slow
+    cannon dominate the fit's energy.) All eight re-derived from per-gun data: Spitfire (C wing: 2×
+    Hispano Mk V + 4× .303 — rep. round the 20 mm Hispano: 5900 rpm, 870 m/s, 0.0378 kg, 1640
+    rounds), Bf 109 G-6 (2× MG 131 13 mm + 1× MG 151/20: 2020 rpm, 820 m/s, 0.0631 kg, 750), P-51D
+    (6× .50: 4200 rpm, 890 m/s, 0.0419 kg, 1880), F4U-4 (6× .50: 4200 rpm, 890 m/s, 0.0419 kg,
+    2400), Yak-9 (1× Ns-23 + 1× UBS 12.7: 1250 rpm, 820 m/s, 0.0605 kg, 320), Fw 190 A-8 (2× MG
+    151/20 + 2× MG 131 13 mm: 2740 rpm, 820 m/s, 0.0733 kg, 1100), A6M5 (2× 7.7 + 2× 20 mm: 3200
+    rpm, 780 m/s, 0.0462 kg, 1650), Bf 110 C-4 (3× MG 17 + 2× MG FF/M — the file had inherited the
+    Bf 109's MG 151/20 + MG 131 mix, which a C-4 did not carry: 4680 rpm, 700 m/s, 0.0343 kg, 1020).
+  - **Measured (100 seeds):** SpitfirevBf109 334/288 → **430/353** (ratio 1.16 → **1.22 — a slight
+    Spitfire edge, inside the historical near-parity band** [0.8, 2]; battles 50W/30L/20T; decisive
+    ends 100; TTFK 51.1 → 56.1 s — still below the 1-minute anchor floor; gun Pk 0.00113 →
+    **0.00218** (783/359 890 — the battles shorten, so fewer rounds fly); landings 131/382 → 79/329
+    — the Bf 109's shorter fuel endurance (680 s vs 850 s usable) still lands its wing earlier;
+    crashes 244/44 → 143/8). F16vMig29 and F22vSu35 are **byte-identical** to the T4.2(c) baseline
+    (314/164 and 350/110 — jet-only engagements; the re-measured `--validate` run confirms it).
+  - **Character change — the WWII gun Pk anchor now fails:** 0.00218 is above the 1/600 ceiling of
+    the published rounds-per-kill spread (the rate-weighted rep. round is ~1.3× more lethal per
+    round than the best published WWII figure, the 7.7 mm at ~608 rounds/kill; the model: ~460) — a
+    new documented model gap (the crude dispersion model is the suspect; T4.3 territory), not an
+    anchor edit. The `OutcomeDistributionTests` canary pins the new exact failing set (6 anchors / 0
+    guards on F16vMig29, **2** / 0 on SpitfirevBf109 — gun Pk + TTFK, 5 / 0 on F22vSu35); the guard
+    is clean on the re-derived bands.
+  - **Anchors after the re-derivation:** F16vMig29 fails 6 of 7 (unchanged). SpitfirevBf109 fails
+    **2 of 3** — the gun Pk (0.00218 > 1/600 — new in T4.2(d)) and the TTFK (56.1 s < 60 s); passes
+    the ratio (1.22 in [0.8, 2]). F22vSu35 fails 5 of 7 (unchanged). The tier rule holds (no `pk`
+    edits, no anchor edits — the gun Pk failure is a documented model gap).
+  - **Files:** `data/aircraft/{spitfire,bf109,p51d,f4u4,yak9,fw190,a6m5,bf110}.json` (the eight
+    props: `maxSpeed` → the consistently-sourced published maximum, derived `maxThrust`/`cd0`, the
+    rate-weighted gun spec over each airframe's real guns, real magazine capacities),
+    `Validation/ValidationBands.cs` (the SpitfirevBf109 bands re-derived: kill rates [3.44,
+    5.16]/[2.824, 4.236], TTFK [44.88, 67.32] s, gun Pk [0.00174, 0.00262]), `docs/architecture.md`
+    (the representative-round paragraph), `docs/adding-content.md` (the `cd0`/`maxSpeed` derivation,
+    the magazine-capacity rule, the rate-weighted rep. round), `docs/validation.md` (re-anchored
+    tables + "what T4.2(d) changed"), `docs/realism-roadmap.md` (T4.2 done).
+  - **Tests:** `AircraftDataTests` (the References table → the consistently-sourced published
+    maximums; the eight gun pins; the modern-vs-WWII lethality factor 5×→4× — the F-16's M61 round
+    is now 4.7× the Spitfire's Hispano; the Spitfire/Bf 109 differ-by-~1.5× comment),
+    `JsonLoadingTests` (the cd0 plausibility floor 0.01→0.005 — the F4U-4's 0.0081 is the minimum),
+    `FlightModelTests` (the two equilibrium tests re-anchored: sea level settles *at* the published
+    max (±5%, from 150 and from 1.5×max); rated altitude settles *above* it (>1.0×, ≤1.5× — the
+    accepted consequence)), `CanonicalEngagementTests` (the gunAmmo pins 2400/410 → 1640/750),
+    `ExternalAnchorTests` (the synthetic aggregate → the T4.2(d) baseline; the test renames to
+    "passes only the ratio anchor"), `OutcomeDistributionTests` (the Spitfire pin gains the gun Pk
+    anchor).
   - **Verification:** `dotnet build` 0 warnings; quick suite green (1017); full suite green (1033).
   - **Next:** T4.2 complete (a–d) — one PR. Then T4.3 (missile guidance and engagement depth).
 
-- [x] **T4.2(c) — Turn model** (2026-12-07). The third unit of T4.2. Turning is era-appropriate: the requested yaw rate resolves against two physical limits instead of one hard G cap. `FlightModel` gains the lift ceiling — `ClMax(m)` (ClAlpha·StallAoA, default 2.1), `LiftLimit(m, q)` (ClMax·qS/(mg) — the load factor the wing can actually produce at dynamic pressure q), and `SustainedLoadFactor(a, q, thrust, drag0)` (min(EffectiveMaxG, max(1, min(n, lift))), n = √(max(0, T−D0)·qS/(k·(mg)²)) — the thrust-sustained load factor, altitude-dependent through q). `Step` computes the shared q/Mach/thrust once: the sustained maxBank comes from nSust (so the sustained turn rate falls with altitude — thin air raises the induced cost while thrust falls off; a prop loses it fast, a thrust-rich jet keeps it) and the instantaneous bank is min(hard G limit, LiftLimit) (below the corner speed for that load the wing cannot hold it and the turn stalls out — AoA-limited). Where neither new limit binds (low AoA: dense air, speed above corner) the bank law is exactly the pre-T4.2(c) one — the acceptance: sustained turn rate falls with altitude, instantaneous turn is AoA-limited. `Aircraft` mirrors the four turn properties via a private `TurnInputs()`; `CornerSpeed` is refactored onto the shared `ClMax`. `MissileKinematics.DefenderTurnRate` (the lumped 7 g gate model) is intentionally unchanged.
-  - **Measured (100 seeds, re-anchored):** the red jets' (MiG-29, Su-35) turn authority weakens at altitude, which narrowed the gun's turn-dependent opening (gun kills 638→439 in F16vMig29, 518→386 in F22vSu35) and weakened the defenders' evasive authority against the missiles' terminal (the AIM-120D Pk rose in both engagements, 0.01949→0.02277 and 0.02318→0.02955). F16vMig29 467/209 → **314/164** (ratio 2.23 → **1.91 — just under the documented 2× anchor floor, now a known gap**; TTFK 419.8 → 437.2 s; decisive ends 11 → 0 — the wings no longer get wiped out). F22vSu35 440/141 → **350/110** (ratio 3.12 → 3.18 — the edge held: the F-22's afterburning thrust sustains its turn; TTFK 459.1 → 481.2 s; decisive ends 5 → 2). SpitfirevBf109 356/388 → **334/288** (ratio 0.92 → **1.16 — the edge flipped back to a slight Spitfire edge**, inside the near-parity band: in denser low air the better-turning prop outweighs the Bf 109's speed/altitude advantage; gun Pk 0.0015→0.00113, still inside the WWII rounds-per-kill anchor; TTFK 51.8 → 51.1 s).
-  - **Character change — the R-27 is live again:** on the T4.2(c) baseline its gate-reach shots wound a target (0 kills, ≥1 damaging hit — the MiG-29's turn is weaker at altitude, so the R-27 actually catches up), so the dead-weapon guard is clean on the unmutated model; `ValidationBands` re-derived (±20%, character-preserving; the F16vMig29 MinKillRatio 2.0→1.5 — the measured 1.91 cannot fail its own guard, and ≥2× becomes a documented anchor gap), the `OutcomeDistributionTests` canary pins the new exact failing set (6 anchors / 0 guards on F16vMig29, 1 / 0 on SpitfirevBf109, 5 / 0 on F22vSu35), and `ValidationMatrixTests`' synthetic aggregate is the true T4.2(c) baseline (TTFK 437.2; AIM-120D 1054/24, R-27 780/0 + 1 damaging, R-73 1133/8, AIM-9X 828/7, gun 76802/439); the dead-weapon test flips to "does not trip".
-  - **Anchors after the re-derivation:** F16vMig29 fails 6 of 7 — the five Pk anchors (AIM-120D 0.0228, AIM-9X 0.0085, R-27 0, R-73 0.0071 below the 0.1 floor; gun 0.00572 above the 1/600 ceiling) **plus the kill ratio (1.91 < 2.0 — new in T4.2(c))**; passes the TTFK (437.2 s). SpitfirevBf109 fails 1 of 3 — the TTFK (51.1 s < 60 s); passes the gun (0.00113) and the ratio (1.16). F22vSu35 fails 5 of 7 — the five Pk anchors (AIM-120D 0.0296, AIM-9X 0.0135, R-77 0.0078, R-73 0.0121 below floor; gun 0.00422 above ceiling); passes the ratio (3.18 ≥ 1.5) and the TTFK (481.2 s). The tier rule holds (no `pk` edits, no anchor edits — the ratio failure is a documented model gap).
-  - **Mutation check re-measured (100 seeds, the re-derived bands):** the zero-motor run ends 221/145 (baseline 314/164) and fails **9 checks** — the Blue kill rate (2.21 < 2.512: the F-16's kills fall 314→221, 31 of them missile kills), the three missile Pk floors (AIM-120D 0/4, R-73 0/28, AIM-9X 0/17), the gun Pk (0.00397 < 0.00457: with no missiles removing targets the gun keeps firing at a larger surviving population, 92 288 shots), and all four dead-weapon guards (4/5/17/28 shots, zero damaging hits); the Red kill rate (1.45), the ratio (1.52 ≥ 1.5), the direction, the TTFK (477 s), and the R-27 Pk stay in band. The F-22vSu-35 leg fails 10 (the Blue kill rate, the gun Pk, all four missile Pk floors, all four dead-weapon guards). The halved motor fails **2** checks in F16vMig29 (the R-73 Pk 0.0042 < 0.00565, the AIM-9X Pk 0.00276 < 0.00676) and **3** in F22vSu35 (the R-77 0.00331, the R-73 0.00405, and the AIM-9X 0.00881 below their floors), the dead-weapon guard silent on both legs (the halved missiles still wound targets: 113/5/2/4 in F16vMig29, 115/14/5/24 in F22vSu35); the F-16's own AIM-120D Pk rises 0.02277→0.02679 on the same 24 kills (the gate's shrunken envelope admits fewer launches, 896 vs 1 054) — both Slow tests pass.
+- [x] **T4.2(c) — Turn model** (2026-12-07). The third unit of T4.2. Turning is era-appropriate: the
+      requested yaw rate resolves against two physical limits instead of one hard G cap.
+      `FlightModel` gains the lift ceiling — `ClMax(m)` (ClAlpha·StallAoA, default 2.1),
+      `LiftLimit(m, q)` (ClMax·qS/(mg) — the load factor the wing can actually produce at dynamic
+      pressure q), and `SustainedLoadFactor(a, q, thrust, drag0)` (min(EffectiveMaxG, max(1, min(n,
+      lift))), n = √(max(0, T−D0)·qS/(k·(mg)²)) — the thrust-sustained load factor,
+      altitude-dependent through q). `Step` computes the shared q/Mach/thrust once: the sustained
+      maxBank comes from nSust (so the sustained turn rate falls with altitude — thin air raises the
+      induced cost while thrust falls off; a prop loses it fast, a thrust-rich jet keeps it) and the
+      instantaneous bank is min(hard G limit, LiftLimit) (below the corner speed for that load the
+      wing cannot hold it and the turn stalls out — AoA-limited). Where neither new limit binds (low
+      AoA: dense air, speed above corner) the bank law is exactly the pre-T4.2(c) one — the
+      acceptance: sustained turn rate falls with altitude, instantaneous turn is AoA-limited.
+      `Aircraft` mirrors the four turn properties via a private `TurnInputs()`; `CornerSpeed` is
+      refactored onto the shared `ClMax`. `MissileKinematics.DefenderTurnRate` (the lumped 7 g gate
+      model) is intentionally unchanged.
+  - **Measured (100 seeds, re-anchored):** the red jets' (MiG-29, Su-35) turn authority weakens at
+    altitude, which narrowed the gun's turn-dependent opening (gun kills 638→439 in F16vMig29,
+    518→386 in F22vSu35) and weakened the defenders' evasive authority against the missiles'
+    terminal (the AIM-120D Pk rose in both engagements, 0.01949→0.02277 and 0.02318→0.02955).
+    F16vMig29 467/209 → **314/164** (ratio 2.23 → **1.91 — just under the documented 2× anchor
+    floor, now a known gap**; TTFK 419.8 → 437.2 s; decisive ends 11 → 0 — the wings no longer get
+    wiped out). F22vSu35 440/141 → **350/110** (ratio 3.12 → 3.18 — the edge held: the F-22's
+    afterburning thrust sustains its turn; TTFK 459.1 → 481.2 s; decisive ends 5 → 2).
+    SpitfirevBf109 356/388 → **334/288** (ratio 0.92 → **1.16 — the edge flipped back to a slight
+    Spitfire edge**, inside the near-parity band: in denser low air the better-turning prop
+    outweighs the Bf 109's speed/altitude advantage; gun Pk 0.0015→0.00113, still inside the WWII
+    rounds-per-kill anchor; TTFK 51.8 → 51.1 s).
+  - **Character change — the R-27 is live again:** on the T4.2(c) baseline its gate-reach shots
+    wound a target (0 kills, ≥1 damaging hit — the MiG-29's turn is weaker at altitude, so the R-27
+    actually catches up), so the dead-weapon guard is clean on the unmutated model;
+    `ValidationBands` re-derived (±20%, character-preserving; the F16vMig29 MinKillRatio 2.0→1.5 —
+    the measured 1.91 cannot fail its own guard, and ≥2× becomes a documented anchor gap), the
+    `OutcomeDistributionTests` canary pins the new exact failing set (6 anchors / 0 guards on
+    F16vMig29, 1 / 0 on SpitfirevBf109, 5 / 0 on F22vSu35), and `ValidationMatrixTests`' synthetic
+    aggregate is the true T4.2(c) baseline (TTFK 437.2; AIM-120D 1054/24, R-27 780/0 + 1 damaging,
+    R-73 1133/8, AIM-9X 828/7, gun 76802/439); the dead-weapon test flips to "does not trip".
+  - **Anchors after the re-derivation:** F16vMig29 fails 6 of 7 — the five Pk anchors (AIM-120D
+    0.0228, AIM-9X 0.0085, R-27 0, R-73 0.0071 below the 0.1 floor; gun 0.00572 above the 1/600
+    ceiling) **plus the kill ratio (1.91 < 2.0 — new in T4.2(c))**; passes the TTFK (437.2 s).
+    SpitfirevBf109 fails 1 of 3 — the TTFK (51.1 s < 60 s); passes the gun (0.00113) and the ratio
+    (1.16). F22vSu35 fails 5 of 7 — the five Pk anchors (AIM-120D 0.0296, AIM-9X 0.0135, R-77
+    0.0078, R-73 0.0121 below floor; gun 0.00422 above ceiling); passes the ratio (3.18 ≥ 1.5) and
+    the TTFK (481.2 s). The tier rule holds (no `pk` edits, no anchor edits — the ratio failure is a
+    documented model gap).
+  - **Mutation check re-measured (100 seeds, the re-derived bands):** the zero-motor run ends
+    221/145 (baseline 314/164) and fails **9 checks** — the Blue kill rate (2.21 < 2.512: the F-16's
+    kills fall 314→221, 31 of them missile kills), the three missile Pk floors (AIM-120D 0/4, R-73
+    0/28, AIM-9X 0/17), the gun Pk (0.00397 < 0.00457: with no missiles removing targets the gun
+    keeps firing at a larger surviving population, 92 288 shots), and all four dead-weapon guards
+    (4/5/17/28 shots, zero damaging hits); the Red kill rate (1.45), the ratio (1.52 ≥ 1.5), the
+    direction, the TTFK (477 s), and the R-27 Pk stay in band. The F-22vSu-35 leg fails 10 (the Blue
+    kill rate, the gun Pk, all four missile Pk floors, all four dead-weapon guards). The halved
+    motor fails **2** checks in F16vMig29 (the R-73 Pk 0.0042 < 0.00565, the AIM-9X Pk 0.00276 <
+    0.00676) and **3** in F22vSu35 (the R-77 0.00331, the R-73 0.00405, and the AIM-9X 0.00881 below
+    their floors), the dead-weapon guard silent on both legs (the halved missiles still wound
+    targets: 113/5/2/4 in F16vMig29, 115/14/5/24 in F22vSu35); the F-16's own AIM-120D Pk rises
+    0.02277→0.02679 on the same 24 kills (the gate's shrunken envelope admits fewer launches, 896 vs
+    1 054) — both Slow tests pass.
   - **Golden re-pinned:** `ModernBattleGolden` `920b…9512` → `7b92…ba013`.
-  - **Files:** `FlightModel.cs` (ClMax/LiftLimit/SustainedLoadFactor/ParasiticDrag, the Step restructure, the class doc), `Aircraft/Aircraft.cs` (`TurnInputs` + the four turn properties, `CornerSpeed`), `Validation/ValidationBands.cs` (re-derived), `docs/architecture.md` (the turn-model paragraph), `docs/validation.md` (re-anchored tables + the mutation section re-measured), `docs/realism-roadmap.md` (T4.2(c) done).
-  - **Tests:** `FlightModelTests` (3 new: the lift ceiling falls with altitude, the sustained load factor is altitude-dependent and floored at 1 g, the instantaneous bank is AoA-limited below corner speed), `BfmRegressionTests` (the 10 km knife-edge start → 8 km / 400 m/s — re-engages under both old and new physics; the sawDive gate 7000→5000), `OutcomeDistributionTests` (re-pinned: the F16 gains the kill-ratio anchor), `ValidationMatrixTests` (the true-baseline synthetic; the dead-weapon test flips to "does not trip"), `DeterminismTests` (the golden), `MutationCheckTests` (doc comments re-measured), `ProgramTests` (comment).
+  - **Files:** `FlightModel.cs` (ClMax/LiftLimit/SustainedLoadFactor/ParasiticDrag, the Step
+    restructure, the class doc), `Aircraft/Aircraft.cs` (`TurnInputs` + the four turn properties,
+    `CornerSpeed`), `Validation/ValidationBands.cs` (re-derived), `docs/architecture.md` (the
+    turn-model paragraph), `docs/validation.md` (re-anchored tables + the mutation section
+    re-measured), `docs/realism-roadmap.md` (T4.2(c) done).
+  - **Tests:** `FlightModelTests` (3 new: the lift ceiling falls with altitude, the sustained load
+    factor is altitude-dependent and floored at 1 g, the instantaneous bank is AoA-limited below
+    corner speed), `BfmRegressionTests` (the 10 km knife-edge start → 8 km / 400 m/s — re-engages
+    under both old and new physics; the sawDive gate 7000→5000), `OutcomeDistributionTests`
+    (re-pinned: the F16 gains the kill-ratio anchor), `ValidationMatrixTests` (the true-baseline
+    synthetic; the dead-weapon test flips to "does not trip"), `DeterminismTests` (the golden),
+    `MutationCheckTests` (doc comments re-measured), `ProgramTests` (comment).
   - **Verification:** `dotnet build` 0 warnings; quick suite green (1017); full suite green (1033).
   - **Next:** T4.2(d) — re-calibrate the WWII data + re-derive the bands from the physical model.
 
-- [x] **T4.2(b) — Per-aircraft guns** (2026-12-07). The second unit of T4.2. Guns are no longer one hard-coded 1200 rpm / 0.02-damage bullet for every aircraft: each airframe declares its own gun, and the round's lethality comes from its kinetic energy.
-  - **Model:** `AircraftModel` gains a five-field gun spec — `gunCaliber` (mm, the largest caliber in the installation: a descriptor), `roundsPerMinute` (all barrels combined), `muzzleVelocity` (m/s, of the representative round), `burstMass` (kg, of the representative round), `gunMounting` (new `GunMounting` enum: nose / wing). Derived: `GunRatePerSecond`, `EffectiveMuzzleVelocity`, `RoundDamage` (½·mass·v² scaled against the 7.7 mm reference round — a spec-less gun deals exactly the legacy 0.02), and `DispersionFactor` (from muzzle velocity; a wing mount scatters 25% wider). All four fields zero = no spec = the generic gun (every derived value exactly the legacy constant — byte-identical behaviour for spec-less airframes). New `GunPhysics` static class holds the constants (generic 20 rounds/s, 1000 m/s, 0.02 damage, the 4038.7 J .303-equivalent reference round, base dispersion 0.15, wing factor 1.25). `WeaponsSystem.FireGuns` / `SpawnBullet` are spec-driven: rate, damage, and dispersion from the model.
-  - **Loader:** all-or-nothing with plausibility ranges (a partial spec is rejected — the fields must agree or they silently reshape every gun fight); a mixed installation (cannon + machine guns) uses a single representative round — the largest caliber.
-  - **Data:** 31 of 34 `data/aircraft/*.json` gain the five fields (the F-4C, J-20, and Fencer keep the generic gun). The WWII pair: Spitfire .50 Brownings (12.7 mm, 7200 rpm, 823 m/s, 0.0195 kg) vs Bf 109 G-6 (20 mm MK 108, 4400 rpm, 830 m/s, 0.076 kg) — the Bf 109's representative round does ~4× the Spitfire's damage per hit (6.48× vs 1.63× the reference energy) and ~2.4× its per-second energy, while the Spitfire still leads the total damage budget ~1.5× (2400 vs 410 rounds).
-  - **Measured (100 seeds, re-anchored):** the gun Pk rose ~7–9× in both BVR engagements (0.00068→0.00633 in F16vMig29, 0.00069→0.00488 in F22vSu35 — the modelled 20/30 mm rounds carry ~17–23× the old generic .303 round's energy), and the gun now does most of the killing (94% / 89% of kills). F16vMig29 62/5 → **467/209** (ratio 12.4 → 2.23 — still over the ≥2× threshold; TTFK 607.7 → 419.8 s; 11 decisive ends for the first time — a wing wiped out by guns). F22vSu35 125/7 → **440/141** (ratio 17.86 → 3.12 — still over ≥1.5×; TTFK 560.3 → 459.1 s; 5 decisive ends). SpitfirevBf109 181/106 → **356/388** (ratio 1.71 → **0.92 — flipped to a slight Bf 109 edge**, inside the near-parity band [0.8, 2.0]: the Bf 109's per-pass energy (~2.4×) outweighs the Spitfire's 5.9× ammo count — the ratio is near-even for the *right* reasons, firepower/energy, not ammo; gun Pk 0.00122→0.0015, still inside the WWII rounds-per-kill anchor; TTFK 72.4 → 51.8 s).
-  - **Anchors after the re-derivation (6 of 17 in range):** F16vMig29 fails its five Pk anchors (the four modern missiles below the 0.1 floor, and the gun 0.00633 above the 1/600 ceiling) but passes the ratio (2.23 ≥ 2.0) and the TTFK; SpitfirevBf109 passes the gun (0.0015, just under the 1/600 ceiling) and the ratio (0.92) but fails the TTFK (51.8 < 60 s); F22vSu35 fails its five Pk anchors and passes the ratio (3.12 ≥ 1.5) and the TTFK. The modern gun failures are documented model gaps — the anchor's "at most as lethal per round as the best published WWII figure" premise predates the per-aircraft gun spec (a 20 mm round is, historically, far more lethal per round than a 7.7 mm one); the tier rule holds (no `pk` edits, no anchor edits).
-  - **Character change — the R-27 is a dead weapon on the new baseline:** its 828 shots never damaged a target (the gun kills first), so the dead-weapon guard now fires on the *unmutated* model; `ValidationBands` re-derived (±20%, character-preserving), the `OutcomeDistributionTests` canary pins the exact failing set (5 + 1 guard / 1 / 5 per engagement), and `ValidationMatrixTests`' synthetic aggregate is the true T4.2(b) baseline (TTFK 419.8; AIM-120D 1180/23, R-27 828/0, R-73 1170/8, AIM-9X 972/7, gun 100716/638).
-  - **Mutation check re-measured (100 seeds, the re-derived bands):** the zero-motor run ends 295/207 (baseline 467/209) and fails **10 checks** — the Blue kill rate (2.95 < 3.736), the ratio (1.43 < 2.0), the three missile Pk floors, the gun Pk (0.00488 < 0.00507), and all four dead-weapon guards (1/4/7/15 shots, zero damaging hits); the Red kill rate (2.07), the direction, the TTFK (436.6 s), and the R-27 Pk stay in band. The halved motor fails **2** checks in F16vMig29 (the AIM-120D Pk 0.02768 above ceiling, the R-73 Pk 0 below floor) and **3** in F22vSu35 (the R-77 Pk 0.00811, the R-73 Pk 0, and the AIM-9X Pk 0.00212 below their floors), the dead-weapon guard silent on both legs — both Slow tests pass.
+- [x] **T4.2(b) — Per-aircraft guns** (2026-12-07). The second unit of T4.2. Guns are no longer one
+      hard-coded 1200 rpm / 0.02-damage bullet for every aircraft: each airframe declares its own
+      gun, and the round's lethality comes from its kinetic energy.
+  - **Model:** `AircraftModel` gains a five-field gun spec — `gunCaliber` (mm, the largest caliber
+    in the installation: a descriptor), `roundsPerMinute` (all barrels combined), `muzzleVelocity`
+    (m/s, of the representative round), `burstMass` (kg, of the representative round), `gunMounting`
+    (new `GunMounting` enum: nose / wing). Derived: `GunRatePerSecond`, `EffectiveMuzzleVelocity`,
+    `RoundDamage` (½·mass·v² scaled against the 7.7 mm reference round — a spec-less gun deals
+    exactly the legacy 0.02), and `DispersionFactor` (from muzzle velocity; a wing mount scatters
+    25% wider). All four fields zero = no spec = the generic gun (every derived value exactly the
+    legacy constant — byte-identical behaviour for spec-less airframes). New `GunPhysics` static
+    class holds the constants (generic 20 rounds/s, 1000 m/s, 0.02 damage, the 4038.7 J
+    .303-equivalent reference round, base dispersion 0.15, wing factor 1.25).
+    `WeaponsSystem.FireGuns` / `SpawnBullet` are spec-driven: rate, damage, and dispersion from the
+    model.
+  - **Loader:** all-or-nothing with plausibility ranges (a partial spec is rejected — the fields
+    must agree or they silently reshape every gun fight); a mixed installation (cannon + machine
+    guns) uses a single representative round — the largest caliber.
+  - **Data:** 31 of 34 `data/aircraft/*.json` gain the five fields (the F-4C, J-20, and Fencer keep
+    the generic gun). The WWII pair: Spitfire .50 Brownings (12.7 mm, 7200 rpm, 823 m/s, 0.0195 kg)
+    vs Bf 109 G-6 (20 mm MK 108, 4400 rpm, 830 m/s, 0.076 kg) — the Bf 109's representative round
+    does ~4× the Spitfire's damage per hit (6.48× vs 1.63× the reference energy) and ~2.4× its
+    per-second energy, while the Spitfire still leads the total damage budget ~1.5× (2400 vs 410
+    rounds).
+  - **Measured (100 seeds, re-anchored):** the gun Pk rose ~7–9× in both BVR engagements
+    (0.00068→0.00633 in F16vMig29, 0.00069→0.00488 in F22vSu35 — the modelled 20/30 mm rounds carry
+    ~17–23× the old generic .303 round's energy), and the gun now does most of the killing (94% /
+    89% of kills). F16vMig29 62/5 → **467/209** (ratio 12.4 → 2.23 — still over the ≥2× threshold;
+    TTFK 607.7 → 419.8 s; 11 decisive ends for the first time — a wing wiped out by guns). F22vSu35
+    125/7 → **440/141** (ratio 17.86 → 3.12 — still over ≥1.5×; TTFK 560.3 → 459.1 s; 5 decisive
+    ends). SpitfirevBf109 181/106 → **356/388** (ratio 1.71 → **0.92 — flipped to a slight Bf 109
+    edge**, inside the near-parity band [0.8, 2.0]: the Bf 109's per-pass energy (~2.4×) outweighs
+    the Spitfire's 5.9× ammo count — the ratio is near-even for the *right* reasons,
+    firepower/energy, not ammo; gun Pk 0.00122→0.0015, still inside the WWII rounds-per-kill anchor;
+    TTFK 72.4 → 51.8 s).
+  - **Anchors after the re-derivation (6 of 17 in range):** F16vMig29 fails its five Pk anchors (the
+    four modern missiles below the 0.1 floor, and the gun 0.00633 above the 1/600 ceiling) but
+    passes the ratio (2.23 ≥ 2.0) and the TTFK; SpitfirevBf109 passes the gun (0.0015, just under
+    the 1/600 ceiling) and the ratio (0.92) but fails the TTFK (51.8 < 60 s); F22vSu35 fails its
+    five Pk anchors and passes the ratio (3.12 ≥ 1.5) and the TTFK. The modern gun failures are
+    documented model gaps — the anchor's "at most as lethal per round as the best published WWII
+    figure" premise predates the per-aircraft gun spec (a 20 mm round is, historically, far more
+    lethal per round than a 7.7 mm one); the tier rule holds (no `pk` edits, no anchor edits).
+  - **Character change — the R-27 is a dead weapon on the new baseline:** its 828 shots never
+    damaged a target (the gun kills first), so the dead-weapon guard now fires on the *unmutated*
+    model; `ValidationBands` re-derived (±20%, character-preserving), the `OutcomeDistributionTests`
+    canary pins the exact failing set (5 + 1 guard / 1 / 5 per engagement), and
+    `ValidationMatrixTests`' synthetic aggregate is the true T4.2(b) baseline (TTFK 419.8; AIM-120D
+    1180/23, R-27 828/0, R-73 1170/8, AIM-9X 972/7, gun 100716/638).
+  - **Mutation check re-measured (100 seeds, the re-derived bands):** the zero-motor run ends
+    295/207 (baseline 467/209) and fails **10 checks** — the Blue kill rate (2.95 < 3.736), the
+    ratio (1.43 < 2.0), the three missile Pk floors, the gun Pk (0.00488 < 0.00507), and all four
+    dead-weapon guards (1/4/7/15 shots, zero damaging hits); the Red kill rate (2.07), the
+    direction, the TTFK (436.6 s), and the R-27 Pk stay in band. The halved motor fails **2** checks
+    in F16vMig29 (the AIM-120D Pk 0.02768 above ceiling, the R-73 Pk 0 below floor) and **3** in
+    F22vSu35 (the R-77 Pk 0.00811, the R-73 Pk 0, and the AIM-9X Pk 0.00212 below their floors), the
+    dead-weapon guard silent on both legs — both Slow tests pass.
   - **Golden re-pinned:** `ModernBattleGolden` `5796…80` → `920b…69512`.
-  - **Files:** `AircraftModel.cs` (the five gun fields + derived props), `AircraftModelLoader.cs` (all-or-nothing + ranges + `ParseGunMounting`), `Weapons/GunPhysics.cs` + `Weapons/GunMounting.cs` (new), `Weapons/WeaponsSystem.cs` (spec-driven `FireGuns` / `SpawnBullet`), `data/aircraft/*.json` (31 files), `Validation/ValidationBands.cs` (re-derived), `Validation/ExternalAnchors.cs` (the WWII summary no longer claims "inside every anchor"), `docs/architecture.md` + `docs/adding-content.md` (the gun schema), `docs/validation.md` (re-anchored tables + the mutation section re-measured), `docs/realism-roadmap.md` (T4.2(b) done).
-  - **Tests:** `AircraftDataTests` (the 31-row gun pin table + the loader rules + the firepower acceptance), `JsonLoadingTests` (8 tests / 17 cases), `WeaponsSystemTests` (3), `OutcomeDistributionTests` (re-pinned), `ValidationMatrixTests` (the true-baseline synthetic), `ExternalAnchorTests` (the WWII status), `DeterminismTests` (the golden), `MutationCheckTests` (doc comments re-measured).
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (986 → 1014, +28 Core); full suite green.
+  - **Files:** `AircraftModel.cs` (the five gun fields + derived props), `AircraftModelLoader.cs`
+    (all-or-nothing + ranges + `ParseGunMounting`), `Weapons/GunPhysics.cs` +
+    `Weapons/GunMounting.cs` (new), `Weapons/WeaponsSystem.cs` (spec-driven `FireGuns` /
+    `SpawnBullet`), `data/aircraft/*.json` (31 files), `Validation/ValidationBands.cs` (re-derived),
+    `Validation/ExternalAnchors.cs` (the WWII summary no longer claims "inside every anchor"),
+    `docs/architecture.md` + `docs/adding-content.md` (the gun schema), `docs/validation.md`
+    (re-anchored tables + the mutation section re-measured), `docs/realism-roadmap.md` (T4.2(b)
+    done).
+  - **Tests:** `AircraftDataTests` (the 31-row gun pin table + the loader rules + the firepower
+    acceptance), `JsonLoadingTests` (8 tests / 17 cases), `WeaponsSystemTests` (3),
+    `OutcomeDistributionTests` (re-pinned), `ValidationMatrixTests` (the true-baseline synthetic),
+    `ExternalAnchorTests` (the WWII status), `DeterminismTests` (the golden), `MutationCheckTests`
+    (doc comments re-measured).
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (986 → 1014, +28 Core); full
+    suite green.
   - **Next:** T4.2(c) — ClMax/AoA-limited instantaneous turn + altitude-dependent sustained turn.
 
-- [x] **T4.2(a) — Propeller branch + wave drag** (2026-12-06). The first unit of T4.2, era-appropriate flight. `FlightModel` gains a propulsion branch: jets keep the constant-N thrust with the √(ρ/ρ₀) turbine falloff, while propeller aircraft (`propeller: true`) get the **constant-power branch** — T = throttle·damage·min(peak, P·η/v) from the new `propPower` (rated shaft power, kW; η = 0.85, `FlightModel.PropellerEfficiency`, the peak of a constant-speed metal prop). A supercharged piston engine holds its shaft power with altitude, so the prop branch has **no density falloff** (a turbine loses √(ρ/ρ₀) and the jet branch keeps it). `maxThrust` is reinterpreted for props as the **peak** (static) thrust, P·η/design speed — the cap on the 1/v curve. Drag carries a **wave-drag rise** past the airframe's new `criticalMach` (default 0.8; the shared `FlightModel.WaveDragFraction(mach, criticalMach)` shape — 0 at and below the critical Mach, a linear rise to +1.0·Cd0 at +0.3, decaying to a 0.5·Cd0 plateau by +1.4 — which `MissileKinematics` delegates with 0.8, byte-identical to the old missile shape). The `MaxSpeed` **upper clamp is deleted** from `FlightModel.Step` (the lower floor `min(40, MaxSpeed)` stays): a full-throttle airframe now settles at its thrust = drag equilibrium, so a prop's and a jet's top speeds are physical, not plateaus. `maxSpeed` remains the published figure — the pilots' "fast" reference and the plausibility gate's anchor.
-  - **Data:** all 34 `data/aircraft/*.json`. The 8 WWII props gain `propPower` (Spitfire 970 kW, Bf 109 1040, P-51D 1270, F4U-4 1790, Yak-9 780, Fw 190 1270, Zero 840, Bf 110 2090) and their `maxThrust` becomes the derived peak (P·1000·0.85/maxSpeed: 4500/4200/5500/6600/3400/5100/4800/9700 N), with `criticalMach` 0.68–0.74. The 26 jets gain `criticalMach` (modern 0.85; F-86F/MiG-15 0.72, F-5E 0.75, F-4C/F-104S/MiG-21/Su-15/MiG-23 0.8, Fencer 0.85). Two published-figure fixes the new physics exposed: the Zero (mass 2400→3000 kg, wing area 18→19.5 m²) and the Bf 110 (mass 5000→7400, wing area 38→52.3, cd0 0.028→0.015, k 0.09→0.086, maxSpeed 210→183, stall 85→35 m/s — the published ~126 km/h).
-  - **Loader:** a propeller without `propPower` is rejected (the constant-power branch would be zero thrust — an airframe that can never fly), and a `criticalMach` outside [0.3, 1.2] is rejected (the wave-drag rise would sit in nonsense territory); a `propPower` on a jet and a prop whose `maxThrust` disagrees with P·η/design speed by more than 25% warn (the cap and the power figure must agree or they silently reshape the whole speed envelope).
-  - **Gate:** the plausibility gate's `Ref` gains a power-to-weight figure; props are compared on P/W (W/kg) against the published shaft-power ratings (P-51D 245, Spitfire 226, F4U-4 315, Yak-9 212, Bf 109 257, Fw 190 243, Zero 272, Bf 110 283 W/kg) with the same ±20% band; jets keep thrust-to-weight. The Bf 110's and the Zero's reference top speed / wing loading move with the data fixes.
-  - **Measured (100 seeds, re-anchored):** F16vMig29 13/1 → **62/5** (ratio 12.4; TTFK 606.1 → 607.7 s — the gate's NEZ-bound opening is unchanged): the MiG-29 now flies its thrust = drag equilibrium (wave drag past its 0.8 critical Mach, no clamp), which is *slower* than the old clamped plateau — a slower defender is easier to intercept and easier to gun, so the F-16's kills rose 13→62 (the gun did 3→61 of them) and the gun Pk rose 0.00007→0.00068; the F-16's AIM-120D Pk moved the other way, 0.01108→0.00691 (the F-16 itself flies its slower wave-drag equilibrium, which changes its launch geometry). F22vSu35 31/6 → **125/7** (ratio 5.17 → 17.86; TTFK 477.3 → 560.3 s — the slower Su-35 takes longer to close into a killable state): the same slower-defender effect (the gun did 3→70 of the kills; AIM-120D Pk 0.02328→0.03311, AIM-9X 0.00996→0.01625). SpitfirevBf109 170/92 → **181/106** (ratio 1.85 → 1.71 — toward the historical near-parity; gun Pk 0.00094→0.00122; TTFK 117.8 → 72.4 s — the props now close at their physical speeds). The external-anchor failing set is unchanged in shape (all eight modern-missile Pk anchors still fail against the published 0.3–0.8; guns, ratios, and TTFKs still pass) — the known gap to T4.3 is the same gap, only the baselines around it moved. The `ValidationBands` guard bands were re-derived on the new baseline (the same ±20% rule, character-preserving), and the ModernBattle golden re-pinned (`9bc3…57a` → `5796…80`).
-  - **Mutation check re-measured (100 seeds, the re-derived bands):** the zero-motor run ends 70/8 (baseline 62/5) and fails **7 checks** — the Red kill rate (0.08 > 0.06), the AIM-120D Pk (0 < 0.00553 floor; the dead missile earned only 12 shots through the collapsed gate envelope), and all four dead-weapon guards (R-27 4, AIM-120D 12, R-73 15, AIM-9X 15 shots, zero damaging hits); the Blue kill rate (0.7), ratio, TTFK (547.9 s), and gun Pk (0.00075) stay in band. The halved motor fails **4** checks in F16vMig29 (AIM-120D 0.01183, AIM-9X 0.01294, R-73 0.00245 Pk above their ceilings; gun Pk 0.00046 below its floor) and **5** in F22vSu35 (Blue kill rate 0.81 < 1.0, AIM-120D 0.04092, R-73 0.00233 above ceiling, gun Pk 0.00037 below floor) — the detectors track the re-derivation, and both Slow tests pass.
-  - **Files:** `FlightModel.cs` (the prop branch, `PropellerEfficiency`, `SpeedOfSound` moved here, `WaveDragFraction(mach, criticalMach)`, the wave-drag term in `Drag`, the clamp deletion), `Aircraft.cs` (`EffectiveThrust` branches on `Propeller`; new `PropThrust`), `AircraftModel.cs` (`PropPower`, `CriticalMach`), `AircraftModelLoader.cs` (validation + mapping), `MissileKinematics.cs` (the two delegates), `data/aircraft/*.json` (34 files), `Validation/ValidationBands.cs` (re-derived), `OutcomeDistributionTests` (re-pinned).
-  - **Tests:** `FlightModelTests` (the prop thrust curve — capped below design speed, 1/v above; power holds with altitude while the jet's thrust falls; throttle/damage scaling; the sea-level equilibrium settles below the published max so the clamp is inert, and the rated-altitude equilibrium reaches it; the jet's afterburner equilibrium sits below its max; the wave-drag shape and critical-Mach anchoring), `AircraftDataTests` (the loader reject/warn rules; the P/W gate branch), `JsonLoadingTests` (the stall range widened [50, 200]→[30, 200] for the Bf 110's published ~35 m/s), `TestData` (the Spitfire fixture).
-  - **Docs:** `docs/architecture.md` (the propulsion paragraph), `docs/adding-content.md` (the schema: `propPower`/`criticalMach`, the reinterpreted `maxThrust`, the loader checks, the gate), `docs/validation.md` (the re-derived bands + the mutation section re-measured), `docs/realism-roadmap.md` (T4.2(a) done).
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (973 → 986, +13 Core); full suite green.
+- [x] **T4.2(a) — Propeller branch + wave drag** (2026-12-06). The first unit of T4.2,
+      era-appropriate flight. `FlightModel` gains a propulsion branch: jets keep the constant-N
+      thrust with the √(ρ/ρ₀) turbine falloff, while propeller aircraft (`propeller: true`) get the
+      **constant-power branch** — T = throttle·damage·min(peak, P·η/v) from the new `propPower`
+      (rated shaft power, kW; η = 0.85, `FlightModel.PropellerEfficiency`, the peak of a
+      constant-speed metal prop). A supercharged piston engine holds its shaft power with altitude,
+      so the prop branch has **no density falloff** (a turbine loses √(ρ/ρ₀) and the jet branch
+      keeps it). `maxThrust` is reinterpreted for props as the **peak** (static) thrust, P·η/design
+      speed — the cap on the 1/v curve. Drag carries a **wave-drag rise** past the airframe's new
+      `criticalMach` (default 0.8; the shared `FlightModel.WaveDragFraction(mach, criticalMach)`
+      shape — 0 at and below the critical Mach, a linear rise to +1.0·Cd0 at +0.3, decaying to a
+      0.5·Cd0 plateau by +1.4 — which `MissileKinematics` delegates with 0.8, byte-identical to the
+      old missile shape). The `MaxSpeed` **upper clamp is deleted** from `FlightModel.Step` (the
+      lower floor `min(40, MaxSpeed)` stays): a full-throttle airframe now settles at its thrust =
+      drag equilibrium, so a prop's and a jet's top speeds are physical, not plateaus. `maxSpeed`
+      remains the published figure — the pilots' "fast" reference and the plausibility gate's
+      anchor.
+  - **Data:** all 34 `data/aircraft/*.json`. The 8 WWII props gain `propPower` (Spitfire 970 kW, Bf
+    109 1040, P-51D 1270, F4U-4 1790, Yak-9 780, Fw 190 1270, Zero 840, Bf 110 2090) and their
+    `maxThrust` becomes the derived peak (P·1000·0.85/maxSpeed:
+    4500/4200/5500/6600/3400/5100/4800/9700 N), with `criticalMach` 0.68–0.74. The 26 jets gain
+    `criticalMach` (modern 0.85; F-86F/MiG-15 0.72, F-5E 0.75, F-4C/F-104S/MiG-21/Su-15/MiG-23 0.8,
+    Fencer 0.85). Two published-figure fixes the new physics exposed: the Zero (mass 2400→3000 kg,
+    wing area 18→19.5 m²) and the Bf 110 (mass 5000→7400, wing area 38→52.3, cd0 0.028→0.015, k
+    0.09→0.086, maxSpeed 210→183, stall 85→35 m/s — the published ~126 km/h).
+  - **Loader:** a propeller without `propPower` is rejected (the constant-power branch would be zero
+    thrust — an airframe that can never fly), and a `criticalMach` outside [0.3, 1.2] is rejected
+    (the wave-drag rise would sit in nonsense territory); a `propPower` on a jet and a prop whose
+    `maxThrust` disagrees with P·η/design speed by more than 25% warn (the cap and the power figure
+    must agree or they silently reshape the whole speed envelope).
+  - **Gate:** the plausibility gate's `Ref` gains a power-to-weight figure; props are compared on
+    P/W (W/kg) against the published shaft-power ratings (P-51D 245, Spitfire 226, F4U-4 315, Yak-9
+    212, Bf 109 257, Fw 190 243, Zero 272, Bf 110 283 W/kg) with the same ±20% band; jets keep
+    thrust-to-weight. The Bf 110's and the Zero's reference top speed / wing loading move with the
+    data fixes.
+  - **Measured (100 seeds, re-anchored):** F16vMig29 13/1 → **62/5** (ratio 12.4; TTFK 606.1 → 607.7
+    s — the gate's NEZ-bound opening is unchanged): the MiG-29 now flies its thrust = drag
+    equilibrium (wave drag past its 0.8 critical Mach, no clamp), which is *slower* than the old
+    clamped plateau — a slower defender is easier to intercept and easier to gun, so the F-16's
+    kills rose 13→62 (the gun did 3→61 of them) and the gun Pk rose 0.00007→0.00068; the F-16's
+    AIM-120D Pk moved the other way, 0.01108→0.00691 (the F-16 itself flies its slower wave-drag
+    equilibrium, which changes its launch geometry). F22vSu35 31/6 → **125/7** (ratio 5.17 → 17.86;
+    TTFK 477.3 → 560.3 s — the slower Su-35 takes longer to close into a killable state): the same
+    slower-defender effect (the gun did 3→70 of the kills; AIM-120D Pk 0.02328→0.03311, AIM-9X
+    0.00996→0.01625). SpitfirevBf109 170/92 → **181/106** (ratio 1.85 → 1.71 — toward the historical
+    near-parity; gun Pk 0.00094→0.00122; TTFK 117.8 → 72.4 s — the props now close at their physical
+    speeds). The external-anchor failing set is unchanged in shape (all eight modern-missile Pk
+    anchors still fail against the published 0.3–0.8; guns, ratios, and TTFKs still pass) — the
+    known gap to T4.3 is the same gap, only the baselines around it moved. The `ValidationBands`
+    guard bands were re-derived on the new baseline (the same ±20% rule, character-preserving), and
+    the ModernBattle golden re-pinned (`9bc3…57a` → `5796…80`).
+  - **Mutation check re-measured (100 seeds, the re-derived bands):** the zero-motor run ends 70/8
+    (baseline 62/5) and fails **7 checks** — the Red kill rate (0.08 > 0.06), the AIM-120D Pk (0 <
+    0.00553 floor; the dead missile earned only 12 shots through the collapsed gate envelope), and
+    all four dead-weapon guards (R-27 4, AIM-120D 12, R-73 15, AIM-9X 15 shots, zero damaging hits);
+    the Blue kill rate (0.7), ratio, TTFK (547.9 s), and gun Pk (0.00075) stay in band. The halved
+    motor fails **4** checks in F16vMig29 (AIM-120D 0.01183, AIM-9X 0.01294, R-73 0.00245 Pk above
+    their ceilings; gun Pk 0.00046 below its floor) and **5** in F22vSu35 (Blue kill rate 0.81 <
+    1.0, AIM-120D 0.04092, R-73 0.00233 above ceiling, gun Pk 0.00037 below floor) — the detectors
+    track the re-derivation, and both Slow tests pass.
+  - **Files:** `FlightModel.cs` (the prop branch, `PropellerEfficiency`, `SpeedOfSound` moved here,
+    `WaveDragFraction(mach, criticalMach)`, the wave-drag term in `Drag`, the clamp deletion),
+    `Aircraft.cs` (`EffectiveThrust` branches on `Propeller`; new `PropThrust`), `AircraftModel.cs`
+    (`PropPower`, `CriticalMach`), `AircraftModelLoader.cs` (validation + mapping),
+    `MissileKinematics.cs` (the two delegates), `data/aircraft/*.json` (34 files),
+    `Validation/ValidationBands.cs` (re-derived), `OutcomeDistributionTests` (re-pinned).
+  - **Tests:** `FlightModelTests` (the prop thrust curve — capped below design speed, 1/v above;
+    power holds with altitude while the jet's thrust falls; throttle/damage scaling; the sea-level
+    equilibrium settles below the published max so the clamp is inert, and the rated-altitude
+    equilibrium reaches it; the jet's afterburner equilibrium sits below its max; the wave-drag
+    shape and critical-Mach anchoring), `AircraftDataTests` (the loader reject/warn rules; the P/W
+    gate branch), `JsonLoadingTests` (the stall range widened [50, 200]→[30, 200] for the Bf 110's
+    published ~35 m/s), `TestData` (the Spitfire fixture).
+  - **Docs:** `docs/architecture.md` (the propulsion paragraph), `docs/adding-content.md` (the
+    schema: `propPower`/`criticalMach`, the reinterpreted `maxThrust`, the loader checks, the gate),
+    `docs/validation.md` (the re-derived bands + the mutation section re-measured),
+    `docs/realism-roadmap.md` (T4.2(a) done).
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (973 → 986, +13 Core); full suite
+    green.
   - **Next:** T4.2(b) — per-aircraft guns.
 
-- [x] **T4.1(e) — External anchors** (2026-12-06). The sixth and final sub-part of T4.1, and the last piece of "the harness as a validator": the validation harness now has two references with distinct roles — the **external anchors** (published/historical ranges, the *primary* reference: a measured value outside one is a model gap to close, the Tier 4 exit criterion) and the **regression guard bands** (measured-baseline headroom, the *secondary* reference: a value outside one is a regression against the current baseline). The sim's behaviour is unchanged (anchor/report-only): the baselines, the ModernBattle golden, and the canaries are untouched.
-  - **The anchors** (`src/AirCombat.Core/Validation/ExternalAnchors.cs`, new): `ExternalAnchorCatalog` — one `ExternalAnchors` per canonical engagement, each with per-weapon Pk anchors, a historical exchange-ratio anchor, and an expected time-to-first-kill anchor. All four modern missiles are anchored at [0.1, 0.8]: the AMRAAM combat record runs ~0.6 (10 BVR kills from 17 shots; later production lots estimated above 0.7), the ETH *Trends in Air-to-Air Combat* report models the modern IR (the AIM-9L) at ~0.5, and the FAS Military Analysis Network estimates the Russian missiles at 30–48% against an unengaged fighter; the 0.1 floor is a contested-engagement discount (jamming, evasion, unfavorable aspect mix) that doubles as the T4.1 acceptance target, and the ceiling is the published high end. The modern gun is anchored at [0, 1/600] — *at most* as lethal per round as the best published WWII figure (the 7.7mm's ~608 rounds/kill, Japanese Army data; the US survey of the same gun gives 800), no floor (a fallback weapon; the dead-weapon guard covers the zero-damage side). The WWII dogfight's gun is anchored at the documented rounds-per-kill spread [1/4500, 1/600] (7.7mm ~608 best case to 30 cal ~4,500). Exchange ratios: F16vMig29 ≥ 2.0, no ceiling (F-16: 73–81 confirmed kills for 1–2 losses; MiG-29: 0 for 15 — migflug; Kosovo 1999: nine MiG-29s killed, none returned — AF Historical Studies), F22vSu35 ≥ 1.5 (no published combat data — the F-22 has no air-to-air combat history; the anchor derives from the documented RCS physics, 0.01 vs 0.9 m² ⇒ ~3.1× detection range, and the design intent), SpitfirevBf109 [0.8, 2.0] (Battle of Britain claimed ~1.8:1; postwar analysis near-parity ~1:1–1.2:1). TTFK: BVR [400, 1200] s (convergence-bound — the sides start ~280 km apart and close at ~600 m/s combined, so the first kill cannot come before ~7 minutes; a BVR engagement resolves within ~20 minutes), dogfight [60, 300] s (1–5 minutes).
-  - **The check** (`ValidationMatrix.CheckAnchors` / `AllPassAnchors`): one check per anchored quantity — each anchored weapon's Pk (a weapon that never fired fails a positive-floor anchor and passes a 0-floor one), the historical ratio, the expected TTFK. `--validate` prints both groups per engagement (anchors first, each with its source) plus a summary line (`External anchors: N/M checks in range`); the exit code is **guard-only** (0 iff every engagement is inside the guard bands) — the anchors are informational until the Tier 4 exit.
-  - **The measured status (100 seeds):** F16vMig29 fails 4 of 7 anchors — all four modern missiles (AIM-120D 0.011, AIM-9X 0.0024, R-27 0, R-73 0.0015: below the 0.1 floor); the gun (0.00007 ≤ 1/600), the ratio (13 ≥ 2.0), and the TTFK (606 s) pass. F22vSu35 fails 4 of 7 (AIM-120D 0.023, AIM-9X 0.010, R-77 0.0049, R-73 0.0013); the gun, the ratio (5.17 ≥ 1.5), and the TTFK (477 s) pass. SpitfirevBf109 fails **none** — the one engagement inside every published reference (gun 0.00094 in [1/4500, 1/600], ratio 1.85 in [0.8, 2.0], TTFK 117.8 s in [60, 300]). The failing set is the **known gap**: the model's per-shot Pk (0.0013–0.023) sits an order of magnitude or more below the published single-shot Pk (0.3–0.8), and the R-27 has zero kills. This is an honest signal, not a defect of the harness: the Slow canary (`OutcomeDistributionTests`) asserts the guard passes and pins this exact failing set, so the moment T4.3 (missile guidance and engagement depth) closes the gap the pin fails on purpose and the docs get updated.
-  - **The ±20% headroom narrowing** (`ValidationBands`): the pre-e bands carried ~2–3× headroom each way, and the 50% missile-motor cut (the T4.1f sensitivity reference) was absorbed by it — every check in band. The narrowed rule is uniform and character-preserving: a 1.2× ceiling on every band, and a 0.8× floor where the band already had one; 0-floor bands keep their floor (the zero-damage side of a missile is the dead-weapon guard's duty, and a more lopsided win for the banded side is not a regression), and the 0-baseline R-27 keeps its fixed ceiling. New bands — F16vMig29: BlueKillRate [0.104, 0.156], RedKillRate [0, 0.012], TTFK [485, 727], AIM-120D [0.0088, 0.0133], R-27 [0, 0.02] (unchanged), R-73 [0, 0.0018], AIM-9X [0, 0.0028], gun [0.000056, 0.000084]; SpitfirevBf109: [1.36, 2.04] / [0.73, 1.10], TTFK [94, 141], gun [0.00075, 0.00113]; F22vSu35: [0.248, 0.372] / [0, 0.072], TTFK [382, 573], AIM-120D [0.0186, 0.0279], R-77 [0, 0.0059], R-73 [0, 0.0016], AIM-9X [0, 0.012], gun [0.000048, 0.000072]. Measured over the 100-seed baseline: the unmutated model stays in band, and the halved motor now fails **four** checks in F16vMig29 (the Blue kill rate 0.2 > 0.156, the AIM-120D Pk 0.014 > 0.0133, the AIM-9X Pk 0.00296 > 0.0028, and the gun Pk 0.00019 > 0.000084) and **three** in F22vSu35 (the AIM-120D 0.0314 > 0.0279, the R-73 0.00413 > 0.0016, and the gun Pk 0.00009 > 0.000072), while the dead-weapon guard stays silent in both (the halved missiles still wound targets); the zero-motor run fails seven (both kill rates, the AIM-120D, the AIM-9X, the gun Pk, and both dead-weapon guards).
-  - **Files:** `src/AirCombat.Core/Validation/ExternalAnchors.cs` (new: `Anchor`, `ExternalAnchors`, `ExternalAnchorCatalog`), `Validation/ValidationMatrix.cs` (`CheckAnchors` / `AllPassAnchors`), `Validation/ValidationBands.cs` (relabelled the secondary guard + the ±20% narrowing), `src/AirCombat.Terminal/Program.cs` (the two-group report + the anchor summary line + the guard-only exit code).
-  - **Tests:** `ExternalAnchorTests.cs` (new, 7: catalog coverage, well-formedness, synthetic `CheckAnchors` behaviour — Pk in/out/never-fired, ratio, TTFK — and the WWII baseline inside the anchors), `OutcomeDistributionTests` (reworked: the canary now asserts the guard passes and pins the exact failing-anchor set per engagement), `MutationCheckTests` (new `Halved_Missile_Motor_Fails_The_Matrix` Slow test — the halved motor must fail at least one Pk or kill-rate band; a shared `CloneWith` helper backs `ZeroThrust` / `HalveThrust`; the doc comment updated from "absorbed" to "detected"), `ValidationMatrixTests` (the synthetic fixture re-anchored to the measured 100-seed baseline; `The_D2_Baseline_Is_In_Band` → `The_Measured_Baseline_Is_In_Band`; `A_Flipped_Matchup` and `A_One_Sided_Win` reworked for the narrowed bands), `ProgramTests` (comment).
-  - **Docs:** `docs/validation.md` (a new "External anchors" section — the primary/secondary distinction, the anchor table + sources, the measured status, the Tier-4-exit relation; "The bands" relabelled the secondary guard with the new table + the ±20% rule; "Running the matrix" — two groups, guard-only exit, the anchor summary; the mutation section — the halved motor no longer absorbed); `docs/realism-roadmap.md` (T4.1 marked done; the (e) entry; the (f) handoff updated; the Tier-4-exit status note; the sequencing table); `AGENTS.md` (the slow-set note: two degraded catalogs).
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (973, +7 Core); full suite green (989, incl. the new halved-motor Slow test — the guard and the canaries are untouched: the anchors and the narrowing add no behaviour).
+- [x] **T4.1(e) — External anchors** (2026-12-06). The sixth and final sub-part of T4.1, and the
+      last piece of "the harness as a validator": the validation harness now has two references with
+      distinct roles — the **external anchors** (published/historical ranges, the *primary*
+      reference: a measured value outside one is a model gap to close, the Tier 4 exit criterion)
+      and the **regression guard bands** (measured-baseline headroom, the *secondary* reference: a
+      value outside one is a regression against the current baseline). The sim's behaviour is
+      unchanged (anchor/report-only): the baselines, the ModernBattle golden, and the canaries are
+      untouched.
+  - **The anchors** (`src/AirCombat.Core/Validation/ExternalAnchors.cs`, new):
+    `ExternalAnchorCatalog` — one `ExternalAnchors` per canonical engagement, each with per-weapon
+    Pk anchors, a historical exchange-ratio anchor, and an expected time-to-first-kill anchor. All
+    four modern missiles are anchored at [0.1, 0.8]: the AMRAAM combat record runs ~0.6 (10 BVR
+    kills from 17 shots; later production lots estimated above 0.7), the ETH *Trends in Air-to-Air
+    Combat* report models the modern IR (the AIM-9L) at ~0.5, and the FAS Military Analysis Network
+    estimates the Russian missiles at 30–48% against an unengaged fighter; the 0.1 floor is a
+    contested-engagement discount (jamming, evasion, unfavorable aspect mix) that doubles as the
+    T4.1 acceptance target, and the ceiling is the published high end. The modern gun is anchored at
+    [0, 1/600] — *at most* as lethal per round as the best published WWII figure (the 7.7mm's ~608
+    rounds/kill, Japanese Army data; the US survey of the same gun gives 800), no floor (a fallback
+    weapon; the dead-weapon guard covers the zero-damage side). The WWII dogfight's gun is anchored
+    at the documented rounds-per-kill spread [1/4500, 1/600] (7.7mm ~608 best case to 30 cal
+    ~4,500). Exchange ratios: F16vMig29 ≥ 2.0, no ceiling (F-16: 73–81 confirmed kills for 1–2
+    losses; MiG-29: 0 for 15 — migflug; Kosovo 1999: nine MiG-29s killed, none returned — AF
+    Historical Studies), F22vSu35 ≥ 1.5 (no published combat data — the F-22 has no air-to-air
+    combat history; the anchor derives from the documented RCS physics, 0.01 vs 0.9 m² ⇒ ~3.1×
+    detection range, and the design intent), SpitfirevBf109 [0.8, 2.0] (Battle of Britain claimed
+    ~1.8:1; postwar analysis near-parity ~1:1–1.2:1). TTFK: BVR [400, 1200] s (convergence-bound —
+    the sides start ~280 km apart and close at ~600 m/s combined, so the first kill cannot come
+    before ~7 minutes; a BVR engagement resolves within ~20 minutes), dogfight [60, 300] s (1–5
+    minutes).
+  - **The check** (`ValidationMatrix.CheckAnchors` / `AllPassAnchors`): one check per anchored
+    quantity — each anchored weapon's Pk (a weapon that never fired fails a positive-floor anchor
+    and passes a 0-floor one), the historical ratio, the expected TTFK. `--validate` prints both
+    groups per engagement (anchors first, each with its source) plus a summary line (`External
+    anchors: N/M checks in range`); the exit code is **guard-only** (0 iff every engagement is
+    inside the guard bands) — the anchors are informational until the Tier 4 exit.
+  - **The measured status (100 seeds):** F16vMig29 fails 4 of 7 anchors — all four modern missiles
+    (AIM-120D 0.011, AIM-9X 0.0024, R-27 0, R-73 0.0015: below the 0.1 floor); the gun (0.00007 ≤
+    1/600), the ratio (13 ≥ 2.0), and the TTFK (606 s) pass. F22vSu35 fails 4 of 7 (AIM-120D 0.023,
+    AIM-9X 0.010, R-77 0.0049, R-73 0.0013); the gun, the ratio (5.17 ≥ 1.5), and the TTFK (477 s)
+    pass. SpitfirevBf109 fails **none** — the one engagement inside every published reference (gun
+    0.00094 in [1/4500, 1/600], ratio 1.85 in [0.8, 2.0], TTFK 117.8 s in [60, 300]). The failing
+    set is the **known gap**: the model's per-shot Pk (0.0013–0.023) sits an order of magnitude or
+    more below the published single-shot Pk (0.3–0.8), and the R-27 has zero kills. This is an
+    honest signal, not a defect of the harness: the Slow canary (`OutcomeDistributionTests`) asserts
+    the guard passes and pins this exact failing set, so the moment T4.3 (missile guidance and
+    engagement depth) closes the gap the pin fails on purpose and the docs get updated.
+  - **The ±20% headroom narrowing** (`ValidationBands`): the pre-e bands carried ~2–3× headroom each
+    way, and the 50% missile-motor cut (the T4.1f sensitivity reference) was absorbed by it — every
+    check in band. The narrowed rule is uniform and character-preserving: a 1.2× ceiling on every
+    band, and a 0.8× floor where the band already had one; 0-floor bands keep their floor (the
+    zero-damage side of a missile is the dead-weapon guard's duty, and a more lopsided win for the
+    banded side is not a regression), and the 0-baseline R-27 keeps its fixed ceiling. New bands —
+    F16vMig29: BlueKillRate [0.104, 0.156], RedKillRate [0, 0.012], TTFK [485, 727], AIM-120D
+    [0.0088, 0.0133], R-27 [0, 0.02] (unchanged), R-73 [0, 0.0018], AIM-9X [0, 0.0028], gun
+    [0.000056, 0.000084]; SpitfirevBf109: [1.36, 2.04] / [0.73, 1.10], TTFK [94, 141], gun [0.00075,
+    0.00113]; F22vSu35: [0.248, 0.372] / [0, 0.072], TTFK [382, 573], AIM-120D [0.0186, 0.0279],
+    R-77 [0, 0.0059], R-73 [0, 0.0016], AIM-9X [0, 0.012], gun [0.000048, 0.000072]. Measured over
+    the 100-seed baseline: the unmutated model stays in band, and the halved motor now fails
+    **four** checks in F16vMig29 (the Blue kill rate 0.2 > 0.156, the AIM-120D Pk 0.014 > 0.0133,
+    the AIM-9X Pk 0.00296 > 0.0028, and the gun Pk 0.00019 > 0.000084) and **three** in F22vSu35
+    (the AIM-120D 0.0314 > 0.0279, the R-73 0.00413 > 0.0016, and the gun Pk 0.00009 > 0.000072),
+    while the dead-weapon guard stays silent in both (the halved missiles still wound targets); the
+    zero-motor run fails seven (both kill rates, the AIM-120D, the AIM-9X, the gun Pk, and both
+    dead-weapon guards).
+  - **Files:** `src/AirCombat.Core/Validation/ExternalAnchors.cs` (new: `Anchor`, `ExternalAnchors`,
+    `ExternalAnchorCatalog`), `Validation/ValidationMatrix.cs` (`CheckAnchors` / `AllPassAnchors`),
+    `Validation/ValidationBands.cs` (relabelled the secondary guard + the ±20% narrowing),
+    `src/AirCombat.Terminal/Program.cs` (the two-group report + the anchor summary line + the
+    guard-only exit code).
+  - **Tests:** `ExternalAnchorTests.cs` (new, 7: catalog coverage, well-formedness, synthetic
+    `CheckAnchors` behaviour — Pk in/out/never-fired, ratio, TTFK — and the WWII baseline inside the
+    anchors), `OutcomeDistributionTests` (reworked: the canary now asserts the guard passes and pins
+    the exact failing-anchor set per engagement), `MutationCheckTests` (new
+    `Halved_Missile_Motor_Fails_The_Matrix` Slow test — the halved motor must fail at least one Pk
+    or kill-rate band; a shared `CloneWith` helper backs `ZeroThrust` / `HalveThrust`; the doc
+    comment updated from "absorbed" to "detected"), `ValidationMatrixTests` (the synthetic fixture
+    re-anchored to the measured 100-seed baseline; `The_D2_Baseline_Is_In_Band` →
+    `The_Measured_Baseline_Is_In_Band`; `A_Flipped_Matchup` and `A_One_Sided_Win` reworked for the
+    narrowed bands), `ProgramTests` (comment).
+  - **Docs:** `docs/validation.md` (a new "External anchors" section — the primary/secondary
+    distinction, the anchor table + sources, the measured status, the Tier-4-exit relation; "The
+    bands" relabelled the secondary guard with the new table + the ±20% rule; "Running the matrix" —
+    two groups, guard-only exit, the anchor summary; the mutation section — the halved motor no
+    longer absorbed); `docs/realism-roadmap.md` (T4.1 marked done; the (e) entry; the (f) handoff
+    updated; the Tier-4-exit status note; the sequencing table); `AGENTS.md` (the slow-set note: two
+    degraded catalogs).
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (973, +7 Core); full suite green
+    (989, incl. the new halved-motor Slow test — the guard and the canaries are untouched: the
+    anchors and the narrowing add no behaviour).
   - **Next:** T4.2 — era-appropriate flight and guns.
 
-- [x] **T4.1(c) — Gate/flyout agreement diagnostic** (2026-12-06). The fifth sub-part of T4.1, and the only one that changes no behaviour: it makes the gate's prediction *measurable* against the live flyout, which is what the calibration (T4.3) needs to drive on. Each shot's `Shot` record now carries `GatePredictedHit` — true when the shot was launched through the no-escape fire gate (`TryLaunchMissile`, whose two-body `NoEscapeRange` predicted the missile would reach the target), false for the force-launched canary path (`LaunchMissile`), and false for SAMs (their gate is the simple launch envelope, not the no-escape model), ARMs, and gun rounds. `WeaponOutcome` gains `GatePredicted` / `GateReached` (reached = the shot closed to the proximity fuze gate: `Hit` / `Kill` / `Miss` — a `Miss` is a reached shot whose terminal Pk roll failed; the gate predicts an intercept, not a Pk) plus computed `GateExpiredShort` and `GateDisagreement` (null when the weapon made no gate prediction), and `--validate` prints one line per weapon that predicted: `Gate <name>: N predicted, M reached, K expired short (X% disagreement)`.
-  - **Measured (100 seeds, the post-T4.1(b) model):** the disagreement is large — the gate is an *upper bound* on reachability, not a calibrated predictor. F16vMig29: AIM-120D 812 predicted / 205 reached (74.8%), AIM-9X 423 / 64 (84.9%), R-27 578 / 3 (**99.5%**), R-73 661 / 80 (87.9%). F22vSu35: AIM-120D 902 / 340 (62.3%), AIM-9X 803 / 210 (73.9%), R-73 764 / 70 (90.8%), R-77 819 / 308 (62.4%).
-  - **Attribution (the raw outcome breakdown):** two factors, in that order. **Energy dominates** (~75–100% of the expired-short shots in every case): the gate integrates the *same* `StepSpeed` energy model the live missile flies, but steers it on the target's *true* state — a perfect estimator; the live missile steers on the noisy seeker / midcourse picture, and the wasted corrections bleed the margin, so a flight the gate predicts as "just enough" burns out short (`OutOfEnergy`). **Decoys are secondary** (the gate models no countermeasures): a decoyed shot coasts off and burns out. Older seekers lock onto the decoy permanently — 16% of the R-27's and 52% of the R-73's F16vMig29 expired-short shots, 39% for the R-73 in F22vSu35 — while the modern seekers (AIM-120D, AIM-9X, R-77) re-acquire once the decoy burns out, so their disagreement is pure energy. Decoyed shots count as expired-short in the headline figure (they *did* expire short); the `Decoyed` flag on the raw `Shot` records lets an analyst split them out.
-  - **Diagnostic only — nothing re-anchored.** No band, no behaviour change: the baselines are byte-identical (F16vMig29 13/1, F22vSu35 31/6, SpitfirevBf109 170/92), the ModernBattle golden is untouched (the fingerprint hashes event types + durable entities + result; shot and missile records are excluded), and `ValidationMatrix.Check` / `ValidationBands` are unchanged. The diagnostic is a report, not a check — it exits 0/1 on the bands, exactly as before.
-  - **Files:** `Shot.cs` (the flag), `Weapons/Missile.cs` (the launch→resolution carrier), `Weapons/WeaponsSystem.cs` (`BuildAndLaunch` wiring; `TryLaunchMissile` passes true, `LaunchMissile` false; both `RecordShot` sites), `Validation/EngagementOutcome.cs` (the tallies + computed props), `Validation/ValidationMatrix.cs` (seed aggregation), `Terminal/Program.cs` (the report line + the `GateAgreementLine` seam).
-  - **Tests (6 new):** `ShotRecordTests` (every missile shot in a normal battle is gate-flagged and every gun round is not, with the outcome's tallies agreeing with the records; a force-launched tail-chase AIM-9X — the canary geometry, empty-loadout launcher — is *not* gate-predicted), `ValidationMatrixTests` (the computed props: 80/76 → 4 expired, 5% disagreement; zero predictions → null; the seed aggregation carries the gate tallies), `ProgramTests` (the seam: exact line format, fractional percents, null for a no-prediction weapon).
-  - **Docs:** `docs/validation.md` (a new "Gate/flyout agreement" section: the definitions, the measured table, the attribution, and what it drives); `docs/realism-roadmap.md` marks T4.1(c) done; the "Running the matrix" report description lists the new line.
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (966); full suite green (981, incl. the Slow set — the golden and the canaries are untouched: the diagnostic adds no behaviour).
+- [x] **T4.1(c) — Gate/flyout agreement diagnostic** (2026-12-06). The fifth sub-part of T4.1, and
+      the only one that changes no behaviour: it makes the gate's prediction *measurable* against
+      the live flyout, which is what the calibration (T4.3) needs to drive on. Each shot's `Shot`
+      record now carries `GatePredictedHit` — true when the shot was launched through the no-escape
+      fire gate (`TryLaunchMissile`, whose two-body `NoEscapeRange` predicted the missile would
+      reach the target), false for the force-launched canary path (`LaunchMissile`), and false for
+      SAMs (their gate is the simple launch envelope, not the no-escape model), ARMs, and gun
+      rounds. `WeaponOutcome` gains `GatePredicted` / `GateReached` (reached = the shot closed to
+      the proximity fuze gate: `Hit` / `Kill` / `Miss` — a `Miss` is a reached shot whose terminal
+      Pk roll failed; the gate predicts an intercept, not a Pk) plus computed `GateExpiredShort` and
+      `GateDisagreement` (null when the weapon made no gate prediction), and `--validate` prints one
+      line per weapon that predicted: `Gate <name>: N predicted, M reached, K expired short (X%
+      disagreement)`.
+  - **Measured (100 seeds, the post-T4.1(b) model):** the disagreement is large — the gate is an
+    *upper bound* on reachability, not a calibrated predictor. F16vMig29: AIM-120D 812 predicted /
+    205 reached (74.8%), AIM-9X 423 / 64 (84.9%), R-27 578 / 3 (**99.5%**), R-73 661 / 80 (87.9%).
+    F22vSu35: AIM-120D 902 / 340 (62.3%), AIM-9X 803 / 210 (73.9%), R-73 764 / 70 (90.8%), R-77 819
+    / 308 (62.4%).
+  - **Attribution (the raw outcome breakdown):** two factors, in that order. **Energy dominates**
+    (~75–100% of the expired-short shots in every case): the gate integrates the *same* `StepSpeed`
+    energy model the live missile flies, but steers it on the target's *true* state — a perfect
+    estimator; the live missile steers on the noisy seeker / midcourse picture, and the wasted
+    corrections bleed the margin, so a flight the gate predicts as "just enough" burns out short
+    (`OutOfEnergy`). **Decoys are secondary** (the gate models no countermeasures): a decoyed shot
+    coasts off and burns out. Older seekers lock onto the decoy permanently — 16% of the R-27's and
+    52% of the R-73's F16vMig29 expired-short shots, 39% for the R-73 in F22vSu35 — while the modern
+    seekers (AIM-120D, AIM-9X, R-77) re-acquire once the decoy burns out, so their disagreement is
+    pure energy. Decoyed shots count as expired-short in the headline figure (they *did* expire
+    short); the `Decoyed` flag on the raw `Shot` records lets an analyst split them out.
+  - **Diagnostic only — nothing re-anchored.** No band, no behaviour change: the baselines are
+    byte-identical (F16vMig29 13/1, F22vSu35 31/6, SpitfirevBf109 170/92), the ModernBattle golden
+    is untouched (the fingerprint hashes event types + durable entities + result; shot and missile
+    records are excluded), and `ValidationMatrix.Check` / `ValidationBands` are unchanged. The
+    diagnostic is a report, not a check — it exits 0/1 on the bands, exactly as before.
+  - **Files:** `Shot.cs` (the flag), `Weapons/Missile.cs` (the launch→resolution carrier),
+    `Weapons/WeaponsSystem.cs` (`BuildAndLaunch` wiring; `TryLaunchMissile` passes true,
+    `LaunchMissile` false; both `RecordShot` sites), `Validation/EngagementOutcome.cs` (the tallies
+    + computed props), `Validation/ValidationMatrix.cs` (seed aggregation), `Terminal/Program.cs`
+    (the report line + the `GateAgreementLine` seam).
+  - **Tests (6 new):** `ShotRecordTests` (every missile shot in a normal battle is gate-flagged and
+    every gun round is not, with the outcome's tallies agreeing with the records; a force-launched
+    tail-chase AIM-9X — the canary geometry, empty-loadout launcher — is *not* gate-predicted),
+    `ValidationMatrixTests` (the computed props: 80/76 → 4 expired, 5% disagreement; zero
+    predictions → null; the seed aggregation carries the gate tallies), `ProgramTests` (the seam:
+    exact line format, fractional percents, null for a no-prediction weapon).
+  - **Docs:** `docs/validation.md` (a new "Gate/flyout agreement" section: the definitions, the
+    measured table, the attribution, and what it drives); `docs/realism-roadmap.md` marks T4.1(c)
+    done; the "Running the matrix" report description lists the new line.
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (966); full suite green (981,
+    incl. the Slow set — the golden and the canaries are untouched: the diagnostic adds no
+    behaviour).
   - **Next:** T4.1(e) — the external anchors.
 
-- [x] **T4.1(b) — Beam/notch-aware no-escape gate + SARH illumination** (2026-12-05). The fourth sub-part of T4.1. The fire gate now integrates a full two-body intercept instead of a radial flee term, and the semi-active missile's illumination dependency is modeled. **The gate:** `MissileKinematics.NoEscapeRange(type, launchPos, launchVel, targetPos, targetVel, reactionTime, weather)` flies the defender through the T1.4 evade reflex (straight), then the live `DoEvade` profile — a break to the beam with a shallow dive when it can out-turn the missile, or (the F-pole check) a turn **cold directly away from the missile** (the live fallback), a full-rate dive and the afterburner. The missile flies the *same* `Steer` + `StepSpeed` model it will fly live, from the live missile's initial state (`BuildAndLaunch`), with the live swept proximity fuze and a terrain kill. The estimate is memoized per (type, geometry class) on the canonical inputs (a level engagement on a flat line of sight, a 1 km reference range), so the cache is a pure function of the key and determinism never depends on which caller computed a class first. The search is an 8-point scan + 3 bisections; the step is 0.25 s (0.5 s while coasting >1 km out), with an early exit when a slower missile can no longer close.
-  - **The escape-direction fix.** The first draft flew the no-out-turn branch straight on the target's current heading. For a head-on target that flew *into* the missile and produced 76–86 km no-escape ranges — the gate blessed shots the fly-out could never make. The defender now turns cold directly away (`away = HeadingOf(a.Pos − threatPos)`), matching the live `DoEvade` fallback; measured NEZ at 300 m/s: AIM-120D 23.5 km head-on / 22.3 crossing / 21.1 tail, against 76.7 km stationary (the legacy stationary semantics are unchanged). A `Track.Reset` sensor-handover change was tried and reverted: it created zero-velocity windows the gate read as a stationary target; zero velocity now occurs only on a track's first fix (one 0.1 s tick), a small bounded residual.
-  - **The SARH illumination gate.** The corrected gate exposed a second asymmetry: the R-27 is semi-active, but the sim only checked that the launcher still had a *contact* (which includes the data link), so a MiG-29 that cranked or turned cold to defend kept guiding a missile it was no longer illuminating — erasing the AIM-120D's fire-and-forget advantage. `WeaponsSystem.MidcourseContact` now requires a semi-active (`Fox 2`) shot's launcher to keep its radar on and the target inside a ±60° gimbal (read from the launcher's own `OwnContacts`); an active (`Fox 3`) shot keeps the data-linked `Contacts`. The R-27 motor data was corrected from 60/15 kN to 100/25 kN (325 kN·s, ~1120 m/s Δv) so it reaches its declared 1400 m/s — a data fix, no `pk` edit.
-  - **Measured attribution (100 seeds, F16vMig29, no `pk` edit):** pre-T4.1(b) radial gate + stock R-27 motor → 15/6 (2.50, AIM-120D Pk 0.0126, R-27 0.0035); two-body gate + stock R-27 → 15/11 (1.36, 0.0096, 0.0130); two-body gate + corrected R-27 → 12/17 (0.71, 0.0072, 0.0201); two-body gate + corrected R-27 + SARH illumination (radar return) → 13/1 (13.0, AIM-120D Pk 0.01108, R-27 Pk 0). The other two baselines were re-measured with the same model: SpitfirevBf109 is unchanged (170/92, 1.85 — guns only), and F22vSu35 moved to 31/6 (5.17, was 2.17) — the honest NEZ retires the Su-35's long shots more than the stealthy F-22's, and the SARH R-77 pays the radar-return cost, so the gun Pk band was re-anchored (0.00023→0.00006). The first three rows show the old edge was sustained by *both* the permissive gate and the underpowered R-27; the last is the physical restoration (fire-and-forget + a live radar return), not a knob. The gate is not the shot-count lever: 82% of shots are already inside any no-escape range, and short-range arrival is only ~23–25% — the residual is terminal guidance against a defending target, deferred to units (c)/(e) and T4.3.
-  - **Review pass (post-baseline).** The diff was audited and three real issues fixed: the memo's type hash omitted `Proximity` (two otherwise-identical types shared a cache entry — now folded in, with a regression test); the coasting early-exit used a raw dot product that truncated legitimate intercepts on a crossing target (now it breaks only when the target's radial recede speed reaches the missile's whole speed); and the SARH gimbal accepted a passive (visual/IR/IRST) track as illumination (now it requires a *radar*-sourced own-contact — a jammed/notched radar goes blind). The key also carries an explicit `IsStationary` flag so a sub-100 m/s target canonicalises to 50 m/s, not a sitting duck. These tightened the R-27 (Red kills 5→1 in F16vMig29, 13→6 in F22vSu35) and re-widened the F-16 edge to 13; the baselines above are the post-review numbers.
-  - **Mutation check re-measured.** Under the honest gate a zero-motor missile still *launches* point-blank (on the launcher's inherited speed) and can score, so the F-16vMiG-29 mutated run ends 17/2 and fails 4 checks (the AIM-120D Pk band, the AIM-9X Pk band, and the dead-weapon guards for the R-27 and R-73) rather than 8. The aggregate kill-rate bands stay in band, so the test's assertion was reworked from "the blue kill-rate must fail" to "the matrix fails and the dead-weapon guard trips" — the guard is the unambiguous detector.
-  - **Dead-weapon guard.** The guard now counts **damaging hits** (`Kill` or `Hit`), not only kills: one hit deals 0.5–0.9 of a target's 1.0 integrity, so a weapon that wounds repeatedly but never lands the finishing blow is live, not dead. `AIM-9X`'s zero-kill 100-seed sample was kill-attribution, not a dead missile.
-  - **Files:** `Weapons/MissileKinematics.cs` (the two-body gate, `SearchNoEscape`, `Intercept`, `CanonicalInputs`, memo), `Weapons/WeaponsSystem.cs` (the gate path's launch-velocity unification, the SARH gimbal in `MidcourseContact`), `AI/Pilot.cs` (`InEnvelope` on the same model), `Validation/EngagementOutcome.cs` + `Validation/ValidationMatrix.cs` (`DamagingHits`), `data/missiles/r27.json` (the motor), `Shot.cs` (unchanged semantics; the TEMP launch-range diagnostic was removed).
-  - **Tests:** `MissileKinematicsTests` (the two-body model: tail-chase/crossing/stationary, the head-on cold-escape pin, reflex monotonicity, determinism, mutation sensitivity), `WeaponsSystemTests` (the SARH illumination tests, incl. the new cold-launcher gimbal test), `WeaponCanaryTests` (re-pinned to seed 1004; both shots still hit), `ValidationMatrixTests` (the damaging-hit guard), `ShotRecordTests` (the d2 victim-tally fix), `BfmRegressionTests` (the scissors re-geometry), `ScaleBenchmarkTests` (the 8 ms/tick note).
-  - **Docs:** `docs/validation.md` (the gate/SARH/R-27 sections and the measured attribution table; the re-anchored baselines), `docs/architecture.md` (the launch-envelope and seeker sections), `docs/realism-roadmap.md` marks T4.1(b) done.
+- [x] **T4.1(b) — Beam/notch-aware no-escape gate + SARH illumination** (2026-12-05). The fourth
+      sub-part of T4.1. The fire gate now integrates a full two-body intercept instead of a radial
+      flee term, and the semi-active missile's illumination dependency is modeled. **The gate:**
+      `MissileKinematics.NoEscapeRange(type, launchPos, launchVel, targetPos, targetVel,
+      reactionTime, weather)` flies the defender through the T1.4 evade reflex (straight), then the
+      live `DoEvade` profile — a break to the beam with a shallow dive when it can out-turn the
+      missile, or (the F-pole check) a turn **cold directly away from the missile** (the live
+      fallback), a full-rate dive and the afterburner. The missile flies the *same* `Steer` +
+      `StepSpeed` model it will fly live, from the live missile's initial state (`BuildAndLaunch`),
+      with the live swept proximity fuze and a terrain kill. The estimate is memoized per (type,
+      geometry class) on the canonical inputs (a level engagement on a flat line of sight, a 1 km
+      reference range), so the cache is a pure function of the key and determinism never depends on
+      which caller computed a class first. The search is an 8-point scan + 3 bisections; the step is
+      0.25 s (0.5 s while coasting >1 km out), with an early exit when a slower missile can no
+      longer close.
+  - **The escape-direction fix.** The first draft flew the no-out-turn branch straight on the
+    target's current heading. For a head-on target that flew *into* the missile and produced 76–86
+    km no-escape ranges — the gate blessed shots the fly-out could never make. The defender now
+    turns cold directly away (`away = HeadingOf(a.Pos − threatPos)`), matching the live `DoEvade`
+    fallback; measured NEZ at 300 m/s: AIM-120D 23.5 km head-on / 22.3 crossing / 21.1 tail, against
+    76.7 km stationary (the legacy stationary semantics are unchanged). A `Track.Reset`
+    sensor-handover change was tried and reverted: it created zero-velocity windows the gate read as
+    a stationary target; zero velocity now occurs only on a track's first fix (one 0.1 s tick), a
+    small bounded residual.
+  - **The SARH illumination gate.** The corrected gate exposed a second asymmetry: the R-27 is
+    semi-active, but the sim only checked that the launcher still had a *contact* (which includes
+    the data link), so a MiG-29 that cranked or turned cold to defend kept guiding a missile it was
+    no longer illuminating — erasing the AIM-120D's fire-and-forget advantage.
+    `WeaponsSystem.MidcourseContact` now requires a semi-active (`Fox 2`) shot's launcher to keep
+    its radar on and the target inside a ±60° gimbal (read from the launcher's own `OwnContacts`);
+    an active (`Fox 3`) shot keeps the data-linked `Contacts`. The R-27 motor data was corrected
+    from 60/15 kN to 100/25 kN (325 kN·s, ~1120 m/s Δv) so it reaches its declared 1400 m/s — a data
+    fix, no `pk` edit.
+  - **Measured attribution (100 seeds, F16vMig29, no `pk` edit):** pre-T4.1(b) radial gate + stock
+    R-27 motor → 15/6 (2.50, AIM-120D Pk 0.0126, R-27 0.0035); two-body gate + stock R-27 → 15/11
+    (1.36, 0.0096, 0.0130); two-body gate + corrected R-27 → 12/17 (0.71, 0.0072, 0.0201); two-body
+    gate + corrected R-27 + SARH illumination (radar return) → 13/1 (13.0, AIM-120D Pk 0.01108, R-27
+    Pk 0). The other two baselines were re-measured with the same model: SpitfirevBf109 is unchanged
+    (170/92, 1.85 — guns only), and F22vSu35 moved to 31/6 (5.17, was 2.17) — the honest NEZ retires
+    the Su-35's long shots more than the stealthy F-22's, and the SARH R-77 pays the radar-return
+    cost, so the gun Pk band was re-anchored (0.00023→0.00006). The first three rows show the old
+    edge was sustained by *both* the permissive gate and the underpowered R-27; the last is the
+    physical restoration (fire-and-forget + a live radar return), not a knob. The gate is not the
+    shot-count lever: 82% of shots are already inside any no-escape range, and short-range arrival
+    is only ~23–25% — the residual is terminal guidance against a defending target, deferred to
+    units (c)/(e) and T4.3.
+  - **Review pass (post-baseline).** The diff was audited and three real issues fixed: the memo's
+    type hash omitted `Proximity` (two otherwise-identical types shared a cache entry — now folded
+    in, with a regression test); the coasting early-exit used a raw dot product that truncated
+    legitimate intercepts on a crossing target (now it breaks only when the target's radial recede
+    speed reaches the missile's whole speed); and the SARH gimbal accepted a passive
+    (visual/IR/IRST) track as illumination (now it requires a *radar*-sourced own-contact — a
+    jammed/notched radar goes blind). The key also carries an explicit `IsStationary` flag so a
+    sub-100 m/s target canonicalises to 50 m/s, not a sitting duck. These tightened the R-27 (Red
+    kills 5→1 in F16vMig29, 13→6 in F22vSu35) and re-widened the F-16 edge to 13; the baselines
+    above are the post-review numbers.
+  - **Mutation check re-measured.** Under the honest gate a zero-motor missile still *launches*
+    point-blank (on the launcher's inherited speed) and can score, so the F-16vMiG-29 mutated run
+    ends 17/2 and fails 4 checks (the AIM-120D Pk band, the AIM-9X Pk band, and the dead-weapon
+    guards for the R-27 and R-73) rather than 8. The aggregate kill-rate bands stay in band, so the
+    test's assertion was reworked from "the blue kill-rate must fail" to "the matrix fails and the
+    dead-weapon guard trips" — the guard is the unambiguous detector.
+  - **Dead-weapon guard.** The guard now counts **damaging hits** (`Kill` or `Hit`), not only kills:
+    one hit deals 0.5–0.9 of a target's 1.0 integrity, so a weapon that wounds repeatedly but never
+    lands the finishing blow is live, not dead. `AIM-9X`'s zero-kill 100-seed sample was
+    kill-attribution, not a dead missile.
+  - **Files:** `Weapons/MissileKinematics.cs` (the two-body gate, `SearchNoEscape`, `Intercept`,
+    `CanonicalInputs`, memo), `Weapons/WeaponsSystem.cs` (the gate path's launch-velocity
+    unification, the SARH gimbal in `MidcourseContact`), `AI/Pilot.cs` (`InEnvelope` on the same
+    model), `Validation/EngagementOutcome.cs` + `Validation/ValidationMatrix.cs` (`DamagingHits`),
+    `data/missiles/r27.json` (the motor), `Shot.cs` (unchanged semantics; the TEMP launch-range
+    diagnostic was removed).
+  - **Tests:** `MissileKinematicsTests` (the two-body model: tail-chase/crossing/stationary, the
+    head-on cold-escape pin, reflex monotonicity, determinism, mutation sensitivity),
+    `WeaponsSystemTests` (the SARH illumination tests, incl. the new cold-launcher gimbal test),
+    `WeaponCanaryTests` (re-pinned to seed 1004; both shots still hit), `ValidationMatrixTests` (the
+    damaging-hit guard), `ShotRecordTests` (the d2 victim-tally fix), `BfmRegressionTests` (the
+    scissors re-geometry), `ScaleBenchmarkTests` (the 8 ms/tick note).
+  - **Docs:** `docs/validation.md` (the gate/SARH/R-27 sections and the measured attribution table;
+    the re-anchored baselines), `docs/architecture.md` (the launch-envelope and seeker sections),
+    `docs/realism-roadmap.md` marks T4.1(b) done.
   - **Verification:** `dotnet build` 0 warnings; quick suite green (958); _TBD full suite_.
   - **Next:** T4.1(c) — the gate/flyout agreement diagnostic.
 
-- [x] **T4.1(f) — Mutation check** (2026-12-04). The third sub-part of T4.1. Proof that the validation harness can detect a real regression, not just a changed number. `MutationCheckTests` (Core, Slow) degrades the model deliberately — a **missile with no motor**: `BoostThrust` + `SustainThrust` zeroed on every catalog missile, via a mutated copy of the catalog passed to `ValidationMatrix.Run` (the same seam `--validate` uses; no production code, no JSON, no `pk` edit) — runs the F-16vMiG-29 engagement over the documented 100-seed baseline against it, and asserts the matrix FAILS (the blue kill-rate band, the AIM-120D Pk band, the gun Pk band, and all four dead-weapon guards).
-  - **The measurement found the roadmap's example mutation too weak.** A *halved* motor is absorbed by the current band headroom: over the same 100-seed baseline, halving every missile's thrust leaves **every check in band** (F16vMiG-29 kills 21→20, ratio 2.5→4.0, Pk shifts within the ~2–3× headroom, no weapon at zero kills). The bands are deliberately wide to absorb legitimate evolution, so a 50% cut reads as evolution, not regression — the test therefore uses a zero motor (a catastrophic, unambiguous regression), and the halved-motor numbers are documented in `docs/validation.md` as the baseline for unit (e)'s external-anchor headroom work.
-  - **What the zero motor does (100 seeds):** the F-16vMiG-29 engagement ends 1-0 (baseline 15-6; the single kill is a gun round) and fails 8 checks. The missiles still launch (the gate's no-escape integration accepts — the decayed missile can still close on a slow target within a few km) but can no longer complete an intercept: 686 + 552 + 719 + 641 shots, zero kills. The missile-less battles merge longer (82k gun rounds vs 43k baseline) and dilute per-round lethality below the gun Pk floor. The guns-only WWII dogfight is byte-identical under the mutation and stays in band — the harness flags exactly what the regression touched, and nothing else. _(Superseded by T4.1(b): the honest two-body gate and the reworked assertion changed the measured outcome to 17/2, 4 failing checks — see the T4.1(b) entry; the numbers above are the unit-f measurement against the pre-b model.)_
-  - **Design points:** the run is 100 seeds because at fewer seeds the *unmutated* matrix can fail on sampling noise (a low-kill weapon dropping to zero kills trips the dead-weapon guard), so "the matrix fails" would not discriminate; at 100 seeds the unmutated matrix passes every check (the `OutcomeDistributionTests` canary), so a failure of the mutated run is attributable to the mutation. The test runs only the most heavily banded engagement (the dead-motor battles run full-strength for the whole 10k-tick cap, ~27 min) to bound the Slow-suite cost.
+- [x] **T4.1(f) — Mutation check** (2026-12-04). The third sub-part of T4.1. Proof that the
+      validation harness can detect a real regression, not just a changed number.
+      `MutationCheckTests` (Core, Slow) degrades the model deliberately — a **missile with no
+      motor**: `BoostThrust` + `SustainThrust` zeroed on every catalog missile, via a mutated copy
+      of the catalog passed to `ValidationMatrix.Run` (the same seam `--validate` uses; no
+      production code, no JSON, no `pk` edit) — runs the F-16vMiG-29 engagement over the documented
+      100-seed baseline against it, and asserts the matrix FAILS (the blue kill-rate band, the
+      AIM-120D Pk band, the gun Pk band, and all four dead-weapon guards).
+  - **The measurement found the roadmap's example mutation too weak.** A *halved* motor is absorbed
+    by the current band headroom: over the same 100-seed baseline, halving every missile's thrust
+    leaves **every check in band** (F16vMiG-29 kills 21→20, ratio 2.5→4.0, Pk shifts within the
+    ~2–3× headroom, no weapon at zero kills). The bands are deliberately wide to absorb legitimate
+    evolution, so a 50% cut reads as evolution, not regression — the test therefore uses a zero
+    motor (a catastrophic, unambiguous regression), and the halved-motor numbers are documented in
+    `docs/validation.md` as the baseline for unit (e)'s external-anchor headroom work.
+  - **What the zero motor does (100 seeds):** the F-16vMiG-29 engagement ends 1-0 (baseline 15-6;
+    the single kill is a gun round) and fails 8 checks. The missiles still launch (the gate's
+    no-escape integration accepts — the decayed missile can still close on a slow target within a
+    few km) but can no longer complete an intercept: 686 + 552 + 719 + 641 shots, zero kills. The
+    missile-less battles merge longer (82k gun rounds vs 43k baseline) and dilute per-round
+    lethality below the gun Pk floor. The guns-only WWII dogfight is byte-identical under the
+    mutation and stays in band — the harness flags exactly what the regression touched, and nothing
+    else. _(Superseded by T4.1(b): the honest two-body gate and the reworked assertion changed the
+    measured outcome to 17/2, 4 failing checks — see the T4.1(b) entry; the numbers above are the
+    unit-f measurement against the pre-b model.)_
+  - **Design points:** the run is 100 seeds because at fewer seeds the *unmutated* matrix can fail
+    on sampling noise (a low-kill weapon dropping to zero kills trips the dead-weapon guard), so
+    "the matrix fails" would not discriminate; at 100 seeds the unmutated matrix passes every check
+    (the `OutcomeDistributionTests` canary), so a failure of the mutated run is attributable to the
+    mutation. The test runs only the most heavily banded engagement (the dead-motor battles run
+    full-strength for the whole 10k-tick cap, ~27 min) to bound the Slow-suite cost.
   - **Files:** `tests/AirCombat.Core.Tests/MutationCheckTests.cs` (new). No production code changed.
-  - **Docs:** `docs/validation.md` (a new "Mutation check" section: the mutation, the measured results, the halved-motor sensitivity finding, the design points); `docs/realism-roadmap.md` marks T4.1(f) done; `AGENTS.md`'s slow-set note lists the mutation check (~27 min).
-  - **Verification:** `dotnet build` 0 warnings; quick suite green; the mutated 100-seed measurement (the test's input) ran ~27 min on the dev machine.
+  - **Docs:** `docs/validation.md` (a new "Mutation check" section: the mutation, the measured
+    results, the halved-motor sensitivity finding, the design points); `docs/realism-roadmap.md`
+    marks T4.1(f) done; `AGENTS.md`'s slow-set note lists the mutation check (~27 min).
+  - **Verification:** `dotnet build` 0 warnings; quick suite green; the mutated 100-seed measurement
+    (the test's input) ran ~27 min on the dev machine.
   - **Next:** T4.1(b) — the beam/notch-aware no-escape gate.
 
-- [x] **T4.1(d) — Dead-weapon guard + scripted must-hit canaries** (2026-12-04). The second sub-part of T4.1. Both halves of the tier acceptance "a weapon that cannot kill fails a test". **Aggregate side:** `ValidationBands` now bands every weapon that fires in the baseline — the old "skip weapons with fewer than 3 kills" rule is retired (the F-16's AIM-9X, 1 kill in 1072 shots in F16vMig29, gets its 0-floor band) — and `ValidationMatrix.Check` gains a dead-weapon guard: a catalog weapon (a missile) that fired but never killed fails the check, banded or not (the zero-kill side of a 0-floor band, which the Pk band alone cannot see — a new weapon added to a roster is caught, not skipped). `"gun"` is exempt: it is a fallback weapon, not a catalog entry, and a gun that fires without killing is a balance issue its Pk band catches (0 is below the floor), not a dead weapon. **Positive side:** `WeaponCanaryTests` (Core, quick) pins the two acceptance shots as fixed-seed 1v1 battles (seed 1000, the matrix's base seed): a tail-chase AIM-9X at 4 km and a head-on AIM-120D at 40 km, each against a non-maneuvering target (pinned to its straight line every tick, zero flares/chaff so the seeker is never decoyed) and a launcher with an empty loadout (its pilot cannot fire; the canary shot is the only one it makes). The shot is force-launched at t=0 via a new `WeaponsSystem.LaunchMissile` — the gate's own post-check construction (the L2 inherited speed, the loft decision) minus the gate and the loadout spend, so the canary's shot stays in lockstep with real launch construction. The assertion is a **hit** (`ShotOutcome.Kill` or `Hit` — one hit deals 0.5–0.9 integrity damage, so a single shot against a full-integrity target wounds rather than destroys) inside the proximity fuse gate, and not decoyed. Both canaries currently end `Hit` at seed 1000 (closest approach ≈ 9 m and ≈ 7 m).
-  - **Files:** `WeaponsSystem.cs` (`LaunchMissile` — the no-gate forced launch, keeping the 100 m physical floor; `TryLaunchMissile` refactored to share the post-gate construction `BuildAndLaunch`, which does no checks, so a gate-accepted shot always launches exactly as before — the gate passes its sensor-estimated-range loft decision, the no-gate path uses the true range), `Validation/ValidationMatrix.cs` (the dead-weapon guard in `Check`), `Validation/ValidationBands.cs` (the AIM-9X band for F16vMig29 + the banding-convention note).
-  - **Tests (8 new; Core 730 → 736):** `WeaponCanaryTests` (the two canaries); `ValidationMatrixTests` (a dead banded weapon fails even when its band allows zero; a dead unbanded missile fails the guard; a gun that fires without killing does not trip the guard — its Pk band catches it instead; the baseline aggregate has no dead weapons). The synthetic `Aggregate` helper gains the AIM-9X (now banded, so its absence would fail the never-fired check).
-  - **Measured:** in the current 100-seed baseline every catalog weapon kills at least once (F16vMig29: AIM-120D 11, R-27 3, R-73 3, AIM-9X 1; F22vSu35: 31, R-77 6, R-73 13, AIM-9X 3; Spitfire: gun 262), so the guard is silent today — it fires on a regression, not on the baseline.
-  - **Docs:** `docs/validation.md` (the banding convention + dead-weapon guard in "The bands"; a new "Scripted must-hit canaries" section); `docs/realism-roadmap.md` marks T4.1(d) done.
+- [x] **T4.1(d) — Dead-weapon guard + scripted must-hit canaries** (2026-12-04). The second sub-part
+      of T4.1. Both halves of the tier acceptance "a weapon that cannot kill fails a test".
+      **Aggregate side:** `ValidationBands` now bands every weapon that fires in the baseline — the
+      old "skip weapons with fewer than 3 kills" rule is retired (the F-16's AIM-9X, 1 kill in 1072
+      shots in F16vMig29, gets its 0-floor band) — and `ValidationMatrix.Check` gains a dead-weapon
+      guard: a catalog weapon (a missile) that fired but never killed fails the check, banded or not
+      (the zero-kill side of a 0-floor band, which the Pk band alone cannot see — a new weapon added
+      to a roster is caught, not skipped). `"gun"` is exempt: it is a fallback weapon, not a catalog
+      entry, and a gun that fires without killing is a balance issue its Pk band catches (0 is below
+      the floor), not a dead weapon. **Positive side:** `WeaponCanaryTests` (Core, quick) pins the
+      two acceptance shots as fixed-seed 1v1 battles (seed 1000, the matrix's base seed): a
+      tail-chase AIM-9X at 4 km and a head-on AIM-120D at 40 km, each against a non-maneuvering
+      target (pinned to its straight line every tick, zero flares/chaff so the seeker is never
+      decoyed) and a launcher with an empty loadout (its pilot cannot fire; the canary shot is the
+      only one it makes). The shot is force-launched at t=0 via a new `WeaponsSystem.LaunchMissile`
+      — the gate's own post-check construction (the L2 inherited speed, the loft decision) minus the
+      gate and the loadout spend, so the canary's shot stays in lockstep with real launch
+      construction. The assertion is a **hit** (`ShotOutcome.Kill` or `Hit` — one hit deals 0.5–0.9
+      integrity damage, so a single shot against a full-integrity target wounds rather than
+      destroys) inside the proximity fuse gate, and not decoyed. Both canaries currently end `Hit`
+      at seed 1000 (closest approach ≈ 9 m and ≈ 7 m).
+  - **Files:** `WeaponsSystem.cs` (`LaunchMissile` — the no-gate forced launch, keeping the 100 m
+    physical floor; `TryLaunchMissile` refactored to share the post-gate construction
+    `BuildAndLaunch`, which does no checks, so a gate-accepted shot always launches exactly as
+    before — the gate passes its sensor-estimated-range loft decision, the no-gate path uses the
+    true range), `Validation/ValidationMatrix.cs` (the dead-weapon guard in `Check`),
+    `Validation/ValidationBands.cs` (the AIM-9X band for F16vMig29 + the banding-convention note).
+  - **Tests (8 new; Core 730 → 736):** `WeaponCanaryTests` (the two canaries);
+    `ValidationMatrixTests` (a dead banded weapon fails even when its band allows zero; a dead
+    unbanded missile fails the guard; a gun that fires without killing does not trip the guard — its
+    Pk band catches it instead; the baseline aggregate has no dead weapons). The synthetic
+    `Aggregate` helper gains the AIM-9X (now banded, so its absence would fail the never-fired
+    check).
+  - **Measured:** in the current 100-seed baseline every catalog weapon kills at least once
+    (F16vMig29: AIM-120D 11, R-27 3, R-73 3, AIM-9X 1; F22vSu35: 31, R-77 6, R-73 13, AIM-9X 3;
+    Spitfire: gun 262), so the guard is silent today — it fires on a regression, not on the
+    baseline.
+  - **Docs:** `docs/validation.md` (the banding convention + dead-weapon guard in "The bands"; a new
+    "Scripted must-hit canaries" section); `docs/realism-roadmap.md` marks T4.1(d) done.
   - **Verification:** `dotnet build` 0 warnings; quick suite green (955, +8 Core); full suite green.
   - **Next:** T4.1(f) — the mutation check.
 
-- [x] **T4.1(a) — Flyout fidelity** (2026-12-03). The first sub-part of T4.1. The missile's flight is now physically faithful end to end, so the launch gate and the flyout integrate the *same* model from the *same* initial state. `MissileKinematics` burns propellant mass through the flight (so `Drag`/`AeroG` use the current mass, not the launch mass) and integrates range/no-escape in steps that read `FlightModel.AirDensity(z)` at the current altitude instead of holding the launch altitude; the speed cap is `max(Type.Speed, LaunchSpeed)`. Bundled into the unit: the **L2 launch model** (an energy-model missile inherits the launcher's airspeed and boosts to its design max; a legacy constant-speed missile flies at its design max — the gate and the flight both start from that `LaunchSpeed`), the **real wave-drag shape** (`WaveDragFraction`: 0 below Mach 0.8, a 1.0×cd₀ peak at Mach 1.1, decaying to a 0.5 plateau by Mach 2.5), the **0.25·max-range loft threshold** (a real BVR missile lofts well inside max range), and the **Steer S2** guidance (closing-speed time-to-go floored at 0.5·speed, acceleration lead damped to a 5 s time constant).
-  - **Files:** `MissileKinematics.cs` (mass burn, altitude integration, wave-drag shape — now `internal` for direct testing), `Missile.cs` (the `LaunchSpeed` field + L2 semantics), `WeaponsSystem.cs` (model-aware launch, gate/flight unification, loft, Steer S2), `Pilot.cs` (the `AeroG` age call-site). The probe's temporary debug scaffolding (`KalmanTrack._debug`/`MinEigenvalue`, the `[MS]`/`[ST]` logs) is removed.
-  - **Tests (7 new in `MissileKinematicsTests`; 2 re-tuned in `WeaponsSystemTests`; 2 canaries re-pinned):** the new tests pin drag falling with altitude, induced-drag scaling with mass, the wave-drag shape (zero below 0.8 / peak at 1.1 / plateau above 2.5 / peak > plateau), and available-g scaling with mass. The two T1.2 launch-model tests are re-tuned for the new physics (the agile-missile CA threshold 100→200 m — the missile now starts at the launcher's 300 m/s and boosts, not at design + launcher airspeed; the legacy hard-turn floor 100→20 m — a constant-speed missile now flies its design max, raising the 15 g missile's turn rate). Two canaries are re-pinned for the intended behaviour change: the cross-platform determinism golden (`DeterminismTests.ModernBattle_Hashes_To_The_Golden` — the 500 s ModernBattle fingerprint moved, confirmed intended + deterministic) and the `ValidationMatrixTests` synthetic aggregate (its per-weapon tallies now include R-73, matching the re-anchored F16vMig29 bands, so a banded weapon is never "missing").
-  - **Measured (100 seeds, re-anchored):** the flyout fidelity made the **IR missiles kill for the first time** (AIM-9X 0→1 and R-73 0→3 in F16vMig29; R-73 0→13 and AIM-9X 0→3 in F22vSu35) and raised the **AIM-120D Pk** (F16vMig29 0.010→0.0126, F22vSu35 0.025→0.0335). Because *both* sides' missiles improved, the kill-ratio **edges shrank** (F16vMig29 3.67→2.50, F22vSu35 12.25→2.17) even as absolute lethality rose — the defenders now fight back with missiles that actually reach their targets. The WWII dogfight is byte-identical (guns only). The scripted canaries (10 seeds): the 4 km tail-chase AIM-9X hits 7/10 and the 40 km head-on AIM-120D hits 6/10 — every miss is a pk roll at/inside the lethal radius, not a trajectory failure.
-  - **Docs:** `docs/validation.md` re-anchored to the new baselines (the aggregate + per-weapon Pk tables, the bands, and a note on what T4.1(a) changed); `docs/realism-roadmap.md` marks T4.1(a) done.
-  - **The AIM-120D Pk is still below the T4.1 tier target** (0.0126 vs ≥ 0.1 in F16vMig29). That is a *tier-level* outcome — the remaining gap is expected to come chiefly from unit (b), the beam/notch-aware gate, which retires the shots that expire short. It is flagged in `docs/validation.md`, not tuned away with a `pk` edit.
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (717 Core); the 100-seed matrix re-measured and re-anchored in this commit.
+- [x] **T4.1(a) — Flyout fidelity** (2026-12-03). The first sub-part of T4.1. The missile's flight
+      is now physically faithful end to end, so the launch gate and the flyout integrate the *same*
+      model from the *same* initial state. `MissileKinematics` burns propellant mass through the
+      flight (so `Drag`/`AeroG` use the current mass, not the launch mass) and integrates
+      range/no-escape in steps that read `FlightModel.AirDensity(z)` at the current altitude instead
+      of holding the launch altitude; the speed cap is `max(Type.Speed, LaunchSpeed)`. Bundled into
+      the unit: the **L2 launch model** (an energy-model missile inherits the launcher's airspeed
+      and boosts to its design max; a legacy constant-speed missile flies at its design max — the
+      gate and the flight both start from that `LaunchSpeed`), the **real wave-drag shape**
+      (`WaveDragFraction`: 0 below Mach 0.8, a 1.0×cd₀ peak at Mach 1.1, decaying to a 0.5 plateau
+      by Mach 2.5), the **0.25·max-range loft threshold** (a real BVR missile lofts well inside max
+      range), and the **Steer S2** guidance (closing-speed time-to-go floored at 0.5·speed,
+      acceleration lead damped to a 5 s time constant).
+  - **Files:** `MissileKinematics.cs` (mass burn, altitude integration, wave-drag shape — now
+    `internal` for direct testing), `Missile.cs` (the `LaunchSpeed` field + L2 semantics),
+    `WeaponsSystem.cs` (model-aware launch, gate/flight unification, loft, Steer S2), `Pilot.cs`
+    (the `AeroG` age call-site). The probe's temporary debug scaffolding
+    (`KalmanTrack._debug`/`MinEigenvalue`, the `[MS]`/`[ST]` logs) is removed.
+  - **Tests (7 new in `MissileKinematicsTests`; 2 re-tuned in `WeaponsSystemTests`; 2 canaries
+    re-pinned):** the new tests pin drag falling with altitude, induced-drag scaling with mass, the
+    wave-drag shape (zero below 0.8 / peak at 1.1 / plateau above 2.5 / peak > plateau), and
+    available-g scaling with mass. The two T1.2 launch-model tests are re-tuned for the new physics
+    (the agile-missile CA threshold 100→200 m — the missile now starts at the launcher's 300 m/s and
+    boosts, not at design + launcher airspeed; the legacy hard-turn floor 100→20 m — a
+    constant-speed missile now flies its design max, raising the 15 g missile's turn rate). Two
+    canaries are re-pinned for the intended behaviour change: the cross-platform determinism golden
+    (`DeterminismTests.ModernBattle_Hashes_To_The_Golden` — the 500 s ModernBattle fingerprint
+    moved, confirmed intended + deterministic) and the `ValidationMatrixTests` synthetic aggregate
+    (its per-weapon tallies now include R-73, matching the re-anchored F16vMig29 bands, so a banded
+    weapon is never "missing").
+  - **Measured (100 seeds, re-anchored):** the flyout fidelity made the **IR missiles kill for the
+    first time** (AIM-9X 0→1 and R-73 0→3 in F16vMig29; R-73 0→13 and AIM-9X 0→3 in F22vSu35) and
+    raised the **AIM-120D Pk** (F16vMig29 0.010→0.0126, F22vSu35 0.025→0.0335). Because *both*
+    sides' missiles improved, the kill-ratio **edges shrank** (F16vMig29 3.67→2.50, F22vSu35
+    12.25→2.17) even as absolute lethality rose — the defenders now fight back with missiles that
+    actually reach their targets. The WWII dogfight is byte-identical (guns only). The scripted
+    canaries (10 seeds): the 4 km tail-chase AIM-9X hits 7/10 and the 40 km head-on AIM-120D hits
+    6/10 — every miss is a pk roll at/inside the lethal radius, not a trajectory failure.
+  - **Docs:** `docs/validation.md` re-anchored to the new baselines (the aggregate + per-weapon Pk
+    tables, the bands, and a note on what T4.1(a) changed); `docs/realism-roadmap.md` marks T4.1(a)
+    done.
+  - **The AIM-120D Pk is still below the T4.1 tier target** (0.0126 vs ≥ 0.1 in F16vMig29). That is
+    a *tier-level* outcome — the remaining gap is expected to come chiefly from unit (b), the
+    beam/notch-aware gate, which retires the shots that expire short. It is flagged in
+    `docs/validation.md`, not tuned away with a `pk` edit.
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (717 Core); the 100-seed matrix
+    re-measured and re-anchored in this commit.
   - **Next:** T4.1(d) — the dead-weapon guard + the scripted must-kill canaries.
 
-- [x] **Docs: the 2026-12-03 review + the Tier 4 roadmap** (2026-12-03). Docs-only. `docs/review-2026-12-03.md` — the fresh whole-project review after T1–T3 merged: the method, the measured evidence (the 10-seed `--validate` run, the 10k-tick event trace), the findings in severity order (IR missiles at zero kills, BVR Pk 0.010–0.025, the validation bands being measured-baseline headroom rather than external anchors, the absent propeller/Mach model, the single-caliber gun, the flyout shortcuts that bias the gate), the strengths (honest sensing, determinism, closed-loop BFM, the energy model, sensors/EW/weather, pilot physiology, data + test breadth), and ten ranked realism recommendations. `docs/realism-roadmap.md` — the previous roadmap copied into `docs/` for the record (Tiers 1–3 marked complete), plus the new **Tier 4 — combat-model calibration** (T4.1 gate/flyout unification + a validating harness, T4.2 era-appropriate flight and guns, T4.3 missile guidance and engagement depth) and the updated sequencing table. `README.md` links both (and the previously-unlisted `docs/validation.md`).
+- [x] **Docs: the 2026-12-03 review + the Tier 4 roadmap** (2026-12-03). Docs-only.
+      `docs/review-2026-12-03.md` — the fresh whole-project review after T1–T3 merged: the method,
+      the measured evidence (the 10-seed `--validate` run, the 10k-tick event trace), the findings
+      in severity order (IR missiles at zero kills, BVR Pk 0.010–0.025, the validation bands being
+      measured-baseline headroom rather than external anchors, the absent propeller/Mach model, the
+      single-caliber gun, the flyout shortcuts that bias the gate), the strengths (honest sensing,
+      determinism, closed-loop BFM, the energy model, sensors/EW/weather, pilot physiology, data +
+      test breadth), and ten ranked realism recommendations. `docs/realism-roadmap.md` — the
+      previous roadmap copied into `docs/` for the record (Tiers 1–3 marked complete), plus the new
+      **Tier 4 — combat-model calibration** (T4.1 gate/flyout unification + a validating harness,
+      T4.2 era-appropriate flight and guns, T4.3 missile guidance and engagement depth) and the
+      updated sequencing table. `README.md` links both (and the previously-unlisted
+      `docs/validation.md`).
   - **Verification:** `dotnet build` 0 warnings; quick suite green (942).
   - **Next:** T4.1 — gate/flyout unification and a validating harness.
 
-- [x] **T3.5(f) — TacView eyeball checks** (2026-12-03). The sixth and final sub-part of T3.5. The three canonical engagements are registered as terminal scenarios (`--scenario f16vmig29` / `spitfirevbf109` / `f22vsu35`, matched case-insensitively), so a single canonical battle can be exported (`--tacview out.acmi`) and replayed in the free TacView 3D viewer. The roster and missile catalog are loaded from the repo's `data/` directory (the same fallback rules as `--validate`), so the airframes fight with their real named weapons.
-  - **Tests (4 new; Terminal 119 → 123):** `CreateSim_Builds_Each_Scenario` now covers the three canonical scenarios; an unknown canonical name is an error.
-  - **Docs:** `docs/validation.md`'s "Eyeball checks" section — the export commands, the tick-cap requirement (the modern BVR battles never end on their own — a battle ends only on a wipeout — so `--ticks 10000`, the canonical 1000 s cap, is required; the WWII dogfight ends on its own), and what to look for (geometry, energy, missile behavior).
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (942); the three canonical scenarios build and export.
-  - **T3.5 complete.** All six sub-parts done: canonical engagements (a), outcome metrics (b), matrix + bands (c), `--validate` (d), Slow canaries (e), eyeball checks (f).
+- [x] **T3.5(f) — TacView eyeball checks** (2026-12-03). The sixth and final sub-part of T3.5. The
+      three canonical engagements are registered as terminal scenarios (`--scenario f16vmig29` /
+      `spitfirevbf109` / `f22vsu35`, matched case-insensitively), so a single canonical battle can
+      be exported (`--tacview out.acmi`) and replayed in the free TacView 3D viewer. The roster and
+      missile catalog are loaded from the repo's `data/` directory (the same fallback rules as
+      `--validate`), so the airframes fight with their real named weapons.
+  - **Tests (4 new; Terminal 119 → 123):** `CreateSim_Builds_Each_Scenario` now covers the three
+    canonical scenarios; an unknown canonical name is an error.
+  - **Docs:** `docs/validation.md`'s "Eyeball checks" section — the export commands, the tick-cap
+    requirement (the modern BVR battles never end on their own — a battle ends only on a wipeout —
+    so `--ticks 10000`, the canonical 1000 s cap, is required; the WWII dogfight ends on its own),
+    and what to look for (geometry, energy, missile behavior).
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (942); the three canonical
+    scenarios build and export.
+  - **T3.5 complete.** All six sub-parts done: canonical engagements (a), outcome metrics (b),
+    matrix + bands (c), `--validate` (d), Slow canaries (e), eyeball checks (f).
 
-- [x] **T3.5(e) — Slow test category: the validation matrix as a canary** (2026-12-02). The fifth sub-part of T3.5. `OutcomeDistributionTests` (Core, Slow) becomes the matrix canary: each of the three canonical matchups is run over 100 seeds (base 1000 — the d2 canary's seed range) via `ValidationMatrix.Run`, and the aggregate is checked against the shared `ValidationBands` — the same bands the terminal's `--validate` uses, so the test and the CLI cannot drift apart. The d2 canary's inline F-16vMiG-29 bands moved into `ValidationBands` in unit (c); the test now asserts every banded dimension (kill rates, ratio, direction, median TTK, per-weapon Pk) through `Check`, and a failure message reports each violated band with its measured value, so a regression names itself.
-  - **Tests (1 → 3 Slow; Core full 721 → 723):** the single d2 canary becomes three (one per matchup). The F-16vMiG-29 canary guards the same thing it always did (same matchup, seed range, and bands — now the shared ones); the SpitfirevBf109 and F22vSu35 canaries are new. `AGENTS.md`'s slow-set note now lists the matrix canaries.
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (938); the three canaries (the full 100-seed matrix, ~18 min on a dev machine) green.
+- [x] **T3.5(e) — Slow test category: the validation matrix as a canary** (2026-12-02). The fifth
+      sub-part of T3.5. `OutcomeDistributionTests` (Core, Slow) becomes the matrix canary: each of
+      the three canonical matchups is run over 100 seeds (base 1000 — the d2 canary's seed range)
+      via `ValidationMatrix.Run`, and the aggregate is checked against the shared `ValidationBands`
+      — the same bands the terminal's `--validate` uses, so the test and the CLI cannot drift apart.
+      The d2 canary's inline F-16vMiG-29 bands moved into `ValidationBands` in unit (c); the test
+      now asserts every banded dimension (kill rates, ratio, direction, median TTK, per-weapon Pk)
+      through `Check`, and a failure message reports each violated band with its measured value, so
+      a regression names itself.
+  - **Tests (1 → 3 Slow; Core full 721 → 723):** the single d2 canary becomes three (one per
+    matchup). The F-16vMiG-29 canary guards the same thing it always did (same matchup, seed range,
+    and bands — now the shared ones); the SpitfirevBf109 and F22vSu35 canaries are new.
+    `AGENTS.md`'s slow-set note now lists the matrix canaries.
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (938); the three canaries (the
+    full 100-seed matrix, ~18 min on a dev machine) green.
   - **Next:** T3.5(f) — the TacView eyeball checks.
 
-- [x] **T3.5(d) — `--validate` CLI mode** (2026-12-02). The fourth sub-part of T3.5. The terminal now runs the validation matrix instead of a battle: `--validate` (100 seeds by default — the documented baseline; `--seeds <n>` to override, positive integers only) runs each canonical engagement over the seed count via Core's `ValidationMatrix`, prints a per-engagement report (the measured aggregate — kills, ratio, W/L/T, decisive ends, survivors/crashes/landed, median time-to-first-kill, per-weapon Pk — followed by one PASS/FAIL line per band), and exits 0 when every engagement is in band, 1 otherwise, so it can gate a pre-merge check or a CI job. The roster and missile catalog are loaded from the repo's `data/` directory (a missing missile directory falls back to the built-in catalog with a warning; a missing aircraft directory is a hard error).
-  - **Tests (6 new; Terminal 113 → 119):** five `CliParseTests` (the flag, `--seeds` parsing, and the three failure modes — missing value, non-integer, zero) + one Slow `ProgramTests` (2 seeds: pins the report structure and the exit-1 fail path — with 2 seeds the F-16's blue kill-rate band is mathematically unachievable, so the test is balance-independent).
-  - **Docs:** `docs/validation.md` gains a "Running the matrix" section (the command, the report format, the exit-code contract, the ~19 min dev-machine timing for the full 100-seed matrix).
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (938 — the new RunValidation test is Slow); a manual 2-seed smoke run prints the full report.
+- [x] **T3.5(d) — `--validate` CLI mode** (2026-12-02). The fourth sub-part of T3.5. The terminal
+      now runs the validation matrix instead of a battle: `--validate` (100 seeds by default — the
+      documented baseline; `--seeds <n>` to override, positive integers only) runs each canonical
+      engagement over the seed count via Core's `ValidationMatrix`, prints a per-engagement report
+      (the measured aggregate — kills, ratio, W/L/T, decisive ends, survivors/crashes/landed, median
+      time-to-first-kill, per-weapon Pk — followed by one PASS/FAIL line per band), and exits 0 when
+      every engagement is in band, 1 otherwise, so it can gate a pre-merge check or a CI job. The
+      roster and missile catalog are loaded from the repo's `data/` directory (a missing missile
+      directory falls back to the built-in catalog with a warning; a missing aircraft directory is a
+      hard error).
+  - **Tests (6 new; Terminal 113 → 119):** five `CliParseTests` (the flag, `--seeds` parsing, and
+    the three failure modes — missing value, non-integer, zero) + one Slow `ProgramTests` (2 seeds:
+    pins the report structure and the exit-1 fail path — with 2 seeds the F-16's blue kill-rate band
+    is mathematically unachievable, so the test is balance-independent).
+  - **Docs:** `docs/validation.md` gains a "Running the matrix" section (the command, the report
+    format, the exit-code contract, the ~19 min dev-machine timing for the full 100-seed matrix).
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (938 — the new RunValidation test
+    is Slow); a manual 2-seed smoke run prints the full report.
   - **Next:** T3.5(e) — the Slow test category (the matrix as a canary).
 
-- [x] **T3.5(c) — the validation matrix + bands, and `docs/validation.md`** (2026-12-02). The third sub-part of T3.5. New `Validation/ValidationMatrix` (Core): runs a canonical engagement over N seeds (default 100, base 1000 — the d2 canary's seed range), aggregates the per-battle `EngagementOutcome`s (kill rates, aggregate ratio, win/loss/tie, decisive ends, median time-to-first-kill, survivors/crashes/landed, per-weapon Pk), and `Check`s the aggregate against the engagement's bands; the roster and missile catalog are parameters (Core never resolves `data/`), so the same runner drives the Slow tests and the terminal's `--validate`. New `Validation/ValidationBands`: the per-engagement regression bands — kill rates, minimum kill ratio (the "decisive" threshold, no upper bound), direction pin, median TTK, per-weapon Pk — the single source of truth shared by both.
-  - **The measurement found two bugs in unit (b)'s `EngagementOutcome`** (it had no direct tests): the victims were tallied as the *killer's* side (a faction swap — F-16vMiG-29 came back 3/11 instead of the d2 baseline's 11/3, with identical survivors), and the per-weapon tuples were mutated as local copies and never written back to the dictionary (every Pk read zero — the same value-type pattern the matrix's aggregation had, and both are fixed with explicit write-backs). The corrected F-16vMiG-29 run reproduces the d2 baseline exactly (11 vs 3, ratio 3.67, survivors 797/789).
-  - **Measured baselines (100 seeds each):** F-16vMiG-29 11/3 (ratio 3.67) — the decisive F-16 edge, as expected; F-22vSu-35 49/4 (ratio 12.25) — the decisive stealth edge, as expected and stronger than the F-16's; SpitfirevBf109 170/92 (ratio 1.85) — *more lopsided than the historical near-parity expectation*: the Spitfire wins the kill count but loses the survival count (164 crashes vs 6), driven by its 6× gun-ammo load (2400 vs 410) and longer fuel endurance (850 s vs 740 s usable) against the single-caliber gun model. The bands pin the measured baselines (~2–3× headroom); the WWII divergence is documented in `docs/validation.md` as an open model question for a future realism pass, not tuned away.
-  - **Docs:** `docs/validation.md` — the setup, the method (determinism ⇒ fixed aggregates; the decisive-end semantics), the historical expectations, the measured baselines (aggregate + per-weapon Pk tables), the bands with headroom rationale, and the WWII factor analysis. `docs/architecture.md`'s where-things-live row lists the matrix + bands.
-  - **Tests (12 new; Core 698 → 710):** `ValidationMatrixTests` — the bands catalog covers the three engagements in order; the check logic on synthetic aggregates (the d2 baseline in band; an eroded edge fails the ratio band; a flipped matchup fails the direction pin; a sterile battle fails the decisiveness requirement; one-sided wins are unbounded above; the TTK band checks the median and an unmeasurable median fails; per-weapon Pk bands incl. a never-fired banded weapon failing); the aggregate's consistency with per-seed outcomes on three real WWII battles (incl. the per-weapon write-back). `EngagementOutcomeTests` — the loss-accounting identity per faction (the invariant the swap violated) and the weapon tallies coming from the shot records.
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (942, +12 Core); the 100-seed measurement (the Slow canaries' input) ran ~19 min on the dev machine.
+- [x] **T3.5(c) — the validation matrix + bands, and `docs/validation.md`** (2026-12-02). The third
+      sub-part of T3.5. New `Validation/ValidationMatrix` (Core): runs a canonical engagement over N
+      seeds (default 100, base 1000 — the d2 canary's seed range), aggregates the per-battle
+      `EngagementOutcome`s (kill rates, aggregate ratio, win/loss/tie, decisive ends, median
+      time-to-first-kill, survivors/crashes/landed, per-weapon Pk), and `Check`s the aggregate
+      against the engagement's bands; the roster and missile catalog are parameters (Core never
+      resolves `data/`), so the same runner drives the Slow tests and the terminal's `--validate`.
+      New `Validation/ValidationBands`: the per-engagement regression bands — kill rates, minimum
+      kill ratio (the "decisive" threshold, no upper bound), direction pin, median TTK, per-weapon
+      Pk — the single source of truth shared by both.
+  - **The measurement found two bugs in unit (b)'s `EngagementOutcome`** (it had no direct tests):
+    the victims were tallied as the *killer's* side (a faction swap — F-16vMiG-29 came back 3/11
+    instead of the d2 baseline's 11/3, with identical survivors), and the per-weapon tuples were
+    mutated as local copies and never written back to the dictionary (every Pk read zero — the same
+    value-type pattern the matrix's aggregation had, and both are fixed with explicit write-backs).
+    The corrected F-16vMiG-29 run reproduces the d2 baseline exactly (11 vs 3, ratio 3.67, survivors
+    797/789).
+  - **Measured baselines (100 seeds each):** F-16vMiG-29 11/3 (ratio 3.67) — the decisive F-16 edge,
+    as expected; F-22vSu-35 49/4 (ratio 12.25) — the decisive stealth edge, as expected and stronger
+    than the F-16's; SpitfirevBf109 170/92 (ratio 1.85) — *more lopsided than the historical
+    near-parity expectation*: the Spitfire wins the kill count but loses the survival count (164
+    crashes vs 6), driven by its 6× gun-ammo load (2400 vs 410) and longer fuel endurance (850 s vs
+    740 s usable) against the single-caliber gun model. The bands pin the measured baselines (~2–3×
+    headroom); the WWII divergence is documented in `docs/validation.md` as an open model question
+    for a future realism pass, not tuned away.
+  - **Docs:** `docs/validation.md` — the setup, the method (determinism ⇒ fixed aggregates; the
+    decisive-end semantics), the historical expectations, the measured baselines (aggregate +
+    per-weapon Pk tables), the bands with headroom rationale, and the WWII factor analysis.
+    `docs/architecture.md`'s where-things-live row lists the matrix + bands.
+  - **Tests (12 new; Core 698 → 710):** `ValidationMatrixTests` — the bands catalog covers the three
+    engagements in order; the check logic on synthetic aggregates (the d2 baseline in band; an
+    eroded edge fails the ratio band; a flipped matchup fails the direction pin; a sterile battle
+    fails the decisiveness requirement; one-sided wins are unbounded above; the TTK band checks the
+    median and an unmeasurable median fails; per-weapon Pk bands incl. a never-fired banded weapon
+    failing); the aggregate's consistency with per-seed outcomes on three real WWII battles (incl.
+    the per-weapon write-back). `EngagementOutcomeTests` — the loss-accounting identity per faction
+    (the invariant the swap violated) and the weapon tallies coming from the shot records.
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (942, +12 Core); the 100-seed
+    measurement (the Slow canaries' input) ran ~19 min on the dev machine.
   - **Next:** T3.5(d) — the `--validate` CLI mode.
 
-- [x] **T3.5(b) — outcome metrics: every weapon shot ends in a `Shot` record** (2026-12-02). The second sub-part of T3.5. The validation harness needs to measure Pk, exchange ratio, and time-to-kill — but the event stream cannot supply it: bullet hits raise **no events at all** (a silent `ApplyDamage`), and the missile events are display-only message strings. New `Shot` record (Core, the `LockLoss` diagnostic pattern) + `BattleSimulation.ShotRecords`: every missile's and gun round's terminal resolution is recorded by the `WeaponsSystem` — outcome (`Hit` / `Kill` / `Miss` / `Expired` / `OutOfEnergy` / `TerrainImpact` / `LeftArea`), the participants (launcher + target, both factions; a decoy's nulled target falls back to the launch target), the decoyed flag, and the closest approach. Diagnostic-only: no sim logic reads the records back and they never touch the RNG, so recording cannot change the battle (the contract is documented in `docs/architecture.md`'s determinism section). New `Validation/EngagementOutcome`: per battle, kills per faction (attributed to the victim), the exchange ratio (the d2 convention: 1.0 for 0-0, +∞ for one-sided), per-weapon Pk (shots → kills), time-to-first-kill, and the final-state tally (flying / landed / crashed — a dead jet no kill shot names is a crash, since `FlightModel.Destroy` records no cause on the entity).
-  - **Tests (7 new; Core 691 → 698):** `ShotRecordTests` — the recording contract (every resolution ends in exactly one record with a valid shape; kill records match the independent kill-event stream; gun shots are recorded with their outcomes — a hit/kill closed within the 20 m gate; decoyed records ≤ decoy events, since a re-acquiring seeker clears the flag) and the outcome contract (the tallies account for every aircraft: kills + crashes + landed + flying = 8 per side; kills agree with the event stream; same seed ⇒ identical records; the ratio convention).
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (921, +7); the Slow golden-fingerprint canary and the 100-seed d2 canary confirm no battle changes (the records are a pure append; the fingerprint hashes events + durable state, not `ShotRecords`).
+- [x] **T3.5(b) — outcome metrics: every weapon shot ends in a `Shot` record** (2026-12-02). The
+      second sub-part of T3.5. The validation harness needs to measure Pk, exchange ratio, and
+      time-to-kill — but the event stream cannot supply it: bullet hits raise **no events at all**
+      (a silent `ApplyDamage`), and the missile events are display-only message strings. New `Shot`
+      record (Core, the `LockLoss` diagnostic pattern) + `BattleSimulation.ShotRecords`: every
+      missile's and gun round's terminal resolution is recorded by the `WeaponsSystem` — outcome
+      (`Hit` / `Kill` / `Miss` / `Expired` / `OutOfEnergy` / `TerrainImpact` / `LeftArea`), the
+      participants (launcher + target, both factions; a decoy's nulled target falls back to the
+      launch target), the decoyed flag, and the closest approach. Diagnostic-only: no sim logic
+      reads the records back and they never touch the RNG, so recording cannot change the battle
+      (the contract is documented in `docs/architecture.md`'s determinism section). New
+      `Validation/EngagementOutcome`: per battle, kills per faction (attributed to the victim), the
+      exchange ratio (the d2 convention: 1.0 for 0-0, +∞ for one-sided), per-weapon Pk (shots →
+      kills), time-to-first-kill, and the final-state tally (flying / landed / crashed — a dead jet
+      no kill shot names is a crash, since `FlightModel.Destroy` records no cause on the entity).
+  - **Tests (7 new; Core 691 → 698):** `ShotRecordTests` — the recording contract (every resolution
+    ends in exactly one record with a valid shape; kill records match the independent kill-event
+    stream; gun shots are recorded with their outcomes — a hit/kill closed within the 20 m gate;
+    decoyed records ≤ decoy events, since a re-acquiring seeker clears the flag) and the outcome
+    contract (the tallies account for every aircraft: kills + crashes + landed + flying = 8 per
+    side; kills agree with the event stream; same seed ⇒ identical records; the ratio convention).
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (921, +7); the Slow
+    golden-fingerprint canary and the 100-seed d2 canary confirm no battle changes (the records are
+    a pure append; the fingerprint hashes events + durable state, not `ShotRecords`).
   - **Next:** T3.5(c) — the validation matrix + bands, and `docs/validation.md`.
 
-- [x] **T3.5(a) — the canonical engagements** (2026-12-02). The first sub-part of T3.5 (the validation harness). New `Validation/CanonicalEngagement` (Core): a *pure definition* of a repeatable matchup — era, the two airframes (named, resolved against a roster at build time), the symmetric deployment (two squadrons per side on the faction's corner diagonal, all engaging the area center — the 40×40 km placement geometry scaled to the era box), skill, altitudes, and the 10k-tick cap. `CreateScenario(roster, catalog, seed)` turns it into a runnable battle with clear weather and the real named weapons; canonical engagements field no ground units or ships (the matchup isolates the two airframes). `Validation/CanonicalEngagements` defines the three: **F-16 vs MiG-29** (BVR — the T3.4(d1) correction, the d2 canary matchup), **Spitfire Mk IX vs Bf 109 G-6** (WWII dogfight, guns only, on the 20 km era box), **F-22 vs Su-35S** (stealth BVR — the ~90× RCS asymmetry).
-  - **Bit-identity:** the F-16vMiG-29 definition reproduces the T3.4(d2) canary's inline builder exactly (positions, squadron order, skill 0.55, altitudes 8/10 km, engage point, name, weather, seed) — `OutcomeDistributionTests` is refactored onto the shared definition, and the 100-seed Slow canary passes unchanged (the merged baseline holds: 11 vs 3, ratio 3.67).
-  - **Tests (9 new; Core 682 → 691):** `CanonicalEngagementTests` — the d2 geometry pinned exactly (all four squadrons' names, factions, starts, orders, skill; the 9 km center point), the WWII geometry (the 20 km box scales ×0.5; 3/5 km starts), the F-22vSu-35 sharing the modern geometry, the fielding (8v8, the right airframes and default loads — F-16 4×AIM-9X + 4×AIM-120D, MiG-29 6×R-73 + 4×R-27, the props guns-only with their real ammo counts, F-22 6×AIM-9X + 4×AIM-120D, Su-35 6×R-73 + 4×R-77 — no ground/ships), a missing roster entry failing with a descriptive error, and same-seed ⇒ same battle.
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (914, +9); the 100-seed d2 canary passes unchanged (~10 min, Slow).
+- [x] **T3.5(a) — the canonical engagements** (2026-12-02). The first sub-part of T3.5 (the
+      validation harness). New `Validation/CanonicalEngagement` (Core): a *pure definition* of a
+      repeatable matchup — era, the two airframes (named, resolved against a roster at build time),
+      the symmetric deployment (two squadrons per side on the faction's corner diagonal, all
+      engaging the area center — the 40×40 km placement geometry scaled to the era box), skill,
+      altitudes, and the 10k-tick cap. `CreateScenario(roster, catalog, seed)` turns it into a
+      runnable battle with clear weather and the real named weapons; canonical engagements field no
+      ground units or ships (the matchup isolates the two airframes).
+      `Validation/CanonicalEngagements` defines the three: **F-16 vs MiG-29** (BVR — the T3.4(d1)
+      correction, the d2 canary matchup), **Spitfire Mk IX vs Bf 109 G-6** (WWII dogfight, guns
+      only, on the 20 km era box), **F-22 vs Su-35S** (stealth BVR — the ~90× RCS asymmetry).
+  - **Bit-identity:** the F-16vMiG-29 definition reproduces the T3.4(d2) canary's inline builder
+    exactly (positions, squadron order, skill 0.55, altitudes 8/10 km, engage point, name, weather,
+    seed) — `OutcomeDistributionTests` is refactored onto the shared definition, and the 100-seed
+    Slow canary passes unchanged (the merged baseline holds: 11 vs 3, ratio 3.67).
+  - **Tests (9 new; Core 682 → 691):** `CanonicalEngagementTests` — the d2 geometry pinned exactly
+    (all four squadrons' names, factions, starts, orders, skill; the 9 km center point), the WWII
+    geometry (the 20 km box scales ×0.5; 3/5 km starts), the F-22vSu-35 sharing the modern geometry,
+    the fielding (8v8, the right airframes and default loads — F-16 4×AIM-9X + 4×AIM-120D, MiG-29
+    6×R-73 + 4×R-27, the props guns-only with their real ammo counts, F-22 6×AIM-9X + 4×AIM-120D,
+    Su-35 6×R-73 + 4×R-77 — no ground/ships), a missing roster entry failing with a descriptive
+    error, and same-seed ⇒ same battle.
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (914, +9); the 100-seed d2 canary
+    passes unchanged (~10 min, Slow).
   - **Next:** T3.5(b) — the shot records + outcome metrics.
 
 
-- [x] **T3.4(f) — CI cleanup: remove the PAT URL rewrite; fix the culture (ICU) issue instead of masking it** (2026-12-02). The sixth and final sub-part of T3.4, closing the unit.
-  - **What the mask was hiding:** `ci.yml` set `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` (added 2026-11-27, commit `f9cde0f`, no stated reason). Invariant mode makes every `CurrentCulture` format behave like the invariant culture — it *masks* culture-dependent code instead of fixing it. The audit found real culture dependencies in product output: the web viewer's SVG (`MapSvg` shapes/diamond/labels, `MapProjection.ViewTransform`, `MapRenderer` transforms + tooltips, `ScaleBar` labels, `TerrainSurface` points, `BattleRunner` event lines) — in a comma-decimal browser "123,4" parses as two SVG numbers and silently breaks the geometry; Core's `Weather.Summary` (percent formats) and `Vec3.ToString()` (digit grouping for values ≥ 1000); the terminal's CLI parsing (`--scale 0.5` was rejected on a comma-decimal machine) and its rendered frame (clock / speed / altitude).
-  - **The fix:** every numeric format and parse in product code is now culture-explicit (invariant): Core `Weather.Summary` + `Vec3.ToString`; Web `MapSvg`, `MapProjection`, `MapRenderer`, `ScaleBar`, `TerrainSurface`, `BattleRunner`; Terminal `Cli` parsing + `IsoRenderer` frame + `Program` display. Pinned by new `CultureRobustnessTests` in all three test projects (9 cases): each culture-sensitive output is produced under both the invariant and a comma-decimal (de-DE) culture and asserted byte-identical; the tests skip gracefully when the runtime itself is in invariant mode. `ci.yml` drops both the `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` env and the PAT `url.insteadOf` rewrite (`actions/checkout` uses the built-in `GITHUB_TOKEN`; the long-lived PAT in `secrets.GITHUB` is no longer referenced).
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (905, +9); full Core suite green (693 — the unit-(b) golden canary confirms no battle changes; the format strings are display-only). The mask removal itself is verified by this PR's CI run (real ICU, no invariant flag).
+- [x] **T3.4(f) — CI cleanup: remove the PAT URL rewrite; fix the culture (ICU) issue instead of
+      masking it** (2026-12-02). The sixth and final sub-part of T3.4, closing the unit.
+  - **What the mask was hiding:** `ci.yml` set `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` (added
+    2026-11-27, commit `f9cde0f`, no stated reason). Invariant mode makes every `CurrentCulture`
+    format behave like the invariant culture — it *masks* culture-dependent code instead of fixing
+    it. The audit found real culture dependencies in product output: the web viewer's SVG (`MapSvg`
+    shapes/diamond/labels, `MapProjection.ViewTransform`, `MapRenderer` transforms + tooltips,
+    `ScaleBar` labels, `TerrainSurface` points, `BattleRunner` event lines) — in a comma-decimal
+    browser "123,4" parses as two SVG numbers and silently breaks the geometry; Core's
+    `Weather.Summary` (percent formats) and `Vec3.ToString()` (digit grouping for values ≥ 1000);
+    the terminal's CLI parsing (`--scale 0.5` was rejected on a comma-decimal machine) and its
+    rendered frame (clock / speed / altitude).
+  - **The fix:** every numeric format and parse in product code is now culture-explicit (invariant):
+    Core `Weather.Summary` + `Vec3.ToString`; Web `MapSvg`, `MapProjection`, `MapRenderer`,
+    `ScaleBar`, `TerrainSurface`, `BattleRunner`; Terminal `Cli` parsing + `IsoRenderer` frame +
+    `Program` display. Pinned by new `CultureRobustnessTests` in all three test projects (9 cases):
+    each culture-sensitive output is produced under both the invariant and a comma-decimal (de-DE)
+    culture and asserted byte-identical; the tests skip gracefully when the runtime itself is in
+    invariant mode. `ci.yml` drops both the `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` env and the PAT
+    `url.insteadOf` rewrite (`actions/checkout` uses the built-in `GITHUB_TOKEN`; the long-lived PAT
+    in `secrets.GITHUB` is no longer referenced).
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (905, +9); full Core suite green
+    (693 — the unit-(b) golden canary confirms no battle changes; the format strings are
+    display-only). The mask removal itself is verified by this PR's CI run (real ICU, no invariant
+    flag).
   - **Next:** T3.4 complete (a–f). Tier 3 continues with T3.5 — the validation harness.
 
-- [x] **T3.4(e) — fuzz the JSON loaders: missing / negative / huge fields are handled at the gate** (2026-12-02). The fifth sub-part of T3.4. The three data loaders (`AircraftModelLoader`, `MissileTypeLoader`, `MapLoader`) are the gate between untrusted data files and the sim; this unit extends their validation to every field and pins the whole adversarial-input contract with `LoaderFuzzTests` (112 cases: missing / negative / huge / malformed for every field of all three loaders).
-  - **What the fuzz found:** the loaders already rejected the values that make a unit non-functional (aircraft mass / wing area / thrust / speed; the missile's guidance limit; the map's base arrays, heightmap shape, and cell size) and were lenient where 0 has a documented meaning (no radar / no jammer / no IRST / no countermeasures; the legacy constant-speed missile model). What was *not* checked: the remaining magnitudes — a negative `cd0` / `kInduced` / `clAlpha` / `stallAoA` / `militaryThrust` / `maxG` / fuel / `rcs` / jammer / ammo value would load and the flight model would happily integrate it (negative drag accelerates, negative fuel burns backward, a negative ceiling traps the jet at the ground); a missile with `pk` outside [0, 1], a zero speed / range / fuse, or a negative seeker / energy field would load; a map with `width: -5` would load (every unit out of bounds). None of these crash — the sim is NaN/Infinity-tolerant — but they silently poison a battle.
-  - **The fix (loader-side, per the existing discipline):** non-physical values are rejected with a descriptive `InvalidDataException` that names the JSON field — aircraft: 23 new checks (incl. negative missile counts and nameless entries); missile: `speed ≤ 0`, `pk` outside [0, 1], zero `maxRange` / `launchRange` / `proximity`, negative ranges / aspects / errors / delays / loft angle / energy fields; map: `width` / `depth ≤ 0`, |lat| > 90 / |lon| > 180, heightmap `cellSize ≤ 0` (previously surfaced as the terrain constructor's `ArgumentException`, now the loader's own `InvalidDataException`). Documented sentinels (0 = none / legacy) still load; suspicious-but-loadable values warn on the existing `Warning` hook (one new: military thrust above max); huge-but-finite values load (the gate rejects non-physical data, it does not cap it); malformed JSON throws a `JsonException`; the literal `null` throws the loader's "empty" `InvalidDataException`. All 34 aircraft, 24 missiles, and every shipped map still load (the data is physical), so no battle changes — the unit-(b) golden canary verifies in the full suite.
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (896, +112); full Core suite green (691).
+- [x] **T3.4(e) — fuzz the JSON loaders: missing / negative / huge fields are handled at the gate**
+      (2026-12-02). The fifth sub-part of T3.4. The three data loaders (`AircraftModelLoader`,
+      `MissileTypeLoader`, `MapLoader`) are the gate between untrusted data files and the sim; this
+      unit extends their validation to every field and pins the whole adversarial-input contract
+      with `LoaderFuzzTests` (112 cases: missing / negative / huge / malformed for every field of
+      all three loaders).
+  - **What the fuzz found:** the loaders already rejected the values that make a unit non-functional
+    (aircraft mass / wing area / thrust / speed; the missile's guidance limit; the map's base
+    arrays, heightmap shape, and cell size) and were lenient where 0 has a documented meaning (no
+    radar / no jammer / no IRST / no countermeasures; the legacy constant-speed missile model). What
+    was *not* checked: the remaining magnitudes — a negative `cd0` / `kInduced` / `clAlpha` /
+    `stallAoA` / `militaryThrust` / `maxG` / fuel / `rcs` / jammer / ammo value would load and the
+    flight model would happily integrate it (negative drag accelerates, negative fuel burns
+    backward, a negative ceiling traps the jet at the ground); a missile with `pk` outside [0, 1], a
+    zero speed / range / fuse, or a negative seeker / energy field would load; a map with `width:
+    -5` would load (every unit out of bounds). None of these crash — the sim is
+    NaN/Infinity-tolerant — but they silently poison a battle.
+  - **The fix (loader-side, per the existing discipline):** non-physical values are rejected with a
+    descriptive `InvalidDataException` that names the JSON field — aircraft: 23 new checks (incl.
+    negative missile counts and nameless entries); missile: `speed ≤ 0`, `pk` outside [0, 1], zero
+    `maxRange` / `launchRange` / `proximity`, negative ranges / aspects / errors / delays / loft
+    angle / energy fields; map: `width` / `depth ≤ 0`, |lat| > 90 / |lon| > 180, heightmap `cellSize
+    ≤ 0` (previously surfaced as the terrain constructor's `ArgumentException`, now the loader's own
+    `InvalidDataException`). Documented sentinels (0 = none / legacy) still load;
+    suspicious-but-loadable values warn on the existing `Warning` hook (one new: military thrust
+    above max); huge-but-finite values load (the gate rejects non-physical data, it does not cap
+    it); malformed JSON throws a `JsonException`; the literal `null` throws the loader's "empty"
+    `InvalidDataException`. All 34 aircraft, 24 missiles, and every shipped map still load (the data
+    is physical), so no battle changes — the unit-(b) golden canary verifies in the full suite.
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (896, +112); full Core suite
+    green (691).
   - **Next:** T3.4(f) — CI cleanup (remove the PAT URL rewrite; fix ICU instead of masking it).
 
-- [x] **T3.4(d2) — outcome-distribution canary: F-16 vs MiG-29, 100 seeds, kill ratio in a band** (2026-12-02). The second half of T3.4(d), closing it. New `OutcomeDistributionTests` (Slow): the canonical modern matchup — F-16 (Blue) vs MiG-29 (Red), 8v8 on the modern 400 km box, symmetric deployment, both sides engaging the center — run over **100 seeds** (1000–1099), each battle capped at 10k ticks. Each seed's outcome is deterministic (the unit-(b) golden pins same-seed ⇒ same battle, across platforms), so the 100-seed aggregate is a *fixed* number: the bands are not statistical tolerances but regression headroom around the T3.4(d1) baseline — wide enough to absorb legitimate model evolution, tight enough to catch the balance erasing or flipping.
-  - **Baseline (measured, 100 seeds):** the F-16 destroys **11**, the MiG-29 **3** → kill ratio **3.67**; survivors 797/789; 0/100 battles ended early (BVR engagements produce few total kills — 14 across 1600 aircraft — so the edge shows in lethality, the standard air-combat metric, not a wipe).
-  - **Bands:** F-16 kill rate in [0.04, 0.30] (baseline 0.11; ~2.7× headroom each way); MiG-29 kill rate in [0, 0.15] (baseline 0.03; 5× headroom); the F-16 never loses or ties the matchup (11 > 3); kill ratio ≥ 2.0 — the "decisive" threshold (baseline 3.67; ~1.8× headroom; no upper bound, since a more lopsided F-16 win is not a regression). A future model change that erodes the F-16's edge to a coin-flip (ratio < 2) or flips it fails the canary.
-  - **Scope:** the F-16 vs MiG-29 is the first canonical matchup (the one T3.4(d1) corrected); the other canonical matchups (Spitfire vs Bf 109, F-22 vs Su-35) follow with the T3.5 validation harness.
-  - **Verification:** `dotnet build` 0 warnings; the canary passes (100 battles, ~9 min on the dev machine — Slow, runs in CI not the quick loop); quick suite green (785, unchanged); full Core suite green (579). Test-only change (no product code).
+- [x] **T3.4(d2) — outcome-distribution canary: F-16 vs MiG-29, 100 seeds, kill ratio in a band**
+      (2026-12-02). The second half of T3.4(d), closing it. New `OutcomeDistributionTests` (Slow):
+      the canonical modern matchup — F-16 (Blue) vs MiG-29 (Red), 8v8 on the modern 400 km box,
+      symmetric deployment, both sides engaging the center — run over **100 seeds** (1000–1099),
+      each battle capped at 10k ticks. Each seed's outcome is deterministic (the unit-(b) golden
+      pins same-seed ⇒ same battle, across platforms), so the 100-seed aggregate is a *fixed*
+      number: the bands are not statistical tolerances but regression headroom around the T3.4(d1)
+      baseline — wide enough to absorb legitimate model evolution, tight enough to catch the balance
+      erasing or flipping.
+  - **Baseline (measured, 100 seeds):** the F-16 destroys **11**, the MiG-29 **3** → kill ratio
+    **3.67**; survivors 797/789; 0/100 battles ended early (BVR engagements produce few total kills
+    — 14 across 1600 aircraft — so the edge shows in lethality, the standard air-combat metric, not
+    a wipe).
+  - **Bands:** F-16 kill rate in [0.04, 0.30] (baseline 0.11; ~2.7× headroom each way); MiG-29 kill
+    rate in [0, 0.15] (baseline 0.03; 5× headroom); the F-16 never loses or ties the matchup (11 >
+    3); kill ratio ≥ 2.0 — the "decisive" threshold (baseline 3.67; ~1.8× headroom; no upper bound,
+    since a more lopsided F-16 win is not a regression). A future model change that erodes the
+    F-16's edge to a coin-flip (ratio < 2) or flips it fails the canary.
+  - **Scope:** the F-16 vs MiG-29 is the first canonical matchup (the one T3.4(d1) corrected); the
+    other canonical matchups (Spitfire vs Bf 109, F-22 vs Su-35) follow with the T3.5 validation
+    harness.
+  - **Verification:** `dotnet build` 0 warnings; the canary passes (100 battles, ~9 min on the dev
+    machine — Slow, runs in CI not the quick loop); quick suite green (785, unchanged); full Core
+    suite green (579). Test-only change (no product code).
   - **Next:** T3.4(e) — fuzz the JSON loaders.
 
-- [x] **T3.4(d1) — active vs semi-active missile guidance: the R-27 is no longer fire-and-forget** (2026-12-02). The first half of T3.4(d) (the second half — the 100-seed outcome-distribution canary — follows). The canonical F-16 vs MiG-29 BVR matchup measured a survivable stalemate (survivor ratio ≈ 1.0) against the expected decisive F-16 edge (superior radar, data link, ergonomics, active-radar missile). Root cause: there was no active-vs-semi-active distinction — `MissileType.IsRadarGuided` was one boolean, so the MiG-29's **R-27** (semi-active in reality) modeled exactly like the F-16's **AIM-120D** (active in reality): both homed autonomously, both pitbulled identically. The R-27's defining vulnerability — its seeker is a *passive receiver* that can only track while the launcher's radar keeps illuminating the target — was missing.
-  - **Model:** `MissileType.IsSemiActive` is a computed property derived from the self-describing Fox convention (`IsRadarGuided && FoxNumber == 2`) — zero data churn: no new JSON field, and all 24 data missiles classify correctly (Fox 2 = R-27 / AIM-7 / AIM-7B / R-5 / generic SARH → semi-active; Fox 3 = all active, including Meteor / MICA-EM / PL-15 / R-77; Fox 0 = the generic SAM stays autonomous — a documented simplification; the user-approved scope leaves the SEAD / ground-defense path untouched). The `WeaponsSystem` seeker branch now gates on `seekerLive = !IsSemiActive || MidcourseContact != null`: a semi-active seeker can only track while the launcher holds a live contact on the target (air launch: the launcher's own radar picture; ground launch: the SAM site's fire-control contact). The moment the illumination is lost (the target leaves range/aspect, is jammed past burn-through, or the launcher dies) the seeker goes blind and the missile falls through to midcourse/pitbull — flying pitbull to its stale intercept solution (or coasting if it never had an estimate). Active (ARH) and IR seekers are unchanged (always live); the midcourse branch reuses the same contact read (one call per missile per tick instead of two — no behaviour change).
-  - **Measured effect (F-16 vs MiG-29, 8v8, modern box, 10k-tick cap, 100 seeds):** kill ratio Blue/Red = **3.67** (11 vs 3); survivors 797/789 (ratio 1.010). The F-16 already held a ~3–4× kill-ratio edge pre-fix (first-shot + range advantage: 120 km radar vs 70 km; AIM-120D ~105 km vs R-27 ~65 km); the illumination dependency reinforces it — a jamming, maneuvering F-16 blinds the MiG-29's R-27 mid-flight, while the fire-and-forget AIM-120 is unaffected. The aggregate survivor ratio stays near 1.0 because BVR engagements produce few total kills (14 across 1600 aircraft) — the edge shows in *lethality* (the standard air-combat metric), not a wipe.
-  - **Determinism:** the unit-(b) golden-hash canary passes unchanged — the pinned modern battle is unaffected by the gate.
-  - **Tests (Core 575 → 578):** `WeaponsSystemTests.A_Blinded_SemiActive_Shot_Diverges_While_An_Active_Shot_Keeps_Homing` — a 50 km BVR shot on midcourse with a fresh picture; when the contact drops and the target hard-turns 90°, the blinded SARH pitbulls to the stale intercept solution (closest approach > 5 km) while the fire-and-forget ARH keeps homing (< 2 km). `AntiRadiationTests` is restructured: the old "a normal radar missile is not affected by the target's jammer" control was written when all radar seekers were autonomous; it is now `A_SemiActive_Missile_Tracks_While_Its_Illuminator_Holds` + `A_SemiActive_Missile_Is_Blinded_When_The_Target_Jams_Its_Illuminator` (jamming fails the fire-control radar's burn-through → no contact → the seeker never acquires — the core SARH vulnerability) + `An_Active_Missile_Is_Not_Affected_By_The_Targets_Jammer` (the original control, with an active seeker — jamming degrades the launcher's *sensors*, not the missile's own active seeker; lock quality is bit-identical).
-  - **Docs:** `docs/architecture.md` — the `MissileType` paragraph now records the Fox-encoded guidance mode and the illumination dependency.
-  - **Verification:** `dotnet build` 0 warnings; quick suite green (785); full Core suite green (578, incl. the Slow canaries — the unit-(b) golden unchanged).
+- [x] **T3.4(d1) — active vs semi-active missile guidance: the R-27 is no longer fire-and-forget**
+      (2026-12-02). The first half of T3.4(d) (the second half — the 100-seed outcome-distribution
+      canary — follows). The canonical F-16 vs MiG-29 BVR matchup measured a survivable stalemate
+      (survivor ratio ≈ 1.0) against the expected decisive F-16 edge (superior radar, data link,
+      ergonomics, active-radar missile). Root cause: there was no active-vs-semi-active distinction
+      — `MissileType.IsRadarGuided` was one boolean, so the MiG-29's **R-27** (semi-active in
+      reality) modeled exactly like the F-16's **AIM-120D** (active in reality): both homed
+      autonomously, both pitbulled identically. The R-27's defining vulnerability — its seeker is a
+      *passive receiver* that can only track while the launcher's radar keeps illuminating the
+      target — was missing.
+  - **Model:** `MissileType.IsSemiActive` is a computed property derived from the self-describing
+    Fox convention (`IsRadarGuided && FoxNumber == 2`) — zero data churn: no new JSON field, and all
+    24 data missiles classify correctly (Fox 2 = R-27 / AIM-7 / AIM-7B / R-5 / generic SARH →
+    semi-active; Fox 3 = all active, including Meteor / MICA-EM / PL-15 / R-77; Fox 0 = the generic
+    SAM stays autonomous — a documented simplification; the user-approved scope leaves the SEAD /
+    ground-defense path untouched). The `WeaponsSystem` seeker branch now gates on `seekerLive =
+    !IsSemiActive || MidcourseContact != null`: a semi-active seeker can only track while the
+    launcher holds a live contact on the target (air launch: the launcher's own radar picture;
+    ground launch: the SAM site's fire-control contact). The moment the illumination is lost (the
+    target leaves range/aspect, is jammed past burn-through, or the launcher dies) the seeker goes
+    blind and the missile falls through to midcourse/pitbull — flying pitbull to its stale intercept
+    solution (or coasting if it never had an estimate). Active (ARH) and IR seekers are unchanged
+    (always live); the midcourse branch reuses the same contact read (one call per missile per tick
+    instead of two — no behaviour change).
+  - **Measured effect (F-16 vs MiG-29, 8v8, modern box, 10k-tick cap, 100 seeds):** kill ratio
+    Blue/Red = **3.67** (11 vs 3); survivors 797/789 (ratio 1.010). The F-16 already held a ~3–4×
+    kill-ratio edge pre-fix (first-shot + range advantage: 120 km radar vs 70 km; AIM-120D ~105 km
+    vs R-27 ~65 km); the illumination dependency reinforces it — a jamming, maneuvering F-16 blinds
+    the MiG-29's R-27 mid-flight, while the fire-and-forget AIM-120 is unaffected. The aggregate
+    survivor ratio stays near 1.0 because BVR engagements produce few total kills (14 across 1600
+    aircraft) — the edge shows in *lethality* (the standard air-combat metric), not a wipe.
+  - **Determinism:** the unit-(b) golden-hash canary passes unchanged — the pinned modern battle is
+    unaffected by the gate.
+  - **Tests (Core 575 → 578):**
+    `WeaponsSystemTests.A_Blinded_SemiActive_Shot_Diverges_While_An_Active_Shot_Keeps_Homing` — a 50
+    km BVR shot on midcourse with a fresh picture; when the contact drops and the target hard-turns
+    90°, the blinded SARH pitbulls to the stale intercept solution (closest approach > 5 km) while
+    the fire-and-forget ARH keeps homing (< 2 km). `AntiRadiationTests` is restructured: the old "a
+    normal radar missile is not affected by the target's jammer" control was written when all radar
+    seekers were autonomous; it is now `A_SemiActive_Missile_Tracks_While_Its_Illuminator_Holds` +
+    `A_SemiActive_Missile_Is_Blinded_When_The_Target_Jams_Its_Illuminator` (jamming fails the
+    fire-control radar's burn-through → no contact → the seeker never acquires — the core SARH
+    vulnerability) + `An_Active_Missile_Is_Not_Affected_By_The_Targets_Jammer` (the original
+    control, with an active seeker — jamming degrades the launcher's *sensors*, not the missile's
+    own active seeker; lock quality is bit-identical).
+  - **Docs:** `docs/architecture.md` — the `MissileType` paragraph now records the Fox-encoded
+    guidance mode and the illumination dependency.
+  - **Verification:** `dotnet build` 0 warnings; quick suite green (785); full Core suite green
+    (578, incl. the Slow canaries — the unit-(b) golden unchanged).
   - **Next:** T3.4(d2) — the 100-seed outcome-distribution canary around the corrected baseline.
 
-- [x] **T3.4(c) — sustained scale benchmark: 100 aircraft × 10k ticks under a budget** (2026-12-02). The third sub-part of T3.4. Extends the Phase-5 scale guard (`ScaleBenchmarkTests`) with the roadmap's sustained run: the 100-Fencer scenario (25 squadrons × 4, 13 Blue / 12 Red, all engaging the center — no ground/ships, so the cost is the air-to-air O(N²) sensor pass) run for **10k ticks (1000 s)** after a 500-tick warm-up, under a **15 ms/tick** average budget.
-  - **Why a *sustained* run:** the existing per-tick benchmark measures 2000 ticks; a 10k-tick run additionally catches a *long-run* slowdown that a short run misses — e.g. memory growth or GC pressure that creeps the per-tick cost up as tracks and projectiles accumulate over 1000 s. It is tagged `[Trait("Category", "Slow")]` (a ~48 s dev-machine run) so it runs in the full suite / CI but not the quick loop.
-  - **The budget:** 15 ms/tick matches the per-tick benchmark's budget. The sustained run measures **~4.7 ms/tick** on the dev machine (a little above the short run's 3.6 — more missiles in flight and longer track history), a ~3× margin: enough to absorb a slow CI box, tight enough to fail on a regression to the pre-Phase-5 cost (16.5 ms/tick). The scenario is a dense stalemate (98 of 100 still flying at the cap), so all 10k ticks are real work, not post-battle no-ops.
-  - **Verification**: `dotnet build` 0 warnings; quick suite green; the Slow benchmark passes (~48 s ≪ the 150 s budget). No product code changed (test-only).
+- [x] **T3.4(c) — sustained scale benchmark: 100 aircraft × 10k ticks under a budget** (2026-12-02).
+      The third sub-part of T3.4. Extends the Phase-5 scale guard (`ScaleBenchmarkTests`) with the
+      roadmap's sustained run: the 100-Fencer scenario (25 squadrons × 4, 13 Blue / 12 Red, all
+      engaging the center — no ground/ships, so the cost is the air-to-air O(N²) sensor pass) run
+      for **10k ticks (1000 s)** after a 500-tick warm-up, under a **15 ms/tick** average budget.
+  - **Why a *sustained* run:** the existing per-tick benchmark measures 2000 ticks; a 10k-tick run
+    additionally catches a *long-run* slowdown that a short run misses — e.g. memory growth or GC
+    pressure that creeps the per-tick cost up as tracks and projectiles accumulate over 1000 s. It
+    is tagged `[Trait("Category", "Slow")]` (a ~48 s dev-machine run) so it runs in the full suite /
+    CI but not the quick loop.
+  - **The budget:** 15 ms/tick matches the per-tick benchmark's budget. The sustained run measures
+    **~4.7 ms/tick** on the dev machine (a little above the short run's 3.6 — more missiles in
+    flight and longer track history), a ~3× margin: enough to absorb a slow CI box, tight enough to
+    fail on a regression to the pre-Phase-5 cost (16.5 ms/tick). The scenario is a dense stalemate
+    (98 of 100 still flying at the cap), so all 10k ticks are real work, not post-battle no-ops.
+  - **Verification**: `dotnet build` 0 warnings; quick suite green; the Slow benchmark passes (~48 s
+    ≪ the 150 s budget). No product code changed (test-only).
 
-- [x] **T3.4(b) — cross-platform golden-hash determinism canary** (2026-12-02). The second sub-part of T3.4. Determinism must hold not only *within* a platform but *across* them: the same seed must give the same battle on Windows and Linux. New `BattleFingerprint` (Core, dependency-free — BCL `SHA256` + `CultureInfo.InvariantCulture`) reduces a battle to a stable 64-char hex SHA-256:
-  - **What it hashes:** the sequence of event *types* (exact enums — no culture, no floating point), plus the durable final state (every aircraft / ground unit / ship, sorted by id, with kind / faction / alive and its position rounded to 1 m in invariant culture), plus the headline result. Transient projectiles (missiles, bullets) are excluded from the state part — their activity is already in the event sequence, and in-flight positions would only add fragility.
-  - **Why it's platform-stable:** the serialization is deliberately coarse (1 m positions) and culture-invariant, so ulp-level floating-point drift and the machine's culture (the ICU issue) cannot flip the hash, while any real divergence (a different event, a jet ending elsewhere, a different winner) does.
-  - **Tests (2 new; Core 572 → 574):** `DeterminismTests.ModernBattle_Hashes_To_The_Golden` (Slow) runs the modern battle (24 aircraft, twelve types, ground + ships, all three missile guidance types, data links, EW) at its default seed for a fixed 500 s and asserts the fingerprint equals a committed golden constant (`54c021bb…`, computed on Windows); `DeterminismTests.Fingerprint_Is_Deterministic_For_A_Fixed_Seed_And_Differs_Across_Seeds` (fast) asserts same-seed ⇒ identical and different-seed ⇒ distinct.
-  - **CI:** the golden test runs in the existing `ubuntu-latest` job (the full `dotnet test` includes the Slow canaries). Because the golden was computed on Windows, running it on Linux verifies Linux-matches-Windows. A `ci.yml` comment documents how to complete the bidirectional check with a `windows-latest` matrix leg once that runner is available (kept out for now — the setup has only a Linux runner).
-  - **Verification**: `dotnet build` 0 warnings; quick suite green; full suite green (790). The fingerprint is a pure observer (reads state, never mutates, never touches the RNG), so taking it cannot change the battle.
-  - **Docs**: `docs/architecture.md` — the determinism contract gains a "cross-platform" paragraph, and the "Where things live" table lists `BattleFingerprint`.
+- [x] **T3.4(b) — cross-platform golden-hash determinism canary** (2026-12-02). The second sub-part
+      of T3.4. Determinism must hold not only *within* a platform but *across* them: the same seed
+      must give the same battle on Windows and Linux. New `BattleFingerprint` (Core, dependency-free
+      — BCL `SHA256` + `CultureInfo.InvariantCulture`) reduces a battle to a stable 64-char hex
+      SHA-256:
+  - **What it hashes:** the sequence of event *types* (exact enums — no culture, no floating point),
+    plus the durable final state (every aircraft / ground unit / ship, sorted by id, with kind /
+    faction / alive and its position rounded to 1 m in invariant culture), plus the headline result.
+    Transient projectiles (missiles, bullets) are excluded from the state part — their activity is
+    already in the event sequence, and in-flight positions would only add fragility.
+  - **Why it's platform-stable:** the serialization is deliberately coarse (1 m positions) and
+    culture-invariant, so ulp-level floating-point drift and the machine's culture (the ICU issue)
+    cannot flip the hash, while any real divergence (a different event, a jet ending elsewhere, a
+    different winner) does.
+  - **Tests (2 new; Core 572 → 574):** `DeterminismTests.ModernBattle_Hashes_To_The_Golden` (Slow)
+    runs the modern battle (24 aircraft, twelve types, ground + ships, all three missile guidance
+    types, data links, EW) at its default seed for a fixed 500 s and asserts the fingerprint equals
+    a committed golden constant (`54c021bb…`, computed on Windows);
+    `DeterminismTests.Fingerprint_Is_Deterministic_For_A_Fixed_Seed_And_Differs_Across_Seeds` (fast)
+    asserts same-seed ⇒ identical and different-seed ⇒ distinct.
+  - **CI:** the golden test runs in the existing `ubuntu-latest` job (the full `dotnet test`
+    includes the Slow canaries). Because the golden was computed on Windows, running it on Linux
+    verifies Linux-matches-Windows. A `ci.yml` comment documents how to complete the bidirectional
+    check with a `windows-latest` matrix leg once that runner is available (kept out for now — the
+    setup has only a Linux runner).
+  - **Verification**: `dotnet build` 0 warnings; quick suite green; full suite green (790). The
+    fingerprint is a pure observer (reads state, never mutates, never touches the RNG), so taking it
+    cannot change the battle.
+  - **Docs**: `docs/architecture.md` — the determinism contract gains a "cross-platform" paragraph,
+    and the "Where things live" table lists `BattleFingerprint`.
 
-- [x] **T3.4(a) — contact pictures have an explicit order (sorted by target id)** (2026-12-02). The first sub-part of T3.4 (engineering hardening). The data link's merge is an order-independent "best quality per target" reduction, so *which* contact a target has never depended on merge order — but the *order of the resulting list* did: it was whatever the backing `Dictionary` happened to enumerate, an implementation detail, not a contract. That order matters, because consumers break ties by list position (a pilot's "first head-on threat", a SAM's nearest-target tie, the squadron's nearest-contact point). T3.4 makes it explicit:
-  - `DataLink` now sorts both contact lists it emits by `Contact.TargetId`: the per-aircraft picture (`a.Contacts`) and the faction-shared picture (`BuildFactionPicture`). `BattleSimulation.GroundPicture` (which feeds the faction picture and a SAM's target selection) is sorted the same way. The merge *values* are unchanged — only the list order is now a total, stable, platform-independent sort instead of `Dictionary` enumeration order.
-  - **Behaviour note:** because the list order changed (insertion order → id order), tie-breaks that previously resolved one way now resolve another, so battle outcomes shift slightly. The 10k-tick modern battle (default seed) goes from **1 kill / 12–12 survivors** to **3 kills / 10–12** — a real but intended consequence of the explicit ordering, not a physics change. Determinism is preserved (two same-seed runs are byte-identical).
-  - **Tests (1 new; Core 571 → 572)**: `DataLinkTests.Contact_Pictures_Are_Sorted_By_Target_Id` fabricates the sharer's contacts in a deliberately non-id order (`[4, 2, 3]`) and asserts the receiver's picture comes out sorted (`[2, 3, 4]`) — it fails on the pre-T3.4 insertion-order code.
-  - **Verification**: `dotnet build` 0 warnings; full suite green (788); determinism confirmed (same-seed modern battle byte-identical across runs).
-  - **Docs**: `docs/architecture.md` — the data-link section gains a "picture order is explicit" paragraph, and the determinism contract gains an "explicit collection order" bullet.
+- [x] **T3.4(a) — contact pictures have an explicit order (sorted by target id)** (2026-12-02). The
+      first sub-part of T3.4 (engineering hardening). The data link's merge is an order-independent
+      "best quality per target" reduction, so *which* contact a target has never depended on merge
+      order — but the *order of the resulting list* did: it was whatever the backing `Dictionary`
+      happened to enumerate, an implementation detail, not a contract. That order matters, because
+      consumers break ties by list position (a pilot's "first head-on threat", a SAM's
+      nearest-target tie, the squadron's nearest-contact point). T3.4 makes it explicit:
+  - `DataLink` now sorts both contact lists it emits by `Contact.TargetId`: the per-aircraft picture
+    (`a.Contacts`) and the faction-shared picture (`BuildFactionPicture`).
+    `BattleSimulation.GroundPicture` (which feeds the faction picture and a SAM's target selection)
+    is sorted the same way. The merge *values* are unchanged — only the list order is now a total,
+    stable, platform-independent sort instead of `Dictionary` enumeration order.
+  - **Behaviour note:** because the list order changed (insertion order → id order), tie-breaks that
+    previously resolved one way now resolve another, so battle outcomes shift slightly. The 10k-tick
+    modern battle (default seed) goes from **1 kill / 12–12 survivors** to **3 kills / 10–12** — a
+    real but intended consequence of the explicit ordering, not a physics change. Determinism is
+    preserved (two same-seed runs are byte-identical).
+  - **Tests (1 new; Core 571 → 572)**: `DataLinkTests.Contact_Pictures_Are_Sorted_By_Target_Id`
+    fabricates the sharer's contacts in a deliberately non-id order (`[4, 2, 3]`) and asserts the
+    receiver's picture comes out sorted (`[2, 3, 4]`) — it fails on the pre-T3.4 insertion-order
+    code.
+  - **Verification**: `dotnet build` 0 warnings; full suite green (788); determinism confirmed
+    (same-seed modern battle byte-identical across runs).
+  - **Docs**: `docs/architecture.md` — the data-link section gains a "picture order is explicit"
+    paragraph, and the determinism contract gains an "explicit collection order" bullet.
 
-- [x] **T3.3(c) — the terminal can fight in spatial weather: `--weather front` / `shear`** (2026-12-02). The final sub-part of T3.3, completing the task (the *spatial* half of D1). The terminal's `--weather` option now accepts the two spatial presets:
-  - **`front`** — a cold front sweeping across the map (mostly clear air + a band of heavy cloud, rain, reduced visibility, cooler air and a wind shift moving east from the west edge, plus low-level shear). The front's band scales to the theater: 10% of the map width, minimum 10 km — so the same preset reads plausibly on a 40 km skirmish box or a 400 km era map (and scales to a `--map` override, if given).
-  - **`shear`** — calm, mostly clear air whose wind veers and strengthens with altitude (a 15 m/s low-level jet over 3 km): isolates the altitude-shear mechanism.
-  - `ResolveWeather` gains the battle area (the map override now runs before the weather override in `CreateSim`, so a `--map` + `--weather front` combination scales the band to the map that will actually be used). The `Cli` docs and the usage line (which was missing `--weather` entirely) now list the full preset set.
-  - **Tests (5 new; Terminal 106 → 111, suite 782 → 787)**: the known-presets theory gains `front`/`shear`; the front's band scales with the area (10 km / 40 km / fixed 20 km without one); the spatial presets are spatial (the front has a front, the shear does not); and `CreateSim("skirmish", …, "front")` builds a battle whose weather is spatial with the 10 km band.
-  - **Verification**: `dotnet build` 0 warnings; full suite green; headless smoke runs (`--non-interactive --ticks 300 --scenario skirmish --weather front|shear`) play out cleanly.
-  - **Docs**: `docs/adding-content.md` — a new "Adding weather" section (the three preset families, the spatial field + `sim.WeatherAt`, the reference-conditions convention, CLI usage, guards).
-  - **T3.3 is complete**: conditions now vary by time (D1, 2026-11-26), location, and altitude; every consumer samples the field at its own position; a zero-spatial-variation battle is bit-for-bit the historical behaviour. Next on the roadmap: T3.4 (engineering hardening).
+- [x] **T3.3(c) — the terminal can fight in spatial weather: `--weather front` / `shear`**
+      (2026-12-02). The final sub-part of T3.3, completing the task (the *spatial* half of D1). The
+      terminal's `--weather` option now accepts the two spatial presets:
+  - **`front`** — a cold front sweeping across the map (mostly clear air + a band of heavy cloud,
+    rain, reduced visibility, cooler air and a wind shift moving east from the west edge, plus
+    low-level shear). The front's band scales to the theater: 10% of the map width, minimum 10 km —
+    so the same preset reads plausibly on a 40 km skirmish box or a 400 km era map (and scales to a
+    `--map` override, if given).
+  - **`shear`** — calm, mostly clear air whose wind veers and strengthens with altitude (a 15 m/s
+    low-level jet over 3 km): isolates the altitude-shear mechanism.
+  - `ResolveWeather` gains the battle area (the map override now runs before the weather override in
+    `CreateSim`, so a `--map` + `--weather front` combination scales the band to the map that will
+    actually be used). The `Cli` docs and the usage line (which was missing `--weather` entirely)
+    now list the full preset set.
+  - **Tests (5 new; Terminal 106 → 111, suite 782 → 787)**: the known-presets theory gains
+    `front`/`shear`; the front's band scales with the area (10 km / 40 km / fixed 20 km without
+    one); the spatial presets are spatial (the front has a front, the shear does not); and
+    `CreateSim("skirmish", …, "front")` builds a battle whose weather is spatial with the 10 km
+    band.
+  - **Verification**: `dotnet build` 0 warnings; full suite green; headless smoke runs
+    (`--non-interactive --ticks 300 --scenario skirmish --weather front|shear`) play out cleanly.
+  - **Docs**: `docs/adding-content.md` — a new "Adding weather" section (the three preset families,
+    the spatial field + `sim.WeatherAt`, the reference-conditions convention, CLI usage, guards).
+  - **T3.3 is complete**: conditions now vary by time (D1, 2026-11-26), location, and altitude;
+    every consumer samples the field at its own position; a zero-spatial-variation battle is
+    bit-for-bit the historical behaviour. Next on the roadmap: T3.4 (engineering hardening).
 
-- [x] **T3.3(b) — every consumer samples the weather field at its own position** (2026-12-02). The second sub-part of T3.3: the field from T3.3(a) now drives the battle. New `BattleSimulation.WeatherAt(pos)` (`Weather.At(pos, Area.Width, Area.Depth)`) replaces the single global `sim.Weather` read in every per-entity consumer:
-  - **Flight model** (the sim's physics step): `WeatherAt(a.Pos)` — the jet feels the wind shear at its own altitude (wind drift) and the local temperature/density where the front is.
-  - **Air sensors** (`SensorSystem.UpdateContacts`): sampled at the observer's position — a jet inside the front's band has shorter radar/visual/IR/IRST ranges.
-  - **Ground sensors** (`GroundSensorSystem.Update`): the sample moved inside the unit loop, at each radar's own position (a ground antenna sits at the surface, so only the front affects it — no shear).
-  - **Pilots** (`Pilot`): the per-tick weather cache (`_sensorFactor`, `_weather` for the launch envelope) is now the field at the jet's own position; `InVisualRange` samples at the jet; the MAW F-pole samples at the *estimated* threat position (honest: the pilot infers the weather where it thinks the missile is).
-  - **Missiles** (`WeaponsSystem`): the no-escape range and the launcher's radar range at the launcher's position; midcourse `StepSpeed`/`AeroG` and the terminal Pk at the missile's own position. The static `MissileKinematics` functions keep their `Weather`-by-value signatures — the snapshot is a `Weather`, so no signature churn.
-  - **Backward compatibility (verified)**: with no spatial variation, `WeatherAt` returns the global weather object itself (T3.3(a)'s short-circuit), so every consumer reads exactly what it always read. Proof: the 10k-tick modern battle (default seed) produces a **byte-identical event stream** to the T3.2 baseline (183 launches / 4 hits / 176 misses / 1 kill / 40 decoys / 12–12 survivors); the full suite incl. the 8 Slow canaries is green.
-  - **Tests (6 new; Core 565 → 571, suite 776 → 782)**: `SpatialWeatherSimTests` (new) — `WeatherAt` returns the global weather itself (`Assert.Same`) for a spatially-constant weather at any position; it samples the shear profile with altitude (base wind at the surface, sheared at altitude); it feels the front at its location (inside: cloudier, worse visibility, colder, wind shifted) while the global weather keeps reporting the reference conditions with its markers; **a fronted battle diverges from its no-front twin** (the wiring proof — if any consumer still read the global weather the two battles would be identical); and a spatial battle is deterministic (two identically-configured fronted battles run to identical full state: aircraft, missiles, ground units, ships, bullets, event log).
-  - **Docs**: `docs/architecture.md` — the spatial-field paragraph and the tick-table clock row (landed with T3.3(a)) already describe `sim.WeatherAt(pos)`; no further change needed.
+- [x] **T3.3(b) — every consumer samples the weather field at its own position** (2026-12-02). The
+      second sub-part of T3.3: the field from T3.3(a) now drives the battle. New
+      `BattleSimulation.WeatherAt(pos)` (`Weather.At(pos, Area.Width, Area.Depth)`) replaces the
+      single global `sim.Weather` read in every per-entity consumer:
+  - **Flight model** (the sim's physics step): `WeatherAt(a.Pos)` — the jet feels the wind shear at
+    its own altitude (wind drift) and the local temperature/density where the front is.
+  - **Air sensors** (`SensorSystem.UpdateContacts`): sampled at the observer's position — a jet
+    inside the front's band has shorter radar/visual/IR/IRST ranges.
+  - **Ground sensors** (`GroundSensorSystem.Update`): the sample moved inside the unit loop, at each
+    radar's own position (a ground antenna sits at the surface, so only the front affects it — no
+    shear).
+  - **Pilots** (`Pilot`): the per-tick weather cache (`_sensorFactor`, `_weather` for the launch
+    envelope) is now the field at the jet's own position; `InVisualRange` samples at the jet; the
+    MAW F-pole samples at the *estimated* threat position (honest: the pilot infers the weather
+    where it thinks the missile is).
+  - **Missiles** (`WeaponsSystem`): the no-escape range and the launcher's radar range at the
+    launcher's position; midcourse `StepSpeed`/`AeroG` and the terminal Pk at the missile's own
+    position. The static `MissileKinematics` functions keep their `Weather`-by-value signatures —
+    the snapshot is a `Weather`, so no signature churn.
+  - **Backward compatibility (verified)**: with no spatial variation, `WeatherAt` returns the global
+    weather object itself (T3.3(a)'s short-circuit), so every consumer reads exactly what it always
+    read. Proof: the 10k-tick modern battle (default seed) produces a **byte-identical event
+    stream** to the T3.2 baseline (183 launches / 4 hits / 176 misses / 1 kill / 40 decoys / 12–12
+    survivors); the full suite incl. the 8 Slow canaries is green.
+  - **Tests (6 new; Core 565 → 571, suite 776 → 782)**: `SpatialWeatherSimTests` (new) — `WeatherAt`
+    returns the global weather itself (`Assert.Same`) for a spatially-constant weather at any
+    position; it samples the shear profile with altitude (base wind at the surface, sheared at
+    altitude); it feels the front at its location (inside: cloudier, worse visibility, colder, wind
+    shifted) while the global weather keeps reporting the reference conditions with its markers; **a
+    fronted battle diverges from its no-front twin** (the wiring proof — if any consumer still read
+    the global weather the two battles would be identical); and a spatial battle is deterministic
+    (two identically-configured fronted battles run to identical full state: aircraft, missiles,
+    ground units, ships, bullets, event log).
+  - **Docs**: `docs/architecture.md` — the spatial-field paragraph and the tick-table clock row
+    (landed with T3.3(a)) already describe `sim.WeatherAt(pos)`; no further change needed.
   - **Next**: T3.3(c) — terminal `--weather front`/`shear` + docs.
 
-- [x] **T3.3(a) — the weather is a field: wind shear with altitude + a moving front** (2026-12-02). The first sub-part of T3.3 (the *spatial* half of D1, whose time-varying global half landed 2026-11-26): conditions can now vary by **location** and **altitude**, so a front sweeping across the map and a wind that shears with height are real features of the battle. The weather stays a plain data object — two new parameter groups, both defaulting to zero (no effect):
-  - **Wind shear (altitude)**: `ShearSpeed`/`ShearHeading`/`ShearHeight` — the wind vector at altitude `z` is the (time-varying) base wind plus a shear vector scaled by `1 − e^(−z/H)`: 0 at the surface (sea-level entities feel exactly the historical wind), rising smoothly to the full shear at altitude. The classic "wind veers and strengthens with height" profile.
-  - **Moving front (location + time)**: `FrontSpeed`/`FrontHeading`/`FrontWidth` + effect deltas (`FrontCloudDelta`, `FrontPrecipitationDelta`, `FrontVisibilityDelta`, `FrontTemperatureDelta`, `FrontWindDelta`/`FrontWindHeading`) — a line of bad weather (extra cloud/rain, reduced visibility, cooler air, a wind shift) whose position at time `t` is its t = 0 anchor advanced along its travel direction; the effect blends linearly across the front's width (1 a half-width behind, 0 a half-width ahead). The t = 0 anchor is a **fraction of the map** (`FrontOriginX/Y`), so the same front reads plausibly on any theater size. A zero speed is a static band (the effect still varies by location).
-  - **Sampling**: `Weather.At(pos, mapWidth, mapDepth)` returns a `Weather` *snapshot* — the current values plus the spatial terms folded into the base (zero amplitudes, a frozen instant) — so every derived quantity (wind vector, sea-level density, sensor/missile/IR factors) follows from the *local* conditions. **Backward-compat invariant:** with every spatial parameter at zero the field is constant and `At` returns the weather *itself* (same object, no allocation) — existing battles are bit-for-bit unchanged. A front without map dimensions throws (a caller error); a pure shear needs none.
-  - **Presets**: `FrontalPassage(mapWidth?)` (mostly clear + a 10 m/s cold front sweeping east from the west edge, band scaled to 10% of the theater (min 10 km), plus low-level shear) and `Shear()` (calm clear air with a 15 m/s low-level jet veering over 3 km). `Summary` appends a `+ front` / `+ shear` marker when present (the historical presets' summary is unchanged).
-  - **Tests (10 new; Core 555 → 565, suite 766 → 776)**: `WeatherFieldTests` (new) — the backward-compat invariant (all six historical presets sample as themselves, `Assert.Same`, at every position); the spatial presets are spatial and the historical ones are not; wind shears with altitude (exact base wind at the surface, monotone strengthening, veers toward the shear direction, approaches the asymptote); the front sweeps with time (a fixed point transitions 0 → ½ → 1 as the line passes, at exactly the predicted times); front effects are exact at full blend and untouched outside; degenerate deltas clamp to physical ranges; the front origin is map-relative (a point on the anchor is half-affected at any map size); the `FrontalPassage` band scales with the map; determinism (two identically-configured fields sample bit-for-bit identically over time at a position grid); and the API contract (a front without map dimensions throws; a shear without a front needs none).
-  - **Verification**: `dotnet build` 0 warnings; all Core tests green. No consumer rewiring yet (the sim still reads the global values) — that is T3.3(b), so this unit changes no battle dynamics; the field is available and pinned, waiting for its consumers.
-  - **Docs**: `docs/architecture.md` — the spatial-field paragraph in the data-driven section + the tick-table clock row.
-  - **Next**: T3.3(b) — rewire the consumers (flight model, sensors, missiles, pilots) to sample the field at their own position via `sim.WeatherAt(pos)`.
+- [x] **T3.3(a) — the weather is a field: wind shear with altitude + a moving front** (2026-12-02).
+      The first sub-part of T3.3 (the *spatial* half of D1, whose time-varying global half landed
+      2026-11-26): conditions can now vary by **location** and **altitude**, so a front sweeping
+      across the map and a wind that shears with height are real features of the battle. The weather
+      stays a plain data object — two new parameter groups, both defaulting to zero (no effect):
+  - **Wind shear (altitude)**: `ShearSpeed`/`ShearHeading`/`ShearHeight` — the wind vector at
+    altitude `z` is the (time-varying) base wind plus a shear vector scaled by `1 − e^(−z/H)`: 0 at
+    the surface (sea-level entities feel exactly the historical wind), rising smoothly to the full
+    shear at altitude. The classic "wind veers and strengthens with height" profile.
+  - **Moving front (location + time)**: `FrontSpeed`/`FrontHeading`/`FrontWidth` + effect deltas
+    (`FrontCloudDelta`, `FrontPrecipitationDelta`, `FrontVisibilityDelta`, `FrontTemperatureDelta`,
+    `FrontWindDelta`/`FrontWindHeading`) — a line of bad weather (extra cloud/rain, reduced
+    visibility, cooler air, a wind shift) whose position at time `t` is its t = 0 anchor advanced
+    along its travel direction; the effect blends linearly across the front's width (1 a half-width
+    behind, 0 a half-width ahead). The t = 0 anchor is a **fraction of the map** (`FrontOriginX/Y`),
+    so the same front reads plausibly on any theater size. A zero speed is a static band (the effect
+    still varies by location).
+  - **Sampling**: `Weather.At(pos, mapWidth, mapDepth)` returns a `Weather` *snapshot* — the current
+    values plus the spatial terms folded into the base (zero amplitudes, a frozen instant) — so
+    every derived quantity (wind vector, sea-level density, sensor/missile/IR factors) follows from
+    the *local* conditions. **Backward-compat invariant:** with every spatial parameter at zero the
+    field is constant and `At` returns the weather *itself* (same object, no allocation) — existing
+    battles are bit-for-bit unchanged. A front without map dimensions throws (a caller error); a
+    pure shear needs none.
+  - **Presets**: `FrontalPassage(mapWidth?)` (mostly clear + a 10 m/s cold front sweeping east from
+    the west edge, band scaled to 10% of the theater (min 10 km), plus low-level shear) and
+    `Shear()` (calm clear air with a 15 m/s low-level jet veering over 3 km). `Summary` appends a `+
+    front` / `+ shear` marker when present (the historical presets' summary is unchanged).
+  - **Tests (10 new; Core 555 → 565, suite 766 → 776)**: `WeatherFieldTests` (new) — the
+    backward-compat invariant (all six historical presets sample as themselves, `Assert.Same`, at
+    every position); the spatial presets are spatial and the historical ones are not; wind shears
+    with altitude (exact base wind at the surface, monotone strengthening, veers toward the shear
+    direction, approaches the asymptote); the front sweeps with time (a fixed point transitions 0 →
+    ½ → 1 as the line passes, at exactly the predicted times); front effects are exact at full blend
+    and untouched outside; degenerate deltas clamp to physical ranges; the front origin is
+    map-relative (a point on the anchor is half-affected at any map size); the `FrontalPassage` band
+    scales with the map; determinism (two identically-configured fields sample bit-for-bit
+    identically over time at a position grid); and the API contract (a front without map dimensions
+    throws; a shear without a front needs none).
+  - **Verification**: `dotnet build` 0 warnings; all Core tests green. No consumer rewiring yet (the
+    sim still reads the global values) — that is T3.3(b), so this unit changes no battle dynamics;
+    the field is available and pinned, waiting for its consumers.
+  - **Docs**: `docs/architecture.md` — the spatial-field paragraph in the data-driven section + the
+    tick-table clock row.
+  - **Next**: T3.3(b) — rewire the consumers (flight model, sensors, missiles, pilots) to sample the
+    field at their own position via `sim.WeatherAt(pos)`.
 
-- [x] **T3.2(e) — the data link is not ideal: latency, range quality falloff, and the degraded picture under jamming** (2026-12-02). The final sub-part of T3.2 (roadmap 349–354), completing the EW-depth task. The pre-T3.2(e) data link was ideal: instant, full quality, from any distance. Now it is a real link with three honest limitations — all pure functions of the geometry (no RNG, so the determinism contract holds):
-  - **Latency (1 s)**: a receiver merges the faction's picture from `DatalinkPhysics.Latency` (1 s) ago — the link's one-way latency. `DataLink` keeps a per-faction ring buffer of (time, picture) snapshots and each receiver merges the oldest still-buffered one, so a shared track's position is stale by that much (a target has moved on by v·Latency since the snapshot was taken). Cold start: while the battle is younger than the latency the delay ramps up over the first second. The buffered contacts are fresh objects every tick (the sensor systems rebuild them and never mutate an old one), so a snapshot is frozen history — safe to share read-only by every receiver of the faction (a `MaxBuffered` count cap guards a caller that updates the link without advancing the clock).
-  - **Range quality falloff**: each shared contact's quality is degraded by the range from the *receiver* to the target — `DatalinkPhysics.QualityFactor(d) = 1/(1+(d/200 km)²)` (≈ 0.8 at 100 km, 0.5 at 200 km, 0.33 at 300 km, 0.2 at 400 km): a far track is a faint one. Measured receiver→target (not receiver→sharer) to keep the pre-merged faction picture O(N·C).
-  - **Degraded picture under jamming**: enemy jammers near the *receiver* (inside their own `JammerRange` envelope, read with the same X12 two-tick lag as the sensor model) load the receiver's link — the sum of their loads (power adds incoherently) mapped through a new `JammingPhysics.QualityFactor(load)` overload (`1/√(1+ΣLoad)`, air sensitivity 1.0). In the merge zone, where the nearest enemy is jamming, a receiver's shared picture can fall far below the launch bar even though the sharer's own picture is fine.
-  - **A live own fix always beats a relayed one** for the same target: the faction picture contains the receiver's *own* contacts (relayed to themselves, delayed and degraded), and a momentary quality dip must not let the stale self-copy win the merge (a live fix is strictly fresher). A *coasted* own track (the receiver has lost sight) still loses to a fresher shared fix — the real wingman case where the link has value. The receiver's own sensor contacts never cross the link, so they are untouched by it.
-  - **The engagement picture stays instant** (who has a live long-range missile on whom): a coarse coordination signal, and a missile's flight time dwarfs the 1 s link latency.
-  - **Tests (6 new; Core 549 → 555, suite 760 → 766)**: `DataLinkTests` (new) — the link-quality curve (1.0 at 0, 0.5 at the half-range, monotone, > 0); no data link → no shared picture; the shared quality falls with the receiver→target range (a near receiver gets ≈ the sharer's full quality, a far one a strongly degraded track); the shared contacts are delayed by the latency (a controlled 3 s flight: the receiver's shared track sits ~v·Latency behind the truth, unambiguously stale); jamming near the receiver degrades the shared picture (the received-quality ratio is exactly the jamming factor); and a jammer out of the receiver's envelope does not degrade the link (the negative control).
-  - **Verification**: `dotnet build` 0 warnings; all 555 Core tests green including the Slow full-battle canaries — the `BattleSmokeTests` + `TacViewExporterTests` + `SeadBattleTests` canaries **survived without a re-pick**. Determinism: the latency, the range falloff, and the jamming load are pure functions of the geometry (no RNG draws added or removed), so same seed ⇒ same battle; the battle changes only through the degraded picture.
-  - **Battle impact** (modern battle, default seed, 10k ticks, vs the T3.2(c) baseline): launches 190 → 183, hits 7 → 4, misses 181 → 176, kills 3 → 1, decoys 32 → 40, blackouts 613 → 608, survivors 11/11 → 12/12. The degraded shared picture (stale + faint + jammed) makes fewer shared tracks launch-worthy, so pilots fire fewer missiles and the battle is slightly less lethal (fewer kills, more survivors) — the intended "degraded picture under jamming" outcome: networked fire control is real but no longer omniscient.
-  - **Docs**: `docs/architecture.md` — the tick-table data-link row + a "The data link is not ideal" paragraph in the honest-sensing section; `docs/adding-content.md` — the `hasDataLink` row (the latency/quality/jamming are code constants, not per-airframe data).
-  - **Next**: T3.2 is complete (a + b + c + e). On to T3.3 — spatial weather (moving fronts / wind shear, the *spatial* half of D1).
+- [x] **T3.2(e) — the data link is not ideal: latency, range quality falloff, and the degraded
+      picture under jamming** (2026-12-02). The final sub-part of T3.2 (roadmap 349–354), completing
+      the EW-depth task. The pre-T3.2(e) data link was ideal: instant, full quality, from any
+      distance. Now it is a real link with three honest limitations — all pure functions of the
+      geometry (no RNG, so the determinism contract holds):
+  - **Latency (1 s)**: a receiver merges the faction's picture from `DatalinkPhysics.Latency` (1 s)
+    ago — the link's one-way latency. `DataLink` keeps a per-faction ring buffer of (time, picture)
+    snapshots and each receiver merges the oldest still-buffered one, so a shared track's position
+    is stale by that much (a target has moved on by v·Latency since the snapshot was taken). Cold
+    start: while the battle is younger than the latency the delay ramps up over the first second.
+    The buffered contacts are fresh objects every tick (the sensor systems rebuild them and never
+    mutate an old one), so a snapshot is frozen history — safe to share read-only by every receiver
+    of the faction (a `MaxBuffered` count cap guards a caller that updates the link without
+    advancing the clock).
+  - **Range quality falloff**: each shared contact's quality is degraded by the range from the
+    *receiver* to the target — `DatalinkPhysics.QualityFactor(d) = 1/(1+(d/200 km)²)` (≈ 0.8 at 100
+    km, 0.5 at 200 km, 0.33 at 300 km, 0.2 at 400 km): a far track is a faint one. Measured
+    receiver→target (not receiver→sharer) to keep the pre-merged faction picture O(N·C).
+  - **Degraded picture under jamming**: enemy jammers near the *receiver* (inside their own
+    `JammerRange` envelope, read with the same X12 two-tick lag as the sensor model) load the
+    receiver's link — the sum of their loads (power adds incoherently) mapped through a new
+    `JammingPhysics.QualityFactor(load)` overload (`1/√(1+ΣLoad)`, air sensitivity 1.0). In the
+    merge zone, where the nearest enemy is jamming, a receiver's shared picture can fall far below
+    the launch bar even though the sharer's own picture is fine.
+  - **A live own fix always beats a relayed one** for the same target: the faction picture contains
+    the receiver's *own* contacts (relayed to themselves, delayed and degraded), and a momentary
+    quality dip must not let the stale self-copy win the merge (a live fix is strictly fresher). A
+    *coasted* own track (the receiver has lost sight) still loses to a fresher shared fix — the real
+    wingman case where the link has value. The receiver's own sensor contacts never cross the link,
+    so they are untouched by it.
+  - **The engagement picture stays instant** (who has a live long-range missile on whom): a coarse
+    coordination signal, and a missile's flight time dwarfs the 1 s link latency.
+  - **Tests (6 new; Core 549 → 555, suite 760 → 766)**: `DataLinkTests` (new) — the link-quality
+    curve (1.0 at 0, 0.5 at the half-range, monotone, > 0); no data link → no shared picture; the
+    shared quality falls with the receiver→target range (a near receiver gets ≈ the sharer's full
+    quality, a far one a strongly degraded track); the shared contacts are delayed by the latency (a
+    controlled 3 s flight: the receiver's shared track sits ~v·Latency behind the truth,
+    unambiguously stale); jamming near the receiver degrades the shared picture (the
+    received-quality ratio is exactly the jamming factor); and a jammer out of the receiver's
+    envelope does not degrade the link (the negative control).
+  - **Verification**: `dotnet build` 0 warnings; all 555 Core tests green including the Slow
+    full-battle canaries — the `BattleSmokeTests` + `TacViewExporterTests` + `SeadBattleTests`
+    canaries **survived without a re-pick**. Determinism: the latency, the range falloff, and the
+    jamming load are pure functions of the geometry (no RNG draws added or removed), so same seed ⇒
+    same battle; the battle changes only through the degraded picture.
+  - **Battle impact** (modern battle, default seed, 10k ticks, vs the T3.2(c) baseline): launches
+    190 → 183, hits 7 → 4, misses 181 → 176, kills 3 → 1, decoys 32 → 40, blackouts 613 → 608,
+    survivors 11/11 → 12/12. The degraded shared picture (stale + faint + jammed) makes fewer shared
+    tracks launch-worthy, so pilots fire fewer missiles and the battle is slightly less lethal
+    (fewer kills, more survivors) — the intended "degraded picture under jamming" outcome: networked
+    fire control is real but no longer omniscient.
+  - **Docs**: `docs/architecture.md` — the tick-table data-link row + a "The data link is not ideal"
+    paragraph in the honest-sensing section; `docs/adding-content.md` — the `hasDataLink` row (the
+    latency/quality/jamming are code constants, not per-airframe data).
+  - **Next**: T3.2 is complete (a + b + c + e). On to T3.3 — spatial weather (moving fronts / wind
+    shear, the *spatial* half of D1).
 
-- [x] **T3.2(c) — anti-radiation seeking: home-on-jam + ARM/SEAD** (2026-12-01). The third sub-part of T3.2 (roadmap 349–354). A new data-driven `MissileType.IsAntiRadiation` flag (loader-mapped) drives two roles that share "home on radiation":
-  - **Home-on-jam**: a ground-launched anti-radiation missile (the generic SAM, now `isAntiRadiation`) locks onto its target's *jammer* while it transmits — a bright beacon that gives the seeker a tighter lock (a fixed, range-independent error instead of the noisy RCS return). Jamming is a double-edged sword: it blinds the enemy's sensors (T3.2(a)) but beacons its missiles. A non-jamming target gives no beacon (the normal RCS lock) — which is what makes the quiet window (T3.2(b)) worth it: go silent and the enemy's missiles lose their bright beacon.
-  - **ARM/SEAD**: an air-launched anti-radiation missile (the ARM) selects and homes on the best radiating emitter (a ground SAM site, or a radiating aircraft) — SAM-priority, then nearest — and re-selects/goes-dark if its target stops radiating. The missile target now resolves to an aircraft **or** a ground unit, with a ground-aware proximity fuse and a static-target terminal Pk. A fixed ground asset (SAM site, radar) does not maneuver, so the seeker applies no velocity/acceleration lead to it (a stationary target's correct intercept is its current position; leading it on the filter's wobbling estimates would aim the missile tens of metres off).
-  - **Pilot SEAD trigger** (doctrine): the pilot's `TrySead` — if its own radar detects an enemy ground emitter inside the ARM's launch envelope and it carries an ARM, launch one (subject to a per-emitter 20 s cooldown). The picture is `Aircraft.GroundContacts` — ground emitters the radar detects — a *separate* list from the aircraft contacts (which feed air-to-air target acquisition, weapon selection, and the data link, and must not see ground units). This works even while the aircraft is jamming (its jamming blinds the *ground* radar to it, not the reverse) — which is what lets a SEAD platform find the threat it is there to suppress. `ChooseWeapon`/`InWeaponEnvelope` (the air-to-air selection) exclude anti-radiation missiles (the ARM is a SEAD/ground weapon, not an air-to-air candidate).
-  - **Ground-emitter detection** (sensing): the aircraft's own radar detects radiating ground emitters (SAM sites, radars) within range + line-of-sight into `Aircraft.GroundContacts`. A ground unit is only detectable while it radiates (radar on); a silent or destroyed emitter gives no return. A detected ground unit is stationary + fixed, so its contact holds the true position (no sensor-noise draw — a pure function of geometry, keeping the battle deterministic). Only the SEAD trigger reads this list.
-  - **Data**: `arm.json` (a HARM-like ARM; the launch range is 150 km — a long-range stand-in so SEAD reaches the emitters a platform actually gets near in the 400 km modern box, where the platforms meet mid-box ≈120+ km from the enemy's airfield-corner emitters; a real HARM is far shorter, and the named real-world ARMs are a TODO) + `sam.json` marked anti-radiation (home-on-jam). The F-15EX and Su-30SM each carry 2 ARMs (the natural SEAD platforms).
-  - **Tests (10 new, 1 bound raised; Core 539 → 549, suite 750 → 760)**: `AntiRadiationTests` (9 — the roadmap's named *an ARM homes on a radiating SAM*, SAM-priority over nearer emitters, home-on-jam (the beacon tightens the lock), a non-jamming target gets no beacon, re-select/goes-dark, and the control that a normal seeker is unaffected by the target's jammer); `SeadBattleTests` (new Slow canary — SEAD actually happens in the modern battle: at least one ARM is launched and at least one ground emitter is destroyed); `JsonLoadingTests` (25 missiles; the launch-range plausibility cap raised 120 → 160 km for the long-range ARM).
-  - **Verification**: `dotnet build` 0 warnings; all 549 Core tests green including the Slow full-battle canaries — the six `BattleSmokeTests` + the `TacViewExporterTests` canary **survived without a re-pick**, + the new `SeadBattleTests`. Determinism: the ground-emitter detection and the SEAD trigger are pure state reads (no RNG draws added or removed), so same seed ⇒ same battle.
-  - **Battle impact** (modern battle, default seed, 10k ticks, vs the T3.2(b) baseline): launches 190 → 190, hits 5 → 7, misses 185 → 181, kills 2 → 3, decoys 29 → 32, blackouts 624 → 613, survivors 11/11 → 11/11. **SEAD now happens**: the F-15EX (Blue) launches 4 ARMs at the Red SAM Battery and destroys it, suppressing the enemy's ground air defense (the extra kill is that battery). The Su-30SM (Red) carries ARMs but never fires them — its 150 km radar just misses the enemy emitters (156+ km), so only the F-15EX (180 km radar) is a SEAD platform in this battle.
-  - **Docs**: `docs/architecture.md` — anti-radiation seeking (home-on-jam + ARM/SEAD) in the weapons section + ground-emitter detection in the honest-sensing section; `docs/adding-content.md` — the `isAntiRadiation` field + the ARM.
-  - **Next**: the remaining T3.2 sub-part(s) — datalink latency + quality loss with range, and a degraded picture under jamming.
+- [x] **T3.2(c) — anti-radiation seeking: home-on-jam + ARM/SEAD** (2026-12-01). The third sub-part
+      of T3.2 (roadmap 349–354). A new data-driven `MissileType.IsAntiRadiation` flag
+      (loader-mapped) drives two roles that share "home on radiation":
+  - **Home-on-jam**: a ground-launched anti-radiation missile (the generic SAM, now
+    `isAntiRadiation`) locks onto its target's *jammer* while it transmits — a bright beacon that
+    gives the seeker a tighter lock (a fixed, range-independent error instead of the noisy RCS
+    return). Jamming is a double-edged sword: it blinds the enemy's sensors (T3.2(a)) but beacons
+    its missiles. A non-jamming target gives no beacon (the normal RCS lock) — which is what makes
+    the quiet window (T3.2(b)) worth it: go silent and the enemy's missiles lose their bright
+    beacon.
+  - **ARM/SEAD**: an air-launched anti-radiation missile (the ARM) selects and homes on the best
+    radiating emitter (a ground SAM site, or a radiating aircraft) — SAM-priority, then nearest —
+    and re-selects/goes-dark if its target stops radiating. The missile target now resolves to an
+    aircraft **or** a ground unit, with a ground-aware proximity fuse and a static-target terminal
+    Pk. A fixed ground asset (SAM site, radar) does not maneuver, so the seeker applies no
+    velocity/acceleration lead to it (a stationary target's correct intercept is its current
+    position; leading it on the filter's wobbling estimates would aim the missile tens of metres
+    off).
+  - **Pilot SEAD trigger** (doctrine): the pilot's `TrySead` — if its own radar detects an enemy
+    ground emitter inside the ARM's launch envelope and it carries an ARM, launch one (subject to a
+    per-emitter 20 s cooldown). The picture is `Aircraft.GroundContacts` — ground emitters the radar
+    detects — a *separate* list from the aircraft contacts (which feed air-to-air target
+    acquisition, weapon selection, and the data link, and must not see ground units). This works
+    even while the aircraft is jamming (its jamming blinds the *ground* radar to it, not the
+    reverse) — which is what lets a SEAD platform find the threat it is there to suppress.
+    `ChooseWeapon`/`InWeaponEnvelope` (the air-to-air selection) exclude anti-radiation missiles
+    (the ARM is a SEAD/ground weapon, not an air-to-air candidate).
+  - **Ground-emitter detection** (sensing): the aircraft's own radar detects radiating ground
+    emitters (SAM sites, radars) within range + line-of-sight into `Aircraft.GroundContacts`. A
+    ground unit is only detectable while it radiates (radar on); a silent or destroyed emitter gives
+    no return. A detected ground unit is stationary + fixed, so its contact holds the true position
+    (no sensor-noise draw — a pure function of geometry, keeping the battle deterministic). Only the
+    SEAD trigger reads this list.
+  - **Data**: `arm.json` (a HARM-like ARM; the launch range is 150 km — a long-range stand-in so
+    SEAD reaches the emitters a platform actually gets near in the 400 km modern box, where the
+    platforms meet mid-box ≈120+ km from the enemy's airfield-corner emitters; a real HARM is far
+    shorter, and the named real-world ARMs are a TODO) + `sam.json` marked anti-radiation
+    (home-on-jam). The F-15EX and Su-30SM each carry 2 ARMs (the natural SEAD platforms).
+  - **Tests (10 new, 1 bound raised; Core 539 → 549, suite 750 → 760)**: `AntiRadiationTests` (9 —
+    the roadmap's named *an ARM homes on a radiating SAM*, SAM-priority over nearer emitters,
+    home-on-jam (the beacon tightens the lock), a non-jamming target gets no beacon,
+    re-select/goes-dark, and the control that a normal seeker is unaffected by the target's jammer);
+    `SeadBattleTests` (new Slow canary — SEAD actually happens in the modern battle: at least one
+    ARM is launched and at least one ground emitter is destroyed); `JsonLoadingTests` (25 missiles;
+    the launch-range plausibility cap raised 120 → 160 km for the long-range ARM).
+  - **Verification**: `dotnet build` 0 warnings; all 549 Core tests green including the Slow
+    full-battle canaries — the six `BattleSmokeTests` + the `TacViewExporterTests` canary **survived
+    without a re-pick**, + the new `SeadBattleTests`. Determinism: the ground-emitter detection and
+    the SEAD trigger are pure state reads (no RNG draws added or removed), so same seed ⇒ same
+    battle.
+  - **Battle impact** (modern battle, default seed, 10k ticks, vs the T3.2(b) baseline): launches
+    190 → 190, hits 5 → 7, misses 185 → 181, kills 2 → 3, decoys 29 → 32, blackouts 624 → 613,
+    survivors 11/11 → 11/11. **SEAD now happens**: the F-15EX (Blue) launches 4 ARMs at the Red SAM
+    Battery and destroys it, suppressing the enemy's ground air defense (the extra kill is that
+    battery). The Su-30SM (Red) carries ARMs but never fires them — its 150 km radar just misses the
+    enemy emitters (156+ km), so only the F-15EX (180 km radar) is a SEAD platform in this battle.
+  - **Docs**: `docs/architecture.md` — anti-radiation seeking (home-on-jam + ARM/SEAD) in the
+    weapons section + ground-emitter detection in the honest-sensing section;
+    `docs/adding-content.md` — the `isAntiRadiation` field + the ARM.
+  - **Next**: the remaining T3.2 sub-part(s) — datalink latency + quality loss with range, and a
+    degraded picture under jamming.
 
-- [x] **T3.2(b) — jammer scheduling: the pilot drives the jammer** (2026-12-01). The second sub-part of T3.2 (roadmap 349–354). The pre-T3.2(b) jammer was a threat reflex: the EW suite switched it on while *it* sensed a radar threat, so it blinked off the moment the RWR picture went quiet — including the 3 s coast gap after the last real fix, a window in which the enemy radar could re-acquire the jet unjammed. Now the **pilot is the scheduler and the suite is the actuator + emission discipline**:
-  - **Pilot scheduling**: new runtime state `Aircraft.JammerOn` (the T2.4b `RadarOn` pattern, now for the jammer). The pilot sets it each tick: on while a radar threat is present (an RWR alert, a ground-RWR alert, or an inbound missile), held for a **5 s quiet window** after the last warning, then dark. The window bridges the 3 s coast gap of the RWR picture, so the jammer stays on ~8 s after the last real fix — long enough that the enemy radar cannot re-acquire in the coast gap. The scheduling runs even while the pilot is unconscious (a semi-automatic defense, like the countermeasures: an unconscious pilot's last intent decays via the quiet window rather than latching on forever), and a destroyed/landed jet stops jamming.
-  - **Suite gate**: `Jamming = JammerRange > 0 && a.JammerOn && (a.RadarOn || InboundMissile != null)` — the threat-presence term moves to the pilot (the hold), the T2.4b stealth discipline stays in the suite (single source of truth): a silent stealth jet keeps its jammer dark even when the pilot has it scheduled on, except when a missile is inbound (self-protection beats stealth).
-  - **Lag (X12, now two ticks)**: the suites read the pilot's *previous-tick* decision (they run earlier in the tick, same deliberate-lag pattern as `RadarOn`), and the sensors read the suites' previous-tick output — so the jamming effect lags the pilot's decision by two ticks (200 ms). Deliberate, not a bug: the RWR depends on the sensor picture, which depends on the jamming, which depends on the RWR — reordering would close a feedback loop. The jammer's state changes over seconds, not ticks, so the lag is harmless.
-  - **Tests (6 new, 8 updated; Core 533 → 539, suite 744 → 750)**: `ElectronicWarfareTests` — all six run real ticks through the full pipeline (sensors → RWR picture → EW suite → pilot): no radar threat → the jammer stays dark; a tracked jet turns it on (RWR alert → `JammerOn` → `Jamming`); the quiet window (a tracked jet whose enemy radar goes dark: the alert coasts 3 s, the jammer holds through the coast + 5 s window, then goes dark); a silent stealth jet against a ground radar (pilot schedules on, suite discipline keeps it dark; an inbound missile flips the suite to jamming — self-protection beats stealth); an airframe without a jammer never jams even when tracked; a destroyed jet stops jamming (radar + jammer dark together). The seven pre-existing jamming tests (the unit (a) burn-through/quality/envelope tests, the stealth-discipline tests, `SensorSystemTests.Jamming_Degrades_Radar_Range`) now express the pilot's intent by presetting `JammerOn` — the suite no longer self-derives threat presence.
-  - **Verification**: `dotnet build` 0 warnings; all 750 tests green including all 7 Slow canaries — `TacViewExporterTests` (seed 7, re-picked in T3.2(a)) **survived without a re-pick**. Determinism: the scheduling is a pure function of the warning history and dt (no RNG draws added or removed), so same seed ⇒ same battle.
-  - **Battle impact** (modern battle, default seed, 10k ticks, vs the T3.2(a) baseline): launches 190 → 190, hits 5 → 5, misses 185 → 185, kills 2 → 2, decoys 29 → 29, blackouts 624 → 624, survivors 11/11 → 11/11 — **every metric identical**. An instrumented battle explains why: the scheduling changes the jammer's *timing*, not its *duty cycle*, in this fight. The only difference is 18 single-tick onset lags — the jammer is dark for one tick at the start of each first tracking episode (the pilot's decision reaches the suite one tick late, the same deliberate-lag pattern as T2.4b's `RadarOn`) — all in the first 170 s, none of them changing any outcome. The quiet window never fires for the 18 non-stealth jets: in a dense 12v12 + ground-radar battle a first-detected jet is tracked continuously (at least one enemy radar always holds a fix, so the hold is always refreshed). For the 6 stealth jets it fires 385 times, but the emission discipline masks it (a silent jet keeps the jammer dark either way). The quiet window matters in *sparse* engagements — the pinned unit tests (a single-radar 1v1) — where it bridges the 3 s coast gap so the enemy radar cannot re-acquire unjammed.
-  - **Docs**: `docs/architecture.md` — the tick-table EW + pilot rows, the "Jamming and burn-through" paragraph (the scheduling + quiet window), the emission-control paragraph (both runtime states, the discipline on top of the schedule), the X12 two-tick note; `docs/adding-content.md` — the `jammerRange` row (a jammer gets the scheduling automatically) and the emission-control section.
-  - **Next**: T3.2(c) — home-on-jam: the roadmap's test *an ARM homes on a radiating SAM* (a missile that can track the jammer's emission when its own target is lost).
+- [x] **T3.2(b) — jammer scheduling: the pilot drives the jammer** (2026-12-01). The second sub-part
+      of T3.2 (roadmap 349–354). The pre-T3.2(b) jammer was a threat reflex: the EW suite switched
+      it on while *it* sensed a radar threat, so it blinked off the moment the RWR picture went
+      quiet — including the 3 s coast gap after the last real fix, a window in which the enemy radar
+      could re-acquire the jet unjammed. Now the **pilot is the scheduler and the suite is the
+      actuator + emission discipline**:
+  - **Pilot scheduling**: new runtime state `Aircraft.JammerOn` (the T2.4b `RadarOn` pattern, now
+    for the jammer). The pilot sets it each tick: on while a radar threat is present (an RWR alert,
+    a ground-RWR alert, or an inbound missile), held for a **5 s quiet window** after the last
+    warning, then dark. The window bridges the 3 s coast gap of the RWR picture, so the jammer stays
+    on ~8 s after the last real fix — long enough that the enemy radar cannot re-acquire in the
+    coast gap. The scheduling runs even while the pilot is unconscious (a semi-automatic defense,
+    like the countermeasures: an unconscious pilot's last intent decays via the quiet window rather
+    than latching on forever), and a destroyed/landed jet stops jamming.
+  - **Suite gate**: `Jamming = JammerRange > 0 && a.JammerOn && (a.RadarOn || InboundMissile !=
+    null)` — the threat-presence term moves to the pilot (the hold), the T2.4b stealth discipline
+    stays in the suite (single source of truth): a silent stealth jet keeps its jammer dark even
+    when the pilot has it scheduled on, except when a missile is inbound (self-protection beats
+    stealth).
+  - **Lag (X12, now two ticks)**: the suites read the pilot's *previous-tick* decision (they run
+    earlier in the tick, same deliberate-lag pattern as `RadarOn`), and the sensors read the suites'
+    previous-tick output — so the jamming effect lags the pilot's decision by two ticks (200 ms).
+    Deliberate, not a bug: the RWR depends on the sensor picture, which depends on the jamming,
+    which depends on the RWR — reordering would close a feedback loop. The jammer's state changes
+    over seconds, not ticks, so the lag is harmless.
+  - **Tests (6 new, 8 updated; Core 533 → 539, suite 744 → 750)**: `ElectronicWarfareTests` — all
+    six run real ticks through the full pipeline (sensors → RWR picture → EW suite → pilot): no
+    radar threat → the jammer stays dark; a tracked jet turns it on (RWR alert → `JammerOn` →
+    `Jamming`); the quiet window (a tracked jet whose enemy radar goes dark: the alert coasts 3 s,
+    the jammer holds through the coast + 5 s window, then goes dark); a silent stealth jet against a
+    ground radar (pilot schedules on, suite discipline keeps it dark; an inbound missile flips the
+    suite to jamming — self-protection beats stealth); an airframe without a jammer never jams even
+    when tracked; a destroyed jet stops jamming (radar + jammer dark together). The seven
+    pre-existing jamming tests (the unit (a) burn-through/quality/envelope tests, the
+    stealth-discipline tests, `SensorSystemTests.Jamming_Degrades_Radar_Range`) now express the
+    pilot's intent by presetting `JammerOn` — the suite no longer self-derives threat presence.
+  - **Verification**: `dotnet build` 0 warnings; all 750 tests green including all 7 Slow canaries —
+    `TacViewExporterTests` (seed 7, re-picked in T3.2(a)) **survived without a re-pick**.
+    Determinism: the scheduling is a pure function of the warning history and dt (no RNG draws added
+    or removed), so same seed ⇒ same battle.
+  - **Battle impact** (modern battle, default seed, 10k ticks, vs the T3.2(a) baseline): launches
+    190 → 190, hits 5 → 5, misses 185 → 185, kills 2 → 2, decoys 29 → 29, blackouts 624 → 624,
+    survivors 11/11 → 11/11 — **every metric identical**. An instrumented battle explains why: the
+    scheduling changes the jammer's *timing*, not its *duty cycle*, in this fight. The only
+    difference is 18 single-tick onset lags — the jammer is dark for one tick at the start of each
+    first tracking episode (the pilot's decision reaches the suite one tick late, the same
+    deliberate-lag pattern as T2.4b's `RadarOn`) — all in the first 170 s, none of them changing any
+    outcome. The quiet window never fires for the 18 non-stealth jets: in a dense 12v12 +
+    ground-radar battle a first-detected jet is tracked continuously (at least one enemy radar
+    always holds a fix, so the hold is always refreshed). For the 6 stealth jets it fires 385 times,
+    but the emission discipline masks it (a silent jet keeps the jammer dark either way). The quiet
+    window matters in *sparse* engagements — the pinned unit tests (a single-radar 1v1) — where it
+    bridges the 3 s coast gap so the enemy radar cannot re-acquire unjammed.
+  - **Docs**: `docs/architecture.md` — the tick-table EW + pilot rows, the "Jamming and
+    burn-through" paragraph (the scheduling + quiet window), the emission-control paragraph (both
+    runtime states, the discipline on top of the schedule), the X12 two-tick note;
+    `docs/adding-content.md` — the `jammerRange` row (a jammer gets the scheduling automatically)
+    and the emission-control section.
+  - **Next**: T3.2(c) — home-on-jam: the roadmap's test *an ARM homes on a radiating SAM* (a missile
+    that can track the jammer's emission when its own target is lost).
 
-- [x] **T3.2(a) — jamming physics: jammer power, burn-through range, quality degradation** (2026-12-01). The first sub-part of T3.2 (roadmap 349–354, split a–e). The jammer replaces the pre-T3.2 flat model (a fixed ×0.5 range / ×0.35-quality factor anywhere inside the jammer's envelope) with a range-dependent one:
-  - **Jammer power (data)**: new `AircraftModel.JammerPower` (watts) + JSON `jammerPower`; all 18 jammer-equipped airframes declare 3000 W (the "standard airborne noise jammer"). Loader fallback: a declared jammer with an unset power falls back to the standard 3 kW (pre-T3.2 files keep jamming); an airframe without a jammer range has no power either, whatever the field says.
-  - **Burn-through range** (`JammingPhysics`, a new pure-function module in `EW/`): the jammer sits on the target, so its noise (∝ 1/R²) and the target's return (∝ 1/R⁴) arrive at the radar together; detection requires the return to beat the *combined* floor (noise + jamming), which yields a single burn-through radius — `R₀/√x` where `x² = 1 + c·x` and `c` is the jamming load at the unjammed range `R₀` (RCS aspect, clutter, notch, and weather already folded in). It reduces to `R₀` without a jammer and approaches `R₀/√c` in the strong-jamming limit. The air radar, the ground radar, and the `RecordLockLoss` telemetry all consume it (applied after the clutter/notch factors, so the physics sees the radar's full unjammed range; the one-tick-lagged jammer read is unchanged — X12).
-  - **Quality degradation**: a track's quality degrades with the jamming load at the contact's range — `1/√(1+load)` (the square root reflects the radar's clutter/MTI processing resisting the jamming: confidence falls slower than the raw SNR) — and the base quality ramp is normalized by the burn-through radius, so a jammed track is worst close in, exactly where the jammer's signal is strongest. Ground radars are twice as jamming-sensitive as air radars (a large dish gathers more of the noise; calibrated to the pre-T3.2 flat factors: ground ×0.35 vs air ×0.5).
-  - **Calibration**: a reference jammer (1 kW) imposes a unit load on a standard radar at the reference range (30 km); the standard jammer is 3 kW, so at 30 km its quality factor is exactly 1/√4 = 0.5 — the same magnitude as the pre-T3.2 flat air factor (the ground factor lands at 1/√7 ≈ 0.38, near the old 0.35). The Fencer canary (RCS 0.05 → unjammed range 21.3 km; standard jammer) burns through at ≈ 8.6 km — a ~60% range cut, vs the old flat 50%.
-  - **Tests (17 new, 1 rewritten; Core 516 → 533, suite 727 → 744)**: `JammingPhysicsTests` (new) — the load's anchors and 1/R² decay, power/sensitivity scaling, burn-through identity/monotonicity/strong-jamming asymptote, the 33 km calibration anchor, ground < air; quality-factor anchors (1 without jamming, 0.5 at 30 km) and worst-close-in monotonicity. `ElectronicWarfareTests` — the roadmap test *burn-through at the predicted range* (a 30 kW jammer: a target at 0.8×R_bt stays in the picture, one at 1.2×R_bt is lost); quality falls with the load (pinned to the exact factor, base ramp normalized by the burn-through radius); a ground radar loses a jamming target sooner than an air radar (80 km radar, 70 km target, heading chosen so the loss is the burn-through alone, not the Doppler notch); a target outside the jammer envelope is not jammed (quality unchanged). `SensorSystemTests` — `Jamming_Degrades_Radar_Range` rewritten to the new model (a 40 km target, inside the unjammed 45 km but outside the ≈ 33 km burn-through radius, drops out). `JsonLoadingTests` — `jammerPower` round-trip, documented defaults (no jammer → 0 whatever the field says), the standard-jammer fallback, and a jammed-airframe power-consistency check over all 34 shipped airframes. `SimFixture.ConvModel` gains a `jammerPower` parameter (same fallback as the loader).
-  - **Verification**: `dotnet build` 0 warnings; all 744 tests green including all 7 Slow canaries — the six `BattleSmokeTests` canaries resolve as before; `TacViewExporterTests.Projectiles_Are_Removed_And_Platforms_Get_Destroyed` needed a one-time seed re-pick (11 → 7): jamming reshapes every battle, and the previous seed's 10k-tick battle now ends 0 kills, while seed 7 reliably produces five platform deaths (a 40-seed sweep: 36/40 still produce a kill — a higher floor than T3.1(b)'s 28/40, but fewer kills per battle; lethality is reduced, not collapsed). Determinism: the model is a pure function of geometry (no RNG draws added or removed), so same seed ⇒ same picture.
-  - **Battle impact** (modern battle, default seed, 10k ticks, vs the T3.1(c) baseline): launches 201 → 190, hits 5 → 5, misses 192 → 185, kills 2 → 2, decoys 54 → 29, blackouts 676 → 624, survivors 12/10 → 11/11 — lethality preserved; the battle is slightly less active, and the decoy count nearly halves. The mechanism: a jamming target's radar track sits below the launch bar at close range (the jammer's load is strongest there), so radar-guided missiles on a jamming target become a long-range shot rather than the norm — the intended T3.2 outcome: jamming defends the close-in fight and motivates SEAD (unit (d)).
-  - **Docs**: `docs/architecture.md` — a "Jamming and burn-through" paragraph in the honest-sensing section (the model, the calibration, the practical consequence), the tick-table EW row, and an update to the T3.1c quality-bar note; `docs/adding-content.md` — the `jammerPower` field + example.
-  - **Next**: T3.2(b) — jammer scheduling: a pilot-driven `JammerOn` (mirroring the T2.4b `RadarOn` pattern) so a jet jams only when it pays, not for the whole battle.
+- [x] **T3.2(a) — jamming physics: jammer power, burn-through range, quality degradation**
+      (2026-12-01). The first sub-part of T3.2 (roadmap 349–354, split a–e). The jammer replaces the
+      pre-T3.2 flat model (a fixed ×0.5 range / ×0.35-quality factor anywhere inside the jammer's
+      envelope) with a range-dependent one:
+  - **Jammer power (data)**: new `AircraftModel.JammerPower` (watts) + JSON `jammerPower`; all 18
+    jammer-equipped airframes declare 3000 W (the "standard airborne noise jammer"). Loader
+    fallback: a declared jammer with an unset power falls back to the standard 3 kW (pre-T3.2 files
+    keep jamming); an airframe without a jammer range has no power either, whatever the field says.
+  - **Burn-through range** (`JammingPhysics`, a new pure-function module in `EW/`): the jammer sits
+    on the target, so its noise (∝ 1/R²) and the target's return (∝ 1/R⁴) arrive at the radar
+    together; detection requires the return to beat the *combined* floor (noise + jamming), which
+    yields a single burn-through radius — `R₀/√x` where `x² = 1 + c·x` and `c` is the jamming load
+    at the unjammed range `R₀` (RCS aspect, clutter, notch, and weather already folded in). It
+    reduces to `R₀` without a jammer and approaches `R₀/√c` in the strong-jamming limit. The air
+    radar, the ground radar, and the `RecordLockLoss` telemetry all consume it (applied after the
+    clutter/notch factors, so the physics sees the radar's full unjammed range; the one-tick-lagged
+    jammer read is unchanged — X12).
+  - **Quality degradation**: a track's quality degrades with the jamming load at the contact's range
+    — `1/√(1+load)` (the square root reflects the radar's clutter/MTI processing resisting the
+    jamming: confidence falls slower than the raw SNR) — and the base quality ramp is normalized by
+    the burn-through radius, so a jammed track is worst close in, exactly where the jammer's signal
+    is strongest. Ground radars are twice as jamming-sensitive as air radars (a large dish gathers
+    more of the noise; calibrated to the pre-T3.2 flat factors: ground ×0.35 vs air ×0.5).
+  - **Calibration**: a reference jammer (1 kW) imposes a unit load on a standard radar at the
+    reference range (30 km); the standard jammer is 3 kW, so at 30 km its quality factor is exactly
+    1/√4 = 0.5 — the same magnitude as the pre-T3.2 flat air factor (the ground factor lands at 1/√7
+    ≈ 0.38, near the old 0.35). The Fencer canary (RCS 0.05 → unjammed range 21.3 km; standard
+    jammer) burns through at ≈ 8.6 km — a ~60% range cut, vs the old flat 50%.
+  - **Tests (17 new, 1 rewritten; Core 516 → 533, suite 727 → 744)**: `JammingPhysicsTests` (new) —
+    the load's anchors and 1/R² decay, power/sensitivity scaling, burn-through
+    identity/monotonicity/strong-jamming asymptote, the 33 km calibration anchor, ground < air;
+    quality-factor anchors (1 without jamming, 0.5 at 30 km) and worst-close-in monotonicity.
+    `ElectronicWarfareTests` — the roadmap test *burn-through at the predicted range* (a 30 kW
+    jammer: a target at 0.8×R_bt stays in the picture, one at 1.2×R_bt is lost); quality falls with
+    the load (pinned to the exact factor, base ramp normalized by the burn-through radius); a ground
+    radar loses a jamming target sooner than an air radar (80 km radar, 70 km target, heading chosen
+    so the loss is the burn-through alone, not the Doppler notch); a target outside the jammer
+    envelope is not jammed (quality unchanged). `SensorSystemTests` — `Jamming_Degrades_Radar_Range`
+    rewritten to the new model (a 40 km target, inside the unjammed 45 km but outside the ≈ 33 km
+    burn-through radius, drops out). `JsonLoadingTests` — `jammerPower` round-trip, documented
+    defaults (no jammer → 0 whatever the field says), the standard-jammer fallback, and a
+    jammed-airframe power-consistency check over all 34 shipped airframes. `SimFixture.ConvModel`
+    gains a `jammerPower` parameter (same fallback as the loader).
+  - **Verification**: `dotnet build` 0 warnings; all 744 tests green including all 7 Slow canaries —
+    the six `BattleSmokeTests` canaries resolve as before;
+    `TacViewExporterTests.Projectiles_Are_Removed_And_Platforms_Get_Destroyed` needed a one-time
+    seed re-pick (11 → 7): jamming reshapes every battle, and the previous seed's 10k-tick battle
+    now ends 0 kills, while seed 7 reliably produces five platform deaths (a 40-seed sweep: 36/40
+    still produce a kill — a higher floor than T3.1(b)'s 28/40, but fewer kills per battle;
+    lethality is reduced, not collapsed). Determinism: the model is a pure function of geometry (no
+    RNG draws added or removed), so same seed ⇒ same picture.
+  - **Battle impact** (modern battle, default seed, 10k ticks, vs the T3.1(c) baseline): launches
+    201 → 190, hits 5 → 5, misses 192 → 185, kills 2 → 2, decoys 54 → 29, blackouts 676 → 624,
+    survivors 12/10 → 11/11 — lethality preserved; the battle is slightly less active, and the decoy
+    count nearly halves. The mechanism: a jamming target's radar track sits below the launch bar at
+    close range (the jammer's load is strongest there), so radar-guided missiles on a jamming target
+    become a long-range shot rather than the norm — the intended T3.2 outcome: jamming defends the
+    close-in fight and motivates SEAD (unit (d)).
+  - **Docs**: `docs/architecture.md` — a "Jamming and burn-through" paragraph in the honest-sensing
+    section (the model, the calibration, the practical consequence), the tick-table EW row, and an
+    update to the T3.1c quality-bar note; `docs/adding-content.md` — the `jammerPower` field +
+    example.
+  - **Next**: T3.2(b) — jammer scheduling: a pilot-driven `JammerOn` (mirroring the T2.4b `RadarOn`
+    pattern) so a jet jams only when it pays, not for the whole battle.
 
-- [x] **T3.1(c) — skill effects: track quality, shot discipline, and reaction variance** (2026-11-30). The third and final sub-part of T3.1 (roadmap task 11, split a–c). Skill now shapes how a pilot works the fight, in three places:
-  - **Track quality**: a better pilot gets a better track out of the same sensor — the observer's skill scales their radar contact quality (×0.85 at skill 0 .. ×1.15 at skill 1, **1.0 at the default 0.5, so a default-skill pilot is unchanged**). The quality is the observer's *effective* track quality (sensor × pilot), which is what the launch gate, the per-target best-contact selection, and the data-link merge consume (a better pilot's track wins the merge; no guidance-path changes).
-  - **Shot discipline (the T1.5 bar, inverted per user decision)**: `MinQualityForSkill = 0.35 + 0.20·skill` — a poor pilot fires on whatever track it has (0.35 at skill 0), a top-skill pilot holds fire until the track is good (0.55 at skill 1; 0.45 at the default 0.5 — the same bar as before). Unjammed radar tracks are always ≥ 0.6, so the bar only really bites on **jammed tracks (0.3–0.5)**: a sloppy pilot fires on a marginal jammed track, an expert waits for the jam to weaken. The pinned T1.5 tests in `SensorSystemTests` and `WeaponsSystemTests` were rewritten to the inverted direction.
-  - **Reaction variance**: a poor pilot is not only slow but *inconsistent* — when the reaction gate (T1.4) arms a decision it stretches the delay by a uniform draw from the battle RNG (`sim.Rng`): ±30% on a deliberate decision, ±15% on a trained reflex (evade/SAM break) at skill 0, shrinking linearly to **zero at skill 1** (a top-skill pilot is exactly on time — no variance, no draw). The draw happens once per armed decision; a re-trigger of what is already pending consumes none (the priority check runs first), so same seed ⇒ same draws ⇒ same battle.
-  - **Tests (5 new, 2 rewritten; Core 505 → 509 non-Slow, suite 716 → 720)**: `SensorSystemTests` — the inverted threshold values (0.35/0.45/0.55, monotonic the other way); the roadmap test *a low-skill pilot shoots on a poor track* (a jammed 0.4 track is launch-worthy at skill 0, rejected at skill 1); and a real sensor scan where two observers with the same radar see the same target — the better pilot's track has higher quality. `PilotTests` — a skill-0 pilot's reaction-time variance stays within the ±30%/±15% bands and really spreads (reflexes less than deliberate), while a top-skill pilot is exactly 1.0 every draw; and determinism (two same-seed battles with a non-zero reaction time ⇒ identical state trajectories). `WeaponsSystemTests` — the T1.5 launch-gate test inverted (a 0.40 track launches for a skill-0 pilot, is rejected for a skill-1 one). The unit (b) end-to-end RTB test window was widened (4.0 → 5.0 s) to cover the variance band.
-  - **Verification**: `dotnet build` 0 warnings; all 720 non-Slow tests green (every pinned T1.4 gate test, the G-LOC/SA suites, and all three BFM regression battles pass unchanged — their timing windows sit outside the variance band); all 7 Slow full-battle canaries green, and this time the TacView canary (seed 11, re-picked in T3.1b) **survived without a re-pick**. Determinism: two runs of the modern battle (default seed, 10k ticks) are byte-identical (4206 event lines, zero diff).
-  - **Battle impact** (modern battle, default seed, 10k ticks, vs the T3.1(b) baseline): hits 4 → 5, launches 198 → 201, misses 194 → 192, kills 3 → 2 (MiG-29 2 by F-22 1, Su-35S 1 by F-15EX 1), blackouts 621 → 676, decoys 35 → 54, survivors 12/9 → 12/10 — lethality preserved, the battle slightly more active (more maneuver starts: 1265 → 1404), no collapse.
-  - **Docs**: `docs/architecture.md` — a skill-effects paragraph in the pilot section (the three effects, the arm-time draw rule, the determinism argument).
-  - **Next**: T3.1 is complete (a + b + c). On to the Tier 3 measurement loop (roadmap 408–413): outcome bands, cross-platform determinism, performance budget.
+- [x] **T3.1(c) — skill effects: track quality, shot discipline, and reaction variance**
+      (2026-11-30). The third and final sub-part of T3.1 (roadmap task 11, split a–c). Skill now
+      shapes how a pilot works the fight, in three places:
+  - **Track quality**: a better pilot gets a better track out of the same sensor — the observer's
+    skill scales their radar contact quality (×0.85 at skill 0 .. ×1.15 at skill 1, **1.0 at the
+    default 0.5, so a default-skill pilot is unchanged**). The quality is the observer's *effective*
+    track quality (sensor × pilot), which is what the launch gate, the per-target best-contact
+    selection, and the data-link merge consume (a better pilot's track wins the merge; no
+    guidance-path changes).
+  - **Shot discipline (the T1.5 bar, inverted per user decision)**: `MinQualityForSkill = 0.35 +
+    0.20·skill` — a poor pilot fires on whatever track it has (0.35 at skill 0), a top-skill pilot
+    holds fire until the track is good (0.55 at skill 1; 0.45 at the default 0.5 — the same bar as
+    before). Unjammed radar tracks are always ≥ 0.6, so the bar only really bites on **jammed tracks
+    (0.3–0.5)**: a sloppy pilot fires on a marginal jammed track, an expert waits for the jam to
+    weaken. The pinned T1.5 tests in `SensorSystemTests` and `WeaponsSystemTests` were rewritten to
+    the inverted direction.
+  - **Reaction variance**: a poor pilot is not only slow but *inconsistent* — when the reaction gate
+    (T1.4) arms a decision it stretches the delay by a uniform draw from the battle RNG (`sim.Rng`):
+    ±30% on a deliberate decision, ±15% on a trained reflex (evade/SAM break) at skill 0, shrinking
+    linearly to **zero at skill 1** (a top-skill pilot is exactly on time — no variance, no draw).
+    The draw happens once per armed decision; a re-trigger of what is already pending consumes none
+    (the priority check runs first), so same seed ⇒ same draws ⇒ same battle.
+  - **Tests (5 new, 2 rewritten; Core 505 → 509 non-Slow, suite 716 → 720)**: `SensorSystemTests` —
+    the inverted threshold values (0.35/0.45/0.55, monotonic the other way); the roadmap test *a
+    low-skill pilot shoots on a poor track* (a jammed 0.4 track is launch-worthy at skill 0,
+    rejected at skill 1); and a real sensor scan where two observers with the same radar see the
+    same target — the better pilot's track has higher quality. `PilotTests` — a skill-0 pilot's
+    reaction-time variance stays within the ±30%/±15% bands and really spreads (reflexes less than
+    deliberate), while a top-skill pilot is exactly 1.0 every draw; and determinism (two same-seed
+    battles with a non-zero reaction time ⇒ identical state trajectories). `WeaponsSystemTests` —
+    the T1.5 launch-gate test inverted (a 0.40 track launches for a skill-0 pilot, is rejected for a
+    skill-1 one). The unit (b) end-to-end RTB test window was widened (4.0 → 5.0 s) to cover the
+    variance band.
+  - **Verification**: `dotnet build` 0 warnings; all 720 non-Slow tests green (every pinned T1.4
+    gate test, the G-LOC/SA suites, and all three BFM regression battles pass unchanged — their
+    timing windows sit outside the variance band); all 7 Slow full-battle canaries green, and this
+    time the TacView canary (seed 11, re-picked in T3.1b) **survived without a re-pick**.
+    Determinism: two runs of the modern battle (default seed, 10k ticks) are byte-identical (4206
+    event lines, zero diff).
+  - **Battle impact** (modern battle, default seed, 10k ticks, vs the T3.1(b) baseline): hits 4 → 5,
+    launches 198 → 201, misses 194 → 192, kills 3 → 2 (MiG-29 2 by F-22 1, Su-35S 1 by F-15EX 1),
+    blackouts 621 → 676, decoys 35 → 54, survivors 12/9 → 12/10 — lethality preserved, the battle
+    slightly more active (more maneuver starts: 1265 → 1404), no collapse.
+  - **Docs**: `docs/architecture.md` — a skill-effects paragraph in the pilot section (the three
+    effects, the arm-time draw rule, the determinism argument).
+  - **Next**: T3.1 is complete (a + b + c). On to the Tier 3 measurement loop (roadmap 408–413):
+    outcome bands, cross-platform determinism, performance budget.
 
-- [x] **T3.1(b) — SA: workload degrades the pilot's picture, and a fatigued pilot reacts more slowly** (2026-11-30). The second sub-part of T3.1 (roadmap task 11, split a–c). The pilot now has a *cognitive* limit to go with the physiological one (G-LOC, T3.1a): a pilot who has been evading inbound missiles for a while loses the picture. Their situational awareness (`Pilot.SituationalAwareness`, 0..1) decays under high workload — flying an evade of an inbound missile — fully over **45 s**, and recovers over **15 s** once the threat is gone (recovery is faster than decay: a pilot whose missile dies re-looks around and regains the picture quicker than it took to lose it). An unconscious (G-LOC) pilot is out of control — not working — so their SA recovers while they are out.
-  - **Per-kind extension of the reaction gate (T1.4)**: a degraded SA stretches the reaction delay **per decision kind**, not by scaling one number: trained reflexes (evade, SAM break) degrade only mildly (×1.5 at zero SA) while deliberate decisions (attack entry/disengage, RTB, a state change, a new maneuver) degrade more strongly (×2) — a fatigued pilot thinks about tactics about twice as slowly, but the trained missile-break reflex stays mostly sharp. The SA at the moment a decision is *armed* sets its delay (a pending decision keeps the fatigued delay even if SA recovers while it waits). At full SA every factor is 1 — the T1.4 behaviour, bit-identical. The whole model is a pure function of the workload history and dt (no RNG), so the battle stays deterministic.
-  - **Tuning**: the first cut (30 s decay; deliberate ×3 at zero SA; workload = evading *or* flying any combat maneuver) broke the pinned `BfmRegressionTests.Slower_Fighter_With_Energy_Advantage_Extends_And_ReEngages` — counting maneuvers as workload drove SA to 0 in a guns-only merge (no missiles), and the 3×-delayed re-engage decision expired stale. Two fixes: the workload signal is now **evade-only** (SA is the cognitive cost of *threat* overload; the physiological cost of sustained load is the G-LOC model's), and gentler constants (45 s decay, deliberate ×2). With those, every T2.5 regression battle passes unchanged.
-  - **Tests (6 new; Core 499 → 505 non-Slow, suite 710 → 716)**: `PilotTests` — SA decays fully under a sustained evasion and recovers once the threat is gone (driven through the real Evade state by an inbound missile); a fresh pilot (full SA) keeps the exact T1.4 delays; a fatigued pilot (zero SA) reacts more slowly with reflexes degrading less than deliberate decisions (0.5 → 0.75 s vs 2 → 4 s); end to end through the gate, the same RTB trigger takes nearly twice as long for a fatigued pilot; SA recovers while the pilot is unconscious; and determinism (identical workload history ⇒ identical SA + state trajectory).
-  - **Verification**: `dotnet build` 0 warnings; all 716 non-Slow tests green; all 7 Slow full-battle canaries green — `TacViewExporterTests.Projectiles_Are_Removed_And_Platforms_Get_Destroyed` needed a one-time seed re-pick (12 → 11): SA reshapes every battle, and the previous seed's 10k-tick battle now ends 0 kills, while seed 11 reliably produces six platform deaths (deterministic across runs; a 40-seed sweep shows 28/40 still produce a kill or crash, so lethality is reduced, not collapsed).
-  - **Battle impact**: the modern battle (default seed, 10k ticks) — hits 4 → 4, launches 192 → 198, kills 0 → 3 (all Blue over Red), blackouts 629 → 621: lethality is preserved and the battle is slightly more decisive. (An apparent collapse to 0 launches during development was a measurement artifact — the event grep matched the wrong pattern; with the SA factor disabled the battle is byte-identical to the T3.1(a) baseline, 7807 event lines, zero diff.)
-  - **Docs**: `docs/architecture.md` — an SA/workload paragraph in the pilot section (the decay/recovery, the per-kind gate factor, the arm-time rule; a pure function of the workload history).
-  - **Next**: T3.1(c) — skill effects: track quality, shot discipline (inverting the T1.5 quality bar per user decision), and reaction variance.
+- [x] **T3.1(b) — SA: workload degrades the pilot's picture, and a fatigued pilot reacts more
+      slowly** (2026-11-30). The second sub-part of T3.1 (roadmap task 11, split a–c). The pilot now
+      has a *cognitive* limit to go with the physiological one (G-LOC, T3.1a): a pilot who has been
+      evading inbound missiles for a while loses the picture. Their situational awareness
+      (`Pilot.SituationalAwareness`, 0..1) decays under high workload — flying an evade of an
+      inbound missile — fully over **45 s**, and recovers over **15 s** once the threat is gone
+      (recovery is faster than decay: a pilot whose missile dies re-looks around and regains the
+      picture quicker than it took to lose it). An unconscious (G-LOC) pilot is out of control — not
+      working — so their SA recovers while they are out.
+  - **Per-kind extension of the reaction gate (T1.4)**: a degraded SA stretches the reaction delay
+    **per decision kind**, not by scaling one number: trained reflexes (evade, SAM break) degrade
+    only mildly (×1.5 at zero SA) while deliberate decisions (attack entry/disengage, RTB, a state
+    change, a new maneuver) degrade more strongly (×2) — a fatigued pilot thinks about tactics about
+    twice as slowly, but the trained missile-break reflex stays mostly sharp. The SA at the moment a
+    decision is *armed* sets its delay (a pending decision keeps the fatigued delay even if SA
+    recovers while it waits). At full SA every factor is 1 — the T1.4 behaviour, bit-identical. The
+    whole model is a pure function of the workload history and dt (no RNG), so the battle stays
+    deterministic.
+  - **Tuning**: the first cut (30 s decay; deliberate ×3 at zero SA; workload = evading *or* flying
+    any combat maneuver) broke the pinned
+    `BfmRegressionTests.Slower_Fighter_With_Energy_Advantage_Extends_And_ReEngages` — counting
+    maneuvers as workload drove SA to 0 in a guns-only merge (no missiles), and the 3×-delayed
+    re-engage decision expired stale. Two fixes: the workload signal is now **evade-only** (SA is
+    the cognitive cost of *threat* overload; the physiological cost of sustained load is the G-LOC
+    model's), and gentler constants (45 s decay, deliberate ×2). With those, every T2.5 regression
+    battle passes unchanged.
+  - **Tests (6 new; Core 499 → 505 non-Slow, suite 710 → 716)**: `PilotTests` — SA decays fully
+    under a sustained evasion and recovers once the threat is gone (driven through the real Evade
+    state by an inbound missile); a fresh pilot (full SA) keeps the exact T1.4 delays; a fatigued
+    pilot (zero SA) reacts more slowly with reflexes degrading less than deliberate decisions (0.5 →
+    0.75 s vs 2 → 4 s); end to end through the gate, the same RTB trigger takes nearly twice as long
+    for a fatigued pilot; SA recovers while the pilot is unconscious; and determinism (identical
+    workload history ⇒ identical SA + state trajectory).
+  - **Verification**: `dotnet build` 0 warnings; all 716 non-Slow tests green; all 7 Slow
+    full-battle canaries green —
+    `TacViewExporterTests.Projectiles_Are_Removed_And_Platforms_Get_Destroyed` needed a one-time
+    seed re-pick (12 → 11): SA reshapes every battle, and the previous seed's 10k-tick battle now
+    ends 0 kills, while seed 11 reliably produces six platform deaths (deterministic across runs; a
+    40-seed sweep shows 28/40 still produce a kill or crash, so lethality is reduced, not
+    collapsed).
+  - **Battle impact**: the modern battle (default seed, 10k ticks) — hits 4 → 4, launches 192 → 198,
+    kills 0 → 3 (all Blue over Red), blackouts 629 → 621: lethality is preserved and the battle is
+    slightly more decisive. (An apparent collapse to 0 launches during development was a measurement
+    artifact — the event grep matched the wrong pattern; with the SA factor disabled the battle is
+    byte-identical to the T3.1(a) baseline, 7807 event lines, zero diff.)
+  - **Docs**: `docs/architecture.md` — an SA/workload paragraph in the pilot section (the
+    decay/recovery, the per-kind gate factor, the arm-time rule; a pure function of the workload
+    history).
+  - **Next**: T3.1(c) — skill effects: track quality, shot discipline (inverting the T1.5 quality
+    bar per user decision), and reaction variance.
 
-- [x] **T3.1(a) — G-LOC: sustained high-g pulls black the pilot out** (2026-11-30). The first sub-part of T3.1 (roadmap task 11, split a–c). The pilot was a machine that could pull hard turns indefinitely; now it is a human with a physiological g-limit. Sustained load above the pilot's (skill-scaled) G-LOC threshold — 9 g for a top-skill pilot, 7 g for a poor one (`Pilot.GLocThreshold`) — accumulates an exposure clock; after **5 s of sustained over-threshold load** the pilot **blacks out** and is out of control: level flight only — no tactics, no reaction gate (a pending decision waits for the pilot to wake), no safety overrides — though the flight model's own stall/terrain rules still apply, so a G-LOC at low altitude can still end in a crash. While unconscious, consciousness returns only after the load has been comfortably low (< 4 g) for the recovery time (4 s for a poor pilot, 2 s for a top-skill one, `Pilot.GLocRecoveryTime`); pulling up again before the recovery completes restarts it (a real G-LOC re-blacks on a second pull). When the load drops, the exposure decays (τ = 2 s) rather than resetting, so a pilot who has been pulling hard is closer to the edge when the next turn comes. The whole model is a pure function of the load history and dt — no RNG — so the battle stays deterministic.
-  - **Calibration**: `GLocBlackoutTime = 5 s` — real G-LOC at 9 g takes ~5–10 s for an untrained pilot. The first cut (2 s) made a single 3 s defensive break (T2.5d) black the pilot out, which degenerated close combat into low-lethality orbits; 5 s lets a pilot ride out one hard maneuver and blacks them out only on *sustained* load — a long scissors, or a few hard turns in a row with little recovery between.
-  - **Tests (7 new; Core 492 → 499 non-Slow, suite 703 → 710)**: `PilotTests` — the roadmap's acceptance criterion (`A_Pilot_Held_At_9G_Blacks_Out`: 4 s at 9 g is awake, 5.5 s is unconscious and flying level, still pulling keeps them out, 3 s of comfortable load wakes them, both transitions logged); the threshold spans the untrained 7–9 g range across skill (a poor pilot blacks at 7.5 g, a top-skill one does not); exposure decay prevents a re-blackout after a recovery; recovery restarts on a second pull; an unconscious pilot does not evade an inbound missile but resumes the pending evasion on waking (the state survives the blackout); and determinism (identical load history ⇒ identical unconscious timeline).
-  - **Verification**: `dotnet build` 0 warnings; all 710 non-Slow tests green; all 7 Slow full-battle canaries green — the six `BattleSmokeTests` canaries resolve as before (the 80k-tick ModernBattle still fights to a winner with casualties and all three Fox calls); `TacViewExporterTests.Projectiles_Are_Removed_And_Platforms_Get_Destroyed` needed a one-time seed re-pick (20_261_116 → 12): G-LOC reshapes every battle, and the old seed's 10k-tick battle now ends 4 hits / 0 platform losses, while seed 12 reliably produces six kills (deterministic across runs; a 30-seed sweep shows 29/30 still produce kills, so lethality is reduced, not collapsed).
-  - **Battle impact**: the modern battle (default seed, 10k ticks) now logs 629 blackouts / 628 recoveries — in close combat the pilots are constantly at the edge of their physiological limit, and the sustained-turn tactics T2.5 made them fly now carry a physiological cost.
-  - **Determinism**: verification surfaced a suspected cross-host divergence (a console vs terminal battle that appeared to fork at tick 458) — fully exonerated: the comparison runs had been seeded with a dropped digit (2026116 vs 20_261_116). Same code + data + seed ⇒ byte-identical battles across the console, test-host, and terminal hosts (10k-tick event dumps: 7807 lines, zero diff) — the determinism contract held throughout.
-  - **Docs**: `docs/architecture.md` — a G-LOC paragraph in the pilot section (the threshold, the blackout, the recovery, the decay; a pure function of the load history).
-  - **Next**: T3.1(b) — SA decay under high workload, extending the T1.4 per-kind reaction model rather than scaling one number.
+- [x] **T3.1(a) — G-LOC: sustained high-g pulls black the pilot out** (2026-11-30). The first
+      sub-part of T3.1 (roadmap task 11, split a–c). The pilot was a machine that could pull hard
+      turns indefinitely; now it is a human with a physiological g-limit. Sustained load above the
+      pilot's (skill-scaled) G-LOC threshold — 9 g for a top-skill pilot, 7 g for a poor one
+      (`Pilot.GLocThreshold`) — accumulates an exposure clock; after **5 s of sustained
+      over-threshold load** the pilot **blacks out** and is out of control: level flight only — no
+      tactics, no reaction gate (a pending decision waits for the pilot to wake), no safety
+      overrides — though the flight model's own stall/terrain rules still apply, so a G-LOC at low
+      altitude can still end in a crash. While unconscious, consciousness returns only after the
+      load has been comfortably low (< 4 g) for the recovery time (4 s for a poor pilot, 2 s for a
+      top-skill one, `Pilot.GLocRecoveryTime`); pulling up again before the recovery completes
+      restarts it (a real G-LOC re-blacks on a second pull). When the load drops, the exposure
+      decays (τ = 2 s) rather than resetting, so a pilot who has been pulling hard is closer to the
+      edge when the next turn comes. The whole model is a pure function of the load history and dt —
+      no RNG — so the battle stays deterministic.
+  - **Calibration**: `GLocBlackoutTime = 5 s` — real G-LOC at 9 g takes ~5–10 s for an untrained
+    pilot. The first cut (2 s) made a single 3 s defensive break (T2.5d) black the pilot out, which
+    degenerated close combat into low-lethality orbits; 5 s lets a pilot ride out one hard maneuver
+    and blacks them out only on *sustained* load — a long scissors, or a few hard turns in a row
+    with little recovery between.
+  - **Tests (7 new; Core 492 → 499 non-Slow, suite 703 → 710)**: `PilotTests` — the roadmap's
+    acceptance criterion (`A_Pilot_Held_At_9G_Blacks_Out`: 4 s at 9 g is awake, 5.5 s is unconscious
+    and flying level, still pulling keeps them out, 3 s of comfortable load wakes them, both
+    transitions logged); the threshold spans the untrained 7–9 g range across skill (a poor pilot
+    blacks at 7.5 g, a top-skill one does not); exposure decay prevents a re-blackout after a
+    recovery; recovery restarts on a second pull; an unconscious pilot does not evade an inbound
+    missile but resumes the pending evasion on waking (the state survives the blackout); and
+    determinism (identical load history ⇒ identical unconscious timeline).
+  - **Verification**: `dotnet build` 0 warnings; all 710 non-Slow tests green; all 7 Slow
+    full-battle canaries green — the six `BattleSmokeTests` canaries resolve as before (the 80k-tick
+    ModernBattle still fights to a winner with casualties and all three Fox calls);
+    `TacViewExporterTests.Projectiles_Are_Removed_And_Platforms_Get_Destroyed` needed a one-time
+    seed re-pick (20_261_116 → 12): G-LOC reshapes every battle, and the old seed's 10k-tick battle
+    now ends 4 hits / 0 platform losses, while seed 12 reliably produces six kills (deterministic
+    across runs; a 30-seed sweep shows 29/30 still produce kills, so lethality is reduced, not
+    collapsed).
+  - **Battle impact**: the modern battle (default seed, 10k ticks) now logs 629 blackouts / 628
+    recoveries — in close combat the pilots are constantly at the edge of their physiological limit,
+    and the sustained-turn tactics T2.5 made them fly now carry a physiological cost.
+  - **Determinism**: verification surfaced a suspected cross-host divergence (a console vs terminal
+    battle that appeared to fork at tick 458) — fully exonerated: the comparison runs had been
+    seeded with a dropped digit (2026116 vs 20_261_116). Same code + data + seed ⇒ byte-identical
+    battles across the console, test-host, and terminal hosts (10k-tick event dumps: 7807 lines,
+    zero diff) — the determinism contract held throughout.
+  - **Docs**: `docs/architecture.md` — a G-LOC paragraph in the pilot section (the threshold, the
+    blackout, the recovery, the decay; a pure function of the load history).
+  - **Next**: T3.1(b) — SA decay under high workload, extending the T1.4 per-kind reaction model
+    rather than scaling one number.
 
-- [x] **Tier 2 exit verification — all four exit criteria met, Tier 2 accepted** (2026-11-30). One-off analysis recorded in `docs/tier2-exit-verification.md` (the behaviour-based criteria needed a parametric runner, which was throwaway — the permanent validation harness is T3.4/T3.5 scope; no product code changed).
-  - **Geometry/energy** (criterion 1): a 1v1 symmetric F-16 matrix (4 aspects × 3 energy states × 6 seeds, 72 battles). Energy asymmetry produces kills in every geometry (6 kills across its 4 cells vs 3 across the 8 equal-energy cells), and the aspect decides who benefits: the faster side wins head-on/quarter but *loses* tail, where the defender's missile fires at an approaching target and the chaser's must catch a fleeing one. In the symmetric pair the first launch is a seed coin-flip, yet per-cell outcomes are stable and aspect-dependent — the correlation is with engagement shape, not who shot first.
-  - **Feature A/B** (criterion 2, paired by seed, 8 seeds): evasion flips the winner (and Red's decoy use climbs 2.5 → 3.6 as decoys become the only countermeasure); chaff makes kills appear (0/8 → 2/8); flares halve the kill rate (2/8 → 1/8); the look-down notch flips the winner (Blue 2/8 → Red 2/8 via the × 0.25 range); IRST (silent F-35C vs F-16) changes timing and countermeasure economy but does not flip the outcome in a head-on merge — the F-16's radar sees the F-35's frontal RCS (0.0025 m²) at ≈ 27 km, ahead of the F-35's 15 km IRST — documented as real-but-modest.
-  - **Seed sweep** (criterion 3): 30 seeds × ModernBattle 12v12 × 20 000 ticks through the terminal binary. Blue/Red kill ratio 1.5–7 (mean 3.9, n=10 where both scored); the asymmetry is roster-driven (Blue's six stealth jets — F-22/F-35C/F-35A, RCS 0.01–0.03 — are seen by Red's radars at ~30–40% of nominal range, while Red's conventional jets are seen at full range), with both sides launching comparably (3389 vs 3277).
-  - **Determinism + performance** (criterion 4): two separate processes, same seed → byte-identical TacView export and events CSV (SHA-256 match); full suite 713/713 green including the seven Slow canaries; the 100-aircraft benchmark runs ≈ 6–7 ms/tick against its 15 ms/tick budget.
+- [x] **Tier 2 exit verification — all four exit criteria met, Tier 2 accepted** (2026-11-30).
+      One-off analysis recorded in `docs/tier2-exit-verification.md` (the behaviour-based criteria
+      needed a parametric runner, which was throwaway — the permanent validation harness is
+      T3.4/T3.5 scope; no product code changed).
+  - **Geometry/energy** (criterion 1): a 1v1 symmetric F-16 matrix (4 aspects × 3 energy states × 6
+    seeds, 72 battles). Energy asymmetry produces kills in every geometry (6 kills across its 4
+    cells vs 3 across the 8 equal-energy cells), and the aspect decides who benefits: the faster
+    side wins head-on/quarter but *loses* tail, where the defender's missile fires at an approaching
+    target and the chaser's must catch a fleeing one. In the symmetric pair the first launch is a
+    seed coin-flip, yet per-cell outcomes are stable and aspect-dependent — the correlation is with
+    engagement shape, not who shot first.
+  - **Feature A/B** (criterion 2, paired by seed, 8 seeds): evasion flips the winner (and Red's
+    decoy use climbs 2.5 → 3.6 as decoys become the only countermeasure); chaff makes kills appear
+    (0/8 → 2/8); flares halve the kill rate (2/8 → 1/8); the look-down notch flips the winner (Blue
+    2/8 → Red 2/8 via the × 0.25 range); IRST (silent F-35C vs F-16) changes timing and
+    countermeasure economy but does not flip the outcome in a head-on merge — the F-16's radar sees
+    the F-35's frontal RCS (0.0025 m²) at ≈ 27 km, ahead of the F-35's 15 km IRST — documented as
+    real-but-modest.
+  - **Seed sweep** (criterion 3): 30 seeds × ModernBattle 12v12 × 20 000 ticks through the terminal
+    binary. Blue/Red kill ratio 1.5–7 (mean 3.9, n=10 where both scored); the asymmetry is
+    roster-driven (Blue's six stealth jets — F-22/F-35C/F-35A, RCS 0.01–0.03 — are seen by Red's
+    radars at ~30–40% of nominal range, while Red's conventional jets are seen at full range), with
+    both sides launching comparably (3389 vs 3277).
+  - **Determinism + performance** (criterion 4): two separate processes, same seed → byte-identical
+    TacView export and events CSV (SHA-256 match); full suite 713/713 green including the seven Slow
+    canaries; the 100-aircraft benchmark runs ≈ 6–7 ms/tick against its 15 ms/tick budget.
 
-- [x] **T2.5(d) — Retire the fixed-duration profiles, aspect-aware defense, and the regression battles** (2026-11-30). The fourth and final sub-part of T2.5 (roadmap task 10, split a–d), completing Tier 2. The roadmap's last requirement — "retire or parameterize the fixed-duration profiles" — is resolved by **retirement**: the profile bodies in `Maneuvers` (the 24 per-maneuver command generators and their turn-rate helpers) became dead code in T2.5(c), when the pilot started flying the `BfmController`, and are deleted, leaving `Maneuvers` a pure metadata table. And the last behavioral gap in the closed loop — a chased pilot orbits forever, because the base engage (`NavigateTo(InterceptPoint)`) is aspect-blind — is closed by an **aspect-aware defense**, and the roadmap's three acceptance criteria are pinned by **regression battles**.
-  - **Profile retirement**: `Maneuvers` keeps `ManeuverKind` (the 24 named CFMs — the labels for events/TacView), `ManeuverScope`, `ManeuverPurpose`, the `ControlCommands` struct, and per-kind `Duration`/`Scope`/`Purpose`. Deleted: the 24 profile bodies (the per-phase command generators), the `TurnDir`/`TurnRateFor` helpers, and the `MaxTurn` constant — all superseded by T2.5(b/c). The duration now exists only as a *safety cap* consumed by `BfmController.Durations`. `ManeuverTests` is rewritten metadata-only (61 → 16 tests; the profile-body tests retire with the bodies).
-  - **`BfmController.DefenseTrigger(a, s)`** (new) — the reference is in our **rear hemisphere** (angle-off > ~99° — behind the beam, i.e. we are being chased) and within ~3 km (a guns/missile threat). Its complement with the offensive aim (reference ahead) partitions the geometry: a pilot is always either driving at the reference or breaking from it, never orbiting it.
-  - **`BfmController.DefensiveManeuver(a, s)`** (new) — the energy-ordered defensive selection: energy-poor (`PsMargin < 0`) → FlatScissors below 3 km, else UnloadedExtension (extend first to regain energy); energy-rich → Break inside 1.5 km, else Scissors (the classic guns defense: trade energy for angle).
-  - **Pilot wiring**: `DoEngage` runs the defense after the high-yo-yo check (gated on no active maneuver + visual range): a chased pilot runs the defensive maneuver against the contact instead of orbiting it. The decision is flagged *defensive* — the flag threads `StartManeuver` → `PendingDecision` → `BeginManeuver` → `StepManeuver` → `ShouldExit` — so the exit rule can tell an aircraft threat from an inbound missile.
-  - **Scissors exit complement**: in a *mutual* scissors both aircraft turn, so the reference stays dead behind (the aspect asymptotes to 180°; the 90° swing-around exit is unreachable within the 8 s safety cap — the run always ends on the clock, exactly the script-like behavior the roadmap forbids). The solo scissors family (scissors / flat / rolling / defensive spiral) therefore additionally ends when the defensive trigger no longer holds — the reference swings out of the rear hemisphere, or the range opens past 3 km: the pair separating is the honest resolution. The `defense` flag limits this to maneuvers started by the defensive trigger: a missile on the side (the evasion path) keeps the pure swing-around exit, so a just-behind-the-beam missile cannot end the turn after the 1 s minimum and make it flap.
-  - **Regression battles** (`BfmRegressionTests`, 3 new) pin the roadmap's acceptance criteria at the *decision* level, each run through the full sim pipeline: (1) a faster fighter (480 vs 250 m/s) directly behind a slower one **converts to a gun solution** — it reaches the guns envelope and fires (the same 50–1500 m / aspect < 0.55 gate as `FireGuns`, on the sensor estimate); (2) a slower but much higher fighter (250 m/s at 10 km vs 400 m/s at 3 km) **extends and re-engages** — it dives below 7 km, gains speed past 350 m/s, and enters Attack; (3) a chased, energy-rich fighter **runs a scissors that ends on its exit condition, before its safety cap** — geometry, not a script. The assertions are on BFM decisions, not kills: the projectile gun model predates T2.5 (last touched by T2.3(a)) and is not lethal enough at orbit ranges to end a guns-only fight (a 3000 s tail-chase exhausts both magazines without a kill — the accuracy model never reaches the 50 hits a kill needs in the oscillating orbit). Tuning it is out of scope for T2.5 (canary risk); the criteria are about the BFM decisions.
-  - **Tests**: `ManeuverTests` metadata-only (−45), `BfmRegressionTests` +3 — Core non-Slow 534 → 492, full non-Slow suite 745 → 703.
-  - **Verification**: `dotnet build` 0 warnings; all 703 non-Slow tests green; all 7 Slow full-battle canaries green — the ModernBattle canaries play out differently (a chased pilot now breaks/scissors/extends instead of orbiting, and mutual scissors are shorter) but every canary still resolves to a winner with the expected Fox/gun calls — no seed re-pick or constant tuning was needed.
-  - **Docs**: `docs/architecture.md` — the maneuvers bullet (profiles retired, durations are safety caps, the defensive trigger and the exit complement) and the file map; `AGENTS.md` — the maneuver lines corrected to the metadata + controller shape.
-  - **Next**: T2.5 complete — Tier 2 exit criteria (BVR outcomes correlate with launch geometry and energy; evasion/notching/chaff/IRST change the outcome through the model; a canonical BVR engagement produces a plausible kill-ratio band across seeds; full suite green, determinism hash unchanged, performance within benchmark) → Tier 3 (T3.1: pilot limits and skill).
+- [x] **T2.5(d) — Retire the fixed-duration profiles, aspect-aware defense, and the regression
+      battles** (2026-11-30). The fourth and final sub-part of T2.5 (roadmap task 10, split a–d),
+      completing Tier 2. The roadmap's last requirement — "retire or parameterize the fixed-duration
+      profiles" — is resolved by **retirement**: the profile bodies in `Maneuvers` (the 24
+      per-maneuver command generators and their turn-rate helpers) became dead code in T2.5(c), when
+      the pilot started flying the `BfmController`, and are deleted, leaving `Maneuvers` a pure
+      metadata table. And the last behavioral gap in the closed loop — a chased pilot orbits
+      forever, because the base engage (`NavigateTo(InterceptPoint)`) is aspect-blind — is closed by
+      an **aspect-aware defense**, and the roadmap's three acceptance criteria are pinned by
+      **regression battles**.
+  - **Profile retirement**: `Maneuvers` keeps `ManeuverKind` (the 24 named CFMs — the labels for
+    events/TacView), `ManeuverScope`, `ManeuverPurpose`, the `ControlCommands` struct, and per-kind
+    `Duration`/`Scope`/`Purpose`. Deleted: the 24 profile bodies (the per-phase command generators),
+    the `TurnDir`/`TurnRateFor` helpers, and the `MaxTurn` constant — all superseded by T2.5(b/c).
+    The duration now exists only as a *safety cap* consumed by `BfmController.Durations`.
+    `ManeuverTests` is rewritten metadata-only (61 → 16 tests; the profile-body tests retire with
+    the bodies).
+  - **`BfmController.DefenseTrigger(a, s)`** (new) — the reference is in our **rear hemisphere**
+    (angle-off > ~99° — behind the beam, i.e. we are being chased) and within ~3 km (a guns/missile
+    threat). Its complement with the offensive aim (reference ahead) partitions the geometry: a
+    pilot is always either driving at the reference or breaking from it, never orbiting it.
+  - **`BfmController.DefensiveManeuver(a, s)`** (new) — the energy-ordered defensive selection:
+    energy-poor (`PsMargin < 0`) → FlatScissors below 3 km, else UnloadedExtension (extend first to
+    regain energy); energy-rich → Break inside 1.5 km, else Scissors (the classic guns defense:
+    trade energy for angle).
+  - **Pilot wiring**: `DoEngage` runs the defense after the high-yo-yo check (gated on no active
+    maneuver + visual range): a chased pilot runs the defensive maneuver against the contact instead
+    of orbiting it. The decision is flagged *defensive* — the flag threads `StartManeuver` →
+    `PendingDecision` → `BeginManeuver` → `StepManeuver` → `ShouldExit` — so the exit rule can tell
+    an aircraft threat from an inbound missile.
+  - **Scissors exit complement**: in a *mutual* scissors both aircraft turn, so the reference stays
+    dead behind (the aspect asymptotes to 180°; the 90° swing-around exit is unreachable within the
+    8 s safety cap — the run always ends on the clock, exactly the script-like behavior the roadmap
+    forbids). The solo scissors family (scissors / flat / rolling / defensive spiral) therefore
+    additionally ends when the defensive trigger no longer holds — the reference swings out of the
+    rear hemisphere, or the range opens past 3 km: the pair separating is the honest resolution. The
+    `defense` flag limits this to maneuvers started by the defensive trigger: a missile on the side
+    (the evasion path) keeps the pure swing-around exit, so a just-behind-the-beam missile cannot
+    end the turn after the 1 s minimum and make it flap.
+  - **Regression battles** (`BfmRegressionTests`, 3 new) pin the roadmap's acceptance criteria at
+    the *decision* level, each run through the full sim pipeline: (1) a faster fighter (480 vs 250
+    m/s) directly behind a slower one **converts to a gun solution** — it reaches the guns envelope
+    and fires (the same 50–1500 m / aspect < 0.55 gate as `FireGuns`, on the sensor estimate); (2) a
+    slower but much higher fighter (250 m/s at 10 km vs 400 m/s at 3 km) **extends and re-engages**
+    — it dives below 7 km, gains speed past 350 m/s, and enters Attack; (3) a chased, energy-rich
+    fighter **runs a scissors that ends on its exit condition, before its safety cap** — geometry,
+    not a script. The assertions are on BFM decisions, not kills: the projectile gun model predates
+    T2.5 (last touched by T2.3(a)) and is not lethal enough at orbit ranges to end a guns-only fight
+    (a 3000 s tail-chase exhausts both magazines without a kill — the accuracy model never reaches
+    the 50 hits a kill needs in the oscillating orbit). Tuning it is out of scope for T2.5 (canary
+    risk); the criteria are about the BFM decisions.
+  - **Tests**: `ManeuverTests` metadata-only (−45), `BfmRegressionTests` +3 — Core non-Slow 534 →
+    492, full non-Slow suite 745 → 703.
+  - **Verification**: `dotnet build` 0 warnings; all 703 non-Slow tests green; all 7 Slow
+    full-battle canaries green — the ModernBattle canaries play out differently (a chased pilot now
+    breaks/scissors/extends instead of orbiting, and mutual scissors are shorter) but every canary
+    still resolves to a winner with the expected Fox/gun calls — no seed re-pick or constant tuning
+    was needed.
+  - **Docs**: `docs/architecture.md` — the maneuvers bullet (profiles retired, durations are safety
+    caps, the defensive trigger and the exit complement) and the file map; `AGENTS.md` — the
+    maneuver lines corrected to the metadata + controller shape.
+  - **Next**: T2.5 complete — Tier 2 exit criteria (BVR outcomes correlate with launch geometry and
+    energy; evasion/notching/chaff/IRST change the outcome through the model; a canonical BVR
+    engagement produces a plausible kill-ratio band across seeds; full suite green, determinism hash
+    unchanged, performance within benchmark) → Tier 3 (T3.1: pilot limits and skill).
 
-- [x] **T2.5(c) — Closed loop: the pilot flies the controller, and maneuvers end on geometry, not a clock** (2026-11-30). The third sub-part of T2.5 (roadmap task 10, split a–d), and the first one that **changes battle behavior**: the controller from T2.5(b) is now what the pilot actually flies. A maneuver no longer runs its fixed-duration profile; `Pilot.StepManeuver` computes its commands each tick from the live `BfmState` (the reference position *and velocity* are re-queried every tick, the same per-tick pattern as the intercept point), and the maneuver ends when its exit condition — the geometry/energy that triggered it — no longer holds. The profile's old duration survives only as a safety cap, and a 1 s minimum commitment keeps a just-started maneuver from flapping (start → exit → re-start every tick) when its exit is already true at start.
-  - **`BfmController.Durations(kind)`** (new) — `(MinDuration, MaxDuration)`: 1 s minimum; cap = the old profile duration, doubled for the energy family (a speed shed/gain can legitimately take longer than the old 5–6 s profile).
-  - **`BfmController.ShouldExit(a, s, kind, side, start)`** (new) — the per-family exit rules (`start` = the `BfmState` at the maneuver's first tick): **energy** (yo-yos, pitchback, extension) end when the speed goal is met — the complement of the trigger that started them, so a finished maneuver is not re-started; **defensive turns** (break, guns defense, scissors family, splits, combat spread, Thach weave) end when the reference has swung ≥ 90° around own nose since start (the turn has paid off) — a break also ends once the range has opened by > 1.5 km; **offensive aim** (guns passes, barrel roll, sandwich, pincer) end when the pass is flown through (< 500 m guns envelope) or the target has left the guns/missile solution (aim error > ~28°), where plain pursuit re-converges; **repositioning** (imelmann, split S, wingover, high-G barrel roll) end when own heading has turned ≥ 135°; the lag-displacement roll has no geometry exit (its duration cap ends it — a full 360° is what the profile time provides).
-  - **`BfmController.HighYoYoTrigger(a, s)`** (new) — the DoEngage merge yo-yo's trigger, kept in exact lockstep with its exit: fast (> 0.8·MaxSpeed) *and* energy-rich (at/above the corner — an energy-poor jet must extend, not climb out) *and* the merge is aggressive (closing ≥ 250 m/s or still > 3 km). A gentle close at guns range is not an overshoot risk, so no yo-yo fires — and one that exits is never re-started.
-  - **`BfmState.Heading`** (new field) — own heading at the snapshot, for the repositioning exit (how far the jet itself has turned).
-  - **Law fixes** (so the closed loop matches what the profiles intended): `Aim` gains a `followElevation` flag — the sandwich flies a pure ±100 m/s high/low bias without elevation-following (the target's altitude must not pull both attackers to the same side); `BarrelRollAttack`'s roll defaults to the aspect side when the turn is zero (target dead ahead), matching the profile's convention.
-  - **Pilot wiring**: `StepManeuver(reference, refVel, dt)`; `StartManeuver`/`BeginManeuver`/`PendingDecision`/`ClearManeuver` carry the reference's velocity estimate; new `Pilot.ManeuverReferenceVelocity` so a mate joining an element tactic flies the same (estimated) reference. Call sites pass the honest picture: DoEngage/DoAttack/DoThachWeave the contact's estimated velocity, DoEvade the MAW's inbound-missile velocity (zero until it converges), Reform the static slot (zero).
-  - **Tests (8 new; Core 526 → 534, suite 737 → 745)**: `BfmControllerTests` — the per-family exits (the energy thresholds pinned against the trigger lines 472/413/195 m/s, the 90° swing for the defensive turns, the 1.5 km range-opening for the break, the guns-envelope/off-solution exits for the aim family, the 135° heading turn for repositioning) and the durations (1 s minimum, the energy family's doubled cap). `PilotTests` — a fast jet merging gently (closing 171 m/s at 2 km) does **not** yo-yo (the trigger is the exit's complement); and a slow jet (180 m/s above its ~158 m/s corner) whose low yo-yo exit is already true at start runs its 1 s minimum without flapping, then ends on geometry well before the 12 s cap. One existing assertion updated to the new energy-managed policy: an energy-rich jet does not crank during a guns attack (the afterburner is saved for the break).
-  - **Verification**: `dotnet build` 0 warnings; all 745 non-Slow tests green; all 7 Slow full-battle canaries green — the ModernBattle canaries play out differently (the closed loop changes every maneuver trajectory: proportional turns instead of constant-max, exits on geometry instead of the clock) but every canary still resolves to a winner with the expected Fox/gun calls — no seed re-pick or constant tuning was needed.
-  - **Docs**: `docs/architecture.md` — the maneuvers bullet is now present-tense: triggers fire on geometry/energy, exits end the maneuver, the profile duration is a safety cap.
-  - **Next**: T2.5(d) — regression battles + tuning: the profile *bodies* in `Maneuvers` are now superseded (their durations are caps, their commands unused) — retire or parameterize them, and tune the laws against full battles.
+- [x] **T2.5(c) — Closed loop: the pilot flies the controller, and maneuvers end on geometry, not a
+      clock** (2026-11-30). The third sub-part of T2.5 (roadmap task 10, split a–d), and the first
+      one that **changes battle behavior**: the controller from T2.5(b) is now what the pilot
+      actually flies. A maneuver no longer runs its fixed-duration profile; `Pilot.StepManeuver`
+      computes its commands each tick from the live `BfmState` (the reference position *and
+      velocity* are re-queried every tick, the same per-tick pattern as the intercept point), and
+      the maneuver ends when its exit condition — the geometry/energy that triggered it — no longer
+      holds. The profile's old duration survives only as a safety cap, and a 1 s minimum commitment
+      keeps a just-started maneuver from flapping (start → exit → re-start every tick) when its exit
+      is already true at start.
+  - **`BfmController.Durations(kind)`** (new) — `(MinDuration, MaxDuration)`: 1 s minimum; cap = the
+    old profile duration, doubled for the energy family (a speed shed/gain can legitimately take
+    longer than the old 5–6 s profile).
+  - **`BfmController.ShouldExit(a, s, kind, side, start)`** (new) — the per-family exit rules
+    (`start` = the `BfmState` at the maneuver's first tick): **energy** (yo-yos, pitchback,
+    extension) end when the speed goal is met — the complement of the trigger that started them, so
+    a finished maneuver is not re-started; **defensive turns** (break, guns defense, scissors
+    family, splits, combat spread, Thach weave) end when the reference has swung ≥ 90° around own
+    nose since start (the turn has paid off) — a break also ends once the range has opened by > 1.5
+    km; **offensive aim** (guns passes, barrel roll, sandwich, pincer) end when the pass is flown
+    through (< 500 m guns envelope) or the target has left the guns/missile solution (aim error >
+    ~28°), where plain pursuit re-converges; **repositioning** (imelmann, split S, wingover, high-G
+    barrel roll) end when own heading has turned ≥ 135°; the lag-displacement roll has no geometry
+    exit (its duration cap ends it — a full 360° is what the profile time provides).
+  - **`BfmController.HighYoYoTrigger(a, s)`** (new) — the DoEngage merge yo-yo's trigger, kept in
+    exact lockstep with its exit: fast (> 0.8·MaxSpeed) *and* energy-rich (at/above the corner — an
+    energy-poor jet must extend, not climb out) *and* the merge is aggressive (closing ≥ 250 m/s or
+    still > 3 km). A gentle close at guns range is not an overshoot risk, so no yo-yo fires — and
+    one that exits is never re-started.
+  - **`BfmState.Heading`** (new field) — own heading at the snapshot, for the repositioning exit
+    (how far the jet itself has turned).
+  - **Law fixes** (so the closed loop matches what the profiles intended): `Aim` gains a
+    `followElevation` flag — the sandwich flies a pure ±100 m/s high/low bias without
+    elevation-following (the target's altitude must not pull both attackers to the same side);
+    `BarrelRollAttack`'s roll defaults to the aspect side when the turn is zero (target dead ahead),
+    matching the profile's convention.
+  - **Pilot wiring**: `StepManeuver(reference, refVel, dt)`;
+    `StartManeuver`/`BeginManeuver`/`PendingDecision`/`ClearManeuver` carry the reference's velocity
+    estimate; new `Pilot.ManeuverReferenceVelocity` so a mate joining an element tactic flies the
+    same (estimated) reference. Call sites pass the honest picture: DoEngage/DoAttack/DoThachWeave
+    the contact's estimated velocity, DoEvade the MAW's inbound-missile velocity (zero until it
+    converges), Reform the static slot (zero).
+  - **Tests (8 new; Core 526 → 534, suite 737 → 745)**: `BfmControllerTests` — the per-family exits
+    (the energy thresholds pinned against the trigger lines 472/413/195 m/s, the 90° swing for the
+    defensive turns, the 1.5 km range-opening for the break, the guns-envelope/off-solution exits
+    for the aim family, the 135° heading turn for repositioning) and the durations (1 s minimum, the
+    energy family's doubled cap). `PilotTests` — a fast jet merging gently (closing 171 m/s at 2 km)
+    does **not** yo-yo (the trigger is the exit's complement); and a slow jet (180 m/s above its
+    ~158 m/s corner) whose low yo-yo exit is already true at start runs its 1 s minimum without
+    flapping, then ends on geometry well before the 12 s cap. One existing assertion updated to the
+    new energy-managed policy: an energy-rich jet does not crank during a guns attack (the
+    afterburner is saved for the break).
+  - **Verification**: `dotnet build` 0 warnings; all 745 non-Slow tests green; all 7 Slow
+    full-battle canaries green — the ModernBattle canaries play out differently (the closed loop
+    changes every maneuver trajectory: proportional turns instead of constant-max, exits on geometry
+    instead of the clock) but every canary still resolves to a winner with the expected Fox/gun
+    calls — no seed re-pick or constant tuning was needed.
+  - **Docs**: `docs/architecture.md` — the maneuvers bullet is now present-tense: triggers fire on
+    geometry/energy, exits end the maneuver, the profile duration is a safety cap.
+  - **Next**: T2.5(d) — regression battles + tuning: the profile *bodies* in `Maneuvers` are now
+    superseded (their durations are caps, their commands unused) — retire or parameterize them, and
+    tune the laws against full battles.
 
-- [x] **T2.5(b) — BfmController: pursuit/lead/lag, yo-yos, scissors — commands from the loop, not a clock** (2026-11-30). The second sub-part of T2.5 (roadmap task 10, split a–d). The open-loop profiles in `Maneuvers` fly their scripted shape on a timer — a "high yo-yo" climbs for 6 s whether or not the jet is actually too fast. Now a `BfmController` computes each maneuver's commands from the live `BfmState` (T2.5a), with **zero behavior change** (nothing is wired into the pilot yet, so every battle is bit-identical):
-  - **`AI/BfmController`** (new) — a small set of guidance laws, each a pure function of the state: **Aim** (pursuit/lead/lag — a proportional turn toward the aim point, which is the reference led or lagged by the intercept angle `Atan2(cross-track, closing)`; a crossing reference gets the full ±90° lead, a fleeing one degrades to pure pursuit), **BreakAway** (a full-rate turn away from the threat, full power — a break spends energy to buy separation), **ScissorsTurn** (a hard sustained turn that trades energy for angle, part power — the bleed is the point), **YoYo** (a wings-level climb/dive energy conversion: up sheds speed at part power, down gains it with the afterburner), **Roll** (a 360° roll that displaces the reference's lag geometry), and **Reposition** (a 180° turn with a loop and a roll to upright). `Commands` maps all 23 `ManeuverKind`s onto the laws — the kind stays the label for events/TacView; the commands come from the loop.
-  - **Energy management**: the turn is proportional to the aim error and saturates at the pilot's max — the flight model then resolves it against the G limit, so a small error turns gently (bleeding less than a constant-max turn). The afterburner is lit only when the jet is at or below its corner state (`PsMargin < 0`): that regains energy and — through the flight model's excess-energy check — unlocks the instantaneous (harder) turn, while an energy-rich jet turns at the sustained rate and bleeds.
-  - **`BfmState.CrossTrackRate`** (new field) — the signed horizontal rate at which the reference moves across the line of sight (+ = to its right): the missing input for the lead angle.
-  - **Tests (14 new; Core 512 → 526, suite 723 → 737)**: new `BfmControllerTests` — the pursuit/lead/lag anchors (beam saturation, the proportional small-error turn, the 45°-crossing geometry where the three laws give 1.57 / max / −1.57 rad/s, and the fleeing → pure-pursuit degradation), the climb law (±150 saturation at 45°, the high-side bias), the energy-poor → afterburner policy, the per-kind mapping (yo-yos, break, scissors, high-side pass, Thach-weave roles), and determinism. `BfmStateTests` — the cross-track sign anchors (right +300 / left −300 / head-on 0) and the vertical-line fallback to own's right vector.
-  - **Verification**: `dotnet build` 0 warnings; all 737 non-Slow tests green; all 7 Slow full-battle canaries green — bit-identical by construction (nothing reads the controller yet).
-  - **Docs**: `docs/architecture.md` — the maneuvers bullet documents the controller, and the "Where things live" table lists `AI/BfmController.cs`.
-  - **Next**: T2.5(c) — wire the controller into the pilot: commands from the loop, fixed durations replaced by trigger/exit conditions on the state.
+- [x] **T2.5(b) — BfmController: pursuit/lead/lag, yo-yos, scissors — commands from the loop, not a
+      clock** (2026-11-30). The second sub-part of T2.5 (roadmap task 10, split a–d). The open-loop
+      profiles in `Maneuvers` fly their scripted shape on a timer — a "high yo-yo" climbs for 6 s
+      whether or not the jet is actually too fast. Now a `BfmController` computes each maneuver's
+      commands from the live `BfmState` (T2.5a), with **zero behavior change** (nothing is wired
+      into the pilot yet, so every battle is bit-identical):
+  - **`AI/BfmController`** (new) — a small set of guidance laws, each a pure function of the state:
+    **Aim** (pursuit/lead/lag — a proportional turn toward the aim point, which is the reference led
+    or lagged by the intercept angle `Atan2(cross-track, closing)`; a crossing reference gets the
+    full ±90° lead, a fleeing one degrades to pure pursuit), **BreakAway** (a full-rate turn away
+    from the threat, full power — a break spends energy to buy separation), **ScissorsTurn** (a hard
+    sustained turn that trades energy for angle, part power — the bleed is the point), **YoYo** (a
+    wings-level climb/dive energy conversion: up sheds speed at part power, down gains it with the
+    afterburner), **Roll** (a 360° roll that displaces the reference's lag geometry), and
+    **Reposition** (a 180° turn with a loop and a roll to upright). `Commands` maps all 23
+    `ManeuverKind`s onto the laws — the kind stays the label for events/TacView; the commands come
+    from the loop.
+  - **Energy management**: the turn is proportional to the aim error and saturates at the pilot's
+    max — the flight model then resolves it against the G limit, so a small error turns gently
+    (bleeding less than a constant-max turn). The afterburner is lit only when the jet is at or
+    below its corner state (`PsMargin < 0`): that regains energy and — through the flight model's
+    excess-energy check — unlocks the instantaneous (harder) turn, while an energy-rich jet turns at
+    the sustained rate and bleeds.
+  - **`BfmState.CrossTrackRate`** (new field) — the signed horizontal rate at which the reference
+    moves across the line of sight (+ = to its right): the missing input for the lead angle.
+  - **Tests (14 new; Core 512 → 526, suite 723 → 737)**: new `BfmControllerTests` — the
+    pursuit/lead/lag anchors (beam saturation, the proportional small-error turn, the 45°-crossing
+    geometry where the three laws give 1.57 / max / −1.57 rad/s, and the fleeing → pure-pursuit
+    degradation), the climb law (±150 saturation at 45°, the high-side bias), the energy-poor →
+    afterburner policy, the per-kind mapping (yo-yos, break, scissors, high-side pass, Thach-weave
+    roles), and determinism. `BfmStateTests` — the cross-track sign anchors (right +300 / left −300
+    / head-on 0) and the vertical-line fallback to own's right vector.
+  - **Verification**: `dotnet build` 0 warnings; all 737 non-Slow tests green; all 7 Slow
+    full-battle canaries green — bit-identical by construction (nothing reads the controller yet).
+  - **Docs**: `docs/architecture.md` — the maneuvers bullet documents the controller, and the "Where
+    things live" table lists `AI/BfmController.cs`.
+  - **Next**: T2.5(c) — wire the controller into the pilot: commands from the loop, fixed durations
+    replaced by trigger/exit conditions on the state.
 
-- [x] **T2.5(a) — BFM geometry/energy state: the closed loop gets its inputs** (2026-11-30). The first sub-part of T2.5 (roadmap task 10, split a–d). The 24 combat maneuvers are fixed timed profiles: "high yo-yo" fires on a timer regardless of whether the jet is actually too fast and too close. The closed loop needs its shared inputs first — a pure snapshot of the engagement geometry and energy — so this part adds them with **zero behavior change** (nothing reads the new state yet, so every battle is bit-identical):
-  - **`Aircraft.CornerSpeed`** — the airspeed at which the jet can pull its full (damage-adjusted) max-G without stalling: `√(2·m·g·nMax / (ρ(h)·S·clMax))`, with `clMax = ClAlpha·StallAoA` — the same saturated lift curve the flight model already caps induced drag at. Above it a max-G turn is limited by energy (induced drag bleeds it); below it the wing cannot hold the load factor and the turn stalls out. It rises with altitude (thinner air) and scales with √(mass/wing-area).
-  - **`AI/BfmState`** (new readonly struct) — a snapshot between an aircraft and a target *reference*: `Range`; signed `Aspect` (nose-based, +right — the turn geometry); 3D `AngleOff` (velocity vector vs line to target: 0 head-on, π/2 beam, π tail-chase — the classic BFM angle-off); signed `Elevation` (the climb geometry); `ClosingRate` (line-of-sight component of the relative velocity, + closing); `Ps = v²/2 + g·h`; `CornerSpeed`; and `PsMargin = ½(v² − v_corner²)` — the energy above the corner state (positive = free to spend on turns and yo-yos; negative = at/below the corner, must extend before it can turn hard).
-  - **Honest sensing + determinism**: `BfmState.Of(self, targetPos, targetVel)` takes the caller's *estimates* (a sensor contact's or a MAW's position/velocity) — never truth; it is a pure function of its inputs (no RNG, no sim access), so it is deterministic and unit-testable in isolation.
-  - **Tests (15 new; Core 497 → 512, suite 708 → 723)**: new `BfmStateTests` — the angle-off anchors (head-on 0 / beam π/2 / tail-chase π, and the 3D version: a target 45° above the beam is at 45° angle-off despite zero aspect); the aspect/elevation signs; the closing-rate convention (closing +600 / matching 0 / fleeing −200) and the line-of-sight pin (a crossing pair has zero range rate despite 600 m/s total relative speed); Ps anchors + monotonicity in speed and altitude; the corner-speed formula (≈ 117 m/s for the conventional test airframe at sea level), its altitude scaling, and its √(m/S) scaling; the PsMargin sign and its purely-kinetic form (no g·h term); the estimates-not-truth contract; and determinism.
-  - **Verification**: `dotnet build` 0 warnings; all 723 non-Slow tests green; all 7 Slow full-battle canaries green — bit-identical by construction (nothing reads the new state yet).
-  - **Docs**: `docs/architecture.md` — the maneuvers bullet documents the BFM state, and the "Where things live" table lists `AI/BfmState.cs` (and corrects the stale profile count, 21 → 24).
-  - **Next**: T2.5(b) — the `BfmController` that turns this state into pursuit/lead/lag turn + climb commands.
+- [x] **T2.5(a) — BFM geometry/energy state: the closed loop gets its inputs** (2026-11-30). The
+      first sub-part of T2.5 (roadmap task 10, split a–d). The 24 combat maneuvers are fixed timed
+      profiles: "high yo-yo" fires on a timer regardless of whether the jet is actually too fast and
+      too close. The closed loop needs its shared inputs first — a pure snapshot of the engagement
+      geometry and energy — so this part adds them with **zero behavior change** (nothing reads the
+      new state yet, so every battle is bit-identical):
+  - **`Aircraft.CornerSpeed`** — the airspeed at which the jet can pull its full (damage-adjusted)
+    max-G without stalling: `√(2·m·g·nMax / (ρ(h)·S·clMax))`, with `clMax = ClAlpha·StallAoA` — the
+    same saturated lift curve the flight model already caps induced drag at. Above it a max-G turn
+    is limited by energy (induced drag bleeds it); below it the wing cannot hold the load factor and
+    the turn stalls out. It rises with altitude (thinner air) and scales with √(mass/wing-area).
+  - **`AI/BfmState`** (new readonly struct) — a snapshot between an aircraft and a target
+    *reference*: `Range`; signed `Aspect` (nose-based, +right — the turn geometry); 3D `AngleOff`
+    (velocity vector vs line to target: 0 head-on, π/2 beam, π tail-chase — the classic BFM
+    angle-off); signed `Elevation` (the climb geometry); `ClosingRate` (line-of-sight component of
+    the relative velocity, + closing); `Ps = v²/2 + g·h`; `CornerSpeed`; and `PsMargin = ½(v² −
+    v_corner²)` — the energy above the corner state (positive = free to spend on turns and yo-yos;
+    negative = at/below the corner, must extend before it can turn hard).
+  - **Honest sensing + determinism**: `BfmState.Of(self, targetPos, targetVel)` takes the caller's
+    *estimates* (a sensor contact's or a MAW's position/velocity) — never truth; it is a pure
+    function of its inputs (no RNG, no sim access), so it is deterministic and unit-testable in
+    isolation.
+  - **Tests (15 new; Core 497 → 512, suite 708 → 723)**: new `BfmStateTests` — the angle-off anchors
+    (head-on 0 / beam π/2 / tail-chase π, and the 3D version: a target 45° above the beam is at 45°
+    angle-off despite zero aspect); the aspect/elevation signs; the closing-rate convention (closing
+    +600 / matching 0 / fleeing −200) and the line-of-sight pin (a crossing pair has zero range rate
+    despite 600 m/s total relative speed); Ps anchors + monotonicity in speed and altitude; the
+    corner-speed formula (≈ 117 m/s for the conventional test airframe at sea level), its altitude
+    scaling, and its √(m/S) scaling; the PsMargin sign and its purely-kinetic form (no g·h term);
+    the estimates-not-truth contract; and determinism.
+  - **Verification**: `dotnet build` 0 warnings; all 723 non-Slow tests green; all 7 Slow
+    full-battle canaries green — bit-identical by construction (nothing reads the new state yet).
+  - **Docs**: `docs/architecture.md` — the maneuvers bullet documents the BFM state, and the "Where
+    things live" table lists `AI/BfmState.cs` (and corrects the stale profile count, 21 → 24).
+  - **Next**: T2.5(b) — the `BfmController` that turns this state into pursuit/lead/lag turn + climb
+    commands.
 
-- [x] **T2.4(b) — Emission control: a stealth jet flies silent, and is absent from the enemy's RWR until it commits** (2026-11-29). The second sub-part of T2.4 (roadmap task 9), completing it. Before this, every aircraft's radar was on at all times, so every jet was permanently visible to the enemy's RWR — a stealth airframe was *hard to see* (RCS, T2.3) but never *silent*. Now a true-stealth airframe (`AircraftModel.Stealth` — exactly the four low-observable types: F-22, F-35C, F-35A, J-20) flies under **emission control**: its pilot keeps the radar **off** (silent running) except while in `Attack`, when it turns it on to get a fire-control fix and launch. The runtime state is `Aircraft.RadarOn`, set by the pilot each tick; the sensors, the RWR picture, and the jammer gate read it with a one-tick lag (they run earlier in the tick), the same deliberate-lag pattern as the jammer read. The roadmap's three acceptance criteria are pinned by tests: (1) an F-22 with its radar off is **absent from the enemy's RWR** but still IRST-detectable (the T2.4(a) sensor); (2) the moment it turns the radar on, the **RWR alerts**; (3) a **silent intercept** still receives its allies' tracks over the data link (the datalink is independent of its own radar). Two further properties: the jammer **respects emission control** (a silent stealth jet keeps its jammer dark — jamming is an active emission, and a pilot who went silent does not switch on a louder transmitter; the one exception is an inbound missile, where self-protection beats stealth), and the **launch stays strict** — a stealth jet may *enter* `Attack` on a fresh passive (IRST) picture, but it *fires* only on a live radar/IR/visual fix: it enters Attack, turns the radar on, and launches on the next tick. Silent until launch. For non-stealth airframes every new term is a no-op (their radar is always on), so their behaviour is exactly the pre-T2.4 one.
-  - **Core**: `AircraftModel.Stealth` (bool, default false) + the loader field/`ToModel` mapping/doc example; `Aircraft.RadarOn` (bool, default true) — the runtime transmission state; `Pilot.Update` sets it (a dead/landed jet stops transmitting; otherwise `!Model.Stealth || State == Attack`) and `Pilot.InEnvelope`'s quality gate is relaxed for stealth airframes only (a fresh, non-coasted contact counts for the Attack *decision* — without this a silent jet holding only an IRST picture could never enter Attack on a BVR target, a deadlock: silent ⇒ no radar fix ⇒ never launch-worthy ⇒ never Attack ⇒ never turns the radar on; the actual launch in `WeaponsSystem.TryLaunchMissile` keeps the full quality gate). `SensorSystem` — a radar-off aircraft makes no radar fixes (effective range 0) and reports `RadarState.Off`; its passive sensors are unaffected. `BuildRwrPictures` skips a radar-off aircraft entirely (a radar that is off emits nothing — the skip also drops its *coasted* radar contacts, which would otherwise keep the target's RWR alerting for the 3 s coast window after the radar went quiet). `ElectronicWarfareSuite`'s jammer gate gains the `(RadarOn || InboundMissile != null)` term.
-  - **Data** (`data/aircraft/*.json`): `"stealth": true` in exactly the four true-stealth files (f22, f35c, f35a, j20); the other 30 types (including the semi-stealth Rafale / Gripen / J-10C — shaped but not low-observable, and the Fencer) keep the default `false`.
-  - **Tests (13 new; Core 484 → 497, suite 695 → 708)**: `SensorSystemTests` — a radar-off aircraft makes no radar fixes and reports `RadarState.Off` (switching it back on restores the track); a radar-off aircraft still sees through visual and IRST (silencing the radar is not blinding); a silent aircraft does not appear on the target's RWR (and does once the radar is on); a coasted radar contact drops from the RWR immediately when the radar goes off (not after the coast window). `ElectronicWarfareTests` — a silent stealth jet does not jam on a RWR alert alone, jams when a missile is inbound (the self-protection exception), and a non-stealth jet's jamming is unchanged. `PilotTests` — a stealth pilot enters Attack on a fresh passive IRST contact (the deadlock breaker) and turns the radar on but does not fire on the passive picture; a non-stealth pilot does not attack on the same picture (the relaxation is stealth-only); a coasted contact never counts even for stealth; the end-to-end silent intercept (silent ⇒ absent from the RWR ⇒ enters Attack on the IRST ⇒ radar on ⇒ fires on the live fix ⇒ RWR alerts); and the silent jet still receives its mate's radar track over the data link (the target's RWR sees the mate, not the silent jet). `AircraftDataTests` — exactly the four true-stealth airframes declare the flag (the other 30 do not). `JsonLoadingTests` — the field round-trips and defaults to false when omitted.
-  - **Verification**: `dotnet build` 0 warnings; all 708 non-Slow tests green; all 7 Slow full-battle canaries green — the Skirmish/WWII/ColdWar canaries are unaffected by construction (none of their airframes is stealth-flagged, so `RadarOn` is always true and the RNG stream is bit-identical); the ModernBattle canaries play out differently (the four stealth airframes now fly silent and turn the radar on only in Attack) but every canary still resolves to a winner with the expected Fox/gun calls — no seed re-pick or constant tuning was needed.
-  - **Docs**: `docs/adding-content.md` — the schema documents `stealth`, the example and realism guidance cover when to set it (the four true-stealth designs only), and a new "Emission control (how `stealth` is used)" section explains the five effects (no radar fixes, absent from the RWR, jammer dark, strict launch, datalink unaffected). `docs/architecture.md` — the tick table notes the emission-control effect in the sensor, RWR, EW, and pilot steps, and the honest-sensing section gains an "Emission control" paragraph.
-  - **T2.4 complete**: IRST (a) + emission control (b). A stealth airframe is now both *hard to see* (aspect-dependent RCS, T2.3) and *silent* (this part), while the passive IRST is the sensor that sees through both — the roadmap's stealth-detection triangle.
+- [x] **T2.4(b) — Emission control: a stealth jet flies silent, and is absent from the enemy's RWR
+      until it commits** (2026-11-29). The second sub-part of T2.4 (roadmap task 9), completing it.
+      Before this, every aircraft's radar was on at all times, so every jet was permanently visible
+      to the enemy's RWR — a stealth airframe was *hard to see* (RCS, T2.3) but never *silent*. Now
+      a true-stealth airframe (`AircraftModel.Stealth` — exactly the four low-observable types:
+      F-22, F-35C, F-35A, J-20) flies under **emission control**: its pilot keeps the radar **off**
+      (silent running) except while in `Attack`, when it turns it on to get a fire-control fix and
+      launch. The runtime state is `Aircraft.RadarOn`, set by the pilot each tick; the sensors, the
+      RWR picture, and the jammer gate read it with a one-tick lag (they run earlier in the tick),
+      the same deliberate-lag pattern as the jammer read. The roadmap's three acceptance criteria
+      are pinned by tests: (1) an F-22 with its radar off is **absent from the enemy's RWR** but
+      still IRST-detectable (the T2.4(a) sensor); (2) the moment it turns the radar on, the **RWR
+      alerts**; (3) a **silent intercept** still receives its allies' tracks over the data link (the
+      datalink is independent of its own radar). Two further properties: the jammer **respects
+      emission control** (a silent stealth jet keeps its jammer dark — jamming is an active
+      emission, and a pilot who went silent does not switch on a louder transmitter; the one
+      exception is an inbound missile, where self-protection beats stealth), and the **launch stays
+      strict** — a stealth jet may *enter* `Attack` on a fresh passive (IRST) picture, but it
+      *fires* only on a live radar/IR/visual fix: it enters Attack, turns the radar on, and launches
+      on the next tick. Silent until launch. For non-stealth airframes every new term is a no-op
+      (their radar is always on), so their behaviour is exactly the pre-T2.4 one.
+  - **Core**: `AircraftModel.Stealth` (bool, default false) + the loader field/`ToModel` mapping/doc
+    example; `Aircraft.RadarOn` (bool, default true) — the runtime transmission state;
+    `Pilot.Update` sets it (a dead/landed jet stops transmitting; otherwise `!Model.Stealth || State
+    == Attack`) and `Pilot.InEnvelope`'s quality gate is relaxed for stealth airframes only (a
+    fresh, non-coasted contact counts for the Attack *decision* — without this a silent jet holding
+    only an IRST picture could never enter Attack on a BVR target, a deadlock: silent ⇒ no radar fix
+    ⇒ never launch-worthy ⇒ never Attack ⇒ never turns the radar on; the actual launch in
+    `WeaponsSystem.TryLaunchMissile` keeps the full quality gate). `SensorSystem` — a radar-off
+    aircraft makes no radar fixes (effective range 0) and reports `RadarState.Off`; its passive
+    sensors are unaffected. `BuildRwrPictures` skips a radar-off aircraft entirely (a radar that is
+    off emits nothing — the skip also drops its *coasted* radar contacts, which would otherwise keep
+    the target's RWR alerting for the 3 s coast window after the radar went quiet).
+    `ElectronicWarfareSuite`'s jammer gate gains the `(RadarOn || InboundMissile != null)` term.
+  - **Data** (`data/aircraft/*.json`): `"stealth": true` in exactly the four true-stealth files
+    (f22, f35c, f35a, j20); the other 30 types (including the semi-stealth Rafale / Gripen / J-10C —
+    shaped but not low-observable, and the Fencer) keep the default `false`.
+  - **Tests (13 new; Core 484 → 497, suite 695 → 708)**: `SensorSystemTests` — a radar-off aircraft
+    makes no radar fixes and reports `RadarState.Off` (switching it back on restores the track); a
+    radar-off aircraft still sees through visual and IRST (silencing the radar is not blinding); a
+    silent aircraft does not appear on the target's RWR (and does once the radar is on); a coasted
+    radar contact drops from the RWR immediately when the radar goes off (not after the coast
+    window). `ElectronicWarfareTests` — a silent stealth jet does not jam on a RWR alert alone, jams
+    when a missile is inbound (the self-protection exception), and a non-stealth jet's jamming is
+    unchanged. `PilotTests` — a stealth pilot enters Attack on a fresh passive IRST contact (the
+    deadlock breaker) and turns the radar on but does not fire on the passive picture; a non-stealth
+    pilot does not attack on the same picture (the relaxation is stealth-only); a coasted contact
+    never counts even for stealth; the end-to-end silent intercept (silent ⇒ absent from the RWR ⇒
+    enters Attack on the IRST ⇒ radar on ⇒ fires on the live fix ⇒ RWR alerts); and the silent jet
+    still receives its mate's radar track over the data link (the target's RWR sees the mate, not
+    the silent jet). `AircraftDataTests` — exactly the four true-stealth airframes declare the flag
+    (the other 30 do not). `JsonLoadingTests` — the field round-trips and defaults to false when
+    omitted.
+  - **Verification**: `dotnet build` 0 warnings; all 708 non-Slow tests green; all 7 Slow
+    full-battle canaries green — the Skirmish/WWII/ColdWar canaries are unaffected by construction
+    (none of their airframes is stealth-flagged, so `RadarOn` is always true and the RNG stream is
+    bit-identical); the ModernBattle canaries play out differently (the four stealth airframes now
+    fly silent and turn the radar on only in Attack) but every canary still resolves to a winner
+    with the expected Fox/gun calls — no seed re-pick or constant tuning was needed.
+  - **Docs**: `docs/adding-content.md` — the schema documents `stealth`, the example and realism
+    guidance cover when to set it (the four true-stealth designs only), and a new "Emission control
+    (how `stealth` is used)" section explains the five effects (no radar fixes, absent from the RWR,
+    jammer dark, strict launch, datalink unaffected). `docs/architecture.md` — the tick table notes
+    the emission-control effect in the sensor, RWR, EW, and pilot steps, and the honest-sensing
+    section gains an "Emission control" paragraph.
+  - **T2.4 complete**: IRST (a) + emission control (b). A stealth airframe is now both *hard to see*
+    (aspect-dependent RCS, T2.3) and *silent* (this part), while the passive IRST is the sensor that
+    sees through both — the roadmap's stealth-detection triangle.
 
-- [x] **T2.4(a) — IRST: a passive infrared search that sees through stealth** (2026-11-29). The first sub-part of T2.4 (roadmap task 9). Before this, the only sensors that ignore stealth were the short-range visual (6 km) and IR-lock (~4 km) — a stealth airframe beyond those ranges was simply *nowhere* in the enemy's picture. Now every modern airframe carries an **IRST** (infrared search and track): a passive, medium-range sensor that detects the engine exhaust plume. Its range depends on the target's **aspect** (the plume points astern, so the rear is hottest: × 1.0 rear, × 0.7 side, × 0.4 nose-on — the mirror image of stealth shaping), **altitude** (a near-ground target blends into the warm ground background: × 0.6 at the surface, ≈ 1 above ~10 km), and **weather** (clouds/rain absorb IR: × 1 clear, × 0.1 in a full storm) — and on **nothing else**: no RCS term, so stealth is fully visible to it. Three honest-sensing properties are pinned by tests: IRST is line-of-sight (terrain blocks it), it reports a noisy estimate (no god-view; coarser than radar — 150 m + 2%/km), and — being passive — it **never appears on the target's RWR**. An IRST contact is also **not launch-worthy** (`Contact.IsLaunchWorthy` excludes it): it is an awareness picture, not a fire-control solution — the pilot uses it to find and track a target, then launches on its radar/IR/visual fix. Where both radar and IRST reach the same target, the radar contact wins the per-target best (quality 0.6–1.0 vs 0.5–0.8), so IRST fills the gaps (stealth, jamming, beyond radar range) rather than displacing the primary sensor.
-  - **Core**: new `SensorType.InfraredSearch`; `AircraftModel.IrstRange` (0 = no IRST) + the loader field/`ToModel` mapping/doc example; new `IrPhysics` helper (`AspectFactor`, `AltitudeFactor`) in `Sensors/` alongside `RadarPhysics`; `Weather.IrFactor`; `SensorSystem` — the coarse pre-filter gains the IRST range, and the IRST block is appended after the IR-lock block in the fixed sensor order (the aspect/altitude factors are properties of the *target*, like RCS: true geometry in, honest noisy estimate out). `Contact.IsLaunchWorthy` now excludes IRST.
-  - **Data** (`data/aircraft/*.json`): all seventeen modern airframes declare `irstRange` (10–18 km, public approximations: F-22 18 km, F-35C/A/Typhoon/Rafale/J-20/MiG-31/Su-34 15 km, F-15EX/F-16/F/A-18F/J-10C/Su-35S/Su-30SM 12 km, Gripen/MiG-29/MiG-35 10 km). The pre-IRST eras (WWII props, early cold-war jets) and the fictional Fencer keep the default 0 — no IRST fitted.
-  - **Tests (20 new; Core 464 → 484, suite 675 → 695)**: new `IrPhysicsTests` — the aspect anchors/symmetry/monotonicity (front → rear only heats up) and the altitude factor (0.6 at the surface, > 0.98 by 10 km, monotonic, negative-AGL clamp). `SensorSystemTests` — an IRST-only observer sees a target radar cannot reach; stealth and conventional targets at the same geometry are seen equally (the radar sees only the conventional one); the rear of a target is seen but not its front; clouds/rain and near-ground altitude each shrink the range; a radar contact wins the per-target best where both reach; the IRST estimate is noisy but bounded (no god-view); an IRST detection does not trip the target's RWR; terrain masks the IRST like it masks radar; an IRST track is never launch-worthy. `WeatherTests` — `IrFactor` anchors (1 clear, 0.16 storm, 0.1 floor) + time-invariance/variation. `JsonLoadingTests` — the field round-trips, defaults to 0 when omitted, and every shipped file is range-checked (0–25 km). `AircraftDataTests` — the seventeen modern IRST ranges are pinned (and sit in the plausible 10–18 km band); exactly the other 17 types declare 0.
-  - **Verification**: `dotnet build` 0 warnings; all 695 non-Slow tests green; all 7 Slow full-battle canaries green — no constant tuning was needed. The Skirmish/WWII/ColdWar canaries are unaffected by construction (no IRST fitted on those airframes — the RNG stream is bit-identical); the ModernBattle canaries play out differently (the IRST block adds fixed-order RNG draws wherever an IRST reaches a target, and the extra detection changes the fight) but every canary still resolves to a winner with the expected Fox/gun calls.
-  - **Docs**: `docs/adding-content.md` — the schema documents `irstRange`, the realism guidance covers when to set it (all modern fighters; pre-IRST eras are 0), and a new "IRST (how detection uses it)" section explains the three factors and the RWR/launch-worthiness behavior. `docs/architecture.md`'s tick table lists the IRST among the air sensors.
-  - **T2.4(b)** (see below): emission control — a stealth airframe keeps its radar silent until it commits to an attack, so it never appears on the enemy's RWR; the IRST from this part is what lets it (and the enemy) find each other silently.
+- [x] **T2.4(a) — IRST: a passive infrared search that sees through stealth** (2026-11-29). The
+      first sub-part of T2.4 (roadmap task 9). Before this, the only sensors that ignore stealth
+      were the short-range visual (6 km) and IR-lock (~4 km) — a stealth airframe beyond those
+      ranges was simply *nowhere* in the enemy's picture. Now every modern airframe carries an
+      **IRST** (infrared search and track): a passive, medium-range sensor that detects the engine
+      exhaust plume. Its range depends on the target's **aspect** (the plume points astern, so the
+      rear is hottest: × 1.0 rear, × 0.7 side, × 0.4 nose-on — the mirror image of stealth shaping),
+      **altitude** (a near-ground target blends into the warm ground background: × 0.6 at the
+      surface, ≈ 1 above ~10 km), and **weather** (clouds/rain absorb IR: × 1 clear, × 0.1 in a full
+      storm) — and on **nothing else**: no RCS term, so stealth is fully visible to it. Three
+      honest-sensing properties are pinned by tests: IRST is line-of-sight (terrain blocks it), it
+      reports a noisy estimate (no god-view; coarser than radar — 150 m + 2%/km), and — being
+      passive — it **never appears on the target's RWR**. An IRST contact is also **not
+      launch-worthy** (`Contact.IsLaunchWorthy` excludes it): it is an awareness picture, not a
+      fire-control solution — the pilot uses it to find and track a target, then launches on its
+      radar/IR/visual fix. Where both radar and IRST reach the same target, the radar contact wins
+      the per-target best (quality 0.6–1.0 vs 0.5–0.8), so IRST fills the gaps (stealth, jamming,
+      beyond radar range) rather than displacing the primary sensor.
+  - **Core**: new `SensorType.InfraredSearch`; `AircraftModel.IrstRange` (0 = no IRST) + the loader
+    field/`ToModel` mapping/doc example; new `IrPhysics` helper (`AspectFactor`, `AltitudeFactor`)
+    in `Sensors/` alongside `RadarPhysics`; `Weather.IrFactor`; `SensorSystem` — the coarse
+    pre-filter gains the IRST range, and the IRST block is appended after the IR-lock block in the
+    fixed sensor order (the aspect/altitude factors are properties of the *target*, like RCS: true
+    geometry in, honest noisy estimate out). `Contact.IsLaunchWorthy` now excludes IRST.
+  - **Data** (`data/aircraft/*.json`): all seventeen modern airframes declare `irstRange` (10–18 km,
+    public approximations: F-22 18 km, F-35C/A/Typhoon/Rafale/J-20/MiG-31/Su-34 15 km,
+    F-15EX/F-16/F/A-18F/J-10C/Su-35S/Su-30SM 12 km, Gripen/MiG-29/MiG-35 10 km). The pre-IRST eras
+    (WWII props, early cold-war jets) and the fictional Fencer keep the default 0 — no IRST fitted.
+  - **Tests (20 new; Core 464 → 484, suite 675 → 695)**: new `IrPhysicsTests` — the aspect
+    anchors/symmetry/monotonicity (front → rear only heats up) and the altitude factor (0.6 at the
+    surface, > 0.98 by 10 km, monotonic, negative-AGL clamp). `SensorSystemTests` — an IRST-only
+    observer sees a target radar cannot reach; stealth and conventional targets at the same geometry
+    are seen equally (the radar sees only the conventional one); the rear of a target is seen but
+    not its front; clouds/rain and near-ground altitude each shrink the range; a radar contact wins
+    the per-target best where both reach; the IRST estimate is noisy but bounded (no god-view); an
+    IRST detection does not trip the target's RWR; terrain masks the IRST like it masks radar; an
+    IRST track is never launch-worthy. `WeatherTests` — `IrFactor` anchors (1 clear, 0.16 storm, 0.1
+    floor) + time-invariance/variation. `JsonLoadingTests` — the field round-trips, defaults to 0
+    when omitted, and every shipped file is range-checked (0–25 km). `AircraftDataTests` — the
+    seventeen modern IRST ranges are pinned (and sit in the plausible 10–18 km band); exactly the
+    other 17 types declare 0.
+  - **Verification**: `dotnet build` 0 warnings; all 695 non-Slow tests green; all 7 Slow
+    full-battle canaries green — no constant tuning was needed. The Skirmish/WWII/ColdWar canaries
+    are unaffected by construction (no IRST fitted on those airframes — the RNG stream is
+    bit-identical); the ModernBattle canaries play out differently (the IRST block adds fixed-order
+    RNG draws wherever an IRST reaches a target, and the extra detection changes the fight) but
+    every canary still resolves to a winner with the expected Fox/gun calls.
+  - **Docs**: `docs/adding-content.md` — the schema documents `irstRange`, the realism guidance
+    covers when to set it (all modern fighters; pre-IRST eras are 0), and a new "IRST (how detection
+    uses it)" section explains the three factors and the RWR/launch-worthiness behavior.
+    `docs/architecture.md`'s tick table lists the IRST among the air sensors.
+  - **T2.4(b)** (see below): emission control — a stealth airframe keeps its radar silent until it
+    commits to an attack, so it never appears on the enemy's RWR; the IRST from this part is what
+    lets it (and the enemy) find each other silently.
 
-- [x] **T2.3(c) — Aspect data for the seven stealth/semi-stealth types + validation** (2026-11-29). The final sub-part of T2.3: the model and the sensors are in place (a, b), now the data uses them. The seven shipped stealth/semi-stealth airframes declare `rcsFront`/`rcsSide`/`rcsRear` (relative, 1.0 = conventional): **true stealth** — F-22 (0.0025/0.025/0.02), F-35C (0.0025/0.075/0.025), F-35A (0.002/0.07/0.02), J-20 (0.005/0.05/0.04): nose-on is an order of magnitude smaller than broadside; **semi-stealth** — Rafale (0.05/0.2/0.15), Gripen (0.25/0.6/0.5), J-10C (0.25/0.6/0.5): a few times. The other 27 types (and the fictional Fencer) keep the scalar fallback: a conventional airframe's RCS is roughly aspect-independent, so their behavior is exactly the pre-T2.3 behavior.
-  - **Validation (2 new tests, Core 462 → 464)**: `AircraftDataTests` — `Stealth_Types_Are_Smaller_Nose_On_Than_Broadside` pins the seven aspect sets and checks the roadmap's "stealth front aspect ≪ side aspect" (front < side for all seven; ≥ 5× smaller for the true-stealth quartet); `Conventional_Types_Keep_The_Scalar_From_Every_Aspect` pins that exactly the other 27 types fall back to the scalar from every aspect (a dropped or drifted field fails the gate).
-  - **Verification**: `dotnet build` 0 warnings; all 671 non-Slow tests green; all 7 Slow full-battle canaries green — the aspect data changes the ModernBattle detection dynamics (the F-22/F-35/J-20 are now much harder to see nose-on) but every full-battle canary still resolves.
-  - **Docs**: `docs/adding-content.md` — the aspect section lists the seven aspect-bearing types and the clutter/MTI terms, so a new stealth type knows to declare the three fields (and a conventional one knows to omit them).
-  - **T2.3 complete**: aspect-dependent RCS (a) + Doppler notch/clutter (b) + aspect data (c). The BVR-geometry driver from the roadmap is in: a stealth airframe presents a very different cross-section nose-on than broadside, a crossing target escapes a look-down radar where a closing one is seen, and the seven real stealth/semi-stealth types carry the published aspect contrast.
+- [x] **T2.3(c) — Aspect data for the seven stealth/semi-stealth types + validation** (2026-11-29).
+      The final sub-part of T2.3: the model and the sensors are in place (a, b), now the data uses
+      them. The seven shipped stealth/semi-stealth airframes declare `rcsFront`/`rcsSide`/`rcsRear`
+      (relative, 1.0 = conventional): **true stealth** — F-22 (0.0025/0.025/0.02), F-35C
+      (0.0025/0.075/0.025), F-35A (0.002/0.07/0.02), J-20 (0.005/0.05/0.04): nose-on is an order of
+      magnitude smaller than broadside; **semi-stealth** — Rafale (0.05/0.2/0.15), Gripen
+      (0.25/0.6/0.5), J-10C (0.25/0.6/0.5): a few times. The other 27 types (and the fictional
+      Fencer) keep the scalar fallback: a conventional airframe's RCS is roughly aspect-independent,
+      so their behavior is exactly the pre-T2.3 behavior.
+  - **Validation (2 new tests, Core 462 → 464)**: `AircraftDataTests` —
+    `Stealth_Types_Are_Smaller_Nose_On_Than_Broadside` pins the seven aspect sets and checks the
+    roadmap's "stealth front aspect ≪ side aspect" (front < side for all seven; ≥ 5× smaller for the
+    true-stealth quartet); `Conventional_Types_Keep_The_Scalar_From_Every_Aspect` pins that exactly
+    the other 27 types fall back to the scalar from every aspect (a dropped or drifted field fails
+    the gate).
+  - **Verification**: `dotnet build` 0 warnings; all 671 non-Slow tests green; all 7 Slow
+    full-battle canaries green — the aspect data changes the ModernBattle detection dynamics (the
+    F-22/F-35/J-20 are now much harder to see nose-on) but every full-battle canary still resolves.
+  - **Docs**: `docs/adding-content.md` — the aspect section lists the seven aspect-bearing types and
+    the clutter/MTI terms, so a new stealth type knows to declare the three fields (and a
+    conventional one knows to omit them).
+  - **T2.3 complete**: aspect-dependent RCS (a) + Doppler notch/clutter (b) + aspect data (c). The
+    BVR-geometry driver from the roadmap is in: a stealth airframe presents a very different
+    cross-section nose-on than broadside, a crossing target escapes a look-down radar where a
+    closing one is seen, and the seven real stealth/semi-stealth types carry the published aspect
+    contrast.
 
-- [x] **T2.3(b) — Doppler notch + low-altitude clutter: crossing targets escape look-down radars** (2026-11-29). The second sub-part of T2.3, and its main behavior change: before this, a radar's range depended only on RCS (and jamming/weather/terrain), so a target crossing the beam was seen exactly as well as one closing on it. Now two clutter/MTI terms shrink the detection range, both pure functions of the sensor-target geometry (no RNG — determinism preserved):
-  - **Doppler notch**: a target whose radial (line-of-sight) velocity is within ±30 m/s of zero (roadmap: 30–60; the lower end) is crossing the beam, and the clutter/MTI processing that suppresses ground clutter rejects it. The **air radar** applies it look-down-gated (the target below the observer, so the beam passes through ground clutter): range × 0.25 (roadmap: 0.15–0.3; the midpoint). The **ground radar** applies it AGL-scaled — the notch factor *is* the clutter factor — because a ground radar's beam only passes through clutter when the target is close to the ground: a high crossing target (≈ 1 above ~1 km AGL) is still seen, a low one (× 0.4 at 30 m AGL) is cut.
-  - **Ground clutter**: a range factor `1 − 0.7·e^(−AGL/200m)` (× 0.3 at the surface, ≈ 1 above ~1 km AGL; the 200 m decay length is where the clutter contribution falls to 1/e), applied unconditionally by the target's AGL. The ground radar's existing hard `< 30 m AGL` gate (X3) is unchanged.
-  - **Consumers**: new `RadarPhysics` helper (`NotchWidth`, `NotchFactor`, `InNotch`, `ClutterFactor`) in `Sensors/`, applied by `SensorSystem` (air radar) and `GroundSensorSystem` (ground radars + SAM fire-control radars). The radial velocity is the true line-of-sight component of the target's velocity — a physical property of the geometry, like the RCS aspect, not a measurement; the reported contact data (position, velocity, quality) is unchanged and stays honest.
-  - **Tests (11 new, suite 662 → 669; Core 451 → 462)**: new `RadarPhysicsTests` — the notch boundary/symmetry, the clutter factor (0.3 at the surface, > 0.99 by 1 km, monotonic, negative-AGL clamp). `SensorSystemTests` — a notched low target escapes a look-down radar (15.1 km > the 11.25 km notched range) while a hot target of the same RCS/range is seen; a crossing target at the observer's own altitude is *not* notched (pins the look-down gate); low-altitude clutter alone shrinks the air radar range (a 31 km target at 100 m AGL escapes; its 8 km AGL twin is seen). `GroundTests` — a notched low target escapes the ground radar (60 km > 46 km) while its hot twin is seen; a high crossing target is *not* notched (pins the AGL-scaled ground notch against a flat 0.25 cut).
-  - **Verification**: `dotnet build` 0 warnings; all 669 non-Slow tests green; all 7 Slow full-battle canaries green — no constant tuning was needed (modern BVR at 8–12 km AGL is clutter-free; WWII/cold-war altitudes sit well above the 200 m clutter decay; close-in fights are decided by visual/IR, which the clutter and notch terms do not touch).
+- [x] **T2.3(b) — Doppler notch + low-altitude clutter: crossing targets escape look-down radars**
+      (2026-11-29). The second sub-part of T2.3, and its main behavior change: before this, a
+      radar's range depended only on RCS (and jamming/weather/terrain), so a target crossing the
+      beam was seen exactly as well as one closing on it. Now two clutter/MTI terms shrink the
+      detection range, both pure functions of the sensor-target geometry (no RNG — determinism
+      preserved):
+  - **Doppler notch**: a target whose radial (line-of-sight) velocity is within ±30 m/s of zero
+    (roadmap: 30–60; the lower end) is crossing the beam, and the clutter/MTI processing that
+    suppresses ground clutter rejects it. The **air radar** applies it look-down-gated (the target
+    below the observer, so the beam passes through ground clutter): range × 0.25 (roadmap: 0.15–0.3;
+    the midpoint). The **ground radar** applies it AGL-scaled — the notch factor *is* the clutter
+    factor — because a ground radar's beam only passes through clutter when the target is close to
+    the ground: a high crossing target (≈ 1 above ~1 km AGL) is still seen, a low one (× 0.4 at 30 m
+    AGL) is cut.
+  - **Ground clutter**: a range factor `1 − 0.7·e^(−AGL/200m)` (× 0.3 at the surface, ≈ 1 above ~1
+    km AGL; the 200 m decay length is where the clutter contribution falls to 1/e), applied
+    unconditionally by the target's AGL. The ground radar's existing hard `< 30 m AGL` gate (X3) is
+    unchanged.
+  - **Consumers**: new `RadarPhysics` helper (`NotchWidth`, `NotchFactor`, `InNotch`,
+    `ClutterFactor`) in `Sensors/`, applied by `SensorSystem` (air radar) and `GroundSensorSystem`
+    (ground radars + SAM fire-control radars). The radial velocity is the true line-of-sight
+    component of the target's velocity — a physical property of the geometry, like the RCS aspect,
+    not a measurement; the reported contact data (position, velocity, quality) is unchanged and
+    stays honest.
+  - **Tests (11 new, suite 662 → 669; Core 451 → 462)**: new `RadarPhysicsTests` — the notch
+    boundary/symmetry, the clutter factor (0.3 at the surface, > 0.99 by 1 km, monotonic,
+    negative-AGL clamp). `SensorSystemTests` — a notched low target escapes a look-down radar (15.1
+    km > the 11.25 km notched range) while a hot target of the same RCS/range is seen; a crossing
+    target at the observer's own altitude is *not* notched (pins the look-down gate); low-altitude
+    clutter alone shrinks the air radar range (a 31 km target at 100 m AGL escapes; its 8 km AGL
+    twin is seen). `GroundTests` — a notched low target escapes the ground radar (60 km > 46 km)
+    while its hot twin is seen; a high crossing target is *not* notched (pins the AGL-scaled ground
+    notch against a flat 0.25 cut).
+  - **Verification**: `dotnet build` 0 warnings; all 669 non-Slow tests green; all 7 Slow
+    full-battle canaries green — no constant tuning was needed (modern BVR at 8–12 km AGL is
+    clutter-free; WWII/cold-war altitudes sit well above the 200 m clutter decay; close-in fights
+    are decided by visual/IR, which the clutter and notch terms do not touch).
 
-- [x] **T2.3(a) — Aspect-dependent RCS: radars see the target from its aspect, not a scalar** (2026-11-29). The first sub-part of T2.3. RCS was one scalar, so a stealth airframe shrank radar range by the same factor from every direction — a stealth plane was equally invisible nose-on and broadside, which is not how stealth works. Now `AircraftModel` carries `RcsFront`/`RcsSide`/`RcsRear`, and `RcsAt(aspect)` interpolates linearly between the three anchors (front 0°, side 90°, rear 180° off the nose). The air sensor, the ground sensor, and the LockLoss analysis compute the angle between the target's nose and the line from the target to the radar and read `RcsAt` — a stealth airframe is now detected much closer nose-on than broadside (the ¼-power law turns a ~30× RCS contrast into a ~1.8× range contrast). **No data changes in this part:** the loader fills unset aspect values with the nominal scalar `rcs`, so all 34 shipped types keep exactly their old behavior (detection is bit-identical — an all-equal anchor set interpolates to the scalar for every aspect) — this commit is a pure feature addition. The aspect uses the target's true geometry: like the jammer read, RCS is a physical property of the target, not a measurement; what is *reported* (the noisy position) stays honest. No new RNG draws — determinism preserved.
-  - **`AircraftModel`** (`Aircraft/AircraftModel.cs`): new `RcsFront`/`RcsSide`/`RcsRear` (0 = not set) + `RcsAt(aspect)` — linear interpolation between the anchors, symmetric left/right, clamped ≥ 0 (invalid data cannot make the ¼-power scale NaN, X7), falling back to the nominal `Rcs` when no aspect values are set.
-  - **`AircraftModelLoader`** (`Aircraft/AircraftModelLoader.cs`): `rcsFront`/`rcsSide`/`rcsRear` added to the JSON schema (each optional, falling back to `rcs`) + the doc example.
-  - **Consumers**: `SensorSystem` (air radar), `GroundSensorSystem` (ground radars + SAM fire-control), and `WeaponsSystem.RecordLockLoss` (the LockLoss CSV now records the aspect-based value) all read `RcsAt(aspect)` instead of the scalar.
-  - **Tests (9 new, suite 653 → 662; Core 442 → 451)**: new `RcsTests` — the three anchors, left/right symmetry, linear interpolation between anchors, the stealth front < side ordering, the scalar fallback, and the negative-value clamp. `SensorSystemTests` — a stealth target at 15 km is detected broadside (23.5 km shrunken range) but not nose-on (10.1 km). `GroundTests` — the same contrast for a ground radar. `JsonLoadingTests` — the aspect round-trip (an omitted aspect falls back to the scalar) + the shipped-file plausibility loop now asserts all three aspect values are positive and ≤ 10.
-  - **Verification**: `dotnet build` 0 warnings; all 662 non-Slow tests green; all 7 Slow full-battle canaries green (unaffected by construction — no shipped data changed).
-  - **Docs**: `docs/adding-content.md` — the schema documents the three aspect fields, the realism guidance covers when to set them (stealth/semi-stealth types; conventional types omit them), and a new section explains how detection uses the aspect.
+- [x] **T2.3(a) — Aspect-dependent RCS: radars see the target from its aspect, not a scalar**
+      (2026-11-29). The first sub-part of T2.3. RCS was one scalar, so a stealth airframe shrank
+      radar range by the same factor from every direction — a stealth plane was equally invisible
+      nose-on and broadside, which is not how stealth works. Now `AircraftModel` carries
+      `RcsFront`/`RcsSide`/`RcsRear`, and `RcsAt(aspect)` interpolates linearly between the three
+      anchors (front 0°, side 90°, rear 180° off the nose). The air sensor, the ground sensor, and
+      the LockLoss analysis compute the angle between the target's nose and the line from the target
+      to the radar and read `RcsAt` — a stealth airframe is now detected much closer nose-on than
+      broadside (the ¼-power law turns a ~30× RCS contrast into a ~1.8× range contrast). **No data
+      changes in this part:** the loader fills unset aspect values with the nominal scalar `rcs`, so
+      all 34 shipped types keep exactly their old behavior (detection is bit-identical — an
+      all-equal anchor set interpolates to the scalar for every aspect) — this commit is a pure
+      feature addition. The aspect uses the target's true geometry: like the jammer read, RCS is a
+      physical property of the target, not a measurement; what is *reported* (the noisy position)
+      stays honest. No new RNG draws — determinism preserved.
+  - **`AircraftModel`** (`Aircraft/AircraftModel.cs`): new `RcsFront`/`RcsSide`/`RcsRear` (0 = not
+    set) + `RcsAt(aspect)` — linear interpolation between the anchors, symmetric left/right, clamped
+    ≥ 0 (invalid data cannot make the ¼-power scale NaN, X7), falling back to the nominal `Rcs` when
+    no aspect values are set.
+  - **`AircraftModelLoader`** (`Aircraft/AircraftModelLoader.cs`): `rcsFront`/`rcsSide`/`rcsRear`
+    added to the JSON schema (each optional, falling back to `rcs`) + the doc example.
+  - **Consumers**: `SensorSystem` (air radar), `GroundSensorSystem` (ground radars + SAM
+    fire-control), and `WeaponsSystem.RecordLockLoss` (the LockLoss CSV now records the aspect-based
+    value) all read `RcsAt(aspect)` instead of the scalar.
+  - **Tests (9 new, suite 653 → 662; Core 442 → 451)**: new `RcsTests` — the three anchors,
+    left/right symmetry, linear interpolation between anchors, the stealth front < side ordering,
+    the scalar fallback, and the negative-value clamp. `SensorSystemTests` — a stealth target at 15
+    km is detected broadside (23.5 km shrunken range) but not nose-on (10.1 km). `GroundTests` — the
+    same contrast for a ground radar. `JsonLoadingTests` — the aspect round-trip (an omitted aspect
+    falls back to the scalar) + the shipped-file plausibility loop now asserts all three aspect
+    values are positive and ≤ 10.
+  - **Verification**: `dotnet build` 0 warnings; all 662 non-Slow tests green; all 7 Slow
+    full-battle canaries green (unaffected by construction — no shipped data changed).
+  - **Docs**: `docs/adding-content.md` — the schema documents the three aspect fields, the realism
+    guidance covers when to set them (stealth/semi-stealth types; conventional types omit them), and
+    a new section explains how detection uses the aspect.
 
-- [x] **T2.2(c) — Pk-band calibration: the target's defensive effort enters the Pk, and every missile gets a calibrated lethal radius** (2026-11-29). The final sub-part of T2.2. The terminal Pk now also scales by the target's **peak load factor** since launch — `exp(−0.14·max(0, g−2))` (1.0 at ≤ 2 g, 0.57 at 6 g, 0.38 at 9 g) — and all 24 shipped missiles are calibrated to `pk = 0.95` (a warhead that detonates against the airframe is a near-certain kill) with a per-missile `lethalRadius`. This is the demoted `EvasionFactor` (deleted in T2.2(a), which returned 1.0 for every radar missile): a hard-maneuvering target is a harder kill *even when the miss distance barely widens*, because a radar seeker's CA track follows a smooth turn well. The Pk is now monotonic in **both** the miss distance and the target's g, as the roadmap requires; a 0 m miss is a near-certain kill (0.95) and a 25 m miss with a 15 m lethal radius is a miss (0.25).
-  - **`Missile`** (`Weapons/Missile.cs`): new `TargetG` — the peak load factor the target has pulled since launch (1.0 until a live target is observed). The four built-ins get `pk = 0.95` + a `LethalRadius` (4.8/10/8.8/15 m) mirroring their data files, so the built-in and JSON paths agree.
-  - **`WeaponsSystem`** (`Weapons/WeaponsSystem.cs`): `StepMissiles` tracks the peak every tick while the target is alive (`max(current, min(10, target.LoadFactor))` — the 10 g cap is a safety margin; the flight model's bank rate-limit keeps a real aircraft at or below its structural limit). `TerminalPk` multiplies in the g-factor. **Why the peak, not the g at the fuze:** a pilot's defensive burst (a 2–3 s break/scissors) usually *ends before the intercept* — at fuze time the target is often flying straight again, so the instantaneous g would read ~1 g and see no evasion at all; a short endgame window has the same problem, less of it. The peak captures the defensive effort wherever it happened, and cannot be gamed by a sub-second spike (the flight model rate-limits bank, so the peak is always a sustained pull). No new RNG draw — the Pk is a pure function of fuze-time state, so the determinism contract is untouched.
-  - **Data** (`data/missiles/*.json`, all 24): `pk = 0.95` + a calibrated `lethalRadius`. The radius is derived from the seeker's measured behavior: `L = d_s·√(Pk_m/(0.95−Pk_m))`, where `d_s` is the miss distance a tail-chase shot at a fleeing 300 m/s target measures and `Pk_m` the roadmap band's non-maneuvering Pk — this preserves the measured Pk at the measured miss distance while giving the warhead a physically sensible radius. Missiles whose seeker never converged in the test (0 m) get a physical warhead radius (15 m modern BVR / 10 m SARH). Every `L` fits inside its proximity fuse (no caps needed). Band overrides: AIM-120D `L = 15.2` (→ 0.85 vs non-maneuvering, 0.32 at a 9 g peak — both in the roadmap bands 0.7–0.9 / 0.2–0.4) and AIM-9X `L = 3.0` (→ 0.70 from the rear, in the 0.6–0.8 band).
-  - **Tests (9 new, suite 644 → 653; Core 433 → 442)**: new `PkModelTests` — the four roadmap acceptance criteria (a 0 m miss ≈ 0.95; monotonic in the miss distance; monotonic in the target's g; a 25 m miss with a 15 m lethal radius < 0.5), the three calibrated bands (hard-coded on the measured miss distances: AIM-120D 5.2 m at 1 g → 0.7–0.9, at 9 g → 0.2–0.4; AIM-9X 2.5 m rear → 0.6–0.8), and the peak-g tracking in `StepMissiles` (a 3 s 9 g burst is remembered after the target flies straight; a degenerate ~57 g bank is capped at 10). `JsonLoadingTests` — the plausibility loop now asserts `pk ∈ [0.9, 1.0]` (the new calibration) and that every shipped missile declares a lethal radius ≤ the fuze radius. Two T2.2(a) tests updated for the new built-ins (the 70%-default test uses a type that declares no radius; the monotonicity sweep de-duplicates its distances).
-  - **Verification**: `dotnet build` 0 warnings; all 653 non-Slow tests green; all 7 Slow full-battle canaries green (the higher lethality did not break the gun-call / Fox-call canaries — no seed re-pick needed).
-  - **Docs**: `docs/adding-content.md` — the Terminal Pk section documents the full formula, the peak-g rationale, the calibration method, and the calibrated bands; the schema rows, the example, and the "What guards it" section are updated.
-  - **Watch-outs (for later)**: (1) the g-sensitivity (0.14 per g above 2 g) is a single **global** constant in v1 — if a specific missile's band drifts, make it (or the 2 g threshold) a per-missile parameter; (2) the two loss terms are tuned **together**, not independently — for a radar missile the g-factor carries the band (the CA track follows a smooth turn, so the miss distance barely widens), for an IR missile both act (the seeker lags, so the geometry widens and the g-factor drops); (3) in a compressed engagement where the target turns 9 g for the *entire* terminal phase, both terms act at once and the Pk drops below the band — a harsher case than the roadmap's burst, and a better one for the defender.
+- [x] **T2.2(c) — Pk-band calibration: the target's defensive effort enters the Pk, and every
+      missile gets a calibrated lethal radius** (2026-11-29). The final sub-part of T2.2. The
+      terminal Pk now also scales by the target's **peak load factor** since launch —
+      `exp(−0.14·max(0, g−2))` (1.0 at ≤ 2 g, 0.57 at 6 g, 0.38 at 9 g) — and all 24 shipped
+      missiles are calibrated to `pk = 0.95` (a warhead that detonates against the airframe is a
+      near-certain kill) with a per-missile `lethalRadius`. This is the demoted `EvasionFactor`
+      (deleted in T2.2(a), which returned 1.0 for every radar missile): a hard-maneuvering target is
+      a harder kill *even when the miss distance barely widens*, because a radar seeker's CA track
+      follows a smooth turn well. The Pk is now monotonic in **both** the miss distance and the
+      target's g, as the roadmap requires; a 0 m miss is a near-certain kill (0.95) and a 25 m miss
+      with a 15 m lethal radius is a miss (0.25).
+  - **`Missile`** (`Weapons/Missile.cs`): new `TargetG` — the peak load factor the target has pulled
+    since launch (1.0 until a live target is observed). The four built-ins get `pk = 0.95` + a
+    `LethalRadius` (4.8/10/8.8/15 m) mirroring their data files, so the built-in and JSON paths
+    agree.
+  - **`WeaponsSystem`** (`Weapons/WeaponsSystem.cs`): `StepMissiles` tracks the peak every tick
+    while the target is alive (`max(current, min(10, target.LoadFactor))` — the 10 g cap is a safety
+    margin; the flight model's bank rate-limit keeps a real aircraft at or below its structural
+    limit). `TerminalPk` multiplies in the g-factor. **Why the peak, not the g at the fuze:** a
+    pilot's defensive burst (a 2–3 s break/scissors) usually *ends before the intercept* — at fuze
+    time the target is often flying straight again, so the instantaneous g would read ~1 g and see
+    no evasion at all; a short endgame window has the same problem, less of it. The peak captures
+    the defensive effort wherever it happened, and cannot be gamed by a sub-second spike (the flight
+    model rate-limits bank, so the peak is always a sustained pull). No new RNG draw — the Pk is a
+    pure function of fuze-time state, so the determinism contract is untouched.
+  - **Data** (`data/missiles/*.json`, all 24): `pk = 0.95` + a calibrated `lethalRadius`. The radius
+    is derived from the seeker's measured behavior: `L = d_s·√(Pk_m/(0.95−Pk_m))`, where `d_s` is
+    the miss distance a tail-chase shot at a fleeing 300 m/s target measures and `Pk_m` the roadmap
+    band's non-maneuvering Pk — this preserves the measured Pk at the measured miss distance while
+    giving the warhead a physically sensible radius. Missiles whose seeker never converged in the
+    test (0 m) get a physical warhead radius (15 m modern BVR / 10 m SARH). Every `L` fits inside
+    its proximity fuse (no caps needed). Band overrides: AIM-120D `L = 15.2` (→ 0.85 vs
+    non-maneuvering, 0.32 at a 9 g peak — both in the roadmap bands 0.7–0.9 / 0.2–0.4) and AIM-9X `L
+    = 3.0` (→ 0.70 from the rear, in the 0.6–0.8 band).
+  - **Tests (9 new, suite 644 → 653; Core 433 → 442)**: new `PkModelTests` — the four roadmap
+    acceptance criteria (a 0 m miss ≈ 0.95; monotonic in the miss distance; monotonic in the
+    target's g; a 25 m miss with a 15 m lethal radius < 0.5), the three calibrated bands (hard-coded
+    on the measured miss distances: AIM-120D 5.2 m at 1 g → 0.7–0.9, at 9 g → 0.2–0.4; AIM-9X 2.5 m
+    rear → 0.6–0.8), and the peak-g tracking in `StepMissiles` (a 3 s 9 g burst is remembered after
+    the target flies straight; a degenerate ~57 g bank is capped at 10). `JsonLoadingTests` — the
+    plausibility loop now asserts `pk ∈ [0.9, 1.0]` (the new calibration) and that every shipped
+    missile declares a lethal radius ≤ the fuze radius. Two T2.2(a) tests updated for the new
+    built-ins (the 70%-default test uses a type that declares no radius; the monotonicity sweep
+    de-duplicates its distances).
+  - **Verification**: `dotnet build` 0 warnings; all 653 non-Slow tests green; all 7 Slow
+    full-battle canaries green (the higher lethality did not break the gun-call / Fox-call canaries
+    — no seed re-pick needed).
+  - **Docs**: `docs/adding-content.md` — the Terminal Pk section documents the full formula, the
+    peak-g rationale, the calibration method, and the calibrated bands; the schema rows, the
+    example, and the "What guards it" section are updated.
+  - **Watch-outs (for later)**: (1) the g-sensitivity (0.14 per g above 2 g) is a single **global**
+    constant in v1 — if a specific missile's band drifts, make it (or the 2 g threshold) a
+    per-missile parameter; (2) the two loss terms are tuned **together**, not independently — for a
+    radar missile the g-factor carries the band (the CA track follows a smooth turn, so the miss
+    distance barely widens), for an IR missile both act (the seeker lags, so the geometry widens and
+    the g-factor drops); (3) in a compressed engagement where the target turns 9 g for the *entire*
+    terminal phase, both terms act at once and the Pk drops below the band — a harsher case than the
+    roadmap's burst, and a better one for the defender.
 
-- [x] **T2.2(b) — Geometry-based decoys: the burst success roll is a function of aspect, angle-off, and range** (2026-11-29). The countermeasure burst rolled a flat `0.30 + 0.45·skill` regardless of how the engagement was shaped, so a missile dead ahead at 900 m was as easy to decoy as one crossing your beam at 1 km. Now the probability is `0.55 × aspect × angle-off × range × skill`: **aspect** — flares work best from *behind* (the seeker sees the bright flare ahead of the target's engines) and chaff best from *ahead* (the cloud sits between the seeker and the target), ×1.5 in the favorable hemisphere, ×0.5 in the other; **angle-off** — a head-on closing missile leaves the least time for the decoy to separate (×0.75), a crossing one gets no penalty; **range** — ×1.0 at ≥ 500 m, falling to 0 as the missile closes (less time for the seeker to re-lock); **skill** — a modest ×1.0…1.2 multiplier (a good pilot times the burst better, but geometry dominates). The aspect and range are read from the MAW's *estimated* position (honest sensing, X10); the angle-off from the missile's flight direction (its bearing-rate measurement). The one success roll stays where it was — no new RNG draws, so the determinism contract is preserved. The model is symmetric with T2.2(a): a tail-chase IR shot is a better kill *and* easier to decoy with flares, while a head-on IR shot is a poor kill and hard to decoy — the geometry sets both sides of the trade.
-  - **`ElectronicWarfareSuite`** (`EW/ElectronicWarfareSuite.cs`): new `internal static DecoyProbability(missile, aircraft, mawEstimate)` (unit-testable via the existing `InternalsVisibleTo`); `DeployCountermeasures` rolls it instead of the flat formula. The 1 km deployment gate and the one-burst-per-missile rule are unchanged.
-  - **Tests (6 new, suite 638 → 644; Core 427 → 433)**: `ElectronicWarfareTests` — IR decoys more easily from behind (×3 aspect ratio), radar from ahead (×3), the probability falls as the missile closes (×0.5 at 250 m vs 800 m), a closing missile is harder to decoy than a crossing one (×0.75), skill scales it ×1.2, and the result stays within [0, 1] across extreme geometries.
-  - **Verification**: `dotnet build` 0 warnings; all 644 non-Slow tests green; all 7 Slow full-battle canaries green.
-  - **Docs**: `docs/architecture.md`'s honest-sensing section documents the geometry-based decoy model.
+- [x] **T2.2(b) — Geometry-based decoys: the burst success roll is a function of aspect, angle-off,
+      and range** (2026-11-29). The countermeasure burst rolled a flat `0.30 + 0.45·skill`
+      regardless of how the engagement was shaped, so a missile dead ahead at 900 m was as easy to
+      decoy as one crossing your beam at 1 km. Now the probability is `0.55 × aspect × angle-off ×
+      range × skill`: **aspect** — flares work best from *behind* (the seeker sees the bright flare
+      ahead of the target's engines) and chaff best from *ahead* (the cloud sits between the seeker
+      and the target), ×1.5 in the favorable hemisphere, ×0.5 in the other; **angle-off** — a
+      head-on closing missile leaves the least time for the decoy to separate (×0.75), a crossing
+      one gets no penalty; **range** — ×1.0 at ≥ 500 m, falling to 0 as the missile closes (less
+      time for the seeker to re-lock); **skill** — a modest ×1.0…1.2 multiplier (a good pilot times
+      the burst better, but geometry dominates). The aspect and range are read from the MAW's
+      *estimated* position (honest sensing, X10); the angle-off from the missile's flight direction
+      (its bearing-rate measurement). The one success roll stays where it was — no new RNG draws, so
+      the determinism contract is preserved. The model is symmetric with T2.2(a): a tail-chase IR
+      shot is a better kill *and* easier to decoy with flares, while a head-on IR shot is a poor
+      kill and hard to decoy — the geometry sets both sides of the trade.
+  - **`ElectronicWarfareSuite`** (`EW/ElectronicWarfareSuite.cs`): new `internal static
+    DecoyProbability(missile, aircraft, mawEstimate)` (unit-testable via the existing
+    `InternalsVisibleTo`); `DeployCountermeasures` rolls it instead of the flat formula. The 1 km
+    deployment gate and the one-burst-per-missile rule are unchanged.
+  - **Tests (6 new, suite 638 → 644; Core 427 → 433)**: `ElectronicWarfareTests` — IR decoys more
+    easily from behind (×3 aspect ratio), radar from ahead (×3), the probability falls as the
+    missile closes (×0.5 at 250 m vs 800 m), a closing missile is harder to decoy than a crossing
+    one (×0.75), skill scales it ×1.2, and the result stays within [0, 1] across extreme geometries.
+  - **Verification**: `dotnet build` 0 warnings; all 644 non-Slow tests green; all 7 Slow
+    full-battle canaries green.
+  - **Docs**: `docs/architecture.md`'s honest-sensing section documents the geometry-based decoy
+    model.
 
-- [x] **T2.2(a) — Miss-distance lethality: the terminal Pk is derived from geometry, not a coin flip** (2026-11-28). The terminal Pk was `Type.Pk × EvasionFactor × weather`, and `EvasionFactor` returned 1.0 for every radar missile, so geometry and energy never affected the kill. Now, at the swept fuse, the Pk is derived from the **miss distance** (the closest-approach distance `fuseDist` the code already computed) and the warhead's **lethal radius**: `Pk = Type.Pk × L²/(L² + d²) × weather`, plus a 1.25× rear-hemisphere factor for IR missiles (a tail-chase shot has a clear view of the target's high-IR-signature tail). `EvasionFactor` is **deleted**: a hard-maneuvering target now acts through the miss distance (T2.1 kinematics — a target that out-turns the missile widens it) and through track quality (T1.5), not a flat multiplier.
-  - **`MissileType`** (`Weapons/Missile.cs`): new optional `LethalRadius` (m) + `EffectiveLethalRadius` (the declared value, else 70% of the proximity fuse radius, floored at 1 m). `Pk` is now documented as the *maximum* Pk (at a 0 m miss).
-  - **`MissileTypeLoader`** (`Weapons/MissileTypeLoader.cs`): `lethalRadius` added to the JSON schema (optional; 0 = derived from the fuze radius) + the doc example.
-  - **`WeaponsSystem`** (`Weapons/WeaponsSystem.cs`): the terminal event now rolls `TerminalPk(m, target, fuseDist)` (made `internal` for unit tests, via the existing `InternalsVisibleTo`) instead of the old flat formula; `EvasionFactor` deleted. RNG usage is unchanged (one `NextDouble` per terminal event), so determinism is preserved.
-  - **Tests (8 new, suite 630 → 638; Core 419 → 427)**: `WeaponsSystemTests` — Pk is monotonic in the miss distance; a 0 m miss yields exactly the base Pk; Pk is halved at one lethal radius; a 25 m miss with a 15 m lethal radius is a miss (the roadmap acceptance case); a rear-aspect IR shot gets the 1.25× boost; radar missiles are aspect-insensitive; bad weather degrades the Pk; the `EffectiveLethalRadius` default. `JsonLoadingTests` — `lethalRadius` in the all-fields round-trip + a plausibility check (a declared lethal radius must not exceed the fuze radius).
-  - **Verification**: `dotnet build` 0 warnings; all 638 non-Slow tests green; all 7 Slow full-battle canaries green.
-  - **Docs**: `docs/adding-content.md` — the schema documents `lethalRadius`, a new "Terminal Pk (miss-distance lethality)" section explains the model, and the "What guards it" section is updated (including fixing a stale sentence that the energy fields are not range-checked — they have been since T2.1d).
-  - **Note**: the per-missile `lethalRadius` values and the Pk-band calibration (AIM-120D 0.7–0.9 vs non-maneuvering, 0.2–0.4 vs hard-maneuvering; AIM-9X rear-aspect 0.6–0.8) landed in part (c) (2026-11-29).
+- [x] **T2.2(a) — Miss-distance lethality: the terminal Pk is derived from geometry, not a coin
+      flip** (2026-11-28). The terminal Pk was `Type.Pk × EvasionFactor × weather`, and
+      `EvasionFactor` returned 1.0 for every radar missile, so geometry and energy never affected
+      the kill. Now, at the swept fuse, the Pk is derived from the **miss distance** (the
+      closest-approach distance `fuseDist` the code already computed) and the warhead's **lethal
+      radius**: `Pk = Type.Pk × L²/(L² + d²) × weather`, plus a 1.25× rear-hemisphere factor for IR
+      missiles (a tail-chase shot has a clear view of the target's high-IR-signature tail).
+      `EvasionFactor` is **deleted**: a hard-maneuvering target now acts through the miss distance
+      (T2.1 kinematics — a target that out-turns the missile widens it) and through track quality
+      (T1.5), not a flat multiplier.
+  - **`MissileType`** (`Weapons/Missile.cs`): new optional `LethalRadius` (m) +
+    `EffectiveLethalRadius` (the declared value, else 70% of the proximity fuse radius, floored at 1
+    m). `Pk` is now documented as the *maximum* Pk (at a 0 m miss).
+  - **`MissileTypeLoader`** (`Weapons/MissileTypeLoader.cs`): `lethalRadius` added to the JSON
+    schema (optional; 0 = derived from the fuze radius) + the doc example.
+  - **`WeaponsSystem`** (`Weapons/WeaponsSystem.cs`): the terminal event now rolls `TerminalPk(m,
+    target, fuseDist)` (made `internal` for unit tests, via the existing `InternalsVisibleTo`)
+    instead of the old flat formula; `EvasionFactor` deleted. RNG usage is unchanged (one
+    `NextDouble` per terminal event), so determinism is preserved.
+  - **Tests (8 new, suite 630 → 638; Core 419 → 427)**: `WeaponsSystemTests` — Pk is monotonic in
+    the miss distance; a 0 m miss yields exactly the base Pk; Pk is halved at one lethal radius; a
+    25 m miss with a 15 m lethal radius is a miss (the roadmap acceptance case); a rear-aspect IR
+    shot gets the 1.25× boost; radar missiles are aspect-insensitive; bad weather degrades the Pk;
+    the `EffectiveLethalRadius` default. `JsonLoadingTests` — `lethalRadius` in the all-fields
+    round-trip + a plausibility check (a declared lethal radius must not exceed the fuze radius).
+  - **Verification**: `dotnet build` 0 warnings; all 638 non-Slow tests green; all 7 Slow
+    full-battle canaries green.
+  - **Docs**: `docs/adding-content.md` — the schema documents `lethalRadius`, a new "Terminal Pk
+    (miss-distance lethality)" section explains the model, and the "What guards it" section is
+    updated (including fixing a stale sentence that the energy fields are not range-checked — they
+    have been since T2.1d).
+  - **Note**: the per-missile `lethalRadius` values and the Pk-band calibration (AIM-120D 0.7–0.9 vs
+    non-maneuvering, 0.2–0.4 vs hard-maneuvering; AIM-9X rear-aspect 0.6–0.8) landed in part (c)
+    (2026-11-29).
 
-- [x] **T2.1(d) — Per-missile data calibration: all 24 missile types get realistic energy values** (2026-11-28). Part (a) gave every missile a uniform, "plausible" energy profile (e.g. all modern radar at 160 kg / 0.03 m² / ClMax 3.0). Part (d) refines each of the 24 types to realistic per-missile values, in five commits by group: the modern IR (AIM-9X, MICA-IR, IRIS-T, ASRAAM, PL-10, R-73, R-35), the modern radar (AIM-120D, MICA-EM, Meteor, PL-15, R-33, R-77), the cold-war (AIM-4C, AIM-7, AIM-7B, AIM-9B, R-3, R-5, R-27), and the four generic archetypes (IR, ARH, SARH, SAM). For each: a real total mass (spread across the class, 72–290 kg), a real frontal area from the real body diameter (0.021 m² for 165 mm, 0.032 m² for 203 mm, 0.049 m² for 250 mm), a propellant fraction of ~30–55% of the total, and `clMax` 4.0 (a realistic available aero-g). Single-motor IR missiles lose their (unphysical) sustain phase; dual-pulse missiles (R-35, the radar types) keep it. The boost/sustain structure, design max-speed caps, `cd0`, and loft angles are unchanged — they define the per-missile speed profile and battle character. The ballistic coefficients (mass/area) stay in a realistic band, so the drag behaviour is preserved.
-  - **Verification**: `dotnet build` 0 warnings; all 630 non-Slow tests green; all 7 Slow full-battle canaries green after every group (the battle character is intact); the scale benchmark stays within its budget.
-  - **Docs**: `docs/adding-content.md` — the missile example now uses realistic calibrated values, and a note tells contributors to start a new missile from a real spec sheet (measure the diameter for `referenceArea`, take the total mass + propellant fraction, keep `clMax` near 4.0).
+- [x] **T2.1(d) — Per-missile data calibration: all 24 missile types get realistic energy values**
+      (2026-11-28). Part (a) gave every missile a uniform, "plausible" energy profile (e.g. all
+      modern radar at 160 kg / 0.03 m² / ClMax 3.0). Part (d) refines each of the 24 types to
+      realistic per-missile values, in five commits by group: the modern IR (AIM-9X, MICA-IR,
+      IRIS-T, ASRAAM, PL-10, R-73, R-35), the modern radar (AIM-120D, MICA-EM, Meteor, PL-15, R-33,
+      R-77), the cold-war (AIM-4C, AIM-7, AIM-7B, AIM-9B, R-3, R-5, R-27), and the four generic
+      archetypes (IR, ARH, SARH, SAM). For each: a real total mass (spread across the class, 72–290
+      kg), a real frontal area from the real body diameter (0.021 m² for 165 mm, 0.032 m² for 203
+      mm, 0.049 m² for 250 mm), a propellant fraction of ~30–55% of the total, and `clMax` 4.0 (a
+      realistic available aero-g). Single-motor IR missiles lose their (unphysical) sustain phase;
+      dual-pulse missiles (R-35, the radar types) keep it. The boost/sustain structure, design
+      max-speed caps, `cd0`, and loft angles are unchanged — they define the per-missile speed
+      profile and battle character. The ballistic coefficients (mass/area) stay in a realistic band,
+      so the drag behaviour is preserved.
+  - **Verification**: `dotnet build` 0 warnings; all 630 non-Slow tests green; all 7 Slow
+    full-battle canaries green after every group (the battle character is intact); the scale
+    benchmark stays within its budget.
+  - **Docs**: `docs/adding-content.md` — the missile example now uses realistic calibrated values,
+    and a note tells contributors to start a new missile from a real spec sheet (measure the
+    diameter for `referenceArea`, take the total mass + propellant fraction, keep `clMax` near 4.0).
 
-- [x] **T2.1(c) — Lofted launch profile + pilot post-launch tactics + the evade reflex** (2026-11-28). The long-range missiles fly a climb (loft) profile during boost, the pilot's post-launch tactics are realistic (crank to build energy, break hard at a pitbull, respect the F-pole), and the launch envelope models the target's evade reflex honestly (the T1.4 reaction gate). The per-missile calibration is part (d).
-  - **Loft (c.1)**: `MissileType.LoftAngle` + `StepMissiles` apply a climb profile during boost for long shots (beyond half the max range) from a loft-capable type, trading speed for altitude so a lofted long shot out-ranges a direct one (the high-altitude coast is in thinner air). The five long-range types (Meteor, AIM-120D, PL-15, R-33, R-77) get a 0.6 rad loft in their JSON.
-  - **Pilot tactics (c.2)** (`AI/Pilot.cs`): after a launch the pilot cranks (afterburner) for a fixed window to build the speed to out-run a counter-attack; it breaks hard when a pitbull missile is active (a pitbull is committed to a fixed point and cannot re-aim, so the pilot turns away rather than the usual defensive maneuver); and it respects the F-pole — when the MAW shows a missile that can out-turn the pilot, it escapes with energy (a low yo-yo, or an unloaded extension below 3000 m) instead of a futile turn.
-  - **AeroG unit fix** (`Weapons/MissileKinematics.cs`): `AeroG` returned the available aero g in m/s² but both call sites (the `Steer` clamp and the F-pole) compared it against `MaxTurnG` in g, so the aero-g limit was a silent no-op (the missile always got full design g) and the F-pole fired on almost every evade. `AeroG` now returns a load factor in g (`q·S·ClMax/(m·g₀)`), making the missile's turn authority and the pilot's F-pole consistent. This resolves the `Projectiles_Are_Removed` canary failure.
-  - **Evade reflex (c.3)** (`Weapons/MissileKinematics.cs`): the no-escape range now models the T1.4 evade reflex honestly — the target flies straight on its current heading for the reflex (a representative 0.5 s, the median of the skill-scaled 0.25–0.75 s; the launcher does not know the target's skill), then breaks to flee radially at its full speed. A shot whose fly-out is shorter than the reflex is effectively unavoidable; a target already fleeing radially (a tail-chase) keeps running, so the reflex is a no-op for it. The pilot's `InEnvelope` and the fire gate both pass the target's estimated airspeed + the reflex, so they agree.
-  - **Tests**: `MissileKinematicsTests` — the no-escape range for a crossing target (it escapes after the reflex), a tail-chase is unaffected by the reflex, and a faster crossing target shrinks the range more. `PilotTests` — the post-launch crank, the pitbull break, and the F-pole (a pilot that cannot out-turn the missile escapes with energy; one that can uses the usual defensive maneuver). `WeaponsSystemTests` — a lofted long shot out-ranges a direct one.
-  - **Verification**: `dotnet build` 0 warnings; all 630 non-Slow tests green; all 7 Slow full-battle canaries green; the 100-aircraft scale benchmark stays within its budget.
-  - **Docs**: `docs/architecture.md`'s launch-envelope section documents the loft + the evade reflex.
+- [x] **T2.1(c) — Lofted launch profile + pilot post-launch tactics + the evade reflex**
+      (2026-11-28). The long-range missiles fly a climb (loft) profile during boost, the pilot's
+      post-launch tactics are realistic (crank to build energy, break hard at a pitbull, respect the
+      F-pole), and the launch envelope models the target's evade reflex honestly (the T1.4 reaction
+      gate). The per-missile calibration is part (d).
+  - **Loft (c.1)**: `MissileType.LoftAngle` + `StepMissiles` apply a climb profile during boost for
+    long shots (beyond half the max range) from a loft-capable type, trading speed for altitude so a
+    lofted long shot out-ranges a direct one (the high-altitude coast is in thinner air). The five
+    long-range types (Meteor, AIM-120D, PL-15, R-33, R-77) get a 0.6 rad loft in their JSON.
+  - **Pilot tactics (c.2)** (`AI/Pilot.cs`): after a launch the pilot cranks (afterburner) for a
+    fixed window to build the speed to out-run a counter-attack; it breaks hard when a pitbull
+    missile is active (a pitbull is committed to a fixed point and cannot re-aim, so the pilot turns
+    away rather than the usual defensive maneuver); and it respects the F-pole — when the MAW shows
+    a missile that can out-turn the pilot, it escapes with energy (a low yo-yo, or an unloaded
+    extension below 3000 m) instead of a futile turn.
+  - **AeroG unit fix** (`Weapons/MissileKinematics.cs`): `AeroG` returned the available aero g in
+    m/s² but both call sites (the `Steer` clamp and the F-pole) compared it against `MaxTurnG` in g,
+    so the aero-g limit was a silent no-op (the missile always got full design g) and the F-pole
+    fired on almost every evade. `AeroG` now returns a load factor in g (`q·S·ClMax/(m·g₀)`), making
+    the missile's turn authority and the pilot's F-pole consistent. This resolves the
+    `Projectiles_Are_Removed` canary failure.
+  - **Evade reflex (c.3)** (`Weapons/MissileKinematics.cs`): the no-escape range now models the T1.4
+    evade reflex honestly — the target flies straight on its current heading for the reflex (a
+    representative 0.5 s, the median of the skill-scaled 0.25–0.75 s; the launcher does not know the
+    target's skill), then breaks to flee radially at its full speed. A shot whose fly-out is shorter
+    than the reflex is effectively unavoidable; a target already fleeing radially (a tail-chase)
+    keeps running, so the reflex is a no-op for it. The pilot's `InEnvelope` and the fire gate both
+    pass the target's estimated airspeed + the reflex, so they agree.
+  - **Tests**: `MissileKinematicsTests` — the no-escape range for a crossing target (it escapes
+    after the reflex), a tail-chase is unaffected by the reflex, and a faster crossing target
+    shrinks the range more. `PilotTests` — the post-launch crank, the pitbull break, and the F-pole
+    (a pilot that cannot out-turn the missile escapes with energy; one that can uses the usual
+    defensive maneuver). `WeaponsSystemTests` — a lofted long shot out-ranges a direct one.
+  - **Verification**: `dotnet build` 0 warnings; all 630 non-Slow tests green; all 7 Slow
+    full-battle canaries green; the 100-aircraft scale benchmark stays within its budget.
+  - **Docs**: `docs/architecture.md`'s launch-envelope section documents the loft + the evade
+    reflex.
 
-- [x] **T2.1(b) — Missile launch envelope: the fire gate and pilot tactics use the energy model** (2026-11-27). The launch gate fired on the scalar `LaunchRange`; now it fires on the *no-escape range* — the range within which the missile can still close on a fleeing target before it runs out of energy — estimated on the fly from the energy model (the same one that steps the live missile) as a function of launch altitude/speed, target altitude, and the target's radial velocity. The design `LaunchRange` is kept as a hard cap on top. Part (b) is the launch envelope; the loft profile and the pilot's launch tactics are part (c), and the per-missile calibration is part (d).
-  - **`MissileKinematics`** (`Weapons/MissileKinematics.cs`): new launch-envelope section — `IntegrateFlight` (integrates the energy model over a straight, constant-path-angle flight; ends when the propellant is exhausted and the speed falls below the floor, or the time-of-flight cap) and `IterateFlight` (a few damped iterations to converge the path angle to the target altitude), plus the public `MaxRange(…, launchAltitude, launchSpeed, targetAltitude, weather)` and `NoEscapeRange(…, targetRadialSpeed, weather)`. The drag is evaluated at the *launch* altitude (a coarse gate: holding the air density fixed makes the gravity cost of climbing to a higher target dominate, so the range decreases with target altitude). The integration step is 0.5 s (coarser than the 0.1 s sim tick) and the angle iteration is capped at 4 — the estimate is a coarse gate called for every missile × contact every tick, so it trades a little accuracy for speed. No RNG — determinism preserved.
-  - **`WeaponsSystem.TryLaunchMissile`** (`Weapons/WeaponsSystem.cs`): the fire gate is rewritten — the cheap checks first (range floor, a hard-cap pre-check, aspect, track quality), then the energy-model no-escape range: `maxLaunch = min(LaunchRange, max(0, rne)) · launchPct`, and the launch is refused if `dist > maxLaunch`. The hard-cap pre-check (`dist > LaunchRange`) skips the expensive integration for contacts beyond it (the usable range is ≤ `LaunchRange`, so the gate fails regardless). The missile inherits the launcher's velocity (`launchSpeed = type.Speed + launcher.Speed`), so a faster launch has a longer envelope. `TryLaunchSam` is unchanged (the roadmap names `TryLaunchMissile` only).
-  - **`Pilot.InEnvelope`** (`AI/Pilot.cs`): the pilot's weapon selection uses the same `NoEscapeRange` estimate (a `_weather` reference, refreshed each tick, since `InEnvelope` has no `sim` parameter) with the same hard-cap pre-check, so the pilot's decision and the fire gate agree. The pilot's `LaunchRangePct` (launch aggressiveness) now scales the *whole* usable range (a behavior change: it previously scaled only `LaunchRange`).
-  - **Tests (10 new, suite 612 → 622; Core 401 → 411)**: `MissileKinematicsTests` — the max range is positive and bounded, decreases with target altitude, increases with launch speed, and is deterministic; the no-escape range is less than the max range for a fleeing target, equals it for a non-fleeing one, decreases with the target's radial speed, and the legacy (no-energy-model) fallbacks. `WeaponsSystemTests` — a launch beyond the no-escape zone is rejected (the new gate), and the existing no-escape *physics* test is rewritten to spawn the missile directly (bypassing the gate) so it still asserts the flight physics.
-  - **Verification**: `dotnet build` 0 warnings; all 622 non-Slow tests green; all 7 Slow full-battle canaries green; the 100-aircraft scale benchmark stays within its 15 ms/tick budget (the coarse integration step + capped angle iteration + the hard-cap pre-check keep the per-tick cost down).
-  - **Docs**: `docs/architecture.md`'s data-driven + honest-sensing sections document the launch envelope; `docs/adding-content.md`'s `launchRange` row notes it is a hard cap on top of the no-escape range.
+- [x] **T2.1(b) — Missile launch envelope: the fire gate and pilot tactics use the energy model**
+      (2026-11-27). The launch gate fired on the scalar `LaunchRange`; now it fires on the
+      *no-escape range* — the range within which the missile can still close on a fleeing target
+      before it runs out of energy — estimated on the fly from the energy model (the same one that
+      steps the live missile) as a function of launch altitude/speed, target altitude, and the
+      target's radial velocity. The design `LaunchRange` is kept as a hard cap on top. Part (b) is
+      the launch envelope; the loft profile and the pilot's launch tactics are part (c), and the
+      per-missile calibration is part (d).
+  - **`MissileKinematics`** (`Weapons/MissileKinematics.cs`): new launch-envelope section —
+    `IntegrateFlight` (integrates the energy model over a straight, constant-path-angle flight; ends
+    when the propellant is exhausted and the speed falls below the floor, or the time-of-flight cap)
+    and `IterateFlight` (a few damped iterations to converge the path angle to the target altitude),
+    plus the public `MaxRange(…, launchAltitude, launchSpeed, targetAltitude, weather)` and
+    `NoEscapeRange(…, targetRadialSpeed, weather)`. The drag is evaluated at the *launch* altitude
+    (a coarse gate: holding the air density fixed makes the gravity cost of climbing to a higher
+    target dominate, so the range decreases with target altitude). The integration step is 0.5 s
+    (coarser than the 0.1 s sim tick) and the angle iteration is capped at 4 — the estimate is a
+    coarse gate called for every missile × contact every tick, so it trades a little accuracy for
+    speed. No RNG — determinism preserved.
+  - **`WeaponsSystem.TryLaunchMissile`** (`Weapons/WeaponsSystem.cs`): the fire gate is rewritten —
+    the cheap checks first (range floor, a hard-cap pre-check, aspect, track quality), then the
+    energy-model no-escape range: `maxLaunch = min(LaunchRange, max(0, rne)) · launchPct`, and the
+    launch is refused if `dist > maxLaunch`. The hard-cap pre-check (`dist > LaunchRange`) skips the
+    expensive integration for contacts beyond it (the usable range is ≤ `LaunchRange`, so the gate
+    fails regardless). The missile inherits the launcher's velocity (`launchSpeed = type.Speed +
+    launcher.Speed`), so a faster launch has a longer envelope. `TryLaunchSam` is unchanged (the
+    roadmap names `TryLaunchMissile` only).
+  - **`Pilot.InEnvelope`** (`AI/Pilot.cs`): the pilot's weapon selection uses the same
+    `NoEscapeRange` estimate (a `_weather` reference, refreshed each tick, since `InEnvelope` has no
+    `sim` parameter) with the same hard-cap pre-check, so the pilot's decision and the fire gate
+    agree. The pilot's `LaunchRangePct` (launch aggressiveness) now scales the *whole* usable range
+    (a behavior change: it previously scaled only `LaunchRange`).
+  - **Tests (10 new, suite 612 → 622; Core 401 → 411)**: `MissileKinematicsTests` — the max range is
+    positive and bounded, decreases with target altitude, increases with launch speed, and is
+    deterministic; the no-escape range is less than the max range for a fleeing target, equals it
+    for a non-fleeing one, decreases with the target's radial speed, and the legacy
+    (no-energy-model) fallbacks. `WeaponsSystemTests` — a launch beyond the no-escape zone is
+    rejected (the new gate), and the existing no-escape *physics* test is rewritten to spawn the
+    missile directly (bypassing the gate) so it still asserts the flight physics.
+  - **Verification**: `dotnet build` 0 warnings; all 622 non-Slow tests green; all 7 Slow
+    full-battle canaries green; the 100-aircraft scale benchmark stays within its 15 ms/tick budget
+    (the coarse integration step + capped angle iteration + the hard-cap pre-check keep the per-tick
+    cost down).
+  - **Docs**: `docs/architecture.md`'s data-driven + honest-sensing sections document the launch
+    envelope; `docs/adding-content.md`'s `launchRange` row notes it is a hard cap on top of the
+    no-escape range.
 
-- [x] **T2.1(a) — Missile energy model: boost/sustain/coast kinematics** (2026-11-27). The missile's constant-speed / range-timer model is replaced by a physical energy model: mass flow, thrust, drag (with a Mach wave-drag factor), gravity, and an aero-g-limited turn, with a physical end condition (propellant exhausted + speed below a floor) instead of a range timer. Part (a) is kinematics only; the launch profile (loft), the pilot tactics, and the per-missile calibration are parts (b)/(c)/(d).
-  - **`MissileType`** (`Weapons/Missile.cs`): ten new energy fields (`LaunchMass`, `PropellantMass`, `BoostThrust`, `BoostTime`, `SustainThrust`, `SustainTime`, `ReferenceArea`, `Cd0`, `ClMax`, `LoftAngle`) + a `TotalBurnTime` property. All default to 0 = "absent": a type without them falls back to the legacy constant-speed model. `Speed` is reinterpreted as the design *max* speed (a cap); the energy model computes the actual speed.
-  - **`MissileKinematics`** (`Weapons/MissileKinematics.cs`, new): the pure energy model — `HasEnergyModel` (the gate), `MassAt` (linear mass flow), `PropellantExhausted`, `ThrustAt` (boost/sustain/coast), `SpeedOfSound` (ISA), `Drag` (dynamic pressure × area × Cd, with a Mach wave-drag factor + a lumped induced-drag term `K·cl²` bounded by `ClMax`), `AeroG` (`q·S·ClMax/m` — the physical F-pole limit), `StepSpeed` (integrates `dv/dt = (T−D)/m − g·sin γ`, caps at the design speed, preserves direction), and `IsExhausted` (propellant gone + speed < 120 m/s floor). No RNG — determinism preserved.
-  - **`WeaponsSystem`** (`Weapons/WeaponsSystem.cs`): `Steer` is now an instance method; the turn is capped by `min(MaxTurnG, AeroG)` (the air can only support so many g at this altitude) and the speed is preserved (the energy is integrated by `StepSpeed`, called after the guidance). The R6 linear bleed is kept only for the legacy model. `StepMissiles` accumulates `Travelled` at the *actual* speed (not the design value — the L14 hack is gone for the energy model) and the end condition is `IsExhausted || Travelled > MaxRange` (the MaxRange is kept as a hard cap).
-  - **`Missile.Fuel`**: now the propellant fraction (1 until the burn starts, 0 at burnout) for the energy model; the legacy range-budget fraction is kept for types without the fields.
-  - **`MissileTypeLoader`** (`Weapons/MissileTypeLoader.cs`): the ten energy fields added to the JSON schema (all optional; 0 = legacy model) + the doc example updated.
-  - **Data**: the four built-ins (`MissileTypes.Ir/Sarh/Arh/Sam`) and all 24 `data/missiles/*.json` files filled with plausible energy values (thrust scaled to each missile's design speed; the precise per-missile calibration is T2.1d).
-  - **Tests (34 new, suite 578 → 612; Core 367 → 401)**: new `MissileKinematicsTests` — the gate, the mass flow, the propellant exhaustion, the thrust phases, the speed of sound, the drag (speed/load/Mach), the aero-g (altitude/speed), the speed integration (accelerate/decay/cap/direction/no-op), the end condition, and determinism. Three existing tests updated for the new semantics: `A_Missile_Bleeds_Energy…` (now tests the real induced-drag decay rate, stepped past burnout), `Decoyed_Arh_Reacquires…` (a real velocity so the missile is not "out of energy"), and `Missile_Fuel_Is_Remaining_Fraction` (propellant fraction, not range fraction).
-  - **Verification**: `dotnet build` 0 warnings; all 612 non-Slow tests green; all 7 Slow full-battle canaries green (the energy model is stable — the missiles reach their design speed, decay after burnout, and the battles complete within the tick cap).
-  - **Docs**: `docs/architecture.md`'s weapons section + `docs/adding-content.md`'s missile schema document the energy model.
+- [x] **T2.1(a) — Missile energy model: boost/sustain/coast kinematics** (2026-11-27). The missile's
+      constant-speed / range-timer model is replaced by a physical energy model: mass flow, thrust,
+      drag (with a Mach wave-drag factor), gravity, and an aero-g-limited turn, with a physical end
+      condition (propellant exhausted + speed below a floor) instead of a range timer. Part (a) is
+      kinematics only; the launch profile (loft), the pilot tactics, and the per-missile calibration
+      are parts (b)/(c)/(d).
+  - **`MissileType`** (`Weapons/Missile.cs`): ten new energy fields (`LaunchMass`, `PropellantMass`,
+    `BoostThrust`, `BoostTime`, `SustainThrust`, `SustainTime`, `ReferenceArea`, `Cd0`, `ClMax`,
+    `LoftAngle`) + a `TotalBurnTime` property. All default to 0 = "absent": a type without them
+    falls back to the legacy constant-speed model. `Speed` is reinterpreted as the design *max*
+    speed (a cap); the energy model computes the actual speed.
+  - **`MissileKinematics`** (`Weapons/MissileKinematics.cs`, new): the pure energy model —
+    `HasEnergyModel` (the gate), `MassAt` (linear mass flow), `PropellantExhausted`, `ThrustAt`
+    (boost/sustain/coast), `SpeedOfSound` (ISA), `Drag` (dynamic pressure × area × Cd, with a Mach
+    wave-drag factor + a lumped induced-drag term `K·cl²` bounded by `ClMax`), `AeroG`
+    (`q·S·ClMax/m` — the physical F-pole limit), `StepSpeed` (integrates `dv/dt = (T−D)/m − g·sin
+    γ`, caps at the design speed, preserves direction), and `IsExhausted` (propellant gone + speed <
+    120 m/s floor). No RNG — determinism preserved.
+  - **`WeaponsSystem`** (`Weapons/WeaponsSystem.cs`): `Steer` is now an instance method; the turn is
+    capped by `min(MaxTurnG, AeroG)` (the air can only support so many g at this altitude) and the
+    speed is preserved (the energy is integrated by `StepSpeed`, called after the guidance). The R6
+    linear bleed is kept only for the legacy model. `StepMissiles` accumulates `Travelled` at the
+    *actual* speed (not the design value — the L14 hack is gone for the energy model) and the end
+    condition is `IsExhausted || Travelled > MaxRange` (the MaxRange is kept as a hard cap).
+  - **`Missile.Fuel`**: now the propellant fraction (1 until the burn starts, 0 at burnout) for the
+    energy model; the legacy range-budget fraction is kept for types without the fields.
+  - **`MissileTypeLoader`** (`Weapons/MissileTypeLoader.cs`): the ten energy fields added to the
+    JSON schema (all optional; 0 = legacy model) + the doc example updated.
+  - **Data**: the four built-ins (`MissileTypes.Ir/Sarh/Arh/Sam`) and all 24 `data/missiles/*.json`
+    files filled with plausible energy values (thrust scaled to each missile's design speed; the
+    precise per-missile calibration is T2.1d).
+  - **Tests (34 new, suite 578 → 612; Core 367 → 401)**: new `MissileKinematicsTests` — the gate,
+    the mass flow, the propellant exhaustion, the thrust phases, the speed of sound, the drag
+    (speed/load/Mach), the aero-g (altitude/speed), the speed integration
+    (accelerate/decay/cap/direction/no-op), the end condition, and determinism. Three existing tests
+    updated for the new semantics: `A_Missile_Bleeds_Energy…` (now tests the real induced-drag decay
+    rate, stepped past burnout), `Decoyed_Arh_Reacquires…` (a real velocity so the missile is not
+    "out of energy"), and `Missile_Fuel_Is_Remaining_Fraction` (propellant fraction, not range
+    fraction).
+  - **Verification**: `dotnet build` 0 warnings; all 612 non-Slow tests green; all 7 Slow
+    full-battle canaries green (the energy model is stable — the missiles reach their design speed,
+    decay after burnout, and the battles complete within the tick cap).
+  - **Docs**: `docs/architecture.md`'s weapons section + `docs/adding-content.md`'s missile schema
+    document the energy model.
 
-- [x] **T1.5 — Gate launches on track quality** (2026-11-27). `Contact.Quality` was computed but barely used: a coasted (predicted), stale, or jammed track could still produce a launch, wasting a missile on a picture the sensor no longer holds. The launch gate now refuses to fire on a coasted or low-quality track, and the threshold scales with skill (better pilots shoot on worse tracks).
-  - **`Contact`** (`Sensors/SensorSystem.cs`): new `IsCoasted` flag (set in both the air and ground `CoastTracks` — a coasted contact is a pure extrapolation of the last track, not a fresh fix), plus `IsLaunchWorthy(minQuality)` (a coasted track never is; a fresh IR/visual lock always is; a radar track must clear the bar) and `MinQualityForSkill(skill)` (0.55 at skill 0 → 0.35 at skill 1, 0.45 at the default 0.5).
-  - **`Pilot.InEnvelope`** + **`WeaponsSystem.TryLaunchMissile`**: both gate on `IsLaunchWorthy(MinQualityForSkill(skill))`, so the pilot's weapon selection and the fire gate agree (defense in depth). A coasted or jammed track no longer produces a launch.
-  - **Tests (6 new, suite 579 → 585; Core 368 → 374)**: `SensorSystemTests` — a coasted track is never launch-worthy (even a high-quality one), a fresh radar track is launch-worthy above the bar but not below, a fresh IR/visual lock is always launch-worthy, and the threshold scales monotonically with skill; `WeaponsSystemTests` — a coasted contact does not launch but a fresh radar contact does, and a high-skill pilot launches on a 0.40-quality track that a low-skill one refuses.
-  - **Docs**: `docs/architecture.md`'s honest-sensing section now describes the track-quality launch gate.
-  - **Measured canary numbers (post-T1.5, five seeds each)**: Modern 400×400 ends in 9:42–59:29 (7–45% of the 80k-tick cap, 14–17 kills) — a modest shift from T1.1 (9:42–53:51, 15–20 kills) as the gate withholds some shots on jammed / low-quality tracks (modern jets carry jammers). ColdWar 60×60 (19–36 min, 8–12 kills) and WWII 20×20 (11–13.5 min, 1–5 kills) are unchanged: the cold-war jets carry no jammers and fight at close range on fresh tracks, and the WWII props are guns-only, so the gate never blocks a launch there. All 7 Slow full-battle canaries green.
-- [x] **T1.3 — Correct the data errors and add a plausibility gate** (2026-11-27). Several airframes were off by large factors (a MiG-15 with ~2× the real thrust and 55% too fast, a Zero 55% too fast), and the range checks only proved a value was *somewhere* sane — not close to the real airframe. The data is now corrected to published figures, and a plausibility gate compares every real airframe against a reference table so a large drift can't ship.
-  - **Data** (`data/aircraft/*.json`, 13 files): the five cold-war jets corrected to real engine/airframe figures — MiG-15bis thrust 55→26.5 kN (VK-1) + maxSpeed 480→300 (Mach 0.92), F-86F thrust 60→26 kN (J47-GE-27) + maxSpeed 500→310 + mass 7500→6500, F-5E thrust 60→38 kN (the J85's real afterburner — the 60 kN was ~58% high), Su-15 mass 10000→8000, MiG-23ML mass 10000→9000 (both were above real combat mass, skewing T/W and wing loading to the tolerance boundary). All eight WWII props get their real top speeds (Zero 230→148, Spitfire 230→182, P-51D 250→195, Corsair 260→230, Yak-9 220→194, Bf 109 250→210, Fw 190 240→210, Bf 110 250→210) and a new `propeller: true` flag.
-  - **`AircraftModel` / `AircraftModelLoader`**: new `Propeller` flag (parsed; the flight model treats props and jets the same until Tier 2's prop model branches on it). `ToModel()` now validates: a non-positive mass / wing area / thrust / speed is rejected with an `InvalidDataException` (the airframe would be non-physical); a stall speed at or above the max speed, or a non-positive ceiling, is reported via a new `AircraftModelLoader.Warning` hook (default `Console.Error`) but still loads.
-  - **Tests (10 new, suite 569 → 579; Core 358 → 368)**: new `AircraftDataTests` — the plausibility gate (every non-exempt airframe within ±15% top speed / ±20% T/W / ±25% wing loading of a reference table of published figures, and the table must cover every non-exempt roster name so a new real type added without a reference fails), the era-not-inverted check (a MiG-15 does not out-accelerate an F-16; the fastest prop does not out-accelerate the slowest jet), the propeller-flag check (exactly the eight WWII props), and the loader sanity checks (4 reject cases, 2 warn cases, 1 silent case). `JsonLoadingTests`'s maxSpeed lower bound drops 200→100 m/s (the Zero is now 148).
-  - **Docs**: `docs/adding-content.md`'s aircraft schema documents `propeller`; the "What guards it" section now describes the three layers (loader sanity checks, range checks, plausibility gate).
-  - **Measured canary numbers (post-T1.3, five seeds each)**: ColdWar 60×60 ends in 19–36 min (14–27% of the 80k-tick cap, 8–12 kills); WWII 20×20 in 11–13.5 min (8–10%, 1–5 kills). Modern is unchanged (no modern airframe data was touched) — still 9:42–53:51 (7–40%, 15–20 kills). All 7 Slow full-battle canaries green — the corrected data shifts balance but breaks no cap.
-- [x] **T1.1 — Fix the map / weapon scale mismatch: era boxes sized to their weapons** (2026-11-27). `Era.Modern` was 40×40 km while the AIM-120D launches at 90 km (max 150 km) and the F-22's radar is 200 km — missiles that leave the box are deleted (`StepMissiles`), so the era's long-range weapons were unusable and BVR was fought in a phone booth. The era boxes are now sized to their weapons: **Modern 400×400 km** (not the roadmap's 200×200 — six of the nine shipped maps are already 400×400, and 400 km leaves the longest launch (110 km Meteor/PL-15) at 27% of the box, well under the 60% rule, and the longest radar (200 km) at 50%), **ColdWar 60×60**, **WWII 20×20**.
-  - **`BattleArea.cs`**: `SizeForEra` updated; new `ForEra(era, sizeOverride)` so a scenario can keep a smaller box than the era default.
-  - **`Scenario.cs`**: `Skirmish` is decoupled from the era default — an explicit 40×40 WVR box (the Fencer's weapons are 8–18 km; zero behavior change). `EraBattle`/`WithArea` scale placements proportionally, so the built-in geometry (10%/90% corners) is preserved at any size.
-  - **Terminal auto-fit** (`CommandHandler` + `IsoRenderer`): the view now auto-fits the live action each frame — centered on the bounding box of the live aircraft + missiles, zoom = `(w+d)/(bw+bd+altSpan)` clamped to the 1–16× manual range (frame-size independent), including altitude centering (`SetView` gains an optional `panZ`). Manual view keys (z/x/w/a/s/d) switch it off; a new `f` key re-enables it. This is what makes a 400 km battle watchable in the terminal.
-  - **MapGen defaults follow the era** (`MapGenCli`): `--size` 40000 → 400000, `--cells` 40 → 80 (5 km cells — the resolution of the six shipped real-world maps).
-  - **`--scale` semantics shift**: it is a multiplier on the era default, so modern ×1 = 400 km and ×0.1 = 40 km (previously ×10 = 400 km). The web scale input is now `min="0.1" step="0.1"`.
-  - **Tests (11 new, suite 558 → 569; Core 354 → 358, Terminal 99 → 106)**: `ScenarioValidationTests` — `Modern_Map_Fits_Its_Weapons` (the longest launch the battle can field ≤ 0.6× the box, the longest radar ≤ the box; fully data-driven over the deployed roster + the data catalog) + a three-era `Era_Box_Fits_Its_Missiles` Theory (modern 110 ≤ 240, cold war 30 ≤ 36, WWII guns-only 0 ≤ 12); seven auto-fit tests (fit to the action, proportional zoom, missiles in the box, no-live fallback, manual keys disable, `f` re-enables).
-  - **Docs**: README scenario bullets (skirmish 40×40 WVR / modern 400×400 BVR / wwii 20×20 / coldwar 60×60), GLOSSARY BVR line, `docs/adding-content.md` MapGen table, `BattleRunner` param docs, `BattleViewer` tooltip.
-  - **Measured canary numbers (post-T1.2, five seeds each)**: Modern 400×400 ends in 9:42–53:51 sim time (7–40% of the 80k-tick cap, 15–20 kills); ColdWar 60×60 in 24–35 min (30–44%); WWII 20×20 in ~11 min (~14%). All 7 Slow full-battle canaries green — the bigger box lengthens the merge but breaks no cap.
-- [x] **T1.2 — Missile turn-rate units and values: guidance authority is a load-factor limit, not an angular rate** (2026-11-27). `MissileType.TurnRate` was documented and used as rad/s with values of 8–28 — at 850 m/s, 22 rad/s is ~1 900 g, so guidance authority was effectively infinite and kinematic evasion almost never worked. The values were load factors in g all along; the sim now treats them that way.
-  - **`Missile.cs`**: `TurnRate` → `MaxTurnG` (maximum guidance load factor, g) + a new `MaxTurnRate(speed)` that converts it to an angular rate (ω = `MaxTurnG · g / speed`), so a fast missile turns through fewer degrees per second than a slow one at the same airframe limit. The four built-ins updated (IR 45 g, SARH 22 g, ARH 35 g, SAM 25 g).
-  - **`MissileTypeLoader.cs`**: accepts `maxTurnG`; the legacy `turnRate` field is still read (as g — the unit its values were in) so old data files keep working; a missing/zero limit fails loudly (`InvalidDataException`) instead of producing a missile that cannot turn.
-  - **`WeaponsSystem.Steer`**: the angle turned per tick is capped by `MaxTurnRate(speed) · dt` (a 40 g missile at 850 m/s turns ~0.46 rad/s — physical control-surface authority), and `LoadFactor` is now the *achieved* g (≤ `MaxTurnG`), which the R6 energy bleed reads. The bleed is now gentle (a few percent of speed at a full-rate turn) rather than the ~50% the old ~1 900 g interpretation produced; the bounded linear form is kept until T2.1's real drag model.
-  - **Data** (`data/missiles/*.json`, all 24 files): migrated to `maxTurnG` with plausible values — early IR/SARH 11–15 g, modern imaging-IR 50–60 g, modern ARH 35–40 g, SAM 25 g.
-  - **Tests (4 new, suite 554 → 558; core 350 → 354)**: `JsonLoadingTests` — the legacy `turnRate` loads as g, a missing limit is rejected, and every shipped missile's implied turn rate at its design speed is physical (0.05–1.2 rad/s, never above 60 g); `WeaponsSystemTests` — a 7 g hard-turning target defeats a 15 g missile (closest approach > 100 m) but not a 50 g one (< 60 m), the kinematic-evasion mechanism the old rad/s field had erased.
-  - **Docs**: `docs/adding-content.md`'s missile schema now documents `maxTurnG` (with the legacy-field note); the R6 entry in `TODO.md` notes the bleed is now gentle.
-  - **Expected outcome shift (the point of the task):** lethality drops until Tier 2 rebalances Pk (T2.2) — today's lethality was a dice roll, not kinematics. The smoke canaries assert kills/casualties, not exact scores, and all 7 Slow full-battle canaries stay green.
-- [x] **T1.4 follow-ups — per-kind reaction scaling, a launch-cooldown rename, and the review's test gaps** (2026-11-27). Finishes the reaction gate (`f145f6b`) with the review's recommendations; suite 545 → 554 (Core 341 → 350), full suite green, 0 warnings.
-  - **Per-kind reaction scaling** (`src/AirCombat.Core/AI/Pilot.cs`): `ReactionTime` (1–3 s from skill) now scales by decision kind — `Evade` 25% (0.25–0.75 s) and `SamBreak` 35% (0.35–1.05 s) are trained reflexes, everything else (attack entry/disengage, RTB, maneuver starts) uses the full value. A 1–3 s reaction to an inbound missile is 250–750 m of fly-out at 250 m/s closure — often inside the lethal envelope — and would have fought Tier 2's lethality calibration. `ArmGate` and `StartManeuver` both use the new `ReactionDelay(kind)`.
-  - **Rename `_reaction` → `_launchCooldown`**: the old field was the missile launch cooldown (0.5–2.0 s, set after firing), not the decision gate — two different "reaction" concepts in one class.
-  - **`Revalidate` hardening**: `StateChange` now requires `State == d.FromState && State != d.ToState`, so a stale resume transition cannot apply after a direct `State =` assignment moved the pilot on.
-  - **Comments for the two remaining ungated/ignored paths**: `DoAttack`'s lost-contact `State = Reform` is a forced transition (nothing left to attack, so waiting is meaningless); `StartManeuver` deliberately keeps a same-priority pending maneuver instead of re-arming it.
-  - **Tests** (`tests/AirCombat.Core.Tests/PilotTests.cs`, 72 → 76): the four existing reaction tests now pin the short reflex delays (evade at 0.5 s with a 2 s `ReactionTime`, not 2 s; SAM break at 0.7 s) and four new ones cover a positive SAM break-away at the reflex delay, terrain safety firing on tick 1 at `ReactionTime = 3`, a pending evade preempting a pending RTB, and a gated combat spread starting only after the full delay.
-  - **Docs**: `docs/architecture.md`'s reaction-delay paragraph now describes the per-kind scaling and the preemption order.
+- [x] **T1.5 — Gate launches on track quality** (2026-11-27). `Contact.Quality` was computed but
+      barely used: a coasted (predicted), stale, or jammed track could still produce a launch,
+      wasting a missile on a picture the sensor no longer holds. The launch gate now refuses to fire
+      on a coasted or low-quality track, and the threshold scales with skill (better pilots shoot on
+      worse tracks).
+  - **`Contact`** (`Sensors/SensorSystem.cs`): new `IsCoasted` flag (set in both the air and ground
+    `CoastTracks` — a coasted contact is a pure extrapolation of the last track, not a fresh fix),
+    plus `IsLaunchWorthy(minQuality)` (a coasted track never is; a fresh IR/visual lock always is; a
+    radar track must clear the bar) and `MinQualityForSkill(skill)` (0.55 at skill 0 → 0.35 at skill
+    1, 0.45 at the default 0.5).
+  - **`Pilot.InEnvelope`** + **`WeaponsSystem.TryLaunchMissile`**: both gate on
+    `IsLaunchWorthy(MinQualityForSkill(skill))`, so the pilot's weapon selection and the fire gate
+    agree (defense in depth). A coasted or jammed track no longer produces a launch.
+  - **Tests (6 new, suite 579 → 585; Core 368 → 374)**: `SensorSystemTests` — a coasted track is
+    never launch-worthy (even a high-quality one), a fresh radar track is launch-worthy above the
+    bar but not below, a fresh IR/visual lock is always launch-worthy, and the threshold scales
+    monotonically with skill; `WeaponsSystemTests` — a coasted contact does not launch but a fresh
+    radar contact does, and a high-skill pilot launches on a 0.40-quality track that a low-skill one
+    refuses.
+  - **Docs**: `docs/architecture.md`'s honest-sensing section now describes the track-quality launch
+    gate.
+  - **Measured canary numbers (post-T1.5, five seeds each)**: Modern 400×400 ends in 9:42–59:29
+    (7–45% of the 80k-tick cap, 14–17 kills) — a modest shift from T1.1 (9:42–53:51, 15–20 kills) as
+    the gate withholds some shots on jammed / low-quality tracks (modern jets carry jammers).
+    ColdWar 60×60 (19–36 min, 8–12 kills) and WWII 20×20 (11–13.5 min, 1–5 kills) are unchanged: the
+    cold-war jets carry no jammers and fight at close range on fresh tracks, and the WWII props are
+    guns-only, so the gate never blocks a launch there. All 7 Slow full-battle canaries green.
+- [x] **T1.3 — Correct the data errors and add a plausibility gate** (2026-11-27). Several airframes
+      were off by large factors (a MiG-15 with ~2× the real thrust and 55% too fast, a Zero 55% too
+      fast), and the range checks only proved a value was *somewhere* sane — not close to the real
+      airframe. The data is now corrected to published figures, and a plausibility gate compares
+      every real airframe against a reference table so a large drift can't ship.
+  - **Data** (`data/aircraft/*.json`, 13 files): the five cold-war jets corrected to real
+    engine/airframe figures — MiG-15bis thrust 55→26.5 kN (VK-1) + maxSpeed 480→300 (Mach 0.92),
+    F-86F thrust 60→26 kN (J47-GE-27) + maxSpeed 500→310 + mass 7500→6500, F-5E thrust 60→38 kN (the
+    J85's real afterburner — the 60 kN was ~58% high), Su-15 mass 10000→8000, MiG-23ML mass
+    10000→9000 (both were above real combat mass, skewing T/W and wing loading to the tolerance
+    boundary). All eight WWII props get their real top speeds (Zero 230→148, Spitfire 230→182, P-51D
+    250→195, Corsair 260→230, Yak-9 220→194, Bf 109 250→210, Fw 190 240→210, Bf 110 250→210) and a
+    new `propeller: true` flag.
+  - **`AircraftModel` / `AircraftModelLoader`**: new `Propeller` flag (parsed; the flight model
+    treats props and jets the same until Tier 2's prop model branches on it). `ToModel()` now
+    validates: a non-positive mass / wing area / thrust / speed is rejected with an
+    `InvalidDataException` (the airframe would be non-physical); a stall speed at or above the max
+    speed, or a non-positive ceiling, is reported via a new `AircraftModelLoader.Warning` hook
+    (default `Console.Error`) but still loads.
+  - **Tests (10 new, suite 569 → 579; Core 358 → 368)**: new `AircraftDataTests` — the plausibility
+    gate (every non-exempt airframe within ±15% top speed / ±20% T/W / ±25% wing loading of a
+    reference table of published figures, and the table must cover every non-exempt roster name so a
+    new real type added without a reference fails), the era-not-inverted check (a MiG-15 does not
+    out-accelerate an F-16; the fastest prop does not out-accelerate the slowest jet), the
+    propeller-flag check (exactly the eight WWII props), and the loader sanity checks (4 reject
+    cases, 2 warn cases, 1 silent case). `JsonLoadingTests`'s maxSpeed lower bound drops 200→100 m/s
+    (the Zero is now 148).
+  - **Docs**: `docs/adding-content.md`'s aircraft schema documents `propeller`; the "What guards it"
+    section now describes the three layers (loader sanity checks, range checks, plausibility gate).
+  - **Measured canary numbers (post-T1.3, five seeds each)**: ColdWar 60×60 ends in 19–36 min
+    (14–27% of the 80k-tick cap, 8–12 kills); WWII 20×20 in 11–13.5 min (8–10%, 1–5 kills). Modern
+    is unchanged (no modern airframe data was touched) — still 9:42–53:51 (7–40%, 15–20 kills). All
+    7 Slow full-battle canaries green — the corrected data shifts balance but breaks no cap.
+- [x] **T1.1 — Fix the map / weapon scale mismatch: era boxes sized to their weapons** (2026-11-27).
+      `Era.Modern` was 40×40 km while the AIM-120D launches at 90 km (max 150 km) and the F-22's
+      radar is 200 km — missiles that leave the box are deleted (`StepMissiles`), so the era's
+      long-range weapons were unusable and BVR was fought in a phone booth. The era boxes are now
+      sized to their weapons: **Modern 400×400 km** (not the roadmap's 200×200 — six of the nine
+      shipped maps are already 400×400, and 400 km leaves the longest launch (110 km Meteor/PL-15)
+      at 27% of the box, well under the 60% rule, and the longest radar (200 km) at 50%), **ColdWar
+      60×60**, **WWII 20×20**.
+  - **`BattleArea.cs`**: `SizeForEra` updated; new `ForEra(era, sizeOverride)` so a scenario can
+    keep a smaller box than the era default.
+  - **`Scenario.cs`**: `Skirmish` is decoupled from the era default — an explicit 40×40 WVR box (the
+    Fencer's weapons are 8–18 km; zero behavior change). `EraBattle`/`WithArea` scale placements
+    proportionally, so the built-in geometry (10%/90% corners) is preserved at any size.
+  - **Terminal auto-fit** (`CommandHandler` + `IsoRenderer`): the view now auto-fits the live action
+    each frame — centered on the bounding box of the live aircraft + missiles, zoom =
+    `(w+d)/(bw+bd+altSpan)` clamped to the 1–16× manual range (frame-size independent), including
+    altitude centering (`SetView` gains an optional `panZ`). Manual view keys (z/x/w/a/s/d) switch
+    it off; a new `f` key re-enables it. This is what makes a 400 km battle watchable in the
+    terminal.
+  - **MapGen defaults follow the era** (`MapGenCli`): `--size` 40000 → 400000, `--cells` 40 → 80 (5
+    km cells — the resolution of the six shipped real-world maps).
+  - **`--scale` semantics shift**: it is a multiplier on the era default, so modern ×1 = 400 km and
+    ×0.1 = 40 km (previously ×10 = 400 km). The web scale input is now `min="0.1" step="0.1"`.
+  - **Tests (11 new, suite 558 → 569; Core 354 → 358, Terminal 99 → 106)**:
+    `ScenarioValidationTests` — `Modern_Map_Fits_Its_Weapons` (the longest launch the battle can
+    field ≤ 0.6× the box, the longest radar ≤ the box; fully data-driven over the deployed roster +
+    the data catalog) + a three-era `Era_Box_Fits_Its_Missiles` Theory (modern 110 ≤ 240, cold war
+    30 ≤ 36, WWII guns-only 0 ≤ 12); seven auto-fit tests (fit to the action, proportional zoom,
+    missiles in the box, no-live fallback, manual keys disable, `f` re-enables).
+  - **Docs**: README scenario bullets (skirmish 40×40 WVR / modern 400×400 BVR / wwii 20×20 /
+    coldwar 60×60), GLOSSARY BVR line, `docs/adding-content.md` MapGen table, `BattleRunner` param
+    docs, `BattleViewer` tooltip.
+  - **Measured canary numbers (post-T1.2, five seeds each)**: Modern 400×400 ends in 9:42–53:51 sim
+    time (7–40% of the 80k-tick cap, 15–20 kills); ColdWar 60×60 in 24–35 min (30–44%); WWII 20×20
+    in ~11 min (~14%). All 7 Slow full-battle canaries green — the bigger box lengthens the merge
+    but breaks no cap.
+- [x] **T1.2 — Missile turn-rate units and values: guidance authority is a load-factor limit, not an
+      angular rate** (2026-11-27). `MissileType.TurnRate` was documented and used as rad/s with
+      values of 8–28 — at 850 m/s, 22 rad/s is ~1 900 g, so guidance authority was effectively
+      infinite and kinematic evasion almost never worked. The values were load factors in g all
+      along; the sim now treats them that way.
+  - **`Missile.cs`**: `TurnRate` → `MaxTurnG` (maximum guidance load factor, g) + a new
+    `MaxTurnRate(speed)` that converts it to an angular rate (ω = `MaxTurnG · g / speed`), so a fast
+    missile turns through fewer degrees per second than a slow one at the same airframe limit. The
+    four built-ins updated (IR 45 g, SARH 22 g, ARH 35 g, SAM 25 g).
+  - **`MissileTypeLoader.cs`**: accepts `maxTurnG`; the legacy `turnRate` field is still read (as g
+    — the unit its values were in) so old data files keep working; a missing/zero limit fails loudly
+    (`InvalidDataException`) instead of producing a missile that cannot turn.
+  - **`WeaponsSystem.Steer`**: the angle turned per tick is capped by `MaxTurnRate(speed) · dt` (a
+    40 g missile at 850 m/s turns ~0.46 rad/s — physical control-surface authority), and
+    `LoadFactor` is now the *achieved* g (≤ `MaxTurnG`), which the R6 energy bleed reads. The bleed
+    is now gentle (a few percent of speed at a full-rate turn) rather than the ~50% the old ~1 900 g
+    interpretation produced; the bounded linear form is kept until T2.1's real drag model.
+  - **Data** (`data/missiles/*.json`, all 24 files): migrated to `maxTurnG` with plausible values —
+    early IR/SARH 11–15 g, modern imaging-IR 50–60 g, modern ARH 35–40 g, SAM 25 g.
+  - **Tests (4 new, suite 554 → 558; core 350 → 354)**: `JsonLoadingTests` — the legacy `turnRate`
+    loads as g, a missing limit is rejected, and every shipped missile's implied turn rate at its
+    design speed is physical (0.05–1.2 rad/s, never above 60 g); `WeaponsSystemTests` — a 7 g
+    hard-turning target defeats a 15 g missile (closest approach > 100 m) but not a 50 g one (< 60
+    m), the kinematic-evasion mechanism the old rad/s field had erased.
+  - **Docs**: `docs/adding-content.md`'s missile schema now documents `maxTurnG` (with the
+    legacy-field note); the R6 entry in `TODO.md` notes the bleed is now gentle.
+  - **Expected outcome shift (the point of the task):** lethality drops until Tier 2 rebalances Pk
+    (T2.2) — today's lethality was a dice roll, not kinematics. The smoke canaries assert
+    kills/casualties, not exact scores, and all 7 Slow full-battle canaries stay green.
+- [x] **T1.4 follow-ups — per-kind reaction scaling, a launch-cooldown rename, and the review's test
+      gaps** (2026-11-27). Finishes the reaction gate (`f145f6b`) with the review's recommendations;
+      suite 545 → 554 (Core 341 → 350), full suite green, 0 warnings.
+  - **Per-kind reaction scaling** (`src/AirCombat.Core/AI/Pilot.cs`): `ReactionTime` (1–3 s from
+    skill) now scales by decision kind — `Evade` 25% (0.25–0.75 s) and `SamBreak` 35% (0.35–1.05 s)
+    are trained reflexes, everything else (attack entry/disengage, RTB, maneuver starts) uses the
+    full value. A 1–3 s reaction to an inbound missile is 250–750 m of fly-out at 250 m/s closure —
+    often inside the lethal envelope — and would have fought Tier 2's lethality calibration.
+    `ArmGate` and `StartManeuver` both use the new `ReactionDelay(kind)`.
+  - **Rename `_reaction` → `_launchCooldown`**: the old field was the missile launch cooldown
+    (0.5–2.0 s, set after firing), not the decision gate — two different "reaction" concepts in one
+    class.
+  - **`Revalidate` hardening**: `StateChange` now requires `State == d.FromState && State !=
+    d.ToState`, so a stale resume transition cannot apply after a direct `State =` assignment moved
+    the pilot on.
+  - **Comments for the two remaining ungated/ignored paths**: `DoAttack`'s lost-contact `State =
+    Reform` is a forced transition (nothing left to attack, so waiting is meaningless);
+    `StartManeuver` deliberately keeps a same-priority pending maneuver instead of re-arming it.
+  - **Tests** (`tests/AirCombat.Core.Tests/PilotTests.cs`, 72 → 76): the four existing reaction
+    tests now pin the short reflex delays (evade at 0.5 s with a 2 s `ReactionTime`, not 2 s; SAM
+    break at 0.7 s) and four new ones cover a positive SAM break-away at the reflex delay, terrain
+    safety firing on tick 1 at `ReactionTime = 3`, a pending evade preempting a pending RTB, and a
+    gated combat spread starting only after the full delay.
+  - **Docs**: `docs/architecture.md`'s reaction-delay paragraph now describes the per-kind scaling
+    and the preemption order.
 
-- [x] **Closed the three presentation/tooling test-coverage gaps (Q16–Q18) — the terminal game loop, the web viewer's SVG/zoom-pan, and the map generator's OpenTopoData retry** (2026-11-27). The sim core was well covered; the largest untested surfaces were the front-ends and the map tool. All three are now tested (suite 484 → 545; the sim core is untouched).
-  - **Q16 — Terminal `Program.cs` + `Screen.cs`** (`src/AirCombat.Terminal` + `tests/AirCombat.Terminal.Tests`): 12 `Program.cs` methods made `internal static` (the two CSV writers, `CreateSim`, `ResolveWeather`/`ResolveMapPath`/`LocateDataSubDir`, `SafeInt`, `Fail`, `OpenDiagnostics`, `RunInteractive`, `PrintSummary`; `Main` + the scenario builders stay private). New `ProgramTests` (30) + `ScreenTests` (7) + an `AssemblyInfo.cs` (`CollectionBehavior(DisableTestParallelization)` — the tests redirect the global `Console.Out`/`Error`). `ReadKeyChar` is deliberately untested (it blocks). Terminal.Tests 62 → 99.
-  - **Q17 — Web `BattleViewer.razor` + `view.js`** (`src/AirCombat.Web` + `tests/AirCombat.Web.Tests`): extracted the razor's pure logic into two testable classes — `MapSvg` (the SVG string helpers: the dart/wreck shapes, the ground diamond + grid, the base placement, the scale bar, the callsign labels) and `MapView` (the zoom/pan state + the button-zoom / wheel-zoom-about-cursor / drag-pan / reset math) — the razor now delegates to them. New `MapSvgTests` (12) + `MapViewTests` (8, incl. the "the point under the cursor stays put" invariant). `view.js` is a thin browser-only DOM bridge (`getScreenCTM`/`matrixTransform`) that can't be unit-tested in xunit (no DOM); the zoom/pan *math* consuming its output is covered by `MapView` (documented in `view.js`). Web.Tests 48 → 68.
-  - **Q18 — MapGen OpenTopoData retry** (`tools/AirCombat.MapGen` + `tests/AirCombat.MapGen.Tests`): the live fetch is skipped (it needs network), but the **retry logic** is now tested offline — `OpenTopoDataSource` takes an injectable `HttpClient` + retry base delay (defaults unchanged: 1 s base, 2 s/4 s/8 s backoff), and 4 tests drive a fake `HttpMessageHandler` (429-then-200 = 3 requests, 5xx-then-200 = 2, give-up after the max = 9 → `InvalidDataException`, other-4xx = 1 → `HttpRequestException`) with zero backoff. MapGen.Tests 33 → 37.
-  - **Verification:** full 545-test suite green (0 warnings), including all 7 Slow full-battle canaries (the sim core is untouched — Q16/Q17/Q18 are presentation/tooling only).
-- [x] **Realistic BFM gating — combat jets don't start Basic Fighter Maneuvers until WVR / after the merge, and the combat spread is a pre-engagement formation** (2026-11-27). Combat jets generally don't start BFM (close-in turns, rolls, pursuit) until they are within visual range and at an effective engagement distance; before the merge they fly a plain intercept, and the combat spread (the classic ~1-mile / 1,500-ft separation) is a *pre-engagement* formation. The sim was running BFM at BVR: the Engage high yo-yo fired at 8+ km (beyond visual range for every era), and the post-launch combat spread ran at any range (including right after a BVR ARH launch).
-  - **WVR gate** (`AI/Pilot.cs`): new `InVisualRange(sim, contact)` — the pilot's own weather-adjusted visual range (`Model.VisualRange × Visibility × (1 − 0.5·Precipitation)`, the same formula the sensor uses; honest — the pilot knows its own eyes, never the target's; no RNG). Era visual ranges: WWII props 2.5 km, cold-war jets 5 km, modern jets 6 km.
-  - **Engage** (`DoEngage`): the high yo-yo (excess-energy shed) is now gated on WVR — at BVR the pilot flies a plain intercept; the yo-yo only starts once the contact is inside visual range.
-  - **Post-launch spread** (`DoAttack`): after a missile launch the spread is WVR-aware — at WVR the element runs a combat spread; at BVR (before the merge) it breaks away (solo) / runs an offensive split (with a live mate) instead.
-  - **Pre-engagement combat spread** (`DoEngage`): on the rising edge into WVR (the merge begins), with a live mate and not yet at guns range, the element runs a combat spread to get into position for the close-in fight, then re-closes to attack. The edge is tracked with a `_wasInVisualRange` flag (updated in both `DoEngage` and `DoAttack`) so the element spreads once per WVR entry, not every tick. (It lives in `DoEngage` — the closing phase — because that is where the merge is reachable: a missile-carrying pilot in `DoAttack` launches before a spread could fire, and a guns-only pilot only enters `DoAttack` at guns range.)
-  - **Tests (5 new, 1 adjusted; core 327 → 332, suite 477 → 482):** `PilotTests` — the WVR high yo-yo (contact moved to 4 km to the side: WVR but a bad aspect → Engage), a fast-closing pilot at BVR flies a plain intercept (no yo-yo), a WVR launch spreads with a combat spread, a BVR launch breaks away (solo) / runs an offensive split (with a mate), and an element entering visual range runs the pre-engagement combat spread.
-  - **Verification:** full 482-test suite green (475 non-Slow + 7 Slow), including all 7 Slow full-battle canaries (the BFM gating + combat-spread restructure shifts battle dynamics — the canaries confirm none broke).
-- [x] **Bingo fuel / Winchester status calls — the pilot calls its own fuel and weapons state over the net** (2026-11-26). The pilot now announces when it reaches its bingo fuel level and when it spends its last air-to-air weapon, so the net (and the HUD / TacView) knows a jet's fuel and weapons state.
-  - **Radio** (`AI/Radio.cs`): two new data-driven `RadioCallKind`s — `Bingo` ("Bingo fuel") + `Winchester` ("Winchester") — each a new enum value + a phrase entry, per the no-per-type-classes convention.
-  - **Distance-aware bingo** (`AI/Pilot.cs`): `BingoFuel(sim)` = `distanceToBase / max(airspeed, stallSpeed) × FuelBurn + FuelReserve` (3D distance via `Aircraft.DistanceTo`; the conservative full-throttle sea-level burn). Used for **both** the RTB trigger (replacing the fixed `Fuel < FuelReserve`) and the bingo call — a jet deep in the map RTBs earlier than one near base. Honest (own position/speed/burn model + the public base) and deterministic (no RNG).
-  - **Once, not every tick** (`AI/Pilot.cs`): the bingo call is latched (`_hasCalledBingo`) so the moving distance-aware threshold can't re-trigger it; Winchester fires on the armed→unarmed edge (`_hadWeaponsLastTick`, null until the first tick so a jet that starts unarmed never calls it), mirroring the Guns-call `_firingGuns`/`_firingGunsLastTick` pattern. Both are made in addition to the tactical call, like Fox/Guns.
-  - **Tests (4 new, core 323 → 327, suite 473 → 477):** `RadioTests` (the two static phrases) + `PilotTests` (Bingo called once when fuel drops below the distance-aware level, latched; Winchester called once on the last-weapon-spent edge).
-  - **Verification:** full 477-test suite green, including all 7 Slow full-battle canaries with the distance-aware RTB trigger (the trigger change shifts battle dynamics — the canaries confirm none broke). End-to-end: a 30k-tick WWII battle shows **13 "Bingo fuel" calls matching 13 "RTB, RTB" calls** (props RTB on fuel before spending guns, so no Winchester — realistic); the modern battle is too decisive/short to reach bingo (0 calls, as expected).
-- [x] **Web interactivity — the player is a general: select a squadron and issue it orders from the browser** (2026-11-25, milestone 2). The web viewer was read-only; now the player picks a squadron and issues general orders (Engage / Move / Hold / RTB) that the AI pilots execute — the same "player is a general" model as the terminal, over the browser.
-  - **Web plumbing** (`src/AirCombat.Web`): `FrameData.Squadrons` (new `SquadronData`: index, name, faction, current order, alive/total strength, leader callsign) — the HUD's selectable squadron list. `BattleRunner.IssueOrder(squadronIndex, kind)` is the order seam: it mirrors the terminal's `CommandHandler` policy (Engage/Move take the squadron leader's nearest detected contact as the task point — honest sensing, no god view — falling back to the area center; Hold/RTB take none) and calls `Squadron.SetOrder`. Out-of-range or wiped-out squadrons are a no-op (returns false). **No Core change** — `Squadron.SetOrder` was already the player-order API.
-  - **Viewer** (`BattleViewer.razor` + `app.css`): a "Squadrons" panel in the HUD — one row per squadron (faction dot, name, current order, strength), click to select (accent highlight; wiped-out squadrons dimmed), plus the four order buttons (disabled once the battle is over). Orders work while paused (pause → order → resume); the frame rebuilds immediately so the order + strength update in the HUD.
-  - **Tests (6 new, web 30 → 36, suite 402 → 408):** `BuildFrame` includes the squadron data (the skirmish's four squadrons, two per faction, strength 4/4, names + order mirror the sim); `IssueOrder` Engage sets the order with the task point (the leader's nearest contact, or the area center when it sees nothing); Hold/RTB change the order (and raise the battle event); out-of-range and wiped-out squadrons are no-ops; **orders preserve determinism** (two same-seed runners given the same order sequence produce identical frames).
-  - **Verification:** full 408-test suite green (including the Slow canaries — the sim core is untouched); the viewer verified in the browser (squadron list renders, selection highlights, orders take effect and appear in the event log).
-- [x] **Web terrain — the viewer renders real terrain, and battles can run over real-world geography** (2026-11-25). The web viewer always drew a flat diamond even when the map carried a heightmap, and the sample maps were synthetic grids. Now: (1) the isometric view renders the map's heightmap as an elevation-shaded 3D surface; (2) a real-world map — the **Samos Strait** (Greece/Turkey) — generated from actual SRTM elevation data.
-  - **Real-world map** (`data/maps/samos.json`): a 40×40 grid @ 1 km cells over the strait between the island of Samos (N) and the Turkish coast (S), sampled from the OpenTopoData public API (`srtm90m`, no key; 1600 points in 16 requests). Max 1053 m, ~70% sea. The box is centered on the strait, so the frigate and the map center sit in the sea and the mountains fill the center-north. (Accepted quirks: the corvette sits on 516 m of terrain and most bases/ground units sit in the sea — the scenarios' fixed placements don't know the geography.)
-  - **Web plumbing** (`src/AirCombat.Web`): `FrameData.TerrainGrid` (`[y][x]`, row 0 = south) + `TerrainMaxHeight` — sampled **once** per battle in `BattleRunner.SampleTerrain()` (40×40) and shared by every frame (no per-frame allocation). `DataCatalog` embeds `data/maps/*.json` as resources and exposes `Maps` (keyed by name); `BattleRunner` takes a `mapName` and applies `Scenario.WithArea`. New `TerrainSampler` (bilinear `HeightAt` on the grid) places ground-level symbols on the surface.
-  - **Viewer** (`BattleViewer.razor` + new `TerrainSurface`): a "Map" dropdown (default flat + every embedded map); the terrain surface is a static `MarkupString` of elevation-shaded quads (one per grid cell, colored by an absolute ramp — sea / lowland / mid / high / snow — so a real map shows snow on peaks and green in valleys), built once per battle and sorted by (c+r) descending for painter's-algorithm overdraw; the map outline is traced along the surface. The geometry + color ramp live in `TerrainSurface` (pure, unit-testable) — the view only wraps the result in a `MarkupString`. Bases sit on the terrain; altitude drop lines land on the terrain (via `MapRenderer` + `TerrainSampler`). Flat maps keep the old flat diamond + grid.
-  - **Tests (12 new, web 18 → 30, suite 390 → 402):** `DataCatalog` loads the three maps (including the real-world Samos with real elevation); `TerrainSampler` (cell centers exact, bilinear midpoint, edge clamping); `TerrainSurface` (one quad per cell + the outline, null for a flat map, the elevation color ramp, far-cells-before-near painter's order); the renderer lands drop lines on the terrain surface (a hill lifts the ground point, the sea stays at z=0); `BuildFrame` samples the terrain for a heightmap map (40×40 grid, max > 0, the sim runs over the real terrain) and has none for the flat default; `BuildScenario` applies the chosen map.
-  - **Verification:** full 402-test suite green (including the Slow canaries — the sim behavior is unchanged for the default map); the viewer verified in the browser (Samos Strait: the terrain surface renders, ships in the sea, bases on the terrain, drop lines land on the hills).
-- [x] **Aircraft radar ranges set to verified real-world values** (2026-11-24). The shipped radar ranges were roughly half of real-world detection ranges. Each of the twelve real airframes' radar is now its open-source detection range against a 1 m² target (the sim's reference; effective = `radarRange * targetRCS^0.25`), taking the low end of each published "standard fighter (1–5 m²)" estimate band. Ranges now span 70–200 km (MiG-29 N019 legacy up to the F-22 / Su-35S heavy radars); the fictional Fencer is left at 45 km.
-  - **Data** (`data/aircraft/*.json`): the twelve real airframes (F-15EX, F-16, F-22, F-35C, F/A-18F, Gripen, J-10C, J-20, MiG-29, Rafale, Su-35, Typhoon) get their real-world `radarRange`.
-  - **Test** (`JsonLoadingTests`): the radar plausibility bound widens to 250 km to accommodate the real-world values.
-- [x] **Datalink fire-control coordination — friendly aircraft share a picture of live long-range engagements, so a pilot holds fire while a target already has a live friendly missile on it** (2026-11-24). Suppresses redundant pile-on shots without weakening an individual engagement; a target is freed for re-engagement once the missile resolves.
+- [x] **Closed the three presentation/tooling test-coverage gaps (Q16–Q18) — the terminal game loop,
+      the web viewer's SVG/zoom-pan, and the map generator's OpenTopoData retry** (2026-11-27). The
+      sim core was well covered; the largest untested surfaces were the front-ends and the map tool.
+      All three are now tested (suite 484 → 545; the sim core is untouched).
+  - **Q16 — Terminal `Program.cs` + `Screen.cs`** (`src/AirCombat.Terminal` +
+    `tests/AirCombat.Terminal.Tests`): 12 `Program.cs` methods made `internal static` (the two CSV
+    writers, `CreateSim`, `ResolveWeather`/`ResolveMapPath`/`LocateDataSubDir`, `SafeInt`, `Fail`,
+    `OpenDiagnostics`, `RunInteractive`, `PrintSummary`; `Main` + the scenario builders stay
+    private). New `ProgramTests` (30) + `ScreenTests` (7) + an `AssemblyInfo.cs`
+    (`CollectionBehavior(DisableTestParallelization)` — the tests redirect the global
+    `Console.Out`/`Error`). `ReadKeyChar` is deliberately untested (it blocks). Terminal.Tests 62 →
+    99.
+  - **Q17 — Web `BattleViewer.razor` + `view.js`** (`src/AirCombat.Web` +
+    `tests/AirCombat.Web.Tests`): extracted the razor's pure logic into two testable classes —
+    `MapSvg` (the SVG string helpers: the dart/wreck shapes, the ground diamond + grid, the base
+    placement, the scale bar, the callsign labels) and `MapView` (the zoom/pan state + the
+    button-zoom / wheel-zoom-about-cursor / drag-pan / reset math) — the razor now delegates to
+    them. New `MapSvgTests` (12) + `MapViewTests` (8, incl. the "the point under the cursor stays
+    put" invariant). `view.js` is a thin browser-only DOM bridge (`getScreenCTM`/`matrixTransform`)
+    that can't be unit-tested in xunit (no DOM); the zoom/pan *math* consuming its output is covered
+    by `MapView` (documented in `view.js`). Web.Tests 48 → 68.
+  - **Q18 — MapGen OpenTopoData retry** (`tools/AirCombat.MapGen` + `tests/AirCombat.MapGen.Tests`):
+    the live fetch is skipped (it needs network), but the **retry logic** is now tested offline —
+    `OpenTopoDataSource` takes an injectable `HttpClient` + retry base delay (defaults unchanged: 1
+    s base, 2 s/4 s/8 s backoff), and 4 tests drive a fake `HttpMessageHandler` (429-then-200 = 3
+    requests, 5xx-then-200 = 2, give-up after the max = 9 → `InvalidDataException`, other-4xx = 1 →
+    `HttpRequestException`) with zero backoff. MapGen.Tests 33 → 37.
+  - **Verification:** full 545-test suite green (0 warnings), including all 7 Slow full-battle
+    canaries (the sim core is untouched — Q16/Q17/Q18 are presentation/tooling only).
+- [x] **Realistic BFM gating — combat jets don't start Basic Fighter Maneuvers until WVR / after the
+      merge, and the combat spread is a pre-engagement formation** (2026-11-27). Combat jets
+      generally don't start BFM (close-in turns, rolls, pursuit) until they are within visual range
+      and at an effective engagement distance; before the merge they fly a plain intercept, and the
+      combat spread (the classic ~1-mile / 1,500-ft separation) is a *pre-engagement* formation. The
+      sim was running BFM at BVR: the Engage high yo-yo fired at 8+ km (beyond visual range for
+      every era), and the post-launch combat spread ran at any range (including right after a BVR
+      ARH launch).
+  - **WVR gate** (`AI/Pilot.cs`): new `InVisualRange(sim, contact)` — the pilot's own
+    weather-adjusted visual range (`Model.VisualRange × Visibility × (1 − 0.5·Precipitation)`, the
+    same formula the sensor uses; honest — the pilot knows its own eyes, never the target's; no
+    RNG). Era visual ranges: WWII props 2.5 km, cold-war jets 5 km, modern jets 6 km.
+  - **Engage** (`DoEngage`): the high yo-yo (excess-energy shed) is now gated on WVR — at BVR the
+    pilot flies a plain intercept; the yo-yo only starts once the contact is inside visual range.
+  - **Post-launch spread** (`DoAttack`): after a missile launch the spread is WVR-aware — at WVR the
+    element runs a combat spread; at BVR (before the merge) it breaks away (solo) / runs an
+    offensive split (with a live mate) instead.
+  - **Pre-engagement combat spread** (`DoEngage`): on the rising edge into WVR (the merge begins),
+    with a live mate and not yet at guns range, the element runs a combat spread to get into
+    position for the close-in fight, then re-closes to attack. The edge is tracked with a
+    `_wasInVisualRange` flag (updated in both `DoEngage` and `DoAttack`) so the element spreads once
+    per WVR entry, not every tick. (It lives in `DoEngage` — the closing phase — because that is
+    where the merge is reachable: a missile-carrying pilot in `DoAttack` launches before a spread
+    could fire, and a guns-only pilot only enters `DoAttack` at guns range.)
+  - **Tests (5 new, 1 adjusted; core 327 → 332, suite 477 → 482):** `PilotTests` — the WVR high
+    yo-yo (contact moved to 4 km to the side: WVR but a bad aspect → Engage), a fast-closing pilot
+    at BVR flies a plain intercept (no yo-yo), a WVR launch spreads with a combat spread, a BVR
+    launch breaks away (solo) / runs an offensive split (with a mate), and an element entering
+    visual range runs the pre-engagement combat spread.
+  - **Verification:** full 482-test suite green (475 non-Slow + 7 Slow), including all 7 Slow
+    full-battle canaries (the BFM gating + combat-spread restructure shifts battle dynamics — the
+    canaries confirm none broke).
+- [x] **Bingo fuel / Winchester status calls — the pilot calls its own fuel and weapons state over
+      the net** (2026-11-26). The pilot now announces when it reaches its bingo fuel level and when
+      it spends its last air-to-air weapon, so the net (and the HUD / TacView) knows a jet's fuel
+      and weapons state.
+  - **Radio** (`AI/Radio.cs`): two new data-driven `RadioCallKind`s — `Bingo` ("Bingo fuel") +
+    `Winchester` ("Winchester") — each a new enum value + a phrase entry, per the
+    no-per-type-classes convention.
+  - **Distance-aware bingo** (`AI/Pilot.cs`): `BingoFuel(sim)` = `distanceToBase / max(airspeed,
+    stallSpeed) × FuelBurn + FuelReserve` (3D distance via `Aircraft.DistanceTo`; the conservative
+    full-throttle sea-level burn). Used for **both** the RTB trigger (replacing the fixed `Fuel <
+    FuelReserve`) and the bingo call — a jet deep in the map RTBs earlier than one near base. Honest
+    (own position/speed/burn model + the public base) and deterministic (no RNG).
+  - **Once, not every tick** (`AI/Pilot.cs`): the bingo call is latched (`_hasCalledBingo`) so the
+    moving distance-aware threshold can't re-trigger it; Winchester fires on the armed→unarmed edge
+    (`_hadWeaponsLastTick`, null until the first tick so a jet that starts unarmed never calls it),
+    mirroring the Guns-call `_firingGuns`/`_firingGunsLastTick` pattern. Both are made in addition
+    to the tactical call, like Fox/Guns.
+  - **Tests (4 new, core 323 → 327, suite 473 → 477):** `RadioTests` (the two static phrases) +
+    `PilotTests` (Bingo called once when fuel drops below the distance-aware level, latched;
+    Winchester called once on the last-weapon-spent edge).
+  - **Verification:** full 477-test suite green, including all 7 Slow full-battle canaries with the
+    distance-aware RTB trigger (the trigger change shifts battle dynamics — the canaries confirm
+    none broke). End-to-end: a 30k-tick WWII battle shows **13 "Bingo fuel" calls matching 13 "RTB,
+    RTB" calls** (props RTB on fuel before spending guns, so no Winchester — realistic); the modern
+    battle is too decisive/short to reach bingo (0 calls, as expected).
+- [x] **Web interactivity — the player is a general: select a squadron and issue it orders from the
+      browser** (2026-11-25, milestone 2). The web viewer was read-only; now the player picks a
+      squadron and issues general orders (Engage / Move / Hold / RTB) that the AI pilots execute —
+      the same "player is a general" model as the terminal, over the browser.
+  - **Web plumbing** (`src/AirCombat.Web`): `FrameData.Squadrons` (new `SquadronData`: index, name,
+    faction, current order, alive/total strength, leader callsign) — the HUD's selectable squadron
+    list. `BattleRunner.IssueOrder(squadronIndex, kind)` is the order seam: it mirrors the
+    terminal's `CommandHandler` policy (Engage/Move take the squadron leader's nearest detected
+    contact as the task point — honest sensing, no god view — falling back to the area center;
+    Hold/RTB take none) and calls `Squadron.SetOrder`. Out-of-range or wiped-out squadrons are a
+    no-op (returns false). **No Core change** — `Squadron.SetOrder` was already the player-order
+    API.
+  - **Viewer** (`BattleViewer.razor` + `app.css`): a "Squadrons" panel in the HUD — one row per
+    squadron (faction dot, name, current order, strength), click to select (accent highlight;
+    wiped-out squadrons dimmed), plus the four order buttons (disabled once the battle is over).
+    Orders work while paused (pause → order → resume); the frame rebuilds immediately so the order +
+    strength update in the HUD.
+  - **Tests (6 new, web 30 → 36, suite 402 → 408):** `BuildFrame` includes the squadron data (the
+    skirmish's four squadrons, two per faction, strength 4/4, names + order mirror the sim);
+    `IssueOrder` Engage sets the order with the task point (the leader's nearest contact, or the
+    area center when it sees nothing); Hold/RTB change the order (and raise the battle event);
+    out-of-range and wiped-out squadrons are no-ops; **orders preserve determinism** (two same-seed
+    runners given the same order sequence produce identical frames).
+  - **Verification:** full 408-test suite green (including the Slow canaries — the sim core is
+    untouched); the viewer verified in the browser (squadron list renders, selection highlights,
+    orders take effect and appear in the event log).
+- [x] **Web terrain — the viewer renders real terrain, and battles can run over real-world
+      geography** (2026-11-25). The web viewer always drew a flat diamond even when the map carried
+      a heightmap, and the sample maps were synthetic grids. Now: (1) the isometric view renders the
+      map's heightmap as an elevation-shaded 3D surface; (2) a real-world map — the **Samos Strait**
+      (Greece/Turkey) — generated from actual SRTM elevation data.
+  - **Real-world map** (`data/maps/samos.json`): a 40×40 grid @ 1 km cells over the strait between
+    the island of Samos (N) and the Turkish coast (S), sampled from the OpenTopoData public API
+    (`srtm90m`, no key; 1600 points in 16 requests). Max 1053 m, ~70% sea. The box is centered on
+    the strait, so the frigate and the map center sit in the sea and the mountains fill the
+    center-north. (Accepted quirks: the corvette sits on 516 m of terrain and most bases/ground
+    units sit in the sea — the scenarios' fixed placements don't know the geography.)
+  - **Web plumbing** (`src/AirCombat.Web`): `FrameData.TerrainGrid` (`[y][x]`, row 0 = south) +
+    `TerrainMaxHeight` — sampled **once** per battle in `BattleRunner.SampleTerrain()` (40×40) and
+    shared by every frame (no per-frame allocation). `DataCatalog` embeds `data/maps/*.json` as
+    resources and exposes `Maps` (keyed by name); `BattleRunner` takes a `mapName` and applies
+    `Scenario.WithArea`. New `TerrainSampler` (bilinear `HeightAt` on the grid) places ground-level
+    symbols on the surface.
+  - **Viewer** (`BattleViewer.razor` + new `TerrainSurface`): a "Map" dropdown (default flat + every
+    embedded map); the terrain surface is a static `MarkupString` of elevation-shaded quads (one per
+    grid cell, colored by an absolute ramp — sea / lowland / mid / high / snow — so a real map shows
+    snow on peaks and green in valleys), built once per battle and sorted by (c+r) descending for
+    painter's-algorithm overdraw; the map outline is traced along the surface. The geometry + color
+    ramp live in `TerrainSurface` (pure, unit-testable) — the view only wraps the result in a
+    `MarkupString`. Bases sit on the terrain; altitude drop lines land on the terrain (via
+    `MapRenderer` + `TerrainSampler`). Flat maps keep the old flat diamond + grid.
+  - **Tests (12 new, web 18 → 30, suite 390 → 402):** `DataCatalog` loads the three maps (including
+    the real-world Samos with real elevation); `TerrainSampler` (cell centers exact, bilinear
+    midpoint, edge clamping); `TerrainSurface` (one quad per cell + the outline, null for a flat
+    map, the elevation color ramp, far-cells-before-near painter's order); the renderer lands drop
+    lines on the terrain surface (a hill lifts the ground point, the sea stays at z=0); `BuildFrame`
+    samples the terrain for a heightmap map (40×40 grid, max > 0, the sim runs over the real
+    terrain) and has none for the flat default; `BuildScenario` applies the chosen map.
+  - **Verification:** full 402-test suite green (including the Slow canaries — the sim behavior is
+    unchanged for the default map); the viewer verified in the browser (Samos Strait: the terrain
+    surface renders, ships in the sea, bases on the terrain, drop lines land on the hills).
+- [x] **Aircraft radar ranges set to verified real-world values** (2026-11-24). The shipped radar
+      ranges were roughly half of real-world detection ranges. Each of the twelve real airframes'
+      radar is now its open-source detection range against a 1 m² target (the sim's reference;
+      effective = `radarRange * targetRCS^0.25`), taking the low end of each published "standard
+      fighter (1–5 m²)" estimate band. Ranges now span 70–200 km (MiG-29 N019 legacy up to the F-22
+      / Su-35S heavy radars); the fictional Fencer is left at 45 km.
+  - **Data** (`data/aircraft/*.json`): the twelve real airframes (F-15EX, F-16, F-22, F-35C,
+    F/A-18F, Gripen, J-10C, J-20, MiG-29, Rafale, Su-35, Typhoon) get their real-world `radarRange`.
+  - **Test** (`JsonLoadingTests`): the radar plausibility bound widens to 250 km to accommodate the
+    real-world values.
+- [x] **Datalink fire-control coordination — friendly aircraft share a picture of live long-range
+      engagements, so a pilot holds fire while a target already has a live friendly missile on it**
+      (2026-11-24). Suppresses redundant pile-on shots without weakening an individual engagement; a
+      target is freed for re-engagement once the missile resolves.
   - **Aircraft** (`Aircraft/Aircraft.cs`): `EngagedTargets` / `AlliedEngagedTargets` sets.
-  - **DataLink** (`Sensors/DataLink.cs`): `Update` rebuilds the per-faction engagement picture from live radar-guided air-launched missiles (keyed by original target).
-  - **Pilot** (`AI/Pilot.cs`): `InEnvelope` gates long-range radar-guided shots on the target not already being engaged by a live friendly missile.
-  - **Tests** (`PilotTests`): three new tests — the shared picture, the engagement gate, and re-engagement after a failed shot.
-- [x] **Realistic pitbull + sensor-range launch gate — a radar-guided missile that loses its datalink picture flies to a fixed intercept point, and the launch gate keeps the target inside the sensor picture** (2026-11-24). Closes the midcourse-guidance residual from the named-missile work. A radar-guided missile beyond its seeker range is steered by the launcher's radar contact via datalink (honest — the estimate, never truth); when that picture is lost it goes **pitbull** to a fixed intercept point (the last guidance estimate extrapolated *once*, not a stale straight coast) — the realistic "fly to where the target was last predicted" behaviour.
-  - **Midcourse guidance** (`Weapons/WeaponsSystem.cs`): `MidcourseContact(m)` returns the launcher's current radar contact on the missile's target (or null if it can no longer be guided — not radar-guided, target lost, launcher dead, or the radar no longer holds the contact). The `StepMissiles` midcourse branch steers on `contact.EstimatedPosition`/`EstimatedVelocity` (the same sensor error as the launcher's radar).
-  - **Pitbull** (`Weapons/Missile.cs`, `Weapons/WeaponsSystem.cs`): when the datalink picture drops, the missile computes a fixed `PitbullPoint` (the last estimate extrapolated to the intercept, computed once on the transition) and steers there until the seeker activates. `RecordLockLoss` captures a `LockLoss` diagnostic (range, stealth, jamming, who else held the target, estimate staleness) at each transition — read-only, so it never affects the deterministic outcome.
-  - **Sensor-range launch gate** (`AI/Pilot.cs`): a pilot will not fire a radar-guided missile until the contact is within `SensorRangePct` (default **0.95**) of the pilot's own weather-adjusted radar range, so the target is well inside the sensor picture rather than at its edge where a maneuver can drop the whole faction's coverage. Honest sensing (the gate uses the pilot's own radar range, never the target's RCS or jamming state); IR missiles are exempt. The gate is a non-monotonic (chaotic) knob — 0.95 matches the no-gate battle's 16 kills with the highest hit rate (24.8%) and the fewest wasted missiles. `--sensor-pct` overrides it (1.0 = no gate).
-  - **Per-pilot launch aggressiveness** (`AI/Pilot.cs`): `LaunchRangePct` (`--launch-pct`) with a small deterministic per-pilot spread, so leaders and wingmen fire at different ranges.
-  - **Diagnostics** (`Terminal/Cli.cs`, `Program.cs`): `--lockloss` CSV export of the lock-loss records + `--events` CSV export of the full event stream for outcome analysis.
-  - **Verification:** gate behaviour (waits/launches/no-op/IR-exempt) + CLI parsing tests; full suite green (352 total).
-- [x] **Countermeasure/decoy model — the decoy was destroying the kill rate; a burst + configurable re-acquire makes the missiles genuinely lethal** (2026-11-24). TacView trajectory analysis of the 400×400 battle (194 launches) showed the missiles *do* close on their targets (AIM-9X 14 km→0.9 km, AIM-120D 112 km→5.7 km) and then drift off — the dominant failure mode was the **decoy** (137 of 194 launches, 71%), not guidance. The old `DeployCountermeasures` rolled `0.30 + 0.45·skill` **every tick** a missile sat inside the 1 km shell; at skill ~0.55 that is ~55%/tick over the 7–14 ticks a missile spends in the shell, so a successful decoy was *nearly certain*. A success set `TargetId = null` **permanently**, so the missile coasted straight off and expired.
-  - **Fix 1 — burst the countermeasures** (`EW/ElectronicWarfareSuite.cs`): one burst per missile, not a per-tick stream. A `HashSet<int> _bursted` records which missiles this aircraft has already bursted (a missile is bursted at most once — which also prevents a decoy→re-acquire→re-decoy loop once seekers can re-acquire; missile ids are never reused, so the set is bounded). The first time a missile enters the 1 km shell the aircraft pops a burst of `BurstSize = 3` countermeasures with a **single** success roll (`0.30 + 0.45·skill`); it does not re-burst on later ticks. `_bursted` is cleared when the aircraft dies.
-  - **Fix 2 — non-permanent decoy with a configurable re-acquire** (`Weapons/Missile.cs`, `Weapons/WeaponsSystem.cs`, `Weapons/MissileTypeLoader.cs`): `MissileType.ReacquireDelay` (seconds; **0 = cannot re-acquire**, a decoy is permanent) is new data on the type, so each missile declares its own capability (per the user: not all missiles can re-lock). `Missile` gains `OriginalTargetId` (fixed at launch, unlike `TargetId` which a decoy nulls) + `DecoyAge` (the `Age` at the decoy). `StepMissiles` gains a `Decoyed` branch: after `ReacquireDelay` elapses, if the original target is still alive and within `SeekerRange` the seeker re-locks it (`Decoyed = false`, `TargetId = orig.Id`, a fresh `SeekerTrack`) and logs an Info event; a type with `ReacquireDelay == 0` stays decoyed and coasts off (the older / semi-active seekers that lock onto the decoy and are lost).
-  - **Data** (`data/missiles/*.json` + the built-in `MissileTypes.Arh`): modern seekers that can re-lock once the decoy burns out — IRSTs (AIM-9X, IRIS-T, MICA-IR, PL-10) get `reacquireDelay 2.0`; active-radar seekers (AIM-120D, Meteor, PL-15, R-77, ARH) get `3.0`. The older / semi-active / SAM types (R-27, MICA-EM, AIM-7, SARH, SAM, ASRAAM, R-73, IR) stay at the default `0` (a decoy is permanent).
-  - **Results (400×400, modern, scale 10, seed 20261116):** hit rate **11% → 17.2%** (28/163); decoys **137 → 32** (−77%); re-acquires **16** (the modern seekers re-lock and keep fighting); expired **168 → 88**. The Pk success rate among missiles that actually reach the target is **28/(28+11) = 72%** — right in the real-world PK range (0.5–0.75), so the missiles that get close now kill at a *realistic* rate. The battle is decisive: **16 kills / 1 crash** (was 3 kills).
-  - **Known residual (the next bottleneck, not fixed):** only 24% of launches get close enough to the target; the rest **expire (54%)** short of a fleeing target — the range-budget issue (most BVR missiles can't catch a target at afterburner from their launch range). Raising `MaxRange` toward real-world values (e.g. AIM-120D 150→200 km) is the follow-up. (A separate 18% of launches descend to intercept low targets and strike terrain — a pre-existing battle characteristic, present in the baseline too, not a defect.)
+  - **DataLink** (`Sensors/DataLink.cs`): `Update` rebuilds the per-faction engagement picture from
+    live radar-guided air-launched missiles (keyed by original target).
+  - **Pilot** (`AI/Pilot.cs`): `InEnvelope` gates long-range radar-guided shots on the target not
+    already being engaged by a live friendly missile.
+  - **Tests** (`PilotTests`): three new tests — the shared picture, the engagement gate, and
+    re-engagement after a failed shot.
+- [x] **Realistic pitbull + sensor-range launch gate — a radar-guided missile that loses its
+      datalink picture flies to a fixed intercept point, and the launch gate keeps the target inside
+      the sensor picture** (2026-11-24). Closes the midcourse-guidance residual from the
+      named-missile work. A radar-guided missile beyond its seeker range is steered by the
+      launcher's radar contact via datalink (honest — the estimate, never truth); when that picture
+      is lost it goes **pitbull** to a fixed intercept point (the last guidance estimate
+      extrapolated *once*, not a stale straight coast) — the realistic "fly to where the target was
+      last predicted" behaviour.
+  - **Midcourse guidance** (`Weapons/WeaponsSystem.cs`): `MidcourseContact(m)` returns the
+    launcher's current radar contact on the missile's target (or null if it can no longer be guided
+    — not radar-guided, target lost, launcher dead, or the radar no longer holds the contact). The
+    `StepMissiles` midcourse branch steers on `contact.EstimatedPosition`/`EstimatedVelocity` (the
+    same sensor error as the launcher's radar).
+  - **Pitbull** (`Weapons/Missile.cs`, `Weapons/WeaponsSystem.cs`): when the datalink picture drops,
+    the missile computes a fixed `PitbullPoint` (the last estimate extrapolated to the intercept,
+    computed once on the transition) and steers there until the seeker activates. `RecordLockLoss`
+    captures a `LockLoss` diagnostic (range, stealth, jamming, who else held the target, estimate
+    staleness) at each transition — read-only, so it never affects the deterministic outcome.
+  - **Sensor-range launch gate** (`AI/Pilot.cs`): a pilot will not fire a radar-guided missile until
+    the contact is within `SensorRangePct` (default **0.95**) of the pilot's own weather-adjusted
+    radar range, so the target is well inside the sensor picture rather than at its edge where a
+    maneuver can drop the whole faction's coverage. Honest sensing (the gate uses the pilot's own
+    radar range, never the target's RCS or jamming state); IR missiles are exempt. The gate is a
+    non-monotonic (chaotic) knob — 0.95 matches the no-gate battle's 16 kills with the highest hit
+    rate (24.8%) and the fewest wasted missiles. `--sensor-pct` overrides it (1.0 = no gate).
+  - **Per-pilot launch aggressiveness** (`AI/Pilot.cs`): `LaunchRangePct` (`--launch-pct`) with a
+    small deterministic per-pilot spread, so leaders and wingmen fire at different ranges.
+  - **Diagnostics** (`Terminal/Cli.cs`, `Program.cs`): `--lockloss` CSV export of the lock-loss
+    records + `--events` CSV export of the full event stream for outcome analysis.
+  - **Verification:** gate behaviour (waits/launches/no-op/IR-exempt) + CLI parsing tests; full
+    suite green (352 total).
+- [x] **Countermeasure/decoy model — the decoy was destroying the kill rate; a burst + configurable
+      re-acquire makes the missiles genuinely lethal** (2026-11-24). TacView trajectory analysis of
+      the 400×400 battle (194 launches) showed the missiles *do* close on their targets (AIM-9X 14
+      km→0.9 km, AIM-120D 112 km→5.7 km) and then drift off — the dominant failure mode was the
+      **decoy** (137 of 194 launches, 71%), not guidance. The old `DeployCountermeasures` rolled
+      `0.30 + 0.45·skill` **every tick** a missile sat inside the 1 km shell; at skill ~0.55 that is
+      ~55%/tick over the 7–14 ticks a missile spends in the shell, so a successful decoy was *nearly
+      certain*. A success set `TargetId = null` **permanently**, so the missile coasted straight off
+      and expired.
+  - **Fix 1 — burst the countermeasures** (`EW/ElectronicWarfareSuite.cs`): one burst per missile,
+    not a per-tick stream. A `HashSet<int> _bursted` records which missiles this aircraft has
+    already bursted (a missile is bursted at most once — which also prevents a
+    decoy→re-acquire→re-decoy loop once seekers can re-acquire; missile ids are never reused, so the
+    set is bounded). The first time a missile enters the 1 km shell the aircraft pops a burst of
+    `BurstSize = 3` countermeasures with a **single** success roll (`0.30 + 0.45·skill`); it does
+    not re-burst on later ticks. `_bursted` is cleared when the aircraft dies.
+  - **Fix 2 — non-permanent decoy with a configurable re-acquire** (`Weapons/Missile.cs`,
+    `Weapons/WeaponsSystem.cs`, `Weapons/MissileTypeLoader.cs`): `MissileType.ReacquireDelay`
+    (seconds; **0 = cannot re-acquire**, a decoy is permanent) is new data on the type, so each
+    missile declares its own capability (per the user: not all missiles can re-lock). `Missile`
+    gains `OriginalTargetId` (fixed at launch, unlike `TargetId` which a decoy nulls) + `DecoyAge`
+    (the `Age` at the decoy). `StepMissiles` gains a `Decoyed` branch: after `ReacquireDelay`
+    elapses, if the original target is still alive and within `SeekerRange` the seeker re-locks it
+    (`Decoyed = false`, `TargetId = orig.Id`, a fresh `SeekerTrack`) and logs an Info event; a type
+    with `ReacquireDelay == 0` stays decoyed and coasts off (the older / semi-active seekers that
+    lock onto the decoy and are lost).
+  - **Data** (`data/missiles/*.json` + the built-in `MissileTypes.Arh`): modern seekers that can
+    re-lock once the decoy burns out — IRSTs (AIM-9X, IRIS-T, MICA-IR, PL-10) get `reacquireDelay
+    2.0`; active-radar seekers (AIM-120D, Meteor, PL-15, R-77, ARH) get `3.0`. The older /
+    semi-active / SAM types (R-27, MICA-EM, AIM-7, SARH, SAM, ASRAAM, R-73, IR) stay at the default
+    `0` (a decoy is permanent).
+  - **Results (400×400, modern, scale 10, seed 20261116):** hit rate **11% → 17.2%** (28/163);
+    decoys **137 → 32** (−77%); re-acquires **16** (the modern seekers re-lock and keep fighting);
+    expired **168 → 88**. The Pk success rate among missiles that actually reach the target is
+    **28/(28+11) = 72%** — right in the real-world PK range (0.5–0.75), so the missiles that get
+    close now kill at a *realistic* rate. The battle is decisive: **16 kills / 1 crash** (was 3
+    kills).
+  - **Known residual (the next bottleneck, not fixed):** only 24% of launches get close enough to
+    the target; the rest **expire (54%)** short of a fleeing target — the range-budget issue (most
+    BVR missiles can't catch a target at afterburner from their launch range). Raising `MaxRange`
+    toward real-world values (e.g. AIM-120D 150→200 km) is the follow-up. (A separate 18% of
+    launches descend to intercept low targets and strike terrain — a pre-existing battle
+    characteristic, present in the baseline too, not a defect.)
   - **Verification:** full 343-test suite green with 0 warnings.
-- [x] **Named missile inventory + seeker lethality — the airframes fight with their real weapons, and the missiles actually hit** (2026-11-23). The four generic missiles (IR/SARH/ARH/SAM) were not as lethal as their real-world counterparts: a 400×400 battle (seed 20261116) ended **1 kill / 22 crashes** with a **~1% missile hit rate** (213 launches → 1 hit). Two root causes: (1) the airframes carried generic weapons, not their real loadouts; (2) the seeker model's measurement noise (30–70 m) exceeded the proximity-fuse radius (18–30 m), so against a maneuvering target the missile almost never got inside the fuse.
-  - **Named inventory** (`data/missiles/`): 13 new missile JSONs with real-world specs — US (AIM-9X, AIM-120D, AIM-7), EU (ASRAAM, IRIS-T, MICA-IR, MICA-EM, Meteor), RU (R-73, R-77, R-27), CN (PL-10, PL-15). The four generics stay (Fencer + tests + `Scenario`/`SensorSystem` depend on them). The 12 modern airframes now carry their real loadouts (F-35C/F-22: AIM-9X+AIM-120D · F-15EX: AIM-9X+AIM-120D×8 · F-16/F/A-18F: AIM-9X+AIM-120D · Typhoon: ASRAAM+Meteor · Rafale: MICA-IR+MICA-EM · Gripen: IRIS-T+Meteor · Su-35: R-73+R-77 · MiG-29: R-73+R-27 · J-20/J-10C: PL-10+PL-15); the Fencer keeps the generics.
-  - **Seeker fix** (`WeaponsSystem.cs` + `data/missiles/*.json`): the seeker's position error is now a small base (the data's `SeekerError`, a few metres — a real seeker is a precision instrument) plus a gentle range term (`dist·0.0002`, was `dist·0.001`), so the error stays *below* the proximity-fuse radius across the whole seeker range. The adaptive CA filter then tracks a maneuvering target tightly and the missile actually gets inside the fuse. `SeekerError` reduced in all 17 files (IR 12–15 → 6, radar 25–32 → 8).
-  - **Tests (5 files, count unchanged, suite 342):** `TestData` gains a cached `MissileCatalog()` (the terminal's catalog; `Loadout.Count` compares by reference so the cached instance matters); `JsonLoadingTests` pins the 17-missile set by name + widens the range bounds for the long-range missiles; `ScenarioTests` asserts the F-35/Typhoon named loadouts; `BattleSmokeTests` + `TacViewExporterTests` build the ModernBattle with the data catalog. Two canaries reworked for the new (more decisive) battles: `Entity_Ids_Are_Unique_Across_Kinds` now checks ID uniqueness per tick (the battle resolves faster, so there may be no live projectiles at the end); `Projectiles_Are_Removed_And_Platforms_Get_Destroyed` runs 5000 → 10000 ticks (the RNG stream shifted, so the kill timing moved).
-  - **Bug found + fixed:** `mica-ir.json` was named "MICA IR" (space) while the Rafale references "MICA-IR" (hyphen) — the Rafale's IR missiles were silently dropped, and via the deterministic RNG cascade the whole battle flipped to a no-kill outcome (the root cause of a TacView test failure).
-  - **Canary impact (400×400, seed 20261116):** baseline (generic) **1 kill / 22 crashes, 01:11:56** → named + seeker fix **3 kills / 19 crashes, 01:19:31** (Blue wins both). The kill count triples, but the missile hit rate is still low (~1%) — the terminal-phase seeker fix is necessary but not sufficient.
-  - **Known residual (now closed):** the missing piece was **midcourse guidance** — real BVR missiles (AIM-120, Meteor) are guided by the launch aircraft's radar via datalink until their own seeker activates, and the sim had no midcourse updates (a long-range missile launched with the target off-nose coasted straight and flew out of the map). **Done 2026-11-24** in the pitbull + datalink work (see below): radar-guided missiles now get datalinked midcourse updates from the launcher's radar contact, go pitbull to a fixed intercept point when the picture drops, and the sensor-range launch gate keeps the target inside the sensor picture.
+- [x] **Named missile inventory + seeker lethality — the airframes fight with their real weapons,
+      and the missiles actually hit** (2026-11-23). The four generic missiles (IR/SARH/ARH/SAM) were
+      not as lethal as their real-world counterparts: a 400×400 battle (seed 20261116) ended **1
+      kill / 22 crashes** with a **~1% missile hit rate** (213 launches → 1 hit). Two root causes:
+      (1) the airframes carried generic weapons, not their real loadouts; (2) the seeker model's
+      measurement noise (30–70 m) exceeded the proximity-fuse radius (18–30 m), so against a
+      maneuvering target the missile almost never got inside the fuse.
+  - **Named inventory** (`data/missiles/`): 13 new missile JSONs with real-world specs — US (AIM-9X,
+    AIM-120D, AIM-7), EU (ASRAAM, IRIS-T, MICA-IR, MICA-EM, Meteor), RU (R-73, R-77, R-27), CN
+    (PL-10, PL-15). The four generics stay (Fencer + tests + `Scenario`/`SensorSystem` depend on
+    them). The 12 modern airframes now carry their real loadouts (F-35C/F-22: AIM-9X+AIM-120D ·
+    F-15EX: AIM-9X+AIM-120D×8 · F-16/F/A-18F: AIM-9X+AIM-120D · Typhoon: ASRAAM+Meteor · Rafale:
+    MICA-IR+MICA-EM · Gripen: IRIS-T+Meteor · Su-35: R-73+R-77 · MiG-29: R-73+R-27 · J-20/J-10C:
+    PL-10+PL-15); the Fencer keeps the generics.
+  - **Seeker fix** (`WeaponsSystem.cs` + `data/missiles/*.json`): the seeker's position error is now
+    a small base (the data's `SeekerError`, a few metres — a real seeker is a precision instrument)
+    plus a gentle range term (`dist·0.0002`, was `dist·0.001`), so the error stays *below* the
+    proximity-fuse radius across the whole seeker range. The adaptive CA filter then tracks a
+    maneuvering target tightly and the missile actually gets inside the fuse. `SeekerError` reduced
+    in all 17 files (IR 12–15 → 6, radar 25–32 → 8).
+  - **Tests (5 files, count unchanged, suite 342):** `TestData` gains a cached `MissileCatalog()`
+    (the terminal's catalog; `Loadout.Count` compares by reference so the cached instance matters);
+    `JsonLoadingTests` pins the 17-missile set by name + widens the range bounds for the long-range
+    missiles; `ScenarioTests` asserts the F-35/Typhoon named loadouts; `BattleSmokeTests` +
+    `TacViewExporterTests` build the ModernBattle with the data catalog. Two canaries reworked for
+    the new (more decisive) battles: `Entity_Ids_Are_Unique_Across_Kinds` now checks ID uniqueness
+    per tick (the battle resolves faster, so there may be no live projectiles at the end);
+    `Projectiles_Are_Removed_And_Platforms_Get_Destroyed` runs 5000 → 10000 ticks (the RNG stream
+    shifted, so the kill timing moved).
+  - **Bug found + fixed:** `mica-ir.json` was named "MICA IR" (space) while the Rafale references
+    "MICA-IR" (hyphen) — the Rafale's IR missiles were silently dropped, and via the deterministic
+    RNG cascade the whole battle flipped to a no-kill outcome (the root cause of a TacView test
+    failure).
+  - **Canary impact (400×400, seed 20261116):** baseline (generic) **1 kill / 22 crashes, 01:11:56**
+    → named + seeker fix **3 kills / 19 crashes, 01:19:31** (Blue wins both). The kill count
+    triples, but the missile hit rate is still low (~1%) — the terminal-phase seeker fix is
+    necessary but not sufficient.
+  - **Known residual (now closed):** the missing piece was **midcourse guidance** — real BVR
+    missiles (AIM-120, Meteor) are guided by the launch aircraft's radar via datalink until their
+    own seeker activates, and the sim had no midcourse updates (a long-range missile launched with
+    the target off-nose coasted straight and flew out of the map). **Done 2026-11-24** in the
+    pitbull + datalink work (see below): radar-guided missiles now get datalinked midcourse updates
+    from the launcher's radar contact, go pitbull to a fixed intercept point when the picture drops,
+    and the sensor-range launch gate keeps the target inside the sensor picture.
   - **Verification:** full 342-test suite green with 0 warnings.
-- [x] **Terrain-avoidance pull-up — a descending aircraft below the minimum safe altitude pulls up instead of crashing into the ground** (2026-11-23). In the fixed modern battle, 12 of 14 terrain crashes had **no prior weapon hit** and most had fuel — the investigation traced them to **ordinary sustained pursuit dives** (e.g. a J-10C diving ~68 m/s for ~73 s from 4950 m to 0, its last maneuver 796 s earlier), not to combat maneuvers. So the guard is a **general safety override on any commanded descent**, not a per-maneuver minimum altitude.
-  - **`Pilot`** (`AI/Pilot.cs`): new `MinSafeAltitude = 500` (m AGL) constant + an `ApplyTerrainAvoidance(sim)` helper. When the aircraft is below 500 m above the terrain **and** descending (`ClimbRate < 0`), it overrides `ClimbCommand` with a hard pull-up (200, clamped to excess power by the flight model), levels the maneuver roll (`RollCommand = 0`), and lights full throttle/afterburner. The turn command is left alone so the map-boundary steering is preserved. It uses the terrain height (`sim.Area.Terrain.HeightAt`), so it is robust to non-flat maps and honest (terrain is public map info — the same AGL pattern `GroundSensorSystem` uses). It is called from **every** path out of `UpdateBody`: the three early-return safety states (missile inbound, stall recovery, SAM avoidance) **and** the final check after the state logic + map-boundary override — so no tactical state or maneuver can carry the aircraft into the ground.
-  - **Tests (3 new, core 292 → 295, suite 339 → 342):** a low descending aircraft pulls up (climb + wings level); a low but *level* aircraft does **not** pull up (no wasted energy); a 300 m / −100 m/s dive survives 10 s of full physics (would have crashed in ~3 s without the fix).
-  - **Canary impact (accepted):** modern (seed 20261116) — the pull-up stops the terrain crashes at the individual level, but the rescued aircraft now **stay alive and keep fighting**, which stretches the battle and reshuffles the survivors. Baseline **Blue 4/0, 6 kills / 14 crashes, 00:39:10** → pull-up only **Blue 1/0, 7 / 16, 01:04:50** → pull-up + early-return hardening **Red 1/0, 8 / 15, 01:03:21** (winner flips to Red). The raw crash count stays ~flat (14→15) because the longer battle gives more total opportunities to crash, but the crash *rate* falls. The user accepted the winner flip and the longer battle as the realistic consequence of planes no longer hitting terrain.
+- [x] **Terrain-avoidance pull-up — a descending aircraft below the minimum safe altitude pulls up
+      instead of crashing into the ground** (2026-11-23). In the fixed modern battle, 12 of 14
+      terrain crashes had **no prior weapon hit** and most had fuel — the investigation traced them
+      to **ordinary sustained pursuit dives** (e.g. a J-10C diving ~68 m/s for ~73 s from 4950 m to
+      0, its last maneuver 796 s earlier), not to combat maneuvers. So the guard is a **general
+      safety override on any commanded descent**, not a per-maneuver minimum altitude.
+  - **`Pilot`** (`AI/Pilot.cs`): new `MinSafeAltitude = 500` (m AGL) constant + an
+    `ApplyTerrainAvoidance(sim)` helper. When the aircraft is below 500 m above the terrain **and**
+    descending (`ClimbRate < 0`), it overrides `ClimbCommand` with a hard pull-up (200, clamped to
+    excess power by the flight model), levels the maneuver roll (`RollCommand = 0`), and lights full
+    throttle/afterburner. The turn command is left alone so the map-boundary steering is preserved.
+    It uses the terrain height (`sim.Area.Terrain.HeightAt`), so it is robust to non-flat maps and
+    honest (terrain is public map info — the same AGL pattern `GroundSensorSystem` uses). It is
+    called from **every** path out of `UpdateBody`: the three early-return safety states (missile
+    inbound, stall recovery, SAM avoidance) **and** the final check after the state logic +
+    map-boundary override — so no tactical state or maneuver can carry the aircraft into the ground.
+  - **Tests (3 new, core 292 → 295, suite 339 → 342):** a low descending aircraft pulls up (climb +
+    wings level); a low but *level* aircraft does **not** pull up (no wasted energy); a 300 m / −100
+    m/s dive survives 10 s of full physics (would have crashed in ~3 s without the fix).
+  - **Canary impact (accepted):** modern (seed 20261116) — the pull-up stops the terrain crashes at
+    the individual level, but the rescued aircraft now **stay alive and keep fighting**, which
+    stretches the battle and reshuffles the survivors. Baseline **Blue 4/0, 6 kills / 14 crashes,
+    00:39:10** → pull-up only **Blue 1/0, 7 / 16, 01:04:50** → pull-up + early-return hardening
+    **Red 1/0, 8 / 15, 01:03:21** (winner flips to Red). The raw crash count stays ~flat (14→15)
+    because the longer battle gives more total opportunities to crash, but the crash *rate* falls.
+    The user accepted the winner flip and the longer battle as the realistic consequence of planes
+    no longer hitting terrain.
   - **Verification:** full 342-test suite green with 0 warnings.
-- [x] **Element-level tactics — coordinated combat spread, defensive split, offensive split, Thach weave, pincer** (2026-11-23). Multi-aircraft tactics are now first-class: every tactic has an explicit scope × purpose classification, and the element tactics (two or more aircraft, each taking a role) are only offered when a live mate is in the right context. Cross turn and dig/pinch (pure formation-shaping) are deferred to a follow-up.
-  - **Classification** (`AI/Maneuvers.cs`): new `ManeuverScope` (Solo | Element) + `ManeuverPurpose` (Offensive | Defensive | Energy | Repositioning) enums, exposed via `Maneuvers.Scope(kind)` / `Maneuvers.Purpose(kind)`. Element = CombatSpread, Sandwich, OffensiveSplit, Pincer, DefensiveSplit, ThachWeave; all else Solo.
-  - **New profiles** (`AI/Maneuvers.cs`): `OffensiveSplit` (front drives at the target, flank swings wide, then both converge), `Pincer` (both swing to opposite flanks, then converge), `ThachWeave` (breaker breaks away and climbs, straight flies on, then the straight attacks from behind while the breaker levels out). `CombatSpread` and `DefensiveSplit` now take a `side`: with a side the element breaks/splits in opposite directions; with no side a lone aircraft keeps the old turn-away behavior.
-  - **Trigger wiring** (`AI/Pilot.cs`): the launcher's combat spread uses `HasLiveMate() ? RoleSide() : 0` (a lone aircraft keeps the old turn-away-from-contact behavior); `SelectAttackManeuver` — a mate on the same target → sandwich (target above/below) or pincer (target level), a free mate within 3000 m → offensive split; `DoEvade` — a mate also evading → coordinated defensive split; a new head-on check (a contact that is not the current target, **inside the guns envelope <1500 m**, aspect <0.35 rad, closing >200 m/s, run *after* the state switch so a just-acquired target is not mistaken for a head-on threat) → Thach weave with a live mate; `JoinMateElementTactic` lets a free mate in Loiter/Reform join a mate's active combat spread / offensive split on the mate's exposed `ManeuverReference`.
-  - **Tests (24 new, 2 adjusted; core 268 → 292, suite 315 → 339):** 15 classification theory rows + 5 element profile tests (the roles diverge as intended) + 3 selection tests (offensive split, Thach weave, coordinated defensive split) + 1 pincer test. Adjusted: the sandwich test's target moved above (8600 m) to keep the sandwich case now that level targets run a pincer; the battle canary 3000 → 5000 ticks (the first platform death moved from ~260 s to ~306 s, so 500 s includes several deaths).
-  - **Thach weave over-trigger (found in the balance investigation, fixed):** the first cut fired the weave on *any* head-on contact within 2500 m, in *all* states, re-firing every 6 s. In the dense 12v12 battle that was **698 events — 55% of all maneuvers** — crowding out the offensive maneuvers (BarrelRollAttack 121→29) and stalling the battle into a Red attrition win (0/1, 00:51:26). A Thach weave is a defense against a head-on *attack*, so the trigger now requires the contact to be **inside the guns envelope (<1500 m, matching `InWeaponEnvelope`)** — an *imminent* threat, not one merely approaching. That cut it to **285 events (28%)** and restored the offensive tempo.
-  - **Canary impact (balance restored):** modern (seed 20261116) — **Blue still wins** (4/0, 6 kills / 14 crashes, **00:39:10**) vs baseline 2/0, 5 kills / 17 crashes, 00:14:39. Same winner; the battle is ~2.7× longer and the survivors differ, a realistic consequence of the elements now coordinating (spreading, splitting, weaving) instead of acting as lone aircraft.
+- [x] **Element-level tactics — coordinated combat spread, defensive split, offensive split, Thach
+      weave, pincer** (2026-11-23). Multi-aircraft tactics are now first-class: every tactic has an
+      explicit scope × purpose classification, and the element tactics (two or more aircraft, each
+      taking a role) are only offered when a live mate is in the right context. Cross turn and
+      dig/pinch (pure formation-shaping) are deferred to a follow-up.
+  - **Classification** (`AI/Maneuvers.cs`): new `ManeuverScope` (Solo | Element) + `ManeuverPurpose`
+    (Offensive | Defensive | Energy | Repositioning) enums, exposed via `Maneuvers.Scope(kind)` /
+    `Maneuvers.Purpose(kind)`. Element = CombatSpread, Sandwich, OffensiveSplit, Pincer,
+    DefensiveSplit, ThachWeave; all else Solo.
+  - **New profiles** (`AI/Maneuvers.cs`): `OffensiveSplit` (front drives at the target, flank swings
+    wide, then both converge), `Pincer` (both swing to opposite flanks, then converge), `ThachWeave`
+    (breaker breaks away and climbs, straight flies on, then the straight attacks from behind while
+    the breaker levels out). `CombatSpread` and `DefensiveSplit` now take a `side`: with a side the
+    element breaks/splits in opposite directions; with no side a lone aircraft keeps the old
+    turn-away behavior.
+  - **Trigger wiring** (`AI/Pilot.cs`): the launcher's combat spread uses `HasLiveMate() ?
+    RoleSide() : 0` (a lone aircraft keeps the old turn-away-from-contact behavior);
+    `SelectAttackManeuver` — a mate on the same target → sandwich (target above/below) or pincer
+    (target level), a free mate within 3000 m → offensive split; `DoEvade` — a mate also evading →
+    coordinated defensive split; a new head-on check (a contact that is not the current target,
+    **inside the guns envelope <1500 m**, aspect <0.35 rad, closing >200 m/s, run *after* the state
+    switch so a just-acquired target is not mistaken for a head-on threat) → Thach weave with a live
+    mate; `JoinMateElementTactic` lets a free mate in Loiter/Reform join a mate's active combat
+    spread / offensive split on the mate's exposed `ManeuverReference`.
+  - **Tests (24 new, 2 adjusted; core 268 → 292, suite 315 → 339):** 15 classification theory rows +
+    5 element profile tests (the roles diverge as intended) + 3 selection tests (offensive split,
+    Thach weave, coordinated defensive split) + 1 pincer test. Adjusted: the sandwich test's target
+    moved above (8600 m) to keep the sandwich case now that level targets run a pincer; the battle
+    canary 3000 → 5000 ticks (the first platform death moved from ~260 s to ~306 s, so 500 s
+    includes several deaths).
+  - **Thach weave over-trigger (found in the balance investigation, fixed):** the first cut fired
+    the weave on *any* head-on contact within 2500 m, in *all* states, re-firing every 6 s. In the
+    dense 12v12 battle that was **698 events — 55% of all maneuvers** — crowding out the offensive
+    maneuvers (BarrelRollAttack 121→29) and stalling the battle into a Red attrition win (0/1,
+    00:51:26). A Thach weave is a defense against a head-on *attack*, so the trigger now requires
+    the contact to be **inside the guns envelope (<1500 m, matching `InWeaponEnvelope`)** — an
+    *imminent* threat, not one merely approaching. That cut it to **285 events (28%)** and restored
+    the offensive tempo.
+  - **Canary impact (balance restored):** modern (seed 20261116) — **Blue still wins** (4/0, 6 kills
+    / 14 crashes, **00:39:10**) vs baseline 2/0, 5 kills / 17 crashes, 00:14:39. Same winner; the
+    battle is ~2.7× longer and the survivors differ, a realistic consequence of the elements now
+    coordinating (spreading, splitting, weaving) instead of acting as lone aircraft.
   - **Verification:** full 339-test suite green with 0 warnings.
-- [x] **TacView: aircraft records carry `CallSign` — the callsign shows in TacView's object list** (2026-11-20). The ACMI file already carried the callsign in `Name=`, but TacView's object list has a dedicated CallSign column that was empty. Now the two are distinct: `Name` = the airframe (e.g. "Fencer"), `CallSign` = the radio callsign (e.g. "Viper 1") — matching the known-good Falcon BMS output.
-  - **`Aircraft.Name`** (`Aircraft.cs`): now `Model.Name` (the airframe) instead of `Callsign`; the callsign stays on `Aircraft.Callsign`. `IEntity.Name`'s doc updated to match (airframe name for aircraft, unit name for ground/ship, type name for missiles/bullets).
-  - **`TacViewExporter`**: the aircraft record now also writes `CallSign=<callsign>` (escaped, like every text value).
-  - **Terminal impact (accepted):** the entity-model dump (`PrintEntityModel`) shows the airframe name for aircraft instead of the callsign — rows are still distinct by id.
-  - **Tests (1 adjusted, 1 new, core 267 → 268, suite 314 → 315):** `EntityModelTests.Aircraft_Implements_IEntity` now asserts `Name == "Fencer"`; new `TacViewExporterTests.Aircraft_Records_Carry_Airframe_Name_And_Callsign` asserts every aircraft record carries both `Name=Fencer` and `CallSign=`, and that the exported callsigns are exactly the sim's. Full 315-test suite green with 0 warnings; a 300-tick export shows `Name=Fencer,CallSign=Viper 1` on the aircraft records.
-- [x] **TacView: the residual roll wag is damped — a first-order lag on the bank** (2026-11-20). After the slew-rate fix (022fe29) the big wing-flips were gone, but some aircraft still showed a **sustained small (~1–3°) back-and-forth roll** in the replay — e.g. aircraft 7 oscillating ~2° around a −635° accumulated roll, aircraft 13 ±3° around a −72° bank, period ~1–1.5 s.
-  - **Root cause:** the turn loop `Heading → err → TurnCommand (P, gain 1.6) → targetBank → Bank (eased) → yawRate → Heading`. The slew-rate easing is a nonlinearity that sustains a small limit cycle in the roll channel (the wag exists in both the `Bank` and `RollAttitude` channels).
-  - **Fix** (`FlightModel.Step`): the bank now eases through **two limits** — (1) a first-order lag (`bankLagTau = 0.15 s`): the bank closes a fixed fraction of the *remaining* error each tick, a linear low-pass that damps the small high-frequency wag; (2) the existing roll-rate cap (`maxRollRate·dt`), so a *large* bank change (reversing a hard turn) still eases at a physical rate — the 022fe29 big-snap fix is preserved. For small bank changes the lag binds; for large changes the rate cap binds.
-  - **Tuning:** the canary is τ-sensitive — τ=0.3 s halved the wag but flipped the modern canary (Red 0/4, 10/10); τ=0.2 s also flipped it (Red 0/3); **τ=0.15 s preserves it**. An amplitude-dependent τ (long for small errors, short for large) was tried and **rejected**: "small errors" include fine maneuver adjustments, not just the wag, so it damped those too and shifted the outcome far more (Red 0/1, 10/13, battle 00:21:34 — 7 min longer).
-  - **Verification (the wag is reduced):** full modern-battle export, per-aircraft roll analysis — overall `deltaFlipFrac` **0.265 → 0.158** (−40%), `avgSwing` **7.16 → 5.23°/tick** (−27%); the worst waggers (7, 13, F, D) all drop substantially.
-  - **Canary impact:** modern (seed 20261116) — **Blue still wins, 2/0**, **5 kills / 17 crashes**, **00:14:39** vs baseline 4/18, 00:14:41 (same winner, same survivors, near-identical). Trade-off: the lag adds turn delay, so the **skirmish battle resolves ~54% slower** (46k → 71k ticks) — the smoke-test cap is raised 60k → 80k to absorb it.
-  - **Tests (2 adjusted, count unchanged, suite 314):** `Turn_With_Excess_Energy_Exceeds_Sustained_Bank` steps 5 → 15 ticks (the lag needs a few ticks to converge to the instantaneous bank); `FullBattleTicks` 60k → 80k (the lag slows the skirmish). Full 314-test suite green with 0 warnings.
-  - **Known residual (not fixed, sim-side):** the wag in the `RollAttitude` channel (aircraft doing barrel rolls, e.g. a 2074° accumulated roll) is not damped by the bank lag — a possible follow-up if it is still visible in TacView.
-- [x] **Maneuver event log — a pilot logs an event when it begins a combat flight maneuver** (2026-11-19). Previously a pilot's combat maneuvers (break, scissors, yo-yo, immelmann, …) were invisible in the log — you could only infer them from the flight path. Now each maneuver start is a first-class event.
-  - **`SimEventType.Maneuver`** (new, `SimEvent.cs`): a dedicated event kind so consumers (terminal, TacView, tests) can filter maneuver starts specifically.
-  - **`Pilot`** (`AI/Pilot.cs`): `StartManeuver` detects the **rising edge** (the maneuver was `None` before) and records it in a new `_maneuverStartedThisTick` field (reset each tick in `Update`, mirroring the `_launchedThisTick`/`_firingGuns` pattern). `Update` then raises `sim.RaiseEvent(SimEventType.Maneuver, "{callsign} begins {maneuver}")` — **once per maneuver start, not every tick it runs**. Re-starting an already-active maneuver (e.g. a launch superseding a guns attack) is not a new start, so it is not re-logged. **No RNG** → the battle dynamics are unchanged.
-  - **Consumers:** the terminal HUD event log prints it (like every event); the TacView exporter emits it as a `Message` event automatically (it already emits all sim events) — so maneuver starts appear in the 3D replay's event log.
-  - **Test (1 new, core 266 → 267, suite 313 → 314):** `Beginning_A_Maneuver_Raises_A_Maneuver_Event_Once_Not_Every_Tick` — a pilot evading an inbound missile (→ lag-displacement roll) is driven for 10 ticks; exactly one `Maneuver` event is raised (the start), naming the maneuver.
-  - **Verification:** the canary is **unchanged** (Modern: Blue wins, 2/0, 4 kills / 18 crashes, 00:14:41 — the event uses no RNG); the full 314-test suite is green with 0 warnings. A full modern-battle export logs **746** maneuver events covering **20 of the 21** `ManeuverKind`s (only `SplitS` — a rare low-altitude reform — didn't occur in that battle).
-- [x] **TacView: the "wing wag" is gone — the bank eases instead of snapping** (2026-11-19). In the replay the aircraft *wagged their wings*: the roll oscillated violently, flipping the wings over and over. The wag was confirmed **real in the sim** (not an export artifact) and decomposed: it is **100% in the `Bank` channel** (the coordinated-turn bank that drives the yaw), with `bankSignFlips == turnCmdSignFlips` exactly — the bank flips precisely when the pilot's turn command flips.
-  - **Root-cause chain** (traced with temporary per-tick instrumentation over the seeded modern battle): the onboard radar's **velocity estimate is very noisy** (avg ~482 m/s vs a true ~300; the `Track`'s `velocityGain 0.2` integrates a `120 + dist·0.012` m position noise), so `Pilot.InterceptPoint` — which leads the target by `tGo = dist/closing` (~20 s) — points in a random direction each tick. The `NavigateTo` P-controller (`err·1.6`, clamped ±2.2) chases that swinging setpoint, so the **turn command flips sign** tick to tick. The flight model then set `Bank` **instantly** from that command (`a.Bank = bank`, no rate limit), so a sign flip rolled the wings ~171° in a single 0.1 s tick — the wag.
-  - **Fix** (`FlightModel.Step`): the actual bank now **eases toward the requested bank at the airframe's roll rate** (`maxRollRate·dt`, the same speed-scaled authority that drives the maneuver roll attitude) instead of snapping. A real airframe cannot flip its bank in 0.1 s. The yaw rate, load factor, and lift all use the *eased* `a.Bank`, so the turn, drag, and lift respond to the wings as they really are. This is a sim-side physics change (not an exporter change), so it is deterministic and dependency-free.
-  - **Verification (the wag is gone):** a 4000-tick modern-battle export, analyzed per-aircraft on the exported (unwrapped) roll. The worst plane (3) drops from **42.6°/tick avg swing → 9.2°/tick** and **171°/tick max swing → 25.7°/tick**; plane F 33.2° → 10.5°; the single-tick max across all planes falls from ~171–180° (a full unphysical flip) to 25–54° (bounded by the roll rate). The calm plane (E) is essentially unchanged (2.7° → 3.1°).
-  - **Canary impact (the trade-off):** the bank easing adds turn lag, so the battle is slower. Modern (seed 20261116): **Blue still wins** (same outcome) but the battle is now **00:14:41** (was 00:10:11, ~44% longer), **2/0** survivors (was 1/0), **4 kills / 18 crashes** (was 5/18). The canary *tests* are robust (they assert `BattleOver` within the 60k-tick cap, a non-null result, `kills + crashes ≥ 1`, and that all Fox types + guns are called — not the exact time or split), so the full **313-test suite is green with 0 warnings**. The longer battle is a realistic consequence of the airframes being less twitchy (a real fighter takes time to roll into and out of a hard turn).
-  - **Known residual (not fixed, sim-side):** the turn command still flips (the P-controller still chases the noisy intercept setpoint), but the bank now eases through the reversal instead of snapping, so the visual wag is gone. A deeper root-cause fix (capping the `InterceptPoint` lead and/or lowering the `Track` `velocityGain`) would shrink the command flipping and the battle-time impact further; deferred (the visual wag is already resolved, and it would change the sensor model).
-- [x] **TacView: unwrap exported angles — the "wobble and sudden movement" is gone** (2026-11-19). Watching the replay, objects (notably aircraft) spun and wobbled unnaturally. Root cause: the sim wraps every angle to (-180°, 180°] (aircraft `Heading` each tick, `Roll`, and missile/bullet `Yaw = Atan2(v.X, v.Y)`), so a raw export jumps 360° whenever an object crosses true north (yaw) or inverts (roll). Tacview interpolates between samples, so it animated each wrap as a full spin in 0.1 s.
-  - **`TacViewExporter`**: keeps, per object, the last *raw* and last *unwrapped* angle for each axis. Each new raw sample is compared to the last *raw* sample (both in (-180°, 180°]), the step is folded into (-180°, 180°] (every real per-tick turn is far below 180° — the fastest is the IR missile at ~126° — so any larger step is a wrap), and the folded step is added to the accumulated unwrapped value. Comparing raw-to-raw (not raw-to-unwrapped) keeps the step on one scale so the accumulation stays correct past 360°. Observer-side state only; the sim is untouched, so determinism and the canaries are preserved.
-  - **Tests (1 extended, count unchanged, suite 313):** `Aircraft_Records_Carry_Valid_Geo_And_Attitude` now also asserts the exported attitude is *continuous* — consecutive samples of the same object never step by ≥ 181° (a wrap would). The old wrapped-angle bounds are relaxed to allow accumulation (roll/yaw can now grow past ±180°).
-  - **Verification:** a 4000-tick modern-battle export (251k samples) went from **99** samples with a >181° jump (aircraft maxing at 359.4°) to **0**; the only remaining ~180° steps are 3 in total (2 rare aircraft bank-flips + 1 ground-vehicle edge reversal — real behavior, not wraps). Full 313-test suite green with 0 warnings. Final confirmation (smooth replay) requires the user to open the `.acmi` in TacView.
-  - **Known residual (not fixed, sim-side):** a hard turn-reversal flips `Bank` ~171° in one tick (the flight model sets `Bank` directly from the turn command with no smoothing), producing a rare 180° roll step. Smoothing the bank would change the sim's turn dynamics and the battle canaries, so it's deferred; it accounts for only ~2 of 251k samples.
-- [x] **TacView: dead projectiles get a `-<id>` removal line — SAMs and bullets no longer hang in the 3D view** (2026-11-19). The `LeftArea` event alone did not remove a missile from Tacview's 3D view: once an object stops being reported, Tacview keeps it frozen at its last position, and the event only annotates the log. The ACMI spec's third line type — a line starting with `-` followed by the object id — is the construct that actually removes an object from the battlefield, and the known-good Falcon BMS output writes exactly this pair (`0,Event=LeftArea|<id>|` followed by `-<id>`).
-  - **`TacViewExporter`**: a dead projectile (missile, bullet) now gets the `LeftArea` event *plus* a `-<id>` removal line (the event stays for the event log; the line does the removing). Platforms keep `Destroyed` only — a wreck is the right visual for a killed/crashed platform, and it must stay in the view.
-  - **Tests (1 extended, count unchanged, suite 313):** `Projectiles_Get_LeftArea_And_Platforms_Get_Destroyed` → `Projectiles_Are_Removed_And_Platforms_Get_Destroyed` — now also asserts every ended projectile has a removal line and no platform does.
-  - **Verification:** full 313-test suite green with 0 warnings; a 3000-tick export shows 541 `LeftArea` events each paired with its `-<id>` line. Final confirmation (SAMs/bullets vanish in the 3D view) requires the user to open the `.acmi` in TacView.
-- [x] **TacView: projectiles get `LeftArea`, platforms get `Destroyed` — expired SAMs no longer hang in the air** (2026-11-19). In the TacView replay, every missile (notably the SAMs) that expired just sat frozen in the air. The exporter already emitted an end-of-life event for every object that died (9,787 in the modern battle), but it used `Destroyed` for *all* of them. In TacView, `Destroyed` renders an object as a frozen wreck — right for a crashed/killed aircraft, but a missile has no wreck model, so a `Destroyed` missile just hangs where it died. The official ACMI spec has no `EOL` event; the clean-removal construct is **`LeftArea`** ("an object cleanly removed from the battlefield, not destroyed").
-  - **`TacViewExporter`**: the end-of-life event is now chosen by object kind. The exporter tracks `id → kind` (was a bare id set) so it can tell a projectile from a platform: **missiles and bullets get `LeftArea`** (they vanish when they end — hit, expire, or leave the area), while **aircraft, ground and ships keep `Destroyed`** (a wreck is the right visual). The modern battle now emits 9,764 `LeftArea` + 23 `Destroyed` (the 23 = the 5 kills + 18 crashes) instead of 9,787 `Destroyed`.
-  - **Tests (1 new, core 265 → 266, suite 312 → 313):** `Projectiles_Get_LeftArea_And_Platforms_Get_Destroyed` — runs the modern battle and asserts every `LeftArea` id is a missile/bullet and every `Destroyed` id is a platform.
-  - **Verification:** the exporter is observer-only (reads sim state, never mutates it or its RNG), so the canaries are unchanged (Modern: Blue wins, 1/0, 5 kills / 18 crashes, 00:10:11); the full 313-test suite is green with 0 warnings. Final confirmation (SAMs vanish instead of hanging) requires the user to open the `.acmi` in TacView.
-- [x] **No trailing newline — the viewport no longer scrolls (the top ghost is gone)** (2026-11-19). A ghost of the squadron block appeared near the top of the screen from ~t+02:20 and survived every prior fix. The `AIRCOMBAT_DIAG` log was decisive: the .NET side was **perfect and constant** — `window=buffer=120x31` (identical, no scrollback), `frameH=30`, `cur=0,30` (never drifts), no resize. The one tell: the frame is **30 rows in a 31-row window, written with a trailing `\n`**. `RenderFrame` ends in `\n`; `Split('\n')` turns that into a trailing empty element, and the old `FormatFrame` re-appended a `\n` to every line — producing a 30th (blank) row *plus* a trailing newline. That newline lands the cursor on the window's **bottom row**, and Windows Terminal treats "cursor reaches the bottom row via a newline" as a **scroll**, nudging its rendered viewport down one row per frame. At 20 fps that accumulates into the visible ghost. `.NET BufferHeight` stays 31 (the Win32 buffer never scrolled) — only the terminal's viewport did — which is why the log looked clean while the screen drifted.
-  - **`Program.FormatFrame(frame, width, height)`**: now (1) drops the trailing empty element, (2) emits **no trailing newline** (the cursor ends *on* the last row without a scroll-triggering newline — writing the last row's cells does not scroll), and (3) caps the line count to the window height (defensive: a very short window can push the map-floor frame over, and the cap trims it so it never scrolls). `RunInteractive` passes the live window height; the re-fit on resize is unchanged.
-  - **Fit geometry and width are deliberately untouched** — the 2-line margin (`FitFrame`) and the `FrameWidth` cap stay, so the **skirmish display is unchanged** (the `Skirmish_In_A_24_Row_Window_Is_Unchanged` test still passes). The fix is purely the trailing newline + the defensive height cap.
-  - **Tests (3 new, terminal 44 → 47, suite 309 → 312):** `FormatFrameTests` — no trailing newline, the trailing empty line is dropped, and a frame taller than the window is capped to the height.
-  - **Verification:** terminal-only change; the sim core is untouched, so the canaries are unchanged (Modern: Blue wins, 1/0, 5 kills / 18 crashes, 00:10:11); the full 312-test suite is green with 0 warnings. Final confirmation (the top ghost gone) requires the user to re-run in their terminal.
-- [x] **Diagnostics log for the full-screen redraw** (2026-11-19). The mid-sim drift persisted after the alternate-screen fix, and the cause can't be seen without the user's terminal, so `RunInteractive` now writes an opt-in log when the `AIRCOMBAT_DIAG` env var is set (value = path; `1`/`true` → `aircombat-diag.txt`). It records the real console geometry each frame — window vs **buffer** size, cursor position, rendered frame height, event count — so a misalignment is diagnosed against the numbers (is the buffer taller than the window? is the frame height varying? is the cursor drifting?) instead of guessed at. Gated on `!redirected` (the issue never occurs on piped output) and best-effort (any failure just disables it); it only reads console state and writes to a file, so it never affects the sim or the canaries.
-- [x] **Alternate screen buffer — the frame no longer drifts mid-sim** (2026-11-19). Mid-battle, some rows appeared to update near the top of the screen. Root cause: `Console.Clear()` does **not** remove pre-existing scrollback — per the .NET docs it only resizes the buffer to the window *if the window size changed since app start*. With a buffer taller than the visible window (shell history, a previous run), `SetCursorPosition(0,0)` landed *above* the visible area, so the frame (which also grows as the event log fills from a few lines to the fitted height) drifted — content landing "near the top". The width/height fitting from the prior fixes was correct but couldn't help, because the buffer origin was the problem, not the frame size.
-  - **`Program`**: `RunInteractive` now enters the **alternate screen buffer** (`\x1b[?1049h` + `Console.Clear()`, gated `!redirected`) before the first frame, and restores it (`\x1b[?1049l`) in a `try/finally` around the game loop. The alternate screen is a clean, window-sized buffer with no scrollback, so `(0,0)` is always the visible top — the standard TUI mechanism (vim/htop use it). The `finally` restores the shell even on an unexpected exception, and the summary then prints to the restored shell. VT support is already assumed (ANSI color is emitted when `!redirected`), so the escape sequences are honored.
-  - **Verification:** terminal-only change; the sim core is untouched, so the canaries are unchanged (Modern: Blue wins, 1/0, 5 kills / 18 crashes, 00:10:11); the full 309-test suite is green with 0 warnings.
-- [x] **Frame fits the console window width + re-fits on resize** (2026-11-19). The squadron block sometimes redrew in the wrong place in the modern scenario. Root cause: the frame was a fixed 110-column block (`cols = FrameWidth`), but the width was never checked against the actual console window. When the window is narrower than 110 columns, every line wraps to the next line, shifting the whole frame (map + squadron block + events) down — and resizing the window during the run made it intermittent. (The height was already fitted; the width was the missing half.)
-  - **`Program`**: the frame width is now `cols = min(FrameWidth, windowWidth)` — capped at 110 so a wide window keeps the usual look, but never wider than the window (so no line wraps). New `SafeWindowWidth()` (mirrors `SafeWindowHeight`). `FormatFrame` now takes the frame width as a parameter (was the `FrameWidth` const).
-  - **Re-fit on resize**: each frame, the window dimensions are re-read; if the computed frame config (width / map rows / event lines) changed, the renderer is recreated and the screen cleared. Only re-fits when the config actually changes, so a width-only resize that stays above the cap doesn't flicker.
-  - **Tests (3 new, terminal 41 → 44, suite 306 → 309):** new `FormatFrameTests` — every line becomes exactly the frame width (short padded, long truncated, exact unchanged), content preserved when it fits, truncated when it exceeds the width. `FormatFrame` made `internal` to test it.
-  - **Battle verification:** terminal-only change; the sim core is untouched, so the canaries are unchanged; the full 309-test suite is green with 0 warnings.
-- [x] **Clear the screen at interactive start** (2026-11-19). The full-screen redraw (`SetCursorPosition(0,0)` + write) only overwrites the frame area, so anything already in the console buffer (shell history, a previous run) below the frame stayed visible as residue. `RunInteractive` now calls `Console.Clear()` once before the first frame (guarded by `!redirected`, consistent with the redraw guard — `Clear` is a no-op on redirected output anyway).
-  - **Verification:** terminal-only change; the sim core is untouched, so the canaries are unchanged; the full 306-test suite is green with 0 warnings.
-- [x] **Squadron status columns align for double-digit indices** (2026-11-19). The squadron status line printed the index as `[{i}]`, so `[1]`–`[9]` were 3 chars but `[10]` was 4 — every column after the index (name, faction, strength, order, stats) shifted one to the right on the 10–12 lines of the modern scenario.
-  - **`IsoRenderer`**: the index is now a fixed-width field (`[{i,2}]` → `[ 1]` … `[12]`), so all columns line up regardless of index digit count.
-  - **Tests (1 new, terminal 40 → 41, suite 305 → 306):** `IsoRendererTests.RenderFrame_Aligns_Squadron_Columns_For_Double_Digit_Indices` — twelve squadrons (the modern roster's names) all start their name column at the same position.
-  - **Battle verification:** terminal-only change; the sim core is untouched, so the canaries are unchanged; the full 306-test suite is green with 0 warnings.
-- [x] **Multi-digit squadron selection — squadrons 10+ are reachable** (2026-11-19). The modern scenario fields 12 squadrons, but the command handler only handled keys `'1'`–`'9'`, so squadrons 10–12 could never be selected (and thus never received orders). The player now types a squadron's 1-based number: a lone digit selects a single-digit squadron, "10"/"11"/"12" select the double-digit ones.
-  - **`CommandHandler`** (`src/AirCombat.Terminal/CommandHandler.cs`): typed digits are buffered (up to two) and the number is committed either when the next non-digit key arrives (so `10` then `e` selects squadron 10 and immediately engages — no waiting) or after a short pause (`CommitDelayFrames`, ~0.25 s) so a number typed and left alone still commits. Out-of-range numbers (e.g. "99" with 12 squadrons, or "0") leave the selection unchanged. The key logic (`HandleKey`/`TickBuffer`) is now `internal` so it is unit-testable without the console.
+- [x] **TacView: aircraft records carry `CallSign` — the callsign shows in TacView's object list**
+      (2026-11-20). The ACMI file already carried the callsign in `Name=`, but TacView's object list
+      has a dedicated CallSign column that was empty. Now the two are distinct: `Name` = the
+      airframe (e.g. "Fencer"), `CallSign` = the radio callsign (e.g. "Viper 1") — matching the
+      known-good Falcon BMS output.
+  - **`Aircraft.Name`** (`Aircraft.cs`): now `Model.Name` (the airframe) instead of `Callsign`; the
+    callsign stays on `Aircraft.Callsign`. `IEntity.Name`'s doc updated to match (airframe name for
+    aircraft, unit name for ground/ship, type name for missiles/bullets).
+  - **`TacViewExporter`**: the aircraft record now also writes `CallSign=<callsign>` (escaped, like
+    every text value).
+  - **Terminal impact (accepted):** the entity-model dump (`PrintEntityModel`) shows the airframe
+    name for aircraft instead of the callsign — rows are still distinct by id.
+  - **Tests (1 adjusted, 1 new, core 267 → 268, suite 314 → 315):**
+    `EntityModelTests.Aircraft_Implements_IEntity` now asserts `Name == "Fencer"`; new
+    `TacViewExporterTests.Aircraft_Records_Carry_Airframe_Name_And_Callsign` asserts every aircraft
+    record carries both `Name=Fencer` and `CallSign=`, and that the exported callsigns are exactly
+    the sim's. Full 315-test suite green with 0 warnings; a 300-tick export shows
+    `Name=Fencer,CallSign=Viper 1` on the aircraft records.
+- [x] **TacView: the residual roll wag is damped — a first-order lag on the bank** (2026-11-20).
+      After the slew-rate fix (022fe29) the big wing-flips were gone, but some aircraft still showed
+      a **sustained small (~1–3°) back-and-forth roll** in the replay — e.g. aircraft 7 oscillating
+      ~2° around a −635° accumulated roll, aircraft 13 ±3° around a −72° bank, period ~1–1.5 s.
+  - **Root cause:** the turn loop `Heading → err → TurnCommand (P, gain 1.6) → targetBank → Bank
+    (eased) → yawRate → Heading`. The slew-rate easing is a nonlinearity that sustains a small limit
+    cycle in the roll channel (the wag exists in both the `Bank` and `RollAttitude` channels).
+  - **Fix** (`FlightModel.Step`): the bank now eases through **two limits** — (1) a first-order lag
+    (`bankLagTau = 0.15 s`): the bank closes a fixed fraction of the *remaining* error each tick, a
+    linear low-pass that damps the small high-frequency wag; (2) the existing roll-rate cap
+    (`maxRollRate·dt`), so a *large* bank change (reversing a hard turn) still eases at a physical
+    rate — the 022fe29 big-snap fix is preserved. For small bank changes the lag binds; for large
+    changes the rate cap binds.
+  - **Tuning:** the canary is τ-sensitive — τ=0.3 s halved the wag but flipped the modern canary
+    (Red 0/4, 10/10); τ=0.2 s also flipped it (Red 0/3); **τ=0.15 s preserves it**. An
+    amplitude-dependent τ (long for small errors, short for large) was tried and **rejected**:
+    "small errors" include fine maneuver adjustments, not just the wag, so it damped those too and
+    shifted the outcome far more (Red 0/1, 10/13, battle 00:21:34 — 7 min longer).
+  - **Verification (the wag is reduced):** full modern-battle export, per-aircraft roll analysis —
+    overall `deltaFlipFrac` **0.265 → 0.158** (−40%), `avgSwing` **7.16 → 5.23°/tick** (−27%); the
+    worst waggers (7, 13, F, D) all drop substantially.
+  - **Canary impact:** modern (seed 20261116) — **Blue still wins, 2/0**, **5 kills / 17 crashes**,
+    **00:14:39** vs baseline 4/18, 00:14:41 (same winner, same survivors, near-identical).
+    Trade-off: the lag adds turn delay, so the **skirmish battle resolves ~54% slower** (46k → 71k
+    ticks) — the smoke-test cap is raised 60k → 80k to absorb it.
+  - **Tests (2 adjusted, count unchanged, suite 314):**
+    `Turn_With_Excess_Energy_Exceeds_Sustained_Bank` steps 5 → 15 ticks (the lag needs a few ticks
+    to converge to the instantaneous bank); `FullBattleTicks` 60k → 80k (the lag slows the
+    skirmish). Full 314-test suite green with 0 warnings.
+  - **Known residual (not fixed, sim-side):** the wag in the `RollAttitude` channel (aircraft doing
+    barrel rolls, e.g. a 2074° accumulated roll) is not damped by the bank lag — a possible
+    follow-up if it is still visible in TacView.
+- [x] **Maneuver event log — a pilot logs an event when it begins a combat flight maneuver**
+      (2026-11-19). Previously a pilot's combat maneuvers (break, scissors, yo-yo, immelmann, …)
+      were invisible in the log — you could only infer them from the flight path. Now each maneuver
+      start is a first-class event.
+  - **`SimEventType.Maneuver`** (new, `SimEvent.cs`): a dedicated event kind so consumers (terminal,
+    TacView, tests) can filter maneuver starts specifically.
+  - **`Pilot`** (`AI/Pilot.cs`): `StartManeuver` detects the **rising edge** (the maneuver was
+    `None` before) and records it in a new `_maneuverStartedThisTick` field (reset each tick in
+    `Update`, mirroring the `_launchedThisTick`/`_firingGuns` pattern). `Update` then raises
+    `sim.RaiseEvent(SimEventType.Maneuver, "{callsign} begins {maneuver}")` — **once per maneuver
+    start, not every tick it runs**. Re-starting an already-active maneuver (e.g. a launch
+    superseding a guns attack) is not a new start, so it is not re-logged. **No RNG** → the battle
+    dynamics are unchanged.
+  - **Consumers:** the terminal HUD event log prints it (like every event); the TacView exporter
+    emits it as a `Message` event automatically (it already emits all sim events) — so maneuver
+    starts appear in the 3D replay's event log.
+  - **Test (1 new, core 266 → 267, suite 313 → 314):**
+    `Beginning_A_Maneuver_Raises_A_Maneuver_Event_Once_Not_Every_Tick` — a pilot evading an inbound
+    missile (→ lag-displacement roll) is driven for 10 ticks; exactly one `Maneuver` event is raised
+    (the start), naming the maneuver.
+  - **Verification:** the canary is **unchanged** (Modern: Blue wins, 2/0, 4 kills / 18 crashes,
+    00:14:41 — the event uses no RNG); the full 314-test suite is green with 0 warnings. A full
+    modern-battle export logs **746** maneuver events covering **20 of the 21** `ManeuverKind`s
+    (only `SplitS` — a rare low-altitude reform — didn't occur in that battle).
+- [x] **TacView: the "wing wag" is gone — the bank eases instead of snapping** (2026-11-19). In the
+      replay the aircraft *wagged their wings*: the roll oscillated violently, flipping the wings
+      over and over. The wag was confirmed **real in the sim** (not an export artifact) and
+      decomposed: it is **100% in the `Bank` channel** (the coordinated-turn bank that drives the
+      yaw), with `bankSignFlips == turnCmdSignFlips` exactly — the bank flips precisely when the
+      pilot's turn command flips.
+  - **Root-cause chain** (traced with temporary per-tick instrumentation over the seeded modern
+    battle): the onboard radar's **velocity estimate is very noisy** (avg ~482 m/s vs a true ~300;
+    the `Track`'s `velocityGain 0.2` integrates a `120 + dist·0.012` m position noise), so
+    `Pilot.InterceptPoint` — which leads the target by `tGo = dist/closing` (~20 s) — points in a
+    random direction each tick. The `NavigateTo` P-controller (`err·1.6`, clamped ±2.2) chases that
+    swinging setpoint, so the **turn command flips sign** tick to tick. The flight model then set
+    `Bank` **instantly** from that command (`a.Bank = bank`, no rate limit), so a sign flip rolled
+    the wings ~171° in a single 0.1 s tick — the wag.
+  - **Fix** (`FlightModel.Step`): the actual bank now **eases toward the requested bank at the
+    airframe's roll rate** (`maxRollRate·dt`, the same speed-scaled authority that drives the
+    maneuver roll attitude) instead of snapping. A real airframe cannot flip its bank in 0.1 s. The
+    yaw rate, load factor, and lift all use the *eased* `a.Bank`, so the turn, drag, and lift
+    respond to the wings as they really are. This is a sim-side physics change (not an exporter
+    change), so it is deterministic and dependency-free.
+  - **Verification (the wag is gone):** a 4000-tick modern-battle export, analyzed per-aircraft on
+    the exported (unwrapped) roll. The worst plane (3) drops from **42.6°/tick avg swing →
+    9.2°/tick** and **171°/tick max swing → 25.7°/tick**; plane F 33.2° → 10.5°; the single-tick max
+    across all planes falls from ~171–180° (a full unphysical flip) to 25–54° (bounded by the roll
+    rate). The calm plane (E) is essentially unchanged (2.7° → 3.1°).
+  - **Canary impact (the trade-off):** the bank easing adds turn lag, so the battle is slower.
+    Modern (seed 20261116): **Blue still wins** (same outcome) but the battle is now **00:14:41**
+    (was 00:10:11, ~44% longer), **2/0** survivors (was 1/0), **4 kills / 18 crashes** (was 5/18).
+    The canary *tests* are robust (they assert `BattleOver` within the 60k-tick cap, a non-null
+    result, `kills + crashes ≥ 1`, and that all Fox types + guns are called — not the exact time or
+    split), so the full **313-test suite is green with 0 warnings**. The longer battle is a
+    realistic consequence of the airframes being less twitchy (a real fighter takes time to roll
+    into and out of a hard turn).
+  - **Known residual (not fixed, sim-side):** the turn command still flips (the P-controller still
+    chases the noisy intercept setpoint), but the bank now eases through the reversal instead of
+    snapping, so the visual wag is gone. A deeper root-cause fix (capping the `InterceptPoint` lead
+    and/or lowering the `Track` `velocityGain`) would shrink the command flipping and the
+    battle-time impact further; deferred (the visual wag is already resolved, and it would change
+    the sensor model).
+- [x] **TacView: unwrap exported angles — the "wobble and sudden movement" is gone** (2026-11-19).
+      Watching the replay, objects (notably aircraft) spun and wobbled unnaturally. Root cause: the
+      sim wraps every angle to (-180°, 180°] (aircraft `Heading` each tick, `Roll`, and
+      missile/bullet `Yaw = Atan2(v.X, v.Y)`), so a raw export jumps 360° whenever an object crosses
+      true north (yaw) or inverts (roll). Tacview interpolates between samples, so it animated each
+      wrap as a full spin in 0.1 s.
+  - **`TacViewExporter`**: keeps, per object, the last *raw* and last *unwrapped* angle for each
+    axis. Each new raw sample is compared to the last *raw* sample (both in (-180°, 180°]), the step
+    is folded into (-180°, 180°] (every real per-tick turn is far below 180° — the fastest is the IR
+    missile at ~126° — so any larger step is a wrap), and the folded step is added to the
+    accumulated unwrapped value. Comparing raw-to-raw (not raw-to-unwrapped) keeps the step on one
+    scale so the accumulation stays correct past 360°. Observer-side state only; the sim is
+    untouched, so determinism and the canaries are preserved.
+  - **Tests (1 extended, count unchanged, suite 313):**
+    `Aircraft_Records_Carry_Valid_Geo_And_Attitude` now also asserts the exported attitude is
+    *continuous* — consecutive samples of the same object never step by ≥ 181° (a wrap would). The
+    old wrapped-angle bounds are relaxed to allow accumulation (roll/yaw can now grow past ±180°).
+  - **Verification:** a 4000-tick modern-battle export (251k samples) went from **99** samples with
+    a >181° jump (aircraft maxing at 359.4°) to **0**; the only remaining ~180° steps are 3 in total
+    (2 rare aircraft bank-flips + 1 ground-vehicle edge reversal — real behavior, not wraps). Full
+    313-test suite green with 0 warnings. Final confirmation (smooth replay) requires the user to
+    open the `.acmi` in TacView.
+  - **Known residual (not fixed, sim-side):** a hard turn-reversal flips `Bank` ~171° in one tick
+    (the flight model sets `Bank` directly from the turn command with no smoothing), producing a
+    rare 180° roll step. Smoothing the bank would change the sim's turn dynamics and the battle
+    canaries, so it's deferred; it accounts for only ~2 of 251k samples.
+- [x] **TacView: dead projectiles get a `-<id>` removal line — SAMs and bullets no longer hang in
+      the 3D view** (2026-11-19). The `LeftArea` event alone did not remove a missile from Tacview's
+      3D view: once an object stops being reported, Tacview keeps it frozen at its last position,
+      and the event only annotates the log. The ACMI spec's third line type — a line starting with
+      `-` followed by the object id — is the construct that actually removes an object from the
+      battlefield, and the known-good Falcon BMS output writes exactly this pair
+      (`0,Event=LeftArea|<id>|` followed by `-<id>`).
+  - **`TacViewExporter`**: a dead projectile (missile, bullet) now gets the `LeftArea` event *plus*
+    a `-<id>` removal line (the event stays for the event log; the line does the removing).
+    Platforms keep `Destroyed` only — a wreck is the right visual for a killed/crashed platform, and
+    it must stay in the view.
+  - **Tests (1 extended, count unchanged, suite 313):**
+    `Projectiles_Get_LeftArea_And_Platforms_Get_Destroyed` →
+    `Projectiles_Are_Removed_And_Platforms_Get_Destroyed` — now also asserts every ended projectile
+    has a removal line and no platform does.
+  - **Verification:** full 313-test suite green with 0 warnings; a 3000-tick export shows 541
+    `LeftArea` events each paired with its `-<id>` line. Final confirmation (SAMs/bullets vanish in
+    the 3D view) requires the user to open the `.acmi` in TacView.
+- [x] **TacView: projectiles get `LeftArea`, platforms get `Destroyed` — expired SAMs no longer hang
+      in the air** (2026-11-19). In the TacView replay, every missile (notably the SAMs) that
+      expired just sat frozen in the air. The exporter already emitted an end-of-life event for
+      every object that died (9,787 in the modern battle), but it used `Destroyed` for *all* of
+      them. In TacView, `Destroyed` renders an object as a frozen wreck — right for a crashed/killed
+      aircraft, but a missile has no wreck model, so a `Destroyed` missile just hangs where it died.
+      The official ACMI spec has no `EOL` event; the clean-removal construct is **`LeftArea`** ("an
+      object cleanly removed from the battlefield, not destroyed").
+  - **`TacViewExporter`**: the end-of-life event is now chosen by object kind. The exporter tracks
+    `id → kind` (was a bare id set) so it can tell a projectile from a platform: **missiles and
+    bullets get `LeftArea`** (they vanish when they end — hit, expire, or leave the area), while
+    **aircraft, ground and ships keep `Destroyed`** (a wreck is the right visual). The modern battle
+    now emits 9,764 `LeftArea` + 23 `Destroyed` (the 23 = the 5 kills + 18 crashes) instead of 9,787
+    `Destroyed`.
+  - **Tests (1 new, core 265 → 266, suite 312 → 313):**
+    `Projectiles_Get_LeftArea_And_Platforms_Get_Destroyed` — runs the modern battle and asserts
+    every `LeftArea` id is a missile/bullet and every `Destroyed` id is a platform.
+  - **Verification:** the exporter is observer-only (reads sim state, never mutates it or its RNG),
+    so the canaries are unchanged (Modern: Blue wins, 1/0, 5 kills / 18 crashes, 00:10:11); the full
+    313-test suite is green with 0 warnings. Final confirmation (SAMs vanish instead of hanging)
+    requires the user to open the `.acmi` in TacView.
+- [x] **No trailing newline — the viewport no longer scrolls (the top ghost is gone)** (2026-11-19).
+      A ghost of the squadron block appeared near the top of the screen from ~t+02:20 and survived
+      every prior fix. The `AIRCOMBAT_DIAG` log was decisive: the .NET side was **perfect and
+      constant** — `window=buffer=120x31` (identical, no scrollback), `frameH=30`, `cur=0,30` (never
+      drifts), no resize. The one tell: the frame is **30 rows in a 31-row window, written with a
+      trailing `\n`**. `RenderFrame` ends in `\n`; `Split('\n')` turns that into a trailing empty
+      element, and the old `FormatFrame` re-appended a `\n` to every line — producing a 30th (blank)
+      row *plus* a trailing newline. That newline lands the cursor on the window's **bottom row**,
+      and Windows Terminal treats "cursor reaches the bottom row via a newline" as a **scroll**,
+      nudging its rendered viewport down one row per frame. At 20 fps that accumulates into the
+      visible ghost. `.NET BufferHeight` stays 31 (the Win32 buffer never scrolled) — only the
+      terminal's viewport did — which is why the log looked clean while the screen drifted.
+  - **`Program.FormatFrame(frame, width, height)`**: now (1) drops the trailing empty element, (2)
+    emits **no trailing newline** (the cursor ends *on* the last row without a scroll-triggering
+    newline — writing the last row's cells does not scroll), and (3) caps the line count to the
+    window height (defensive: a very short window can push the map-floor frame over, and the cap
+    trims it so it never scrolls). `RunInteractive` passes the live window height; the re-fit on
+    resize is unchanged.
+  - **Fit geometry and width are deliberately untouched** — the 2-line margin (`FitFrame`) and the
+    `FrameWidth` cap stay, so the **skirmish display is unchanged** (the
+    `Skirmish_In_A_24_Row_Window_Is_Unchanged` test still passes). The fix is purely the trailing
+    newline + the defensive height cap.
+  - **Tests (3 new, terminal 44 → 47, suite 309 → 312):** `FormatFrameTests` — no trailing newline,
+    the trailing empty line is dropped, and a frame taller than the window is capped to the height.
+  - **Verification:** terminal-only change; the sim core is untouched, so the canaries are unchanged
+    (Modern: Blue wins, 1/0, 5 kills / 18 crashes, 00:10:11); the full 312-test suite is green with
+    0 warnings. Final confirmation (the top ghost gone) requires the user to re-run in their
+    terminal.
+- [x] **Diagnostics log for the full-screen redraw** (2026-11-19). The mid-sim drift persisted after
+      the alternate-screen fix, and the cause can't be seen without the user's terminal, so
+      `RunInteractive` now writes an opt-in log when the `AIRCOMBAT_DIAG` env var is set (value =
+      path; `1`/`true` → `aircombat-diag.txt`). It records the real console geometry each frame —
+      window vs **buffer** size, cursor position, rendered frame height, event count — so a
+      misalignment is diagnosed against the numbers (is the buffer taller than the window? is the
+      frame height varying? is the cursor drifting?) instead of guessed at. Gated on `!redirected`
+      (the issue never occurs on piped output) and best-effort (any failure just disables it); it
+      only reads console state and writes to a file, so it never affects the sim or the canaries.
+- [x] **Alternate screen buffer — the frame no longer drifts mid-sim** (2026-11-19). Mid-battle,
+      some rows appeared to update near the top of the screen. Root cause: `Console.Clear()` does
+      **not** remove pre-existing scrollback — per the .NET docs it only resizes the buffer to the
+      window *if the window size changed since app start*. With a buffer taller than the visible
+      window (shell history, a previous run), `SetCursorPosition(0,0)` landed *above* the visible
+      area, so the frame (which also grows as the event log fills from a few lines to the fitted
+      height) drifted — content landing "near the top". The width/height fitting from the prior
+      fixes was correct but couldn't help, because the buffer origin was the problem, not the frame
+      size.
+  - **`Program`**: `RunInteractive` now enters the **alternate screen buffer** (`\x1b[?1049h` +
+    `Console.Clear()`, gated `!redirected`) before the first frame, and restores it (`\x1b[?1049l`)
+    in a `try/finally` around the game loop. The alternate screen is a clean, window-sized buffer
+    with no scrollback, so `(0,0)` is always the visible top — the standard TUI mechanism (vim/htop
+    use it). The `finally` restores the shell even on an unexpected exception, and the summary then
+    prints to the restored shell. VT support is already assumed (ANSI color is emitted when
+    `!redirected`), so the escape sequences are honored.
+  - **Verification:** terminal-only change; the sim core is untouched, so the canaries are unchanged
+    (Modern: Blue wins, 1/0, 5 kills / 18 crashes, 00:10:11); the full 309-test suite is green with
+    0 warnings.
+- [x] **Frame fits the console window width + re-fits on resize** (2026-11-19). The squadron block
+      sometimes redrew in the wrong place in the modern scenario. Root cause: the frame was a fixed
+      110-column block (`cols = FrameWidth`), but the width was never checked against the actual
+      console window. When the window is narrower than 110 columns, every line wraps to the next
+      line, shifting the whole frame (map + squadron block + events) down — and resizing the window
+      during the run made it intermittent. (The height was already fitted; the width was the missing
+      half.)
+  - **`Program`**: the frame width is now `cols = min(FrameWidth, windowWidth)` — capped at 110 so a
+    wide window keeps the usual look, but never wider than the window (so no line wraps). New
+    `SafeWindowWidth()` (mirrors `SafeWindowHeight`). `FormatFrame` now takes the frame width as a
+    parameter (was the `FrameWidth` const).
+  - **Re-fit on resize**: each frame, the window dimensions are re-read; if the computed frame
+    config (width / map rows / event lines) changed, the renderer is recreated and the screen
+    cleared. Only re-fits when the config actually changes, so a width-only resize that stays above
+    the cap doesn't flicker.
+  - **Tests (3 new, terminal 41 → 44, suite 306 → 309):** new `FormatFrameTests` — every line
+    becomes exactly the frame width (short padded, long truncated, exact unchanged), content
+    preserved when it fits, truncated when it exceeds the width. `FormatFrame` made `internal` to
+    test it.
+  - **Battle verification:** terminal-only change; the sim core is untouched, so the canaries are
+    unchanged; the full 309-test suite is green with 0 warnings.
+- [x] **Clear the screen at interactive start** (2026-11-19). The full-screen redraw
+      (`SetCursorPosition(0,0)` + write) only overwrites the frame area, so anything already in the
+      console buffer (shell history, a previous run) below the frame stayed visible as residue.
+      `RunInteractive` now calls `Console.Clear()` once before the first frame (guarded by
+      `!redirected`, consistent with the redraw guard — `Clear` is a no-op on redirected output
+      anyway).
+  - **Verification:** terminal-only change; the sim core is untouched, so the canaries are
+    unchanged; the full 306-test suite is green with 0 warnings.
+- [x] **Squadron status columns align for double-digit indices** (2026-11-19). The squadron status
+      line printed the index as `[{i}]`, so `[1]`–`[9]` were 3 chars but `[10]` was 4 — every column
+      after the index (name, faction, strength, order, stats) shifted one to the right on the 10–12
+      lines of the modern scenario.
+  - **`IsoRenderer`**: the index is now a fixed-width field (`[{i,2}]` → `[ 1]` … `[12]`), so all
+    columns line up regardless of index digit count.
+  - **Tests (1 new, terminal 40 → 41, suite 305 → 306):**
+    `IsoRendererTests.RenderFrame_Aligns_Squadron_Columns_For_Double_Digit_Indices` — twelve
+    squadrons (the modern roster's names) all start their name column at the same position.
+  - **Battle verification:** terminal-only change; the sim core is untouched, so the canaries are
+    unchanged; the full 306-test suite is green with 0 warnings.
+- [x] **Multi-digit squadron selection — squadrons 10+ are reachable** (2026-11-19). The modern
+      scenario fields 12 squadrons, but the command handler only handled keys `'1'`–`'9'`, so
+      squadrons 10–12 could never be selected (and thus never received orders). The player now types
+      a squadron's 1-based number: a lone digit selects a single-digit squadron, "10"/"11"/"12"
+      select the double-digit ones.
+  - **`CommandHandler`** (`src/AirCombat.Terminal/CommandHandler.cs`): typed digits are buffered (up
+    to two) and the number is committed either when the next non-digit key arrives (so `10` then `e`
+    selects squadron 10 and immediately engages — no waiting) or after a short pause
+    (`CommitDelayFrames`, ~0.25 s) so a number typed and left alone still commits. Out-of-range
+    numbers (e.g. "99" with 12 squadrons, or "0") leave the selection unchanged. The key logic
+    (`HandleKey`/`TickBuffer`) is now `internal` so it is unit-testable without the console.
   - **`IsoRenderer`**: the controls line reads `1-99 select` (was `1-9 select`).
-  - **Tests (8 new, terminal 32 → 40, suite 297 → 305):** new `CommandHandlerTests` — single-digit select, two-digit select, number-then-order (the order lands on the right squadron), single-digit-then-order, out-of-range ignored, "0" invalid, the idle-buffer commit pause, and single-digit bounded by the squadron count.
-  - **Battle verification:** terminal-only change (the sim core is untouched), so the canaries are unchanged; the full 305-test suite is green with 0 warnings.
-- [x] **Terminal redraw fix — the frame fits the window for any squadron count** (2026-11-19). The modern scenario (12 squadrons) mis-rendered: the squadron block landed at the top of the screen and the console scrolled every frame. Root cause: the frame is header + map + "Squadrons:" + one line per squadron + "Events:" + 5 events + controls, but the map was sized with `mapRows = max(8, W − 15)` — a constant tuned for the 4-squadron skirmish (15 lines of chrome). With 12 squadrons the chrome is 21 lines, so the frame was 6 lines taller than the window every frame → the console scrolled and the full-screen redraw misaligned. (The long "Eurofighter" label was a red herring: 11 chars fits the 12-char name field, and the line is ~83 chars < the 110-col frame, so no wrapping.)
-  - **`Program.FitFrame(windowHeight, squadronCount)`** (new, `internal`): the map gets whatever rows are left after the chrome (which grows with the squadron count) and a 2-line margin; the event log shrinks if the window is too short for the map's 4-row floor. The frame (`mapRows + eventLines + N + 4`) is always ≤ the window. Skirmish in a 24-row window still gets (9, 5) — the old display, unchanged.
-  - **`IsoRenderer`** gains a `maxEvents` ctor param (default 5); `RenderFrame` shows the most recent `maxEvents` events.
-  - **Tests (8 new, terminal 24 → 32, suite 289 → 297):** new `FitFrameTests` — the frame fits the window for (24,4), (24,12), (30,12), (40,12), (50,12), (20,4); the skirmish (24,4) → (9,5) is unchanged; `RenderFrame` with `maxEvents: 3` shows the 3 most recent events then the controls line.
-  - **Battle verification:** non-interactive runs never render (guarded by `!redirected`), so the canaries are untouched; the full 297-test suite is green.
-- [x] **Fully data-driven weapons** (2026-11-19). Missiles are now data like aircraft and maps: a `MissileType` is self-describing (name, Fox number, radar-vs-IR flag, tuning), a new missile — even a new guidance category — is a JSON file in `data/missiles/`, not code. The fixed `WeaponKind` enum + `WeaponKinds` helper are gone; the weapons, EW, radio, and sensor code all read the type's own flags.
-  - **`MissileType` self-describing** (`Weapons/Missile.cs`): `Name`, `FoxNumber` (0 = no Fox call, e.g. a SAM), `IsRadarGuided` (drives the EW countermeasure choice, the evasion model, and the seeker's radar state), plus the tuning (speed/ranges/aspect/turn/Pk/fuse/seeker). The `WeaponKind` enum + `WeaponKinds` static class are deleted; the four built-ins (`MissileTypes.Ir/Sarh/Arh/Sam`) are now self-describing data instances, and `MissileTypes.All` feeds the default catalog.
-  - **`MissileCatalog`** (`Weapons/Missile.cs`): the set of missile types available in a battle — a list + case-insensitive name index + `Find(name)` + `FindIr()` (the first non-radar-guided, for the sensor's IR lock) + `Default` (the four built-ins). Held by `BattleSimulation` (init property, default `MissileCatalog.Default`) and `Scenario` (init property + `WithMissileCatalog`; `WithArea` preserves it). This is the injection point: a new missile is a data instance, not code.
-  - **`MissileTypeLoader`** (`Weapons/MissileTypeLoader.cs`, new): mirrors `AircraftModelLoader` — `Load`/`LoadJson`/`LoadDirectory` → `MissileCatalog`. The four shipped missiles move to `data/missiles/{ir,sarh,arh,sam}.json` with the exact built-in stats.
-  - **`Loadout`** (`Aircraft/Loadout.cs`): the fixed `IrMissiles`/`SarhMissiles`/`ArhMissiles` fields are replaced by a `List<MissileLoad>` (type + count, one entry per type) with `WithMissile(type, count)` (fluent), `Count(type)`, `Consume(type)` (reference equality on the shared catalog instances), and `HasAirToAirWeapons` = guns || any missile. Guns/countermeasures stay as simple counts.
-  - **`AircraftModel`** (`Aircraft/AircraftModel.cs`): the fixed count fields become `List<MissileLoadSpec>` (name + count) — the airframe's JSON *names* its missiles, resolved against the battle's catalog by `CreateLoadout(MissileCatalog)` (an unresolvable name is skipped). `AircraftModelLoader` maps the `missiles` array; the thirteen `data/aircraft/*.json` files now carry `"missiles": [{"name": …, "count": …}]` instead of `irMissiles`/`sarhMissiles`/`arhMissiles`.
-  - **Consumers read the type, not a kind:** `WeaponsSystem.TryLaunchMissile(launcher, contact, MissileType)` (fire gate + `Loadout.Count/Consume`); `EvasionFactor` keys off `!IsRadarGuided`; the EW countermeasure choice (`isIr = !IsRadarGuided`); the sensor's IR lock uses the catalog's `FindIr()` (null-safe); the SAM site resolves its missile from the catalog (`Find("SAM") ?? MissileTypes.Sam`); the pilot's `ChooseWeapon` = the loadout's missiles in envelope, longest launch range first (the same ARH → SARH → IR order the default stats imply), and the Fox call uses `type.FoxNumber`.
-  - **Terminal:** `Program` locates `data/missiles` (new `LocateMissilesDataDir`, mirroring the aircraft walk) and loads the catalog into the scenario (falling back to the built-ins with a stderr warning if the directory is missing); the squadron status line shows the loadout's missiles from the `Missiles` list.
-  - **Tests (3 new, core 263 → 265, suite 287 → 289):** `JsonLoadingTests` (missile round-trip + empty throws + all four shipped files load with plausible values, via a new `TestData.MissilesDataDir()`); the two `WeaponKind` theories restructured to `MissileType` (`PilotTests` Fox calls, `RadioTests` Fox numbers — the latter drops the non-missile `Gun` row, −1); `ScenarioTests`/`WeaponsSystemTests`/`ScaleBenchmarkTests` converted to the new `Loadout`/`MissileLoadSpec` API.
-  - **Battle verification** (seed 20261116, 20000 ticks): the JSON stats exactly match the built-ins, so both canaries are **byte-identical** to the `86899d2` baseline — modern: Blue wins (Blue 1 / Red 0, 5 kills / 18 crashes, 00:10:11); Skirmish: in progress at 20000 ticks (Hawkeye loitering), as before.
-- [x] **Per-airframe default weapons (hardpoints)** (2026-11-19). Every aircraft used to carry the *same* scenario-wide loadout (600 gun rounds / 4 IR / 2 SARH / 2 ARH), so an F-35 and a MiG-29 fought identically. Now each airframe defines its own default weapons in `AircraftModel` + its JSON, and `Scenario.Build` derives each aircraft's `Loadout` from its airframe — so the twelve modern types fight with distinct, realistic loads.
-  - **`AircraftModel`** (`Aircraft/AircraftModel.cs`): six new data fields — `GunAmmo`, `IrMissiles`, `SarhMissiles`, `ArhMissiles` (default 0 = a weaponless airframe) and `Flares`/`Chaff` (default 200 each, matching `Loadout`) — plus `CreateLoadout()`, which builds a fresh `Loadout` from them. A new airframe's weapons are a few JSON numbers, not code.
-  - **`AircraftModelLoader`** (`Aircraft/AircraftModelLoader.cs`): the same six fields on `AircraftModelFile` (camelCase in JSON: `gunAmmo`/`irMissiles`/`sarhMissiles`/`arhMissiles`/`flares`/`chaff`), mapped in `ToModel()`. Omitted weapons default to a weaponless airframe; countermeasures to 200.
-  - **The roster** (`data/aircraft/*.json`): each of the thirteen airframes now carries a realistic profile — 5th-gen (F-35C, F-22, J-20) and the Gripen/J-10C carry IR + ARH (no SARH); the F-15EX carries SARH + ARH (no IR); the multiroles (F-16, F/A-18F, Typhoon, Rafale, Su-35) carry all three; the older MiG-29 carries IR + SARH (no ARH). The Fencer keeps its skirmish load (600/4/2/2) so the prototype battle is unchanged.
-  - **`Scenario`** (`Scenario.cs`): `SquadronSpec.Loadout` is now **optional** (`Loadout?`, no longer `required`) — when null, `Build()` gives each aircraft `spec.Model.CreateLoadout()`; an explicit loadout still overrides (e.g. a special mission load). `Skirmish` and `ModernBattle` no longer pass a shared loadout; each type fields its own.
-  - **Tests (4 new, core 259 → 263, suite 283 → 287):** new `ScenarioTests` (`CreateLoadout` builds from the model; `Build` derives from the airframe when no loadout is given; `Build` honours an explicit override; the modern battle's F-35 and F-15 carry their own distinct loads) + extended `JsonLoadingTests` (weapon fields round-trip, omitted weapons default to weaponless, every shipped airframe carries a gun + ≥1 AAM).
-  - **Battle verification** (modern, seed 20261116, 20000 ticks): the distinct loads change the outcome — now **Blue wins** (Blue 1 / Red 0 surviving, 5 kills / 18 crashes, 00:10:11), converging cleanly with no exceptions. All three Fox calls + the Guns call still appear. The Skirmish (Fencer) is byte-identical to before (its load is unchanged).
-- [x] **"Guns guns guns" — the cannon call** (2026-11-19). Pilots used to fire their cannon silently; now a pilot calls **"Guns guns guns"** the moment it starts a gun attack, so the net (and the HUD / TacView) shows when guns are being used.
-  - **`FireGuns` reports** (`Weapons/WeaponsSystem.cs`): `FireGuns` changed `void` → `bool` — it returns whether rounds were actually fired this tick (in envelope + aspect + ammo). All existing callers stay source-compatible (they ignore the return); the pilot captures it.
-  - **`Radio`** (`AI/Radio.cs`): new `RadioCallKind.Guns` with the static phrase `"Guns guns guns"` (no placeholder — a new call is a new enum value + a new phrase entry, not a new type).
-  - **`Pilot`** (`AI/Pilot.cs`): two new bool fields — `_firingGuns` (set in `DoAttack` from `FireGuns`, reset at the top of `Update`) and `_firingGunsLastTick` (remembered after `RadioCall`). The Guns call fires on the **rising edge** — `_firingGuns && !_firingGunsLastTick` — so it is made **once per gun-attack episode**, not once per firing tick (the cannon fires continuously every tick in range; without the edge it would spam the net). Emitted in `RadioCall` **in addition to** the tactical call, after the Fox call — a gun attack never preempts "Weapons free" or a contact call-out. Not squadron-deduped: each pilot calls its own gun attack. No RNG → deterministic.
-  - **Tests (4 new, core 255 → 259, suite 279 → 283):** `RadioTests` (the Guns static phrase), `WeaponsSystemTests` (`FireGuns_Reports_Whether_Rounds_Were_Fired` — true in envelope, false out of range / out of ammo), `PilotTests` (`A_Guns_Call_Is_Made_Once_Per_Gun_Attack_Not_Every_Tick` — the cannon fires every tick but the call is made exactly once), and `BattleSmokeTests` (`Full_ModernBattle_Makes_Guns_Calls` — the seeded battle calls "Guns guns guns").
-  - **Battle verification** (modern, seed 20261116, 20000 ticks): the Guns call uses **no RNG**, so the outcome is **identical** to the Fox-commit baseline — **Red wins** (Blue 0 / Red 1 surviving, 1 kill / 22 crashes, 00:06:35), converging cleanly with no exceptions. "Guns guns guns" appears in the battle.
-- [x] **All three Fox calls + the other AAM guidance types** (2026-11-18). Pilots now fire all three air-to-air missile guidance types and call the matching launch ("Fox 1/2/3"), so a battle exercises real BVR + medium + short-range weapons instead of IR-only.
-  - **`WeaponKind` restructured** (`Weapons/Missile.cs`): `Gun`, `IrMissile` (Fox 1), `SarhMissile` (Fox 2), `ArhMissile` (Fox 3), and a new `SamMissile` (the ground SAM gets its own kind so `ArhMissile` is free for the active-radar AAM; the SAM's `Kind` moved `ArhMissile` → `SamMissile`). New `WeaponKinds` static helper centralizes the data-driven mapping: `IsRadarGuided()` (SARH/ARH/SAM), `FoxNumber()` (1/2/3, else 0), `MissileTypeFor(kind)`, `MissileCount(loadout, kind)`, `ConsumeMissile(loadout, kind)` — so the radar-vs-IR and Fox-number logic lives in one place instead of being scattered across weapons/EW/radio.
-  - **New `MissileTypes`** (`Weapons/Missile.cs`): `Sarh` (1200 m/s, 24 km range, 12 km launch, 0.9 rad aspect, turn 14, Pk 0.6) and `Arh` (1500 m/s, 30 km range, 18 km launch, 1.0 rad aspect, turn 11, Pk 0.55). Radar seekers track from further out than IR but with more error. `Missile.RadarState` now reports `Track` for any radar-guided missile in its seek phase (was ARH-only).
-  - **`Loadout`** (`Aircraft/Loadout.cs`): added `SarhMissiles`; repurposed `ArhMissiles` from "anti-radiation" to "active-radar-homing AAM"; `HasAirToAirWeapons` = guns || IR || SARH || ARH (all three are air-to-air weapons the pilot can fire).
-  - **Weapons + pilot** (`Weapons/WeaponsSystem.cs`, `AI/Pilot.cs`): `TryLaunchMissile` handles all three AAM kinds via the shared helpers; `ChooseWeaponKind`/`InWeaponEnvelope` consider all three (prefers the longest-range in envelope: ARH → SARH → IR as it closes). Radar-guided missiles are countered by chaff + radar-on, IR by flares (the existing EW logic already keyed off `Kind == IrMissile`, so unchanged).
-  - **Fox call** (`AI/Radio.cs`, `AI/Pilot.cs`): new `RadioCallKind.Fox` with a `"Fox {fox}"` phrase. On a successful launch the pilot records the kind (`_launchedThisTick`, set in `DoAttack`, cleared each tick) and `RadioCall` emits the Fox call **in addition to** the tactical call — the contact picture is always refreshed first, then the tactical call (missile inbound > new contact > state transition, at most one), then the Fox call. A launch never preempts "Weapons free" or a contact call-out. Not squadron-deduped: each pilot calls its own launch. No RNG → deterministic.
-  - **Scenarios** (`Scenario.cs`): Skirmish + ModernBattle loadouts are now a modern mix `new Loadout(gunAmmo: 600, irMissiles: 4, sarhMissiles: 2, arhMissiles: 2)`. **Terminal** (`IsoRenderer.cs`): the squadron status line shows all three (`NIR NSAR NARH NG`).
-  - **Tests (14 new, core 241 → 255, suite 265 → 279):** `RadioTests` (Fox phrase substitution + the `FoxNumber` guidance→number mapping), `WeaponsSystemTests` (SARH + ARH launch in envelope, radar-guided missile reports `Track` while seeking), `PilotTests` (a Theory pinning each kind → its Fox call, and that a Fox call is made *in addition to* the tactical call), and `BattleSmokeTests` (`Full_ModernBattle_Makes_All_Three_Fox_Calls` — the seeded battle calls Fox 1, 2, and 3).
-  - **Battle verification** (modern, seed 20261116, 20000 ticks): the new weapons change the outcome — now **Red wins** (Blue 0 / Red 1 surviving, 1 kill / 22 crashes, 00:06:35), converging cleanly with no exceptions. All three Fox calls appear in the battle.
-- [x] **Pilot chatter / communications** (2026-11-18). Pilots now talk over the tactical net: radio calls are emitted as `SimEventType.Radio` sim events, data-driven, honest, and deterministic.
-  - **`Radio`** (`AI/Radio.cs`, new): `RadioCallKind` (Bandit, Contact, MissileInbound, Break, WeaponsFree, WeaponsHeld, Rtb, Reform) + a `Phrases` table (plain data — a new call is a new enum value + a new phrase entry, not a new type) + `Phrase(kind, clock, missile)` (substitutes `{clock}` / `{missile}`) + `ClockPosition(ownHeading, ownPos, contactPos)` (12 = ahead, 3 = right, 6 = behind, 9 = left, relative to the pilot's own heading).
-  - **`Pilot`** (`AI/Pilot.cs`): `Update` split into `Update` (dead check → capture `prevState` → `UpdateBody` → `RadioCall`) + `UpdateBody` (the original body, keeps its early returns). At most one call per tick, by priority: (1) transition into Evade → `MissileInbound` (with the inbound missile's type name) or `Break`; (2) a new enemy contact in the pilot's own picture → `Bandit` for the first contact the squadron reports, else `Contact` with the clock position (squadron dedup, below); (3) state transition → `WeaponsFree` (→Attack), `WeaponsHeld` (Attack→Reform), `Reform` (other→Reform), `Rtb` (→Rtb).
-  - **Squadron dedup** (2026-11-18): contact call-outs are deduped at the squadron level (`Squadron.ReportedContacts`, grow-only). The first pilot to detect a contact makes the call; the rest of the squadron (who see the same contact via the data link) stay silent, so a contact is called out once, not once per pilot. Verified by A/B on the modern battle: contact calls drop 3992 to 48 (total radio 4339 to 395) with the battle outcome unchanged.
-  - **Honest sensing:** contacts come from `Aircraft.Contacts` (own sensors + data link); the clock is derived from the contact's *estimated* position; the missile name is a known weapon spec (intel); state calls are the pilot's own state. No god view.
-  - **Determinism:** the calls use **no RNG** — they are a pure function of the (deterministic) state, so they never shift the sim's RNG sequence and the battle dynamics are unchanged. Verified by A/B: modern, seed 20261116, 20000 ticks → identical outcome with and without the feature (Blue wins, 1 surviving, 7 kills / 16 crashes).
-  - **Surfaced:** the terminal HUD highlights radio calls in cyan (`IsoRenderer`); the TacView exporter emits them as `Message` events (no exporter change needed — it emits all events).
-  - **Tests (24 new, core 217 → 241, suite 241 → 265):** `RadioTests` (phrase table + placeholder substitution + clock-position math, 15) and 9 new `PilotTests` (bandit on a new contact, contact-with-clock on a second, squadron dedup so one pilot calls out a shared contact, missile-inbound, weapons-free, weapons-held, RTB, honest-sensing clock follows the estimate not truth, and silence when nothing changes).
-  - **Known trade-off (pre-existing, not introduced here):** the TacView exporter writes every `Message`/`Destroyed` event with a hardcoded `0` time prefix, so events appear at the start of a replay rather than at their actual times. Affects all events, not just radio; deferred.
-- [x] **Full 21-maneuver wiring + game-loop fix** (2026-11-18). The CFM commit gave pilots 21 maneuver *profiles*, but the selection logic only reached 8 of them. This closes the gap, plus a terminal game-loop bug:
-  - **Game loop** (`Terminal/Program.cs`): `RunInteractive` truncated the fractional tick every frame (`(int)(elapsed * speed / Tick)`), so at 1× speed the sim ran at roughly half rate (a 50 ms frame is half a tick, and the remainder was discarded). Now a fractional accumulator carries the remainder between frames (capped at 2000 ticks to avoid a spiral of death).
-  - **Evade** (`Pilot.SelectEvadeManeuver`): full decision tree over aspect/range/speed/altitude — behind → lag-displacement roll; very close → break (guns defense when low); fast → high yo-yo (high) / flat scissors (low) / rolling scissors or pitchback (mid, by aspect); slow → low yo-yo (close) / unloaded extension (far), or a wings-level flat scissors when too low to dive (safety guard); mid range → scissors (side) or defensive split (ahead); far → defensive spiral.
-  - **Attack** (`Pilot.SelectAttackManeuver`): sandwich when a wingman is attacking the same target (leader high, wingman low); high-side guns pass when the target is above; high-G barrel roll when fast, else barrel roll. `GunsDefense` moved from attack selection to the evade tree — it was unreachable in attack (entering `Attack` requires a weapon in envelope: guns → high-side pass, IR → combat spread).
-  - **Engage**: high yo-yo to shed excess energy when closing from outside the envelope at high speed. **Reform**: 180° repositioning maneuver when the slot is behind (split S from high, immelmann from low, wingover at mid altitude). New public read-only `Pilot.ActiveManeuver` for tests/HUD.
-  - **Tests (20 new, suite 221 → 241):** `PilotTests` now pins every one of the 21 `ManeuverKind`s to the tactical situation that triggers it (12 evade cases, 3 attack, sandwich, 3 reform, engage yo-yo).
-  - **Battle verification** (modern, seed 20261116, 20000 ticks): baseline `b2b097f` = Blue wins, 4 surviving, 4 kills / 8 crashes; after = Blue wins, 4 surviving, 1 kill / 11 crashes — total losses identical (12), all crashes "crashed into terrain" (no bugs); the safety guard makes the battle longer (14:28 vs 8:30) with the same final outcome.
-  - **Docs:** README test counts (150 → 217 core, 221 → 241 suite); TODO Tests section PilotTests 8 → 31.
-- [x] **Combat flight maneuvers (CFMs)** (2026-11-18). Pilots now execute 21 named combat maneuvers instead of a single hard break. Three parts:
-  - **Roll channel** (`Aircraft.cs`, `FlightModel.cs`, `BattleSimulation.cs`): a new roll axis — `Aircraft.RollAttitude` integrates from `Pilot.RollCommand` (a new command output, reset every tick), separate from the coordinated-turn `Bank`; `IEntity.Roll` is now `WrapAngle(Bank + RollAttitude)`. The flight model clamps the roll rate to `min(5, 1 + v/100)` rad/s, self-rights (`RollAttitude` decays `e^(-1.5·t)`) when the pilot stops rolling, and scales the climb command by `cos(RollAttitude)` (inverted flight flips the climb authority). Additive: at `RollAttitude = 0` the existing physics is unchanged.
-  - **Data-driven profiles** (`AI/Maneuvers.cs`, new): `ManeuverKind` (21 + None) + `ControlCommands` (turn/climb/roll/throttle/afterburner) + `Maneuvers.Commands(kind, aircraft, phase, reference, side)` — each maneuver is a timed profile (loops = climb sine-wave + heading change, yo-yos = dive/climb energy conversion, turns = bang-bang toward/away clamped to the 2.2 rad/s limit, the 7 roll-based ones use the roll channel). No per-type classes; a new maneuver is data, not a subclass.
-  - **Pilot wiring** (`AI/Pilot.cs`): `DoEvade` selects an evasion maneuver by situation (missile behind → lag-displacement roll; very close → break, or guns defense when low; fast → high yo-yo / pitchback / scissors by altitude and aspect; slow → low yo-yo / unloaded extension, or a wings-level turn when too low to dive; mid range → split or scissors; else → defensive spiral) with the old hard break as fallback; `DoAttack` runs a combat spread after a missile launch and a guns attack (sandwich when a wingman is on the same target, high-side pass, or barrel roll) at guns range; `DoEngage` sheds excess energy with a high yo-yo when closing from outside the envelope; `Reform` runs a 180° repositioning maneuver (split S / immelmann / wingover) when the slot is behind; `ClearManeuver()` on every state/order transition.
-  - **Tests (47 new, suite 174 → 221):** 4 roll-channel tests in `FlightModelTests` (integrates, rate-limited by speed, self-rights, inverted flips climb), 42 profile-shape tests in new `ManeuverTests` (durations, turn clamp, determinism, toward/away direction, scissors alternation, power levels, roll channel, yo-yos, loops, situation-dependent profiles), 2 pilot-execution tests in `PilotTests` (missile behind → lag-displacement roll; guns range → barrel-roll attack). The honest-aim test was updated (not the behavior): the true target moved to due west so the post-launch spread direction distinguishes the estimate from the truth.
-  - **Battle dynamics:** expected outcome shifts, verified against a `5835fa8` worktree baseline — skirmish: 3 kills / 8 crashes / Red 1 surviving → 4 kills / 8 crashes / Red 0 (crash count unchanged, no new ground strikes); modern: Red wins (12 kills / 11 crashes) → Blue wins (15 kills / 7 crashes) — better evasion → fewer crashes, more effective attacks → more kills. Both battles still complete deterministically.
-- [x] **Moved the Fencer to JSON — full roster uniformity** (2026-11-18). The Fencer (the skirmish default + physics-test fixture) was the one aircraft defined in code (`AircraftModels.Fencer`); it now lives in `data/aircraft/fencer.json` with the exact same stats, so the whole roster is uniform JSON (13 files) and the `AircraftModels` code constant is gone. `Scenarios.Skirmish` now takes the model as a parameter (`Skirmish(AircraftModel fencer, int seed)`) — the core library stays location-agnostic and never resolves `data/` paths itself; the terminal app loads `fencer.json` (new `CreateSkirmishScenario`, reusing `LocateAircraftDataDir`) and the tests use a new shared `TestData` helper (`AircraftDataDir()` + cached `Fencer()`), which also absorbs the duplicated private `AircraftDataDir()` copies in `JsonLoadingTests`/`BattleSmokeTests`. All 16 `Skirmish(` call sites + 6 direct Fencer refs updated. `ModernBattle` is unchanged in behavior (it fields the same 12 types; the Fencer is simply not fielded there). Updated the count-pinning tests (12→13) and the "twelve/12" references in README/AGENTS.md. All 174 tests green; a headless skirmish run loads the Fencer from JSON and fights to completion.
-- [x] **Expanded the modern roster 8 → 12** (2026-11-18). Added four data-driven modern airframes as JSON in `data/aircraft/` — **Rafale C** (France), **Gripen E** (Sweden), **MiG-29 Fulcrum** (Russia), **J-10C Vigorous Dragon** (China) — completing the geographic picture (the roster was 5 US / 1 EU / 1 RU / 1 CN; now adds France, Sweden, and a second airframe each for Russia and China). Names are designation-first so the derived squadron callsigns read cleanly (`Rafale`, `Gripen`, `MiG-29`, `J-10C`). `Scenarios.ModernBattle` re-balanced to 6 Blue / 6 Red (24 aircraft). Updated the count-pinning tests (`JsonLoadingTests` 8→12, `BattleSmokeTests` 16→24 / 8→12) and the "eight" references in README/AGENTS.md + two code doc comments. All 174 tests green; a headless `--scenario modern` run fields all 24 and fights to a decisive result.
-- [x] **Phase 8 — quick wins** (from the 2026-11-18 second review). All small, self-contained; each verified with a full `dotnet build` + `dotnet test`. All 147 tests green (143 + 4 new), including the Skirmish/ModernBattle canaries + determinism.
-  - **N1 — SAM god-view fix** (`Ground/GroundUnit.cs`, `Weapons/WeaponsSystem.cs`): `SamSite.InEnvelope` now takes a `Vec3` *estimate* (range + altitude band); `SelectTarget` and `Update` gate/keep the target on the fire-control radar's `Contact.EstimatedPosition` (a target whose track is lost or that leaves the envelope *per the estimate* is dropped and re-selected); `TryLaunchSam` now takes a `Contact` and gates + aims the missile's initial velocity on `EstimatedPosition` — mirroring the honest air path (`TryLaunchMissile`). The SAM no longer reads the target's true state.
-  - **N2 — no-god-view tests (4 new):** `WeaponsSystemTests` (`Missile_Launch_Gates_On_The_Contact_Estimate_Not_The_True_Position`, `Gun_Fire_Gates_On_The_Contact_Estimate_Not_The_True_Position`), `GroundTests` (`Sam_Launch_Gates_On_The_Contact_Estimate_Not_The_True_Position`), `PilotTests` (`The_Pilot_Aims_At_The_Contact_Estimate_Not_The_True_Position`). Each builds a contact whose *estimate* is in envelope while the *true* target is out (or in a different direction), so the test fails against god-view code. The SAM one was verified to fail when the true-position gate is temporarily reintroduced, then reverted.
-  - **Determinism-test extension** (`BattleSmokeTests`, `ScaleBenchmarkTests`): `Same_Seed_Produces_Identical_Aircraft_Positions` → `Same_Seed_Produces_Identical_Battle_State` — now compares aircraft, missiles (pos/state/target/decoyed), ground units, ships, bullets, and the full event log (type/message/time). The 100-aircraft `Hundred_Aircraft_Is_Deterministic` extended the same way (missiles/bullets/events). Non-determinism in *any* subsystem is now caught.
+  - **Tests (8 new, terminal 32 → 40, suite 297 → 305):** new `CommandHandlerTests` — single-digit
+    select, two-digit select, number-then-order (the order lands on the right squadron),
+    single-digit-then-order, out-of-range ignored, "0" invalid, the idle-buffer commit pause, and
+    single-digit bounded by the squadron count.
+  - **Battle verification:** terminal-only change (the sim core is untouched), so the canaries are
+    unchanged; the full 305-test suite is green with 0 warnings.
+- [x] **Terminal redraw fix — the frame fits the window for any squadron count** (2026-11-19). The
+      modern scenario (12 squadrons) mis-rendered: the squadron block landed at the top of the
+      screen and the console scrolled every frame. Root cause: the frame is header + map +
+      "Squadrons:" + one line per squadron + "Events:" + 5 events + controls, but the map was sized
+      with `mapRows = max(8, W − 15)` — a constant tuned for the 4-squadron skirmish (15 lines of
+      chrome). With 12 squadrons the chrome is 21 lines, so the frame was 6 lines taller than the
+      window every frame → the console scrolled and the full-screen redraw misaligned. (The long
+      "Eurofighter" label was a red herring: 11 chars fits the 12-char name field, and the line is
+      ~83 chars < the 110-col frame, so no wrapping.)
+  - **`Program.FitFrame(windowHeight, squadronCount)`** (new, `internal`): the map gets whatever
+    rows are left after the chrome (which grows with the squadron count) and a 2-line margin; the
+    event log shrinks if the window is too short for the map's 4-row floor. The frame (`mapRows +
+    eventLines + N + 4`) is always ≤ the window. Skirmish in a 24-row window still gets (9, 5) — the
+    old display, unchanged.
+  - **`IsoRenderer`** gains a `maxEvents` ctor param (default 5); `RenderFrame` shows the most
+    recent `maxEvents` events.
+  - **Tests (8 new, terminal 24 → 32, suite 289 → 297):** new `FitFrameTests` — the frame fits the
+    window for (24,4), (24,12), (30,12), (40,12), (50,12), (20,4); the skirmish (24,4) → (9,5) is
+    unchanged; `RenderFrame` with `maxEvents: 3` shows the 3 most recent events then the controls
+    line.
+  - **Battle verification:** non-interactive runs never render (guarded by `!redirected`), so the
+    canaries are untouched; the full 297-test suite is green.
+- [x] **Fully data-driven weapons** (2026-11-19). Missiles are now data like aircraft and maps: a
+      `MissileType` is self-describing (name, Fox number, radar-vs-IR flag, tuning), a new missile —
+      even a new guidance category — is a JSON file in `data/missiles/`, not code. The fixed
+      `WeaponKind` enum + `WeaponKinds` helper are gone; the weapons, EW, radio, and sensor code all
+      read the type's own flags.
+  - **`MissileType` self-describing** (`Weapons/Missile.cs`): `Name`, `FoxNumber` (0 = no Fox call,
+    e.g. a SAM), `IsRadarGuided` (drives the EW countermeasure choice, the evasion model, and the
+    seeker's radar state), plus the tuning (speed/ranges/aspect/turn/Pk/fuse/seeker). The
+    `WeaponKind` enum + `WeaponKinds` static class are deleted; the four built-ins
+    (`MissileTypes.Ir/Sarh/Arh/Sam`) are now self-describing data instances, and `MissileTypes.All`
+    feeds the default catalog.
+  - **`MissileCatalog`** (`Weapons/Missile.cs`): the set of missile types available in a battle — a
+    list + case-insensitive name index + `Find(name)` + `FindIr()` (the first non-radar-guided, for
+    the sensor's IR lock) + `Default` (the four built-ins). Held by `BattleSimulation` (init
+    property, default `MissileCatalog.Default`) and `Scenario` (init property +
+    `WithMissileCatalog`; `WithArea` preserves it). This is the injection point: a new missile is a
+    data instance, not code.
+  - **`MissileTypeLoader`** (`Weapons/MissileTypeLoader.cs`, new): mirrors `AircraftModelLoader` —
+    `Load`/`LoadJson`/`LoadDirectory` → `MissileCatalog`. The four shipped missiles move to
+    `data/missiles/{ir,sarh,arh,sam}.json` with the exact built-in stats.
+  - **`Loadout`** (`Aircraft/Loadout.cs`): the fixed `IrMissiles`/`SarhMissiles`/`ArhMissiles`
+    fields are replaced by a `List<MissileLoad>` (type + count, one entry per type) with
+    `WithMissile(type, count)` (fluent), `Count(type)`, `Consume(type)` (reference equality on the
+    shared catalog instances), and `HasAirToAirWeapons` = guns || any missile. Guns/countermeasures
+    stay as simple counts.
+  - **`AircraftModel`** (`Aircraft/AircraftModel.cs`): the fixed count fields become
+    `List<MissileLoadSpec>` (name + count) — the airframe's JSON *names* its missiles, resolved
+    against the battle's catalog by `CreateLoadout(MissileCatalog)` (an unresolvable name is
+    skipped). `AircraftModelLoader` maps the `missiles` array; the thirteen `data/aircraft/*.json`
+    files now carry `"missiles": [{"name": …, "count": …}]` instead of
+    `irMissiles`/`sarhMissiles`/`arhMissiles`.
+  - **Consumers read the type, not a kind:** `WeaponsSystem.TryLaunchMissile(launcher, contact,
+    MissileType)` (fire gate + `Loadout.Count/Consume`); `EvasionFactor` keys off `!IsRadarGuided`;
+    the EW countermeasure choice (`isIr = !IsRadarGuided`); the sensor's IR lock uses the catalog's
+    `FindIr()` (null-safe); the SAM site resolves its missile from the catalog (`Find("SAM") ??
+    MissileTypes.Sam`); the pilot's `ChooseWeapon` = the loadout's missiles in envelope, longest
+    launch range first (the same ARH → SARH → IR order the default stats imply), and the Fox call
+    uses `type.FoxNumber`.
+  - **Terminal:** `Program` locates `data/missiles` (new `LocateMissilesDataDir`, mirroring the
+    aircraft walk) and loads the catalog into the scenario (falling back to the built-ins with a
+    stderr warning if the directory is missing); the squadron status line shows the loadout's
+    missiles from the `Missiles` list.
+  - **Tests (3 new, core 263 → 265, suite 287 → 289):** `JsonLoadingTests` (missile round-trip +
+    empty throws + all four shipped files load with plausible values, via a new
+    `TestData.MissilesDataDir()`); the two `WeaponKind` theories restructured to `MissileType`
+    (`PilotTests` Fox calls, `RadioTests` Fox numbers — the latter drops the non-missile `Gun` row,
+    −1); `ScenarioTests`/`WeaponsSystemTests`/`ScaleBenchmarkTests` converted to the new
+    `Loadout`/`MissileLoadSpec` API.
+  - **Battle verification** (seed 20261116, 20000 ticks): the JSON stats exactly match the
+    built-ins, so both canaries are **byte-identical** to the `86899d2` baseline — modern: Blue wins
+    (Blue 1 / Red 0, 5 kills / 18 crashes, 00:10:11); Skirmish: in progress at 20000 ticks (Hawkeye
+    loitering), as before.
+- [x] **Per-airframe default weapons (hardpoints)** (2026-11-19). Every aircraft used to carry the
+      *same* scenario-wide loadout (600 gun rounds / 4 IR / 2 SARH / 2 ARH), so an F-35 and a MiG-29
+      fought identically. Now each airframe defines its own default weapons in `AircraftModel` + its
+      JSON, and `Scenario.Build` derives each aircraft's `Loadout` from its airframe — so the twelve
+      modern types fight with distinct, realistic loads.
+  - **`AircraftModel`** (`Aircraft/AircraftModel.cs`): six new data fields — `GunAmmo`,
+    `IrMissiles`, `SarhMissiles`, `ArhMissiles` (default 0 = a weaponless airframe) and
+    `Flares`/`Chaff` (default 200 each, matching `Loadout`) — plus `CreateLoadout()`, which builds a
+    fresh `Loadout` from them. A new airframe's weapons are a few JSON numbers, not code.
+  - **`AircraftModelLoader`** (`Aircraft/AircraftModelLoader.cs`): the same six fields on
+    `AircraftModelFile` (camelCase in JSON:
+    `gunAmmo`/`irMissiles`/`sarhMissiles`/`arhMissiles`/`flares`/`chaff`), mapped in `ToModel()`.
+    Omitted weapons default to a weaponless airframe; countermeasures to 200.
+  - **The roster** (`data/aircraft/*.json`): each of the thirteen airframes now carries a realistic
+    profile — 5th-gen (F-35C, F-22, J-20) and the Gripen/J-10C carry IR + ARH (no SARH); the F-15EX
+    carries SARH + ARH (no IR); the multiroles (F-16, F/A-18F, Typhoon, Rafale, Su-35) carry all
+    three; the older MiG-29 carries IR + SARH (no ARH). The Fencer keeps its skirmish load
+    (600/4/2/2) so the prototype battle is unchanged.
+  - **`Scenario`** (`Scenario.cs`): `SquadronSpec.Loadout` is now **optional** (`Loadout?`, no
+    longer `required`) — when null, `Build()` gives each aircraft `spec.Model.CreateLoadout()`; an
+    explicit loadout still overrides (e.g. a special mission load). `Skirmish` and `ModernBattle` no
+    longer pass a shared loadout; each type fields its own.
+  - **Tests (4 new, core 259 → 263, suite 283 → 287):** new `ScenarioTests` (`CreateLoadout` builds
+    from the model; `Build` derives from the airframe when no loadout is given; `Build` honours an
+    explicit override; the modern battle's F-35 and F-15 carry their own distinct loads) + extended
+    `JsonLoadingTests` (weapon fields round-trip, omitted weapons default to weaponless, every
+    shipped airframe carries a gun + ≥1 AAM).
+  - **Battle verification** (modern, seed 20261116, 20000 ticks): the distinct loads change the
+    outcome — now **Blue wins** (Blue 1 / Red 0 surviving, 5 kills / 18 crashes, 00:10:11),
+    converging cleanly with no exceptions. All three Fox calls + the Guns call still appear. The
+    Skirmish (Fencer) is byte-identical to before (its load is unchanged).
+- [x] **"Guns guns guns" — the cannon call** (2026-11-19). Pilots used to fire their cannon
+      silently; now a pilot calls **"Guns guns guns"** the moment it starts a gun attack, so the net
+      (and the HUD / TacView) shows when guns are being used.
+  - **`FireGuns` reports** (`Weapons/WeaponsSystem.cs`): `FireGuns` changed `void` → `bool` — it
+    returns whether rounds were actually fired this tick (in envelope + aspect + ammo). All existing
+    callers stay source-compatible (they ignore the return); the pilot captures it.
+  - **`Radio`** (`AI/Radio.cs`): new `RadioCallKind.Guns` with the static phrase `"Guns guns guns"`
+    (no placeholder — a new call is a new enum value + a new phrase entry, not a new type).
+  - **`Pilot`** (`AI/Pilot.cs`): two new bool fields — `_firingGuns` (set in `DoAttack` from
+    `FireGuns`, reset at the top of `Update`) and `_firingGunsLastTick` (remembered after
+    `RadioCall`). The Guns call fires on the **rising edge** — `_firingGuns && !_firingGunsLastTick`
+    — so it is made **once per gun-attack episode**, not once per firing tick (the cannon fires
+    continuously every tick in range; without the edge it would spam the net). Emitted in
+    `RadioCall` **in addition to** the tactical call, after the Fox call — a gun attack never
+    preempts "Weapons free" or a contact call-out. Not squadron-deduped: each pilot calls its own
+    gun attack. No RNG → deterministic.
+  - **Tests (4 new, core 255 → 259, suite 279 → 283):** `RadioTests` (the Guns static phrase),
+    `WeaponsSystemTests` (`FireGuns_Reports_Whether_Rounds_Were_Fired` — true in envelope, false out
+    of range / out of ammo), `PilotTests` (`A_Guns_Call_Is_Made_Once_Per_Gun_Attack_Not_Every_Tick`
+    — the cannon fires every tick but the call is made exactly once), and `BattleSmokeTests`
+    (`Full_ModernBattle_Makes_Guns_Calls` — the seeded battle calls "Guns guns guns").
+  - **Battle verification** (modern, seed 20261116, 20000 ticks): the Guns call uses **no RNG**, so
+    the outcome is **identical** to the Fox-commit baseline — **Red wins** (Blue 0 / Red 1
+    surviving, 1 kill / 22 crashes, 00:06:35), converging cleanly with no exceptions. "Guns guns
+    guns" appears in the battle.
+- [x] **All three Fox calls + the other AAM guidance types** (2026-11-18). Pilots now fire all three
+      air-to-air missile guidance types and call the matching launch ("Fox 1/2/3"), so a battle
+      exercises real BVR + medium + short-range weapons instead of IR-only.
+  - **`WeaponKind` restructured** (`Weapons/Missile.cs`): `Gun`, `IrMissile` (Fox 1), `SarhMissile`
+    (Fox 2), `ArhMissile` (Fox 3), and a new `SamMissile` (the ground SAM gets its own kind so
+    `ArhMissile` is free for the active-radar AAM; the SAM's `Kind` moved `ArhMissile` →
+    `SamMissile`). New `WeaponKinds` static helper centralizes the data-driven mapping:
+    `IsRadarGuided()` (SARH/ARH/SAM), `FoxNumber()` (1/2/3, else 0), `MissileTypeFor(kind)`,
+    `MissileCount(loadout, kind)`, `ConsumeMissile(loadout, kind)` — so the radar-vs-IR and
+    Fox-number logic lives in one place instead of being scattered across weapons/EW/radio.
+  - **New `MissileTypes`** (`Weapons/Missile.cs`): `Sarh` (1200 m/s, 24 km range, 12 km launch, 0.9
+    rad aspect, turn 14, Pk 0.6) and `Arh` (1500 m/s, 30 km range, 18 km launch, 1.0 rad aspect,
+    turn 11, Pk 0.55). Radar seekers track from further out than IR but with more error.
+    `Missile.RadarState` now reports `Track` for any radar-guided missile in its seek phase (was
+    ARH-only).
+  - **`Loadout`** (`Aircraft/Loadout.cs`): added `SarhMissiles`; repurposed `ArhMissiles` from
+    "anti-radiation" to "active-radar-homing AAM"; `HasAirToAirWeapons` = guns || IR || SARH || ARH
+    (all three are air-to-air weapons the pilot can fire).
+  - **Weapons + pilot** (`Weapons/WeaponsSystem.cs`, `AI/Pilot.cs`): `TryLaunchMissile` handles all
+    three AAM kinds via the shared helpers; `ChooseWeaponKind`/`InWeaponEnvelope` consider all three
+    (prefers the longest-range in envelope: ARH → SARH → IR as it closes). Radar-guided missiles are
+    countered by chaff + radar-on, IR by flares (the existing EW logic already keyed off `Kind ==
+    IrMissile`, so unchanged).
+  - **Fox call** (`AI/Radio.cs`, `AI/Pilot.cs`): new `RadioCallKind.Fox` with a `"Fox {fox}"`
+    phrase. On a successful launch the pilot records the kind (`_launchedThisTick`, set in
+    `DoAttack`, cleared each tick) and `RadioCall` emits the Fox call **in addition to** the
+    tactical call — the contact picture is always refreshed first, then the tactical call (missile
+    inbound > new contact > state transition, at most one), then the Fox call. A launch never
+    preempts "Weapons free" or a contact call-out. Not squadron-deduped: each pilot calls its own
+    launch. No RNG → deterministic.
+  - **Scenarios** (`Scenario.cs`): Skirmish + ModernBattle loadouts are now a modern mix `new
+    Loadout(gunAmmo: 600, irMissiles: 4, sarhMissiles: 2, arhMissiles: 2)`. **Terminal**
+    (`IsoRenderer.cs`): the squadron status line shows all three (`NIR NSAR NARH NG`).
+  - **Tests (14 new, core 241 → 255, suite 265 → 279):** `RadioTests` (Fox phrase substitution + the
+    `FoxNumber` guidance→number mapping), `WeaponsSystemTests` (SARH + ARH launch in envelope,
+    radar-guided missile reports `Track` while seeking), `PilotTests` (a Theory pinning each kind →
+    its Fox call, and that a Fox call is made *in addition to* the tactical call), and
+    `BattleSmokeTests` (`Full_ModernBattle_Makes_All_Three_Fox_Calls` — the seeded battle calls Fox
+    1, 2, and 3).
+  - **Battle verification** (modern, seed 20261116, 20000 ticks): the new weapons change the outcome
+    — now **Red wins** (Blue 0 / Red 1 surviving, 1 kill / 22 crashes, 00:06:35), converging cleanly
+    with no exceptions. All three Fox calls appear in the battle.
+- [x] **Pilot chatter / communications** (2026-11-18). Pilots now talk over the tactical net: radio
+      calls are emitted as `SimEventType.Radio` sim events, data-driven, honest, and deterministic.
+  - **`Radio`** (`AI/Radio.cs`, new): `RadioCallKind` (Bandit, Contact, MissileInbound, Break,
+    WeaponsFree, WeaponsHeld, Rtb, Reform) + a `Phrases` table (plain data — a new call is a new
+    enum value + a new phrase entry, not a new type) + `Phrase(kind, clock, missile)` (substitutes
+    `{clock}` / `{missile}`) + `ClockPosition(ownHeading, ownPos, contactPos)` (12 = ahead, 3 =
+    right, 6 = behind, 9 = left, relative to the pilot's own heading).
+  - **`Pilot`** (`AI/Pilot.cs`): `Update` split into `Update` (dead check → capture `prevState` →
+    `UpdateBody` → `RadioCall`) + `UpdateBody` (the original body, keeps its early returns). At most
+    one call per tick, by priority: (1) transition into Evade → `MissileInbound` (with the inbound
+    missile's type name) or `Break`; (2) a new enemy contact in the pilot's own picture → `Bandit`
+    for the first contact the squadron reports, else `Contact` with the clock position (squadron
+    dedup, below); (3) state transition → `WeaponsFree` (→Attack), `WeaponsHeld` (Attack→Reform),
+    `Reform` (other→Reform), `Rtb` (→Rtb).
+  - **Squadron dedup** (2026-11-18): contact call-outs are deduped at the squadron level
+    (`Squadron.ReportedContacts`, grow-only). The first pilot to detect a contact makes the call;
+    the rest of the squadron (who see the same contact via the data link) stay silent, so a contact
+    is called out once, not once per pilot. Verified by A/B on the modern battle: contact calls drop
+    3992 to 48 (total radio 4339 to 395) with the battle outcome unchanged.
+  - **Honest sensing:** contacts come from `Aircraft.Contacts` (own sensors + data link); the clock
+    is derived from the contact's *estimated* position; the missile name is a known weapon spec
+    (intel); state calls are the pilot's own state. No god view.
+  - **Determinism:** the calls use **no RNG** — they are a pure function of the (deterministic)
+    state, so they never shift the sim's RNG sequence and the battle dynamics are unchanged.
+    Verified by A/B: modern, seed 20261116, 20000 ticks → identical outcome with and without the
+    feature (Blue wins, 1 surviving, 7 kills / 16 crashes).
+  - **Surfaced:** the terminal HUD highlights radio calls in cyan (`IsoRenderer`); the TacView
+    exporter emits them as `Message` events (no exporter change needed — it emits all events).
+  - **Tests (24 new, core 217 → 241, suite 241 → 265):** `RadioTests` (phrase table + placeholder
+    substitution + clock-position math, 15) and 9 new `PilotTests` (bandit on a new contact,
+    contact-with-clock on a second, squadron dedup so one pilot calls out a shared contact,
+    missile-inbound, weapons-free, weapons-held, RTB, honest-sensing clock follows the estimate not
+    truth, and silence when nothing changes).
+  - **Known trade-off (pre-existing, not introduced here):** the TacView exporter writes every
+    `Message`/`Destroyed` event with a hardcoded `0` time prefix, so events appear at the start of a
+    replay rather than at their actual times. Affects all events, not just radio; deferred.
+- [x] **Full 21-maneuver wiring + game-loop fix** (2026-11-18). The CFM commit gave pilots 21
+      maneuver *profiles*, but the selection logic only reached 8 of them. This closes the gap, plus
+      a terminal game-loop bug:
+  - **Game loop** (`Terminal/Program.cs`): `RunInteractive` truncated the fractional tick every
+    frame (`(int)(elapsed * speed / Tick)`), so at 1× speed the sim ran at roughly half rate (a 50
+    ms frame is half a tick, and the remainder was discarded). Now a fractional accumulator carries
+    the remainder between frames (capped at 2000 ticks to avoid a spiral of death).
+  - **Evade** (`Pilot.SelectEvadeManeuver`): full decision tree over aspect/range/speed/altitude —
+    behind → lag-displacement roll; very close → break (guns defense when low); fast → high yo-yo
+    (high) / flat scissors (low) / rolling scissors or pitchback (mid, by aspect); slow → low yo-yo
+    (close) / unloaded extension (far), or a wings-level flat scissors when too low to dive (safety
+    guard); mid range → scissors (side) or defensive split (ahead); far → defensive spiral.
+  - **Attack** (`Pilot.SelectAttackManeuver`): sandwich when a wingman is attacking the same target
+    (leader high, wingman low); high-side guns pass when the target is above; high-G barrel roll
+    when fast, else barrel roll. `GunsDefense` moved from attack selection to the evade tree — it
+    was unreachable in attack (entering `Attack` requires a weapon in envelope: guns → high-side
+    pass, IR → combat spread).
+  - **Engage**: high yo-yo to shed excess energy when closing from outside the envelope at high
+    speed. **Reform**: 180° repositioning maneuver when the slot is behind (split S from high,
+    immelmann from low, wingover at mid altitude). New public read-only `Pilot.ActiveManeuver` for
+    tests/HUD.
+  - **Tests (20 new, suite 221 → 241):** `PilotTests` now pins every one of the 21 `ManeuverKind`s
+    to the tactical situation that triggers it (12 evade cases, 3 attack, sandwich, 3 reform, engage
+    yo-yo).
+  - **Battle verification** (modern, seed 20261116, 20000 ticks): baseline `b2b097f` = Blue wins, 4
+    surviving, 4 kills / 8 crashes; after = Blue wins, 4 surviving, 1 kill / 11 crashes — total
+    losses identical (12), all crashes "crashed into terrain" (no bugs); the safety guard makes the
+    battle longer (14:28 vs 8:30) with the same final outcome.
+  - **Docs:** README test counts (150 → 217 core, 221 → 241 suite); TODO Tests section PilotTests 8
+    → 31.
+- [x] **Combat flight maneuvers (CFMs)** (2026-11-18). Pilots now execute 21 named combat maneuvers
+      instead of a single hard break. Three parts:
+  - **Roll channel** (`Aircraft.cs`, `FlightModel.cs`, `BattleSimulation.cs`): a new roll axis —
+    `Aircraft.RollAttitude` integrates from `Pilot.RollCommand` (a new command output, reset every
+    tick), separate from the coordinated-turn `Bank`; `IEntity.Roll` is now `WrapAngle(Bank +
+    RollAttitude)`. The flight model clamps the roll rate to `min(5, 1 + v/100)` rad/s, self-rights
+    (`RollAttitude` decays `e^(-1.5·t)`) when the pilot stops rolling, and scales the climb command
+    by `cos(RollAttitude)` (inverted flight flips the climb authority). Additive: at `RollAttitude =
+    0` the existing physics is unchanged.
+  - **Data-driven profiles** (`AI/Maneuvers.cs`, new): `ManeuverKind` (21 + None) +
+    `ControlCommands` (turn/climb/roll/throttle/afterburner) + `Maneuvers.Commands(kind, aircraft,
+    phase, reference, side)` — each maneuver is a timed profile (loops = climb sine-wave + heading
+    change, yo-yos = dive/climb energy conversion, turns = bang-bang toward/away clamped to the 2.2
+    rad/s limit, the 7 roll-based ones use the roll channel). No per-type classes; a new maneuver is
+    data, not a subclass.
+  - **Pilot wiring** (`AI/Pilot.cs`): `DoEvade` selects an evasion maneuver by situation (missile
+    behind → lag-displacement roll; very close → break, or guns defense when low; fast → high yo-yo
+    / pitchback / scissors by altitude and aspect; slow → low yo-yo / unloaded extension, or a
+    wings-level turn when too low to dive; mid range → split or scissors; else → defensive spiral)
+    with the old hard break as fallback; `DoAttack` runs a combat spread after a missile launch and
+    a guns attack (sandwich when a wingman is on the same target, high-side pass, or barrel roll) at
+    guns range; `DoEngage` sheds excess energy with a high yo-yo when closing from outside the
+    envelope; `Reform` runs a 180° repositioning maneuver (split S / immelmann / wingover) when the
+    slot is behind; `ClearManeuver()` on every state/order transition.
+  - **Tests (47 new, suite 174 → 221):** 4 roll-channel tests in `FlightModelTests` (integrates,
+    rate-limited by speed, self-rights, inverted flips climb), 42 profile-shape tests in new
+    `ManeuverTests` (durations, turn clamp, determinism, toward/away direction, scissors
+    alternation, power levels, roll channel, yo-yos, loops, situation-dependent profiles), 2
+    pilot-execution tests in `PilotTests` (missile behind → lag-displacement roll; guns range →
+    barrel-roll attack). The honest-aim test was updated (not the behavior): the true target moved
+    to due west so the post-launch spread direction distinguishes the estimate from the truth.
+  - **Battle dynamics:** expected outcome shifts, verified against a `5835fa8` worktree baseline —
+    skirmish: 3 kills / 8 crashes / Red 1 surviving → 4 kills / 8 crashes / Red 0 (crash count
+    unchanged, no new ground strikes); modern: Red wins (12 kills / 11 crashes) → Blue wins (15
+    kills / 7 crashes) — better evasion → fewer crashes, more effective attacks → more kills. Both
+    battles still complete deterministically.
+- [x] **Moved the Fencer to JSON — full roster uniformity** (2026-11-18). The Fencer (the skirmish
+      default + physics-test fixture) was the one aircraft defined in code
+      (`AircraftModels.Fencer`); it now lives in `data/aircraft/fencer.json` with the exact same
+      stats, so the whole roster is uniform JSON (13 files) and the `AircraftModels` code constant
+      is gone. `Scenarios.Skirmish` now takes the model as a parameter (`Skirmish(AircraftModel
+      fencer, int seed)`) — the core library stays location-agnostic and never resolves `data/`
+      paths itself; the terminal app loads `fencer.json` (new `CreateSkirmishScenario`, reusing
+      `LocateAircraftDataDir`) and the tests use a new shared `TestData` helper (`AircraftDataDir()`
+      + cached `Fencer()`), which also absorbs the duplicated private `AircraftDataDir()` copies in
+      `JsonLoadingTests`/`BattleSmokeTests`. All 16 `Skirmish(` call sites + 6 direct Fencer refs
+      updated. `ModernBattle` is unchanged in behavior (it fields the same 12 types; the Fencer is
+      simply not fielded there). Updated the count-pinning tests (12→13) and the "twelve/12"
+      references in README/AGENTS.md. All 174 tests green; a headless skirmish run loads the Fencer
+      from JSON and fights to completion.
+- [x] **Expanded the modern roster 8 → 12** (2026-11-18). Added four data-driven modern airframes as
+      JSON in `data/aircraft/` — **Rafale C** (France), **Gripen E** (Sweden), **MiG-29 Fulcrum**
+      (Russia), **J-10C Vigorous Dragon** (China) — completing the geographic picture (the roster
+      was 5 US / 1 EU / 1 RU / 1 CN; now adds France, Sweden, and a second airframe each for Russia
+      and China). Names are designation-first so the derived squadron callsigns read cleanly
+      (`Rafale`, `Gripen`, `MiG-29`, `J-10C`). `Scenarios.ModernBattle` re-balanced to 6 Blue / 6
+      Red (24 aircraft). Updated the count-pinning tests (`JsonLoadingTests` 8→12,
+      `BattleSmokeTests` 16→24 / 8→12) and the "eight" references in README/AGENTS.md + two code doc
+      comments. All 174 tests green; a headless `--scenario modern` run fields all 24 and fights to
+      a decisive result.
+- [x] **Phase 8 — quick wins** (from the 2026-11-18 second review). All small, self-contained; each
+      verified with a full `dotnet build` + `dotnet test`. All 147 tests green (143 + 4 new),
+      including the Skirmish/ModernBattle canaries + determinism.
+  - **N1 — SAM god-view fix** (`Ground/GroundUnit.cs`, `Weapons/WeaponsSystem.cs`):
+    `SamSite.InEnvelope` now takes a `Vec3` *estimate* (range + altitude band); `SelectTarget` and
+    `Update` gate/keep the target on the fire-control radar's `Contact.EstimatedPosition` (a target
+    whose track is lost or that leaves the envelope *per the estimate* is dropped and re-selected);
+    `TryLaunchSam` now takes a `Contact` and gates + aims the missile's initial velocity on
+    `EstimatedPosition` — mirroring the honest air path (`TryLaunchMissile`). The SAM no longer
+    reads the target's true state.
+  - **N2 — no-god-view tests (4 new):** `WeaponsSystemTests`
+    (`Missile_Launch_Gates_On_The_Contact_Estimate_Not_The_True_Position`,
+    `Gun_Fire_Gates_On_The_Contact_Estimate_Not_The_True_Position`), `GroundTests`
+    (`Sam_Launch_Gates_On_The_Contact_Estimate_Not_The_True_Position`), `PilotTests`
+    (`The_Pilot_Aims_At_The_Contact_Estimate_Not_The_True_Position`). Each builds a contact whose
+    *estimate* is in envelope while the *true* target is out (or in a different direction), so the
+    test fails against god-view code. The SAM one was verified to fail when the true-position gate
+    is temporarily reintroduced, then reverted.
+  - **Determinism-test extension** (`BattleSmokeTests`, `ScaleBenchmarkTests`):
+    `Same_Seed_Produces_Identical_Aircraft_Positions` → `Same_Seed_Produces_Identical_Battle_State`
+    — now compares aircraft, missiles (pos/state/target/decoyed), ground units, ships, bullets, and
+    the full event log (type/message/time). The 100-aircraft `Hundred_Aircraft_Is_Deterministic`
+    extended the same way (missiles/bullets/events). Non-determinism in *any* subsystem is now
+    caught.
   - **N3 — removed dead `BattleSimulation.ThreateningSam`** (no callers since X10).
-  - **Housekeeping:** `AGENTS.md` line updated (repo on Gitea + CI, no longer "no git repo yet and no CI"); new CI workflow `.github/workflows/ci.yml` (`dotnet build` + `dotnet test` on push to `main` + PRs, .NET 10 SDK, `ubuntu-latest`).
-- [x] **Phase 7 — close the Latent section (X10–X13).** The four remaining Latent items, together. All 143 tests green (141 + 2 new), including the Skirmish canary + determinism; a 20 000-tick headless battle still converges to a decisive outcome.
-  - **X10 — honest MAW / RWR positions** (`ElectronicWarfareSuite.cs`, `Pilot.cs`): the suite now computes an *estimated* position for the inbound missile (`InboundMissileEstimate`) and the tracking ground emitter (`GroundRwrEstimate`) — a bearing + rough-range measurement with sensor error (MAW ±3.4° bearing, range err 100 + dist·0.05; RWR ±2.9°, 100 + dist·0.03), each smoothed into a `Track` (velocityGain 0.3) and reset when the tracked object disappears. The pilot's `DoEvade` now takes the MAW estimate (a `Vec3`) instead of the `Missile`, and SAM-avoidance uses the RWR estimate instead of the site's true position (only the missile's `LaunchRange` comes from intel). The `ew?.InboundMissileEstimate ?? threat.Pos` fallback only hits aircraft without an EW suite, which the built-in scenarios never create. The estimates draw on the sim RNG, so the battle outcome shifts — the canary (casualties) + determinism (same seed ⇒ identical) stay green.
-  - **X11 — track persistence / coasting** (`SensorSystem.cs`, `GroundSensorSystem.cs`): `Track` gains a `Source` field (the sensor that last updated it; the missile seeker leaves it unset). Both sensor systems now coast tracks that were *not* updated this tick: a temporarily-masked target stays in the contact list for a 3 s window, predicted forward on its last velocity (quality decays `0.3·(1 − gap/window)` so a stale track loses any data-link tie to a fresher allied contact), then dropped. A destroyed (or vanished) target's track is dropped immediately — coasting it would leave a ghost contact the pilot could waste a missile on. Coasting is pure prediction (no RNG), so determinism is preserved. **2 new tests** in `SensorSystemTests` (`Masked_Target_Coasts_Then_Drops`, `Destroyed_Target_Drops_Immediately_No_Ghost`).
-  - **X12 — one-tick jamming lag** (`BattleSimulation.cs`, `SensorSystem.cs`, `GroundSensorSystem.cs`): a comment in the tick-order note + at the jamming read sites explains the deliberate one-tick lag (sensors read the *previous* tick's jammer state, since the EW suites that set it run later) and why it must not be "fixed" by reordering the EW suites before the sensors (the RWR depends on the sensor picture, which depends on the jamming, which depends on the RWR — reordering would close a feedback loop). No behavior change.
-  - **X13 — projectile terrain + map bounds** (`WeaponsSystem.cs`): `StepMissiles` and `StepBullets` now check terrain (`Pos.Z ≤ Terrain.HeightAt` → destroyed, "hit the ground") and map bounds (outside the area → destroyed, "left the battle area"), matching the aircraft's terrain handling (single endpoint `HeightAt`, not a ray-march). The one affected test (`Missile_Guidance_Turns_Toward_The_Target`) launched from the map corner, where the seeker's small position error drifted the missile out of bounds; it now launches from the map center (geometry unchanged).
-- [x] **Phase 6 — terrain.** X1–X4 + sample heightmap maps, together, with the cheap data guards X5–X9 (X10–X13 were left open then; done in Phase 7):
-  - **X1 — heightmap `[y][x]` convention** (`Terrain.cs`, `MapLoader.cs`): `HeightmapTerrain.HeightAt` now indexes `[y][x]` (first dim = row = y, second = column = x), matching `MapLoader`'s `heights[r,c] = Grid[r][c]` fill; the convention is documented on both. A `[y][x]` grid is no longer read rotated 90°.
-  - **X2 — ground Z-sync** (`GroundUnit.cs`, `Scenario.cs`): new `GroundUnit.SyncToTerrain(sim)` snaps Z to `Terrain.HeightAt + AntennaHeight` (a new virtual property; `GroundRadar`/`SamSite` override it to their `Height`), called every tick for all live units (mobile or fixed) and at `Scenario.Build` so the Z is correct from the first sensor pass. On flat maps a ground unit's Z moves 0 → antenna height (100/50 m) — small and correct; the canary/determinism tests don't assert ground Z, so they stay green.
-  - **X3 — AGL clutter** (`GroundSensorSystem.cs`): the clutter gate compares `a.Altitude - Terrain.HeightAt(a.Pos)` (AGL) against 30 m, so a target 30 m above a ridge is cluttered regardless of its MSL altitude.
-  - **X4 — horizontal radar horizon** (`GroundSensorSystem.cs`): the horizon is compared against the horizontal (X-Y) range, not the 3-D slant; `RadarHorizon` is documented as a horizontal distance. (Residual: a radar on a mountain uses its antenna height, not MSL, for the horizon — conservative, pre-existing.)
-  - **X5–X9 — data guards:** `Weather.SeaLevelDensity` clamps the kelvin denominator (X5); `HeightmapTerrain` ctor validates the grid + `cellSize > 0` (X6); `Math.Pow(Math.Max(0, Rcs), 0.25)` in both sensor systems (X7); `GeoTransform` ctor validates `|originLat| < 90°` (X8); `MapLoader` throws descriptive `InvalidDataException`s for short bases and ragged/zero-column heightmap grids (X9).
-  - **Sample maps:** `data/maps/ridge.json` (a north-south ridge, 10×10 grid @ 4 km cells, peak 1500 m at x = 20 km) and `data/maps/hills.json` (an asymmetric hill, peak 1000 m at grid[7][3] — the transposed location is 0, so it doubles as the X1 regression test).
-  - **Terminal:** new `--map <path|name>` flag — a bare name resolves to `data/maps/<name>.json` by walking up from the app base directory (so `--map ridge` works); `Scenario.WithArea(BattleArea)` is the override path (`BattleSimulation.Area` is init-only).
-  - **Tests (10 new, suite now 141):** `TerrainTests` — X1 transposition (direct grid + the hills map), ridge orientation, X2 Z-sync (1100 m = 1000 m peak + 100 m antenna), X3 AGL clutter (10 m AGL over a ridge is cluttered; 100 m AGL is detected), X4 horizon (50 km in / 100 km out of the ~82 km horizon), X6 zero-`cellSize` throws, X9 short-base + ragged-grid throw, both sample maps load with the right peak, and a Skirmish-on-ridge 2000-tick smoke (asserts surviving aircraft, not `BattleOver`). All 141 tests green, including the Skirmish canary + determinism.
-- [x] **Phase 5 — scale pass.** D2 + D3 + D4 (L7 was already done in Phase 3) together, with a 100-aircraft benchmark test. Baseline (100 Fencers, 25 squadrons × 4, no ground/ships, 40 km flat modern map): **16.55 ms/tick** — sensors 13.60, datalink 2.98, pilots 1.31, ew 0.61, physics 0.10, weapons 0.03. After the pass: **3.61 ms/tick (~4.6×)** — sensors 1.98, datalink 0.42, ew 0.18, pilots 0.39, physics 0.10, weapons 0.02.
-  - **D2 — O(n²) LOS ray-march** (`SensorSystem`, `GroundSensorSystem`): a `FlatTerrain` fast path (exact — on a flat map a line between two airborne points is never occluded, so no marching) + a 128-sample cap on the ray-march so a distant pair on a heightmap map can't force an unbounded number of samples. The O(N²) *pair* loop remains (it's the honest-sensing cost), but each pair is now O(1) instead of O(range/500 m).
-  - **D3 — EW RWR O(N²)** (`BattleSimulation`, `ElectronicWarfareSuite`): the RWR is inverted into two "tracked id → first tracker" maps (air + ground) built once per tick after the sensors (`BuildRwrPictures`, tick step 3b); each suite's RWR is an O(1) lookup. A sensor-generation counter (`BumpSensorGeneration` at the end of each sensor update) makes the suite rebuild lazily when the sensors have run, so direct `ew.Update(sim)` calls (as in the unit tests) stay correct.
-  - **D4 — linear-scan lookups** (`BattleSimulation`): `GetAircraft`/`GetGroundUnit`/`GetShip` now use lazily-rebuilt id dictionaries (rebuilt only when the list count changes — aircraft/ground/ships are added in setup and never removed, they die in place).
-  - **DataLink** (part of the scale pass): each faction's shared picture is precomputed once per tick (`BuildFactionPicture`) instead of re-merging it for every data-linked airframe — O(N²·C) → O(N·C). The merge is an associative "best quality, first wins ties" reduction with the same contact key order, so every airframe's `Contacts` list is identical to before (determinism preserved).
-  - **Tests (2 new, suite now 131):** `ScaleBenchmarkTests` — a 100-aircraft per-tick time budget (15 ms/tick over 2000 ticks after a 200-tick warmup; the pre-Phase-5 16.5 ms/tick would fail, so it guards the regression) and a 100-aircraft determinism check (same seed ⇒ identical positions/alive). All 131 tests green, including the Skirmish canary + determinism tests.
-- [x] **Phase 4 — data-driven breadth.** Wired the eight `data/aircraft/*.json` files into a runnable multi-type, era-appropriate (Modern) battle:
-  - **Core:** `AircraftModelLoader.LoadDirectory(dir)` loads every `*.json` in a directory keyed by model name (the eight shipped files are single objects, so this is the roster path — `LoadRoster` stays for a future array-format file). `Scenarios.ModernBattle(roster, seed)` fields all eight types in a balanced split (Blue: F-22 / F-35C / F-15EX / F-16; Red: Su-35 / J-20 / F/A-18F / Typhoon), two aircraft each = 16 total, spread along a diagonal toward the center, all `Engage`. Types missing from the roster are simply not fielded. The Skirmish's ground/ship setup was extracted into shared `StandardGroundUnits()`/`StandardShips()` helpers used by both scenarios (Skirmish behavior unchanged).
-  - **Terminal:** `--scenario <name>` flag (`skirmish` default / `modern`); `modern` locates `data/aircraft` by walking up from the app base directory and builds `ModernBattle`.
-  - **Tests (3 new, suite now 129):** `LoadDirectory` returns all eight with the exact JSON names; `ModernBattle` fields 8 types / 16 aircraft / 8 per faction with the correct models; a full `ModernBattle` smoke test (60k-tick cap) fights to a winner with casualties. The Skirmish canary stays green.
-- [x] **Phase 3 — batch the Low items (L1–L19).** All 18 remaining (L18 was already done in Phase 1), in five groups, each verified with a full `dotnet build` + `dotnet test` (126 green throughout):
-  - **Terminal/CLI (L1–L4):** dangling `--ticks`/`--seed`/`--tacview` now fail loudly + unknown args fail (L1); renderer `cols` = `FrameWidth` (L2); `mapRows` derived from `Console.WindowHeight` via `SafeWindowHeight` (L3); `SpeedChange` accumulates from held keys and is applied as capped ×2/×0.5 steps (L4).
-  - **Battle core (L5, L7, L8):** `RecordStartingAircraft()` + a wipeout condition that ignores factions that started with zero aircraft (L5); insertion-ordered `_pilotOrder`/`_ewOrder` lists the tick iterates (L7); `AllEntities` returns a materialized snapshot (L8).
-  - **Pilot (L6, L10):** `EnterEngage` honors `SquadronOrder.TargetId` (adopt if a detected enemy, else fall back) (L6); stall-recovery comment corrected to match the model's forced dive (L10).
-  - **Flight model (L11, L12):** induced drag uses the capped `clDrag = min(cl, ClAlpha·StallAoA)` (L11); speed-clamp lower bound is `Math.Min(40, MaxSpeed)` (L12).
-  - **Weapons (L13–L16):** `LoadFactor` guarded for `dt = 0` (L13); `Travelled` accumulates at the design speed so the budget burns at the rate the data implies (L14); stale `SeekerTrack` reset on re-acquire after a long coast (L15); proximity fuse tests the missile's segment against the target's swept path via `Aircraft.PrevPos` (L16).
-  - **Shared/data/docs (L9, L17, L19):** new `Movement.StepWithEdgeReversal` helper shared by `Ship`/`GroundUnit` (L9); `clAlpha`/`stallAoA` added to the aircraft JSON schema (default 6.0 / 0.35, existing files unchanged) (L17); `Aircraft.Velocity` documented as air-relative (L19).
-  - Behavior-affecting fixes (L11/L12/L14/L15/L16) kept the full suite green — the canary asserts *casualties* and is robust to the RNG reshuffle.
-- [x] **Phase 2 — TacView export.** `TacViewExporter` (`src/AirCombat.Core/TacView/TacViewExporter.cs`) emits the **ACMI** format (`text/acmi/tacview` v2.2) — the only format TacView reads for replay (the TODO's "tacview.log" was a loose reference; the real one is TacView's app debug log). It's a pure **observer** of `BattleSimulation` (reads state, never mutates, never touches the sim RNG → determinism preserved). Per tick it writes a `#time` frame, a record for every live entity (hex id + `T=lon|lat|alt|roll|pitch|yaw` in **degrees** + `Type`/`Name`/`Color`/`Coalition` + kind-specific props: throttle/afterburner/fuel/AoA/radar for aircraft, `Parent` for missiles, radar for ground, fuel for ships), a `Destroyed` event for each object that died, and new sim events as `Message` events; the header carries `ReferenceTime`/`Theater` (map) and the first frame carries the weather. `--tacview <file>` in the terminal (both interactive + non-interactive loops) + the path in the summary. **6 parse tests** in `TacViewExporterTests` (header, one frame per tick, valid geo/attitude near the map origin, missile/ground/ship records, events, byte-identical determinism); suite now **126 tests**, all green. Verified a real 3000-tick export by hand (13 MB, well-formed). Known trade-off: writes every live entity every tick → large files for full battles (delta-encoding deferred).
-- [x] **Phase 1 — subsystem unit tests.** Grew the suite from 3 files / 21 tests to **12 files / 120 tests** (all green in ~10 s): `FlightModelTests` (17), `SensorSystemTests` (10), `ElectronicWarfareTests` (4), `WeaponsSystemTests` (10), `PilotTests` (8), `SquadronTests` (7), `GroundTests` (8), `JsonLoadingTests`, `Vec3MathUtilTests`, plus the existing `GeoTransformTests`/`EntityModelTests`/`BattleSmokeTests`. Assertions are directional/bounded so they pin intended behavior without brittleness. Along the way the tests surfaced and fixed **P1** (pilot `DoEngage` dropped its target → never fired) and **P2** (`MapLoader` couldn't parse its documented `"era": "Modern"` string), and documented **P3** (IR seeker convergence → ~0% hit rate; deferred to a Kalman-filter tracker). The full-battle canary now asserts *casualties* (kills or crashes) so it stays green across the RNG reshuffle any behavior change causes.
-- [x] **Fixed the three High review findings (+ M3).** **H1:** single battle-wide id counter `BattleSimulation.NextId()` — aircraft/ground/ships (`Scenario`) and missiles/bullets (`WeaponsSystem`) all draw from it, so `IEntity.Id` is unique across kinds (new test `Entity_Ids_Are_Unique_Across_Kinds`). **H2:** swept proximity fuse — `StepMissiles` tests the missile's path segment (`PointToSegment`) against the target so a fast missile can't tunnel through between ticks. **H3:** honest aim/fire — added `Contact.EstimatedVelocity` + a constant-velocity `Track` (in `SensorSystem` and `GroundSensorSystem`); `InterceptPoint` leads from the contact's estimated position+velocity, and `TryLaunchMissile`/`FireGuns`/`SpawnBullet` gate/aim on the sensor estimate instead of the true target. **M3:** added the missing faction check to `FireGuns`. All 21 tests green; a full Skirmish still converges with kills.
-- [x] **Tests for the entity model + battle.** `GeoTransformTests` (origin, N/E axes, alt offset, round-trip, 1 km ≈ 9e-3°), `EntityModelTests` (`IEntity` coverage per kind: aircraft/missile/ground/ship/bullet, attitude mapping, fuel fraction, `ToGeo`), `BattleSmokeTests` (determinism: same seed ⇒ identical positions; different seed ⇒ divergence; full Skirmish fights to a winner with kills; `AllEntities` population + valid geo). 20 tests, all green in ~12 s.
-- [x] **Unified dynamic-object (entity) model.** `IEntity` contract (id, name, faction, kind, pos, velocity, roll/pitch/yaw/heading, airspeed, g, AoA, fuel, radar state, integrity, alive, `ToGeo`) implemented on **aircraft, missiles, ground units, ships and bullets**. `GeoTransform` (local meters ↔ WGS84) on `BattleArea`/`MapFile`. New types `Ship`, `Bullet` (real gun projectiles, swept hit), `GroundVehicle` (mobile ground unit). `BattleSimulation.AllEntities` view; terminal renders all kinds + prints the entity model. Fixed AoA units (CLα per radian) + stall-recovery to cut crash rate.
-- [x] Engagement bug: leaders now intercept (Reform/Loiter → Engage for the leader), loiter/search fly a circle (jets can't hover), map-boundary check steers back to the area center, terrain crashes raise a `Crash` event. A full Skirmish now converges and produces kills + crashes.
-- [x] Core wiring: `BattleSimulation` tick order (sensors → ground sensors → data link → EW → ground AI → pilots → physics → weapons); `SensorSystem` (stealth/jamming/weather/terrain-LOS); `DataLink` (faction-wide sharing); EW suite per aircraft (RWR air + ground, MAW, countermeasures, jammer); `Pilot` reads MAW from the EW suite + SAM-site avoidance.
-- [x] Ground defenses: `GroundUnit`/`GroundRadar`/`SamSite`, `GroundSensorSystem` (radar horizon, terrain LOS, RCS, weather, jamming), SAM AI (target select, launch envelope, reload), `MissileTypes.Sam`, scenario deploys radars + SAM batteries.
-- [x] Terminal app: `IsoRenderer` (auto-fit isometric, bases, ground units, SAM envelopes, aircraft, missiles, HUD, event log), `CommandHandler` (select/engage/move/hold/rtb/pause/speed), non-interactive mode with summary.
-- [x] Flight model: sustained + instantaneous turn (rate/radius exposed, energy bleed), excess-power rate of climb, service ceiling.
-- [x] 8 aircraft JSON files (F-35C, F-22, F-15EX, F-16, F/A-18F, Typhoon, Su-35, J-20) + `AircraftModelLoader`.
-- [x] First full `dotnet build` passes (fixed namespace/type collisions, `Vec3` operators, `Weather` factories, `required`-property null bug).
+  - **Housekeeping:** `AGENTS.md` line updated (repo on Gitea + CI, no longer "no git repo yet and
+    no CI"); new CI workflow `.github/workflows/ci.yml` (`dotnet build` + `dotnet test` on push to
+    `main` + PRs, .NET 10 SDK, `ubuntu-latest`).
+- [x] **Phase 7 — close the Latent section (X10–X13).** The four remaining Latent items, together.
+      All 143 tests green (141 + 2 new), including the Skirmish canary + determinism; a 20 000-tick
+      headless battle still converges to a decisive outcome.
+  - **X10 — honest MAW / RWR positions** (`ElectronicWarfareSuite.cs`, `Pilot.cs`): the suite now
+    computes an *estimated* position for the inbound missile (`InboundMissileEstimate`) and the
+    tracking ground emitter (`GroundRwrEstimate`) — a bearing + rough-range measurement with sensor
+    error (MAW ±3.4° bearing, range err 100 + dist·0.05; RWR ±2.9°, 100 + dist·0.03), each smoothed
+    into a `Track` (velocityGain 0.3) and reset when the tracked object disappears. The pilot's
+    `DoEvade` now takes the MAW estimate (a `Vec3`) instead of the `Missile`, and SAM-avoidance uses
+    the RWR estimate instead of the site's true position (only the missile's `LaunchRange` comes
+    from intel). The `ew?.InboundMissileEstimate ?? threat.Pos` fallback only hits aircraft without
+    an EW suite, which the built-in scenarios never create. The estimates draw on the sim RNG, so
+    the battle outcome shifts — the canary (casualties) + determinism (same seed ⇒ identical) stay
+    green.
+  - **X11 — track persistence / coasting** (`SensorSystem.cs`, `GroundSensorSystem.cs`): `Track`
+    gains a `Source` field (the sensor that last updated it; the missile seeker leaves it unset).
+    Both sensor systems now coast tracks that were *not* updated this tick: a temporarily-masked
+    target stays in the contact list for a 3 s window, predicted forward on its last velocity
+    (quality decays `0.3·(1 − gap/window)` so a stale track loses any data-link tie to a fresher
+    allied contact), then dropped. A destroyed (or vanished) target's track is dropped immediately —
+    coasting it would leave a ghost contact the pilot could waste a missile on. Coasting is pure
+    prediction (no RNG), so determinism is preserved. **2 new tests** in `SensorSystemTests`
+    (`Masked_Target_Coasts_Then_Drops`, `Destroyed_Target_Drops_Immediately_No_Ghost`).
+  - **X12 — one-tick jamming lag** (`BattleSimulation.cs`, `SensorSystem.cs`,
+    `GroundSensorSystem.cs`): a comment in the tick-order note + at the jamming read sites explains
+    the deliberate one-tick lag (sensors read the *previous* tick's jammer state, since the EW
+    suites that set it run later) and why it must not be "fixed" by reordering the EW suites before
+    the sensors (the RWR depends on the sensor picture, which depends on the jamming, which depends
+    on the RWR — reordering would close a feedback loop). No behavior change.
+  - **X13 — projectile terrain + map bounds** (`WeaponsSystem.cs`): `StepMissiles` and `StepBullets`
+    now check terrain (`Pos.Z ≤ Terrain.HeightAt` → destroyed, "hit the ground") and map bounds
+    (outside the area → destroyed, "left the battle area"), matching the aircraft's terrain handling
+    (single endpoint `HeightAt`, not a ray-march). The one affected test
+    (`Missile_Guidance_Turns_Toward_The_Target`) launched from the map corner, where the seeker's
+    small position error drifted the missile out of bounds; it now launches from the map center
+    (geometry unchanged).
+- [x] **Phase 6 — terrain.** X1–X4 + sample heightmap maps, together, with the cheap data guards
+      X5–X9 (X10–X13 were left open then; done in Phase 7):
+  - **X1 — heightmap `[y][x]` convention** (`Terrain.cs`, `MapLoader.cs`):
+    `HeightmapTerrain.HeightAt` now indexes `[y][x]` (first dim = row = y, second = column = x),
+    matching `MapLoader`'s `heights[r,c] = Grid[r][c]` fill; the convention is documented on both. A
+    `[y][x]` grid is no longer read rotated 90°.
+  - **X2 — ground Z-sync** (`GroundUnit.cs`, `Scenario.cs`): new `GroundUnit.SyncToTerrain(sim)`
+    snaps Z to `Terrain.HeightAt + AntennaHeight` (a new virtual property; `GroundRadar`/`SamSite`
+    override it to their `Height`), called every tick for all live units (mobile or fixed) and at
+    `Scenario.Build` so the Z is correct from the first sensor pass. On flat maps a ground unit's Z
+    moves 0 → antenna height (100/50 m) — small and correct; the canary/determinism tests don't
+    assert ground Z, so they stay green.
+  - **X3 — AGL clutter** (`GroundSensorSystem.cs`): the clutter gate compares `a.Altitude -
+    Terrain.HeightAt(a.Pos)` (AGL) against 30 m, so a target 30 m above a ridge is cluttered
+    regardless of its MSL altitude.
+  - **X4 — horizontal radar horizon** (`GroundSensorSystem.cs`): the horizon is compared against the
+    horizontal (X-Y) range, not the 3-D slant; `RadarHorizon` is documented as a horizontal
+    distance. (Residual: a radar on a mountain uses its antenna height, not MSL, for the horizon —
+    conservative, pre-existing.)
+  - **X5–X9 — data guards:** `Weather.SeaLevelDensity` clamps the kelvin denominator (X5);
+    `HeightmapTerrain` ctor validates the grid + `cellSize > 0` (X6); `Math.Pow(Math.Max(0, Rcs),
+    0.25)` in both sensor systems (X7); `GeoTransform` ctor validates `|originLat| < 90°` (X8);
+    `MapLoader` throws descriptive `InvalidDataException`s for short bases and ragged/zero-column
+    heightmap grids (X9).
+  - **Sample maps:** `data/maps/ridge.json` (a north-south ridge, 10×10 grid @ 4 km cells, peak 1500
+    m at x = 20 km) and `data/maps/hills.json` (an asymmetric hill, peak 1000 m at grid[7][3] — the
+    transposed location is 0, so it doubles as the X1 regression test).
+  - **Terminal:** new `--map <path|name>` flag — a bare name resolves to `data/maps/<name>.json` by
+    walking up from the app base directory (so `--map ridge` works); `Scenario.WithArea(BattleArea)`
+    is the override path (`BattleSimulation.Area` is init-only).
+  - **Tests (10 new, suite now 141):** `TerrainTests` — X1 transposition (direct grid + the hills
+    map), ridge orientation, X2 Z-sync (1100 m = 1000 m peak + 100 m antenna), X3 AGL clutter (10 m
+    AGL over a ridge is cluttered; 100 m AGL is detected), X4 horizon (50 km in / 100 km out of the
+    ~82 km horizon), X6 zero-`cellSize` throws, X9 short-base + ragged-grid throw, both sample maps
+    load with the right peak, and a Skirmish-on-ridge 2000-tick smoke (asserts surviving aircraft,
+    not `BattleOver`). All 141 tests green, including the Skirmish canary + determinism.
+- [x] **Phase 5 — scale pass.** D2 + D3 + D4 (L7 was already done in Phase 3) together, with a
+      100-aircraft benchmark test. Baseline (100 Fencers, 25 squadrons × 4, no ground/ships, 40 km
+      flat modern map): **16.55 ms/tick** — sensors 13.60, datalink 2.98, pilots 1.31, ew 0.61,
+      physics 0.10, weapons 0.03. After the pass: **3.61 ms/tick (~4.6×)** — sensors 1.98, datalink
+      0.42, ew 0.18, pilots 0.39, physics 0.10, weapons 0.02.
+  - **D2 — O(n²) LOS ray-march** (`SensorSystem`, `GroundSensorSystem`): a `FlatTerrain` fast path
+    (exact — on a flat map a line between two airborne points is never occluded, so no marching) + a
+    128-sample cap on the ray-march so a distant pair on a heightmap map can't force an unbounded
+    number of samples. The O(N²) *pair* loop remains (it's the honest-sensing cost), but each pair
+    is now O(1) instead of O(range/500 m).
+  - **D3 — EW RWR O(N²)** (`BattleSimulation`, `ElectronicWarfareSuite`): the RWR is inverted into
+    two "tracked id → first tracker" maps (air + ground) built once per tick after the sensors
+    (`BuildRwrPictures`, tick step 3b); each suite's RWR is an O(1) lookup. A sensor-generation
+    counter (`BumpSensorGeneration` at the end of each sensor update) makes the suite rebuild lazily
+    when the sensors have run, so direct `ew.Update(sim)` calls (as in the unit tests) stay correct.
+  - **D4 — linear-scan lookups** (`BattleSimulation`): `GetAircraft`/`GetGroundUnit`/`GetShip` now
+    use lazily-rebuilt id dictionaries (rebuilt only when the list count changes —
+    aircraft/ground/ships are added in setup and never removed, they die in place).
+  - **DataLink** (part of the scale pass): each faction's shared picture is precomputed once per
+    tick (`BuildFactionPicture`) instead of re-merging it for every data-linked airframe — O(N²·C) →
+    O(N·C). The merge is an associative "best quality, first wins ties" reduction with the same
+    contact key order, so every airframe's `Contacts` list is identical to before (determinism
+    preserved).
+  - **Tests (2 new, suite now 131):** `ScaleBenchmarkTests` — a 100-aircraft per-tick time budget
+    (15 ms/tick over 2000 ticks after a 200-tick warmup; the pre-Phase-5 16.5 ms/tick would fail, so
+    it guards the regression) and a 100-aircraft determinism check (same seed ⇒ identical
+    positions/alive). All 131 tests green, including the Skirmish canary + determinism tests.
+- [x] **Phase 4 — data-driven breadth.** Wired the eight `data/aircraft/*.json` files into a
+      runnable multi-type, era-appropriate (Modern) battle:
+  - **Core:** `AircraftModelLoader.LoadDirectory(dir)` loads every `*.json` in a directory keyed by
+    model name (the eight shipped files are single objects, so this is the roster path —
+    `LoadRoster` stays for a future array-format file). `Scenarios.ModernBattle(roster, seed)`
+    fields all eight types in a balanced split (Blue: F-22 / F-35C / F-15EX / F-16; Red: Su-35 /
+    J-20 / F/A-18F / Typhoon), two aircraft each = 16 total, spread along a diagonal toward the
+    center, all `Engage`. Types missing from the roster are simply not fielded. The Skirmish's
+    ground/ship setup was extracted into shared `StandardGroundUnits()`/`StandardShips()` helpers
+    used by both scenarios (Skirmish behavior unchanged).
+  - **Terminal:** `--scenario <name>` flag (`skirmish` default / `modern`); `modern` locates
+    `data/aircraft` by walking up from the app base directory and builds `ModernBattle`.
+  - **Tests (3 new, suite now 129):** `LoadDirectory` returns all eight with the exact JSON names;
+    `ModernBattle` fields 8 types / 16 aircraft / 8 per faction with the correct models; a full
+    `ModernBattle` smoke test (60k-tick cap) fights to a winner with casualties. The Skirmish canary
+    stays green.
+- [x] **Phase 3 — batch the Low items (L1–L19).** All 18 remaining (L18 was already done in Phase
+      1), in five groups, each verified with a full `dotnet build` + `dotnet test` (126 green
+      throughout):
+  - **Terminal/CLI (L1–L4):** dangling `--ticks`/`--seed`/`--tacview` now fail loudly + unknown args
+    fail (L1); renderer `cols` = `FrameWidth` (L2); `mapRows` derived from `Console.WindowHeight`
+    via `SafeWindowHeight` (L3); `SpeedChange` accumulates from held keys and is applied as capped
+    ×2/×0.5 steps (L4).
+  - **Battle core (L5, L7, L8):** `RecordStartingAircraft()` + a wipeout condition that ignores
+    factions that started with zero aircraft (L5); insertion-ordered `_pilotOrder`/`_ewOrder` lists
+    the tick iterates (L7); `AllEntities` returns a materialized snapshot (L8).
+  - **Pilot (L6, L10):** `EnterEngage` honors `SquadronOrder.TargetId` (adopt if a detected enemy,
+    else fall back) (L6); stall-recovery comment corrected to match the model's forced dive (L10).
+  - **Flight model (L11, L12):** induced drag uses the capped `clDrag = min(cl, ClAlpha·StallAoA)`
+    (L11); speed-clamp lower bound is `Math.Min(40, MaxSpeed)` (L12).
+  - **Weapons (L13–L16):** `LoadFactor` guarded for `dt = 0` (L13); `Travelled` accumulates at the
+    design speed so the budget burns at the rate the data implies (L14); stale `SeekerTrack` reset
+    on re-acquire after a long coast (L15); proximity fuse tests the missile's segment against the
+    target's swept path via `Aircraft.PrevPos` (L16).
+  - **Shared/data/docs (L9, L17, L19):** new `Movement.StepWithEdgeReversal` helper shared by
+    `Ship`/`GroundUnit` (L9); `clAlpha`/`stallAoA` added to the aircraft JSON schema (default 6.0 /
+    0.35, existing files unchanged) (L17); `Aircraft.Velocity` documented as air-relative (L19).
+  - Behavior-affecting fixes (L11/L12/L14/L15/L16) kept the full suite green — the canary asserts
+    *casualties* and is robust to the RNG reshuffle.
+- [x] **Phase 2 — TacView export.** `TacViewExporter`
+      (`src/AirCombat.Core/TacView/TacViewExporter.cs`) emits the **ACMI** format
+      (`text/acmi/tacview` v2.2) — the only format TacView reads for replay (the TODO's
+      "tacview.log" was a loose reference; the real one is TacView's app debug log). It's a pure
+      **observer** of `BattleSimulation` (reads state, never mutates, never touches the sim RNG →
+      determinism preserved). Per tick it writes a `#time` frame, a record for every live entity
+      (hex id + `T=lon|lat|alt|roll|pitch|yaw` in **degrees** + `Type`/`Name`/`Color`/`Coalition` +
+      kind-specific props: throttle/afterburner/fuel/AoA/radar for aircraft, `Parent` for missiles,
+      radar for ground, fuel for ships), a `Destroyed` event for each object that died, and new sim
+      events as `Message` events; the header carries `ReferenceTime`/`Theater` (map) and the first
+      frame carries the weather. `--tacview <file>` in the terminal (both interactive +
+      non-interactive loops) + the path in the summary. **6 parse tests** in `TacViewExporterTests`
+      (header, one frame per tick, valid geo/attitude near the map origin, missile/ground/ship
+      records, events, byte-identical determinism); suite now **126 tests**, all green. Verified a
+      real 3000-tick export by hand (13 MB, well-formed). Known trade-off: writes every live entity
+      every tick → large files for full battles (delta-encoding deferred).
+- [x] **Phase 1 — subsystem unit tests.** Grew the suite from 3 files / 21 tests to **12 files / 120
+      tests** (all green in ~10 s): `FlightModelTests` (17), `SensorSystemTests` (10),
+      `ElectronicWarfareTests` (4), `WeaponsSystemTests` (10), `PilotTests` (8), `SquadronTests`
+      (7), `GroundTests` (8), `JsonLoadingTests`, `Vec3MathUtilTests`, plus the existing
+      `GeoTransformTests`/`EntityModelTests`/`BattleSmokeTests`. Assertions are directional/bounded
+      so they pin intended behavior without brittleness. Along the way the tests surfaced and fixed
+      **P1** (pilot `DoEngage` dropped its target → never fired) and **P2** (`MapLoader` couldn't
+      parse its documented `"era": "Modern"` string), and documented **P3** (IR seeker convergence →
+      ~0% hit rate; deferred to a Kalman-filter tracker). The full-battle canary now asserts
+      *casualties* (kills or crashes) so it stays green across the RNG reshuffle any behavior change
+      causes.
+- [x] **Fixed the three High review findings (+ M3).** **H1:** single battle-wide id counter
+      `BattleSimulation.NextId()` — aircraft/ground/ships (`Scenario`) and missiles/bullets
+      (`WeaponsSystem`) all draw from it, so `IEntity.Id` is unique across kinds (new test
+      `Entity_Ids_Are_Unique_Across_Kinds`). **H2:** swept proximity fuse — `StepMissiles` tests the
+      missile's path segment (`PointToSegment`) against the target so a fast missile can't tunnel
+      through between ticks. **H3:** honest aim/fire — added `Contact.EstimatedVelocity` + a
+      constant-velocity `Track` (in `SensorSystem` and `GroundSensorSystem`); `InterceptPoint` leads
+      from the contact's estimated position+velocity, and
+      `TryLaunchMissile`/`FireGuns`/`SpawnBullet` gate/aim on the sensor estimate instead of the
+      true target. **M3:** added the missing faction check to `FireGuns`. All 21 tests green; a full
+      Skirmish still converges with kills.
+- [x] **Tests for the entity model + battle.** `GeoTransformTests` (origin, N/E axes, alt offset,
+      round-trip, 1 km ≈ 9e-3°), `EntityModelTests` (`IEntity` coverage per kind:
+      aircraft/missile/ground/ship/bullet, attitude mapping, fuel fraction, `ToGeo`),
+      `BattleSmokeTests` (determinism: same seed ⇒ identical positions; different seed ⇒ divergence;
+      full Skirmish fights to a winner with kills; `AllEntities` population + valid geo). 20 tests,
+      all green in ~12 s.
+- [x] **Unified dynamic-object (entity) model.** `IEntity` contract (id, name, faction, kind, pos,
+      velocity, roll/pitch/yaw/heading, airspeed, g, AoA, fuel, radar state, integrity, alive,
+      `ToGeo`) implemented on **aircraft, missiles, ground units, ships and bullets**.
+      `GeoTransform` (local meters ↔ WGS84) on `BattleArea`/`MapFile`. New types `Ship`, `Bullet`
+      (real gun projectiles, swept hit), `GroundVehicle` (mobile ground unit).
+      `BattleSimulation.AllEntities` view; terminal renders all kinds + prints the entity model.
+      Fixed AoA units (CLα per radian) + stall-recovery to cut crash rate.
+- [x] Engagement bug: leaders now intercept (Reform/Loiter → Engage for the leader), loiter/search
+      fly a circle (jets can't hover), map-boundary check steers back to the area center, terrain
+      crashes raise a `Crash` event. A full Skirmish now converges and produces kills + crashes.
+- [x] Core wiring: `BattleSimulation` tick order (sensors → ground sensors → data link → EW → ground
+      AI → pilots → physics → weapons); `SensorSystem` (stealth/jamming/weather/terrain-LOS);
+      `DataLink` (faction-wide sharing); EW suite per aircraft (RWR air + ground, MAW,
+      countermeasures, jammer); `Pilot` reads MAW from the EW suite + SAM-site avoidance.
+- [x] Ground defenses: `GroundUnit`/`GroundRadar`/`SamSite`, `GroundSensorSystem` (radar horizon,
+      terrain LOS, RCS, weather, jamming), SAM AI (target select, launch envelope, reload),
+      `MissileTypes.Sam`, scenario deploys radars + SAM batteries.
+- [x] Terminal app: `IsoRenderer` (auto-fit isometric, bases, ground units, SAM envelopes, aircraft,
+      missiles, HUD, event log), `CommandHandler` (select/engage/move/hold/rtb/pause/speed),
+      non-interactive mode with summary.
+- [x] Flight model: sustained + instantaneous turn (rate/radius exposed, energy bleed), excess-power
+      rate of climb, service ceiling.
+- [x] 8 aircraft JSON files (F-35C, F-22, F-15EX, F-16, F/A-18F, Typhoon, Su-35, J-20) +
+      `AircraftModelLoader`.
+- [x] First full `dotnet build` passes (fixed namespace/type collisions, `Vec3` operators, `Weather`
+      factories, `required`-property null bug).
