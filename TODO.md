@@ -23,6 +23,21 @@ The whole-project review (2026-11-17) recommended **tests before TacView**: the 
 - **Phase 6 — Terrain.** X1 (heightmap transposition) + X2 (ground Z-sync) + X3 (AGL clutter) + X4 (horizon) + sample heightmap maps, together. Cheap data guards (X5–X9) anytime.
 - **Deferred:** SEAD (content: named ARMs + bombs — the mechanism is done in T3.2(c)), air-launched ARH, replay files, Unity/web frontend. (Spatial weather was the next deferred item and is **done as T3.3** — see the "Later" section.)
 
+## Post-review follow-up (2026-12-09)
+
+The whole-project review's findings are tracked in [`docs/review-followup-plan.md`](docs/review-followup-plan.md) — tracks A (hygiene), B (structural refactors), C (realism/coverage), D (resilience), each with the repo's done criteria and the golden discipline (behavior-preserving units leave the golden byte-identical; behavior-changing ones re-pin it per the W6 convention).
+
+- [x] **A2 — warnings are errors** (`Directory.Build.props` + `.editorconfig`, 2026-12-09)
+- [x] **A3 — CI fast/slow split** (`.github/workflows/ci.yml`, 2026-12-09)
+- [x] **A4 — doc drift fixes + `ContentCountTests`** (2026-12-09)
+- [ ] **A1 — license** (pending decision: MIT / Apache-2.0 / GPLv3)
+- [ ] **D1 — mirror off the dedyn Gitea** (pending decision: destination)
+- [ ] **A5 — doc taming** (validation.md chronicles out; wrap the ~400-char lines in TODO/CHANGELOG)
+- [ ] **B1 — gate↔flyout defender-policy extraction** (the keystone; measurement-first; high risk)
+- [ ] **B2 — split `Pilot.cs`** / **B3 — central tuning registry**
+- [ ] **C1–C8** — decisive-end, WWII guns, residual Pk (optional), combined-arms validation, ARM content, replay, radar sweeps, WASM smoke — see the plan for sizing + decision points
+- [ ] **Backfill the Tier-4 exit CHANGELOG entries** (`bb98279`–`5119c3a` — the eight exit commits predate the post-review entry; their record lives in `docs/validation.md`)
+
 ## Code review findings (2026-11-17)
 > Full-project review (physics, AI, sensors, EW, ground, weapons, battle core, terminal, tests, data). Work top-down by severity. Labels: **H** = high, **M** = medium, **L** = low, **X** = latent (only bites on a non-shipping config, e.g. a heightmap map — the prototype ships a flat map), **D** = design.
 

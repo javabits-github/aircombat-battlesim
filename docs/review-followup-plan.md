@@ -1,7 +1,8 @@
 # Post-review implementation plan (2026-12-09 whole-project review)
 
-Status: **A2 ✅, A3 ✅, A4 ✅** (2026-12-09 — the quick wins that need no decision).
-**A1 (license) + D1 (mirror) pending user decisions**; Tracks B–C not started.
+Status: **A4 ✅ `cc4b801`, A2 ✅ `98c8084`, A3 ✅ `aef953e`** (2026-12-09 — the quick
+wins that need no decision; the plan itself landed as `df5a3b1`). **A1 (license) + D1
+(mirror) pending user decisions**; Tracks B–C not started.
 
 The 2026-12-09 whole-project review's findings, turned into commit-able work units in
 the repo's established style (exit criteria, S/M/L sizing, measurement-first, decision
