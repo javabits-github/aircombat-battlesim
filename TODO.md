@@ -104,7 +104,10 @@ it per the W6 convention).
        pattern), `Pilot.cs` 2,242 → 1,637 lines, `PilotTests.cs` (2,774) split by behaviour-under-test
        into five files; golden byte-identical at every step, no re-pin; the residual orchestrator size
        documented honestly in the plan's B2 section)
-- [ ] **B3 — central tuning registry**
+- [x] **B3 — central tuning registry** (done 2026-12-09: `a9605f3` — `Tuning.cs`, the
+       review-named scattered constants moved same-valued (the MAW band, the gate's bands / steps /
+       scan, the crank window); the notch cap was already centralized by B1 (`DefenderProfile`);
+       golden byte-identical, `TuningRegistryTests` pins the values)
 - [ ] **C1–C8** — decisive-end, WWII guns, residual Pk (optional), combined-arms validation, ARM
       content, replay, radar sweeps, WASM smoke — see the plan for sizing + decision points
 - [x] **Backfill the Tier-4 exit CHANGELOG entries** (`bb98279`–`5119c3a` — done 2026-12-09: one
@@ -443,6 +446,12 @@ issues found. Labels: **N** = new.
       sensor model (a real MAW has a detection range) and **not** a god-view leak — X10 already made
       the *position* honest. It's just a magic constant that doesn't vary by missile type, weather,
       or the airframe's own sensor. Minor realism opportunity; left open (not part of Phase 8).
+      **Partial (B3, 2026-12-09):** the constant half is resolved — the band is now
+      `Tuning.Ew.MawDetectionRange`, documented, central, tunable (`Tuning.cs` +
+      `TuningRegistryTests`). The
+      realism half stays open: making the band vary by missile type / weather / the airframe's own
+      sensors is a *model change* (Track-C territory — validation matrix + golden re-pin), not a
+      constant move.
 
 ## Code review findings (2026-11-25, third review)
 > A fresh whole-project review (all ~5,000 lines of core + terminal source, the full test suite, and

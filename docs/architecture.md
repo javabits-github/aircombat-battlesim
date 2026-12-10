@@ -423,7 +423,10 @@ proportional navigation — plus the `StepSpeed` energy model, from the live
 missile's initial state (the L2 inherited launch velocity), with the swept proximity fuze
 and a terrain kill. The design `LaunchRange` is kept as a hard cap on top. The estimate is
 memoized per (type, geometry class) on the canonical inputs, so the gate runs for every
-missile × contact every tick without a per-call integration. The pilot's `InEnvelope` and
+missile × contact every tick without a per-call integration. The gate's approximation
+constants — the quantization bands (shared by the memo key and the canonical inputs), the
+two-body integration steps, the boundary search's resolution — live in the central tuning
+registry, `Tuning.Gate` (B3). The pilot's `InEnvelope` and
 the fire gate use the same estimate, so the decision and the gate agree; the pilot's launch
 aggressiveness (`LaunchRangePct`) scales the usable range so a conservative pilot waits
 until the target is closer than the full envelope.
@@ -550,6 +553,7 @@ and asserting byte-identity; CI runs with real ICU (the old
 | TacView export | `src/AirCombat.Core/TacView/TacViewExporter.cs` |
 | Determinism fingerprint | `src/AirCombat.Core/BattleFingerprint.cs` (a stable, culture-invariant SHA-256 of a battle's outcome; the cross-platform canary + T3.5 validation harness) |
 | Validation harness (T3.5) | `src/AirCombat.Core/Validation/` (`CanonicalEngagement` + `CanonicalEngagements` — the defined matchups; `EngagementOutcome` — kills / Pk / time-to-kill per battle; `ValidationMatrix` — the N-seed runner + band checks; `ValidationBands` — the regression bands, the single source of truth shared by the Slow tests and the terminal's `--validate`), `Shot.cs` (the per-shot diagnostic record); `docs/validation.md` (setup, measured baselines, historical expectations, bands) |
+| Central tuning registry | `src/AirCombat.Core/Tuning.cs` (B3 — the review-named scattered constants moved **same-valued**: `Ew.MawDetectionRange` (the MAW band, TODO N4's constant half), `Gate.*` (the no-escape gate's quantization bands / integration steps / scan resolution), `Pilot.PostLaunchCrankDuration`. A *move*, never a *change* — editing a value is a deliberate model change (validation matrix + golden re-pin); `TuningRegistryTests` pins the values) |
 | Data | `data/aircraft/` (34: modern + WWII + cold war), `data/missiles/` (24), `data/maps/` (9) |
 
 For the contributor's conventions and gotchas (namespaces, `init`-property timing, the

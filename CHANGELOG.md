@@ -3,6 +3,36 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **B3 — central tuning registry: the scattered magic constants, same-valued**
+      (2026-12-09, `a9605f3`). The review's finding: magic constants documented in prose but
+      scattered. They move into a central, documented registry (`src/AirCombat.Core/Tuning.cs`,
+      the `DefenderProfile` precedent — a `public static class`, a *move* never a *change*, the
+      golden untouched) and are referenced from the code:
+  - **`Tuning.Ew.MawDetectionRange` (7 km):** the MAW detection band in `IncomingMissileOn` —
+    the literal that was the last truly magic constant (TODO N4). N4's *constant* half is
+    resolved (documented, central, tunable); its *realism* half (varying by missile type,
+    weather, or the airframe's own sensors) is a *model change* — explicitly deferred to
+    Track-C, documented in the registry's own doc.
+  - **`Tuning.Gate.*`:** the no-escape gate's approximation constants — the seven
+    geometry-class quantization bands + `CanonicalRange` (the memo key and the canonical inputs
+    share them, the single source of truth for both), the two-body integration steps
+    (`InterceptDt` 0.25 s, `CoastDt` 0.5 s), and the boundary search's resolution (`ScanPoints`
+    8). The private consts are gone; every site references the registry.
+  - **`Tuning.Pilot.PostLaunchCrankDuration` (15 s, T2.1c):** the post-launch afterburner
+    window, held by `PilotWeaponEmployment`.
+  - The plan's `reactionTime + 6.0` notch cap is **already centralized** — B1 moved it into
+    `DefenderProfile`'s policy card after the plan was written — so the registry documents that
+    rather than duplicating it. Constants that live with one mechanism and are documented in
+    place (the flight model's, the B2-era collaborators') stay there — the registry holds the
+    review-named scattered set, not every constant in the sim.
+  - **`TuningRegistryTests`** pins the pre-B3 values — the same-valued contract directly (the
+    golden is the end-to-end net); changing a value is a deliberate model change per the
+    registry's own doc (validation matrix + golden re-pin).
+  - **Verification:** build 0 warnings; fast suite 1,086 green (Core 851 incl. the 3 new pins);
+    golden byte-identical (`f66ff545…`, no re-pin); B1's 12 cross-check PIN lines unchanged;
+    full suite (both categories) green: 1,102 tests, 0 failed (Core 866 incl. the golden +
+    every Slow canary; Terminal 126; Web 73; MapGen 37).
+
 - [x] **B2 — split `Pilot.cs` into collaborators** (2026-12-09, `9e3e4a4` + `553cf50` +
       `5f4d3cc` + the test split). The 2,242-line god file splits along the three seams the
       review named, each collaborator following the pre-existing `PilotRadio` pattern

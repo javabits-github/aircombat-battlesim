@@ -95,4 +95,5 @@ model, the determinism contract, and the front-end contract) is in
 - Weapons: `Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`).
 - Ground/naval: `Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs`.
 - Setup: `Scenario.cs` (`Scenario.Build`, `Scenarios.Skirmish`/`ModernBattle`/`WWII`/`ColdWar`), `BattleArea.cs`, `MapLoader.cs`.
+- Central tuning registry: `Tuning.cs` (B3 — the review-named scattered constants moved **same-valued**: `Ew.MawDetectionRange` (the MAW band, TODO N4's constant half), `Gate.*` (the no-escape gate's quantization bands / integration steps / scan resolution), `Pilot.PostLaunchCrankDuration`. A *move*, never a *change* — editing a value is a deliberate model change (validation matrix + golden re-pin); `TuningRegistryTests` pins the values).
 - Map generation: `tools/AirCombat.MapGen/` (`MapGenCli` options, `MapGeometry` cell math, `ElevationSource` OpenTopoData/file, `MapGenerator` grid→JSON, `PreviewRenderer` SVG).

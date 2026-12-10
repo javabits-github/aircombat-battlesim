@@ -9,8 +9,10 @@ in validation.md's gate section). **B2 ✅ `9e3e4a4` + `553cf50` + `5f4d3cc` + t
 split** (2026-12-09 — `Pilot.cs` 2,242 → 1,637 lines: the physiology / weapon-employment
 / evasion collaborators extracted, the test file split to match; golden byte-identical at
 every step; the residual orchestrator size documented in the B2 section below).
-**D1 (mirror) deferred by user decision 2026-12-09** (single-host risk accepted for now);
-B3 + Track C not started.
+**B3 ✅ `a9605f3`** (2026-12-09 — the central tuning registry: the review-named scattered
+constants moved same-valued to `Tuning.cs`; TODO N4's constant half resolved, its realism
+half explicitly deferred; golden byte-identical). **D1 (mirror) deferred by user decision
+2026-12-09** (single-host risk accepted for now); Track C not started.
 
 The 2026-12-09 whole-project review's findings, turned into commit-able work units in
 the repo's established style (exit criteria, S/M/L sizing, measurement-first, decision
@@ -164,12 +166,30 @@ sake of hitting a number — left as an optional follow-up rather than forced. T
 acceptance criteria that matter (same public surface, golden unchanged, each collaborator
 individually testable) are met.
 
-### B3 — Central tuning registry — S–M, low risk
+### B3 — Central tuning registry — S–M, low risk — ✅ DONE 2026-12-09 (`a9605f3`)
 Magic constants (MAW 7 km detection — TODO N4; the gate's quantization bands / 0.25 s
 step / 8-point scan; `reactionTime + 6.0` notch cap; 15 s post-launch crank; …) are
 documented in prose but scattered. Move the **same-valued** constants into a central,
 documented registry referenced from the code. Values unchanged; golden unchanged.
 Resolves or explicitly defers N4.
+
+**Landed as** `a9605f3`: `src/AirCombat.Core/Tuning.cs` (the `DefenderProfile` precedent —
+a public static class, same-valued move, the golden untouched), referenced from
+`BattleSimulation` (the MAW band), `MissileKinematics` (the gate's bands / steps / scan —
+the private consts are gone; every site references the registry), and
+`PilotWeaponEmployment` (the crank window). The plan's `reactionTime + 6.0` notch cap is
+**already centralized** — B1 moved it to `DefenderProfile`'s policy card after the plan
+was written — so the registry documents that rather than duplicating it; constants that
+live with one mechanism and are documented in place (the flight model's, the B2-era
+collaborators') stay there — the registry holds the review-named scattered set, not every
+constant in the sim. New `TuningRegistryTests` pins the pre-B3 values (the same-valued
+contract directly; the golden is the end-to-end net).
+
+**N4: resolved in its constant half, explicitly deferred in its realism half.** The 7 km
+MAW band is now documented, central, and tunable (the "magic constant" complaint); making
+it vary by missile type / weather / the airframe's sensors is a *model change* (Track-C
+territory: re-run the validation matrix, re-pin the golden), so it stays open as a
+realism opportunity — documented in the registry's own doc.
 
 ## Track C — realism & coverage (behavior-changing; golden re-pinned, bands re-derived)
 
@@ -244,7 +264,7 @@ issue/PR templates (overlaps A1).
 
 1. **D1** mirror (back up history first) → 2. **A1** license → 3. **A2** ✅ → 4. **A3** ✅
 → 5. **A4** ✅ → 6. **B1** mirror extraction (keystone, measurement-first) → 7. **B2** ✅
-Pilot split → 8. **B3** constants registry → 9. **A5** doc taming (parallelizable) →
+Pilot split → 8. **B3** ✅ constants registry → 9. **A5** doc taming (parallelizable) →
 10. **C1** decisive-end → 11. **C2** WWII guns → 12. **C4** combined-arms validation →
 13. **C5** ARM content → 14. **C6** replay → 15. **C7** radar sweeps → 16. **C8** WASM
 smoke → 17. **C3** residual Pk (optional) → 18. **D2** release binaries.
