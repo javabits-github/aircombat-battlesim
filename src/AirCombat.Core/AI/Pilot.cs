@@ -120,14 +120,19 @@ public sealed class Pilot
     public required Squadron Squadron { get; init; }
 
     /// <summary>
-    /// Create the pilot and its radio step (Q5). The radio collaborator is created here (not
-    /// in a field initializer, where <c>this</c> is unavailable) and holds a reference back to
-    /// this pilot to read its live <see cref="State"/> / <see cref="Aircraft"/> /
-    /// <see cref="Squadron"/>. The init properties are set after the constructor body runs,
-    /// but <see cref="PilotRadio"/> only stores the reference here — it reads them at call
-    /// time, once the pilot is fully constructed.
+    /// Create the pilot and its collaborators (Q5: the radio step; B2: the physiology
+    /// layer). Each collaborator is created here (not in a field initializer, where
+    /// <c>this</c> is unavailable) and holds a reference back to this pilot to read its
+    /// live <see cref="State"/> / <see cref="Aircraft"/> / <see cref="Squadron"/>. The
+    /// init properties are set after the constructor body runs, but the collaborators only
+    /// store the reference here — they read them at call time, once the pilot is fully
+    /// constructed.
     /// </summary>
-    public Pilot() => _radio = new(this);
+    public Pilot()
+    {
+        _radio = new(this);
+        _physiology = new(this);
+    }
 
     /// <summary>
     /// The fraction of a missile's launch range at which this pilot will fire (0..1).
@@ -196,7 +201,7 @@ public sealed class Pilot
     /// tactics, no reaction gate, no safety overrides — until the load drops and the pilot
     /// regains consciousness.
     /// </summary>
-    public bool IsUnconscious => _gloc;
+    public bool IsUnconscious => _physiology.IsUnconscious;
     /// <summary>
     /// The pilot's situational awareness (0..1, 1 = full picture; T3.1b). Decays while an
     /// inbound missile is being evaded (high workload) and recovers when the threat is
@@ -205,8 +210,8 @@ public sealed class Pilot
     /// </summary>
     public double SituationalAwareness
     {
-        get => _sa;
-        internal set => _sa = MathUtil.Clamp(value, 0.0, 1.0);
+        get => _physiology.Sa;
+        internal set => _physiology.Sa = MathUtil.Clamp(value, 0.0, 1.0);
     }
     /// <summary>
     /// The reference point (target/threat position) of the active maneuver, or null. Exposed
@@ -246,32 +251,10 @@ public sealed class Pilot
     // seconds after a launch to build the energy to escape a counter-attack; 15 s is a
     // generous window that covers the post-launch spread + the first counter-attack.
     private const double PostLaunchCrankDuration = 15.0;
-    // The reaction gate (see <see cref="ReactionTime"/>): a countdown (seconds) plus the
-    // discrete decision it is holding. While armed (> 0) the pilot keeps flying its current
-    // plan and applies no new discrete decision; on expiry the pending decision is
-    // re-validated and applied only if still warranted. No RNG, so it never shifts the sim's
-    // RNG sequence (the battle dynamics stay deterministic).
-    private double _reactionGate;
-    private PendingDecision? _pending;
     // Whether the SAM break-away is currently engaged (armed or active). Used to detect the
     // rising edge into the break-away so the reaction gate is armed once, not every tick the
     // RWR stays alerting.
     private bool _samBreakEngaged;
-    // G-LOC (T3.1a): the pilot's physiological g-limit. _gloc is true while the pilot is
-    // unconscious (blacked out under sustained high g); _gExposure accumulates the seconds
-    // the load has been above the pilot's (skill-scaled) G-LOC threshold; _glocRecovery
-    // accumulates the seconds of comfortable (low) load while unconscious. All pure
-    // functions of the load history and dt — no RNG, so the battle stays deterministic.
-    private bool _gloc;
-    private double _gExposure;
-    private double _glocRecovery;
-    // SA (T3.1b): the pilot's situational awareness (0..1, 1 = full picture). Under high
-    // workload — an inbound missile (the pilot is evading) — it decays; when the threat is
-    // gone it recovers. A degraded SA slows the pilot's reactions (the reaction gate,
-    // T1.4, applies a per-kind workload factor). The sustained-G cost of hard turns is the
-    // G-LOC model's (T3.1a); SA is the cognitive cost of threat overload. A pure function
-    // of the workload history and dt — no RNG, so the battle stays deterministic.
-    private double _sa = 1.0;
     // The current weather sensor factor (updated each tick from the sim's weather). The
     // pilot's own radar range is Model.RadarRange * this; it is the reference for the
     // sensor-range launch gate (honest sensing: the pilot knows its own radar, not the
@@ -329,6 +312,13 @@ public sealed class Pilot
     // RNG sequence (the battle dynamics are unchanged). The radio step runs after the state
     // settles (see Update); DoAttack reports its launch / gun-fire actions to it.
     private readonly PilotRadio _radio;
+    // Physiology layer (B2: split into <see cref="PilotPhysiology"/>). The G-LOC clocks,
+    // the situational-awareness level, and the reaction gate (the countdown + the pending
+    // decision) live there; the pilot keeps the thin read-through surface
+    // (IsUnconscious / SituationalAwareness / GLocThreshold / GLocRecoveryTime /
+    // ReactionDelay / ReactionVariance) and the two tactics callbacks the gate calls on
+    // expiry (Revalidate / Apply).
+    private readonly PilotPhysiology _physiology;
     // The maneuver that began this tick (set in StartManeuver on the rising edge — the
     // maneuver was None before — and cleared each tick in Update). Drives the Maneuver
     // event so a maneuver is logged once when it starts, not every tick it runs. No RNG,
@@ -350,30 +340,7 @@ public sealed class Pilot
     // reads ~0, so below this threshold the MAW has not converged and the pilot falls back
     // to the usual (aspect/range/speed/altitude) evasion selection.
     private const double MinReliableMissileSpeed = 100.0;
-    // G-LOC (T3.1a): sustained load above the pilot's threshold for this long (s) blacks
-    // the pilot out. A trained pilot can ride out a single hard maneuver (a 3 s break is
-    // ~3 s of over-threshold load) without blacking out; this is the exposure that finally
-    // takes them — a sustained 8 s scissors, or a few hard turns in a row with little
-    // recovery between. (Real G-LOC at 9 g takes ~5–10 s for an untrained pilot.)
-    private const double GLocBlackoutTime = 5.0;
-    // The load (g) below which an unconscious pilot recovers consciousness. Comfortable
-    // flight — while the load is above this the pilot is still pulling and stays out.
-    private const double GLocRecoveryG = 4.0;
-    // The time constant (s) of the exposure decay when the load is below the threshold:
-    // a pilot who stops pulling regains their tolerance over a couple of seconds (the
-    // exposure decays rather than resetting, so a pilot who has been pulling hard is
-    // closer to the edge when the next turn comes).
-    private const double GLocExposureDecayTau = 2.0;
-    // SA (T3.1b): the time (s) for situational awareness to fully degrade under continuous
-    // high workload (an inbound missile being evaded), and to fully recover once the threat
-    // is gone. Recovery is faster than decay: a pilot whose missile dies re-looks around
-    // and regains the picture quicker than it took to lose it — a 45 s evade degrades SA
-    // fully, and a 15 s lull restores it. (Tuned so a fatigued pilot is noticeably slower
-    // at tactics without stalling the battle: the gate re-validates pending decisions on
-    // expiry, so an over-strong factor makes every attack entry expire stale and kills
-    // lethality.)
-    private const double SaDecayTime = 45.0;
-    private const double SaRecoveryTime = 15.0;
+    // (The G-LOC / SA / reaction-variance constants live in <see cref="PilotPhysiology"/>.)
 
     /// <summary>React to a new squadron order by entering the appropriate state.</summary>
     public void OnNewOrder(BattleSimulation sim)
@@ -398,8 +365,7 @@ public sealed class Pilot
         // with the order immediately, and a stale decision must not re-apply on the gate's
         // expiry and override the order. Freeing the gate lets the pilot react to new
         // threats right away.
-        _reactionGate = 0;
-        _pending = null;
+        _physiology.ClearGate();
     }
 
     private PilotState EnterEngage(BattleSimulation sim)
@@ -497,252 +463,59 @@ public sealed class Pilot
         _radio.EndTick(a); // remember last tick's values for next tick's edge detection
     }
 
-    // --- Reaction gate (see <see cref="ReactionTime"/>) ---------------------------------
-    // Discrete, edge-triggered decisions are held here for the pilot's reaction time before
-    // they apply; on expiry they are re-validated and applied only if still warranted.
-    // Continuous safety (terrain/stall/altitude) and navigation are never gated.
-
-    /// <summary>Whether the reaction gate is free (no pending decision being held).</summary>
-    private bool GateFree => _reactionGate <= 0;
+    // --- Reaction gate (see <see cref="ReactionTime"/>) — B2: the gate lives in
+    // <see cref="PilotPhysiology"/> (the countdown, the pending decision, the per-kind
+    // delay, the SA workload factor, and the reaction-time variance). The pilot keeps the
+    // thin internal surface the tests read, plus the two tactics callbacks the gate calls
+    // on expiry (<see cref="Revalidate"/> / <see cref="Apply"/> below).
 
     /// <summary>
-    /// The urgency of a pending decision (lower = more urgent). A new decision preempts a
-    /// pending one only if it is more urgent: a low-priority pending decision (e.g. a
-    /// combat spread) must not block a new inbound missile (an evade).
+    /// The delay the reaction gate applies to <paramref name="kind"/> — delegates to
+    /// <see cref="PilotPhysiology.ReactionDelay"/>. Internal for tests.
     /// </summary>
-    private static int Priority(PendingKind kind) => kind switch
-    {
-        PendingKind.Evade => 0,
-        PendingKind.SamBreak => 1,
-        PendingKind.Rtb => 2,
-        PendingKind.EnterAttack => 3,
-        PendingKind.Disengage => 3,
-        PendingKind.StateChange => 4,
-        _ => 5, // Maneuver
-    };
+    internal double ReactionDelay(PendingKind kind) => _physiology.ReactionDelay(kind);
 
     /// <summary>
-    /// The delay the reaction gate applies to <paramref name="kind"/>: the per-kind reflex
-    /// fraction (see <see cref="KindFraction"/>) times the pilot's workload factor (see
-    /// <see cref="SaFactor"/>). A missile-approach warning to break (25%) and a SAM
-    /// break-away (35%) are trained reflexes — a pilot who took 1–3 s to react to an inbound
-    /// missile would fly into it; attack entry/disengage, RTB, and maneuver starts are
-    /// deliberate decisions and use the full value. A degraded SA (T3.1b) stretches the
-    /// delay — reflexes only mildly, deliberate decisions more. A pure function of the
-    /// pilot's <see cref="ReactionTime"/>, the decision kind, and the current SA (no RNG),
-    /// so the battle stays deterministic. <see cref="ArmGate"/> then stretches the delay
-    /// by the pilot's reaction-time variance (T3.1c, <see cref="ReactionVariance"/>) at
-    /// arm time. Internal for tests.
+    /// The reaction-time variance factor (T3.1c) — delegates to
+    /// <see cref="PilotPhysiology.ReactionVariance"/>. Internal for tests.
     /// </summary>
-    internal double ReactionDelay(PendingKind kind) =>
-        ReactionTime * KindFraction(kind) * SaFactor(kind);
+    internal double ReactionVariance(BattleSimulation sim, PendingKind kind) =>
+        _physiology.ReactionVariance(sim, kind);
 
-    /// <summary>
-    /// The per-kind reflex fraction of <see cref="ReactionTime"/> (T1.4): a missile-approach
-    /// warning to break is a trained reflex (25%) and a SAM break-away is 35%; deliberate
-    /// tactical decisions (attack entry, disengage, RTB, a state change, a new maneuver)
-    /// use the full value.
-    /// </summary>
-    private static double KindFraction(PendingKind kind) => kind switch
-    {
-        PendingKind.Evade => 0.25,
-        PendingKind.SamBreak => 0.35,
-        _ => 1.0,
-    };
+    // (ArmGate / TickGate live in <see cref="PilotPhysiology"/>; the gate calls back into
+    // the pilot's Revalidate / Apply on expiry.)
 
-    /// <summary>
-    /// The workload factor (T3.1b): how much the pilot's degraded situational awareness
-    /// (<see cref="SituationalAwareness"/>) slows this kind of decision. Trained reflexes
-    /// (evade, SAM break) degrade only mildly — ×1.5 at fully degraded SA; deliberate
-    /// decisions degrade more strongly — ×2. A fatigued pilot who has been evading inbound
-    /// missiles for a minute or so thinks slowly about tactics, but the trained
-    /// missile-break reflex stays mostly sharp. At full SA the factor is 1 for every kind
-    /// (the T1.4 behaviour, unchanged). A pure function of the SA and the decision kind
-    /// (no RNG).
-    /// </summary>
-    private double SaFactor(PendingKind kind)
-    {
-        var saLoss = 1.0 - _sa;
-        return 1.0 + saLoss * (kind is PendingKind.Evade or PendingKind.SamBreak ? 0.5 : 1.0);
-    }
-
-    // Reaction variance (T3.1c): a poor pilot is not only slow but inconsistent — their
-    // reaction time varies from decision to decision. The max spread at skill 0; the
-    // spread shrinks linearly to zero at skill 1 (a top-skill pilot is exactly on time).
-    // Trained reflexes vary half as much as deliberate decisions.
-    private const double ReactionVarianceDeliberate = 0.30;
-    private const double ReactionVarianceReflex = 0.15;
-
-    /// <summary>
-    /// The reaction-time variance factor (T3.1c): a uniform draw from the battle RNG
-    /// (<see cref="BattleSimulation.Rng"/>) in [1 − spread, 1 + spread], where the spread
-    /// is (1 − skill) times the kind's max variance — a skill-0 pilot varies by up to
-    /// ±30% on a deliberate decision (±15% on a trained reflex); a top-skill pilot is
-    /// exactly on time (no variance, and no RNG draw). <see cref="ArmGate"/> multiplies
-    /// the delay by this once per armed decision, so the battle stays deterministic
-    /// (same seed ⇒ same draws ⇒ same battle). Internal for tests.
-    /// </summary>
-    internal double ReactionVariance(BattleSimulation sim, PendingKind kind)
-    {
-        var spread = (1.0 - Aircraft.Skill) * (kind is PendingKind.Evade or PendingKind.SamBreak
-            ? ReactionVarianceReflex
-            : ReactionVarianceDeliberate);
-        if (spread <= 0) return 1.0; // a top-skill pilot is exactly on time
-        return 1.0 + (sim.Rng.NextDouble() * 2 - 1) * spread;
-    }
-
-    /// <summary>
-    /// Arm the reaction gate with <paramref name="d"/>. If the decision's delay (see
-    /// <see cref="ReactionDelay"/>) is zero the decision applies immediately (the pre-delay
-    /// behaviour); otherwise it is held for that delay, stretched by the pilot's
-    /// reaction-time variance (see <see cref="ReactionVariance"/>). A pending decision is
-    /// replaced only by a strictly more urgent one (see <see cref="Priority"/>); an
-    /// equally- or less-urgent decision is ignored (the pilot is already "thinking" about
-    /// something at least as important) — the check runs before the variance draw, so a
-    /// re-trigger of what is already pending consumes no RNG. Re-triggering the same
-    /// decision does not reset its timer.
-    /// </summary>
-    private void ArmGate(BattleSimulation sim, PendingDecision d)
-    {
-        if (_pending is { } p && Priority(d.Kind) >= Priority(p.Kind))
-            return; // already holding something at least as urgent — no new decision, no draw
-        var delay = ReactionDelay(d.Kind);
-        if (delay <= 0)
-        {
-            Apply(sim, d);
-            return;
-        }
-        _pending = d;
-        _reactionGate = delay * ReactionVariance(sim, d.Kind);
-    }
-
-    /// <summary>
-    /// Tick the reaction gate down; on expiry re-validate the pending decision and apply
-    /// it only if it is still warranted. Called at the start of <see cref="UpdateBody"/>
-    /// so an expired decision applies before the branches / state machine run.
-    /// </summary>
-    private void TickGate(BattleSimulation sim, double dt)
-    {
-        if (_reactionGate <= 0) return;
-        _reactionGate -= dt;
-        if (_reactionGate > 0) return;
-        var d = _pending;
-        _pending = null;
-        _reactionGate = 0;
-        if (d is { } decision && Revalidate(sim, decision))
-            Apply(sim, decision);
-    }
-
-    // --- G-LOC (T3.1a): the pilot's physiological g-limit ----------------------------
-    //
-    // Sustained high load blacks the pilot out. Above the pilot's (skill-scaled) G-LOC
-    // threshold an exposure clock accumulates; after <see cref="GLocBlackoutTime"/> of
-    // sustained over-threshold load the pilot loses consciousness and is out of control
-    // (level flight only) until the load has been comfortably low for the recovery time.
-    // The whole model is a pure function of the load history and dt (no RNG), so the
-    // battle stays deterministic. The threshold spans the untrained-pilot G-LOC range:
-    // 9 g for a top-skill pilot, 7 g for a poor one.
+    // --- G-LOC (T3.1a): the pilot's physiological g-limit — B2: the model lives in
+    // <see cref="PilotPhysiology"/> (UpdateGLoc is called from UpdateBody; the caller
+    // issues level flight while <see cref="IsUnconscious"/>). The pilot keeps the
+    // read-through surface.
 
     /// <summary>
     /// The sustained load factor (g) above which this pilot's G-LOC exposure accumulates:
     /// 9 g for a top-skill pilot down to 7 g for a poor one (the untrained G-LOC range).
     /// A pure function of skill, no RNG.
     /// </summary>
-    public double GLocThreshold => 9.0 - 2.0 * (1.0 - Aircraft.Skill);
+    public double GLocThreshold => _physiology.GLocThreshold;
 
     /// <summary>
     /// How long (s) an unconscious pilot stays out of control once the load drops to a
     /// comfortable level: 4 s for a poor pilot, 2 s for a top-skill one ("a few seconds").
     /// A pure function of skill, no RNG.
     /// </summary>
-    public double GLocRecoveryTime => 4.0 - 2.0 * Aircraft.Skill;
+    public double GLocRecoveryTime => _physiology.GLocRecoveryTime;
 
-    /// <summary>
-    /// Advance the G-LOC state by one tick: accumulate exposure while the load is above
-    /// the threshold (blackout after <see cref="GLocBlackoutTime"/> of sustained load),
-    /// or accumulate recovery while unconscious under a comfortable load (wake up after
-    /// <see cref="GLocRecoveryTime"/>). Called at the top of <see cref="UpdateBody"/>; the
-    /// caller issues level flight while <see cref="IsUnconscious"/>.
-    /// </summary>
-    private void UpdateGLoc(BattleSimulation sim, double dt)
-    {
-        var a = Aircraft;
-        var g = a.LoadFactor;
-        if (_gloc)
-        {
-            // Unconscious: consciousness returns only while the load is comfortably low.
-            // Pulling up again before the recovery completes restarts the recovery (a
-            // real G-LOC re-blacks-out on a second pull).
-            if (g < GLocRecoveryG)
-            {
-                _glocRecovery += dt;
-                if (_glocRecovery >= GLocRecoveryTime)
-                {
-                    _gloc = false;
-                    _gExposure = 0;
-                    _glocRecovery = 0;
-                    sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} regains consciousness");
-                }
-            }
-            else
-            {
-                _glocRecovery = 0;
-            }
-            return;
-        }
-        if (g > GLocThreshold)
-        {
-            _gExposure += dt;
-            if (_gExposure >= GLocBlackoutTime)
-            {
-                _gloc = true;
-                _glocRecovery = 0;
-                sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} blacks out (G-LOC)");
-            }
-        }
-        else
-        {
-            // The tolerance recovers when the load drops: the exposure decays (it does
-            // not reset, so a pilot who has been pulling hard is closer to the edge when
-            // the next turn comes).
-            _gExposure *= Math.Exp(-dt / GLocExposureDecayTau);
-        }
-    }
-
-    // --- SA (T3.1b): situational awareness under workload -----------------------------
-    //
-    // A pilot who has been evading inbound missiles for a while loses the picture: their
-    // situational awareness degrades, and they react more slowly. High workload — an
-    // inbound missile being evaded — decays SA; when the threat is gone (inbound, reform,
-    // loiter, escort) it recovers. The sustained-G cost of hard turns is the G-LOC model's
-    // (T3.1a); SA is the cognitive cost of threat overload. An unconscious (G-LOC) pilot
-    // is out of control and not working, so their SA recovers while they are out. The
-    // effect on the reaction gate is per-kind (T1.4's model, extended): trained reflexes
-    // degrade only mildly (×1.5 at zero SA), deliberate tactical decisions more (×2). The
-    // whole model is a pure function of the workload history and dt (no RNG), so the
-    // battle stays deterministic.
-
-    /// <summary>
-    /// Advance the situational-awareness state by one tick: decay while an inbound missile
-    /// is being evaded (high workload) or recover when the threat is gone. Called at the
-    /// top of <see cref="UpdateBody"/> (after <see cref="UpdateGLoc"/>, so an unconscious
-    /// pilot counts as not working); the reaction gate reads the result when it arms a
-    /// decision.
-    /// </summary>
-    private void UpdateSa(BattleSimulation sim, double dt)
-    {
-        var working = !_gloc && State == PilotState.Evade;
-        _sa = working
-            ? Math.Max(0.0, _sa - dt / SaDecayTime)
-            : Math.Min(1.0, _sa + dt / SaRecoveryTime);
-    }
+    // --- SA (T3.1b): situational awareness under workload — B2: the model lives in
+    // <see cref="PilotPhysiology"/> (UpdateSa is called from UpdateBody, after UpdateGLoc,
+    // so an unconscious pilot counts as not working; the reaction gate reads the result
+    // when it arms a decision). The pilot's SituationalAwareness property reads through.
 
     /// <summary>
     /// Re-validate a pending decision against the current sensor picture: the pilot applies
     /// it only if its trigger still holds (it will not evade a missile that was destroyed
     /// during the reaction window, nor break from a radar that stopped tracking, …).
+    /// Called by the reaction gate in <see cref="PilotPhysiology"/> on the gate's expiry.
     /// </summary>
-    private bool Revalidate(BattleSimulation sim, PendingDecision d)
+    internal bool Revalidate(BattleSimulation sim, PendingDecision d)
     {
         var a = Aircraft;
         return d.Kind switch
@@ -765,8 +538,9 @@ public sealed class Pilot
         };
     }
 
-    /// <summary>Apply a (re-validated) pending decision.</summary>
-    private void Apply(BattleSimulation sim, PendingDecision d)
+    /// <summary>Apply a (re-validated) pending decision — called by the reaction gate in
+    /// <see cref="PilotPhysiology"/> (immediately when the delay is zero, or on expiry).</summary>
+    internal void Apply(BattleSimulation sim, PendingDecision d)
     {
         var a = Aircraft;
         switch (d.Kind)
@@ -825,7 +599,8 @@ public sealed class Pilot
     private void SetState(BattleSimulation sim, PilotState to, PendingKind kind, int? targetId = null)
     {
         if (State == to) return;
-        ArmGate(sim, new PendingDecision(kind, to, State, ManeuverKind.None, null, 0, targetId));
+        _physiology.ArmGate(sim,
+            new PendingDecision(kind, to, State, ManeuverKind.None, null, 0, targetId));
     }
 
     /// <summary>
@@ -927,19 +702,20 @@ public sealed class Pilot
         // tactics, no reaction gate (a pending decision waits for the pilot to wake), no
         // safety overrides (an unconscious pilot does not pull up; the flight model's own
         // stall dive and terrain rules still apply).
-        UpdateGLoc(sim, dt);
+        _physiology.UpdateGLoc(sim, dt);
         // SA (T3.1b): track the pilot's workload before any decision this tick. An
         // unconscious pilot is out of control (not working), so their SA recovers while
         // they are out; the reaction gate reads the updated SA when it arms a decision.
-        UpdateSa(sim, dt);
-        if (_gloc)
+        _physiology.UpdateSa(sim, dt);
+        if (IsUnconscious)
         {
             TurnCommand = 0;   // wings level
             ClimbCommand = 0;  // level flight
             RollCommand = 0;   // no roll
             return;
         }
-        TickGate(sim, dt); // an expired reaction decision applies before the branches run
+        // An expired reaction decision applies before the branches run.
+        _physiology.TickGate(sim, dt);
         // Reset the roll each tick; only an active roll-based maneuver re-sets it.
         RollCommand = 0;
         var w = sim.WeatherAt(a.Pos); // T3.3: the field at the jet's own position/altitude
@@ -957,8 +733,9 @@ public sealed class Pilot
                 // A new inbound missile is a discrete decision: hold it for the reaction
                 // time (the pilot keeps its current plan meanwhile). With ReactionTime == 0
                 // it applies immediately — the pre-delay behaviour.
-                ArmGate(sim, new PendingDecision(PendingKind.Evade, PilotState.Evade, State,
-                    ManeuverKind.None, null, 0));
+                _physiology.ArmGate(sim,
+                    new PendingDecision(PendingKind.Evade, PilotState.Evade, State,
+                        ManeuverKind.None, null, 0));
             }
             if (State == PilotState.Evade)
             {
@@ -1022,7 +799,7 @@ public sealed class Pilot
         if (samBreak is { } sb)
         {
             if (!_samBreakEngaged)
-                ArmGate(sim, new PendingDecision(PendingKind.SamBreak, State, State,
+                _physiology.ArmGate(sim, new PendingDecision(PendingKind.SamBreak, State, State,
                     ManeuverKind.None, null, 0));
             if (_samBreakEngaged)
             {
@@ -1223,7 +1000,7 @@ public sealed class Pilot
         // (so it is delayed by the reaction time behind any pending decision). While the
         // gate is armed the branch is skipped entirely — running it would clear the
         // current maneuver and leave the pilot coasting, so the pilot keeps its plan.
-        if (HasLiveMate() && State != PilotState.Evade && GateFree)
+        if (HasLiveMate() && State != PilotState.Evade && _physiology.GateFree)
         {
             var headOn = HeadOnAircraft(sim);
             if (headOn != null)
@@ -1688,15 +1465,12 @@ public sealed class Pilot
             State is not (PilotState.Evade or PilotState.Attack))
         {
             // A new maneuver is a discrete decision: hold it for the reaction time (the
-            // pilot keeps its current plan meanwhile). A pending decision is replaced only
-            // by a strictly more urgent one (see <see cref="ArmGate"/>). A same-priority
-            // pending maneuver is deliberately kept: the pilot does not re-think a maneuver
-            // it is already committed to — the pending one starts on expiry if still valid.
-            if (_pending is { } p && Priority(PendingKind.Maneuver) >= Priority(p.Kind))
-                return; // already holding something at least as urgent
-            _pending = new PendingDecision(PendingKind.Maneuver, State, State, kind, reference, side,
-                maneuverRefVel: refVel, maneuverIsDefense: defense);
-            _reactionGate = ReactionDelay(PendingKind.Maneuver);
+            // pilot keeps its current plan meanwhile). The gate logic — preemption only by
+            // a strictly more urgent pending decision, and the same-priority rule that
+            // the pilot does not re-think a maneuver it is already committed to — lives in
+            // <see cref="PilotPhysiology.HoldManeuverDecision"/>; both of its paths hold,
+            // so the immediate start is skipped either way.
+            _physiology.HoldManeuverDecision(kind, reference, side, refVel, defense);
             return; // do not start yet
         }
         BeginManeuver(kind, reference, side, refVel, defense);
