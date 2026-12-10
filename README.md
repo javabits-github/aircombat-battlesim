@@ -176,9 +176,11 @@ every push to `main` and on PRs.
 - [`docs/tacview.md`](docs/tacview.md) — the TacView ACMI export and its non-obvious
   semantics (`LeftArea` vs `Destroyed`, angle unwrapping).
 - [`docs/validation.md`](docs/validation.md) — the canonical engagements, the validation
-  matrix, and the measured bands.
-- [`docs/realism-roadmap.md`](docs/realism-roadmap.md) — the tier plans: Tiers 1–3
-  complete, Tier 4 (combat-model calibration) active.
+  matrix, and the measured bands (the live reference).
+- [`docs/validation-history.md`](docs/validation-history.md) — the chronicles moved out
+  of validation.md: what each T4.x unit changed, the band re-derivations, the dated
+  measured snapshots.
+- [`docs/realism-roadmap.md`](docs/realism-roadmap.md) — the tier plans (T1–T4 done).
 - [`docs/review-2026-12-03.md`](docs/review-2026-12-03.md) — the fresh whole-project
   review (findings, evidence, and realism recommendations).
 - [`AGENTS.md`](AGENTS.md) — the contributor guide (commands, conventions, gotchas).
@@ -203,7 +205,8 @@ every push to `main` and on PRs.
 │   ├── architecture.md  # the canonical architecture (tick order, data-driven, determinism)
 │   ├── adding-content.md# how to add an aircraft / missile / map
 │   ├── tacview.md       # the TacView ACMI export
-│   ├── validation.md    # the canonical engagements and validation bands
+│   ├── validation.md    # the canonical engagements and validation bands (live reference)
+│   ├── validation-history.md # the chronicles moved out of validation.md
 │   ├── realism-roadmap.md # the tier plans (T1-T4 done)
 │   ├── review-2026-12-03.md # the fresh review findings and recommendations
 │   └── review-followup-plan.md # the post-review implementation plan (tracks A-D)
