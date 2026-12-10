@@ -790,6 +790,23 @@ canonical 33-minute battle never wipes out).
     (the Tier-4 gap, unchanged). The unit's headline: the F-16's kill ratio crossed the
     documented ≥2× anchor floor (1.96→2.05) — the first non-Pk anchor gap the BVR legs
     close.
+  - *Progress (2026-12-09, C1):* the criterion is closed — and the "0/100" carried
+    through T4.3(c)–(d) and the Tier-4 exit is corrected: the C1 investigation
+    re-measured the Tier-4 exit baseline and found the truth — 4/100 (F16vMig29) and
+    2/100 (F22vSu35) true wipeouts, not 0 (the "kept at 0" rows were carried-forward
+    assumptions, not measurements; evidence: F16 seed 1003, a Red wipeout at 661.8 s).
+    C1 (the plan's decision 5, option D) gave the battle a reason to end: the
+    weapons-expended RTB (a jet with no air-to-air weapons left — missiles *and* gun
+    rounds; ARMs are SEAD ground weapons — flies home, deferring while its last shot is
+    in the air) + the modern cap 10k → 25k ticks (2500 s) so the ~226 km home leg
+    completes. Decisive ends: 4 → **88/100** (F16vMig29), 2 → **46/100** (F22vSu35);
+    WWII stays 100/100 (fuel exhaustion + the gun-dry RTB). The extended cap is the
+    dominant driver (the pre-C1 cap-alone samples: 17/20 and 9/20); the dry→RTB policy's
+    role is realism — it eliminates the dry ghosts loitering in Engage — plus a residual
+    reduction. The bands were re-derived a tenth time (±20%, character-preserving); the
+    anchor-gap set is unchanged. Documented residuals (out of C1 scope): the armed
+    stand-off (healthy armed jets loitering near base) and the dry jet 200+ km from base
+    that cannot land inside the cap.
 
 **Risk:** PN changes every missile outcome; land it after T4.1 so the harness can tell an
 improvement from a regression.
@@ -819,18 +836,23 @@ improvement from a regression.
   sustained/instantaneous conflation).
 - `dotnet build` warning-free; full suite green; determinism preserved.
 
-**Status (2026-12-09, Tier-4 exit complete):** the externally anchored bands exist
-(T4.1e) and now carry real weight — the Tier-4 exit work (W2.0–W6 + the IR re-data)
-closed the **entire F-16 leg** (all five anchors: AIM-120D 0.05718, AIM-9X 0.06355,
-R-73 0.02063, R-27 0-floor, gun 0.00528 ≤ 1/200), the F-22's AIM-120D (0.10491 ≥ 0.1)
-and gun (0.00382 ≤ 1/200 — re-anchored with citation to the Vietnam-era 20 mm kills),
-and lifted the IR Pks 10–18× (the AIM-9X/AIM-9B lethal radius re-sourced to the cited
-9 m). The remaining failures are **documented model gaps** — the exit criterion's
-honest path, not anchor edits: the three F-22vSu35 missile Pk anchors (AIM-9X 0.061,
-R-73 0.00951, R-77 0.0264 — the terminal Pk roll against a defending target is the
-limiter) and the two WWII anchors (gun Pk 0.00200 > 1/600, TTFK 56.2 s < 60 s —
-arc-crossing dominated). The mutation check and the dead-weapon guard fail as designed
-(T4.1d/f, extended T4.1e); the gate/flyout disagreement is measured and reported
+**Status (2026-12-09, Tier-4 exit complete; corrected by the C1 investigation):** the
+externally anchored bands exist (T4.1e) and now carry real weight. The Tier-4 exit work
+(W2.0–W6 + the IR re-data) closed the F-22's AIM-120D (0.10491 ≥ 0.1) and gun
+(0.00382 ≤ 1/200 — re-anchored with citation to the Vietnam-era 20 mm kills), and lifted
+the IR Pks 10–18× (the AIM-9X/AIM-9B lethal radius re-sourced to the cited 9 m).
+**Correction (the C1 investigation):** this status previously claimed the exit work closed
+the *entire F-16 leg* ("all five anchors") — that was wrong; the anchor-gap pins
+contradict it (F16vMig29's five Pk anchors failed then and fail now). The remaining
+failures are **documented model gaps** — the exit criterion's honest path, not anchor
+edits: the five F16vMig29 Pk anchors (AIM-120D 0.05666, AIM-9X 0.06226, R-73 0.02052,
+R-27 zero kills — below the 0.1 floor; the gun 0.00518 above the 1/200 ceiling), the
+three F-22vSu35 missile Pk anchors (AIM-9X 0.06715, R-73 0.01124, R-77 0.02655 — the
+terminal Pk roll against a defending target is the limiter), and the two WWII anchors
+(gun Pk 0.00201 > 1/600, TTFK 56.2 s < 60 s — arc-crossing dominated; the values are the
+C1 baseline). C1 (the post-review Track C) also closed the decisive-end gap — see the
+acceptance progress entry above. The mutation check and the dead-weapon guard fail as
+designed (T4.1d/f, extended T4.1e); the gate/flyout disagreement is measured and reported
 (T4.1c); the build/suite/determinism criteria hold. The post-review follow-up plan
 ([review-followup-plan.md](review-followup-plan.md)) tracks what remains.
 

@@ -196,12 +196,32 @@ realism opportunity — documented in the registry's own doc.
 **Rule for every C unit:** the W6 convention (re-measure, re-derive bands ±20%, re-pin
 golden in the same commit, update the pins + `docs/validation.md` + CHANGELOG + TODO).
 
-### C1 — Decisive-end gap (the biggest battle-arc hole) — M–L, medium risk — decision 5
+### C1 — Decisive-end gap (the biggest battle-arc hole) — M–L, medium risk — decision 5 — ✅ DONE 2026-12-09
+*(The "0/100" premise below was a carried-forward assumption — the C1 investigation
+re-measured the Tier-4 exit baseline and found 4/100 (F16vMig29) and 2/100
+(F22vSu35) true wipeouts; the correction is in `validation-history.md`.)*
 0/100 BVR battles end decisively — wounded jets bleed and the battle times out. Give
 the battle a reason to end: weapons/fuel expended → RTB → (optionally) a second
 engagement wave; or a scenario re-attack; or an extended cap with disengage-and-re-engage.
 **Mechanism is a decision point.** Acceptance: decisive ends in a meaningful fraction of
 BVR seeds; bands re-derived; golden re-pinned; documented.
+
+**Resolved 2026-12-09 — implemented as option D** (decision 5): the dry→RTB pilot
+policy (a jet that has expended all its air-to-air weapons — missiles *and* gun rounds;
+ARMs are SEAD ground weapons and do not count — RTBs and flies home, deferring while
+its last outgoing missile is still in the air, preserving the post-launch-crank
+doctrine) + the extended modern cap 10k → 25k ticks (2500 s) so the ~226 km home leg
+completes (WWII keeps 10k) + the one-sided-end winner label fixed to the kill tally
+(display-only). Decisive ends: 4 → **88/100** (F16vMig29), 2 → **46/100**
+(F22vSu35); WWII stays 100/100. The extended cap is the dominant driver (the
+pre-C1 cap-alone samples: 17/20 and 9/20 decisive); the dry→RTB policy's role is
+realism — it eliminates the dry ghosts loitering in Engage — plus a residual
+reduction. Bands re-derived (the tenth re-derivation, ±20%, character-preserving);
+the golden is unchanged (the 5k window is unaffected — no re-pin needed); the
+anchor-gap set is unchanged (F16 5, F22 3, WWII 2); documented (`validation.md`,
+`validation-history.md`, CHANGELOG, TODO). Documented residuals (out of C1 scope):
+the armed stand-off (healthy armed jets loitering near base) and the dry jet 200+ km
+from base that cannot land inside the cap.
 
 ### C2 — WWII gun lethality (close the two WWII anchors) — M, medium risk
 Implement **marginal-hit damage semantics** (the documented next lever) to bring gun Pk
@@ -210,12 +230,15 @@ dominated). Caution (from W5): the dispersion model is shared with the modern gu
 verify the direction so they stay inside their re-anchored [0, 1/200] bands.
 
 ### C3 — Residual Pk gaps — L, high risk — decision 4 (optional)
-F22vSu35 AIM-9X 0.061 / R-73 0.0095 / R-77 0.0264 vs the 0.1 floor; F16vMig29 R-27
-0 kills / 554 shots. The terminal Pk roll vs a defending target is the limiter. **The
-Tier-4 exit criterion was already met** via its "documented model gap" clause, so this
-is stretch work — and W2.3's measured finding (the defender's superhumanity may be the
-honest floor) says diminishing returns are likely. Recommendation: accept/document
-unless a specific new lever emerges.
+F22vSu35 AIM-9X 0.06715 / R-73 0.01124 / R-77 0.02655 vs the 0.1 floor; F16vMig29's
+five Pk anchors (AIM-120D 0.05666, AIM-9X 0.06226, R-73 0.02052, R-27 0 kills / 618
+shots below the 0.1 floor; the gun 0.00518 above the 1/200 ceiling) — the C1
+investigation corrected the earlier "F-16 leg closed" claim (the pins never supported
+it; see `validation-history.md`). The terminal Pk roll vs a defending target is the
+limiter. **The Tier-4 exit criterion was already met** via its "documented model gap"
+clause, so this is stretch work — and W2.3's measured finding (the defender's
+superhumanity may be the honest floor) says diminishing returns are likely.
+Recommendation: accept/document unless a specific new lever emerges.
 
 ### C4 — Combined-arms validation — M–L, low risk (additive)
 Canonical **SEAD** (F-15EX vs SAM sites) and **naval-strike** engagements + external
@@ -285,6 +308,9 @@ decision 4.
    (B1 + B2 landed; B3 is the remainder).
 4. **C3 residual Pk — invest or accept/document?** *Read: accept/document (the exit
    criterion is already met; W2.3 found the defender may be the honest floor).* **Open.**
-5. **Decisive-end mechanism (C1):** second wave / re-attack / extended cap. **Open.**
+5. **Decisive-end mechanism (C1):** ✅ **RESOLVED 2026-12-09 — option D implemented**
+   (the dry→RTB pilot policy + the extended modern cap 25k; WWII keeps 10k). Decisive
+   ends 4 → 88/100 and 2 → 46/100; bands re-derived; documented. See the C1 section
+   above and `validation-history.md`.
 6. **Mirror destination (D1):** ✅ **RESOLVED 2026-12-09 — skip for now** (D1 deferred;
    revisit before Track B lands).

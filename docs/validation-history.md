@@ -258,10 +258,28 @@ failure; the F-22 leg fails two ceilings and one floor).
 the IR re-data — lifted every missile Pk and reshaped the battle dynamics: the F-16
 leg's kills rose 256/125 → 368/159 and its edge grew 2.05 → 2.31, the F-22 leg's
 286/52 → 401/87): the same ±20% rule, the same character, new baselines. The
-failing-anchor set narrowed with it — the entire F-16 leg closed (all five anchors)
-and the F-22's AIM-120D and gun anchors closed; the residual is the three
-F-22vSu35 missile Pk anchors and the two WWII anchors (the current status is in
+failing-anchor set narrowed with it — the F-22's AIM-120D and gun anchors closed;
+the residual is the three F-22vSu35 missile Pk anchors, the five F-16vMig29 Pk
+anchors, and the two WWII anchors (the current status is in
 [`validation.md`](validation.md)).
+
+**Correction (the C1 investigation, 2026-12-09):** the ninth-re-derivation note
+originally claimed *the entire F-16 leg closed (all five anchors)*. That was false —
+the anchor-gap pins themselves (unchanged since T4.3(d): five failing anchors on
+F16vMig29 — the AIM-120D 0.05718, the AIM-9X 0.06355, the R-73 0.02063 below the 0.1
+floor, the R-27 at 0 kills, the gun 0.00528 above the 1/200 ceiling) contradict it.
+The F-22's AIM-120D and gun anchors did close; the F-16 leg did not. The same
+carried-forward error appears in the decisive-end counts below — corrected there.
+
+**C1 re-derived them a tenth time** (the weapons-expended RTB + the extended 25k cap
+changed *how the battle ends*, not just how it is fought: the decisive ends jump to
+88/100 and 46/100, the unresolved fights lengthen so the kills rise on both modern
+legs, and the WWII wing's spent gun ammo now flies it home): the same ±20% rule, the
+same character, new baselines — the F-16's edge grew slightly (2.31 → 2.46) and the
+F-22's settled (4.61 → 3.99 — the Su-35's kills rise 44% as its battles run longer),
+and the median TTFK is unchanged on all three legs. The anchor-gap set is unchanged
+(F16 5, F22 3, WWII 2): C1 moves the baseline values, not any anchor status (the
+current status is in [`validation.md`](validation.md)).
 
 ## The AIM-120D Pk trajectory (as of T4.3(d))
 
@@ -363,8 +381,54 @@ F-16's AIM-120D Pk rose 0.01378 → 0.05718 (4×), its AIM-9X 0.00598 → 0.0635
 (median 408.6 s, was 439.6; 483.6 s, was 510.3). The failing-anchor set narrowed
 to the three F-22vSu35 missile Pk anchors (the terminal Pk roll against a
 defending target is the limiter) and the two WWII anchors (the gun Pk and TTFK —
-arc-crossing dominated). No battle ends decisively inside the cap on either jet
-leg (the Tier-4 decisive-end gap — the next section).
+arc-crossing dominated) — **plus the five F-16vMig29 Pk anchors, which this
+chronicle wrongly claimed closed** (the correction is in the band re-derivations
+section above; the pins contradict the claim). **Correction (the C1 investigation):**
+the claim that no battle ends decisively inside the cap on either jet leg was also
+wrong — re-measuring this baseline (the investigation's kills, 368/159 and 401/87,
+match it exactly, so the dynamics are identical) found 4/100 F16vMig29 and 2/100
+F22vSu35 true wipeouts (evidence: F16 seed 1003, a Red wipeout at 661.8 s), not 0.
+The decisive-end gap was real but small — the next section has the full count
+history and C1's mechanism.
+
+## C1 — the weapons-expended RTB + the extended modern cap (2026-12-09)
+
+**Unit:** Track C, C1 — the decisive-end gap (the plan's decision point 5, resolved
+2026-12-09 with option D: the dry→RTB pilot policy + the extended modern cap).
+**What changed:** (a) the **weapons-expended RTB** pilot policy — a jet that has
+expended all its air-to-air weapons (missiles *and* gun rounds; anti-radiation rounds
+are SEAD ground weapons and do not count) RTBs and flies home, deferring while its
+last outgoing missile is still in the air (the T2.1c post-launch-crank doctrine is
+preserved); gun-armed jets keep merging while they have rounds. (b) The **modern cap**
+rose 10k → 25k ticks (2500 s) so the ~226 km home leg completes (the WWII dogfight
+keeps 10k — its props already land on fuel exhaustion). (c) The **one-sided-end winner
+label** was fixed to the kill tally (display-only; the W/L/T bands use kills, not
+`sim.Result`).
+
+**Measured effect (100 seeds, the C1 baselines in `validation.md`):** the decisive ends
+jump from the re-measured Tier-4 exit truth of 4/100 (F16vMig29) and 2/100
+(F22vSu35) to **88/100** and **46/100**; the WWII dogfight stays 100/100 (its props
+already land on fuel exhaustion; the gun-dry RTB reinforces it). The **extended cap is
+the dominant decisive-end driver** (the pre-C1 cap-alone samples: 17/20 F16 and 9/20
+F22 decisive at 25k with no RTB policy); the dry→RTB policy's role is **realism** —
+it eliminates the dry ghosts loitering in Engage — plus a residual reduction. The
+unresolved fights lengthen with the cap, so the kills rise on both modern legs
+(F16 368/159 → 383/156, ratio 2.31 → 2.46; F22 401/87 → 499/125, ratio 4.61 → 3.99 —
+the Su-35's kills rise 44% as its battles run longer) and move on the WWII leg
+(420/314 → 436/295, ratio 1.34 → 1.48 — the gun-dry RTB pulls the spent wing home).
+The **median TTFK is unchanged on all three legs** (408.6 / 56.2 / 483.6 s — the
+opening exchanges are identical; the RTB policy only bites after the weapons are
+spent, which is after the first kill). The bands were re-derived a tenth time
+(±20%, character-preserving — see the band re-derivations section above); the
+**anchor-gap set is unchanged** (F16 5, F22 3, WWII 2): C1 moves the baseline values,
+not any anchor status. The pre-re-derivation run showed exactly two band failures
+(the F-22 leg's kill rates moved with the longer fights); the re-derivation absorbs
+them — no dead-weapon guard failure on the unmutated model.
+
+**Documented residuals (out of C1 scope):** the **armed stand-off residual** (healthy
+armed jets loitering near base with weapons left) and the **dry jet 200+ km from base**
+that cannot land inside the cap — both documented in `validation.md`, neither a
+regression.
 
 ## The decisive-end counts (history)
 
@@ -379,15 +443,31 @@ faction's jets all destroyed or landed) across the T4.x units, 100 seeds per leg
 | T4.3(b) (the IR doctrine) | 1 | 1 | F16vMig29 holds at 1; F22vSu35 trimmed to 1 |
 | T4.3(c) (the attrition) | 0 | 0 | the wounded jets bleed speed and altitude and the battle times out |
 | T4.3(d) (the notch) | 0 | 0 | kept at 0 |
-| The Tier-4 exit (W2.0–W6) | 0 | 0 | kept at 0 |
+| The Tier-4 exit (W2.0–W6) | 4 | 2 | **corrected (the C1 investigation):** the committed "0 \| 0" was a carried-forward assumption, not a measurement — re-measuring the baseline (identical dynamics: the kills 368/159 and 401/87 match exactly) found true wipeouts, e.g. F16 seed 1003 at 661.8 s |
+| C1 (the weapons-expended RTB + the extended 25k cap) | 88 | 46 | a dry jet flies home and lands; the longer cap lets the ~226 km home leg complete (WWII stays 100/100) |
 
 The attrition moved the question the *wrong* way — attrition made the jets less
-lethal, not the battles more decisive — and it has stayed at 0 through the Tier-4
-exit. It is the Tier-4 decisive-end gap: documented, not tuned away (the plan's
-C1 unit owns a mechanism decision: second wave / re-attack / extended cap). The
-WWII dogfight is the counterexample: every battle ends decisively (fuel exhaustion
-lands jets; 100 of 100), because the 20 km box and the props' short endurance force
-the resolution the 400 km BVR boxes never reach inside the cap.
+lethal, not the battles more decisive. **Correction (the C1 investigation):** the "0"
+carried through T4.3(d) and the Tier-4 exit was a carried-forward assumption, not a
+measurement — re-measuring the Tier-4 exit baseline found 4 (F16vMig29) and 2
+(F22vSu35) true wipeouts. The gap was real but small; its binding constraint was
+timing: the 400 km box puts the home leg at ~226 km, which the 1000 s cap never
+allows, and a jet that had expended its last air-to-air weapon kept ghosting (no
+weapons-expended exit). **C1** (decision point 5, resolved 2026-12-09 with option D —
+the weapons-expended RTB + the extended modern cap 25k; WWII keeps 10k) gave the
+battle a reason to end: a dry jet (no missiles and no gun rounds; anti-radiation
+rounds are SEAD ground weapons and do not count) RTBs and flies home, deferring while
+its last shot is in the air. The decisive ends jump to 88/100 (F16vMig29) and 46/100
+(F22vSu35); the WWII dogfight stays at 100/100 (its props already land on fuel
+exhaustion; the gun-dry RTB reinforces it). The extended cap is the dominant driver
+(the pre-C1 cap-alone samples: 17/20 F16 and 9/20 F22 decisive); the dry→RTB policy's
+role is realism — it eliminates the dry ghosts loitering in Engage — plus a residual
+reduction. The documented residuals (out of C1 scope): the armed stand-off (healthy
+armed jets loitering near base) and the dry jet 200+ km from base that cannot land
+inside the cap. The WWII dogfight was the counterexample that showed the way: every
+battle ends decisively (fuel exhaustion lands jets; 100 of 100), because the 20 km
+box and the props' short endurance force the resolution the 400 km BVR boxes never
+reached inside the cap.
 
 ## Measured snapshots (historical — dated with the model they were measured on)
 

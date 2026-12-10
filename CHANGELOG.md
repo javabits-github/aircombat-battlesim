@@ -3,6 +3,58 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **C1 — the decisive-end gap: the weapons-expended RTB + the extended modern cap**
+      (2026-12-09, `9ef881b`). The plan's biggest battle-arc hole (decision point 5,
+      resolved with option D). The committed docs carried the assumption that 0/100 BVR
+      battles ended decisively; the C1 investigation re-measured the Tier-4 exit baseline
+      and found the truth — **4/100 (F16vMig29) and 2/100 (F22vSu35)** true wipeouts
+      (evidence: F16 seed 1003, a Red wipeout at 661.8 s; the investigation's kills
+      368/159 and 401/87 match the committed baseline exactly ⇒ identical dynamics). The
+      gap's binding constraint was timing: the 400 km box puts the home leg at ~226 km,
+      which the 1000 s cap never allowed, and a dry jet kept ghosting in Engage (no
+      weapons-expended exit).
+  - **The weapons-expended RTB:** `Loadout.HasAirToAirWeapons` excludes ARMs (SEAD ground
+    weapons — the same filter the weapon-envelope check applies); `Pilot` gains the RTB
+    trigger — a jet with no missiles and no gun rounds flies home, deferring while its
+    last outgoing missile is still in the air (the T2.1c post-launch-crank doctrine is
+    preserved). Gun-armed jets keep merging while they have rounds.
+  - **The extended modern cap:** `CanonicalEngagements` — the two modern legs 10k → 25k
+    ticks (2500 s) so the ~226 km home leg completes; WWII keeps 10k (its props already
+    land on fuel exhaustion).
+  - **The one-sided-end label:** `BattleSimulation.LabelOneSidedEnd` / `AircraftKillTally`
+    — the winner of a one-sided end is labelled by the kill tally (the d2 convention, the
+    same source of truth as the W/L/T bands; display-only). A stand-down is no longer
+    mislabelled the other side's win.
+  - **Result (100 seeds):** decisive ends **4 → 88/100** (F16vMig29) and **2 → 46/100**
+    (F22vSu35); WWII stays 100/100. The extended cap is the dominant driver (the pre-C1
+    cap-alone samples: 17/20 and 9/20 decisive); the dry→RTB policy's role is realism —
+    it eliminates the dry ghosts loitering in Engage — plus a residual reduction. The
+    kills move with the lengthened unresolved fights (F16 368/159 → 383/156, ratio
+    2.31 → 2.46; F22 401/87 → 499/125, ratio 4.61 → 3.99 — the Su-35's kills rise 44%;
+    WWII 420/314 → 436/295, ratio 1.34 → 1.48); the median TTFK is unchanged on all
+    three legs (the opening exchanges are identical).
+  - **Bands re-derived a tenth time** (±20%, character-preserving — the first re-derivation
+    that changes *how the battle ends*); the anchor-gap set is unchanged (F16 5, F22 3,
+    WWII 2 — C1 moves baseline values, not anchor status). The golden is unchanged (the
+    5k window is unaffected — no re-pin). `DefenderPolicyCrossCheckTests` re-pinned (the
+    weapons-dry defender now evades while bound for home; verdict agreement 8/12
+    unchanged). Six fixtures armed with explicit gun loadouts; the `AttritionTests` label
+    assertion updated.
+  - **Docs corrected transparently:** the "0/100 decisive" and "F-16 leg fully closed"
+    claims (both carried-forward assumptions the pins contradict) corrected in
+    `validation.md`, `validation-history.md`, the plan, and the test doc comments; the
+    Tier-4 exit count row re-measured to 4 | 2 with the evidence.
+  - **Documented residuals (out of C1 scope):** the armed stand-off (healthy armed jets
+    loitering near base) and the dry jet 200+ km from base that cannot land inside the cap.
+  - **Superseded claims:** the historical entries above keep their original text (the log
+    is not rewritten) — the W6 backfill's "the F-16 leg fully closed / all five anchors
+    pass" and the T4.3(c) entry's "decisive ends fell to 0/100" are the carried-forward
+    assumptions this entry corrects (the pins never supported them); the corrections live
+    in `validation-history.md`, `realism-roadmap.md`, and this entry.
+  - **Verification:** build 0 warnings; full suite (both categories) green: 1,102 tests,
+    0 failed (Core 866 incl. the golden + every Slow canary, 32m33s; Terminal 126;
+    Web 73; MapGen 37).
+
 - [x] **B3 — central tuning registry: the scattered magic constants, same-valued**
       (2026-12-09, `a9605f3`). The review's finding: magic constants documented in prose but
       scattered. They move into a central, documented registry (`src/AirCombat.Core/Tuning.cs`,

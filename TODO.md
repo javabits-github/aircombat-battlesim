@@ -108,7 +108,12 @@ it per the W6 convention).
        review-named scattered constants moved same-valued (the MAW band, the gate's bands / steps /
        scan, the crank window); the notch cap was already centralized by B1 (`DefenderProfile`);
        golden byte-identical, `TuningRegistryTests` pins the values)
-- [ ] **C1–C8** — decisive-end, WWII guns, residual Pk (optional), combined-arms validation, ARM
+- [x] **C1 — the decisive-end gap** (done 2026-12-09: `9ef881b` — the weapons-expended RTB
+      policy + the extended modern cap 25k (WWII keeps 10k) + the one-sided-end label fixed
+      to the kill tally; decisive ends 4 → 88/100 F16vMig29, 2 → 46/100 F22vSu35, WWII
+      100/100; bands re-derived a tenth time; golden unchanged; the docs corrected the
+      carried-forward "0/100" assumption — the true pre-C1 counts were 4/2)
+- [ ] **C2–C8** — WWII guns, residual Pk (optional), combined-arms validation, ARM
       content, replay, radar sweeps, WASM smoke — see the plan for sizing + decision points
 - [x] **Backfill the Tier-4 exit CHANGELOG entries** (`bb98279`–`5119c3a` — done 2026-12-09: one
       backfilled entry, per-commit sub-bullets from the commit log + the W6 baseline summary)
