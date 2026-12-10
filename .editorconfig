@@ -1,0 +1,24 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.cs]
+indent_style = space
+indent_size = 4
+
+# Style preferences matching the existing codebase (IDE-level only — the build does
+# not enforce code-style rules; TreatWarningsAsErrors in Directory.Build.props covers
+# compiler + SDK analyzer warnings, which is the mechanical bar).
+csharp_style_namespace_declarations = file_scoped:suggestion
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_prefer_braces = false:suggestion
+dotnet_sort_system_directives_first = true:suggestion
+
+[*.{json,md,yml,yaml,props,csproj,slnx}]
+indent_style = space
+indent_size = 2

@@ -1,0 +1,16 @@
+<Project>
+
+  <!-- Repo-wide build discipline (post-review quick win A2, 2026-12-09 — see
+       docs/review-followup-plan.md): warnings are errors. The build is warning-free
+       today; this locks that in so a new warning fails the build instead of
+       accumulating. No analyzer packages on purpose — the zero-NuGet convention
+       extends to the build tooling; the SDK's built-in analyzers are the bar. -->
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The SDK's newest built-in analyzer set (no packages — still zero-dependency).
+         Verified warning-free on 2026-12-09; a future SDK that adds rules fails the
+         build here, which is the point of the gate. -->
+    <AnalysisLevel>latest</AnalysisLevel>
+  </PropertyGroup>
+
+</Project>

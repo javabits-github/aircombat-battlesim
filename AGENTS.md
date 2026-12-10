@@ -81,6 +81,11 @@ model, the determinism contract, and the front-end contract) is in
   authority by `cos(RollAttitude)` (inverted flight flips the climb command).
 - Keep the sim core synchronous and dependency-free. The terminal and any future
   frontend are the only things that may add dependencies.
+- **Warnings are errors.** `Directory.Build.props` sets `TreatWarningsAsErrors`
+  repo-wide — a new warning fails `dotnet build`. Fix it or suppress it consciously
+  (a documented `#pragma`); never widen the setting. `.editorconfig` matches the
+  existing style (file-scoped namespaces, 4-space C#, no trailing whitespace) and is
+  IDE-level only — the mechanical bar is the build.
 
 ## Where things live
 
