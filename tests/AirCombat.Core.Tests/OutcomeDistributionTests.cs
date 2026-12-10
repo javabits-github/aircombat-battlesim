@@ -5,7 +5,8 @@ using AirCombat.Core.Validation;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// T3.5(e): the validation matrix as a Slow canary — the three canonical matchups, 100
+/// T3.5(e): the validation matrix as a Slow canary — the canonical matchups (the three
+/// pure-air legs plus the C4 combined-arms SEAD leg), 100
 /// seeds each (base 1000 — the T3.4(d2) canary's seed range). Each seed's battle is
 /// deterministic (the unit-(b) golden pins same-seed ⇒ same battle, across platforms), so
 /// the 100-seed aggregate is a *fixed* number. Two references are checked against it
@@ -35,6 +36,20 @@ namespace AirCombat.Core.Tests;
 /// F16vMig29, 27/100 F22vSu35, 100/100 WWII — not banded; documented in validation.md
 /// and the roadmap). If a future unit closes any of these gaps, the pin fails on purpose:
 /// update the expected sets and the docs.</para>
+///
+/// <para>C4 (the combined-arms validation) adds the fourth leg — the F-15EX strike
+/// package vs the SAM network, the one-sided SEAD engagement. Its guard is *clean* (every
+/// band holds; neither ARM nor SAM is a dead weapon — both damage targets), and its two
+/// failing anchors are the leg's documented model gaps, both named by the plan: the ARM Pk
+/// (0.0625, below the Desert Storm HARM floor of 0.2 — the reachability gap: the 150 km
+/// launch envelope vs the 40 km seeker acquisition with no midcourse update for ground
+/// emitters, which C5's named HARM content closes) and the loss exchange (0.14 aircraft
+/// lost per site destroyed, above the published SEAD ceiling of 0.1 — the model's IADS
+/// stays lethal for the whole engagement, with no suppression or radar-shutdown dynamics,
+/// and the thin SEAD kill count makes each loss buy less). The SAM Pk anchor passes (the
+/// model's 0.0127 sits inside the published Vietnam SA-2 band). The ground-kill rate (1.0
+/// sites/battle — the fixed SAM battery, the only emitter reliably inside the placeholder
+/// ARM's seeker acquisition along the route) is banded, not anchored.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 /// </summary>
 public class OutcomeDistributionTests
@@ -54,6 +69,12 @@ public class OutcomeDistributionTests
     public void F22_Vs_Su35_The_Aggregate_Stays_In_Band() =>
         Assert_InBand(CanonicalEngagements.F22vSu35,
             ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-73)", "Anchor Pk (R-77)"]);
+
+    [Fact, Trait("Category", "Slow")]
+    public void F15Ex_Vs_Sam_Network_The_Aggregate_Stays_In_Band() =>
+        Assert_InBand(CanonicalEngagements.F15ExvSamNetwork,
+            ["Anchor Pk (ARM)", "Anchor loss per ground kill"],
+            []); // the guard is clean: every band holds and neither ARM nor SAM is a dead weapon
 
     /// <summary>
     /// Run the engagement over the documented 100-seed baseline and assert: (1) the set

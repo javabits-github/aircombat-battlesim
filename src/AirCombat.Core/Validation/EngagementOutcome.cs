@@ -94,6 +94,17 @@ public sealed record EngagementOutcome
     /// <summary>Red aircraft that landed at base (safe, not a loss).</summary>
     public required int RedLanded { get; init; }
 
+    /// <summary>
+    /// Red ground units destroyed by Blue weapons (C4 combined-arms: the SEAD mission
+    /// metric — a SAM-site kill, not an aircraft loss). Optional (default 0) so the
+    /// hand-built aggregates that predate the field stay source-compatible.
+    /// </summary>
+    public int BlueGroundKills { get; init; }
+
+    /// <summary>Blue ground units destroyed by Red weapons (always 0 for the one-sided
+    /// combined-arms engagements, whose defending side fields no aircraft).</summary>
+    public int RedGroundKills { get; init; }
+
     /// <summary>The first kill's battle time (seconds), or null if no kills were scored.</summary>
     public double? TimeToFirstKill { get; init; }
 
@@ -114,9 +125,11 @@ public sealed record EngagementOutcome
     /// Compute the outcome of a finished battle. A kill shot's target is the <i>victim</i>,
     /// so the victims are tallied by faction and the outcome's BlueKills/RedKills are the
     /// <i>killer's</i> tallies (the d2 convention: BlueKills = Red aircraft destroyed by
-    /// Blue). Aircraft only — a ground-unit kill is a SAM-site kill, not an aircraft loss;
-    /// a dead jet no kill shot names is a crash (terrain impact —
-    /// <c>FlightModel.Destroy</c> records no cause on the entity); a landed jet is safe.
+    /// Blue). Aircraft kills tally here; ground-unit kills (C4 combined-arms — a SAM-site
+    /// kill, not an aircraft loss) tally separately in <see cref="BlueGroundKills"/>/
+    /// <see cref="RedGroundKills"/>; a dead jet no kill shot names is a crash (terrain
+    /// impact — <c>FlightModel.Destroy</c> records no cause on the entity); a landed jet
+    /// is safe.
     /// </summary>
     public static EngagementOutcome FromSimulation(string engagement, int seed, BattleSimulation sim)
     {
@@ -126,6 +139,8 @@ public sealed record EngagementOutcome
         // the d2 convention: BlueKills = Red aircraft destroyed by Blue.
         var blueVictims = new HashSet<int>();
         var redVictims = new HashSet<int>();
+        var blueGroundVictims = new HashSet<int>(); // C4: Red ground units destroyed by Blue
+        var redGroundVictims = new HashSet<int>();  // C4: Blue ground units destroyed by Red
         double? firstKill = null;
         var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging, int GatePredicted, int GateReached)>();
 
@@ -158,7 +173,19 @@ public sealed record EngagementOutcome
             if (s.Outcome != ShotOutcome.Kill || s.TargetId is not { } victimId)
                 continue;
             var victim = sim.GetAircraft(victimId);
-            if (victim is null) continue; // a ground-unit kill, not an aircraft loss
+            if (victim is null)
+            {
+                // C4 combined-arms: not an aircraft — a ground-unit kill (a SAM-site kill).
+                // Entity ids are battle-wide unique (H1), so the null aircraft lookup is
+                // unambiguous; a ground unit dies on its first kill shot, so the set is a
+                // cheap overkill guard mirroring the aircraft tallies.
+                if (sim.GetGroundUnit(victimId) is { } groundVictim)
+                {
+                    if (groundVictim.Faction == Faction.Red) blueGroundVictims.Add(victimId);
+                    else redGroundVictims.Add(victimId);
+                }
+                continue;
+            }
             if (firstKill is null || s.Time < firstKill.Value)
                 firstKill = s.Time;
             if (victim.Faction == Faction.Blue) blueVictims.Add(victimId);
@@ -186,6 +213,8 @@ public sealed record EngagementOutcome
             RedFlying = redFlying,
             BlueLanded = blueLanded,
             RedLanded = redLanded,
+            BlueGroundKills = blueGroundVictims.Count,
+            RedGroundKills = redGroundVictims.Count,
             TimeToFirstKill = firstKill,
             Weapons = weaponOutcomes,
         };

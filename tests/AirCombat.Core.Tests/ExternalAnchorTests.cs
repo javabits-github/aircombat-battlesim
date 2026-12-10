@@ -16,7 +16,7 @@ public class ExternalAnchorTests
     // --- the catalog ------------------------------------------------------------
 
     [Fact]
-    public void The_Catalog_Covers_The_Three_Canonical_Engagements()
+    public void The_Catalog_Covers_The_Canonical_Engagements()
     {
         Assert.Equal(CanonicalEngagements.All.Count, ExternalAnchorCatalog.All.Count);
         for (var i = 0; i < CanonicalEngagements.All.Count; i++)
@@ -130,6 +130,29 @@ public class ExternalAnchorTests
         var noKills = Aggregate(0, 0) with { MedianTimeToFirstKill = null };
         Assert.False(CheckAnchors(noKills, "Anchor median time-to-first-kill").Pass);
     }
+
+    [Fact]
+    public void The_Loss_Exchange_Anchor_Bounds_The_Combined_Arms_Exchange()
+    {
+        // C4's combined-arms anchor: attacker aircraft lost per defender site destroyed.
+        // The published SEAD exchanges are at-most bounds (Desert Storm ~0.05, Bekaa ~0.07),
+        // so the anchor is a ceiling: a thinner exchange passes, a fatter one fails, and
+        // losses that bought no site at all (+∞) are the worst exchange and fail.
+        var anchors = ExternalAnchorCatalog.F15ExvSamNetwork;
+
+        var inRange = Aggregate(0, 5) with { BlueGroundKills = 100 };   // 5/100 = 0.05
+        Assert.True(CheckLossExchange(inRange, anchors).Pass);
+
+        var tooCostly = Aggregate(0, 14) with { BlueGroundKills = 100 }; // 14/100 = 0.14 — the model's measured exchange
+        Assert.False(CheckLossExchange(tooCostly, anchors).Pass);
+
+        var nothingBought = Aggregate(0, 7) with { BlueGroundKills = 0 };
+        Assert.Equal(double.PositiveInfinity, nothingBought.LossPerGroundKill);
+        Assert.False(CheckLossExchange(nothingBought, anchors).Pass);
+    }
+
+    private static BandCheck CheckLossExchange(EngagementAggregate a, ExternalAnchors anchors) =>
+        ValidationMatrix.CheckAnchors(a, anchors).Single(c => c.Check == "Anchor loss per ground kill");
 
     // --- the measured baseline against the catalog --------------------------------
 

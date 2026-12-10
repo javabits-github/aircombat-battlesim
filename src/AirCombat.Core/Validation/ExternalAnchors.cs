@@ -33,13 +33,21 @@ public sealed record ExternalAnchors
     /// <summary>The historical exchange-ratio anchor (Blue kills / Red kills), or null.</summary>
     public Anchor? KillRatio { get; init; }
 
+    /// <summary>
+    /// The combined-arms loss-exchange anchor (C4): attacker aircraft lost per defender
+    /// ground unit destroyed — the published SEAD reference — or null for the pure-air
+    /// matchups.
+    /// </summary>
+    public Anchor? LossPerGroundKill { get; init; }
+
     /// <summary>The expected median time-to-first-kill anchor (seconds), or null.</summary>
     public Anchor? TimeToFirstKill { get; init; }
 }
 
 /// <summary>
-/// The external anchors of the three canonical engagements (T4.1e). Every range is a
-/// published/historical reference, cited in <c>docs/validation.md</c>:
+/// The external anchors of the canonical engagements (T4.1e; the three pure-air
+/// matchups, plus the C4 combined-arms SEAD leg). Every range is a published/historical
+/// reference, cited in <c>docs/validation.md</c>:
 ///
 /// <para><b>Modern air-to-air missiles (all four): [0.1, 0.8].</b> Published single-shot
 /// kill probabilities: the AMRAAM combat record runs ~0.6 (10 BVR kills from 17 shots;
@@ -78,6 +86,32 @@ public sealed record ExternalAnchors
 /// start ~280 km apart and close at ~600 m/s combined): the first kill cannot happen
 /// before ~7 minutes, and a BVR engagement resolves within ~20 minutes (fuel/weapon
 /// constraints) — [400, 1200] s. The WWII dogfight kills within 1–5 minutes — [60, 300] s.</para>
+///
+/// <para><b>Combined-arms (C4, F-15EX vs SAM network).</b> Three published SEAD
+/// references anchor the one-sided leg. <b>SAM Pk [0.009, 0.057]:</b> the only published
+/// per-missile SAM kill-probability series is Vietnam-era — Momyer's
+/// <i>Air Power in Three Wars</i> table (via the Air Force Magazine Vietnam almanac):
+/// SA-2/SA-3 effectiveness 5.7% (1965, 194 launches / 11 losses), 2.8% (1966), 1.75%
+/// (1967), 0.9% (1968), 1.15% (Linebacker II 1972) — the band is the published spread's
+/// two ends. The era caveat is documented: the model's SAM is a modern battery against a
+/// fast-transiting package (short exposure), not a 1965 SA-2 against slower aircraft —
+/// but the published band is the best available reference, and the model's SAM (0.0127)
+/// sits inside it. <b>ARM Pk [0.2, 0.4]:</b> the Desert Storm HARM record — the F-4Gs
+/// (35th + 52nd TFW) fired 1,000 air-to-ground missiles and destroyed 200 Iraqi missile
+/// sites (0.20; official history via Defense Media Network); the 35th TFW alone fired
+/// 905 and recorded 254 radars destroyed, a 28% success rate (CSIS/GWAPS); the ceiling
+/// 0.4 discounts the F/A-18's ~50%-of-75 hit rate. The model's ARM (0.0625) is below
+/// the floor — the reachability gap (the 150 km launch envelope vs the 40 km seeker
+/// acquisition, no midcourse for ground emitters), the C5 work. <b>Loss exchange
+/// [0, 0.1] aircraft lost per site destroyed:</b> the published SEAD exchanges are an
+/// at-most bound — Desert Storm lost only ~10 coalition aircraft to SAMs for the whole
+/// war against ~200+ sites destroyed (≈0.05); Bekaa Valley 1982 destroyed 19 batteries
+/// loss-free on the strike day and 29–30 over the campaign with 2 aircraft lost (both to
+/// ground fire, none to SAMs — ≈0.07). The model's 0.14 exceeds the ceiling — the IADS
+/// stays lethal for the whole engagement (no suppression / radar-shutdown dynamics) and
+/// the thin SEAD kill count (1 site/battle) makes each loss buy less. The kill-ratio
+/// anchor is retired here (a one-sided battle has no air-side exchange ratio to anchor);
+/// the loss-exchange anchor replaces it.</para>
 /// </summary>
 public static class ExternalAnchorCatalog
 {
@@ -177,12 +211,37 @@ public static class ExternalAnchorCatalog
         TimeToFirstKill = BvrTtfk,
     };
 
+    /// <summary>
+    /// F-15EX strike package vs SAM network (SEAD, C4) — the combined-arms leg's published
+    /// references: the SAM Pk inside the Vietnam SA-2 band, the ARM Pk below the Desert
+    /// Storm HARM record (the reachability gap — C5), and the loss exchange above the
+    /// published SEAD ceiling (the undiminished-IADS gap). The kill-ratio anchor is
+    /// retired (a one-sided battle has no air-side exchange ratio). See the class summary
+    /// for the full citations.
+    /// </summary>
+    public static readonly ExternalAnchors F15ExvSamNetwork = new()
+    {
+        Engagement = "F15ExvSamNetwork",
+        WeaponPk = new Dictionary<string, Anchor>
+        {
+            ["ARM"] = new(new Band { Min = 0.2, Max = 0.4 },
+                "Desert Storm HARM: F-4G 200 sites / 1,000 missiles = 0.20; 35th TFW 254 radars / 905 = 28% success (CSIS/GWAPS); ceiling 0.4 discounts the F/A-18 ~50%-of-75"),
+            ["SAM"] = new(new Band { Min = 0.009, Max = 0.057 },
+                "Vietnam SAM effectiveness (Momyer, Air Power in Three Wars): SA-2/SA-3 5.7% (1965) to 0.9% (1968), 1.15% (Linebacker II) — the published spread's ends"),
+        },
+        KillRatio = null, // retired: a one-sided battle has no air-side exchange ratio — the loss-exchange anchor replaces it
+        LossPerGroundKill = new(new Band { Min = 0, Max = 0.1 },
+            "published SEAD exchanges are at-most bounds: Desert Storm ~10 coalition aircraft lost to SAMs / ~200+ sites ≈ 0.05; Bekaa 1982 19 batteries loss-free (strike day), 29–30 with 2 lost to ground fire ≈ 0.07"),
+        TimeToFirstKill = null, // no published SEAD time-to-first-kill reference — banded only (the regression guard)
+    };
+
     /// <summary>All anchors, in the order of <see cref="CanonicalEngagements.All"/>.</summary>
     public static IReadOnlyList<ExternalAnchors> All { get; } = new[]
     {
         F16vMig29,
         SpitfirevBf109,
         F22vSu35,
+        F15ExvSamNetwork,
     };
 
     /// <summary>The anchors for the named engagement (throws if unknown).</summary>

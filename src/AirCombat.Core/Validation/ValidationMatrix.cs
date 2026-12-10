@@ -80,6 +80,26 @@ public sealed record EngagementAggregate
     /// <summary>Red aircraft that landed at base, across all seeds.</summary>
     public required int RedLanded { get; init; }
 
+    /// <summary>Red ground units destroyed by Blue weapons, across all seeds (C4
+    /// combined-arms: the SEAD mission metric). Optional (default 0) so the hand-built
+    /// aggregates that predate the field stay source-compatible.</summary>
+    public int BlueGroundKills { get; init; }
+
+    /// <summary>Blue ground units destroyed by Red weapons, across all seeds.</summary>
+    public int RedGroundKills { get; init; }
+
+    /// <summary>Ground units (SAM sites) destroyed per battle.</summary>
+    public double BlueGroundKillRate => BlueGroundKills / (double)Seeds;
+
+    /// <summary>
+    /// The combined-arms loss-exchange (C4): attacker aircraft lost per defender ground
+    /// unit destroyed (<c>RedKills / BlueGroundKills</c>) — the SEAD anchor quantity.
+    /// +∞ when no ground unit was destroyed (every loss bought nothing — the worst
+    /// exchange, which a positive-ceiling anchor fails).
+    /// </summary>
+    public double LossPerGroundKill =>
+        BlueGroundKills == 0 ? double.PositiveInfinity : (double)RedKills / BlueGroundKills;
+
     /// <summary>Per-weapon performance aggregated across all seeds (by weapon name).</summary>
     public required IReadOnlyDictionary<string, WeaponOutcome> Weapons { get; init; }
 }
@@ -120,6 +140,7 @@ public static class ValidationMatrix
         int seedBase = 1000)
     {
         int blueKills = 0, redKills = 0;
+        int blueGroundKills = 0, redGroundKills = 0;
         int blueWins = 0, redWins = 0;
         var decisiveEnds = 0;
         var totalDuration = 0.0;
@@ -139,6 +160,8 @@ public static class ValidationMatrix
 
             blueKills += o.BlueKills;
             redKills += o.RedKills;
+            blueGroundKills += o.BlueGroundKills;
+            redGroundKills += o.RedGroundKills;
             if (o.BlueKills > o.RedKills) blueWins++;
             else if (o.RedKills > o.BlueKills) redWins++;
             if (o.DecisiveEnd) decisiveEnds++;
@@ -199,6 +222,8 @@ public static class ValidationMatrix
             RedCrashes = redCrashes,
             BlueLanded = blueLanded,
             RedLanded = redLanded,
+            BlueGroundKills = blueGroundKills,
+            RedGroundKills = redGroundKills,
             Weapons = weaponOutcomes,
         };
     }
@@ -207,7 +232,8 @@ public static class ValidationMatrix
     /// Compare the aggregate against its bands (the engagement's documented bands by
     /// default; an explicit <paramref name="bands"/> for tests): one check per banded
     /// quantity (kill rates, the decisiveness threshold, the direction pin, the
-    /// time-to-kill band, and each banded weapon's Pk), plus the dead-weapon guard
+    /// time-to-kill band, the C4 ground-kill rate, and each banded weapon's Pk), plus the
+    /// dead-weapon guard
     /// (T4.1d): a catalog weapon that fired but never *damaged* a target fails, banded or
     /// not. An
     /// unbanded quantity produces no check.
@@ -243,6 +269,16 @@ public static class ValidationMatrix
                 a.MedianTimeToFirstKill is { } m2
                     ? $"{m2.ToString("0.#", inv)} s in {ttf.Describe()}"
                     : "no kills in any battle (unmeasurable)"));
+        }
+
+        // C4 combined-arms: the ground-kill rate (SAM sites destroyed per battle) — the
+        // SEAD mission metric. Optional: the pure-air engagements leave it unbanded (no
+        // check), the one-sided ground-defense engagement bands it.
+        if (bands.GroundKillRate is { } gk)
+        {
+            checks.Add(new("Ground kill rate", gk.Contains(a.BlueGroundKillRate),
+                $"{a.BlueGroundKillRate.ToString("0.###", inv)} sites/battle in {gk.Describe()} " +
+                $"(Blue destroyed {a.BlueGroundKills} ground units)"));
         }
 
         foreach (var (weapon, range) in bands.WeaponPk)
@@ -295,7 +331,8 @@ public static class ValidationMatrix
     /// documented anchors by default, an explicit <paramref name="anchors"/> for tests):
     /// one check per anchored quantity — each anchored weapon's Pk (a weapon that never
     /// fired fails a positive-floor anchor and passes a 0-floor one), the historical
-    /// exchange ratio, and the expected time-to-first-kill. The anchors are the
+    /// exchange ratio, the C4 combined-arms loss-exchange (aircraft lost per ground unit
+    /// destroyed), and the expected time-to-first-kill. The anchors are the
     /// *primary* reference (published/historical, <see cref="ExternalAnchorCatalog"/>);
     /// <see cref="Check"/> is the secondary regression guard (measured baseline). A
     /// failing anchor names a model gap to close (the Tier 4 exit criterion), not a
@@ -328,6 +365,15 @@ public static class ValidationMatrix
         {
             checks.Add(new("Anchor kill ratio", ratio.Contains(a.KillRatio),
                 $"{a.KillRatio.ToString("0.##", inv)} (Blue {a.BlueKills} / Red {a.RedKills}) in {ratio.Range.Describe()} — {ratio.Source}"));
+        }
+
+        // C4 combined-arms: the loss-exchange anchor — attacker aircraft lost per defender
+        // ground unit destroyed (the SEAD published-reference quantity). Optional: only
+        // the one-sided ground-defense engagement anchors it.
+        if (anchors.LossPerGroundKill is { } lex)
+        {
+            checks.Add(new("Anchor loss per ground kill", lex.Contains(a.LossPerGroundKill),
+                $"{a.LossPerGroundKill.ToString("0.###", inv)} aircraft lost per site destroyed (Blue {a.RedKills} lost / {a.BlueGroundKills} sites killed) in {lex.Range.Describe()} — {lex.Source}"));
         }
 
         if (anchors.TimeToFirstKill is { } ttf)

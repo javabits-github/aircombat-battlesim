@@ -148,6 +148,21 @@ public sealed record Band
 /// fall 46 → 27 (fewer gun kills, fewer wipeouts) and its AIM-120D slips 0.10009 →
 /// 0.09109 — the ≥0.1 anchor re-opens 9% below the floor (dynamics coupling, documented).
 /// The same ±20% rule, character-preserving, on the new baseline.
+/// C4 (the combined-arms validation — the F-15EX strike package vs SAM network) is the
+/// twelfth re-derivation and the first *combined-arms* leg: the one-sided engagement
+/// (Red fields ground units only) brings two new banded quantities — the ground-kill
+/// rate (the SEAD mission metric, sites destroyed per battle) and the one-sided kill
+/// tallies. Its baseline is structurally lopsided on the air side (Blue kills 0 aircraft
+/// — there are no Red aircraft to kill — so the Blue kill-rate band is the structural
+/// [0, 0] pin of the one-sidedness), and the measured exchange is thin on both sides:
+/// the package destroys exactly one site per battle (the fixed SAM battery — the only
+/// emitter reliably inside the placeholder ARM's 40 km seeker acquisition along the
+/// route; the EW radar and the roaming mobile SAM stay out of reach) at a cost of
+/// 0.14 aircraft per battle. The ARM Pk (0.0625) is reachability-limited, not Pk-
+/// limited (87% of ARM shots terrain-impact: the 150 km launch envelope vs the 40 km
+/// seeker acquisition, no midcourse update for ground emitters) — the C5 gap, banded
+/// here as measured and anchored against the published Desert Storm HARM record.
+/// The same ±20% rule, character-preserving, on the new baseline.
 /// </summary>
 public sealed record EngagementBands
 {
@@ -176,14 +191,22 @@ public sealed record EngagementBands
     /// </summary>
     public Band? TimeToFirstKill { get; init; }
 
+    /// <summary>
+    /// The ground-kill rate band (C4 combined-arms: Red ground units destroyed by Blue
+    /// weapons per battle — the SEAD mission metric), or null if this engagement is not
+    /// banded on it (the pure-air matchups field no ground units).
+    /// </summary>
+    public Band? GroundKillRate { get; init; }
+
     /// <summary>Per-weapon Pk bands (by weapon name), or empty if none are banded.</summary>
     public IReadOnlyDictionary<string, Band> WeaponPk { get; init; } = new Dictionary<string, Band>();
 }
 
 /// <summary>
-/// The bands of the three canonical engagements (T3.5). The baselines they are built
-/// around are measured over 100 seeds (the setup, the numbers, and the historical
-/// expectations are in <c>docs/validation.md</c>).
+/// The bands of the canonical engagements (T3.5; the three pure-air matchups, plus the
+/// C4 combined-arms SEAD leg). The baselines they are built around are measured over
+/// 100 seeds (the setup, the numbers, and the historical expectations are in
+/// <c>docs/validation.md</c>).
 ///
 /// <para>T4.1(d) banding convention: every weapon that fires in the baseline gets a Pk
 /// band — the old "skip weapons with fewer than 3 kills" rule is retired, so a low-kill
@@ -310,12 +333,54 @@ public static class ValidationBands
         },
     };
 
+    /// <summary>
+    /// F-15EX strike package vs SAM network (SEAD, C4) — the combined-arms leg's C4
+    /// baseline (100 seeds): the one-sided engagement (Red fields ground units only —
+    /// the standard Red ground footprint scaled ×10). The package destroys exactly one
+    /// site per battle (the fixed SAM battery — the only emitter reliably inside the
+    /// placeholder ARM's 40 km seeker acquisition along the ~390 km route; the EW radar
+    /// and the roaming mobile SAM stay out of reach) at a cost of 0.14 aircraft per
+    /// battle (14 SAM kills across 100 battles — the IADS stays lethal for the whole
+    /// engagement; no suppression dynamics). The air-side kill tallies are structural:
+    /// Blue kills 0 aircraft (no Red aircraft exist), so the Blue kill-rate band is the
+    /// [0, 0] pin of the one-sidedness; the Red kill rate (SAM attrition on the package)
+    /// is the banded loss side. The ARM Pk (0.0625 — 100 kills / 1600 shots) is
+    /// reachability-limited, not Pk-limited: 87% of ARM shots terrain-impact (the 150 km
+    /// launch envelope vs the 40 km seeker acquisition, no midcourse update for ground
+    /// emitters) — the C5 gap, banded as measured. The SAM Pk (0.0127 — 14/1102) sits
+    /// inside the published Vietnam SA-2 band (see the anchor catalog). The ground-kill
+    /// rate is the SEAD mission metric (1.0 sites/battle). The median time-to-first-kill
+    /// (824 s) is the first *SAM shootdown* — measured over only 13 of 100 battles (the
+    /// thin loss sample), banded with the small-n caveat documented. 71 of 100 battles
+    /// end decisively (60 "Blue stands down" — the wing lands, kill tie; 11 "Red wins" —
+    /// a SAM kill and the wing is gone); 29 time out at the 45 000-tick cap (durations
+    /// are censored — no duration band). The same ±20% rule, character-preserving, on
+    /// the new baseline; the structural [0, 0] Blue kill-rate band is the one deviation
+    /// (a 0 baseline pins, it does not widen).
+    /// </summary>
+    public static readonly EngagementBands F15ExvSamNetwork = new()
+    {
+        Engagement = "F15ExvSamNetwork",
+        BlueKillRate = new Band { Min = 0, Max = 0 },              // baseline 0.0 — structural: Red fields no aircraft, so Blue can never kill one (the one-sidedness pin)
+        RedKillRate = new Band { Min = 0.112, Max = 0.168 },       // baseline 0.14 (14 SAM kills / 100 battles; ±20%)
+        MinKillRatio = 1.0,                                        // no decisiveness requirement — the one-sided engagement has no kill-ratio to band (Blue 0 / Red 14)
+        BlueMustNotLose = false,                                   // the strike mission is not a dominance pin — the loss-exchange anchor (aircraft lost per site destroyed) carries the realism check
+        TimeToFirstKill = new Band { Min = 659.2, Max = 988.8 },   // baseline 824 s (±20%) — the first SAM shootdown, over only 13 of 100 battles (small-n, documented)
+        GroundKillRate = new Band { Min = 0.8, Max = 1.2 },        // baseline 1.0 sites/battle (the SEAD mission metric; ±20%)
+        WeaponPk = new Dictionary<string, Band>
+        {
+            ["ARM"] = new Band { Min = 0.05, Max = 0.075 },        // baseline 0.0625 (100/1600; ±20%) — reachability-limited (the C5 gap)
+            ["SAM"] = new Band { Min = 0.010163, Max = 0.015245 }, // baseline 0.0127 (14/1102; ±20%, six decimals so the band does not round away)
+        },
+    };
+
     /// <summary>All bands, in the order of <see cref="CanonicalEngagements.All"/>.</summary>
     public static IReadOnlyList<EngagementBands> All { get; } = new[]
     {
         F16vMig29,
         SpitfirevBf109,
         F22vSu35,
+        F15ExvSamNetwork,
     };
 
     /// <summary>The bands for the named engagement (throws if unknown).</summary>

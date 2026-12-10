@@ -1,5 +1,6 @@
 using AirCombat.Core;
 using AirCombat.Core.Air;
+using AirCombat.Core.Ground;
 using AirCombat.Core.Squadrons;
 using AirCombat.Core.Validation;
 using AirCombat.Core.Vectors;
@@ -9,8 +10,9 @@ namespace AirCombat.Core.Tests;
 /// <summary>
 /// T3.5(a): the canonical engagement definitions. Pins the deployment geometry (the
 /// F-16vMiG-29 must stay bit-identical to the T3.4(d2) canary's inline builder), the
-/// fielding (8v8, the right airframes and loads, no ground/ship), and the build
-/// contract (roster resolution, determinism at t=0).
+/// fielding (the three pure-air legs 8v8 with the right airframes and loads, no
+/// ground/ship; the C4 combined-arms leg one-sided — a strike package against a ground
+/// deployment), and the build contract (roster resolution, determinism at t=0).
 /// </summary>
 public class CanonicalEngagementTests
 {
@@ -101,6 +103,49 @@ public class CanonicalEngagementTests
         }
     }
 
+    [Fact]
+    public void F15ExvSamNetwork_Is_One_Sided_Ground_Defense()
+    {
+        // C4's combined-arms leg: the F-15EX strike package (Blue) against the standard
+        // Red ground footprint scaled ×10 — the defending side fields ground units only,
+        // no aircraft. The package's engage point is the ground deployment's centroid (the
+        // defended area it must fly into), not the box center.
+        var engagement = CanonicalEngagements.F15ExvSamNetwork;
+        var scenario = engagement.CreateScenario(Roster, Catalog, seed: 42);
+        var sim = scenario.Build();
+
+        // One-sided fielding: 8 Blue F-15EX, no Red aircraft.
+        Assert.Equal(8, sim.Aircraft.Count);
+        Assert.Equal(8, sim.Aircraft.Count(a => a.Faction == Faction.Blue));
+        Assert.Equal(0, sim.Aircraft.Count(a => a.Faction == Faction.Red));
+        Assert.All(sim.Aircraft, a => Assert.Equal("F-15EX Eagle II", a.Model.Name));
+        Assert.Empty(sim.Ships);
+
+        // The defended area: the standard Red ground footprint (an EW radar + a fixed SAM
+        // battery + a mobile SAM truck), all Red.
+        Assert.Equal(3, sim.GroundUnits.Count);
+        Assert.All(sim.GroundUnits, g => Assert.Equal(Faction.Red, g.Faction));
+        Assert.Single(sim.GroundUnits.OfType<GroundRadar>());
+        Assert.Equal(2, sim.GroundUnits.OfType<SamSite>().Count());
+
+        // The engage point is the deployment's centroid (the defended area), not the box
+        // center: ((360+310+280)/3, (330+310+360)/3, CenterAltitude) km.
+        var centroid = new Vec3(950_000 / 3.0, 1_000_000 / 3.0, 9_000);
+        Assert.All(scenario.Squadrons, s =>
+        {
+            Assert.Equal(OrderKind.Engage, s.Order.Kind);
+            Assert.Equal(centroid, s.Order.Point);
+        });
+
+        // Each jet carries the SEAD loadout: 2×ARM (the anti-radiation missile count).
+        Assert.All(sim.Aircraft, a =>
+            Assert.Equal(2, a.Loadout.Missiles.Where(ml => ml.Type.IsAntiRadiation).Sum(ml => ml.Count)));
+
+        // The cap is raised above the modern default: the ~390 km transit + the fuel-bingo
+        // RTB home leg needs the extra time (the 25k default left the package loitering).
+        Assert.Equal(45_000, engagement.MaxTicks);
+    }
+
     // --- fielding ---------------------------------------------------------------
 
     [Theory]
@@ -131,7 +176,8 @@ public class CanonicalEngagementTests
     {
         // The named missiles resolve against the catalog (the real data-driven load):
         // F-16: 4×AIM-9X + 4×AIM-120D; MiG-29: 6×R-73 + 4×R-27; F-22: 6×AIM-9X + 4×AIM-120D;
-        // Su-35S: 6×R-73 + 4×R-77. The WWII props carry guns only (no radar, no missiles).
+        // Su-35S: 6×R-73 + 4×R-77; F-15EX (C4 SEAD): 4×AIM-9X + 8×AIM-120D + 2×ARM. The
+        // WWII props carry guns only (no radar, no missiles).
         var f16 = FirstAircraft(CanonicalEngagements.F16vMig29, Faction.Blue);
         var mig = FirstAircraft(CanonicalEngagements.F16vMig29, Faction.Red);
         Assert.Equal(new[] { "AIM-9X", "AIM-120D" }, MissileNames(f16));
@@ -149,6 +195,9 @@ public class CanonicalEngagementTests
         var flanker = FirstAircraft(CanonicalEngagements.F22vSu35, Faction.Red);
         Assert.Equal(new[] { "AIM-9X", "AIM-120D" }, MissileNames(raptor));
         Assert.Equal(new[] { "R-73", "R-77" }, MissileNames(flanker));
+
+        var eagle = FirstAircraft(CanonicalEngagements.F15ExvSamNetwork, Faction.Blue);
+        Assert.Equal(new[] { "AIM-9X", "AIM-120D", "ARM" }, MissileNames(eagle));
     }
 
     [Fact]

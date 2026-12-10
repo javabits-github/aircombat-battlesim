@@ -1,3 +1,6 @@
+using AirCombat.Core.Air;
+using AirCombat.Core.Vectors;
+
 namespace AirCombat.Core.Validation;
 
 /// <summary>
@@ -16,6 +19,13 @@ namespace AirCombat.Core.Validation;
 /// ~90× smaller RCS (0.01 vs 0.9 m²) gives it a ~3× detection-range advantage
 /// (radar range scales with RCS to the ¼ power) plus a fire-and-forget active,
 /// against the Su-35's comparable raw performance. Expectation: a decisive F-22 edge.</item>
+/// <item><b>F-15EX strike package vs SAM network</b> (SEAD, C4) — the combined-arms
+/// leg: the one-sided matchup (Red fields ground units only) that validates the
+/// air-vs-ground exchange — ARM employment against radiating emitters, SAM attrition
+/// on the penetrating package, and the loss exchange per site destroyed. Expectation:
+/// the package suppresses part of the network at a cost, with the placeholder ARM's
+/// reachability gap and the IADS's undiminished lethality documented against the
+/// published SEAD anchors.</item>
 /// </list>
 /// </summary>
 public static class CanonicalEngagements
@@ -65,11 +75,48 @@ public static class CanonicalEngagements
         MaxTicks = 25_000,
     };
 
+    /// <summary>
+    /// F-15EX strike package (Blue) vs SAM network (Red ground only) — the C4
+    /// combined-arms SEAD leg: 8 F-15EX (the canonical 2×4 deployment from the Blue
+    /// corner, engaging the defended area) against the standard Red ground footprint
+    /// scaled to the modern 400 km box — the exact target set the golden ModernBattle's
+    /// SEAD works against (<c>SeadBattleTests</c>: detect → ARM launch → seek → fuze →
+    /// destroy). One-sided: Red fields no aircraft (the plan's "F-15EX vs SAM sites"),
+    /// so the battle's only air-side loss mechanism is SAM attrition on the package.
+    /// The cap is raised above the modern 25k default: the defended area sits ~390 km
+    /// from the package's start, so the ARM launch envelope (~150 km) is not reached
+    /// until ~1000 s, and the fuel-bingo RTB home leg then needs the extra time to
+    /// complete (the 25k cap left the package loitering at battle end).
+    /// </summary>
+    public static readonly CanonicalEngagement F15ExvSamNetwork = new()
+    {
+        Name = "F15ExvSamNetwork",
+        DisplayName = "F-15EX strike package vs SAM network (SEAD)",
+        Era = Era.Modern,
+        BlueModel = "F-15EX Eagle II",
+        RedModel = null, // one-sided: the defending side fields ground units only
+        // The standard Red ground footprint (Scenarios.StandardGroundUnits) scaled ×10 to
+        // the 400 km box: the early-warning radar, the fixed SAM battery, and the mobile
+        // SAM truck — the defended area the strike package flies into (its engage point
+        // is the deployment's centroid).
+        GroundUnits = new List<GroundUnitSpec>
+        {
+            new() { Name = "Red Early Warning", Faction = Faction.Red, Kind = GroundUnitKind.Radar,
+                    Position = new Vec3(360_000, 330_000, 0), RadarRange = 60_000, Height = 100 },
+            new() { Name = "Red SAM Battery", Faction = Faction.Red, Kind = GroundUnitKind.SamSite,
+                    Position = new Vec3(310_000, 310_000, 0), Missiles = 8 },
+            new() { Name = "Red Mobile SAM", Faction = Faction.Red, Kind = GroundUnitKind.SamSite,
+                    Position = new Vec3(280_000, 360_000, 0), Missiles = 4, MaxSpeed = 20 },
+        },
+        MaxTicks = 45_000,
+    };
+
     /// <summary>All canonical engagements, in order.</summary>
     public static IReadOnlyList<CanonicalEngagement> All { get; } = new[]
     {
         F16vMig29,
         SpitfirevBf109,
         F22vSu35,
+        F15ExvSamNetwork,
     };
 }
