@@ -18,6 +18,10 @@ validation + the named ARM content, the replay files, the radar track quality, t
 bundle smoke — the per-unit hashes in the sections + the CHANGELOG; C3 stays optional,
 gated on decision point 4).
 
+**Superseded 2026-12-10** by [`review-2026-12-10-plan.md`](review-2026-12-10-plan.md),
+which absorbs the three units still open here: **C3 → F1–F5**, **D2 → E1**, **D1 → E3**.
+This file stays as the record of the completed Tracks A–C.
+
 The 2026-12-09 whole-project review's findings, turned into commit-able work units in
 the repo's established style (exit criteria, S/M/L sizing, measurement-first, decision
 points resolved before implementation). The review's verdict: *the engineering culture

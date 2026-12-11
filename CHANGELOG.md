@@ -3,6 +3,23 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Docs: the 2026-12-10 whole-project review + its implementation plan**
+      (2026-12-10). The post-Track-C review, grounded in the source, the data files and the
+      pinned baselines — verdict: **engineering A−, model fidelity B, content B+, adoption
+      D**. `docs/review-2026-12-10.md` (findings + evidence + realism/feature
+      recommendations); `docs/review-2026-12-10-plan.md` (the live work plan — Tracks E–K,
+      decision points, execution order, measurement epochs). The plan absorbs the three
+      units still open from the 2026-12-09 plan: **C3 → F1–F5** (the endgame program:
+      seeker gimbal, guidance completion, warhead/fuze lethality, countermeasure
+      discrimination, and a close-or-re-anchor decision), **D2 → E1** (release binaries +
+      a `dotnet tool`), **D1 → E3** (the mirror). Headline findings: the gate is
+      permanently red by design (eight Pk anchors below the floor), IR remains
+      near-non-lethal (R-73 ~1.3%, R-27 0/584), the airframe data is coarse (19/34 generic
+      RCS, 7/34 aspect anchors, 17/34 IRST, static mass), no air-to-air radar horizon, no
+      weather volumes, ships invincible, damage is one scalar, and adoption is the weak
+      point (no binaries, no hosted viewer, one host). None of it is a research problem;
+      Phase 0 is behavior-preserving.
+
 - [x] **C8 — WASM bundle smoke test: the published artifact is exercised**
       (2026-12-10, code `6e22601`). The last substantive Track-C unit — the web
       front-end's tests pinned its C# *logic*; these pin the *deployed artifact* itself.

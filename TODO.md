@@ -172,7 +172,13 @@ it per the W6 convention).
       SPA deep-link fallback). Residual (documented): no in-browser WASM execution — no
       browser tooling here or in CI; Playwright is the follow-up if ever needed.
       See the CHANGELOG entry.
-- [ ] **C3** — residual Pk (optional) — see the plan for sizing + decision point 4
+- [ ] **The 2026-12-10 review's plan** — `docs/review-2026-12-10-plan.md` (Tracks E–K +
+      decision points + execution order). It absorbs the three units left open here: **C3 →
+      F1–F5** (the endgame program — close the Pk or re-anchor with a published rationale),
+      **D2 → E1** (release binaries + a `dotnet tool`), **D1 → E3** (the mirror, destination
+      decision). First is the behavior-preserving credibility phase — J3 (`docs/status.md`
+      one-pager), E1, E2 (a hosted viewer), E4 — none of which re-pins the golden; then J1
+      (`WeaponsSystem` split) before the fidelity work. Start at the plan's decision points.
 - [x] **Backfill the Tier-4 exit CHANGELOG entries** (`bb98279`–`5119c3a` — done 2026-12-09: one
       backfilled entry, per-commit sub-bullets from the commit log + the W6 baseline summary)
 

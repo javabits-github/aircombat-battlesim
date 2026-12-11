@@ -1,0 +1,339 @@
+# Post-review implementation plan (2026-12-10 whole-project review)
+
+Status: **proposed 2026-12-10.** Derived from [`review-2026-12-10.md`](review-2026-12-10.md).
+It absorbs the three units left open by the 2026-12-09 plan (`review-followup-plan.md`):
+**C3 → Track F**, **D1 → E3**, **D2 → E1**. Everything else there is ✅ done.
+
+The review's verdict: *the engineering is A− and the culture is excellent — deterministic,
+honest-sensing, self-critical — but the missile endgame is red, the airframe data is coarse,
+and nobody can play it without an SDK.* This plan is ordered to fix the cheapest
+high-leverage things first and to make the expensive fidelity work affordable.
+
+## Findings (summary)
+
+**Bad, in severity order:** (1) the validation gate is permanently red by design — eight
+missile Pk anchors below the published floor, one unmeasurable; (2) IR missiles remain
+near-non-lethal (R-73 ~1.3%, R-27 zero kills in 584 shots) — the residual is endgame
+kinematics, not the guidance law; (3) the airframe data is coarse where it matters — 19/34
+generic RCS, 7/34 aspect anchors, 17/34 IRST, static mass, no stores drag/TSFC;
+(4) no air-to-air radar horizon (ground radars have it); (5) weather is a scalar field, not
+a volume; (6) ships are invincible and unarmed; (7) damage is a single scalar (no
+subsystems); (8) no IFF/ROE/civilians; (9) `WeaponsSystem.cs` (1 454) is the remaining god
+file; (10) docs are excellent but chronology-first (no current-state one-pager);
+(11) the full suite is 34–36 min on every push; (12) adoption (no binaries, no hosted URL,
+single-host history, Linux-only CI, no in-browser execution test); (13) the terminal is
+keyboard-only and flag-driven.
+
+**Good (keep and protect):** enforced determinism + golden fingerprint + cross-platform
+checks; zero-dependency Core; honest sensing end to end; a validation harness with
+external anchors, mutation checks and a dead-weapon guard; data-driven content with
+validating loaders; the decision-point/doc culture that states gaps instead of hiding them;
+warnings-as-errors; the C8 published-artifact smoke test.
+
+## The organizing principles
+
+**1. Golden discipline (unchanged).**
+- *Behavior-preserving units* (Tracks E, J): the golden fingerprint must stay
+  **byte-identical** — no re-pin. A moved golden here is a leak; fix the unit.
+- *Behavior-changing units* (Tracks F, G, H, I): re-pin the golden in the same commit and
+  update the `OutcomeDistribution` pins.
+
+**2. Measurement epochs (new).**
+The 100-seed matrix and the band re-derivation cost ~15–30 min per leg; paying that per
+commit makes the fidelity work unaffordable. Behavior-changing units are therefore grouped
+into **epochs** (defined below). Every commit still re-pins the golden and keeps the *fast*
+suite green; the matrix pins and `ValidationBands` are re-derived **once per epoch**, with
+the epoch's measured snapshot written to `docs/validation-history.md`. This is a deviation
+from the 2026-12-09 plan's "same commit" rule and is **decision point 1**.
+
+**3. Adoption work is independent.**
+Track E and J3 change no simulation behavior, so they can land in any order, in parallel
+with the fidelity work, and they unlock feedback (players, issues, a demo URL). Do them
+first — they are the cheapest morale and credibility win in the plan.
+
+**4. No anchor edits that merely bless a failure (unchanged).**
+F5 is the *single* place an anchor may move, and only with a published physics rationale
+and an explicit decision (decision point 2).
+
+**5. The plan stays scannable.**
+The review's own criticism of doc bloat applies here: each landed unit gets a short ✅ line
+plus the CHANGELOG link — not a chronicle. Chronicles go to the CHANGELOG /
+`validation-history.md` as usual.
+
+## Overlap with the 2026-12-09 plan
+
+| Old unit | New home | Note |
+|---|---|---|
+| C3 — residual Pk gaps | **F1–F5** | Expanded from "close the Pk" to the full endgame program. |
+| D2 — release binaries | **E1** | Plus versioning (E4) and a tool package. |
+| D1 — mirror | **E3** | Still decision-gated (destination). |
+
+---
+
+## Track E — delivery & adoption (behavior-preserving; golden unchanged)
+
+**Rule:** no simulation behavior changes; the golden is untouched.
+
+### E1 — Release binaries + a `dotnet tool` (D2) — S–M, low risk
+**Why:** "play" currently means "install a .NET 10 SDK". **What:** self-contained,
+single-file terminal builds for `linux-x64`, `win-x64`, `osx-arm64` (and `osx-x64` if
+cheap), published by a release workflow on tag; plus `dotnet tool install` packaging of the
+terminal. **Acceptance:** a downloaded binary runs the canonical `--non-interactive
+--ticks` battle on a machine with no .NET installed; `--version` prints the tag; the
+release page carries the three artifacts and the checksums. **Deps:** E4 (versioning).
+
+### E2 — Host the WASM viewer — XS–S, low risk
+**Why:** the viewer is already a static bundle; a URL is worth more than any feature for
+discovery. **What:** publish `src/AirCombat.Web` and deploy `wwwroot` to the chosen static
+host; add the demo link to the README; add a deploy smoke (curl the shell + one
+`_framework` asset) to CI. **Acceptance:** the public URL loads the app shell with SRI
+intact and the runtime wasm resolves; the README links it. **Deps:** E3 (host choice),
+C8 (the bundle is already verified locally).
+
+### E3 — Mirror off the single dynamic-DNS host (D1) — XS, decision-gated
+**Why:** 227 commits, one host, one author, no off-site copy. **What:** push the full
+history to the chosen mirror and keep it in sync (a scheduled push or a second remote);
+document the restore procedure. **Acceptance:** a fresh clone from the mirror builds and
+tests green; `git log` is complete; a written restore drill passes. **Deps:** decision
+point 5.
+
+### E4 — Versioning + release notes — S, low risk
+**Why:** no release metadata exists; binaries without versions are not supportable.
+**What:** a single version source (`Directory.Build.props` or a `VERSION` file) surfaced in
+`--version` and the web HUD; a `CHANGELOG`-derived release-notes step in the tag workflow.
+**Acceptance:** tag → binaries with a matching version string; release notes generated from
+the CHANGELOG section. **Deps:** none.
+
+### E5 — In-browser smoke test (C8's residual) — M, medium risk
+**Why:** nothing executes the WASM in a browser; a runtime break ships silently. **What:** a
+Playwright headless test (CI-only job, opt-in locally) that loads the published viewer, waits
+for the first rendered frame/HUD value, and asserts no console errors. **Acceptance:** the
+test fails on a deliberately broken bundle and passes on `main`; documented as an optional
+job so the local fast loop stays dependency-free. **Deps:** E2, decision point 3.
+
+---
+
+## Track F — endgame fidelity (the Pk gap; behavior-changing)
+
+**Goal:** the pure-air Pk anchors are met, or the anchor is replaced with a sourced range
+and a published physics argument. **Rule:** measurement-first — F0 lands before any model
+change, and every F unit re-pins the golden and updates the fast pins.
+
+### F0 — Endgame instrumentation — S, no behavior change
+Capture, per shot: miss distance at closest approach, seeker LOS rate at the endgame,
+target G and aspect, fuze state, and the loss reason. Emit as a deterministic aggregate
+(reused by tests; never in the sim loop). **Acceptance:** a report that explains, per
+weapon, *why* shots miss (the review's claim is kinematics, not guidance — prove or
+disprove it before changing anything).
+
+### F1 — Seeker gimbal + look-angle limits — M, medium risk
+**Why:** a real seeker loses lock when the target leaves its gimbal; today it does not.
+**What:** per-missile `GimbalLimit`/`LookAngle` data, lock-loss → re-acquire window →
+miss, applied in the live flyout **and** the gate (one policy source, per B1's lesson).
+**Acceptance:** F0 shows a measurable, physically-motivated miss-distance shift; golden
+re-pinned; gate-vs-live cross-check re-baselined.
+
+### F2 — Endgame guidance completion — M, medium risk
+**Why:** the PN law cannot convert a hard beam (B1's cross-check found exactly this).
+**What:** augmented PN with lead bias / a terminal lead-pursuit blend near the fuze, plus
+the energy-aware turn budget the current law ignores. Keep it a completion of the existing
+law, not a new model. **Acceptance:** beam-geometry Pk rises without breaking the head-on
+anchors; cross-check verdict agreement improves (8/12 is the baseline to beat).
+
+### F3 — Warhead/fuze lethality — S–M, medium risk
+**Why:** base Pk 0.95 × a single lethal radius is too coarse; fragmentation vs blast vs
+continuous-rod differ. **What:** per-warhead-class lethal-radius/fuze-arm model (proximity
+fuze arming delay, blast vs fragmentation falloff), wired through `MissileType` data.
+**Acceptance:** Pk is sensitive to warhead class in the expected direction; no anchor
+regression.
+
+### F4 — Countermeasure discrimination — M, medium risk
+**Why:** flares/chaff currently work as a single probability, not as physics. **What:**
+flare seduction as a function of aspect/altitude/thrust; chaff as a centroid vs range-gate
+competition; both per seeker type. **Acceptance:** the IR Pk responds to aspect and flare
+count; the SARH Pk responds to chaff and geometry; the WWII/SEAD legs stay byte-identical.
+
+### F5 — Close or re-anchor (decision point 2) — S, docs + a decision
+**What:** with F1–F4 landed, re-measure. For each anchor: met → mark closed; still short →
+replace the floor with a sourced range (cited) and write the physics argument in
+`validation.md`; or move the anchor to a separate "known-gap canary" that is expected-red.
+**Acceptance:** the validation gate is green, or every remaining red is an explicitly
+approved, dated, sourced decision. **No anchor moves without decision 2.**
+
+---
+
+## Track G — data calibration (mostly data; behavior-changing when it moves detection)
+
+### G1 — Aspect RCS across all 34 airframes — M, low risk
+**What:** front/side/rear anchors (or a documented single-value rationale) for every jet,
+sourced where possible. **Acceptance:** a data test requires aspect anchors or an explicit
+`generic: true` rationale; the F-22/Su-35 asymmetry stays inside its measured band.
+
+### G2 — IRST completeness — S, low risk
+**What:** `irstRange` for every airframe that carries one historically, and `0`/omitted for
+those that do not. **Acceptance:** the data test distinguishes "no IRST" from "forgot the
+field".
+
+### G3 — Mass as state — M–L, medium risk
+**What:** fuel burns → mass falls; stores weight and stores drag; TSFC in place of a flat
+`fuelBurn`. Touches `FlightModel`, `Aircraft`, the loadout model, and the golden.
+**Acceptance:** a bingo-fuel jet turns measurably better; the matrix re-derives within the
+epoch; no airframe violates its EM sanity check (G4).
+
+### G4 — EM-diagram validation — M, medium risk
+**What:** a data test (not a battle test) comparing each airframe's sustained and
+instantaneous turn at 5 000/10 000 m against a published EM envelope, with a documented
+tolerance. **Acceptance:** every airframe either passes or is on a short, dated exception
+list.
+
+### G5 — Data-completeness tests — S, low risk
+**Why:** lock the gaps before filling them. **What:** extend `ContentCountTests` (or a new
+`DataCompletenessTests`) to assert the invariants G1–G3 will establish. **Acceptance:** the
+current gaps fail the test; the test is added as `Skip`/documented until its unit lands, or
+lands with the first fix. **Do first** so the work is pinned.
+
+---
+
+## Track H — sensing & environment (behavior-changing)
+
+### H1 — Air-to-air radar horizon — S, low risk
+**What:** apply Earth-curvature horizon to air-to-air radar/visual LOS (the same
+`RadarHorizon` geometry ground radars use); keep terrain masking. **Acceptance:** a
+low-altitude target at long range drops out and re-appears with altitude; flat-map
+engagements change only where the horizon actually binds; golden re-pinned.
+
+### H2 — 3D weather volumes — L, high risk
+**What:** cloud base/top cells with horizontal extent; ray-occlusion for visual/IR;
+turbulence, wind shear, icing as flight-model effects. **Acceptance:** a jet in cloud loses
+visual/IR acquisition; turbulence perturbs the flight path deterministically; weather
+presets remain reproducible.
+
+### H3 — Seeker–weather coupling — M, medium risk
+**What:** IR/visual seeker acquisition **and** track loss in cloud/precip (today weather
+scales acquisition range only). **Acceptance:** a shot through a cloud cell degrades
+measurably; clear-weather baselines unchanged.
+
+---
+
+## Track I — damage & combined arms (behavior-changing)
+
+### I1 — Subsystem damage — L, high risk
+**What:** engine, radar, flight controls, and pilot as damageable subsystems; hits roll
+against a location model; subsystem loss maps to mission effects (radar kill → no shots;
+engine loss → RTB/eject; pilot injury → G/SA penalty). **Acceptance:** mission kills occur
+and are measurable; the gun/IR Pk anchors shift only where the model says they should; the
+event log names the subsystem.
+
+### I2 — Armed, damageable ships — M, medium risk
+**What:** ship integrity/damage, point-defence and anti-ship weapons, and the naval-strike
+half of C4. **Acceptance:** an anti-ship strike can sink a ship; the C4 naval leg becomes a
+measurable canonical engagement (or a documented second leg); the maritime maps matter.
+
+### I3 — IFF / ROE / civilian traffic — M–L, high risk
+**What:** an IFF state per entity, ROE gates on weapons release, neutral/civilian traffic,
+and a blue-on-blue event. **Acceptance:** a scenario can produce a fratricide event; ROE
+violations are logged; existing engagements are unchanged (all-friendly IFF).
+
+---
+
+## Track J — structure & operations (behavior-preserving; golden unchanged)
+
+### J1 — Split `WeaponsSystem.cs` — L, medium risk
+**Why:** 1 454 lines mixing missiles, bullets, bombs, ARMs, terminal Pk, and damage.
+**What:** the B2/PilotRadio pattern — collaborators for missile employment, guns, bombs,
+ARM/SEAD, and lethality/damage, with the existing public surface preserved. **Acceptance:**
+golden byte-identical; each collaborator individually testable; `WeaponsSystemTests`
+(1 959 lines) split to match. **Do before Track F** so the endgame changes land in smaller
+files.
+
+### J2 — Split `MissileKinematics.cs` — M, low risk
+**What:** separate the gate, the flyout, and the aero/drag helpers; keep the shared
+defender policy as the single source (B1's invariant). **Acceptance:** golden byte-identical;
+the gate-vs-live cross-check PIN lines unchanged.
+
+### J3 — `docs/status.md`: the current-state one-pager — S, no risk
+**Why:** the chronology is the primary source today. **What:** a living summary — current
+model (guidance, Pk, sensing, weather, damage), current anchors and known gaps, current
+tuning knobs (`Tuning.cs`), and the open decisions. Link it from the README and AGENTS.md.
+**Acceptance:** a newcomer can answer "what is the missile model now?" in one page; it is
+updated by the definition of done.
+
+### J4 — CI: Windows golden leg + the Playwright job — M, medium risk
+**What:** add the Windows runner (matrix) for the golden check, and E5's browser job as an
+opt-in workflow. **Acceptance:** both legs green; the fast job stays under ~3 min.
+**Deps:** E3 (host with matrix support), decision 3.
+
+### J5 — Suite runtime: PR subset + nightly full — S–M, low risk
+**What:** per-PR runs a fixed 20-seed subset per engagement (deterministic, same ratio
+signal) + the fast suite and all canaries; the full 100-seed matrix and mutation checks run
+nightly and before a release. **Acceptance:** PR gate < ~10 min; nightly catches a
+deliberately broken model. **Deps:** decision 1 (epoch cadence).
+
+---
+
+## Track K — features (post-fidelity; separate plans where noted)
+
+| Unit | Feature | Size | Note |
+|---|---|---|---|
+| K1 | AWACS + tanker entities + aerial refueling | L | No airborne C2/logistics today; model as a role-tagged aircraft first (decision 7). |
+| K2 | Scenario editor in the web UI | M | Drag units, set loadouts/waypoints; export the same `Scenario` JSON. |
+| K3 | Campaign/attrition persistence | M | Squadron state, losses, fuel across missions. |
+| K4 | After-action review timeline | M | Already in the frontend backlog; the event stream + ACMI export make it cheap. |
+| K5 | Multiplayer lockstep | XL | Already scoped in `frontend-shared-core.md`; after K3 (decision 8). |
+| K6 | 3D cockpit (Windows/MonoGame, then iOS) | XL | Not this plan — `windows-cockpit-takeover.md` / `ios-cockpit-takeover.md`. |
+
+---
+
+## Decision points (resolve before the unit that needs them)
+
+1. **Matrix cadence: per commit or per epoch?** *Recommend per epoch* (golden per commit,
+   bands + pins at the epoch boundary, snapshot in validation-history). Per commit is the
+   current convention but makes F/G/H unaffordable. Affects F, G, H, I, J5.
+2. **F5 re-anchor policy.** *Recommend a two-outcome exit:* meet the floor, or replace it
+   with a sourced range + a written physics argument (never a silent edit). Affects F.
+3. **CI platform for the browser/Windows legs.** *Recommend GitHub Actions on the mirror*
+   (Pages + matrix support are exactly what E2/E5/J4 need); stays Linux-only if the mirror
+   is not GitHub. Affects E3, E5, J4.
+4. **Release form.** *Recommend both*: self-contained binaries for players, a `dotnet tool`
+   for developers. Affects E1.
+5. **Mirror destination.** *Recommend GitHub* (community + Pages + Actions); Codeberg is the
+   fallback; a backup-only remote is the minimum. Affects E2, E3, J4.
+6. **Ships.** *Recommend arm and damage them* — it is the only way "combined arms" is true.
+   Affects I2.
+7. **AWACS/tanker modeling.** *Recommend a role-tagged `Aircraft` first* (data-driven, no
+   new entity kind), then split only if the model demands it. Affects K1.
+8. **Multiplayer timing.** *Recommend after K3* (a campaign is the thing worth sharing).
+   Affects K5.
+
+## Recommended execution order
+
+**Phase 0 — credibility (week 1):** J3 status page → E1 binaries → E2 hosted viewer →
+E3 mirror (decision 5) → E4 versioning.
+**Phase 1 — make the fidelity work cheap (weeks 2–4):** J1 `WeaponsSystem` split → J2
+`MissileKinematics` split → J5/J4 CI runtime + Windows leg → G5 data-completeness tests.
+**Phase 2 — data first (weeks 4–6):** G1 aspect RCS → G2 IRST → G4 EM validation.
+**Phase 3 — the flight model (weeks 6–8):** G3 mass-as-state → H1 air-to-air horizon →
+epoch re-measure → bands re-derived.
+**Phase 4 — the endgame (weeks 9–13):** F0 instrumentation → F1 gimbal → F2 guidance →
+F3 lethality → F4 countermeasures → epoch re-measure → **F5 close-or-re-anchor**
+(decision 2).
+**Phase 5 — depth (weeks 14–17):** I1 subsystems → I2 ships → I3 IFF/ROE.
+**Phase 6 — environment (weeks 18–22):** H2 3D weather → H3 seeker coupling.
+**Phase 7 — features:** K1–K4; K5/K6 under their own plans.
+
+Sizes are estimates, not commitments; the ordering is the actual recommendation. Phases 0
+and 1 are behavior-preserving, so they can interleave with anything and should not wait.
+
+## Definition of done (repo's, plus this plan's)
+
+- Code + tests + docs + CHANGELOG; `dotnet build` warning-free; `dotnet test --filter
+  "Category!=Slow"` green; full suite green before merge; determinism preserved.
+- **Behavior-preserving units (E, J):** golden byte-identical (no re-pin). A moved golden is
+  a bug in the unit, not a reason to re-pin.
+- **Behavior-changing units (F, G, H, I):** golden re-pinned in the same commit; fast pins
+  updated; the epoch's matrix + bands re-derived at the epoch boundary; measured snapshot in
+  `validation-history.md`; `validation.md` + TODO updated.
+- **No `pk` data edits and no anchor edits that merely bless a failure.** The only anchor
+  movements allowed are F5's, with decision 2's approval and a cited rationale.
+- New content or data ships with its completeness test (G5) and the `ContentCountTests`
+  update.

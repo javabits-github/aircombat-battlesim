@@ -185,8 +185,14 @@ every push to `main` and on PRs.
   of validation.md: what each T4.x unit changed, the band re-derivations, the dated
   measured snapshots.
 - [`docs/realism-roadmap.md`](docs/realism-roadmap.md) — the tier plans (T1–T4 done).
-- [`docs/review-2026-12-03.md`](docs/review-2026-12-03.md) — the fresh whole-project
+- [`docs/review-2026-12-03.md`](docs/review-2026-12-03.md) — the T1–T3 whole-project
   review (findings, evidence, and realism recommendations).
+- [`docs/review-2026-12-10.md`](docs/review-2026-12-10.md) — the current whole-project
+  review (post-Track-C: the red Pk gate, the data calibration, adoption).
+- [`docs/review-2026-12-10-plan.md`](docs/review-2026-12-10-plan.md) — **the live work
+  plan**: Tracks E–K, decision points, execution order (absorbs C3/D1/D2).
+- [`docs/review-followup-plan.md`](docs/review-followup-plan.md) — the completed
+  2026-12-09 plan (Tracks A–C, all units done).
 - [`AGENTS.md`](AGENTS.md) — the contributor guide (commands, conventions, gotchas).
 - [`GLOSSARY.md`](GLOSSARY.md) — the acronyms and terms as used in this codebase.
 - [`TODO.md`](TODO.md) — the current task breakdown and review findings.
