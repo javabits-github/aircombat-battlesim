@@ -10,7 +10,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.0" />
+    <!-- 10.0.16 (2026-12-10): security bump — 10.0.0's transitive
+         Microsoft.Extensions.Validation 10.0.0 carries CVE-2026-136568 (ASP.NET Core
+         validation DoS, GHSA-rqwp-67g9-2w53, high). The repo's warnings-are-errors
+         policy turns the NuGet audit's NU1903 into a build error, so the patched
+         version is mandatory, not optional. Patch-level: no API or behaviour change. -->
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
