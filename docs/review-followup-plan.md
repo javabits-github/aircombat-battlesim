@@ -408,10 +408,10 @@ issue/PR templates (overlaps A1).
 
 ## Recommended execution order
 
-1. **D1** mirror (back up history first) → 2. **A1** license → 3. **A2** ✅ → 4. **A3** ✅
-→ 5. **A4** ✅ → 6. **B1** mirror extraction (keystone, measurement-first) → 7. **B2** ✅
-Pilot split → 8. **B3** ✅ constants registry → 9. **A5** doc taming (parallelizable) →
-10. **C1** decisive-end → 11. **C2** WWII guns → 12. **C4** ✅ combined-arms validation
+1. **D1** mirror (back up history first) → 2. **A1** ✅ license → 3. **A2** ✅ → 4. **A3** ✅
+→ 5. **A4** ✅ → 6. **B1** ✅ mirror extraction (keystone, measurement-first) → 7. **B2** ✅
+Pilot split → 8. **B3** ✅ constants registry → 9. **A5** ✅ doc taming (parallelizable) →
+10. **C1** ✅ decisive-end → 11. **C2** ✅ WWII guns → 12. **C4** ✅ combined-arms validation
 (SEAD leg done; naval-strike deferred to C5+) → 13. **C5** ✅ ARM content → 14. **C6** ✅
 replay → 15. **C7** ✅ radar sweeps → 16. **C8** ✅ WASM smoke → 17. **C3** residual Pk
 (optional) → 18. **D2** release binaries.
