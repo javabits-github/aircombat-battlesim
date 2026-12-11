@@ -12,7 +12,11 @@ every step; the residual orchestrator size documented in the B2 section below).
 **B3 ✅ `a9605f3`** (2026-12-09 — the central tuning registry: the review-named scattered
 constants moved same-valued to `Tuning.cs`; TODO N4's constant half resolved, its realism
 half explicitly deferred; golden byte-identical). **D1 (mirror) deferred by user decision
-2026-12-09** (single-host risk accepted for now); Track C not started.
+2026-12-09** (single-host risk accepted for now). **Track C ✅ complete**
+(C1–C8, 2026-12-09/10 — the decisive ends, the WWII gun damage, the combined-arms
+validation + the named ARM content, the replay files, the radar track quality, the WASM
+bundle smoke — the per-unit hashes in the sections + the CHANGELOG; C3 stays optional,
+gated on decision point 4).
 
 The 2026-12-09 whole-project review's findings, turned into commit-able work units in
 the repo's established style (exit criteria, S/M/L sizing, measurement-first, decision
