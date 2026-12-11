@@ -51,3 +51,6 @@ desktop.ini
 # Generated telemetry / replay output (keep the data/ source files)
 *.log
 replay/
+
+# E1 release artifacts (scripts/publish-release.sh)
+artifacts/

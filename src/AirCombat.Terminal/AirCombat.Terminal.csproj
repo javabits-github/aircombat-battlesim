@@ -17,6 +17,29 @@
     <!-- Emit XML docs and warn (CS1591) on any public member lacking a /// summary,
          so the public API stays fully documented. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- E1 (decision 4: both release forms): pack the terminal as a .NET tool —
+         `dotnet tool install -g AirCombat.Terminal` gives the `aircombat` command.
+         The version comes from the repo-wide <Version> (Directory.Build.props, E4),
+         so the tool, the binaries, and the tag can never drift apart. -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>aircombat</ToolCommandName>
+    <PackageId>AirCombat.Terminal</PackageId>
+    <Title>AirCombat terminal</Title>
+    <Description>Headless air-combat battle simulation — isometric ASCII terminal front-end. Deterministic, data-driven, zero dependencies in the simulation core.</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- E1: ship the simulation data inside the tool package. An installed tool's
+         AppContext.BaseDirectory is its extracted package directory, and
+         LocateDataSubDir walks up from there looking for data/<subDir> — so placing
+         data/ beside the tool's assemblies makes `aircombat` run battles with no repo
+         checkout. (The self-contained release binaries carry the same data/ beside the
+         exe — see scripts/publish-release.sh.) -->
+    <None Include="../../data/**" Pack="true" PackagePath="tools/net10.0/any/data/" />
+    <!-- The project readme ships with the package (the packer's best-practice ask). -->
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
 
 </Project>

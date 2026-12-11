@@ -46,6 +46,13 @@ That launches the interactive battle: an isometric map with your squadrons, the 
 ground defenses and ships, plus a squadron status panel and an event log (pilot radio
 calls — "bandit bandit", "Maverick inbound", "contact at 6 o'clock" — are highlighted).
 
+No SDK? Download a self-contained binary for your platform from the
+[releases page](https://gitea.javabits.dedyn.io/javabits/aircombat-battlesim/releases) —
+unpack it and run `./AirCombat.Terminal` (keep the `data/` folder beside the executable;
+on Windows 10+ extract the `tar.gz` with `tar -xzf` or 7-Zip). Developers with the SDK
+can also install the terminal as a .NET tool — `dotnet tool install -g AirCombat.Terminal`
+puts the `aircombat` command on your PATH.
+
 ### Playing
 
 You are a general: pick a squadron and issue a general order; the AI pilots execute it.
@@ -67,6 +74,7 @@ You are a general: pick a squadron and issue a general order; the AI pilots exec
 AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>]
                    [--tacview <file>] [--record <file>] [--replay <file>]
                    [--map <file>] [--scenario <name>]
+                   [--version]
 ```
 
 | Option | Meaning |
@@ -79,6 +87,7 @@ AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>]
 | `--replay <file>` | Replay a recorded battle and verify it reproduced byte-for-byte (exit 0 verified / 1 mismatch). |
 | `--map <file>` | Use a map file — a bare name (`ridge`) or a path. |
 | `--scenario <name>` | `skirmish` (default), `modern`, `wwii`, or `coldwar`. |
+| `--version` | Print the build version and exit. |
 
 A quick headless battle with a summary:
 
