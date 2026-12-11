@@ -288,7 +288,7 @@ already met** via its "documented model gap" clause, so this is stretch work —
 measured finding (the defender's superhumanity may be the honest floor) says diminishing
 returns are likely. Recommendation: accept/document unless a specific new lever emerges.
 
-### C4 — Combined-arms validation — M–L, low risk (additive) — **done 2026-12-10**
+### C4 — Combined-arms validation — M–L, low risk (additive) — ✅ DONE 2026-12-10
 Canonical **SEAD** (F-15EX vs SAM sites) and **naval-strike** engagements + external
 anchors (published loss-exchange ratios where they exist). Today only three pure
 air-to-air matchups are anchor-validated.
@@ -311,7 +311,7 @@ for a naval-strike engagement to strike today — ships are invincible *by desig
 a Later feature") and no anti-ship weapons exist (bombs are C5). A naval-strike leg would
 measure all zeros. It lands when ship damageability + anti-ship munitions exist (C5+).
 
-### C5 — Named ARM content + bombs — M, low risk (data-driven) — **done 2026-12-10**
+### C5 — Named ARM content + bombs — M, low risk (data-driven) — ✅ DONE 2026-12-10
 Named AGM-88 HARM-family missiles + bombs (unguided/cluster) for DEAD, replacing the
 generic `arm.json` placeholder (whose 150 km range is a stand-in). The open SEAD TODO.
 
