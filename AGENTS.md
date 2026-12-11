@@ -17,6 +17,7 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000  
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --record battle.acrep  # record a replay file
 dotnet run --project src/AirCombat.Terminal -- --replay battle.acrep                     # replay + verify byte-identity
 dotnet run --project src/AirCombat.Web                      # web viewer (Blazor WASM; open the printed http://localhost:… URL)
+https://javabits-github.github.io/aircombat-battlesim/      # the deployed viewer (E2: GitHub Pages, via .github/workflows/pages.yml)
 dotnet run --project tools/AirCombat.MapGen -- --name "My Map" --lat 37.5 --lon 26.7   # generate a map (real SRTM elevation) + SVG preview
 dotnet pack src/AirCombat.Terminal -c Release               # the dotnet tool package (E1; command: `aircombat`)
 scripts/publish-release.sh                                  # the E1 release artifacts (binaries + tool + checksums + acceptance battle)
@@ -38,7 +39,7 @@ source of truth for "does it compile".
 |---|---|
 | `src/AirCombat.Core` | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet deps.** |
 | `src/AirCombat.Terminal` | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
-| `src/AirCombat.Web` | Blazor WebAssembly front-end: runs the sim **in the browser** and renders an isometric SVG map (diamond ground plane, altitude drop-lines) + HUD. References Core; the data JSON ships as embedded resources. |
+| `src/AirCombat.Web` | Blazor WebAssembly front-end: runs the sim **in the browser** and renders an isometric SVG map (diamond ground plane, altitude drop-lines) + HUD. References Core; the data JSON ships as embedded resources. Deployed to GitHub Pages by `.github/workflows/pages.yml` (E2). |
 | `tests/AirCombat.Core.Tests` | xunit tests: `GeoTransform`, the `IEntity` model per kind, and full-battle determinism/smoke. |
 | `tests/AirCombat.Terminal.Tests` | xunit tests for the terminal front-end (projection, frame structure, command handling, frame fitting, CLI). |
 | `tests/AirCombat.Web.Tests` | xunit tests for the web front-end's C# logic (embedded data loading, projection, rendering rules, sim→frame bridge, determinism) + the C8 published-bundle smoke tests (publish integrity, dev-server serving). |

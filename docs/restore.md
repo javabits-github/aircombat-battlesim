@@ -3,7 +3,7 @@
 > **The repo's off-site copy and how to get it back.** E3 (decision 5: the mirror is
 > GitHub) — the review's adoption finding: one host, one author, no off-site copy. The
 > mirror is kept in sync with `scripts/mirror.sh`; the restore drill below is its
-> executable form and passes as of 2026-12-11 (`f9fc74f`, 236 commits, fast suite
+> executable form and passes as of 2026-12-11 (`d77bdee`, 240 commits, fast suite
 > 1,149/0 from a fresh clone).
 
 ## The two hosts

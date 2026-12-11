@@ -99,13 +99,20 @@ cheap, so it ships too); `scripts/create-release.sh` cuts the page via the Gitea
 (needs `GITEA_TOKEN`; the tag workflow runs it when the secret is set). The first cut
 is the `v0.1.0` act. Code `17cfab0`; see the CHANGELOG.
 
-### E2 — Host the WASM viewer — XS–S, low risk
+### E2 — Host the WASM viewer — XS–S, low risk — ✅ DONE 2026-12-11 (`f1162ef`)
 **Why:** the viewer is already a static bundle; a URL is worth more than any feature for
 discovery. **What:** publish `src/AirCombat.Web` and deploy `wwwroot` to the chosen static
 host; add the demo link to the README; add a deploy smoke (curl the shell + one
 `_framework` asset) to CI. **Acceptance:** the public URL loads the app shell with SRI
 intact and the runtime wasm resolves; the README links it. **Deps:** E3 (host choice),
 C8 (the bundle is already verified locally).
+
+**Done:** live at `https://javabits-github.github.io/aircombat-battlesim/` (GitHub Pages on
+the mirror; `configure-pages` turned Pages on). `.github/workflows/pages.yml` publishes,
+uploads `bundle/wwwroot`, deploys, then runs the acceptance against the live URL (shell +
+SRI + fingerprinted bootstrap + runtime wasm). The shell's `<base>` is relative now — Pages
+serves the site on a subpath. The job is guarded to the mirror (verified skipped on Gitea).
+Code `f1162ef`; see the CHANGELOG.
 
 ### E3 — Mirror off the single dynamic-DNS host (D1) — XS, decision-gated — ✅ DONE 2026-12-11 (`0f4d7a4`)
 **Why:** 227 commits, one host, one author, no off-site copy. **What:** push the full
@@ -386,7 +393,7 @@ deliberately broken model. **Deps:** decision 1 (epoch cadence).
 ## Recommended execution order
 
 **Phase 0 — credibility (week 1):** J3 status page ✅ → E4 versioning ✅ → E1 binaries
-✅ → E3 mirror ✅ (decision 5: GitHub) → E2 hosted viewer. The order is not cosmetic:
+✅ → E3 mirror ✅ (decision 5: GitHub) → E2 hosted viewer ✅. The order is not cosmetic:
 E1's acceptance needs E4's `--version`, and E2 needs E3's host — both now in place.
 **Phase 1 — the WeaponsSystem split (weeks 2–4):** J1 alone — it is an L and owns its
 phase (the B2 split took four careful commits; do not schedule it alongside anything).

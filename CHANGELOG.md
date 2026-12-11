@@ -3,6 +3,30 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **E2 — Host the WASM viewer: a public demo URL** (2026-12-11, code `f1162ef`).
+      The plan's "a URL is worth more than any feature": the viewer runs the simulation in
+      the browser, so the URL is the discovery surface.
+  - **Live at** `https://javabits-github.github.io/aircombat-battlesim/` (GitHub Pages on
+    the mirror — decision 5). The first run enabled Pages via `configure-pages`
+    (`enablement: true`), so no manual repository setting was needed.
+  - **Deploy:** `.github/workflows/pages.yml` — `dotnet publish src/AirCombat.Web` →
+    upload `bundle/wwwroot` (the C8-verified self-contained site; the publish root's
+    host-only artifacts — `dotnet.js`, `web.config`, the runtimeconfig — stay out) →
+    deploy. Guarded to the mirror (`github.repository ==
+    'javabits-github/aircombat-battlesim'`) because the Gitea host also reads
+    `.github/workflows`; verified there: the job skips.
+  - **Acceptance, measured on the live URL:** shell 200 with `<div id="app">` and the SRI
+    `integrity` intact; the fingerprinted bootstrap resolves; the runtime wasm and the
+    app/core assemblies resolve (`dotnet.native.*.wasm`, `AirCombat.Core.*.wasm`,
+    `AirCombat.Web.*.wasm`). The same checks run as the workflow's smoke step after every
+    deploy, so a broken bundle fails the deploy, not the visitor.
+  - **Subpath fix:** the shell's base went `<base href="/">` → `<base href="./">` — the
+    viewer is single-page (no router), so the same bundle serves from the dev server's
+    root and from the Pages project subpath; an absolute base 404s every asset there.
+    Pinned in `WebBundleSmokeTests`. README links the demo.
+  - Behavior-preserving for the sim: the web front-end's shell only; local full suite
+    1,168/0.
+
 - [x] **E3 — The GitHub mirror: off-site copy, sync, restore drill** (2026-12-11,
       code `0f4d7a4`). Decision 5 resolved: the mirror is GitHub — the review's adoption
       finding (one host, one author, no off-site copy) is closed.

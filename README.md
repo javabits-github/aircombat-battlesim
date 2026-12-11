@@ -38,6 +38,10 @@ The repository lives on Gitea and is mirrored to
 
 Prerequisite: the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
+**No install? Try it in a browser:** https://javabits-github.github.io/aircombat-battlesim/ —
+the simulation runs entirely client-side (the same deterministic core, compiled to
+WebAssembly).
+
 ```bash
 git clone https://gitea.javabits.dedyn.io/javabits/aircombat-battlesim.git
 cd aircombat-battlesim
