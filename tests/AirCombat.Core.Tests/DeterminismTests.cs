@@ -166,8 +166,17 @@ public class DeterminismTests
     /// (R-3 → AIM-9B, both 3000). The change is intended (the real weapons, not placeholders)
     /// and deterministic — the same-seed determinism canary still passes — so the new golden
     /// is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-10 for C7 (radar track quality): the scan ripple and the
+    /// held-track confirmation now modulate the <i>reported</i> fire-control quality of the
+    /// radar track (the per-target sensor selection still reads the base quality — which
+    /// sensor sees the target best is a stable physical fact — while the ripple and the
+    /// confirmation ride the winner's quality, the freshness the launch gate and the
+    /// data-link merge read). The canonical battle's launch timing and merge dynamics move
+    /// with it, so the fingerprint moved. The change is intended (the first behavior-changing
+    /// unit since C5: track quality over time) and deterministic — the same-seed determinism
+    /// canary still passes — so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "dd67b55dc963267609697bca78c831e3cbf5443a17f9db6108a7b5e7952dd3c7";
+    private const string ModernBattleGolden = "50f5a2f1ae779016fa6c21010f738fc554912be71f90d5dc860a7c36fcdcb866";
 
     [Fact]
     [Trait("Category", "Slow")]

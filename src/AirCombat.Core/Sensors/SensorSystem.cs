@@ -39,8 +39,11 @@ public sealed class Contact
     public required Vec3 EstimatedPosition { get; set; }
     /// <summary>Estimated range to the target (meters).</summary>
     public required double Range { get; init; }
-    /// <summary>Confidence in the track, 0..1 (higher = more reliable).</summary>
-    public required double Quality { get; init; }
+    /// <summary>Confidence in the track, 0..1 (higher = more reliable). The radar
+    /// contacts carry the C7 track-quality terms (the scan ripple and the held-track
+    /// confirmation) on top of the range / jamming / skill base; settable because the
+    /// sensor applies those terms after the per-target best-sensor selection.</summary>
+    public required double Quality { get; set; }
     /// <summary>Which sensor produced this contact.</summary>
     public required SensorType Source { get; init; }
 
@@ -130,6 +133,16 @@ public sealed class Track
     /// </summary>
     public SensorType Source = SensorType.Radar;
 
+    /// <summary>
+    /// The seconds this track has been held continuously (C7): accumulated per fix, and
+    /// restarted from zero when a fix gap longer than <see cref="RadarPhysics.ConfirmHoldGap"/>
+    /// means the target was lost and re-acquired. The radar contact quality scales with
+    /// <see cref="RadarPhysics.ConfirmationFactor"/> — a long-held track is a better
+    /// weapons-grade solution than a fresh acquisition. Only the radar paths read it; the
+    /// other track consumers (the EW trackers) ignore it.
+    /// </summary>
+    public double HeldSeconds;
+
     /// <summary>Create a track with the given velocity smoothing gain (0..1).</summary>
     public Track(double velocityGain = 0.2) => _velocityGain = velocityGain;
 
@@ -147,6 +160,12 @@ public sealed class Track
 
         var gap = Math.Max(1e-6, time - LastTime);
         LastTime = time;
+
+        // C7: the held-time confirmation — accumulate while the target stays detected; a
+        // gap longer than the hold window means the track was lost and re-acquired, so
+        // the confirmation restarts (the position/velocity file survives a short mask —
+        // only the confidence resets).
+        HeldSeconds = gap > RadarPhysics.ConfirmHoldGap ? 0.0 : HeldSeconds + gap;
 
         var predicted = Position + Velocity * gap;
         var innovation = measurement - predicted;
@@ -306,7 +325,13 @@ public sealed class SensorSystem
 
                 // Radar contact (long range, coarser). The skill factor (T3.1c) scales the
                 // quality: a better pilot works the radar better (0.85..1.15, 1.0 at the
-                // default skill).
+                // default skill). The C7 terms (the scan ripple, the held-track confirmation)
+                // are *not* folded in here: they modulate the *reported* fire-control
+                // quality below, after the per-target best-sensor selection — which sensor
+                // sees the target best is a stable physical fact (range and precision), not
+                // something the beam's phase should flip tick to tick. The SEAD ground-
+                // emitter picture is deliberately untouched: an awareness cue (no track
+                // object, no launch gate), not a fire-control track.
                 if (dist < effectiveRadarRange)
                     best = Better(best, MakeContact(a, e, dist, effectiveRadarRange, SensorType.Radar,
                         quality: (0.6 + 0.4 * (1 - dist / effectiveRadarRange)) * JammingPhysics.QualityFactor(dist, jamPower, JammingPhysics.AirSensitivity) * skillFactor,
@@ -345,6 +370,25 @@ public sealed class SensorSystem
                         error: 150 + dist * 0.02));
 
                 if (best == null) continue;
+
+                // C7: the scan ripple and the held-track confirmation modulate the
+                // *reported* fire-control quality of the selected radar contact — the
+                // solution freshness the launch gate, the data-link merge, and the target
+                // selection read. They are deliberately *not* part of the sensor selection
+                // above (which sensor sees the target best is a stable physical fact —
+                // range and precision — not something the beam's phase should flip tick to
+                // tick), and the detection membership is unchanged either way: a radar
+                // holds its track file between scans, it does not blink the target out of
+                // the picture. The confirmation reads the track as of its last update
+                // (PeekTrack, no ghost side effect; the track is folded below, so the
+                // factor lags one tick — immaterial against the 6 s confirmation constant).
+                if (best.Source == SensorType.Radar)
+                {
+                    var held = PeekTrack(a.Id, e.Id);
+                    best.Quality = MathUtil.Clamp(best.Quality
+                        * RadarPhysics.ScanFactor(time, a.Id, Vec3.HeadingOf(e.Pos - a.Pos))
+                        * RadarPhysics.ConfirmationFactor(held?.HeldSeconds ?? 0.0), 0, 1);
+                }
 
                 // Smooth the track so the reported position and the derived velocity are
                 // stable (a radar tracks; it does not re-noise the same target every tick).

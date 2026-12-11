@@ -816,7 +816,14 @@ public class SensorSystemTests
 
         var cPoor = poor.OwnContacts.Single(c => c.TargetId == target.Id);
         var cExpert = expert.OwnContacts.Single(c => c.TargetId == target.Id);
-        Assert.True(cExpert.Quality > cPoor.Quality,
+        // C7: the scan ripple is per-observer (each radar sweeps at its own phase), so two
+        // observers at the same spot see the same target with different ripple factors —
+        // divide the expert's factor out (the public helper, at the shared azimuth) to
+        // isolate the skill effect the test is about.
+        var az = Vec3.HeadingOf(target.Pos - poor.Pos);
+        var scanRatio = RadarPhysics.ScanFactor(sim.Time, expert.Id, az) /
+                        RadarPhysics.ScanFactor(sim.Time, poor.Id, az);
+        Assert.True(cExpert.Quality / scanRatio > cPoor.Quality,
             $"the better pilot's track should be higher quality ({cExpert.Quality:F3} vs {cPoor.Quality:F3})");
     }
 }

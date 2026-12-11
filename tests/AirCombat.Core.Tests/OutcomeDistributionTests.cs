@@ -72,6 +72,18 @@ namespace AirCombat.Core.Tests;
 /// 8/8 jets land, 0/0/100 W/L/T. The bombs never release at the battle level (the
 /// route's geometry is the binding constraint — the accepted caveat; the mechanism is
 /// pinned by BombTests).</para>
+///
+/// <para>C7 (the radar track quality — the scan ripple and the track confirmation riding
+/// the reported fire-control quality) moved both BVR legs' dynamics — the
+/// better-confirmed radar pictures land their missiles, so the F-16's edge grows
+/// (3.12 → 4.23) and the F-22's too (4.03 → 4.69) — and moved the guard set once: the
+/// F-16's R-27 lands its one damaging hit of 584 shots, so the dead-weapon guard stops
+/// firing and the expected guard set is empty again (the C1/C2 dynamics-dependence,
+/// documented in <see cref="ValidationBands"/>). The anchor sets are unchanged (the four
+/// modern Pk anchors on each BVR leg still fail in kind — the terminal Pk roll, decision
+/// point 4; the WWII TTFK and the SEAD gaps stand). The WWII dogfight and the SEAD leg
+/// stand byte-identical (the props carry no radar; the SEAD decisions are
+/// membership-driven). The bands were re-derived a fourteenth time.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 /// </summary>
 public class OutcomeDistributionTests
@@ -80,7 +92,7 @@ public class OutcomeDistributionTests
     public void F16_Vs_Mig29_The_Aggregate_Stays_In_Band() =>
         Assert_InBand(CanonicalEngagements.F16vMig29,
             ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-27)", "Anchor Pk (R-73)"],
-            ["Dead weapon (R-27)"]);
+            []); // the guard is clean again under C7: the R-27's confirmation-boosted shots land one damaging hit (584 shots, 0 kills) — no longer a dead weapon
 
     [Fact, Trait("Category", "Slow")]
     public void Spitfire_Vs_Bf109_The_Aggregate_Stays_In_Band() =>

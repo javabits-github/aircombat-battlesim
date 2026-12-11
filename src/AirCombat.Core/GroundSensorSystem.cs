@@ -40,6 +40,17 @@ public sealed class GroundSensorSystem
     }
 
     /// <summary>
+    /// The existing track for a target, or null if none — without creating one (mirrors the
+    /// air sensor's PeekTrack: reading a track's state — the C7 confirmation — must not
+    /// leave a ghost track for a target this radar does not actually track).
+    /// </summary>
+    private Sensors.Track? PeekTrack(int radarId, int targetId)
+    {
+        if (!_tracks.TryGetValue(radarId, out var byTarget)) return null;
+        return byTarget.TryGetValue(targetId, out var track) ? track : null;
+    }
+
+    /// <summary>
     /// How long (s) a track coasts after its last fix before it is dropped (X11). A
     /// temporarily-masked target stays in the radar's picture for this window, predicted
     /// forward on its last velocity, so the shared (data-link) picture does not flicker.
@@ -202,8 +213,15 @@ public sealed class GroundSensorSystem
 
                 // T3.2(a): the jamming degrades the track quality with the load (the
                 // ground sensitivity is applied in the factor; see JammingPhysics).
+                // C7 adds the same two radar-quality terms as the air path — the scan
+                // ripple (the beam's azimuth relative to the target) and the track
+                // confirmation (the held time; PeekTrack, no ghost side effect, one tick
+                // of lag — the track is folded below). Quality only: the detection
+                // membership (range / horizon / clutter / notch / LOS above) is unchanged.
                 var quality = (0.7 + 0.3 * (1 - dist / baseRange))
-                    * JammingPhysics.QualityFactor(dist, jamPower, JammingPhysics.GroundSensitivity);
+                    * JammingPhysics.QualityFactor(dist, jamPower, JammingPhysics.GroundSensitivity)
+                    * RadarPhysics.ScanFactor(_sim.Time, g.Id, Vec3.HeadingOf(a.Pos - g.Position))
+                    * RadarPhysics.ConfirmationFactor(PeekTrack(g.Id, a.Id)?.HeldSeconds ?? 0.0);
 
                 // Ground radars report a *coarse* position (range + bearing error scaled by
                 // range), not the true position. This picture flows into the data link, so a

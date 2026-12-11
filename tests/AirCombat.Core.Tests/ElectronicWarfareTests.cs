@@ -526,16 +526,20 @@ public class ElectronicWarfareTests
 
         var skill = 0.85 + 0.3 * 0.5; // the default-skill factor (1.0)
         var qf = JammingPhysics.QualityFactor(30_000, JammingPhysics.StandardPower, JammingPhysics.AirSensitivity);
+        // C7: the scan ripple rides the quality — both UpdateContacts calls below run at
+        // the same sim time, so the same factor (the public helper, at the observer's own
+        // id and the target's azimuth) divides out of both, isolating the jamming effect.
+        var scan = RadarPhysics.ScanFactor(sim.Time, observer.Id, Vec3.HeadingOf(target.Pos - observer.Pos));
 
         sim.Sensors.UpdateContacts(); // jammer still dark (effective range = 45 km)
         var unjammed = observer.OwnContacts.Single(c => c.TargetId == target.Id).Quality;
-        Assert.Equal((0.6 + 0.4 * (1 - 30_000.0 / 45_000.0)) * skill, unjammed, 6);
+        Assert.Equal((0.6 + 0.4 * (1 - 30_000.0 / 45_000.0)) * skill * scan, unjammed, 6);
 
         sim.GetEwSuite(target.Id)!.Update(sim); // the pilot's intent → jammer transmits
         sim.Sensors.UpdateContacts();
         var jammed = observer.OwnContacts.Single(c => c.TargetId == target.Id).Quality;
         var rbt = JammingPhysics.BurnThroughRange(45_000, JammingPhysics.StandardPower, JammingPhysics.AirSensitivity);
-        var expected = (0.6 + 0.4 * (1 - 30_000.0 / rbt)) * qf * skill;
+        var expected = (0.6 + 0.4 * (1 - 30_000.0 / rbt)) * qf * skill * scan;
         Assert.Equal(expected, jammed, 6);
         Assert.True(jammed < unjammed, "the jammed track must be of lower quality");
     }
@@ -593,10 +597,11 @@ public class ElectronicWarfareTests
 
         var baseQ = 0.6 + 0.4 * (1 - 50_000.0 / 60_000.0);
         var skill = 0.85 + 0.3 * 0.5;
+        var scan = RadarPhysics.ScanFactor(sim.Time, observer.Id, Vec3.HeadingOf(target.Pos - observer.Pos)); // C7: divide the ripple out
 
         sim.Sensors.UpdateContacts(); // jammer still dark
         var before = observer.OwnContacts.Single(c => c.TargetId == target.Id).Quality;
-        Assert.Equal(baseQ * skill, before, 6);
+        Assert.Equal(baseQ * skill * scan, before, 6);
 
         sim.GetEwSuite(target.Id)!.Update(sim);
         Assert.True(sim.GetEwSuite(target.Id)!.Jamming, "the pilot's intent is on, so the suite is jamming");
