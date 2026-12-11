@@ -3,6 +3,25 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **E3 — The GitHub mirror: off-site copy, sync, restore drill** (2026-12-11,
+      code `0f4d7a4`). Decision 5 resolved: the mirror is GitHub — the review's adoption
+      finding (one host, one author, no off-site copy) is closed.
+  - **Mirror live:** `github.com/javabits-github/aircombat-battlesim` carries the full
+    history (236 commits, same HEAD `f9fc74f`) plus the historical Track branches
+    (all merged into `main` — the pointers are preserved markers).
+  - **Sync:** `scripts/mirror.sh [remote]` — the plan's named mechanism (main + tags;
+    credential-helper auth, no token in the script); runnable now or from a scheduler.
+  - **Restore:** `scripts/restore-drill.sh [remote]` + `docs/restore.md` — the written,
+    runnable drill (the plan's acceptance): fresh clone of the mirror → history
+    completeness (same HEAD + commit count + all tags; fails loudly if behind) → build +
+    fast tests from the clone. **Passed 2026-12-11:** 1,149/0 from a fresh clone. The
+    procedure covers all four scenarios (primary lost → promote the mirror; both lost →
+    any clone; mirror lost → re-push; bad push → reset from the other host).
+  - Plan: E3 ✅, decision 5 adopted, decision 3 unblocked (the mirror *is* GitHub),
+    solo-bus risk mitigated; status.md + README (mirror link + doc index) + AGENTS (the
+    two commands).
+  - Behavior-preserving: no code change; golden untouched.
+
 - [x] **E1 — Release binaries + a `dotnet tool`** (2026-12-10, code `17cfab0`).
       Decision 4 resolved as recommended (both forms) — "play" no longer means "install
       the .NET 10 SDK".

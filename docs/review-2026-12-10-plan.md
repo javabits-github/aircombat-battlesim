@@ -3,7 +3,7 @@
 Status: **proposed 2026-12-10.** Derived from [`review-2026-12-10.md`](review-2026-12-10.md).
 It absorbs the three units left open by the 2026-12-09 plan (`review-followup-plan.md`):
 **C3 → Track F**, **D1 → E3**, **D2 → E1**. Everything else there is ✅ done.
-**Phase 0 in flight:** J3 ✅ 2026-12-10, E4 ✅ `31f1e9b`, E1 ✅ `17cfab0`.
+**Phase 0 in flight:** J3 ✅ 2026-12-10, E4 ✅ `31f1e9b`, E1 ✅ `17cfab0`, E3 ✅ `0f4d7a4`.
 
 The review's verdict: *the engineering is A− and the culture is excellent — deterministic,
 honest-sensing, self-critical — but the missile endgame is red, the airframe data is coarse,
@@ -76,7 +76,7 @@ plus the CHANGELOG link — not a chronicle. Chronicles go to the CHANGELOG /
 |---|---|---|
 | C3 — residual Pk gaps | **F1–F5** | Expanded from "close the Pk" to the full endgame program. |
 | D2 — release binaries | **E1** | Plus versioning (E4) and a tool package. |
-| D1 — mirror | **E3** | Still decision-gated (destination). |
+| D1 — mirror | **E3** | ✅ Done 2026-12-11 — GitHub mirror, drill passed. |
 
 ---
 
@@ -107,12 +107,18 @@ host; add the demo link to the README; add a deploy smoke (curl the shell + one
 intact and the runtime wasm resolves; the README links it. **Deps:** E3 (host choice),
 C8 (the bundle is already verified locally).
 
-### E3 — Mirror off the single dynamic-DNS host (D1) — XS, decision-gated
+### E3 — Mirror off the single dynamic-DNS host (D1) — XS, decision-gated — ✅ DONE 2026-12-11 (`0f4d7a4`)
 **Why:** 227 commits, one host, one author, no off-site copy. **What:** push the full
 history to the chosen mirror and keep it in sync (a scheduled push or a second remote);
 document the restore procedure. **Acceptance:** a fresh clone from the mirror builds and
 tests green; `git log` is complete; a written restore drill passes. **Deps:** decision
 point 5.
+
+**Done:** the mirror is GitHub (decision 5) — `github.com/javabits-github/aircombat-
+battlesim`, full history pushed. `scripts/mirror.sh` is the sync mechanism (main + tags,
+credential-helper auth); `scripts/restore-drill.sh` + `docs/restore.md` are the written,
+runnable drill — passed 2026-12-11: fresh clone, same HEAD + 236 commits, build clean,
+fast suite 1,149/0 from the clone. Code `0f4d7a4`; see the CHANGELOG.
 
 ### E4 — Versioning + release notes — S, low risk — ✅ DONE 2026-12-10 (`31f1e9b`)
 **Why:** no release metadata exists; binaries without versions are not supportable.
@@ -350,8 +356,9 @@ deliberately broken model. **Deps:** decision 1 (epoch cadence).
 - **Epoch scope creep.** A unit's measurement can invalidate an earlier unit's assumption
   (F0's report is the check). Mitigation: the epoch boundary is a merge block, and any
   invalidated assumption re-opens the unit that made it.
-- **Solo-bus risk.** One author, one host until E3 lands. Mitigation: E3 is Phase 0, not a
-  later phase.
+- **Solo-bus risk.** ~~One author, one host until E3 lands.~~ Mitigated: E3 landed
+  2026-12-11 — the GitHub mirror carries the full history; restore procedure in
+  `docs/restore.md`.
 
 ## Decision points (resolve before the unit that needs them)
 
@@ -362,11 +369,13 @@ deliberately broken model. **Deps:** decision 1 (epoch cadence).
    with a sourced range + a written physics argument (never a silent edit). Affects F.
 3. **CI platform for the browser/Windows legs.** *Recommend GitHub Actions on the mirror*
    (Pages + matrix support are exactly what E2/E5/J4 need); stays Linux-only if the mirror
-   is not GitHub. Affects E3, E5, J4.
+   is not GitHub. Affects E3, E5, J4. **Unblocked 2026-12-11** — the mirror *is* GitHub
+   (decision 5), so the recommendation stands; decide at E5/J4.
 4. **Release form.** *Recommend both*: self-contained binaries for players, a `dotnet tool`
    for developers. Affects E1. **Adopted 2026-12-10 (both forms); landed in E1.**
 5. **Mirror destination.** *Recommend GitHub* (community + Pages + Actions); Codeberg is the
-   fallback; a backup-only remote is the minimum. Affects E2, E3, J4.
+   fallback; a backup-only remote is the minimum. Affects E2, E3, J4. **Adopted 2026-12-11
+   (GitHub); landed in E3** (`0f4d7a4`).
 6. **Ships.** *Recommend arm and damage them* — it is the only way "combined arms" is true.
    Affects I2.
 7. **AWACS/tanker modeling.** *Recommend a role-tagged `Aircraft` first* (data-driven, no
@@ -376,9 +385,9 @@ deliberately broken model. **Deps:** decision 1 (epoch cadence).
 
 ## Recommended execution order
 
-**Phase 0 — credibility (week 1):** J3 status page → E4 versioning → E1 binaries →
-E3 mirror (decision 5) → E2 hosted viewer. The order is not cosmetic: E1's acceptance
-needs E4's `--version`, and E2 needs E3's host.
+**Phase 0 — credibility (week 1):** J3 status page ✅ → E4 versioning ✅ → E1 binaries
+✅ → E3 mirror ✅ (decision 5: GitHub) → E2 hosted viewer. The order is not cosmetic:
+E1's acceptance needs E4's `--version`, and E2 needs E3's host — both now in place.
 **Phase 1 — the WeaponsSystem split (weeks 2–4):** J1 alone — it is an L and owns its
 phase (the B2 split took four careful commits; do not schedule it alongside anything).
 **Phase 2 — operations (weeks 4–5):** J2 `MissileKinematics` split → J5/J4 CI runtime +

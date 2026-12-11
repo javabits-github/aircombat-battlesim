@@ -8,6 +8,10 @@ the keyboard.
 Battles are **replayable** (seeded RNG, fixed 0.1 s timestep) and **unit-testable** — the
 same core runs headless in CI, in the terminal, and (later) behind any other front-end.
 
+The repository lives on Gitea and is mirrored to
+[GitHub](https://github.com/javabits-github/aircombat-battlesim) (full history; see
+[`docs/restore.md`](docs/restore.md) for the restore procedure).
+
 ## What it simulates
 
 - **Flight physics** — an energy model: speed equilibrium, turn/energy bleed, stall, fuel
@@ -205,6 +209,8 @@ every push to `main` and on PRs.
   plan**: Tracks E–K, decision points, execution order (absorbs C3/D1/D2).
 - [`docs/review-followup-plan.md`](docs/review-followup-plan.md) — the completed
   2026-12-09 plan (Tracks A–C, all units done).
+- [`docs/restore.md`](docs/restore.md) — the off-site mirror (GitHub) and the restore
+  procedure: sync, drill, and the four restore scenarios.
 - [`AGENTS.md`](AGENTS.md) — the contributor guide (commands, conventions, gotchas).
 - [`GLOSSARY.md`](GLOSSARY.md) — the acronyms and terms as used in this codebase.
 - [`TODO.md`](TODO.md) — the current task breakdown and review findings.

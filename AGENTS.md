@@ -21,11 +21,16 @@ dotnet run --project tools/AirCombat.MapGen -- --name "My Map" --lat 37.5 --lon 
 dotnet pack src/AirCombat.Terminal -c Release               # the dotnet tool package (E1; command: `aircombat`)
 scripts/publish-release.sh                                  # the E1 release artifacts (binaries + tool + checksums + acceptance battle)
 GITEA_TOKEN=<pat> scripts/create-release.sh v0.1.0          # cut the release page on the host (E1; the tag workflow does it when GITEA_TOKEN is set)
+scripts/mirror.sh                                           # push main + tags to the GitHub mirror (E3)
+scripts/restore-drill.sh                                    # verify the mirror can stand in for the origin (E3)
 ```
 
 The full-battle tests — the 80k-tick `BattleSmokeTests` canaries, the 10k-tick `TacViewExporterTests` projectile test, the `SeadBattleTests` canary, the T3.5 validation-matrix canaries (`OutcomeDistributionTests`: the three canonical matchups × 100 seeds, ~15 min — C1's decisive ends cut most battles short), and the T4.1(f/e) mutation checks (`MutationCheckTests`: one canonical matchup (F16vMig29) × 100 seeds against two deliberately degraded missile catalogs — a zeroed motor and a halved motor, ~8 min each; under C1's dry→RTB the spent wings fly home, so even the ties end early instead of running to the cap) — are tagged `[Trait("Category", "Slow")]`. Also Slow: the two C8 web-bundle smoke tests (`WebBundleSmokeTests` — publish integrity + dev-server serving of the web front-end; ~10 s, no battle ticks). `dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop; CI runs the full suite (both categories).
 
-The repo lives on Gitea (`origin`); CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test` on every push to `main` and on PRs. `dotnet build` is the source of truth for "does it compile".
+The repo lives on Gitea (`origin`), mirrored to GitHub (`github` remote — `scripts/mirror.sh`
+pushes `main` + tags; the restore procedure is `docs/restore.md`); CI (`.github/workflows/ci.yml`)
+runs `dotnet build` + `dotnet test` on every push to `main` and on PRs. `dotnet build` is the
+source of truth for "does it compile".
 
 ## Solution layout
 

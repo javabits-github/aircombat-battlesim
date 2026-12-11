@@ -130,11 +130,12 @@ Eight decision points in the plan — resolve before the unit that needs them:
    sourced range + a published physics argument; never a silent edit). Open; gates the
    end of Track F.
 3. **CI platform for the browser/Windows legs** — GitHub Actions on the mirror
-   recommended. Open; gates E5/J4.
+   recommended. Open; gates E5/J4. Unblocked — the mirror *is* GitHub (decision 5).
 4. **Release form** — both self-contained binaries for players and a `dotnet tool` for
    developers. **Adopted 2026-12-10 (both forms); landed in E1** (`17cfab0`).
 5. **Mirror destination** — GitHub recommended (Codeberg fallback; a backup-only remote
-   is the minimum). Open; **gates E2/E3/J4 — the nearest-term blocker.**
+   is the minimum). **Adopted 2026-12-11 (GitHub); landed in E3** (`0f4d7a4`) — sync via
+   `scripts/mirror.sh`, restore procedure in `docs/restore.md`.
 6. **Ships** — arm and damage them (the only way "combined arms" is true). Open; gates I2.
 7. **AWACS/tanker modeling** — a role-tagged `Aircraft` first. Open; gates K1.
 8. **Multiplayer timing** — after K3. Open; gates K5.
@@ -143,9 +144,10 @@ Eight decision points in the plan — resolve before the unit that needs them:
 
 The live plan: [review-2026-12-10-plan.md](review-2026-12-10-plan.md) — Tracks E–K,
 phases 0–8, measurement epochs, the mid-epoch CI policy. **Phase 0 (credibility):**
-J3 (this page) ✅ → E4 versioning ✅ → E1 release binaries ✅ → E3 mirror (decision 5)
-→ E2 hosted viewer; live status in the plan's unit headings. The release machinery is
-ready — the first `v0.1.0` tag is the act (cutting the page needs the `GITEA_TOKEN`
-secret; without it, `scripts/create-release.sh` by hand). Then J1 (the `WeaponsSystem`
+J3 (this page) ✅ → E4 versioning ✅ → E1 release binaries ✅ → E3 mirror ✅ (GitHub)
+→ **E2 hosted viewer — next, unblocked**; live status in the plan's unit headings. The
+release machinery is ready — the first `v0.1.0` tag is the act (cutting the page needs
+the `GITEA_TOKEN` secret; without it, `scripts/create-release.sh` by hand). The repo is
+off-site: the GitHub mirror carries the full history (`docs/restore.md`). Then J1 (the `WeaponsSystem`
 split) owns Phase 1 alone, before the fidelity work (G data, F endgame, H environment,
 I depth).
