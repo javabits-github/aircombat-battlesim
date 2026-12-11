@@ -1,0 +1,63 @@
+name: Release
+
+# E4 (the plan's versioning unit): a version tag must produce a build whose version
+# matches the tag, and release notes generated from the CHANGELOG delta between tags.
+# The release *page* — binaries, checksums, the dotnet tool — is E1's unit, which
+# builds on this workflow. E4 deliberately adds no third-party actions beyond the two
+# ci.yml already proves on this host (checkout + setup-dotnet).
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+# One run at a time per tag. A tag push is rare and the job is short — let a
+# superseded run finish rather than cancelling mid-verify.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version-and-notes:
+    name: Verify version + generate release notes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history — the notes script diffs between tags)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          # The projects target net10.0; use the .NET 10 SDK (same as ci.yml).
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build AirCombat.slnx -c Release
+
+      - name: Test (fast)
+        run: dotnet test AirCombat.slnx -c Release --no-build --filter "Category!=Slow"
+
+      - name: Verify the built binary's version matches the tag
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          tag="${REF_NAME#v}"
+          built="$(dotnet run --project src/AirCombat.Terminal -c Release --no-build -- --version | awk '{print $NF}')"
+          echo "tag: ${REF_NAME} (v stripped: ${tag})  built: ${built}"
+          if [ "${built}" != "${tag}" ]; then
+            echo "::error::tag '${REF_NAME}' does not match the built version '${built}' — bump <Version> in Directory.Build.props in the release commit"
+            exit 1
+          fi
+
+      - name: Generate release notes from the CHANGELOG
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          notes="$(bash scripts/release-notes.sh "${REF_NAME}")"
+          echo "${notes}"
+          {
+            echo "## Release notes — ${REF_NAME}"
+            echo
+            echo "${notes}"
+          } >> "${GITHUB_STEP_SUMMARY:-release-notes.md}"

@@ -103,6 +103,27 @@ public class ProgramTests
         finally { Console.SetOut(oldOut); }
     }
 
+    // --- PrintVersion (E4) -------------------------------------------------------------
+
+    [Fact]
+    public void PrintVersion_Prints_The_Version_Line_And_Exits_Zero()
+    {
+        var oldOut = Console.Out;
+        var writer = new StringWriter();
+        Console.SetOut(writer);
+        try
+        {
+            var code = Program.PrintVersion();
+            var output = writer.ToString();
+            Assert.Equal(0, code);
+            Assert.Contains("AirCombat.Terminal", output);
+            // The version is the repo-wide BuildInfo value (Directory.Build.props),
+            // not a hard-coded string — the CLI can't drift from the build.
+            Assert.Contains(BuildInfo.Version, output);
+        }
+        finally { Console.SetOut(oldOut); }
+    }
+
     // --- GateAgreementLine (T4.1c) -----------------------------------------------
 
     [Fact]

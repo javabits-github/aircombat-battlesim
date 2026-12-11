@@ -11,6 +11,14 @@
          Verified warning-free on 2026-12-09; a future SDK that adds rules fails the
          build here, which is the point of the gate. -->
     <AnalysisLevel>latest</AnalysisLevel>
+    <!-- The single repo-wide version source (E4): every project (core, both front-ends,
+         the tools, the test projects) derives its AssemblyVersion / FileVersion /
+         InformationalVersion / PackageVersion from this one value — no project carries
+         its own version string. Bump it in the commit that cuts a release; the tag
+         workflow (.github/workflows/release.yml) verifies the built binary's version
+         flag matches the tag. Surfaced at runtime by AirCombat.Core.BuildInfo (the
+         terminal's version flag, the web HUD), so no front-end can drift from the build. -->
+    <Version>0.1.0</Version>
   </PropertyGroup>
 
 </Project>

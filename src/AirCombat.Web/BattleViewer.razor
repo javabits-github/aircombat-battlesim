@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject IJSRuntime JS
+@using AirCombat.Core
 @using AirCombat.Core.Air
 @using AirCombat.Core.Entities
 @using AirCombat.Core.Squadrons
@@ -8,7 +9,7 @@
 
 <div class="viewer">
     <header class="topbar">
-        <h1>AirCombat <span class="sub">web viewer</span></h1>
+        <h1>AirCombat <span class="sub">web viewer</span> <span class="version">v@(BuildInfo.Version)</span></h1>
         <div class="controls">
             <label>Scenario
                 <select @bind="_scenario" @bind:after="Restart">

@@ -32,6 +32,10 @@ internal static class Program
         var (options, parseError) = Cli.Parse(args);
         if (options is null) return Fail(parseError ?? "invalid arguments");
 
+        // E4: --version short-circuits — a pure-information flag (print the build
+        // version, exit 0) that combines with anything without changing the run.
+        if (options.ShowVersion) return PrintVersion();
+
         // C6 replay/record guards: a replay file is a headless battle session, so it
         // cannot combine with the validation harness or with recording, and recording
         // needs a headless run (an interactive session's keyboard input is not part of
@@ -634,11 +638,24 @@ internal static class Program
     /// <summary>Locate the repo's <c>data/missiles</c> directory (see <see cref="LocateDataSubDir"/>).</summary>
     private static string LocateMissilesDataDir() => LocateDataSubDir("missiles");
 
+    /// <summary>
+    /// Print the version line (<c>AirCombat.Terminal &lt;version&gt;</c>) and return 0
+    /// (E4). The version comes from <see cref="BuildInfo"/> — the single repo-wide
+    /// source (<c>Directory.Build.props</c>'s <c>&lt;Version&gt;</c>) — so the CLI can
+    /// never drift from the build. Extracted so the <c>--version</c> path is
+    /// unit-testable without launching the app.
+    /// </summary>
+    internal static int PrintVersion()
+    {
+        Console.WriteLine($"AirCombat.Terminal {BuildInfo.Version}");
+        return 0;
+    }
+
     /// <summary>Print a usage error to stderr and return a non-zero exit code.</summary>
     internal static int Fail(string message)
     {
         Console.Error.WriteLine($"error: {message}");
-        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--lockloss <file>] [--events <file>] [--record <file>] [--replay <file>] [--map <file>] [--scenario <name>] [--scale <n>] [--launch-pct <0..1>] [--sensor-pct <0..1>] [--weather <name>]");
+        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--lockloss <file>] [--events <file>] [--record <file>] [--replay <file>] [--map <file>] [--scenario <name>] [--scale <n>] [--launch-pct <0..1>] [--sensor-pct <0..1>] [--weather <name>] [--version]");
         return 1;
     }
 

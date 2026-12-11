@@ -6,6 +6,13 @@ namespace AirCombat.Terminal;
 /// <summary>The parsed command-line options for the terminal app.</summary>
 public sealed record CliOptions
 {
+    /// <summary>
+    /// Print the version and exit (<c>--version</c>, E4): a pure-information flag —
+    /// <c>Program.Main</c> short-circuits on it before any battle logic, so it combines
+    /// with any other flag without changing the run.
+    /// </summary>
+    public bool ShowVersion { get; init; }
+
     /// <summary>Play out the battle headless and print a summary (no keyboard/console).</summary>
     public bool NonInteractive { get; init; }
 
@@ -122,6 +129,7 @@ public static class Cli
     /// </summary>
     public static (CliOptions? Options, string? Error) Parse(string[] args)
     {
+        var showVersion = false;
         var nonInteractive = false;
         var validate = false;
         var seeds = ValidationMatrix.DefaultSeeds;
@@ -142,6 +150,9 @@ public static class Cli
         {
             switch (args[i])
             {
+                case "--version":
+                    showVersion = true;
+                    break;
                 case "--non-interactive":
                     nonInteractive = true;
                     break;
@@ -230,6 +241,7 @@ public static class Cli
 
         return (new CliOptions
         {
+            ShowVersion = showVersion,
             NonInteractive = nonInteractive,
             Validate = validate,
             Seeds = seeds,

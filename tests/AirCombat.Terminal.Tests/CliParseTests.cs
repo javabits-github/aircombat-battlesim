@@ -327,4 +327,32 @@ public class CliParseTests
         Assert.Null(options);
         Assert.Contains("--replay", error);
     }
+
+    // --- E4: version -----------------------------------------------------------------
+
+    [Fact]
+    public void Version_Flag_Is_Set()
+    {
+        var (options, error) = Cli.Parse(new[] { "--version" });
+
+        Assert.Null(error);
+        Assert.True(options!.ShowVersion);
+        Assert.False(options.NonInteractive);
+        Assert.False(options.Validate);
+    }
+
+    [Fact]
+    public void Version_Combines_With_Other_Flags()
+    {
+        // --version is pure information: it parses alongside battle flags (Main
+        // short-circuits on it before anything else runs).
+        var (options, error) = Cli.Parse(new[] { "--version", "--non-interactive", "--ticks", "5", "--seed", "7" });
+
+        Assert.Null(error);
+        Assert.NotNull(options);
+        Assert.True(options.ShowVersion);
+        Assert.True(options.NonInteractive);
+        Assert.Equal(5, options.MaxTicks);
+        Assert.Equal(7, options.Seed);
+    }
 }
