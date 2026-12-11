@@ -206,13 +206,13 @@ The sources:
   loss exchange replaces it.
 
 **Status against the measured baseline** (the 100-seed numbers in
-[Measured baselines](#measured-baselines-100-seeds-measured-2026-12-10-c2--c5)):
+[Measured baselines](#measured-baselines-100-seeds-measured-2026-12-10-c7)):
 
 | Engagement | Failing anchors | Passing anchors |
 |---|---|---|
-| `F16vMig29` | 4 — the four missile Pk anchors: AIM-120D (0.06485), AIM-9X (0.06133), R-73 (0.02505), R-27 (0 kills) below the 0.1 floor | gun (0.00317 ≤ 1/200 — closed by C2), ratio (3.12 ≥ 2.0), TTFK (428.0 s) |
+| `F16vMig29` | 4 — the four missile Pk anchors: AIM-120D (0.0879), AIM-9X (0.05584), R-73 (0.01341), R-27 (0 kills) below the 0.1 floor | gun (0.00313 ≤ 1/200 — closed by C2), ratio (4.23 ≥ 2.0), TTFK (428.4 s) |
 | `SpitfirevBf109` | 1 — the TTFK (57.7 s < 60 s floor: the first kill is pass-geometry limited, not damage limited — the C2 design-space sweep measured it) | gun (0.00125 in [1/4500, 1/600] — closed by C2), ratio (1.69 in [0.8, 2.0]) |
-| `F22vSu35` | 4 — the four missile Pk anchors (AIM-120D 0.09109, AIM-9X 0.05779, R-73 0.0064, R-77 0.03585: below the 0.1 floor; the AIM-120D re-opened on the C2 re-shaped dynamics — 9% below the floor) | gun (0.0023 ≤ 1/200), ratio (4.03 ≥ 1.5), TTFK (511.4 s) |
+| `F22vSu35` | 4 — the four missile Pk anchors (AIM-120D 0.09381, AIM-9X 0.07156, R-73 0.01364, R-77 0.03237: below the 0.1 floor; the AIM-120D re-opened on the C2 re-shaped dynamics — 6% below the floor under C7) | gun (0.00224 ≤ 1/200), ratio (4.69 ≥ 1.5), TTFK (523.1 s) |
 | `F15ExvSamNetwork` | 2 — the AGM-88C Pk (0.0625, below the Desert Storm HARM floor of 0.2 — the flyout-attrition gap: the re-targeted follow-ons expire short on motor budget, the seeker-reachability gap is closed) and the SAM Pk (never fired — stand-off suppression keeps the package outside the SAM envelope; the anchor's positive floor cannot be exercised) | loss exchange (0.0 aircraft per site destroyed — inside [0, 0.1]; the C4 gap closed: stand-off suppression is loss-free) |
 
 The failing set is the **known gap**: the three pure-air legs' residual is the terminal Pk
@@ -221,20 +221,21 @@ missile anchors all sit below the published floors), and the SEAD leg's two are 
 content gaps (the AGM-88C Pk's flyout attrition on re-targeted shots, and the never-fired
 SAM whose Vietnam anchor is now unmeasurable — noted after the list):
 
-- **The four F-16vMig29 missile Pk anchors** (AIM-120D 0.06485, AIM-9X 0.06133, R-73
-  0.02505, R-27 0) — below the 0.1 floor. The terminal Pk roll (the stochastic fuze draw)
+- **The four F-16vMig29 missile Pk anchors** (AIM-120D 0.0879, AIM-9X 0.05584, R-73
+  0.01341, R-27 0) — below the 0.1 floor. The terminal Pk roll (the stochastic fuze draw)
   fails on most shots that reach the fuze, and the dominant limiter is the terminal turn
   budget against a defending target, not the guidance law or the launch discipline alone.
-  The R-27 has zero kills — and is a **dead weapon again** on the C2 baseline (641 shots,
-  0 damaging hits: the C2 re-shaped dynamics ended its gate-reach wounding, so the
-  dead-weapon guard fires on the unmutated baseline — the one guard-state change C2
-  carries). C2 closed the leg's fifth anchor: the gun (0.00518 → 0.00317, inside the
-  1/200 ceiling). This is the residual Tier-4 gap (decision point 4).
-- **The four F-22vSu35 missile Pk anchors** (AIM-120D 0.09109, AIM-9X 0.05779, R-73
-  0.0064, R-77 0.03585) — below the 0.1 floor; the same terminal-Pk-roll limiter. The
+  The R-27 has zero kills — but its confirmation-boosted shots landed one damaging hit of
+  584 on the C7 baseline, so the dead-weapon guard is silent again (the C2 baseline had it
+  dead — 641 shots, 0 damaging hits — the guard's state is dynamics-dependent, as C1/C2
+  documented). C2 closed the leg's fifth anchor: the gun (0.00518 → 0.00317 at C2, 0.00313
+  under C7 — inside the 1/200 ceiling). This is the residual Tier-4 gap (decision point 4).
+- **The four F-22vSu35 missile Pk anchors** (AIM-120D 0.09381, AIM-9X 0.07156, R-73
+  0.01364, R-77 0.03237) — below the 0.1 floor; the same terminal-Pk-roll limiter. The
   AIM-120D **re-opened on the C2 re-shaped dynamics** (0.10009 → 0.09109 — the Tier-4
   exit work had closed it; the gun-damage taper reshapes every merge, and the missile Pks
-  move with them — a documented dynamics coupling, not an anchor edit). The R-73's gap is
+  move with them — a documented dynamics coupling, not an anchor edit) and stays open under
+  C7 (0.09381 — 6% below the floor). The R-73's gap is
   the seeker-precision residual (its 3.3 m lethal radius is corroborated by
   missilery.info's ~3.5 m figure); the R-77's is the SARH illumination-loss path (the
   indirect notch defeats it before the terminal phase).
@@ -294,7 +295,7 @@ updated. The Tier 4 exit asked for the IR/BVR Pk inside these externally anchore
 delivered as far as the model allows: C2 closed both gun anchors it was scoped for (the
 WWII gun and the F-16 gun) and the F-22 gun stays closed, but the F-16's four missile Pk
 anchors and the F-22's four missile anchors (its AIM-120D among them — it re-opened at
-0.09109 on the C2 re-shaped dynamics) remain below the published floors; the residual
+0.09109 on the C2 re-shaped dynamics and sits at 0.09381 under C7) remain below the published floors; the residual
 failing set above is the documented model gap (whether to invest in it further is the
 plan's decision point 4). C4 added the combined-arms leg's two failing anchors; C5
 **closes the loss-exchange one** (stand-off suppression is loss-free: 0.0 per site, inside
@@ -305,13 +306,13 @@ placeholder's reachability gap (which the named content closes). C5 also makes t
 regression). The SEAD leg's failing set is now these two anchors, both pinned as known gaps,
 neither a regression.
 
-## Measured baselines (100 seeds, measured 2026-12-10, C2 + C5)
+## Measured baselines (100 seeds, measured 2026-12-10, C7)
 
 | Engagement | Blue kills | Red kills | Kill ratio | Battles W/L/T | Decisive ends | Median TTK¹ | Survivors B/R | Crashes B/R | Landed B/R |
 |---|---|---|---|---|---|---|---|---|---|
-| `F16vMig29` | 318 | 102 | 3.12 | 78/7/15 | 85 | 428.0 s² | 698 / 473 | 0 / 9 | 449 / 435 |
+| `F16vMig29` | 338 | 80 | 4.23 | 88/2/10 | 92 | 428.4 s² | 720 / 450 | 0 / 12 | 472 / 414 |
 | `SpitfirevBf109` | 349 | 207 | 1.69 | 67/18/15 | 100 | 57.7 s² | 429 / 434 | 164 / 17 | 213 / 395 |
-| `F22vSu35` | 379 | 94 | 4.03 | 94/1/5 | 27 | 511.4 s² | 705 / 421 | 1 / 0 | 484 / 255 |
+| `F22vSu35` | 394 | 84 | 4.69 | 93/0/7 | 29 | 523.1 s² | 716 / 406 | 0 / 0 | 498 / 246 |
 | `F15ExvSamNetwork` | 0 | 0 | 0.00 | 0/0/100 | 100 | — | 800 / 0 | 0 / 0 | 800 / 0 |
 
 ¹ Median over the battles that had kills.
@@ -337,50 +338,49 @@ Per-weapon Pk (kills per shot, aggregated over the 100 seeds):
 
 | Engagement | Weapon | Shots | Kills | Pk |
 |---|---|---|---|---|
-| `F16vMig29` | AIM-120D | 879 | 57 | 0.06485 |
-| | AIM-9X | 750 | 46 | 0.06133 |
-| | gun | 92 071 | 292 | 0.00317 |
-| | R-27 | 641 | 0 | 0 |
-| | R-73 | 998 | 25 | 0.02505 |
+| `F16vMig29` | AIM-120D | 876 | 77 | 0.0879 |
+| | AIM-9X | 770 | 43 | 0.05584 |
+| | gun | 91 424 | 286 | 0.00313 |
+| | R-27 | 584 | 0 | 0 |
+| | R-73 | 895 | 12 | 0.01341 |
 | `SpitfirevBf109` | gun | 446 147 | 556 | 0.00125 |
-| `F22vSu35` | AIM-120D | 1 032 | 94 | 0.09109 |
-| | AIM-9X | 1 142 | 66 | 0.05779 |
-| | gun | 112 012 | 258 | 0.0023 |
-| | R-73 | 1 406 | 9 | 0.0064 |
-| | R-77 | 1 283 | 46 | 0.03585 |
+| `F22vSu35` | AIM-120D | 1 002 | 94 | 0.09381 |
+| | AIM-9X | 1 104 | 79 | 0.07156 |
+| | gun | 111 001 | 249 | 0.00224 |
+| | R-73 | 1 320 | 18 | 0.01364 |
+| | R-77 | 1 174 | 38 | 0.03237 |
 | `F15ExvSamNetwork` | AGM-88C | 1 600 | 100 | 0.0625 |
 | | AGM-88E | 1 600 | 0 | 0 |
 | | SAM | 0 | — | — (never fired: stand-off suppression) |
 
 ### Reading the baselines
 
-- **F16vMig29 — the F-16 edge is decisive (3.12), and C2 closed the leg's gun anchor.**
-  The F-16 destroys 318 vs 102 (78 of 100 battles won, 7 lost, 15 tied — it never loses
-  the aggregate). C2's marginal-hit gun damage pulls the gun Pk 0.00518 → 0.00317 — inside
-  the 1/200 ceiling — and the re-shaped dynamics move the rest: the kills fall (383/156 →
-  318/102 — the F-16's edge grows, 2.46 → 3.12, the ≥2× ratio anchor still passes), the
-  decisive ends slip 88 → 85, and the median TTFK rises 408.6 → 428.0 s (the opening gun
-  exchanges are less lethal). The gun fires more (80 426 → 92 071 shots — the merges run
-  longer when a pass is less likely to end one). The missile Pks move with the dynamics:
-  the AIM-120D 0.05666 → 0.06485, the AIM-9X 0.06226 → 0.06133, the R-73 0.02052 →
-  0.02505; the R-27 stays at 0 kills — and is a dead weapon again (641 shots, 0 damaging
-  hits; the C1 "live" state was dynamics-dependent, so the dead-weapon guard fires on the
-  unmutated baseline — the one guard-state change C2 carries). **Four Pk anchors still fail**
-  (the AIM-120D, AIM-9X, R-73, R-27 below the 0.1 floor) — the terminal Pk roll against a
-  defending target is the limiter (decision point 4); the gun anchor now passes.
-- **F22vSu35 — the F-22 wins decisively (4.03); C2's gun fix re-opens the AIM-120D anchor
-  on the re-shaped dynamics.** The F-22 destroys 379 vs 94 (94 of 100 battles won, 1 lost,
-  5 tied — it never loses the aggregate). The marginal-hit gun damage pulls the gun Pk
-  0.00409 → 0.0023 (the ≤1/200 anchor passes with room), and the re-shaped dynamics thin
-  both sides' kills (499/125 → 379/94) and the decisive ends (46 → 27 — fewer gun kills,
-  fewer wipeouts; still far above the pre-C1 truth of 2/100). The median TTFK rises 483.6 →
-  511.4 s. The missile Pks move with the dynamics: the AIM-120D 0.10009 → 0.09109 — **the
-  ≥0.1 anchor re-opens 9% below the floor** (the Tier-4 exit work had closed it; the
-  gun-damage taper reshapes every merge and the missile Pks move with them — a documented
-  dynamics coupling, not an anchor edit), the AIM-9X 0.06715 → 0.05779, the R-73 0.01124 →
-  0.0064, the R-77 0.02655 → 0.03585. **The four missile Pk anchors fail** (all below the
-  0.1 floor); the terminal Pk roll against a defending target is the limiter (decision
-  point 4).
+- **F16vMig29 — the F-16 edge is decisive (4.23); C7's better-confirmed radar pictures
+  land their missiles.** The F-16 destroys 338 vs 80 (88 of 100 battles won, 2 lost, 10
+  tied — it never loses the aggregate). C7 (the radar track quality — the scan ripple and
+  the track confirmation riding the reported fire-control quality) reshapes the launch
+  dynamics: the edge grows (318/102 → 338/80, ratio 3.12 → 4.23 — the ≥2× ratio anchor
+  still passes), the decisive ends rise 85 → 92, and the median TTFK holds (428.0 → 428.4 s
+  — the first kill is closure-limited, not sensor-limited). The missile Pks move with the
+  dynamics: the AIM-120D 0.06485 → 0.0879 (77 kills on 876 shots — the better-confirmed
+  shots land), the AIM-9X 0.06133 → 0.05584, the R-73 0.02505 → 0.01341; the R-27 stays
+  at 0 kills but lands its one damaging hit of 584 shots — the dead-weapon guard stops
+  firing (the C1/C2 dynamics-dependence again: the confirmation boost is what moved it).
+  The gun Pk holds (0.00317 → 0.00313, inside the 1/200 ceiling). **Four Pk anchors still
+  fail** (the AIM-120D, AIM-9X, R-73, R-27 below the 0.1 floor) — the terminal Pk roll
+  against a defending target is the limiter (decision point 4); the gun anchor passes.
+- **F22vSu35 — the F-22 wins decisively (4.69); C7 reshapes the leg the same way.** The
+  F-22 destroys 394 vs 84 (93 of 100 battles won, 0 lost, 7 tied — it never loses the
+  aggregate). The better-confirmed radar pictures reshape the dynamics: the kills rise
+  (379/94 → 394/84 — the edge grows, 4.03 → 4.69) and the decisive ends rise 27 → 29. The
+  median TTFK rises 511.4 → 523.1 s. The missile Pks move with the dynamics: the AIM-120D
+  0.09109 → 0.09381 (the same 94 kills on 30 fewer shots — **the ≥0.1 anchor still fails
+  6% below the floor**, dynamics coupling — a documented gap, not an anchor edit), the
+  AIM-9X 0.05779 → 0.07156, the R-73 0.0064 → 0.01364 (double the kills on fewer shots —
+  the re-shaped merge gives the Su-35's IR shots better aspects), the R-77 0.03585 →
+  0.03237. The gun Pk holds (0.0023 → 0.00224, inside the ≤1/200 anchor). **The four
+  missile Pk anchors fail** (all below the 0.1 floor); the terminal Pk roll against a
+  defending target is the limiter (decision point 4).
 - **SpitfirevBf109 — C2 closed the gun-Pk anchor; the TTFK residual is pass-geometry
   limited.** The measured kill ratio (1.69) sits inside the near-parity expectation
   (Battle of Britain claimed ~1.8:1; postwar analysis ~1:1–1.2:1 — the edge sits just above
@@ -464,7 +464,7 @@ it — every check in band. The narrowed rule is uniform and character-preservin
 1.2× ceiling on every band, and a 0.8× floor where the band already had one. 0-floor
 bands keep their floor — the zero-damage side of a missile is the dead-weapon guard's
 duty, and a more lopsided win for the banded side is not a regression — and a
-0-baseline Pk keeps its fixed ceiling. The bands have been re-derived thirteen times as the
+0-baseline Pk keeps its fixed ceiling. The bands have been re-derived fourteen times as the
 measured baseline moved — T4.2(a) through T4.3(d) (eight times), the Tier-4 exit (W6,
 the ninth), C1 (the tenth — the first to change *how the battle ends*), C2 (the
 eleventh — the gun-lethality re-derivation; the WWII dogfight's baseline moves for the
@@ -476,15 +476,19 @@ HARM content + bombs; the first to rewrite an engagement's *character*: the SEAD
 stand-off suppression, so the Red kill-rate band drops to the [0, 0] pin of a 0 baseline,
 the TTFK band drops (no aircraft kill in any battle), the SAM Pk band drops (the SAM never
 fires), and the AGM-88E's 0-kill baseline is pinned by the guard's TargetLost exemption
-instead of a Pk band) — each time the same ±20% rule, the same character (the two 0-baseline
+instead of a Pk band), and C7 (the fourteenth — the radar track quality: the scan ripple +
+the track confirmation ride the reported fire-control quality; both BVR legs reshape — each
+side's edge grows — while the WWII dogfight and the SEAD leg stand byte-identical, and the
+F-16's R-27 lands its one damaging hit of 584 shots, so the dead-weapon guard goes quiet) —
+each time the same ±20% rule, the same character (the two 0-baseline
 pins excepted), new baselines; the re-derivation chronicle is in
 [validation-history.md](validation-history.md).
 
 | Engagement | Blue kill rate | Red kill rate | Min ratio | Direction | Median TTFK | Ground kills | Pk bands |
 |---|---|---|---|---|---|---|---|
-| `F16vMig29` | [2.544, 3.816] (base 3.18) | [0, 1.224] (base 1.02) | ≥ 1.5 (base 3.12) | Blue never loses | [342.4, 513.6] s (base 428.0) | — | AIM-120D [0.05188, 0.07782]; R-27 [0, 0.02]; R-73 [0.02004, 0.03006]; AIM-9X [0.04907, 0.0736]; gun [0.00254, 0.00381] |
+| `F16vMig29` | [2.704, 4.056] (base 3.38) | [0, 0.96] (base 0.8) | ≥ 1.5 (base 4.23) | Blue never loses | [342.72, 514.08] s (base 428.4) | — | AIM-120D [0.07032, 0.10548]; R-27 [0, 0.02]; R-73 [0.010728, 0.016092]; AIM-9X [0.044672, 0.067008]; gun [0.002504, 0.003756] |
 | `SpitfirevBf109` | [2.792, 4.188] (base 3.49) | [1.656, 2.484] (base 2.07) | — (base 1.69; near-parity, no requirement) | — (near-parity; no banded side) | [46.16, 69.24] s (base 57.7) | — | gun [0.000997, 0.001495] |
-| `F22vSu35` | [3.032, 4.548] (base 3.79) | [0, 1.128] (base 0.94) | ≥ 1.5 (base 4.03) | Blue never loses | [409.12, 613.68] s (base 511.4) | — | AIM-120D [0.07287, 0.1093]; R-77 [0.02868, 0.04302]; R-73 [0.00512, 0.00768]; AIM-9X [0.04623, 0.06935]; gun [0.00184, 0.00276] |
+| `F22vSu35` | [3.152, 4.728] (base 3.94) | [0, 1.008] (base 0.84) | ≥ 1.5 (base 4.69) | Blue never loses | [418.48, 627.72] s (base 523.1) | — | AIM-120D [0.075048, 0.112572]; R-77 [0.025896, 0.038844]; R-73 [0.010912, 0.016368]; AIM-9X [0.057248, 0.085872]; gun [0.001792, 0.002688] |
 | `F15ExvSamNetwork` | [0, 0] (base 0 — structural: Red fields no aircraft, so Blue can never kill one — the one-sidedness pin) | [0, 0] (base 0 — stand-off suppression: the battery dies before the package enters its SAM envelope; the C5 character pin) | — (no requirement — one-sided; the loss-exchange anchor carries the realism check) | — (the strike mission is not a dominance pin) | — (no aircraft kill in any battle — dropped, C5) | [0.8, 1.2] (base 1.0) | AGM-88C [0.05, 0.075] |
 
 The per-weapon Pk bands carry a specific duty beyond the aggregate ratio: a
@@ -507,8 +511,9 @@ The F22vSu35 AIM-120D Pk anchor was closed by the Tier-4 exit work (the beam-aut
 floor, the lethal-radius kill semantics, and the PN closing-clamp floor — 0.10491 →
 0.10009 ≥ 0.1), but it re-opened on the C2 re-shaped dynamics (0.09109 — 9% below the
 floor; the gun-damage taper reshapes every merge and the missile Pks move with them — a
-documented dynamics coupling, not an anchor edit); the F16vMig29 one does not pass (0.06485
-— below the 0.1 floor, the residual terminal-Pk gap of decision point 4). The per-tier
+documented dynamics coupling, not an anchor edit) and stays open under C7 (0.09381 — 6%
+below); the F16vMig29 one does not pass (0.0879 — below the 0.1 floor, the residual
+terminal-Pk gap of decision point 4). The per-tier
 trajectory — how the Pk moved unit by unit, and what each move meant — is in
 [validation-history.md](validation-history.md).
 
@@ -651,8 +656,11 @@ policy, not in the constants:
 - **MAW timing.** The gate's defender evades from launch + 0.5 s; the live MAW only warns
   inside 7 km — for shots launched beyond that band the gate's defender is manoeuvring
   while the live one still flies straight (the dominant early divergence).
-- **Trajectory divergence is verdict-level, not trajectory-level** (up to 50.6 km position
-  / 149 m/s speed / 1185 m altitude between the two defender models).
+- **Trajectory divergence is verdict-level, not trajectory-level** (the 12 pinned
+  geometries' divergence maxima run up to 48.2 km position / 129 m/s speed / 1127 m
+  altitude between the two defender models; C7's scan ripple moved the two beam-25 km rows
+  ~5%: AIM-120D 51 231 → 48 203 m, AIM-9X 18 681 → 17 887 m — every verdict, outcome, and
+  maneuver count unchanged).
 
 **Decision points the card leaves open** (each a deliberate model change — re-pin the
 cross-check, re-run the validation matrix):

@@ -320,8 +320,20 @@ when the recomputed fingerprint equals the recorded one, 1 on mismatch — a rep
 *is* the reproduced battle. Additive: no sim behaviour change, golden unmoved
 (`dd67b55d…`), no band changes.
 
-### C7 — Radar sweeps/flicker + track quality over time — M, low risk
-The last open sensor TODO. If it changes detections, golden re-pinned (Track C rule).
+### C7 — Radar sweeps/flicker + track quality over time — M, low risk — ✅ done 2026-12-10 (code `5374f14`)
+The last open sensor TODO. Landed as two quality-only mechanisms on the radar paths
+(`RadarPhysics`): the **scan ripple** (a 4 s rotation cosine, depth 0.25, per-observer
+golden-ratio phase — quality 1.0 on dwell, 0.75 opposite) and the **track confirmation**
+(+30% as a track is held, 6 s time constant, resetting after a 0.5 s fix gap). Both ride
+the *reported* fire-control quality, applied after the per-target best-sensor selection
+(selection reads the base quality — which sensor sees the target best is a stable physical
+fact; the fold lands on the reported winner only): the detection membership (range / LOS /
+clutter / notch), the coasted-track path, and the SEAD ground-emitter picture are untouched,
+and no new RNG draws. Detections and launch timing moved, so the Track C rules applied: the
+golden re-pinned (`dd67b55d…` → `50f5a2f1…`), the bands re-derived a fourteenth time (both
+BVR legs reshape — each side's edge grows, the F-16's R-27 guard goes quiet; the WWII and
+SEAD legs stand byte-identical), and the GateVsLive beam-25 km lines re-pinned with their
+measured rationale (the ripple rides the data-link coasting merge; every verdict unchanged).
 
 ### C8 — WASM bundle smoke test — M, low risk
 A headless smoke test of the *published* Blazor WASM bundle (not just the C# logic),
@@ -357,7 +369,7 @@ issue/PR templates (overlaps A1).
 Pilot split → 8. **B3** ✅ constants registry → 9. **A5** doc taming (parallelizable) →
 10. **C1** decisive-end → 11. **C2** WWII guns → 12. **C4** ✅ combined-arms validation
 (SEAD leg done; naval-strike deferred to C5+) → 13. **C5** ✅ ARM content → 14. **C6** ✅
-replay → 15. **C7** radar sweeps → 16. **C8** WASM smoke → 17. **C3** residual Pk
+replay → 15. **C7** ✅ radar sweeps → 16. **C8** WASM smoke → 17. **C3** residual Pk
 (optional) → 18. **D2** release binaries.
 
 Rationale: back up history, make the warnings/CI gates mechanical, pay down the

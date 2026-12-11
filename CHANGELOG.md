@@ -3,6 +3,55 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **C7 — radar sweeps/flicker + track quality over time: the last open sensor TODO**
+      (2026-12-10, code `5374f14`). The plan's final sensor unit — and the first behavior-
+      changing unit since C5: a radar track now has time-varying quality, so the moments the
+      launch gate fires move.
+  - **The mechanism (two quality-only terms, `RadarPhysics`):** the **scan ripple** — the
+    search beam rotates once per 4 s; a held track's quality oscillates with the beam's
+    azimuth relative to the target (1.0 on dwell, 0.75 opposite, cosine-smooth; each
+    observer's phase is offset by a golden-ratio fraction of its id, so no two radars sweep
+    in lockstep) — and the **track confirmation** — quality rises toward a +30% maximum as
+    the track is held (6 s time constant; a fix gap over 0.5 s resets it: a re-acquired
+    track is re-confirmed from scratch). Both are pure functions of geometry, the scan clock,
+    and the track's history — no new RNG draws, the determinism contract holds.
+  - **Where it lands (and where it doesn't):** the terms ride the *reported* fire-control
+    quality of the per-target winner, on both the air and the ground radar paths — the
+    freshness the launch gate, the data-link merge, and the target selection read. Sensor
+    *selection* still reads the base quality (which sensor sees the target best is a stable
+    physical fact — range and precision — not something the beam's phase should flip tick to
+    tick); detection *membership* (range / LOS / clutter / notch) is untouched — a radar
+    holds its track file across scans; coasted tracks (the pure staleness estimate) skip the
+    fold — the launch gate already refuses them; the SEAD ground-emitter picture (which
+    emitters are radiating) is untouched.
+  - **The measured baseline (100 seeds):** both BVR legs reshape — the F-16's edge grows
+    (318/102 → 338/80, ratio 3.12 → 4.23, decisive ends 85 → 92; the AIM-120D Pk 0.06485 →
+    0.0879) and the F-22's too (379/94 → 394/84, ratio 4.03 → 4.69; the AIM-9X
+    0.05779 → 0.07156, the R-73 0.0064 → 0.01364). The F-16's R-27 lands its one damaging
+    hit of 584 shots — the dead-weapon guard goes quiet (the C1/C2 dynamics-dependence
+    again). The WWII dogfight and the SEAD leg stand byte-identical (the props carry no
+    radar; the SEAD decisions are membership-driven). The TTFK is near-unchanged (F-16
+    428.0 → 428.4 s — the first kill is still closure-limited, not sensor-limited).
+  - **Bands (the fourteenth ±20% re-derivation):** both BVR legs' bands re-pinned on the new
+    baselines (the 0-floor Red kill bands keep their floor; the 0-kill R-27 keeps its fixed
+    ceiling). The anchor sets are unchanged (the four modern Pk anchors on each BVR leg still
+    fail in kind — the terminal Pk roll, decision point 4); the guard set moves once (the
+    F-16 leg's dead-weapon R-27 guard → clean).
+  - **Golden + GateVsLive:** the golden re-pinned (`dd67b55d…` → `50f5a2f1…`) — the launch
+    timing moved. The GateVsLive card re-pins its two beam-25 km lines (~5%: AIM-120D
+    51 231 → 48 203 m, AIM-9X 18 681 → 17 887 m) with the measured rationale: the scan
+    ripple rides the existing data-link coasting merge — under jamming, the relayed
+    (rippled-history) self-copy and the own coasted estimate flip which contact the pilot
+    reads — and every gate verdict, live outcome, reached flag, and maneuver count is
+    unchanged (the 8/12 agreement holds). Bisection: `ScanDepth=0` restores the old pin
+    exactly — the ripple is the sole mover.
+  - **Tests:** new `RadarTrackQualityTests` (the held-time accumulator's semantics, the air +
+    ground flicker/confirmation); `RadarPhysicsTests` extended (the ripple's band/periodicity/
+    decorrelation, the confirmation's growth/saturation/clamps); the EW + sensor tests
+    divide/multiply the sweep factor out of their exact values; the validation canary
+    re-pinned (the F-16 guard set → clean, the new bands); `ValidationMatrixTests`' fixture
+    moved to the C7 baseline. Fast suite 1 144/0; the full suite green.
+
 - [x] **C6 — replay files: seed + input log → byte-identical playback**
       (2026-12-10, code `9aa055b`). The plan's replay unit — and the cheapest one the
       determinism contract buys: a battle is fully determined by its inputs, so a replay

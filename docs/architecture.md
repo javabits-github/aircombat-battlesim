@@ -330,6 +330,25 @@ skill 1, 0.45 at the default 0.5) — a better pilot will shoot on a worse track
 lives in both the pilot's `InEnvelope` (weapon selection) and `WeaponsSystem.TryLaunchMissile`
 (the fire gate), so the decision and the gate agree.
 
+**Track quality over time (C7).** Radar tracks vary in time too. `RadarPhysics` carries two
+quality-only terms — the **scan ripple** (`ScanFactor`: a 4 s-period, 0.25-depth cosine in
+the beam-to-target azimuth difference, quality 1.0 when the beam dwells on the target and
+0.75 on the far side, each observer's phase offset by a golden-ratio fraction of its id so
+no two radars sweep in lockstep) and the **track confirmation** (`ConfirmationFactor`:
+quality rises toward a +30% maximum as the track is held, 6 s time constant, restarting
+after a fix gap over 0.5 s — a re-acquired track is re-confirmed from scratch). Both ride
+the air *and* ground radar paths and multiply the *reported* fire-control quality — the
+freshness the launch gate, the data-link merge, and the target selection read — *after* the
+per-target best-sensor selection, which still reads the base quality (which sensor sees the
+target best is a stable physical fact — range and precision — not something the beam's phase
+should flip tick to tick). Detection *membership* is untouched: the range / LOS / clutter /
+notch gates still decide whether a target is in the picture at all — a radar holds its track
+file across scans, it does not blink the target out of sight. Coasted tracks (the pure
+staleness estimate) skip the fold — the launch gate already refuses them — and the SEAD
+ground-emitter picture (which emitters are radiating) is likewise untouched. Neither term
+draws RNG — both are pure functions of geometry, the scan clock, and the track's history —
+so the determinism contract holds.
+
 **The data link is not ideal (T3.2(e)).** The shared picture a receiver merges is not the
 sharer's *current* picture: it is the faction's picture from `DatalinkPhysics.Latency` (1 s)
 ago — the link's one-way latency — so a shared track's position is stale by that much (a

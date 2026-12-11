@@ -154,7 +154,16 @@ it per the W6 convention).
 - [x] **C6 — replay files** (done 2026-12-10, code `9aa055b`): seed + input log →
       byte-identical playback — `ReplayFile` (Core) + `--record`/`--replay` (terminal);
       see the CHANGELOG entry.
-- [ ] **C3, C7, C8** — residual Pk (optional), radar sweeps, WASM smoke — see the plan
+- [x] **C7 — radar sweeps/flicker + track quality** (done 2026-12-10, code `5374f14`):
+      the last open sensor TODO — the scan ripple (4 s rotation, ×0.75–1.0, per-observer
+      golden-ratio phase) + the track confirmation (+30% held, 0.5 s fix-gap reset) ride
+      the *reported* radar quality on both radar paths (selection/membership/coast/SEAD-
+      emitter untouched; no new RNG). Both BVR legs reshape (318/102 → 338/80 ratio 4.23;
+      379/94 → 394/84 ratio 4.69); the F-16's R-27 guard goes quiet (1 damaging hit of
+      584); WWII + SEAD byte-identical. Bands re-derived a fourteenth time; golden
+      re-pinned (`dd67b55d…` → `50f5a2f1…`); GateVsLive's beam-25 km lines re-pinned with
+      rationale. See the CHANGELOG entry.
+- [ ] **C3, C8** — residual Pk (optional), WASM smoke — see the plan
       for sizing + decision points
 - [x] **Backfill the Tier-4 exit CHANGELOG entries** (`bb98279`–`5119c3a` — done 2026-12-09: one
       backfilled entry, per-commit sub-bullets from the commit log + the W6 baseline summary)
@@ -1039,7 +1048,13 @@ reshuffle any behavior change causes.
       bombs. The measured stand-off-suppression baseline is in the CHANGELOG (C5) +
       `docs/validation.md`. Naval strike stays deferred (ships are invincible by design until
       ship damageability exists).
-- [ ] Radar sweeps/flicker and track quality over time
+- [x] **Radar sweeps/flicker and track quality over time** — **done 2026-12-10 (C7, code
+      `5374f14`)**: the scan ripple (a 4 s rotation, ×0.75–1.0, per-observer golden-ratio
+      phase) and the track confirmation (+30% on a held track, resetting after a 0.5 s fix
+      gap) ride the *reported* radar quality on both the air and ground radar paths — the
+      detection membership, the sensor selection, and the SEAD emitter picture are untouched.
+      The two BVR legs reshaped (both edges grew); the WWII and SEAD legs stand
+      byte-identical. See the CHANGELOG entry.
 - [x] **Spatial weather** (moving fronts, wind shear) — the *time-varying global* weather was done
       in D1 (2026-11-26); this is the *spatial* part: conditions that vary by **location** and/or
       **altitude** (a front sweeping across the map, wind shearing with height). `Weather` is a
