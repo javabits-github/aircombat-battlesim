@@ -100,6 +100,7 @@ model, the determinism contract, and the front-end contract) is in
 - Central tuning registry: `Tuning.cs` (B3 — the review-named scattered constants moved **same-valued**: `Ew.MawDetectionRange` (the MAW band, TODO N4's constant half), `Gate.*` (the no-escape gate's quantization bands / integration steps / scan resolution), `Pilot.PostLaunchCrankDuration`. A *move*, never a *change* — editing a value is a deliberate model change (validation matrix + golden re-pin); `TuningRegistryTests` pins the values).
 - Map generation: `tools/AirCombat.MapGen/` (`MapGenCli` options, `MapGeometry` cell math, `ElevationSource` OpenTopoData/file, `MapGenerator` grid→JSON, `PreviewRenderer` SVG).
 - Frontend plans: `docs/frontend-shared-core.md` (canonical for anything both frontends build — M1 seam, shared library contract, HUD/tick-loop/3D specs, shared backlog), `docs/windows-cockpit-takeover.md`, `docs/ios-cockpit-takeover.md`. Sequencing: Windows/MonoGame lands first, iOS adopts.
+- Current state: `docs/status.md` — the living one-pager (the missile model, sensing/EW/weather/damage, the validation posture + the pinned failing set, the `Tuning.cs` knobs, the open decisions). Updated by the definition of done: a unit that moves the model, an anchor, a knob, or a decision updates it in the same commit.
 - Review + plan: `docs/review-2026-12-10.md` is the current whole-project review;
   `docs/review-2026-12-10-plan.md` is **the live work plan** (Tracks E–K, decision points,
   execution order). `docs/review-followup-plan.md` is the completed 2026-12-09 plan.

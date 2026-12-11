@@ -1,0 +1,148 @@
+# AirCombat — current state
+
+> **The current-state one-pager.** What the simulation *is* right now — the model, the
+> validation posture, the tuning knobs, the open decisions — so a newcomer can answer
+> "what is the missile model now?" without reading the chronology. The full history lives
+> in [CHANGELOG.md](../CHANGELOG.md); the live work plan is
+> [review-2026-12-10-plan.md](review-2026-12-10-plan.md); commands and conventions are in
+> [AGENTS.md](../AGENTS.md); terminology is in [GLOSSARY.md](../GLOSSARY.md).
+>
+> **Update rule (the plan's definition of done):** a unit that moves the model, an anchor,
+> a knob, or a decision updates this page in the same commit.
+> Last updated: 2026-12-10 — created by J3.
+
+## What this is
+
+A headless air-combat battle simulation in plain .NET 10 (C# 14) with **zero NuGet
+dependencies in the core**: deterministic 0.1 s ticks from a seeded RNG, data-driven
+entities (34 aircraft across three eras, 29 missile types, 9 maps), honest sensing —
+pilots act only on what their own sensors and the data link give them — and two front-ends
+(an isometric ASCII terminal, a Blazor WASM web viewer) over one shared core. No game
+engine, no async in the core, no god view anywhere.
+
+## The missile model
+
+The question a newcomer asks first. The short answer: **a data-driven catalog, proportional
+navigation, miss-distance terminal Pk — and an endgame that is honestly below the published
+floors** (the known gap; Track F is the program to close it).
+
+- **Catalog.** 29 missile types are JSON in `data/missiles/` — four generic families (IR,
+  SARH, ARH, SAM) plus twenty-five named real-world weapons (the cold-war AIM-9B/AIM-7B/
+  AIM-4C/R-3/R-5, the C5 named ARM family AGM-88C/AGM-88E/Kh-31P, and the `isBomb`-flagged
+  CBU-87/Mk-82). A missile is self-describing — its own Fox number, radar-vs-IR flag,
+  motor, seeker; airframes *name* their missiles in JSON, resolved against the
+  `MissileCatalog` at load time. A new missile is a new file, not a new class.
+- **Guidance (T4.3(a)).** Proportional navigation — `a = N·V_c·λ̇`, N = 4
+  (`GuidanceLaw.NavigationGain`) — with the LOS rate taken from the seeker's relative-motion
+  estimate, not an extrapolated lead point. The closing-speed clamp is floored at 5% of the
+  missile's speed (`BeamAuthorityFloor`): a non-closing aspect degrades authority instead of
+  reversing or starving the command — beam weakness stays honest (a held break still
+  defeats the missile), but an overshooting missile dies in the engagement area instead of
+  flying straight past. The Kalman-tracked seeker supplies the target estimate; midcourse
+  datalink and pitbull share the same law. The launch gate's two-body mirror
+  (`MissileKinematics.Intercept`) still flies the coarser lead-point predictor — a
+  deliberate boundary: the gate is a launch filter, not the fly-out.
+- **Terminal lethality (T2.2/W3(b)).** Miss-distance geometry `L²/(L² + d²)` — 1.0 at a
+  0 m miss, 0.5 at one lethal radius — times the type's base Pk times weather; the
+  defender's effort acts through its peak G since launch (`exp(−0.14·max(0, g − 2))` —
+  1.0 at ≤ 2 g, 0.57 at 6 g, 0.38 at 9 g); a fuze draw inside the lethal radius is a kill,
+  not a wound; IR gets a rear-aspect boost. Guns use marginal-hit damage: full inside the
+  8 m lethal radius, tapering linearly to zero at the 20 m sweep edge.
+- **Countermeasures.** Consumable flares/chaff per loadout, dispensed by the EW suite with
+  aspect-dependent effectiveness (flares favor the rear hemisphere, chaff the front);
+  notch/beam evasion is live (T4.3(d)). Countermeasure *discrimination* realism is F4's
+  program.
+- **Not yet** (each a plan unit): seeker gimbal/look-angle limits (F1), countermeasure
+  discrimination (F4), seeker–weather coupling (H3 — weather has no geometry to couple
+  to yet).
+
+## Sensing, EW, weather, damage
+
+- **Honest sensing, end to end.** Pilots act only on `Aircraft.Contacts` (own sensors +
+  data-link shares); RWR reads `OwnContacts`. Air radars (`Sensors/RadarPhysics`) and IR
+  (`Sensors/IrPhysics`) with Kalman tracking (`Sensors/KalmanTrack`); the squadron data
+  link shares tracks. No god view anywhere.
+- **Horizons.** Ground radars have a radar horizon (`GroundSensorSystem.RadarHorizon`);
+  air-to-air has none — a known gap (H1). Missile-approach warning is a 7 km true-range
+  band (`Tuning.Ew.MawDetectionRange`) — a sensor model, not a leak; it does not yet vary
+  by missile type, weather, or the airframe's own sensors (TODO N4's realism half).
+- **Weather** is a scalar field: presets (clear/overcast/storm, the time-varying variants,
+  the spatial front/shear) scale sensor ranges and the Pk weather term. Not a volume (H2);
+  no 3D structure for seekers to couple to (H3).
+- **Damage** is one `Integrity` scalar per entity, with lethal-radius kill semantics. No
+  subsystem damage (I1); ships are invincible and unarmed by design for now (I2, decision
+  6); no IFF/ROE or civilian traffic (I3).
+- **Flight** is an energy model in `FlightModel.cs` (sustained/instantaneous turn,
+  excess-power climb, roll channel, stall, fuel, terrain). Mass is a constant, not a state
+  (G3); airframe RCS is coarse — 27/34 lack aspect anchors and 19/34 carry a generic 1.0
+  (G1); 17/34 define IRST range (G2).
+
+## Validation posture
+
+Four canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
+`F15ExvSamNetwork` — over 100 seeds each. Bands and sources:
+[validation.md](validation.md); dated measured snapshots:
+[validation-history.md](validation-history.md). Current baseline: 100 seeds, measured
+2026-12-10 (C7).
+
+**The gate is red by design, and that is the honest signal.** The failing set is pinned as
+the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap
+closes, so the docs get updated instead of the anchor:
+
+| Engagement | Failing anchors (C7 baseline) |
+|---|---|
+| `F16vMig29` | 4 missile Pk below the 0.1 floor: AIM-120D 0.0879, AIM-9X 0.05584, R-73 0.01341, R-27 0 kills |
+| `SpitfirevBf109` | TTFK 57.7 s < 60 s floor — pass-geometry limited, not damage limited |
+| `F22vSu35` | 4 missile Pk below the 0.1 floor: AIM-120D 0.09381, AIM-9X 0.07156, R-73 0.01364, R-77 0.03237 |
+| `F15ExvSamNetwork` | AGM-88C Pk 0.0625 < 0.2 (flyout attrition on re-targeted follow-ons); SAM Pk unmeasurable (never fires under stand-off suppression) |
+
+Everything else passes (the guns, the ratios, the other TTFKs, the loss exchange).
+`--validate` prints the anchors but exits on the guard only. The residual is the
+terminal-Pk roll against a defending target — endgame kinematics, not the guidance law.
+**Track F** (F0 instrumentation first) is the program to close it or re-anchor with a
+sourced range (decision 2). No anchor moves except F5's, with a published rationale.
+
+## Tuning knobs (`Tuning.cs`)
+
+The central registry (B3) holds the review-named scattered constants, moved
+**same-valued** — a *move*, never a *change*; `TuningRegistryTests` pins the values:
+
+- `Ew.MawDetectionRange` — 7 000 m, the MAW detection band.
+- `Gate.*` — the no-escape gate's approximation constants: the geometry-class
+  quantization bands (altitude 1 km, target aspect ~11°, launch aspect ~17°, speed
+  100 m/s, density 1 g/m³, reflex 0.25 s, canonical range 1 km), the integration steps
+  (`InterceptDt` 0.25 s, `CoastDt` 0.5 s), and the boundary search (`ScanPoints` 8).
+  They shape the gate's *fidelity*, not its policy — the defender's evasion policy is
+  `AI/DefenderProfile`'s (B1's single-source card).
+- `Pilot.PostLaunchCrankDuration` — 15 s, the post-launch afterburner window (T2.1c).
+
+Constants that live with one mechanism stay there, documented in place: the flight
+model's, `GuidanceLaw`'s (N = 4, floor 0.05), the B2-era pilot collaborators'.
+
+## Open decisions
+
+Eight decision points in the plan — resolve before the unit that needs them:
+
+1. **Matrix cadence** — per commit or per epoch? *Per epoch*: golden + fast pins per
+   commit, the 100-seed matrix and bands once per epoch. **Adopted in the plan text.**
+2. **F5 re-anchor policy** — a two-outcome exit (meet the floor, or replace with a
+   sourced range + a published physics argument; never a silent edit). Open; gates the
+   end of Track F.
+3. **CI platform for the browser/Windows legs** — GitHub Actions on the mirror
+   recommended. Open; gates E5/J4.
+4. **Release form** — both self-contained binaries for players and a `dotnet tool` for
+   developers. Open; gates E1.
+5. **Mirror destination** — GitHub recommended (Codeberg fallback; a backup-only remote
+   is the minimum). Open; **gates E2/E3/J4 — the nearest-term blocker.**
+6. **Ships** — arm and damage them (the only way "combined arms" is true). Open; gates I2.
+7. **AWACS/tanker modeling** — a role-tagged `Aircraft` first. Open; gates K1.
+8. **Multiplayer timing** — after K3. Open; gates K5.
+
+## Where the work is
+
+The live plan: [review-2026-12-10-plan.md](review-2026-12-10-plan.md) — Tracks E–K,
+phases 0–8, measurement epochs, the mid-epoch CI policy. **Phase 0 (credibility):**
+J3 (this page) → E4 versioning → E1 release binaries → E3 mirror (decision 5) → E2
+hosted viewer; live status in the plan's unit headings. Then J1 (the `WeaponsSystem`
+split) owns Phase 1 alone, before the fidelity work (G data, F endgame, H environment,
+I depth).

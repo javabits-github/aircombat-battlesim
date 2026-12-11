@@ -3,6 +3,7 @@
 Status: **proposed 2026-12-10.** Derived from [`review-2026-12-10.md`](review-2026-12-10.md).
 It absorbs the three units left open by the 2026-12-09 plan (`review-followup-plan.md`):
 **C3 → Track F**, **D1 → E3**, **D2 → E1**. Everything else there is ✅ done.
+**Phase 0 in flight:** J3 ✅ 2026-12-10.
 
 The review's verdict: *the engineering is A− and the culture is excellent — deterministic,
 honest-sensing, self-critical — but the missile endgame is red, the airframe data is coarse,
@@ -272,12 +273,16 @@ files.
 defender policy as the single source (B1's invariant). **Acceptance:** golden byte-identical;
 the gate-vs-live cross-check PIN lines unchanged.
 
-### J3 — `docs/status.md`: the current-state one-pager — S, no risk
+### J3 — `docs/status.md`: the current-state one-pager — S, no risk — ✅ DONE 2026-12-10
 **Why:** the chronology is the primary source today. **What:** a living summary — current
 model (guidance, Pk, sensing, weather, damage), current anchors and known gaps, current
 tuning knobs (`Tuning.cs`), and the open decisions. Link it from the README and AGENTS.md.
 **Acceptance:** a newcomer can answer "what is the missile model now?" in one page; it is
 updated by the definition of done.
+
+**Done:** `docs/status.md` lands with the model / validation-posture / tuning-knobs / open-
+decisions sections and the DoD update rule; linked from the README (first in the doc
+index) and AGENTS.md. See the CHANGELOG.
 
 ### J4 — CI: Windows golden leg + the Playwright job — M, medium risk
 **What:** add the Windows runner (matrix) for the golden check, and E5's browser job as an

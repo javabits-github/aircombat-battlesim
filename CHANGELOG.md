@@ -3,6 +3,17 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Docs: J3 — `docs/status.md`, the current-state one-pager** (2026-12-10). The
+      review's finding (10): the docs are chronology-first — the CHANGELOG is the primary
+      source and there is no current-state summary. `docs/status.md` is the living
+      one-pager: the missile model (catalog, PN guidance, terminal Pk, countermeasures),
+      sensing/EW/weather/damage, the validation posture with the pinned failing set, the
+      `Tuning.cs` knobs, the eight open decisions, and where the work is. Linked from the
+      README (first in the doc index) and AGENTS.md ("Where things live"); the plan's J3
+      is ✅. The update rule ships with it (the plan's definition of done): a unit that
+      moves the model, an anchor, a knob, or a decision updates the page in the same
+      commit. Docs-only; no code or golden change.
+
 - [x] **Docs: the 2026-12-10 whole-project review + its implementation plan**
       (2026-12-10). The post-Track-C review, grounded in the source, the data files and the
       pinned baselines — verdict: **engineering A−, model fidelity B, content B+, adoption

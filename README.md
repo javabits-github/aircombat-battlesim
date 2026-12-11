@@ -172,6 +172,9 @@ every push to `main` and on PRs.
 
 ## Documentation
 
+- [`docs/status.md`](docs/status.md) — **the current-state one-pager** (start here): the
+  model as it is now — the missile model, sensing/EW/weather/damage, the validation
+  posture and the known gap, the tuning knobs, the open decisions.
 - [`docs/architecture.md`](docs/architecture.md) — the canonical architecture: the
   headless-core + swappable-front-ends split, the tick order, the data-driven design,
   honest sensing, the unified entity model, and the determinism contract.
