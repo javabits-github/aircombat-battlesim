@@ -1,0 +1,303 @@
+# Plan: AirCombat Frontend Shared Core — M1 seam, Frontend.Shared contract, shared specs
+
+> Promoted from the plan drafts on 2026-12-10 — this repo copy is the canonical source for future plan edits.
+
+Status: extracted 2026-12-10 from the two approved frontend plans
+(`ios-cockpit-takeover.md`, `windows-cockpit-takeover.md`). This is the
+**canonical home for everything both frontends build on**: the manual-flight
+seam (M1), the `Frontend.Shared` library contract + two-consumer rule, the
+HUD v1 spec, the tick-loop contract, the 3D-view concept, the shared
+conventions, and the shared backlog. Platform plans **reference** this
+document; they do not restate it — a change to a shared spec lands here
+first, then applies to both frontends. Amended 2026-12-10 after the
+three-plan review: the M1 weapon/command seam, the event→cue payload
+convention, the canonical score, the settings convention, spectator camera
+modes, and the backlog additions (quick-start, mods, METAR weather,
+time-of-day, remapping, AAR timeline, leaderboards, video export, AI skill,
+WSO, lockstep).
+
+## Sequencing chain (decided 2026-12-10)
+
+Windows lands first; iOS adopts what Windows builds:
+
+```
+M1 (Core seam — this document) → Windows W1–W3 (v1) → W4/W5
+→ iOS M2–M4 → iOS M5a → M6 (AirPlay) → M5b
+```
+
+- **Built once here, consumed by both:** M1 + `.acrep` v2 input recording;
+  the `Frontend.Shared` library; the HUD v1 spec; the tick-loop contract;
+  the 3D-view concept; the shared backlog.
+- **Platform-only:** iOS = CoreMotion tilt, `AVAudioEngine`/`CHHapticEngine`,
+  SceneKit, the AirPlay encode pipeline; Windows = XInput, XAudio2 endpoint
+  routing, MonoGame 3D, multi-monitor viewports.
+
+## M1 — Manual-flight seam in Core (~1 day)
+
+(Canonical spec — moved here from the iOS plan on 2026-12-10. Platform-agnostic
+Core work, built first on the Windows track (its W0); the iOS plan consumes it.)
+
+- A `ManualInput` override on `Pilot` (turn/climb/roll/throttle/afterburner):
+  when set, the AI state machine is bypassed and the player's commands feed
+  `FlightModel.Step` through the same path AI commands take. (Repo drift,
+  2026-12-10: `Pilot` has since been split into collaborators —
+  `PilotPhysiology`/`PilotWeaponEmployment`/`PilotEvasion`/`PilotRadio`; the
+  seam must bypass the orchestrator *and* its collaborators, e.g. evade must
+  not steal the stick mid-missile-break.)
+- **Weapon/command seam (added 2026-12-10 review).** `ManualInput` covers
+  flight only; the player's weapons need their own command channel on the
+  same seam: fire gun at the selected contact, launch Fox 1/2/3 at the
+  selected contact, cycle targets, deploy countermeasures (chaff/flares —
+  `ElectronicWarfareSuite.DeployCountermeasures` exists; without this the
+  player has no defensive suite). The APIs are already honest-sensing
+  (`WeaponsSystem.TryLaunchMissile`/`FireGuns` take a `Contact` estimate),
+  so the seam is thin — but `PilotWeaponEmployment` must stay silent on the
+  player's jet while manual (no AI-style auto-launches mid-takeover).
+  **Every** player-intent channel (flight, weapons, countermeasures,
+  wingman orders) lands in the input log — omitting one makes replays
+  non-deterministic.
+- **Input recording**: every tick's player commands are appended to an input
+  log (with the scenario + seed), making any battle fully replayable. Closes
+  the "Replay files" TODO; the log is the seed for the ghost/replay/async-
+  multiplayer backlog features. **Repo alignment (2026-12-10):** the terminal
+  now ships `.acrep` replay files (C6 — seed + scenario inputs +
+  `BattleFingerprint`; headless-only, and it explicitly refuses interactive
+  sessions because keyboard input wasn't a determinable input). M1 is exactly
+  that missing piece: extend the format (bump to 2) with the per-tick input
+  log instead of inventing a new one, and reuse `BattleFingerprint` to verify
+  a replay byte-for-byte on-device.
+- Takeover semantics: the player's jet goes manual; its squadron-mates keep
+  flying AI; the battle, SAMs, EW, and enemies are unaffected. Crash/landing/
+  weapon-expiry rules apply to the player exactly as they do to AI.
+- Tests in the existing suite: manual commands actually fly the jet, AI
+  bypass, contact picture still honest, weapon commands fire/launch/decoy
+  exactly as scripted (and `PilotWeaponEmployment` stays silent on the
+  manual jet), determinism given a scripted input sequence covering flight
+  *and* weapons (input log replay reproduces the battle byte-for-byte).
+
+## The `Frontend.Shared` library contract
+
+- **Location:** `src/AirCombat.Frontend.Shared` — a plain `net10.0` library,
+  in `AirCombat.slnx`, Linux-CI-covered, built under `TreatWarningsAsErrors`
+  (fix or consciously suppress; never widen). Tests in
+  `tests/AirCombat.Frontend.Shared.Tests`.
+- **Ownership:** introduced by the Windows plan (Windows lands first); the
+  iOS plan adopts. Anything either platform needs that isn't shared yet goes
+  **here**, never in a platform assembly.
+- **Two-consumer rule:** every shared abstraction is designed for *both*
+  frontends from day one. Concretely: the input mapping is a source-agnostic
+  `ManualInput` producer (gamepad first, CoreMotion tilt second); HUD math,
+  synthesis, and cue mapping stay platform-agnostic; no `UIKit`/`MonoGame`/
+  `System.Windows` types leak into the library. The same trick the web
+  front-end used with `MapSvg`/`MapView`.
+- **Abstractions vs. pure logic:** the two-consumer rule governs
+  dual-use *abstractions* (input mapping, HUD math, synthesis, cue mapping
+  — designed for both frontends). Platform-specific *pure logic* — e.g.
+  the iOS AirPlay route state machine or the Windows viewport placement —
+  also lives here for CI coverage (the `MapSvg`/`MapView` precedent:
+  testable logic, a single consumer, no platform types); the mechanisms
+  themselves diverge per "Divergences" below.
+- **Contents (v1):** input mapping (dead zones, smoothing, calibration), HUD
+  math, `WaveformSynth` (procedural PCM — engine, wind, guns, whoosh,
+  explosions, warning tones; deterministic, unit-testable), event→cue
+  mapping, input-log format (`.acrep` v2).
+- **Contents (second-screen milestones):** the iOS AirPlay route state
+  machine + TV-mode layout decisions (M6) and the Windows viewport
+  placement + mode decisions (W5) — pure logic, CI-covered; the mechanisms
+  diverge (AirPlay video-out vs. monitor viewports — see "Divergences").
+- **Contents (as the shared backlog grows):** replay/ghost playback logic,
+  encyclopedia data assembly, ACMI parse + frame interpolation, engagement
+  outcome scoring, mission/objective definitions, squadron order-policy
+  adapter, validation-matrix data assembly, heightmap rendering math
+  (`TerrainSurface` lifted out of `AirCombat.Web`).
+- **Platform assemblies stay thin:** iOS = UIKit/CoreMotion/CoreHaptics/
+  AVFoundation/SceneKit bridges; Windows = MonoGame views/XAudio2 bridges/
+  monitor placement.
+
+## HUD v1 spec (canonical — both frontends render exactly this)
+
+- Artificial horizon + heading/speed/altitude tapes
+- Radar scope (honest contacts only)
+- Gunsight
+- Weapon/fuel state
+- RWR + MAW warnings
+- Event ticker
+
+Platform notes: iOS = landscape orientation; Windows = windowed 16:9+,
+borderless-fullscreen ready. Windows W1 is built first and its implementation
+is the reference; a change to this list applies to both frontends.
+
+## Tick-loop contract (canonical)
+
+- Fixed 0.1 s `BattleSimulation.Tick` steps driven by a display-link
+  accumulator — rendering never drives the sim.
+- 60 fps rendering with position interpolation between ticks.
+- Both frontends implement this identically; the sim stays deterministic and
+  independent of the render rate.
+
+## 3D-view concept (canonical)
+
+- **Phase 1 (the streamable minimum):** external chase camera on the player's
+  jet, jet models (procedural primitives first, real meshes later), heightmap
+  terrain (the web viewer's `TerrainSurface` math lifted into
+  `Frontend.Shared`), tracers/missiles.
+- **Phase 2:** cockpit interior (canopy/instruments, first-person). The view
+  becomes switchable (chase ↔ cockpit); nothing downstream — the iOS stream
+  pipeline or the Windows second-screen plumbing — cares which camera feeds
+  it.
+- **Camera modes beyond the two phases (added 2026-12-10 review):** orbit,
+  tower, and cinematic-slew spectator modes come cheap once the view exists
+  and feed the kill cam + battle-video export; the camera math (smooth
+  follow, look-ahead, slew) is shared pure logic. Honest sensing still
+  holds: in live play the free camera only roams where the player's own
+  picture already reaches (or follows the player's jet); full spectator
+  freedom is a replay/kill-cam feature, where the whole battle is
+  legitimately visible.
+- Honest sensing: the camera is always on the player's own jet — the view
+  leaks nothing the cockpit doesn't already show.
+- Platform implementations: Windows W4/W6 (MonoGame); iOS M5a/M5b (SceneKit).
+
+## Shared conventions (both frontends)
+
+- **Honest sensing:** the player sees only what that jet's sensors/data-link
+  show; audio/haptics/vibration trigger off the same `SimEvent` feed. No
+  god-view HUD.
+- **No asset pipeline:** sounds are synthesized PCM; graphics are procedural;
+  data ships as the existing JSON (`data/aircraft`, `data/missiles`,
+  `data/maps`) beside the app (iOS bundle; Windows exe directory — the
+  terminal's `LocateDataSubDir` discovery pattern applies).
+- **Audio/haptics are pure observers** (the TacView-exporter pattern): they
+  read sim state/events, never mutate, never touch the sim RNG → determinism
+  intact.
+- **Inputs recorded from day one** (M1's input log): seed + inputs =
+  deterministic replay; `.acrep` verification on both frontends.
+- **Event→cue contract (added 2026-12-10 review):** `SimEvent` is
+  `(Time, Type, Message)` with a free-text message; matching cues on message
+  strings would be fragile (weapon names embedded in prose). Add an
+  *optional* structured payload to `SimEvent` for cue-relevant fields
+  (weapon type, target, bearing) and match cues on `(Type, payload)`; keep
+  the message strings byte-identical — they feed TacView `Message` events
+  and terminal output, so the change is golden-safe (additive field only).
+- **Canonical score (added 2026-12-10 review):** one formula, computed from
+  existing records (`Shot` log T3.5b, kill tally, loss exchange,
+  `EngagementOutcome`): kills score, losses cost, exchange ratio and
+  objective state adjust. The same score feeds the kill-cam recap,
+  leaderboards, and async-multiplayer score comparison — define it once
+  here, never per frontend.
+- **Settings are rendering/audio-only (added 2026-12-10 review):** settings
+  (volume, quality presets, audio endpoint, tilt calibration) persist as
+  JSON in the app data dir; they never feed the sim — determinism and
+  replay byte-stability are untouched by any setting.
+- **Warnings are errors** repo-wide (`Directory.Build.props`).
+
+## Shared backlog (canonical entries — shared logic here, platform UI there)
+
+### Tier A — cheap wins (data/events already exist in Core)
+
+- **Encyclopedia browser** — spec sheets for the 34 aircraft + 29 missiles
+  (speed, thrust, RCS, missile ranges/Pk) over `AircraftModelLoader`/
+  `MissileTypeLoader`. Shared: data assembly. Platform: display UI.
+- **Map browser + picker** — real SRTM maps (Samos Strait, ridge, hills);
+  heightmap rendering via the `TerrainSurface` math (→ `Frontend.Shared`).
+  Shared: picker + terrain math. Platform: UI.
+- **Weather picker** — `Clear/Overcast/Storm/FrontalPassage/Shear` presets +
+  spatial weather (T3.3) already exist in Core. Shared: wiring. Platform: UI.
+- **ACMI share** — `TacViewExporter` already produces replayable ACMI files.
+  Shared: export orchestration. Platform: share UI (iOS AirDrop/Mail/Files;
+  Windows share dialog/Files).
+- **Kill cam / battle recap** — post-battle summary from the existing `Shot`
+  records (T3.5b) + event log: kills, exchange ratio, Pk per weapon,
+  radio-call timeline. Shared: summary computation. Platform: display.
+- **TTS radio chatter** — over the existing `Radio` events ("Bandit, six
+  o'clock!"). Shared: event→phrase mapping. Platform: TTS API (iOS
+  `AVSpeechSynthesizer`; Windows System.Speech/SAPI).
+- **Quick-start generator** — one button rolls a random skirmish (seed +
+  roster + map + weather + objective); every input already exists, this is
+  assembly only. Shared: roll logic. Platform: one button.
+- **Mod folder + validator** — drop-in JSON aircraft/missiles/maps in a
+  `mods/` dir beside the data; the encyclopedia auto-lists whatever loads,
+  and loader validation (the X6–X9-style guards) gives instant error
+  reports. Shared: discovery + validation. Platform: list UI.
+- **Live weather hook (METAR)** — the map picker's real lat/lon (MapGen/
+  SRTM origins) fetches current conditions at scenario creation and
+  snapshots them into the scenario — the fetch is scenario input (like the
+  seed), so replays stay deterministic. Shared: fetch + mapping (CI-
+  testable with canned METAR). Platform: picker option.
+- **Time-of-day slider (rendering-only)** — sun position/sky for the 3D
+  view. Cosmetic first: if lighting ever feeds sensors, that's a Core model
+  change with validation-matrix implications — document the boundary.
+  Shared: sun-position math. Platform: render.
+- **Controller remapping UI** — editable binding profiles on top of the
+  shared input mapping (dead zones/smoothing are already there; bindings
+  are the missing piece). Shared: binding model + presets. Platform: W2 /
+  M3 settings UI.
+
+### Tier B — medium (new features, small Core touch)
+
+- **Replay & ghost mode** — play back M1's input logs: watch, pause, scrub,
+  share ghosts; enables **async multiplayer with no server** (send a friend
+  the seed + input log; same battle, compare scores). Shared: playback/scrub
+  logic + the shareable file format. Platform: UI + share mechanism. Depends
+  on M1 (designed in from day one).
+- **Loadout editor** — airframes name their missiles in JSON and resolve
+  against the catalog; swap guns/missiles per jet (e.g. HARMs on the Su-30SM
+  for a SEAD sortie). Shared: small Core addition (custom-loadout scenario
+  parameter) + validation. Platform: UI.
+- **Mission/objective mode** — wrap scenarios in objectives: CAP, SEAD escort
+  (the ARM mechanism exists, T3.2c), ground attack with guns, wingman
+  rescue. Shared: objective definitions + scoring from `EngagementOutcome`.
+  Platform: UI.
+- **Squadron command layer** — "commander mode": fly *and* task wingmen,
+  reusing the web front-end's order policy (Engage/Move/Hold/RTB). Shared:
+  order-policy adapter. Platform: UI.
+- **ACMI player** — play back exported ACMI files *without* running the sim;
+  shared battles become instantly watchable. Shared: ACMI parse + frame
+  interpolation. Platform: renderer.
+- **After-action review (AAR) timeline** — a scrubber over the replay with
+  event markers (lock/launch/hit/kill/radio) from the `SimEvent` log +
+  `Shot` records, slow-mo, and camera switching; the sim-as-learning-tool
+  payoff. Shared: timeline model. Platform: UI.
+- **Leaderboards** — per scenario/seed/airframe: best score, fewest losses,
+  longest survival; built on the canonical score + provable replays.
+  Shared: score + table logic. Platform: Windows local file/Steam; iOS
+  Game Center.
+- **Battle video export** — save the session as video, not just ACMI data.
+  Per-platform (no shared logic): iOS reuses the M6 `AVAssetWriter`
+  pipeline; Windows captures the 3D viewport (MediaFoundation).
+- **AI skill option** — expose `PilotPhysiology` knobs (SA, reaction gate,
+  G-tolerance) + aggression as scenario options; scenario input → recorded,
+  determinism-safe. Small Core addition (scenario param). Shared: option
+  model. Platform: picker UI.
+- **Two-seat WSO mode** — a second player on the weapons seat: sensor
+  management, weapon employment, wingman orders via the existing
+  `Squadron.SetOrder`/`SquadronOrder.TargetId` (L6) — Core needs nothing
+  new. Windows-first (couch co-op: WSO on the desktop monitor, 3D on the
+  TV); iOS stays single-seat. Shared: seat/command logic.
+
+### Tier C — big tracks
+
+- **3D view** — see "3D-view concept" above (Windows W4/W6; iOS M5a/M5b).
+- **Validation viewer** — surface the `--validate` matrix (Pk bands, exchange
+  ratios) as a "balance lab" screen for tuning data files; reduced seed count
+  on-device. Shared: matrix data assembly. Platform: UI.
+- **Lockstep multiplayer** — deliberately deferred (2026-12-10 review): the
+  determinism contract (seed + per-tick inputs + `BattleFingerprint`
+  checksums) is already ~90% of a lockstep foundation; what's missing is a
+  small netcode/relay layer. Async ghosts cover most of the fun meanwhile.
+
+Platform-only backlog (lives in the platform plans): iOS = GCController
+support, ARKit canopy view, accessibility pass; Windows = HOTAS/DirectInput,
+multi-monitor arrangements, mouse-as-stick, borderless niceties, Steam
+integration.
+
+## Divergences (not shared — by design)
+
+| Concern | iOS | Windows |
+|---|---|---|
+| Controls | CoreMotion tilt (+ touch fallback) | XInput gamepad (+ keyboard fallback) |
+| Second screen | AirPlay video out (`AVPlayer` + encode pipeline); mirroring fallback | Multi-monitor viewports (no encode pipeline); Miracast fallback |
+| Audio out | `AVAudioEngine`; mix muxed into the AirPlay stream | XAudio2 endpoint selection (TV / desktop / both) |
+| Haptics | `CHHapticEngine` (directional) | `GamePad.SetVibration` |
+| 3D | SceneKit | MonoGame (D3D11) |
+| Distribution | App Store/TestFlight; own sln (Mac-only) | Direct download (Steam optional); main sln if Linux-buildable |
+| Crew | Single-seat | Single-seat + two-seat WSO couch co-op (Tier B entry) |
