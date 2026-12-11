@@ -73,4 +73,20 @@ jobs:
         run: dotnet build AirCombat.slnx -c Release
 
       - name: Test (full)
-        run: dotnet test AirCombat.slnx -c Release --no-build
+        # Self-diagnosing failure: download the job log over the GitHub API
+        # needs repo-admin rights, but annotations are public — so on a red leg
+        # this step re-emits the failing test names and their assertion text as
+        # an annotation, and the run explains itself without a human opening
+        # the browser. The tail is the fallback for a crash that emits no
+        # per-test failure line (e.g. the runner killing the process).
+        run: |
+          set +e
+          dotnet test AirCombat.slnx -c Release --no-build 2>&1 | tee full.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            detail="$(grep -E -A8 '^[[:space:]]+Failed [A-Za-z]' full.log | head -c 60000)"
+            [ -z "$detail" ] && detail="$(tail -n 80 full.log)"
+            detail="${detail//$'\n'/%0A}"
+            echo "::error title=Full suite failed::${detail}"
+          fi
+          exit "$code"
