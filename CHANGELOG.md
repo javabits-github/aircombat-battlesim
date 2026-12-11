@@ -3,6 +3,20 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Security: the WebAssembly package bump — CVE-2026-136568**
+      (2026-12-10, code `7462311`). The NuGet audit database gained a high-severity
+      advisory the same day (GHSA-rqwp-67g9-2w53 / CVE-2026-136568 — ASP.NET Core
+      validation DoS, CVSS 7.5, patched in 10.0.16) covering
+      `Microsoft.Extensions.Validation 10.0.0`, a transitive of
+      `Microsoft.AspNetCore.Components.WebAssembly 10.0.0` (via Components.Forms) — the
+      Web project's only package reference. Under the repo's warnings-are-errors policy
+      the audit's `NU1903` is a build error: from the advisory landing, the whole
+      solution — and CI — could no longer build or restore. The fix is the advisory's
+      own: bump the single PackageReference to 10.0.16 (patch-level, no API or behaviour
+      change; Core is zero-dep and untouched). Found while sizing C8 — `dotnet publish`
+      of the web bundle failed at restore. Debug + Release builds clean, fast suite
+      1 144/0, no other project's packages flagged by the refreshed audit.
+
 - [x] **C7 — radar sweeps/flicker + track quality over time: the last open sensor TODO**
       (2026-12-10, code `5374f14`). The plan's final sensor unit — and the first behavior-
       changing unit since C5: a radar track now has time-varying quality, so the moments the
