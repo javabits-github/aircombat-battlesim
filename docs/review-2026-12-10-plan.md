@@ -46,6 +46,15 @@ suite green; the matrix pins and `ValidationBands` are re-derived **once per epo
 the epoch's measured snapshot written to `docs/validation-history.md`. This is a deviation
 from the 2026-12-09 plan's "same commit" rule and is **decision point 1**.
 
+**Mid-epoch CI policy.** Between epoch boundaries the `OutcomeDistribution` pins are stale
+by construction (the matrix is Slow and CI's slow job runs on every push), so the slow job
+*will* be red mid-epoch — that is expected, not a regression. The merge signal for a
+mid-epoch behavior-changing commit is the **fast suite + golden + canaries**; the slow job
+is informational until the epoch boundary re-derives the pins. **The epoch boundary is a
+merge block:** nothing else lands between an epoch's last behavior-changing commit and its
+re-derivation, and the boundary closes with a full-suite green. J5 (PR subset gate +
+nightly full) institutionalizes this once it lands.
+
 **3. Adoption work is independent.**
 Track E and J3 change no simulation behavior, so they can land in any order, in parallel
 with the fidelity work, and they unlock feedback (players, issues, a demo URL). Do them
@@ -132,6 +141,9 @@ disprove it before changing anything).
 miss, applied in the live flyout **and** the gate (one policy source, per B1's lesson).
 **Acceptance:** F0 shows a measurable, physically-motivated miss-distance shift; golden
 re-pinned; gate-vs-live cross-check re-baselined.
+**Abort/escalate:** if the gimbal model does not measurably shift miss distance in F0's
+report, stop — the endgame limiter is elsewhere (probably F2/F3), and a lock-loss mechanism
+that changes nothing is dead weight.
 
 ### F2 — Endgame guidance completion — M, medium risk
 **Why:** the PN law cannot convert a hard beam (B1's cross-check found exactly this).
@@ -139,6 +151,9 @@ re-pinned; gate-vs-live cross-check re-baselined.
 the energy-aware turn budget the current law ignores. Keep it a completion of the existing
 law, not a new model. **Acceptance:** beam-geometry Pk rises without breaking the head-on
 anchors; cross-check verdict agreement improves (8/12 is the baseline to beat).
+**Abort/escalate:** if augmented PN does not move beam-geometry Pk toward the floor, stop
+rather than tune constants — escalate as a decision point; the 8/12 gate divergence may be
+the honest limit of the two-body model.
 
 ### F3 — Warhead/fuze lethality — S–M, medium risk
 **Why:** base Pk 0.95 × a single lethal radius is too coarse; fragmentation vs blast vs
@@ -146,12 +161,18 @@ continuous-rod differ. **What:** per-warhead-class lethal-radius/fuze-arm model 
 fuze arming delay, blast vs fragmentation falloff), wired through `MissileType` data.
 **Acceptance:** Pk is sensitive to warhead class in the expected direction; no anchor
 regression.
+**Abort/escalate:** if warhead-class sensitivity does not appear in the expected direction,
+revert — the coarse 0.95 base model may be the honest abstraction, and a finer one that
+changes nothing is complexity without fidelity.
 
 ### F4 — Countermeasure discrimination — M, medium risk
 **Why:** flares/chaff currently work as a single probability, not as physics. **What:**
 flare seduction as a function of aspect/altitude/thrust; chaff as a centroid vs range-gate
 competition; both per seeker type. **Acceptance:** the IR Pk responds to aspect and flare
 count; the SARH Pk responds to chaff and geometry; the WWII/SEAD legs stay byte-identical.
+**Abort/escalate:** if countermeasure discrimination does not change IR/SARH Pk in the
+expected direction, stop — and never paper over the residual with a global Pk edit (the
+standing rule: no `pk` data edits).
 
 ### F5 — Close or re-anchor (decision point 2) — S, docs + a decision
 **What:** with F1–F4 landed, re-measure. For each anchor: met → mark closed; still short →
@@ -284,6 +305,36 @@ deliberately broken model. **Deps:** decision 1 (epoch cadence).
 
 ---
 
+## Non-goals
+
+- No engine/physics rewrite beyond what a unit names — the energy-model flight core stays;
+  G3 makes mass a state, it does not rebuild the model.
+- No new eras or content verticals: the 34-aircraft / 29-missile baseline is *calibrated*
+  (G1–G2), not extended. New content is `adding-content.md` territory, not this plan.
+- No networking in Core (multiplayer is K5, frontend-scoped); no GUI in the terminal
+  (K2's editor is web-scoped).
+- No anchor edits outside F5 (the standing rule); no `pk` data edits, ever.
+- K5/K6 are out of scope here — they have their own plans
+  (`frontend-shared-core.md`, `windows-cockpit-takeover.md`).
+
+## Risks
+
+- **Re-anchor controversy (F5).** Moving a published floor is exactly the move the repo's
+  culture forbids without ceremony. Mitigation: decision 2's two-outcome exit, a cited
+  source per moved anchor, and the physics argument written into `validation.md` *before*
+  the pin changes.
+- **Golden churn across epochs.** Every epoch boundary re-pins once; mid-epoch commits keep
+  the fast suite green, so churn is bounded to epoch edges, not per commit.
+- **G1 sourcing dead-ends.** Public aspect-RCS numbers for some airframes (especially
+  Soviet-era) are estimates at best. The `generic: true` + written rationale is the
+  documented outcome, not a failure — a sourced-looking number is worse than an honest
+  placeholder.
+- **Epoch scope creep.** A unit's measurement can invalidate an earlier unit's assumption
+  (F0's report is the check). Mitigation: the epoch boundary is a merge block, and any
+  invalidated assumption re-opens the unit that made it.
+- **Solo-bus risk.** One author, one host until E3 lands. Mitigation: E3 is Phase 0, not a
+  later phase.
+
 ## Decision points (resolve before the unit that needs them)
 
 1. **Matrix cadence: per commit or per epoch?** *Recommend per epoch* (golden per commit,
@@ -307,19 +358,22 @@ deliberately broken model. **Deps:** decision 1 (epoch cadence).
 
 ## Recommended execution order
 
-**Phase 0 — credibility (week 1):** J3 status page → E1 binaries → E2 hosted viewer →
-E3 mirror (decision 5) → E4 versioning.
-**Phase 1 — make the fidelity work cheap (weeks 2–4):** J1 `WeaponsSystem` split → J2
-`MissileKinematics` split → J5/J4 CI runtime + Windows leg → G5 data-completeness tests.
-**Phase 2 — data first (weeks 4–6):** G1 aspect RCS → G2 IRST → G4 EM validation.
-**Phase 3 — the flight model (weeks 6–8):** G3 mass-as-state → H1 air-to-air horizon →
+**Phase 0 — credibility (week 1):** J3 status page → E4 versioning → E1 binaries →
+E3 mirror (decision 5) → E2 hosted viewer. The order is not cosmetic: E1's acceptance
+needs E4's `--version`, and E2 needs E3's host.
+**Phase 1 — the WeaponsSystem split (weeks 2–4):** J1 alone — it is an L and owns its
+phase (the B2 split took four careful commits; do not schedule it alongside anything).
+**Phase 2 — operations (weeks 4–5):** J2 `MissileKinematics` split → J5/J4 CI runtime +
+Windows leg → G5 data-completeness tests.
+**Phase 3 — data first (weeks 5–7):** G1 aspect RCS → G2 IRST → G4 EM validation.
+**Phase 4 — the flight model (weeks 7–9):** G3 mass-as-state → H1 air-to-air horizon →
 epoch re-measure → bands re-derived.
-**Phase 4 — the endgame (weeks 9–13):** F0 instrumentation → F1 gimbal → F2 guidance →
+**Phase 5 — the endgame (weeks 10–14):** F0 instrumentation → F1 gimbal → F2 guidance →
 F3 lethality → F4 countermeasures → epoch re-measure → **F5 close-or-re-anchor**
 (decision 2).
-**Phase 5 — depth (weeks 14–17):** I1 subsystems → I2 ships → I3 IFF/ROE.
-**Phase 6 — environment (weeks 18–22):** H2 3D weather → H3 seeker coupling.
-**Phase 7 — features:** K1–K4; K5/K6 under their own plans.
+**Phase 6 — depth (weeks 15–18):** I1 subsystems → I2 ships → I3 IFF/ROE.
+**Phase 7 — environment (weeks 19–23):** H2 3D weather → H3 seeker coupling.
+**Phase 8 — features:** K1–K4; K5/K6 under their own plans.
 
 Sizes are estimates, not commitments; the ordering is the actual recommendation. Phases 0
 and 1 are behavior-preserving, so they can interleave with anything and should not wait.
@@ -332,7 +386,9 @@ and 1 are behavior-preserving, so they can interleave with anything and should n
   a bug in the unit, not a reason to re-pin.
 - **Behavior-changing units (F, G, H, I):** golden re-pinned in the same commit; fast pins
   updated; the epoch's matrix + bands re-derived at the epoch boundary; measured snapshot in
-  `validation-history.md`; `validation.md` + TODO updated.
+  `validation-history.md`; `validation.md` + TODO updated. Mid-epoch, the slow job's matrix
+  pins are stale by design — see the mid-epoch CI policy under organizing principle 2; the
+  epoch boundary closes with a full-suite green.
 - **No `pk` data edits and no anchor edits that merely bless a failure.** The only anchor
   movements allowed are F5's, with decision 2's approval and a cited rationale.
 - New content or data ships with its completeness test (G5) and the `ContentCountTests`
