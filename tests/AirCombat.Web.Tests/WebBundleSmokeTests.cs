@@ -149,6 +149,10 @@ public class WebBundleSmokeTests
             Assert.Contains("js/view.js", html);
             Assert.Contains("css/app.css", html);
             Assert.Contains("integrity=\"sha256-", html); // SRI on the host script
+            // E2: the shell's base is relative — the same bundle resolves from the dev
+            // server's root and from a static host's subpath (the GitHub Pages project
+            // site). An absolute base would 404 every asset there.
+            Assert.Contains("<base href=\"./\" />", html);
             Assert.True(
                 BootstrapScriptRegex.IsMatch(html),
                 "the published index.html references no fingerprinted blazor.webassembly bootstrap script");

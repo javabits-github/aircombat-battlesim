@@ -5,7 +5,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AirCombat — Web Viewer</title>
-    <base href="/" />
+    <!-- Relative base (E2): the viewer is a single-page app (no router), so the same
+         bundle resolves from the dev server's root and from any static host's subpath
+         (the GitHub Pages project site). An absolute "/" would break the subpath. -->
+    <base href="./" />
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="css/app.css" />
     <link rel="icon" type="image/png" href="favicon.png" />

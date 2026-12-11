@@ -1,0 +1,101 @@
+name: Pages
+
+# E2 (the plan's hosted-viewer unit): publish src/AirCombat.Web and deploy the bundle
+# to GitHub Pages on the mirror (decision 5: the mirror is GitHub; Pages is its static
+# host). The deploy is the plan's "a URL is worth more than any feature": the viewer
+# runs the simulation in the browser, so the URL is the discovery surface.
+#
+# Runs on the MIRROR only: the Gitea host also reads .github/workflows (see ci.yml's
+# note), and the deploy needs GitHub's Pages API + this repo's identity on github.com —
+# the job guard below skips it wherever the checkout isn't the GitHub mirror.
+#
+# First run: configure-pages with enablement turns Pages on (source: GitHub Actions),
+# so no manual repository setting is needed. The post-deploy smoke is the plan's E2
+# acceptance, executed against the live URL: the shell loads with SRI intact and the
+# runtime wasm resolves.
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+# One deploy at a time; never cancel a deploy mid-flight (a superseded run finishes).
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy the WASM viewer to GitHub Pages
+    runs-on: ubuntu-latest
+    # The mirror's identity — see the header note. (If the mirror ever moves, update
+    # this string; a wrong value silently skips every deploy.)
+    if: github.repository == 'javabits-github/aircombat-battlesim'
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          # The projects target net10.0; use the .NET 10 SDK (same as ci.yml).
+          dotnet-version: 10.0.x
+
+      - name: Publish the web bundle
+        # The C8-verified publish: the site is bundle/wwwroot (index.html + the
+        # fingerprinted _framework payload + css/js/favicon — self-contained for a
+        # static host; the publish root's dotnet.js/web.config/runtimeconfig are
+        # host-only artifacts and stay out of the upload).
+        run: dotnet publish src/AirCombat.Web -c Release -o bundle --nologo
+
+      - name: Configure Pages (enables it on first run)
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload the bundle
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: bundle/wwwroot
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Deploy smoke (the plan's E2 acceptance, against the live URL)
+        # The shell + SRI + the fingerprinted bootstrap + the runtime wasm — the same
+        # four things the C8 bundle tests pin locally, now proven on the public URL.
+        # Pages can lag the deploy step by a few seconds: retry up to a minute.
+        run: |
+          url="${{ steps.deployment.outputs.page_url }}"
+          url="${url%/}/"
+          echo "deployed to: $url"
+          shell=""
+          for attempt in $(seq 1 12); do
+            shell="$(curl -s -w '\n%{http_code}' "$url")"
+            code="${shell##*$'\n'}"
+            shell="${shell%$'\n'*}"
+            [ "$code" = "200" ] && break
+            echo "attempt $attempt: status $code — retrying in 5 s"
+            sleep 5
+          done
+          if [ "$code" != "200" ]; then
+            echo "::error::the deployed shell never came up (last status: $code)"
+            exit 1
+          fi
+          grep -q '<div id="app">' <<< "$shell" || { echo "::error::the shell has no app div"; exit 1; }
+          grep -q 'integrity="sha256-' <<< "$shell" || { echo "::error::the shell lost its SRI"; exit 1; }
+          boot="$(grep -o '_framework/blazor\.webassembly\.[a-z0-9]*\.js' <<< "$shell" | head -1)"
+          if [ -z "$boot" ]; then
+            echo "::error::the shell references no fingerprinted bootstrap script"
+            exit 1
+          fi
+          boot_code="$(curl -s -o /dev/null -w '%{http_code}' "${url}${boot}")"
+          [ "$boot_code" = "200" ] || { echo "::error::bootstrap script -> $boot_code"; exit 1; }
+          wasm="$(basename "$(ls bundle/wwwroot/_framework/dotnet.native.*.wasm | head -1)")"
+          wasm_code="$(curl -s -o /dev/null -w '%{http_code}' -I "${url}_framework/$wasm")"
+          [ "$wasm_code" = "200" ] || { echo "::error::runtime wasm -> $wasm_code"; exit 1; }
+          echo "deploy smoke passed: shell (SRI intact) + bootstrap + runtime wasm resolve at $url"
