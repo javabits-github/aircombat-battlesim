@@ -3,7 +3,7 @@
 Status: **proposed 2026-12-10.** Derived from [`review-2026-12-10.md`](review-2026-12-10.md).
 It absorbs the three units left open by the 2026-12-09 plan (`review-followup-plan.md`):
 **C3 → Track F**, **D1 → E3**, **D2 → E1**. Everything else there is ✅ done.
-**Phase 0 in flight:** J3 ✅ 2026-12-10.
+**Phase 0 in flight:** J3 ✅ 2026-12-10, E4 ✅ `31f1e9b`.
 
 The review's verdict: *the engineering is A− and the culture is excellent — deterministic,
 honest-sensing, self-critical — but the missile endgame is red, the airframe data is coarse,
@@ -107,12 +107,18 @@ document the restore procedure. **Acceptance:** a fresh clone from the mirror bu
 tests green; `git log` is complete; a written restore drill passes. **Deps:** decision
 point 5.
 
-### E4 — Versioning + release notes — S, low risk
+### E4 — Versioning + release notes — S, low risk — ✅ DONE 2026-12-10 (`31f1e9b`)
 **Why:** no release metadata exists; binaries without versions are not supportable.
 **What:** a single version source (`Directory.Build.props` or a `VERSION` file) surfaced in
 `--version` and the web HUD; a `CHANGELOG`-derived release-notes step in the tag workflow.
 **Acceptance:** tag → binaries with a matching version string; release notes generated from
 the CHANGELOG section. **Deps:** none.
+
+**Done:** `<Version>` in `Directory.Build.props` (the single source) → `BuildInfo` →
+terminal `--version` + the web HUD chip; `scripts/release-notes.sh` + `release.yml`
+(tag → build → version-match verify → CHANGELOG-delta notes to the job summary). The
+release *page* (binaries + checksums + the tool) is E1's, on top of the workflow. Code
+`31f1e9b`; see the CHANGELOG.
 
 ### E5 — In-browser smoke test (C8's residual) — M, medium risk
 **Why:** nothing executes the WASM in a browser; a runtime break ships silently. **What:** a

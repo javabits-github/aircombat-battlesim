@@ -3,6 +3,30 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **E4 — Versioning + release notes: one version source, surfaced everywhere**
+      (2026-12-10, code `31f1e9b`). The plan's Phase 0 versioning unit — binaries
+      without versions are not supportable (the review's adoption finding).
+  - **One source:** `Directory.Build.props` gains `<Version>0.1.0</Version>` — every
+    project (core, front-ends, tools, tests) derives its assembly versions from it;
+    `AirCombat.Core.BuildInfo` reads it at runtime (informational version,
+    source-revision suffix stripped, "dev" fallback), so no front-end hard-codes a
+    version string that can drift from the build.
+  - **Surfaced:** the terminal gains `--version` (`AirCombat.Terminal 0.1.0`, exit 0,
+    short-circuits any combination; usage line updated); the web HUD's top bar shows
+    the version chip beside the title. Pinned: `BuildInfoTests` (shape, not value —
+    the contract both front-ends and the tag workflow rely on), `CliParseTests` (flag
+    + combination), `ProgramTests.PrintVersion` (console capture).
+  - **Release notes:** `scripts/release-notes.sh [tag]` extracts the CHANGELOG delta
+    between the previous tag and the given tag (first release: the whole body) —
+    git-native, convention-free (the CHANGELOG has no version headings by design);
+    verified on all three paths (no-tags error, first-release body, two-tag delta).
+    `.github/workflows/release.yml` runs on `v*` tags: build → fast suite → verify
+    the built binary's `--version` matches the tag → notes to the job summary. No
+    third-party actions beyond the two CI already proves; the release *page* (binaries
+    + checksums + the `dotnet tool`) is E1's, on top of this workflow.
+  - Behavior-preserving (E-track rule): no simulation change; golden untouched. Build
+    warning-free; fast suite 1,149/0; web-bundle smoke 2/2; `--version` end-to-end.
+
 - [x] **Docs: J3 — `docs/status.md`, the current-state one-pager** (2026-12-10). The
       review's finding (10): the docs are chronology-first — the CHANGELOG is the primary
       source and there is no current-state summary. `docs/status.md` is the living
