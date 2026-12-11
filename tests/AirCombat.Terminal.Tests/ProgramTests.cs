@@ -297,6 +297,145 @@ public class ProgramTests
         finally { File.Delete(file); }
     }
 
+    // --- WriteReplay / RunReplay (C6) ------------------------------------------------------
+
+    [Fact]
+    public void WriteReplay_Writes_A_Loadable_File()
+    {
+        var sim = NewSim();
+        var options = new CliOptions { ScenarioName = "skirmish", Seed = 777 };
+
+        var file = Path.GetTempFileName();
+        try
+        {
+            var oldOut = Console.Out;
+            Console.SetOut(new StringWriter());
+            int code;
+            try { code = Program.WriteReplay(sim, 42, options, file); }
+            finally { Console.SetOut(oldOut); }
+
+            Assert.Equal(0, code);
+            var loaded = ReplayFile.Load(file);
+            Assert.Equal(ReplayFile.CurrentFormat, loaded.Format);
+            Assert.Equal("skirmish", loaded.Scenario);
+            Assert.Equal(777, loaded.Seed);
+            Assert.Equal(42, loaded.Ticks);
+            Assert.Equal(BattleFingerprint.Of(sim), loaded.Fingerprint);
+            Assert.True(loaded.Matches(sim));
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public void WriteReplay_Fails_On_An_Unwritable_Path()
+    {
+        var sim = NewSim();
+        // A path under a directory that does not exist: the write fails, and the
+        // failure is reported (exit code 1), not thrown as a raw stack trace.
+        var bad = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "replay.acrep");
+
+        var oldErr = Console.Error;
+        Console.SetError(new StringWriter());
+        try
+        {
+            Assert.Equal(1, Program.WriteReplay(sim, 0, new CliOptions(), bad));
+        }
+        finally { Console.SetError(oldErr); }
+    }
+
+    [Fact]
+    public void RunReplay_Verifies_A_Recorded_Battle()
+    {
+        // The C6 acceptance: record a headless session, then replay it from the file
+        // alone — the rebuilt battle must reproduce the recorded fingerprint.
+        var seed = 4242;
+        var sim = Program.CreateSim("skirmish", seed, null, 1.0, 1.0, null, null, out var error);
+        Assert.Null(error);
+        for (var i = 0; i < 300; i++) sim!.Tick(0.1);
+
+        var file = Path.GetTempFileName();
+        try
+        {
+            var options = new CliOptions { ScenarioName = "skirmish", Seed = seed };
+            var oldOut = Console.Out;
+            var writer = new StringWriter();
+            Console.SetOut(writer);
+            int code;
+            try
+            {
+                Program.WriteReplay(sim, 300, options, file);
+                code = Program.RunReplay(file);
+            }
+            finally { Console.SetOut(oldOut); }
+
+            Assert.Equal(0, code);
+            var output = writer.ToString();
+            Assert.Contains("REPLAY VERIFIED", output);
+            Assert.Contains(BattleFingerprint.Of(sim), output); // recorded == replayed
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public void RunReplay_Fails_On_A_Mismatched_Battle()
+    {
+        // Edit the file's seed: the replay rebuilds a *different* battle (the same
+        // cross-seed divergence the determinism canary pins), which must not verify.
+        var seed = 4242;
+        var sim = Program.CreateSim("skirmish", seed, null, 1.0, 1.0, null, null, out var error);
+        Assert.Null(error);
+        for (var i = 0; i < 300; i++) sim!.Tick(0.1);
+
+        var file = Path.GetTempFileName();
+        try
+        {
+            var options = new CliOptions { ScenarioName = "skirmish", Seed = seed };
+            var oldOut = Console.Out;
+            var oldErr = Console.Error;
+            var writer = new StringWriter();
+            Console.SetOut(writer);
+            Console.SetError(writer);
+            int code;
+            try
+            {
+                Program.WriteReplay(sim, 300, options, file);
+                var tampered = ReplayFile.Load(file) with { Seed = seed + 1 };
+                tampered.Save(file); // the tamper: a different seed is a different battle
+                code = Program.RunReplay(file);
+            }
+            finally { Console.SetOut(oldOut); Console.SetError(oldErr); }
+
+            Assert.Equal(1, code);
+            Assert.Contains("REPLAY MISMATCH", writer.ToString());
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public void RunReplay_Fails_On_A_Corrupt_File()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, "not json{");
+            var oldErr = Console.Error;
+            Console.SetError(new StringWriter());
+            try { Assert.Equal(1, Program.RunReplay(file)); }
+            finally { Console.SetError(oldErr); }
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public void RunReplay_Fails_On_A_Missing_File()
+    {
+        var missing = Path.Combine(Path.GetTempPath(), "no-such-replay-" + Guid.NewGuid().ToString("N") + ".acrep");
+        var oldErr = Console.Error;
+        Console.SetError(new StringWriter());
+        try { Assert.Equal(1, Program.RunReplay(missing)); }
+        finally { Console.SetError(oldErr); }
+    }
+
     // --- PrintSummary ------------------------------------------------------------------
 
     [Fact]

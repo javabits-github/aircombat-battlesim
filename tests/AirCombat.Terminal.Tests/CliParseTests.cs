@@ -24,6 +24,8 @@ public class CliParseTests
         Assert.Null(options.TacviewFile);
         Assert.Null(options.MapPath);
         Assert.Equal(Cli.DefaultScenario, options.ScenarioName);
+        Assert.Null(options.RecordFile);
+        Assert.Null(options.ReplayFile);
     }
 
     [Fact]
@@ -290,5 +292,39 @@ public class CliParseTests
         Assert.Equal("modern", options.ScenarioName);
         Assert.Equal("ridge", options.MapPath);
         Assert.Equal("out.acmi", options.TacviewFile);
+    }
+
+    // --- C6: replay record/playback ------------------------------------------------------
+
+    [Fact]
+    public void Record_And_Replay_Flags_Are_Set()
+    {
+        var (options, error) = Cli.Parse(new[]
+        {
+            "--non-interactive", "--record", "out.acrep", "--replay", "in.acrep",
+        });
+
+        Assert.Null(error);
+        Assert.NotNull(options);
+        Assert.Equal("out.acrep", options.RecordFile);
+        Assert.Equal("in.acrep", options.ReplayFile);
+    }
+
+    [Fact]
+    public void Record_With_Missing_Value_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--record" });
+
+        Assert.Null(options);
+        Assert.Contains("--record", error);
+    }
+
+    [Fact]
+    public void Replay_With_Missing_Value_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--replay" });
+
+        Assert.Null(options);
+        Assert.Contains("--replay", error);
     }
 }

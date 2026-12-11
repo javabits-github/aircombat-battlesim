@@ -85,6 +85,22 @@ public sealed record CliOptions
     /// weather (clear).
     /// </summary>
     public string? WeatherName { get; init; }
+
+    /// <summary>
+    /// Optional replay file (C6) to record after a headless battle: the seed + input
+    /// log that rebuilds it, plus the outcome fingerprint. Requires
+    /// <see cref="NonInteractive"/> (an interactive session's keyboard input is not
+    /// replayable from a file); null = no recording.
+    /// </summary>
+    public string? RecordFile { get; init; }
+
+    /// <summary>
+    /// Optional replay file (C6) to replay: rebuild the battle from the file's recorded
+    /// inputs, re-run it, and verify the battle reproduced byte-for-byte (the
+    /// recomputed fingerprint equals the recorded one). Always runs headless; the
+    /// battle-shaping flags are ignored — the file's inputs govern; null = no replay.
+    /// </summary>
+    public string? ReplayFile { get; init; }
 }
 
 /// <summary>
@@ -120,6 +136,8 @@ public static class Cli
         var launchPct = 1.0;
         double? sensorPct = null;
         string? weatherName = null;
+        string? recordFile = null;
+        string? replayFile = null;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -197,6 +215,14 @@ public static class Cli
                     if (i + 1 >= args.Length) return (null, "--weather expects a value");
                     weatherName = args[++i];
                     break;
+                case "--record":
+                    if (i + 1 >= args.Length) return (null, "--record expects a file path");
+                    recordFile = args[++i];
+                    break;
+                case "--replay":
+                    if (i + 1 >= args.Length) return (null, "--replay expects a file path");
+                    replayFile = args[++i];
+                    break;
                 default:
                     return (null, $"unknown argument '{args[i]}'");
             }
@@ -218,6 +244,8 @@ public static class Cli
             LaunchPct = launchPct,
             SensorPct = sensorPct,
             WeatherName = weatherName,
+            RecordFile = recordFile,
+            ReplayFile = replayFile,
         }, null);
     }
 }

@@ -32,6 +32,23 @@ internal static class Program
         var (options, parseError) = Cli.Parse(args);
         if (options is null) return Fail(parseError ?? "invalid arguments");
 
+        // C6 replay/record guards: a replay file is a headless battle session, so it
+        // cannot combine with the validation harness or with recording, and recording
+        // needs a headless run (an interactive session's keyboard input is not part of
+        // the battle's determinable inputs, so it cannot be replayed from a file).
+        if (options.Validate && (options.RecordFile is not null || options.ReplayFile is not null))
+            return Fail("--validate cannot be combined with --record or --replay");
+        if (options.RecordFile is not null && options.ReplayFile is not null)
+            return Fail("--record and --replay are mutually exclusive");
+        if (options.RecordFile is not null && !options.NonInteractive)
+            return Fail("--record requires --non-interactive: a replay file captures the AI-driven battle, " +
+                        "but an interactive session's keyboard input is not recorded");
+
+        // Replay (C6) runs instead of a battle: rebuild the recorded battle from its
+        // file and verify it reproduced byte-for-byte.
+        if (options.ReplayFile is { } replayPath)
+            return RunReplay(replayPath);
+
         // The validation matrix (T3.5) runs instead of a battle: each canonical
         // engagement over the seed count, compared to its documented bands.
         if (options.Validate)
@@ -56,6 +73,11 @@ internal static class Program
             exporter?.Close();
             WriteLockLosses(sim, options.LockLossFile);
             WriteEvents(sim, options.EventsFile);
+            if (options.RecordFile is { } recordPath)
+            {
+                var recordCode = WriteReplay(sim, ticks, options, recordPath);
+                if (recordCode != 0) return recordCode;
+            }
             PrintSummary(sim, options.TacviewFile);
             return 0;
         }
@@ -122,6 +144,90 @@ internal static class Program
             writer.WriteLine(Inv(e.Time, "F1"));
             writer.WriteLine($"{e.Type}|{e.Message}");
         }
+    }
+
+    /// <summary>
+    /// Records a replay file (C6) for the battle that just ran: the seed + input log
+    /// that rebuilds it (scenario, seed, map, weather, the tuning knobs) plus the
+    /// recorded outcome fingerprint. Replaying it (<c>--replay</c>) re-runs the battle
+    /// from those inputs and verifies the fingerprint — the battle reproduced
+    /// byte-for-byte. Returns 0 on success, 1 (via <see cref="Fail"/>) if the file
+    /// cannot be written.
+    /// </summary>
+    internal static int WriteReplay(BattleSimulation sim, int ticksRun, CliOptions options, string path)
+    {
+        try
+        {
+            var replay = ReplayFile.From(sim, ticksRun, options.ScenarioName, options.Seed,
+                options.MapPath, options.Scale, options.LaunchPct, options.SensorPct, options.WeatherName);
+            replay.Save(path);
+            Console.WriteLine($"recorded replay to {path} (seed {options.Seed}, {replay.EventCount} events, " +
+                              $"fingerprint {replay.Fingerprint})");
+            return 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Fail($"could not write the replay file '{path}': {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Replays a recorded battle session (C6): loads the replay file, rebuilds the
+    /// battle from its recorded inputs (the same <see cref="CreateSim"/> path a normal
+    /// run uses), re-runs it for the recorded number of ticks, and verifies the battle
+    /// reproduced byte-for-byte — the recomputed <see cref="BattleFingerprint"/> equals
+    /// the recorded one. Returns 0 when verified, 1 otherwise (so CI can gate on it).
+    /// The replay always runs headless and prints the standard summary; the
+    /// battle-shaping CLI flags are ignored — the file's inputs govern.
+    /// </summary>
+    internal static int RunReplay(string path)
+    {
+        ReplayFile replay;
+        try
+        {
+            replay = ReplayFile.Load(path);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or FileNotFoundException)
+        {
+            return Fail($"could not load the replay file '{path}': {ex.Message}");
+        }
+
+        Console.WriteLine($"=== Replay: {path} ===");
+        Console.WriteLine($"recorded inputs: scenario {replay.Scenario}, seed {replay.Seed}, map {replay.Map ?? "-"}, " +
+                          $"weather {replay.Weather ?? "-"}, scale {Inv(replay.Scale, "0.####")}, " +
+                          $"launch-pct {Inv(replay.LaunchPct, "0.####")}, " +
+                          $"sensor-pct {(replay.SensorPct is { } pct ? Inv(pct, "0.####") : "-")}");
+        Console.WriteLine($"recorded outcome: {replay.Ticks} ticks ({Inv(replay.SimSeconds, "0.#")} s), " +
+                          $"{replay.EventCount} events, result '{replay.Result ?? "-"}'");
+        Console.WriteLine($"recorded fingerprint: {replay.Fingerprint}");
+
+        var sim = CreateSim(replay.Scenario, replay.Seed, replay.Map, replay.Scale,
+            replay.LaunchPct, replay.SensorPct, replay.Weather, out var error);
+        if (sim is null)
+            return Fail(error ?? $"could not rebuild the '{replay.Scenario}' battle for the replay");
+
+        var ticks = 0;
+        while (!sim.BattleOver && ticks < replay.Ticks)
+        {
+            sim.Tick(Tick);
+            ticks++;
+        }
+
+        var fingerprint = BattleFingerprint.Of(sim);
+        Console.WriteLine($"replayed: {ticks} ticks ({Inv(sim.Time, "0.#")} s), {sim.Events.Count} events, " +
+                          $"result '{sim.Result ?? "-"}'");
+        Console.WriteLine($"replayed fingerprint: {fingerprint}");
+
+        if (fingerprint != replay.Fingerprint)
+        {
+            Console.WriteLine("REPLAY MISMATCH — the battle did not reproduce: the inputs, the data files, " +
+                              "or the build changed since the session was recorded.");
+            return 1;
+        }
+
+        Console.WriteLine("REPLAY VERIFIED — the battle reproduced byte-for-byte.");
+        PrintSummary(sim);
+        return 0;
     }
 
     /// <summary>
@@ -532,7 +638,7 @@ internal static class Program
     internal static int Fail(string message)
     {
         Console.Error.WriteLine($"error: {message}");
-        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--lockloss <file>] [--events <file>] [--map <file>] [--scenario <name>] [--scale <n>] [--launch-pct <0..1>] [--sensor-pct <0..1>] [--weather <name>]");
+        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--lockloss <file>] [--events <file>] [--record <file>] [--replay <file>] [--map <file>] [--scenario <name>] [--scale <n>] [--launch-pct <0..1>] [--sensor-pct <0..1>] [--weather <name>]");
         return 1;
     }
 
