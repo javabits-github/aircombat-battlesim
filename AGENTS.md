@@ -14,6 +14,8 @@ dotnet test             # run the xunit suite (tests/AirCombat.Core.Tests)
 dotnet test --filter "Category!=Slow"   # quick run: skip the 8 full-battle tests (the 80k/10k-tick ones)
 dotnet run --project src/AirCombat.Terminal                 # play (interactive)
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000   # headless battle + summary
+dotnet run --project src/AirCombat.Terminal -- --non-interactive --record battle.acrep  # record a replay file
+dotnet run --project src/AirCombat.Terminal -- --replay battle.acrep                     # replay + verify byte-identity
 dotnet run --project src/AirCombat.Web                      # web viewer (Blazor WASM; open the printed http://localhost:… URL)
 dotnet run --project tools/AirCombat.MapGen -- --name "My Map" --lat 37.5 --lon 26.7   # generate a map (real SRTM elevation) + SVG preview
 ```

@@ -512,6 +512,15 @@ hashes to a committed golden constant (computed on Windows) — run in CI, it fa
 platform diverges — and that the fingerprint is stable for a fixed seed and distinct
 across seeds.
 
+**Replay (C6).** The same fingerprint doubles as a replay check: `ReplayFile` (Core) is a
+versioned JSON record of a battle's *inputs* (scenario, seed, map, weather, the tuning
+knobs) plus the recorded fingerprint — under the determinism contract the inputs fully
+determine the session, so there is no need to record the battle itself. The terminal's
+`--record`/`--replay` write and verify those files: a replay rebuilds the battle from the
+file, re-runs it, and the reproduced hash *is* the reproduced battle — any drift (edited
+inputs, changed data, a behaviour-changing edit) flips it. Replay is headless-only: an
+interactive session's keyboard input is not part of the determinable inputs.
+
 **Culture independence (T3.4(f)).** The same discipline extends to *every* string the
 product emits: numeric formatting and parsing in Core (`Weather.Summary`, `Vec3.ToString`),
 the web viewer's SVG (`MapSvg`, `MapProjection`, `MapRenderer`, `ScaleBar`,

@@ -151,8 +151,11 @@ it per the W6 convention).
        Determinism fixes: `FindIr()` excludes bombs + `LoadDirectory` sorts ordinal (pure-
        air legs untouched — the IR lock range is unchanged). Naval strike stays deferred
        (bombs are air-to-ground, not anti-ship))
-- [ ] **C3, C6–C8** — residual Pk (optional), replay, radar sweeps, WASM
-      smoke — see the plan for sizing + decision points
+- [x] **C6 — replay files** (done 2026-12-10, code `9aa055b`): seed + input log →
+      byte-identical playback — `ReplayFile` (Core) + `--record`/`--replay` (terminal);
+      see the CHANGELOG entry.
+- [ ] **C3, C7, C8** — residual Pk (optional), radar sweeps, WASM smoke — see the plan
+      for sizing + decision points
 - [x] **Backfill the Tier-4 exit CHANGELOG entries** (`bb98279`–`5119c3a` — done 2026-12-09: one
       backfilled entry, per-commit sub-bullets from the commit log + the W6 baseline summary)
 
@@ -1028,15 +1031,14 @@ reshuffle any behavior change causes.
 - [x] Air-to-air ARH missiles for fighters (true BVR duels) — **done 2026-11-18**: all three AAM
       guidance types (IR / SARH / ARH) are now data-driven `MissileType`s the pilot can fire, with
       the matching Fox 1/2/3 launch calls. See [CHANGELOG.md](CHANGELOG.md).
-- [ ] SEAD: attack SAM sites/radars (anti-radiation missiles, bombs) — the *mechanism* is done in
-      T3.2(c): `MissileType.IsAntiRadiation` (home-on-jam + ARM/SEAD seeking), the pilot's `TrySead`
-      trigger (own-radar ground-emitter detection), the anti-radiation exclusion from air-to-air
-      weapon selection, and the generic `arm.json` + the F-15EX/Su-30SM loadouts. **Remaining
-      (content):** add *named* real-world ARM missiles to `data/missiles/` (the AGM-88 HARM family —
-      the short-range HARM/HARM-C and the longer-range variants) so SEAD platforms carry
-      era-appropriate arms instead of the generic stand-in (whose 150 km range is a placeholder for
-      a long-range ARM); and bombs (DEAD: SEAD via unguided/cluster munitions against a radiating
-      site).
+- [x] SEAD: attack SAM sites/radars (anti-radiation missiles, bombs) — **done 2026-12-10**:
+      the *mechanism* landed in T3.2(c) (`MissileType.IsAntiRadiation` home-on-jam + ARM/SEAD
+      seeking, the pilot's `TrySead` trigger, the anti-radiation exclusion from air-to-air weapon
+      selection); the *content* landed in C5 (code `e71d8eb`): the generic `arm.json` stand-in
+      replaced by the named AGM-88C/AGM-88E (F-15EX) + Kh-31P (Su-30SM) and the CBU-87/Mk-82
+      bombs. The measured stand-off-suppression baseline is in the CHANGELOG (C5) +
+      `docs/validation.md`. Naval strike stays deferred (ships are invincible by design until
+      ship damageability exists).
 - [ ] Radar sweeps/flicker and track quality over time
 - [x] **Spatial weather** (moving fronts, wind shear) — the *time-varying global* weather was done
       in D1 (2026-11-26); this is the *spatial* part: conditions that vary by **location** and/or
@@ -1187,7 +1189,9 @@ reshuffle any behavior change causes.
       north-south ridge, 10×10 grid @ 4 km cells, peak 1500 m) and `data/maps/hills.json` (an
       asymmetric hill, peak 1000 m); both load via `MapLoader` and are selectable with the
       terminal's `--map <name|path>` flag.
-- [ ] Replay files (seed + input log)
+- [x] Replay files (seed + input log) — **done 2026-12-10** (C6, code `9aa055b`):
+      `ReplayFile` records the inputs + the outcome fingerprint; `--record`/`--replay`
+      rebuild, re-run, and verify the battle reproduced byte-for-byte.
 - [x] **Web frontend (Blazor WebAssembly) — read-only viewer** — **done 2026-11-25** (milestone 1):
       `src/AirCombat.Web` runs the deterministic `AirCombat.Core` sim **in the browser** via .NET
       WebAssembly and renders the battle as an **isometric SVG** map (the ground plane as a diamond

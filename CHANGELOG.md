@@ -3,6 +3,33 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **C6 — replay files: seed + input log → byte-identical playback**
+      (2026-12-10, code `9aa055b`). The plan's replay unit — and the cheapest one the
+      determinism contract buys: a battle is fully determined by its inputs, so a replay
+      file records *how to rebuild* the session, not the session itself.
+  - **The file:** `ReplayFile` (Core) — versioned camelCase JSON (the data-file family):
+    the inputs (scenario, seed, map, weather, scale, launch-pct, sensor-pct) + the recorded
+    outcome (ticks, sim seconds, event count, result, and the `BattleFingerprint` — the
+    repo's canonical byte-identity hash, the same one the golden canary pins). The loader
+    validates every field against the same ranges the CLI enforces: a hand-edited file
+    outside them is rejected at load, not replayed into a bogus battle.
+  - **The CLI:** `--record <file>` (headless only — an interactive session's keyboard input
+    is not replayable) writes the file after the run; `--replay <file>` rebuilds from the
+    file's inputs through the same `CreateSim` path a normal run uses, re-runs, and
+    verifies: exit 0 when the recomputed fingerprint equals the recorded one ("the battle
+    reproduced byte-for-byte"), 1 on mismatch. Conflict guards: record needs
+    `--non-interactive`; record and replay are exclusive; neither combines with
+    `--validate`.
+  - **The check:** a replay that reproduces the recorded hash *is* the recorded battle (the
+    hash covers the event-type sequence, the durable final state, and the result); any
+    drift — edited inputs, changed data files, a behaviour-changing code edit — flips it
+    and the replay fails.
+  - **Tests:** Core — the capture/save/load round trip, the loader's validation ranges, and
+    the byte-identity check itself (the same inputs match; a different seed and a tampered
+    hash do not). Terminal — parse, record/replay end-to-end, and the tampered-seed
+    mismatch. Additive: no sim behaviour change, the golden is unmoved (`dd67b55d…`), no
+    band changes.
+
 - [x] **C5 — named ARM content + bombs: the HARM family replaces the placeholder**
       (2026-12-10, code `e71d8eb`). The plan's named-weapon unit: the generic `arm.json`
       placeholder (a 150 km range stand-in) is replaced by the named AGM-88 HARM family +

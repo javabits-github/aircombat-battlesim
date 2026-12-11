@@ -306,9 +306,19 @@ determinism fixes ride along: `FindIr()` excludes bombs and `LoadDirectory` sort
 pure-air legs are untouched — the IR lock range is unchanged). Naval strike stays deferred
 (bombs are air-to-ground, not anti-ship).
 
-### C6 — Replay files — M, low risk
+### C6 — Replay files — M, low risk — ✅ done 2026-12-10 (code `9aa055b`)
 Seed + input log → replayable session (cheap under determinism). Acceptance: record +
 playback reproduces the battle byte-for-byte.
+
+**Done:** `ReplayFile` (Core) — versioned camelCase JSON recording the inputs (scenario,
+seed, map, weather, the tuning knobs) + the recorded `BattleFingerprint` (the repo's
+canonical byte-identity hash — the same one the golden canary pins), the loader validating
+every field against the CLI's ranges. The terminal's `--record <file>` (headless only — an
+interactive session's keyboard input is not replayable) writes the file after the run;
+`--replay <file>` rebuilds through the same `CreateSim` path, re-runs, and verifies: exit 0
+when the recomputed fingerprint equals the recorded one, 1 on mismatch — a reproduced hash
+*is* the reproduced battle. Additive: no sim behaviour change, golden unmoved
+(`dd67b55d…`), no band changes.
 
 ### C7 — Radar sweeps/flicker + track quality over time — M, low risk
 The last open sensor TODO. If it changes detections, golden re-pinned (Track C rule).
@@ -346,7 +356,7 @@ issue/PR templates (overlaps A1).
 → 5. **A4** ✅ → 6. **B1** mirror extraction (keystone, measurement-first) → 7. **B2** ✅
 Pilot split → 8. **B3** ✅ constants registry → 9. **A5** doc taming (parallelizable) →
 10. **C1** decisive-end → 11. **C2** WWII guns → 12. **C4** ✅ combined-arms validation
-(SEAD leg done; naval-strike deferred to C5+) → 13. **C5** ARM content → 14. **C6**
+(SEAD leg done; naval-strike deferred to C5+) → 13. **C5** ✅ ARM content → 14. **C6** ✅
 replay → 15. **C7** radar sweeps → 16. **C8** WASM smoke → 17. **C3** residual Pk
 (optional) → 18. **D2** release binaries.
 
