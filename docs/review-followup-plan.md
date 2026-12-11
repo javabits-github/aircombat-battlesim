@@ -335,9 +335,27 @@ BVR legs reshape — each side's edge grows, the F-16's R-27 guard goes quiet; t
 SEAD legs stand byte-identical), and the GateVsLive beam-25 km lines re-pinned with their
 measured rationale (the ripple rides the data-link coasting merge; every verdict unchanged).
 
-### C8 — WASM bundle smoke test — M, low risk
+### C8 — WASM bundle smoke test — M, low risk — ✅ done 2026-12-10 (code `6e22601`)
 A headless smoke test of the *published* Blazor WASM bundle (not just the C# logic),
 so the deployed web artifact is exercised.
+
+**Done:** `WebBundleSmokeTests` (Slow, zero new deps — Process + HttpClient + a byte
+scan). (1) *Publish integrity:* the full .NET 10 WASM artifact inventory (fingerprinted
+`.wasm` assemblies incl. Core + CoreLib + the full framework set + `dotnet.native.*.wasm`
+the Mono runtime, the JS host, `.gz`/`.br` siblings for every served asset, ICU data, a
+valid `runtimeconfig`) + index.html wiring resolved (no fingerprint placeholders, SRI on
+the host script) + the embedded data byte-scanned inside the published app assembly (the
+published assemblies are true wasm binaries, not loadable PEs — the resource names are
+plain UTF-8, the lowercase data/ file names per the LogicalName convention). (2)
+*Dev-server serving:* the real `dotnet run` (no launch profile — random port, so it never
+collides with a developer's own dev server) serves the app shell, the fingerprinted
+bootstrap script, the app's assets, the runtime wasm (HEAD), and the SPA deep-link
+fallback, then the tree is torn down. **Residual (documented):** nothing *executes* the
+WASM in a browser — no browser tooling in this environment or CI, and the plan sized C8
+low-risk; a Playwright headless-browser test is the follow-up if in-browser execution
+ever needs pinning. Found on the way: the WebAssembly package needed a security bump to
+10.0.16 (CVE-2026-136568 — the audit's NU1903 under warnings-are-errors had broken the
+build; see the CHANGELOG).
 
 ## Track D — community & resilience
 
@@ -369,7 +387,7 @@ issue/PR templates (overlaps A1).
 Pilot split → 8. **B3** ✅ constants registry → 9. **A5** doc taming (parallelizable) →
 10. **C1** decisive-end → 11. **C2** WWII guns → 12. **C4** ✅ combined-arms validation
 (SEAD leg done; naval-strike deferred to C5+) → 13. **C5** ✅ ARM content → 14. **C6** ✅
-replay → 15. **C7** ✅ radar sweeps → 16. **C8** WASM smoke → 17. **C3** residual Pk
+replay → 15. **C7** ✅ radar sweeps → 16. **C8** ✅ WASM smoke → 17. **C3** residual Pk
 (optional) → 18. **D2** release binaries.
 
 Rationale: back up history, make the warnings/CI gates mechanical, pay down the

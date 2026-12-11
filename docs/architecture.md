@@ -43,7 +43,9 @@ The core is the single source of truth. Every front-end does exactly three thing
 
 No front-end mutates the sim, and no front-end may add dependencies to the core. The
 terminal and web front-ends are the only places in the solution allowed to take NuGet
-packages (the web viewer takes exactly one: the Blazor WASM SDK).
+packages (the web viewer takes exactly one: the Blazor WASM SDK). The web front-end's
+*published artifact* is smoke-tested, not just its logic (C8 — `WebBundleSmokeTests`:
+publish integrity + dev-server serving, including the SPA deep-link fallback).
 
 ## The simulation loop
 

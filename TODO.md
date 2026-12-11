@@ -163,8 +163,16 @@ it per the W6 convention).
       584); WWII + SEAD byte-identical. Bands re-derived a fourteenth time; golden
       re-pinned (`dd67b55d…` → `50f5a2f1…`); GateVsLive's beam-25 km lines re-pinned with
       rationale. See the CHANGELOG entry.
-- [ ] **C3, C8** — residual Pk (optional), WASM smoke — see the plan
-      for sizing + decision points
+- [x] **C8 — WASM bundle smoke** (done 2026-12-10, code `6e22601`):
+      the last substantive Track-C unit — `WebBundleSmokeTests` (Slow, zero new deps)
+      pins the *published* artifact, not just its logic: `dotnet publish` must produce the
+      complete .NET 10 WASM bundle (fingerprinted assemblies incl. Core + the Mono runtime
+      wasm, the JS host, gz/br siblings, the embedded data byte-scannable in the app wasm)
+      and the real dev server must serve it (app shell, bootstrap script, runtime wasm,
+      SPA deep-link fallback). Residual (documented): no in-browser WASM execution — no
+      browser tooling here or in CI; Playwright is the follow-up if ever needed.
+      See the CHANGELOG entry.
+- [ ] **C3** — residual Pk (optional) — see the plan for sizing + decision point 4
 - [x] **Backfill the Tier-4 exit CHANGELOG entries** (`bb98279`–`5119c3a` — done 2026-12-09: one
       backfilled entry, per-commit sub-bullets from the commit log + the W6 baseline summary)
 

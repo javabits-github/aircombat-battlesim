@@ -3,6 +3,32 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **C8 — WASM bundle smoke test: the published artifact is exercised**
+      (2026-12-10, code `6e22601`). The last substantive Track-C unit — the web
+      front-end's tests pinned its C# *logic*; these pin the *deployed artifact* itself.
+  - **Publish integrity** (`Publish_Produces_A_Complete_Web_Bundle`, Slow): `dotnet
+    publish` must produce the complete .NET 10 WASM bundle — the fingerprinted `.wasm`
+    assemblies (app + Core + CoreLib + the full framework set + `dotnet.native.*.wasm`,
+    the Mono runtime), the JS host (`blazor.webassembly`, `dotnet.runtime/native`),
+    `.gz` + `.br` siblings for every served asset, the ICU data, a valid `runtimeconfig`
+    (net10.0), and index.html with the wiring resolved (no fingerprint placeholders, SRI
+    on the host script). The embedded data is byte-scanned inside the published app
+    assembly — the published assemblies are true wasm binaries (not loadable PEs), and
+    the resource names are plain UTF-8 (the lowercase data/ file names, per the csproj's
+    LogicalName convention).
+  - **Dev-server serving** (`Dev_Server_Serves_The_Viewer`, Slow): the real `dotnet run`
+    (no launch profile — launchSettings pins 5164, which a developer's own dev server may
+    hold; the test takes the random port WasmAppHost announces) must serve the app shell
+    (`<div id="app">`), the fingerprinted bootstrap script, the app's own assets, the
+    runtime wasm (HEAD), and the **SPA deep-link fallback**
+    (`StaticWebAssetSpaFallbackEnabled` — an unknown route serves the shell, not a 404),
+    then the process tree is torn down.
+  - **Zero new dependencies** — Process + HttpClient + a byte scan; both tests are Slow
+    (~10 s together). **Residual gap (documented):** nothing *executes* the WASM in a
+    browser — no browser tooling in this environment or CI, and the plan sized C8
+    low-risk; a Playwright headless-browser test is the follow-up if in-browser execution
+    ever needs pinning.
+
 - [x] **Security: the WebAssembly package bump — CVE-2026-136568**
       (2026-12-10, code `7462311`). The NuGet audit database gained a high-severity
       advisory the same day (GHSA-rqwp-67g9-2w53 / CVE-2026-136568 — ASP.NET Core
