@@ -116,7 +116,7 @@ content-preserving by construction + a whitespace-strip equality check.
 
 **Rule for every B unit:** full suite green **and** golden byte-identical (no re-pin).
 
-### B1 — De-duplicate the gate↔flyout defender policy (the keystone) — M–L, HIGH risk
+### B1 — De-duplicate the gate↔flyout defender policy (the keystone) — M–L, HIGH risk — ✅ DONE 2026-12-09 (`34dee49` + the card extraction)
 The gate (`MissileKinematics.NoEscapeRange`/`SearchNoEscape`) re-implements the defender
 evasion *policy* the live `BfmController` flies (break-vs-dive F-pole decision, notch
 hold, phase timing); sync is enforced by comments only, and T4.3(d) had to update both
@@ -132,6 +132,28 @@ cross-check still passes **and** the golden is byte-identical. Seams:
 `NoEscapeRange` (509), `SearchNoEscape` (566). **If a pure extraction proves impossible
 without a behavior change, that is a finding** (the two have drifted) — document and
 escalate as a decision point.
+
+**Landed as** `34dee49` (the measurement baseline) + the card extraction. Measurement-first
+as specified: an inert trace hook on `MissileKinematics.Intercept` (the gate records its
+defender's age/pos/speed/climb per step only when traced — the simulation never traces,
+the golden untouched) + `DefenderPolicyCrossCheckTests`, a 12-geometry sweep (AIM-120D/
+AIM-9X × head-on/tail/beam × 10/25 km) pinning the measured gate-vs-live agreement:
+**verdict agreement 8/12** — the gate is conservative on three head-on shots it would
+refuse that the fly-out reaches, and optimistic on one (a guidance-law divergence — the
+PN law cannot convert a 90° beam); the divergence is verdict-level, not trajectory-level.
+Then the extraction: the new `AI.DefenderProfile` policy card (phase timing from
+`Maneuvers.Duration` — single source; the climb rules; the combat-altitude floor; the
+`acos(1/n)` hard-bank skeleton) consumed by both sides — the gate drops its six private
+constants, the live `BfmController`/`Aircraft` read the card; `FlightModel`'s own bank
+resolution stays (the *realization* side, not a policy consumer), and the
+integration-fidelity split (live: full flight model + skill-scaled reaction; gate: the
+two-body model + the fixed 0.5 s reflex) is deliberate and kept. The escalation clause
+did **not** fire: all 12 pinned lines and the golden came out byte-identical — a pure
+extraction (the drift the cross-check measures is *within* the policy: the maneuver
+subset, the MAW timing, not the constants) — plus 6 new `DefenderProfileTests`. Findings
++ three decision points (the lift-cap gap, the policy subset, the MAW band — each a
+deliberate model change: re-pin the cross-check, re-run the matrix) are in validation.md's
+gate section.
 
 ### B2 — Split `Pilot.cs` — M, medium risk — ✅ DONE 2026-12-09
 2,242 lines / 57 methods, no regions. Split along existing seams into collaborators:
