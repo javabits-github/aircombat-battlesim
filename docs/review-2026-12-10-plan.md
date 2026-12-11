@@ -3,7 +3,7 @@
 Status: **proposed 2026-12-10.** Derived from [`review-2026-12-10.md`](review-2026-12-10.md).
 It absorbs the three units left open by the 2026-12-09 plan (`review-followup-plan.md`):
 **C3 → Track F**, **D1 → E3**, **D2 → E1**. Everything else there is ✅ done.
-**Phase 0 in flight:** J3 ✅ 2026-12-10, E4 ✅ `31f1e9b`.
+**Phase 0 in flight:** J3 ✅ 2026-12-10, E4 ✅ `31f1e9b`, E1 ✅ `17cfab0`.
 
 The review's verdict: *the engineering is A− and the culture is excellent — deterministic,
 honest-sensing, self-critical — but the missile endgame is red, the airframe data is coarse,
@@ -84,13 +84,20 @@ plus the CHANGELOG link — not a chronicle. Chronicles go to the CHANGELOG /
 
 **Rule:** no simulation behavior changes; the golden is untouched.
 
-### E1 — Release binaries + a `dotnet tool` (D2) — S–M, low risk
+### E1 — Release binaries + a `dotnet tool` (D2) — S–M, low risk — ✅ DONE 2026-12-10 (`17cfab0`)
 **Why:** "play" currently means "install a .NET 10 SDK". **What:** self-contained,
 single-file terminal builds for `linux-x64`, `win-x64`, `osx-arm64` (and `osx-x64` if
 cheap), published by a release workflow on tag; plus `dotnet tool install` packaging of the
 terminal. **Acceptance:** a downloaded binary runs the canonical `--non-interactive
 --ticks` battle on a machine with no .NET installed; `--version` prints the tag; the
 release page carries the three artifacts and the checksums. **Deps:** E4 (versioning).
+
+**Done:** the terminal packs as a .NET tool (command `aircombat`, data inside the
+package); `scripts/publish-release.sh` produces the four self-contained builds +
+checksums and runs the acceptance battle with no .NET on PATH (passed — osx-x64 was
+cheap, so it ships too); `scripts/create-release.sh` cuts the page via the Gitea API
+(needs `GITEA_TOKEN`; the tag workflow runs it when the secret is set). The first cut
+is the `v0.1.0` act. Code `17cfab0`; see the CHANGELOG.
 
 ### E2 — Host the WASM viewer — XS–S, low risk
 **Why:** the viewer is already a static bundle; a URL is worth more than any feature for
@@ -357,7 +364,7 @@ deliberately broken model. **Deps:** decision 1 (epoch cadence).
    (Pages + matrix support are exactly what E2/E5/J4 need); stays Linux-only if the mirror
    is not GitHub. Affects E3, E5, J4.
 4. **Release form.** *Recommend both*: self-contained binaries for players, a `dotnet tool`
-   for developers. Affects E1.
+   for developers. Affects E1. **Adopted 2026-12-10 (both forms); landed in E1.**
 5. **Mirror destination.** *Recommend GitHub* (community + Pages + Actions); Codeberg is the
    fallback; a backup-only remote is the minimum. Affects E2, E3, J4.
 6. **Ships.** *Recommend arm and damage them* — it is the only way "combined arms" is true.

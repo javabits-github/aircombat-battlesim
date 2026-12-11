@@ -9,7 +9,8 @@
 >
 > **Update rule (the plan's definition of done):** a unit that moves the model, an anchor,
 > a knob, or a decision updates this page in the same commit.
-> Last updated: 2026-12-10 — created by J3.
+> Last updated: 2026-12-10 — created by J3; updated by E4 (versioning) and E1
+> (release binaries + tool; decision 4 adopted).
 
 ## What this is
 
@@ -131,7 +132,7 @@ Eight decision points in the plan — resolve before the unit that needs them:
 3. **CI platform for the browser/Windows legs** — GitHub Actions on the mirror
    recommended. Open; gates E5/J4.
 4. **Release form** — both self-contained binaries for players and a `dotnet tool` for
-   developers. Open; gates E1.
+   developers. **Adopted 2026-12-10 (both forms); landed in E1** (`17cfab0`).
 5. **Mirror destination** — GitHub recommended (Codeberg fallback; a backup-only remote
    is the minimum). Open; **gates E2/E3/J4 — the nearest-term blocker.**
 6. **Ships** — arm and damage them (the only way "combined arms" is true). Open; gates I2.
@@ -142,7 +143,9 @@ Eight decision points in the plan — resolve before the unit that needs them:
 
 The live plan: [review-2026-12-10-plan.md](review-2026-12-10-plan.md) — Tracks E–K,
 phases 0–8, measurement epochs, the mid-epoch CI policy. **Phase 0 (credibility):**
-J3 (this page) → E4 versioning → E1 release binaries → E3 mirror (decision 5) → E2
-hosted viewer; live status in the plan's unit headings. Then J1 (the `WeaponsSystem`
+J3 (this page) ✅ → E4 versioning ✅ → E1 release binaries ✅ → E3 mirror (decision 5)
+→ E2 hosted viewer; live status in the plan's unit headings. The release machinery is
+ready — the first `v0.1.0` tag is the act (cutting the page needs the `GITEA_TOKEN`
+secret; without it, `scripts/create-release.sh` by hand). Then J1 (the `WeaponsSystem`
 split) owns Phase 1 alone, before the fidelity work (G data, F endgame, H environment,
 I depth).

@@ -3,6 +3,30 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **E1 — Release binaries + a `dotnet tool`** (2026-12-10, code `17cfab0`).
+      Decision 4 resolved as recommended (both forms) — "play" no longer means "install
+      the .NET 10 SDK".
+  - **Tool form:** the terminal csproj packs as a .NET tool (`PackAsTool`, command
+    `aircombat`, version from E4's single `<Version>` source) with all simulation data
+    inside the package; verified end-to-end — `dotnet tool install -g` then
+    `aircombat --version` + a battle from a non-repo cwd, no checkout needed.
+  - **Binary form:** `scripts/publish-release.sh [version]` produces the four
+    self-contained single-file terminal builds (linux-x64, win-x64, osx-arm64, osx-x64 —
+    all cross-published from one Linux host), each with `data/` beside the exe, plus the
+    nupkg and `sha256sums.txt`. Its built-in acceptance step is the plan's E1 criterion:
+    the linux binary runs the canonical 20000-tick battle on a stripped PATH with no
+    .NET installed — passed.
+  - **Release page:** `scripts/create-release.sh <tag>` cuts the page on the Gitea host
+    via its REST API (description = E4's CHANGELOG-delta notes, so page and CHANGELOG
+    can't disagree; uploads every artifact) — needs `GITEA_TOKEN`; `release.yml` runs it
+    on `v*` tags when the secret is set, and warns + skips (cut by hand) when it isn't.
+    The first cut is the `v0.1.0` act.
+  - README: the no-SDK path (download + unpack + run) + the tool install + `--version`
+    in the options table; AGENTS: the three new commands; `artifacts/` gitignored.
+  - Behavior-preserving (E-track rule): no simulation change; golden untouched. Build
+    warning-free; fast suite 1,149/0; tool install, non-repo battle, and the binary
+    acceptance all verified end-to-end.
+
 - [x] **E4 — Versioning + release notes: one version source, surfaced everywhere**
       (2026-12-10, code `31f1e9b`). The plan's Phase 0 versioning unit — binaries
       without versions are not supportable (the review's adoption finding).
