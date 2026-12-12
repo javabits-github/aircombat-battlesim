@@ -18,6 +18,7 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000  
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --record battle.acrep  # record a replay file
 dotnet run --project src/AirCombat.Terminal -- --replay battle.acrep                     # replay + verify byte-identity
 dotnet run --project src/AirCombat.Web                      # web viewer (Blazor WASM; open the printed http://localhost:… URL)
+dotnet publish src/AirCombat.Web -c Release -o bundle && (cd tests/browser && npm ci && npx playwright install chromium && npm test)   # E5 in-browser smoke (opt-in; see tests/browser/README.md)
 https://javabits-github.github.io/aircombat-battlesim/      # the deployed viewer (E2: GitHub Pages, via .github/workflows/pages.yml)
 dotnet run --project tools/AirCombat.MapGen -- --name "My Map" --lat 37.5 --lon 26.7   # generate a map (real SRTM elevation) + SVG preview
 dotnet pack src/AirCombat.Terminal -c Release               # the dotnet tool package (E1; command: `aircombat`)
@@ -27,14 +28,15 @@ scripts/mirror.sh                                           # push main + tags t
 scripts/restore-drill.sh                                    # verify the mirror can stand in for the origin (E3)
 ```
 
-The full-battle tests — the 80k-tick `BattleSmokeTests` canaries, the 10k-tick `TacViewExporterTests` projectile test, the `SeadBattleTests` canary, the scale benchmark, the T3.5 validation-matrix canaries (`OutcomeDistributionTests`: the four canonical matchups at the cadence's seed count), and the T4.1(f/e) mutation checks (`MutationCheckTests`: one canonical matchup (F16vMig29) × 100 seeds against two deliberately degraded missile catalogs — a zeroed motor and a halved motor) — are tagged `[Trait("Category", "Slow")]`. The two mutation checks also carry `Category=Nightly` (J5). Also Slow: the two C8 web-bundle smoke tests (`WebBundleSmokeTests` — publish integrity + dev-server serving of the web front-end; ~10 s, no battle ticks).
+The full-battle tests — the 80k-tick `BattleSmokeTests` canaries, the 10k-tick `TacViewExporterTests` projectile test, the `SeadBattleTests` canary, the scale benchmark, the T3.5 validation-matrix canaries (`OutcomeDistributionTests`: the four canonical matchups at the cadence's seed count), and the T4.1(f/e) mutation checks (`MutationCheckTests`: one canonical matchup (F16vMig29) × 100 seeds against two deliberately degraded missile catalogs — a zeroed motor and a halved motor) — are tagged `[Trait("Category", "Slow")]`. The two mutation checks also carry `Category=Nightly` (J5). Also Slow: the two C8 web-bundle smoke tests (`WebBundleSmokeTests` — publish integrity + dev-server serving of the web front-end; ~10 s, no battle ticks). E5/J4 closed C8's residual (nothing *executes* the WASM in CI): `tests/browser`'s Playwright smoke boots the published bundle in headless Chromium — HUD frame advances, console clean. It is a Node project, not a .NET one (`dotnet test` never touches it), and runs mirror-only in CI; opt-in locally per its README.
 
-CI is three tiers (J5): the `fast` job (`--filter "Category!=Slow"`, ~1 min) and the `canaries` job (`Category=Slow&Category!=Nightly` + `AIRCOMBAT_MATRIX_SEEDS=20` — the deterministic 20-seed PR subset of the validation matrix) on every push/PR; the `full` job (no filter — the 100-seed baseline and the mutation checks) nightly at 03:17 UTC and on `workflow_dispatch`, which is also the epoch boundary's close-out run and the pre-release gate in `release.yml`. `AIRCOMBAT_MATRIX_SEEDS` selects the matrix cadence (unset = 100); the pins for both live in `MatrixPins`.
+CI is three tiers (J5): the `fast` job (`--filter "Category!=Slow"`, ~1 min) and the `canaries` job (`Category=Slow&Category!=Nightly` + `AIRCOMBAT_MATRIX_SEEDS=20` — the deterministic 20-seed PR subset of the validation matrix) on every push/PR; the `full` job (no filter — the 100-seed baseline and the mutation checks) nightly at 03:17 UTC and on `workflow_dispatch`, which is also the epoch boundary's close-out run and the pre-release gate in `release.yml`. `AIRCOMBAT_MATRIX_SEEDS` selects the matrix cadence (unset = 100); the pins for both live in `MatrixPins`. Two more legs are **mirror-only** (decision 3): the `golden-windows` job runs the cross-platform determinism check on Windows (the platform that produced the golden), and `.github/workflows/browser.yml` runs the E5 in-browser smoke. Both skip on the origin.
 
 The repo lives on Gitea (`origin`), mirrored to GitHub (`github` remote — `scripts/mirror.sh`
 pushes `main` + tags; the restore procedure is `docs/restore.md`); CI (`.github/workflows/ci.yml`)
 runs the fast suite + the canaries and the 20-seed matrix subset on every push to `main`
-and on PRs, and the full 100-seed baseline nightly. `dotnet build` is the
+and on PRs, and the full 100-seed baseline nightly; `golden-windows` and the browser smoke
+(`browser.yml`, E5) run on the mirror only (decision 3/J4). `dotnet build` is the
 source of truth for "does it compile".
 
 ## Solution layout
@@ -48,6 +50,7 @@ source of truth for "does it compile".
 | `tests/AirCombat.Terminal.Tests` | xunit tests for the terminal front-end (projection, frame structure, command handling, frame fitting, CLI). |
 | `tests/AirCombat.Web.Tests` | xunit tests for the web front-end's C# logic (embedded data loading, projection, rendering rules, sim→frame bridge, determinism) + the C8 published-bundle smoke tests (publish integrity, dev-server serving). |
 | `tests/AirCombat.MapGen.Tests` | xunit tests for the map generator's pure logic (CLI parsing, cell geometry, grid→JSON round-trip, elevation sources, preview). |
+| `tests/browser` | Node/Playwright smoke (E5/J4, opt-in): boots the **published** WASM viewer in headless Chromium — HUD frame advances, console clean. Not a .NET project; `dotnet test` never touches it. Runs mirror-only in CI. |
 | `tools/AirCombat.MapGen` | Console tool: generate a `data/maps/*.json` map (real SRTM elevation via OpenTopoData, or a local grid file) + an elevation-shaded SVG preview. References Core; no NuGet deps. |
 | `data/aircraft/` | 34 aircraft model JSON files across three eras: the Fencer + 17 modern (F-35C/A, F-22, F-15EX, F-16, F/A-18F, Typhoon, Rafale, Gripen, Su-35, Su-30SM, Su-34, MiG-29, MiG-31, MiG-35, J-20, J-10C), 8 WWII props (P-51D, Spitfire, Corsair, Yak-9, Bf 109, Fw 190, Zero, Bf 110), 8 cold-war jets (F-86F, F-4C, F-5E, F-104S, MiG-15, MiG-21, Su-15, MiG-23). Each names its default missiles. |
 | `data/missiles/` | 29 missile type JSON files (four generics — IR, SARH, ARH, SAM — + twenty-five named real-world weapons, incl. the cold-war AIM-9B/AIM-7B/AIM-4C/R-3/R-5 and the C5 named ARM family AGM-88C/AGM-88E/Kh-31P + the CBU-87/Mk-82 bombs, `isBomb`-flagged). A new missile is a new file here. |

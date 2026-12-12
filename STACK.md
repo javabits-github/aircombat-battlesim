@@ -16,6 +16,7 @@
 | `tests/AirCombat.Terminal.Tests` | xunit | Terminal renderer + game-loop tests |
 | `tests/AirCombat.Web.Tests` | xunit | Web front-end C# logic (embedded data loading, projection, rendering rules, sim→frame bridge) |
 | `tests/AirCombat.MapGen.Tests` | xunit | Map generator pure logic (CLI parsing, cell geometry, grid→JSON round-trip, elevation sources, preview) |
+| `tests/browser` | Playwright (Node) | E5/J4: boots the **published** WASM viewer in headless Chromium — HUD frame advances, console clean. Opt-in, mirror-only in CI; not a .NET project |
 
 ## Dependencies
 - **AirCombat.Core: zero NuGet dependencies.** BCL only — `System.Text.Json` (maps, aircraft models), `System.Random` (determinism).
@@ -23,6 +24,9 @@
 - **AirCombat.Web:** references Core + `Microsoft.AspNetCore.Components.WebAssembly` (the only NuGet package in the solution). The `data/aircraft`, `data/missiles` and `data/maps` JSON ship as embedded resources — a browser has no filesystem.
 - **AirCombat.MapGen:** references Core only; no NuGet dependencies.
 - **Tests:** xunit + Microsoft.NET.Test.Sdk.
+- **Browser smoke (E5/J4):** `tests/browser` — Playwright (`@playwright/test` pinned,
+  lockfile committed). CI-only/opt-in: not part of `AirCombat.slnx`, so the zero-NuGet /
+  no-toolchain convention for the .NET build is untouched.
 
 ## Key technical choices
 - **Deterministic fixed-timestep simulation** (seeded RNG, 0.1 s ticks) → battles are replayable and unit-testable.
@@ -37,9 +41,10 @@ The full rationale and the tick order / determinism contract are in [`docs/archi
 ```
 dotnet build            # build everything (AirCombat.slnx)
 dotnet test             # run the full test suite
-dotnet test --filter "Category!=Slow"   # quick loop: skip the 7 full-battle tests (80k/10k-tick ones)
+dotnet test --filter "Category!=Slow"   # quick loop: skip the full-battle tests (80k/10k-tick ones)
 dotnet run --project src/AirCombat.Terminal                 # play (interactive)
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000   # headless battle + summary
 dotnet run --project src/AirCombat.Web                      # web viewer (open the printed http://localhost:… URL)
 dotnet run --project tools/AirCombat.MapGen -- --name "My Map" --lat 37.5 --lon 26.7   # generate a map (real SRTM elevation) + SVG preview
+dotnet publish src/AirCombat.Web -c Release -o bundle && (cd tests/browser && npm ci && npx playwright install chromium && npm test)   # opt-in in-browser smoke (E5/J4)
 ```

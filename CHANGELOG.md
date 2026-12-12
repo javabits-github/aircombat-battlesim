@@ -3,6 +3,38 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **J4 — CI: Windows golden leg + the Playwright job** (2026-12-12, code `dbaf533`).
+      The two CI legs decision 3 recommended, both **mirror-only** (the Gitea runner is
+      Linux and the browser image lives on GitHub Actions): the cross-platform determinism
+      check now runs on the platform that produced the golden, and the published WASM
+      finally executes in a browser — E5, C8's residual. **No C# changed**; the golden and
+      the fast suite are untouched (1,163/0, build warning-free).
+  - **Windows golden leg** (`ci.yml` → `golden-windows`): the golden constant was computed
+    on Windows; the Linux `canaries` leg proves Linux still matches it, and this job proves
+    the platform that produced it still does. Only the golden facts run (Core + test
+    project — the WASM toolchain is not part of the check). The matrix is split across
+    workflow jobs on purpose (running every canary on Windows would quadruple the gate for
+    one test), and `runs-on` resolves to `ubuntu-latest` on the origin, so the guard skips
+    the job instead of parking forever on an unknown label (verified: skipped at Gitea, not
+    pending).
+  - **In-browser smoke** (E5 — `.github/workflows/browser.yml` + `tests/browser/`): publishes
+    the same bundle E2 deploys, serves it with a MIME-correct static host (`serve.mjs` —
+    `application/wasm`, 404 on missing files, and deliberately **no SPA route fallback**:
+    Pages is static and `StaticWebAssetSpaFallbackEnabled` is false, so the job exercises
+    what the deploy actually serves), and boots it in headless Chromium. The test asserts the
+    shell comes from the WASM (title + E4's version chip), a live frame (HUD clock advancing,
+    the five stat rows, the squadron list, the ground diamond, a projected aircraft dart),
+    and a clean console — a runtime break (missing .wasm, JS-host regression, interop
+    failure) turns the page red. Failure artifacts (screenshot + trace) upload on red.
+  - **Opt-in locally, dependency-free for the .NET loop:** the Node project is not part of
+    `AirCombat.slnx`; `dotnet build`/`dotnet test` never touch it. The toolchain and the
+    "prove it catches a broken bundle" recipe live in `tests/browser/README.md`.
+  - **Acceptance measured:** the browser test passes on main's published bundle (**3.0 s**)
+    and fails on a copy with the runtime wasm removed (**30.4 s** — the app never boots and
+    the 404 is logged); the golden facts run 2/2 (3 s); the fast job stays ~1 min (untouched);
+    `npm ci` from the committed lockfile works (Playwright 1.66.0 pinned). Both new legs
+    first execute on the next mirror sync; at Gitea both correctly skip.
+
 - [x] **J5 — Suite runtime: PR subset + nightly full** (2026-12-12, code `69401bd`). The
       every-push suite ran the full 100-seed validation matrix plus both mutation checks
       (~10 min in CI). The PR gate is now a fixed 20-seed slice of the same baseline plus

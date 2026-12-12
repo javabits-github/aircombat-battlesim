@@ -45,7 +45,10 @@ No front-end mutates the sim, and no front-end may add dependencies to the core.
 terminal and web front-ends are the only places in the solution allowed to take NuGet
 packages (the web viewer takes exactly one: the Blazor WASM SDK). The web front-end's
 *published artifact* is smoke-tested, not just its logic (C8 — `WebBundleSmokeTests`:
-publish integrity + dev-server serving, including the SPA deep-link fallback).
+publish integrity + dev-server serving, including the SPA deep-link fallback), and since
+J4/E5 it is also executed end-to-end in a browser: `tests/browser`'s Playwright smoke boots
+the published bundle in headless Chromium — the HUD frame advances and the console stays
+clean (mirror-only in CI; opt-in locally).
 
 ## The simulation loop
 

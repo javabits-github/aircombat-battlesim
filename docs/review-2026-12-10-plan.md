@@ -141,12 +141,16 @@ terminal `--version` + the web HUD chip; `scripts/release-notes.sh` + `release.y
 release *page* (binaries + checksums + the tool) is E1's, on top of the workflow. Code
 `31f1e9b`; see the CHANGELOG.
 
-### E5 — In-browser smoke test (C8's residual) — M, medium risk
+### E5 — In-browser smoke test (C8's residual) — M, medium risk — ✅ DONE 2026-12-12 (`dbaf533`)
 **Why:** nothing executes the WASM in a browser; a runtime break ships silently. **What:** a
 Playwright headless test (CI-only job, opt-in locally) that loads the published viewer, waits
 for the first rendered frame/HUD value, and asserts no console errors. **Acceptance:** the
 test fails on a deliberately broken bundle and passes on `main`; documented as an optional
 job so the local fast loop stays dependency-free. **Deps:** E2, decision point 3.
+
+**Done:** landed with J4 (`dbaf533`): `tests/browser` (Playwright, Node) + `browser.yml` —
+see J4's Done block. The residual is closed: the published WASM now executes in a browser in
+CI (mirror-only; locally opt-in, so the .NET loop stays dependency-free).
 
 ---
 
@@ -326,10 +330,22 @@ updated by the definition of done.
 decisions sections and the DoD update rule; linked from the README (first in the doc
 index) and AGENTS.md. See the CHANGELOG.
 
-### J4 — CI: Windows golden leg + the Playwright job — M, medium risk
+### J4 — CI: Windows golden leg + the Playwright job — M, medium risk — ✅ DONE 2026-12-12 (`dbaf533`)
 **What:** add the Windows runner (matrix) for the golden check, and E5's browser job as an
 opt-in workflow. **Acceptance:** both legs green; the fast job stays under ~3 min.
 **Deps:** E3 (host with matrix support), decision 3.
+
+**Done:** two mirror-only legs. The Windows golden check is a `golden-windows` job in
+`ci.yml` (the platform that produced the golden still produces it; the matrix is split
+across workflow jobs — only the golden runs on Windows — and `runs-on` resolves to
+`ubuntu-latest` on the origin, so the guard skips it instead of parking on an unknown
+label; verified: skipped at Gitea). E5's browser job is a separate `browser.yml` workflow:
+it publishes the same bundle E2 deploys, serves it with a MIME-correct static host
+(`tests/browser/serve.mjs`), and boots it in headless Chromium — the HUD clock advances,
+the map/squadron panels render, and the console stays clean; failure artifacts upload on
+red. Measured: the browser test passes on the published bundle (3.0 s) and fails on a
+deliberately broken copy (runtime wasm removed — the app never boots); the golden facts
+2/2; the fast job stays ~1 min (untouched). See the CHANGELOG.
 
 ### J5 — Suite runtime: PR subset + nightly full — S–M, low risk — ✅ DONE 2026-12-12 (`69401bd`)
 **What:** per-PR runs a fixed 20-seed subset per engagement (deterministic, same ratio
@@ -404,7 +420,8 @@ the 100-seed sets are unchanged. See the CHANGELOG.
 3. **CI platform for the browser/Windows legs.** *Recommend GitHub Actions on the mirror*
    (Pages + matrix support are exactly what E2/E5/J4 need); stays Linux-only if the mirror
    is not GitHub. Affects E3, E5, J4. **Unblocked 2026-12-11** — the mirror *is* GitHub
-   (decision 5), so the recommendation stands; decide at E5/J4.
+   (decision 5), so the recommendation stands; decide at E5/J4. **Adopted 2026-12-12;
+   landed in J4** (`dbaf533`) — both legs are mirror-only jobs; the origin stays Linux.
 4. **Release form.** *Recommend both*: self-contained binaries for players, a `dotnet tool`
    for developers. Affects E1. **Adopted 2026-12-10 (both forms); landed in E1.**
 5. **Mirror destination.** *Recommend GitHub* (community + Pages + Actions); Codeberg is the
@@ -425,7 +442,7 @@ E1's acceptance needs E4's `--version`, and E2 needs E3's host — both now in p
 **Phase 1 — the WeaponsSystem split (weeks 2–4):** J1 ✅ `35748f5` — it was an L and
 owned its phase (four careful commits, like B2). Next: Phase 2.
 **Phase 2 — operations (weeks 4–5):** J2 `MissileKinematics` split ✅ `c03faa3` → J5 PR
-subset + nightly full ✅ `69401bd` → J4 Windows golden leg + Playwright → G5
+subset + nightly full ✅ `69401bd` → J4 Windows golden leg + Playwright ✅ `dbaf533` → G5
 data-completeness tests.
 **Phase 3 — data first (weeks 5–7):** G1 aspect RCS → G2 IRST → G4 EM validation.
 **Phase 4 — the flight model (weeks 7–9):** G3 mass-as-state → H1 air-to-air horizon →

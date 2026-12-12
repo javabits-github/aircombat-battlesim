@@ -9,8 +9,8 @@
 >
 > **Update rule (the plan's definition of done):** a unit that moves the model, an anchor,
 > a knob, or a decision updates this page in the same commit.
-> Last updated: 2026-12-10 — created by J3; updated by E4 (versioning) and E1
-> (release binaries + tool; decision 4 adopted).
+> Last updated: 2026-12-12 — created by J3; updated by E4 (versioning), E1 (release
+> binaries + tool), J5 (CI cadences), and J4 (CI legs; decision 3 adopted).
 
 ## What this is
 
@@ -129,8 +129,9 @@ Eight decision points in the plan — resolve before the unit that needs them:
 2. **F5 re-anchor policy** — a two-outcome exit (meet the floor, or replace with a
    sourced range + a published physics argument; never a silent edit). Open; gates the
    end of Track F.
-3. **CI platform for the browser/Windows legs** — GitHub Actions on the mirror
-   recommended. Open; gates E5/J4. Unblocked — the mirror *is* GitHub (decision 5).
+3. **CI platform for the browser/Windows legs** — GitHub Actions on the mirror.
+   **Adopted 2026-12-12; landed in J4** (`dbaf533`): the Windows golden leg and the
+   browser smoke are mirror-only jobs; the origin stays Linux.
 4. **Release form** — both self-contained binaries for players and a `dotnet tool` for
    developers. **Adopted 2026-12-10 (both forms); landed in E1** (`17cfab0`).
 5. **Mirror destination** — GitHub recommended (Codeberg fallback; a backup-only remote
@@ -150,7 +151,10 @@ Phase 0 is complete; live status in the plan's unit headings. CI is three
 tiers as of J5 (`69401bd`): `fast` + `canaries` (the Slow canaries and the
 deterministic 20-seed matrix subset) on every push/PR, and `full` (the 100-seed
 baseline + mutation checks) nightly and on dispatch. The PR gate measured
-1m 02s locally against the old every-push full job's ~10 min. The
+1m 02s locally against the old every-push full job's ~10 min. On the mirror,
+J4 (`dbaf533`) adds two legs: the Windows golden fingerprint (`golden-windows`) and
+the in-browser smoke (`browser.yml` + `tests/browser`, E5 — C8's residual); both
+skip on the origin. The
 release machinery is ready — the first `v0.1.0` tag is the act (cutting the page needs
 the `GITEA_TOKEN` secret; without it, `scripts/create-release.sh` by hand). The repo is
 off-site: the GitHub mirror carries the full history (`docs/restore.md`). **Phase 1 is
@@ -159,6 +163,7 @@ with the public surface preserved and the golden byte-identical (`35748f5`). **P
 under way:** J2 split `MissileKinematics.cs` (1,048 → 82-line facade + `MissileAero`,
 `MissileEnvelope`, `MissileIntercept`) with the gate-vs-live PIN lines untouched
 (`c03faa3`); J5 moved the 100-seed matrix and the mutation checks to a nightly baseline and
-made the PR gate a 20-seed subset plus the canaries (`69401bd`); next are J4 (Windows
-golden leg + Playwright) and the data-completeness tests (G5) — before the fidelity work
-(G data, F endgame, H environment, I depth).
+made the PR gate a 20-seed subset plus the canaries (`69401bd`); J4 added the mirror-only
+Windows golden leg and the in-browser smoke — C8's residual, closed (`dbaf533`); next is
+the data-completeness tests (G5) — before the fidelity work (G data, F endgame, H
+environment, I depth).

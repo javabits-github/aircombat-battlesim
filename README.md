@@ -186,7 +186,9 @@ canaries (the 80k/10k-tick ones) and the validation matrix are tagged `[Trait("C
 "Slow")]`; `dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop.
 CI (`.github/workflows/ci.yml`) is three tiers: `fast` and `canaries` — the Slow tests plus
 the deterministic 20-seed validation subset — on every push to `main` and on PRs, and
-`full` (the 100-seed matrix + mutation checks) nightly and before a release.
+`full` (the 100-seed matrix + mutation checks) nightly and before a release. The published
+viewer is also executed in a browser on the mirror (`tests/browser`, J4/E5 — opt-in
+locally; see its README).
 
 ## Documentation
 

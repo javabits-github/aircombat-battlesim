@@ -169,8 +169,9 @@ it per the W6 convention).
       complete .NET 10 WASM bundle (fingerprinted assemblies incl. Core + the Mono runtime
       wasm, the JS host, gz/br siblings, the embedded data byte-scannable in the app wasm)
       and the real dev server must serve it (app shell, bootstrap script, runtime wasm,
-      SPA deep-link fallback). Residual (documented): no in-browser WASM execution — no
-      browser tooling here or in CI; Playwright is the follow-up if ever needed.
+      SPA deep-link fallback). Residual (closed by J4/E5, code `dbaf533`): in-browser WASM
+      execution now runs in CI — `tests/browser` (Playwright, mirror-only) boots the
+      published viewer in headless Chromium.
       See the CHANGELOG entry.
 - [ ] **The 2026-12-10 review's plan** — `docs/review-2026-12-10-plan.md` (Tracks E–K +
       decision points + execution order). It absorbs the three units left open here: **C3 →

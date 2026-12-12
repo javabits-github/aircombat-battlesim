@@ -12,6 +12,11 @@ AIRCOMBAT_MATRIX_SEEDS=20 dotnet test --filter "Category=Slow&Category!=Nightly"
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 ```
 
+The in-browser smoke is opt-in (E5/J4): publish the web bundle first
+(`dotnet publish src/AirCombat.Web -c Release -o bundle`), then
+`cd tests/browser && npm ci && npx playwright install chromium && npm test` — see its
+README. Node is not part of the .NET build.
+
 ## The definition of done (every change)
 
 - Code + tests + docs + a `CHANGELOG.md` entry.
@@ -22,6 +27,9 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
   (CI's `canaries` job: the Slow canaries + the 20-seed validation subset — run it locally
   as `AIRCOMBAT_MATRIX_SEEDS=20 dotnet test --filter "Category=Slow&Category!=Nightly"`).
   The full 100-seed baseline runs nightly and at the epoch boundary (J5).
+- When a front-end or publish change lands, the viewer must still boot in a browser:
+  CI's mirror-only browser job (E5/J4, `tests/browser`) executes the published WASM;
+  run it locally as above if you touched the front-end.
 - **Golden discipline.** The sim is deterministic and pinned by a fingerprint
   (`DeterminismTests.ModernBattle_Hashes_To_The_Golden`):
   - *Behavior-preserving change* (refactor, tooling, docs): the golden must stay
