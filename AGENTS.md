@@ -11,7 +11,8 @@ See `STACK.md` for the full stack, `TODO.md` for the current task breakdown, and
 ```
 dotnet build            # build the whole solution (AirCombat.slnx)
 dotnet test             # run the xunit suite (tests/AirCombat.Core.Tests)
-dotnet test --filter "Category!=Slow"   # quick run: skip the 8 full-battle tests (the 80k/10k-tick ones)
+dotnet test --filter "Category!=Slow"   # quick run: skip the full-battle tests (the 80k/10k-tick ones)
+AIRCOMBAT_MATRIX_SEEDS=20 dotnet test --filter "Category=Slow&Category!=Nightly"   # what CI's PR gate runs (canaries + 20-seed matrix subset)
 dotnet run --project src/AirCombat.Terminal                 # play (interactive)
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000   # headless battle + summary
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --record battle.acrep  # record a replay file
@@ -26,11 +27,14 @@ scripts/mirror.sh                                           # push main + tags t
 scripts/restore-drill.sh                                    # verify the mirror can stand in for the origin (E3)
 ```
 
-The full-battle tests — the 80k-tick `BattleSmokeTests` canaries, the 10k-tick `TacViewExporterTests` projectile test, the `SeadBattleTests` canary, the T3.5 validation-matrix canaries (`OutcomeDistributionTests`: the three canonical matchups × 100 seeds, ~15 min — C1's decisive ends cut most battles short), and the T4.1(f/e) mutation checks (`MutationCheckTests`: one canonical matchup (F16vMig29) × 100 seeds against two deliberately degraded missile catalogs — a zeroed motor and a halved motor, ~8 min each; under C1's dry→RTB the spent wings fly home, so even the ties end early instead of running to the cap) — are tagged `[Trait("Category", "Slow")]`. Also Slow: the two C8 web-bundle smoke tests (`WebBundleSmokeTests` — publish integrity + dev-server serving of the web front-end; ~10 s, no battle ticks). `dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop; CI runs the full suite (both categories).
+The full-battle tests — the 80k-tick `BattleSmokeTests` canaries, the 10k-tick `TacViewExporterTests` projectile test, the `SeadBattleTests` canary, the scale benchmark, the T3.5 validation-matrix canaries (`OutcomeDistributionTests`: the four canonical matchups at the cadence's seed count), and the T4.1(f/e) mutation checks (`MutationCheckTests`: one canonical matchup (F16vMig29) × 100 seeds against two deliberately degraded missile catalogs — a zeroed motor and a halved motor) — are tagged `[Trait("Category", "Slow")]`. The two mutation checks also carry `Category=Nightly` (J5). Also Slow: the two C8 web-bundle smoke tests (`WebBundleSmokeTests` — publish integrity + dev-server serving of the web front-end; ~10 s, no battle ticks).
+
+CI is three tiers (J5): the `fast` job (`--filter "Category!=Slow"`, ~1 min) and the `canaries` job (`Category=Slow&Category!=Nightly` + `AIRCOMBAT_MATRIX_SEEDS=20` — the deterministic 20-seed PR subset of the validation matrix) on every push/PR; the `full` job (no filter — the 100-seed baseline and the mutation checks) nightly at 03:17 UTC and on `workflow_dispatch`, which is also the epoch boundary's close-out run and the pre-release gate in `release.yml`. `AIRCOMBAT_MATRIX_SEEDS` selects the matrix cadence (unset = 100); the pins for both live in `MatrixPins`.
 
 The repo lives on Gitea (`origin`), mirrored to GitHub (`github` remote — `scripts/mirror.sh`
 pushes `main` + tags; the restore procedure is `docs/restore.md`); CI (`.github/workflows/ci.yml`)
-runs `dotnet build` + `dotnet test` on every push to `main` and on PRs. `dotnet build` is the
+runs the fast suite + the canaries and the 20-seed matrix subset on every push to `main`
+and on PRs, and the full 100-seed baseline nightly. `dotnet build` is the
 source of truth for "does it compile".
 
 ## Solution layout

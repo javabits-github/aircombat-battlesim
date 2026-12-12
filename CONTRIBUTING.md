@@ -8,6 +8,7 @@ Short version: build clean, test green, respect the golden, log the work.
 dotnet build            # the whole solution (AirCombat.slnx) — must be warning-free
 dotnet test             # the full xunit suite
 dotnet test --filter "Category!=Slow"   # the fast loop (~1 min); CI's fast job runs this
+AIRCOMBAT_MATRIX_SEEDS=20 dotnet test --filter "Category=Slow&Category!=Nightly"   # CI's PR canaries job
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 ```
 
@@ -17,16 +18,18 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 - `dotnet build` warning-free — `Directory.Build.props` sets `TreatWarningsAsErrors`
   repo-wide, so a new warning fails the build. Fix it or suppress it consciously
   (a documented `#pragma`); never widen the setting.
-- `dotnet test --filter "Category!=Slow"` green; the full suite (Slow canaries
-  included) green before merge.
+- `dotnet test --filter "Category!=Slow"` green, and the PR gate green before merge
+  (CI's `canaries` job: the Slow canaries + the 20-seed validation subset — run it locally
+  as `AIRCOMBAT_MATRIX_SEEDS=20 dotnet test --filter "Category=Slow&Category!=Nightly"`).
+  The full 100-seed baseline runs nightly and at the epoch boundary (J5).
 - **Golden discipline.** The sim is deterministic and pinned by a fingerprint
   (`DeterminismTests.ModernBattle_Hashes_To_The_Golden`):
   - *Behavior-preserving change* (refactor, tooling, docs): the golden must stay
     **byte-identical**. A moved golden here means the change leaked behavior — fix it.
   - *Behavior-changing change* (physics, AI, weapons, data): re-pin the golden **in the
-    same commit** with the rationale, re-derive the `ValidationBands` (±20%), update the
-    `OutcomeDistributionTests` pins (they fail on purpose when a validation gap closes),
-    and update `docs/validation.md`.
+    same commit** with the rationale, re-derive the `ValidationBands` (±20%), re-derive
+    both `MatrixPins` tables (20- and 100-seed; they fail on purpose when a validation gap
+    closes), and update `docs/validation.md`.
 - No `pk` edits in missile JSON to hide a gate/flyout mismatch, and no external-anchor
   edits that merely bless a failure — a failing anchor is a documented model gap
   (the convention in `docs/validation.md` and the Tier-4 exit work).

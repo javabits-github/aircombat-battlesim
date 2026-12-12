@@ -3,6 +3,37 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **J5 — Suite runtime: PR subset + nightly full** (2026-12-12, code `69401bd`). The
+      every-push suite ran the full 100-seed validation matrix plus both mutation checks
+      (~10 min in CI). The PR gate is now a fixed 20-seed slice of the same baseline plus
+      every canary; the full matrix and the mutation checks run nightly, on dispatch, and
+      before a release. **The 100-seed pins are unchanged** — the nightly run asserts
+      exactly the same failing guard/anchor sets as before the split.
+  - **One test, two cadences.** `MatrixPins` holds the pinned failing sets keyed by seed
+    count (20 = the PR subset, seeds 1000–1019; 100 = the nightly baseline);
+    `OutcomeDistributionTests` reads `AIRCOMBAT_MATRIX_SEEDS` (default 100), so the same
+    four tests serve both jobs with no second copy and no second code path. Both
+    mismatches are reported in one failure, which is also the re-derivation measurement.
+  - **The subset is coarser, and pinned as such.** At 20 seeds the F-16vMig29 guard shows
+    three 20-battle sampling trips (the R-27 dead weapon and the AIM-9X/R-73 Pk bands) and
+    F22vSu35 one (the AIM-9X ceiling); the anchor gaps are the full baseline's. The pin
+    comments say so — the 100-seed cadence is the authority for model gaps, and both tables
+    are re-derived together at the epoch boundary.
+  - **The mutation checks are `Category=Nightly`.** They keep the 100-seed baseline because
+    the test's own rationale (a smaller sample makes the *unmutated* matrix trip sampling
+    guards, so "the matrix fails" stops being discriminating) is exactly why they cannot be
+    subsetted. `release.yml` now runs the full suite before cutting artifacts, so a release
+    still passes the plan's pre-release gate.
+  - **CI is three tiers** (`.github/workflows/ci.yml`): `fast` (`Category!=Slow`) and
+    `canaries` (`Category=Slow&Category!=Nightly` + `AIRCOMBAT_MATRIX_SEEDS=20`, **1m 02s**
+    locally) on every push/PR; `full` (no filter) nightly at 03:17 UTC and on
+    `workflow_dispatch` — which is also the epoch boundary's close-out run. The event name
+    joined the concurrency group, so a push cannot cancel the nightly.
+  - **Tests and acceptance measured:** +14 `MatrixPinsTests` (parse/default/reject +
+    coverage of every canonical engagement at both cadences). The 20-seed matrix is 40 s;
+    the 100-seed baseline 3m 22s (18/18); the mutation checks 1m 51s / 1m 45s;
+    full suite 1182/0; fast 1,163/0; build warning-free; golden untouched.
+
 - [x] **J2 — Split `MissileKinematics.cs`** (2026-12-12, code `c03faa3`). The last
       1,048-line weapon file becomes a stable facade plus three collaborators, in three
       behavior-preserving commits. **The public surface is unchanged**; the golden and the

@@ -174,18 +174,19 @@ unified entity model, and the determinism contract — is in
 dotnet test
 ```
 
-The suite (545 tests) covers the flight model (including the roll channel), sensors +
+The suite (1182 tests) covers the flight model (including the roll channel), sensors +
 data link + EW, weapons (all three AAM guidance types), the Kalman seeker,
 pilot/squadron/ground AI, the combat-maneuver library, the radio phrase system (including
 the Fox launch and Guns calls), per-airframe weapons, JSON loading, terrain, the unified
 entity model, the TacView exporter, and full-battle determinism — plus the terminal's CLI
 parsing, isometric projection, frame fitting, command handling, frame formatting, game loop,
 and console screen/input, the web front-end's data loading, projection, sim→frame bridge, SVG
-shapes, and zoom/pan view, and the map generator's OpenTopoData retry. The seven full-battle
-canaries (the 80k/10k-tick ones) are tagged `[Trait("Category", "Slow")]`;
-`dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop. CI
-(`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test` (both categories) on
-every push to `main` and on PRs.
+shapes, and zoom/pan view, and the map generator's OpenTopoData retry. The full-battle
+canaries (the 80k/10k-tick ones) and the validation matrix are tagged `[Trait("Category",
+"Slow")]`; `dotnet test --filter "Category!=Slow"` skips them for a fast iteration loop.
+CI (`.github/workflows/ci.yml`) is three tiers: `fast` and `canaries` — the Slow tests plus
+the deterministic 20-seed validation subset — on every push to `main` and on PRs, and
+`full` (the 100-seed matrix + mutation checks) nightly and before a release.
 
 ## Documentation
 

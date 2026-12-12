@@ -331,11 +331,22 @@ index) and AGENTS.md. See the CHANGELOG.
 opt-in workflow. **Acceptance:** both legs green; the fast job stays under ~3 min.
 **Deps:** E3 (host with matrix support), decision 3.
 
-### J5 — Suite runtime: PR subset + nightly full — S–M, low risk
+### J5 — Suite runtime: PR subset + nightly full — S–M, low risk — ✅ DONE 2026-12-12 (`69401bd`)
 **What:** per-PR runs a fixed 20-seed subset per engagement (deterministic, same ratio
 signal) + the fast suite and all canaries; the full 100-seed matrix and mutation checks run
 nightly and before a release. **Acceptance:** PR gate < ~10 min; nightly catches a
 deliberately broken model. **Deps:** decision 1 (epoch cadence).
+
+**Done:** `MatrixPins` (the pinned failing sets per cadence — 20 and 100 seeds) +
+`AIRCOMBAT_MATRIX_SEEDS` (default 100) let the same `OutcomeDistributionTests` serve both
+jobs; the mutation checks are `Category=Nightly` and keep the 100-seed baseline. CI is
+`fast` + `canaries` (the Slow canaries and the 20-seed subset, measured 1m 02s locally)
+on every push/PR, and `full` (the 100-seed matrix + mutation checks) nightly at 03:17 UTC
+and on `workflow_dispatch` — the epoch boundary's close-out run; `release.yml` runs the
+full suite before packaging. The 20-seed set is the coarser instrument (its F-16vMig29 and
+F22vSu35 guards pin 20-battle sampling trips that the 100-seed baseline does not), which is
+why the nightly baseline stays the merge authority. Both sets are measured, never edited;
+the 100-seed sets are unchanged. See the CHANGELOG.
 
 ---
 
@@ -413,8 +424,9 @@ deliberately broken model. **Deps:** decision 1 (epoch cadence).
 E1's acceptance needs E4's `--version`, and E2 needs E3's host — both now in place.
 **Phase 1 — the WeaponsSystem split (weeks 2–4):** J1 ✅ `35748f5` — it was an L and
 owned its phase (four careful commits, like B2). Next: Phase 2.
-**Phase 2 — operations (weeks 4–5):** J2 `MissileKinematics` split ✅ `c03faa3` → J5/J4 CI
-runtime + Windows leg → G5 data-completeness tests.
+**Phase 2 — operations (weeks 4–5):** J2 `MissileKinematics` split ✅ `c03faa3` → J5 PR
+subset + nightly full ✅ `69401bd` → J4 Windows golden leg + Playwright → G5
+data-completeness tests.
 **Phase 3 — data first (weeks 5–7):** G1 aspect RCS → G2 IRST → G4 EM validation.
 **Phase 4 — the flight model (weeks 7–9):** G3 mass-as-state → H1 air-to-air horizon →
 epoch re-measure → bands re-derived.
@@ -431,7 +443,9 @@ and 1 are behavior-preserving, so they can interleave with anything and should n
 ## Definition of done (repo's, plus this plan's)
 
 - Code + tests + docs + CHANGELOG; `dotnet build` warning-free; `dotnet test --filter
-  "Category!=Slow"` green; full suite green before merge; determinism preserved.
+  "Category!=Slow"` green; the PR gate (`fast` + the canaries and the 20-seed subset) green
+  before merge; the full 100-seed baseline green nightly and at the epoch boundary (J5);
+  determinism preserved.
 - **Behavior-preserving units (E, J):** golden byte-identical (no re-pin). A moved golden is
   a bug in the unit, not a reason to re-pin.
 - **Behavior-changing units (F, G, H, I):** golden re-pinned in the same commit; fast pins

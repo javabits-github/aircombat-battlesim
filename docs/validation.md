@@ -743,20 +743,24 @@ directory is a hard error.
 
 The same matrix runs as the Slow test category in Core (unit e), so a band violation
 fails `dotnet test` as well: the `OutcomeDistributionTests` canary runs the four
-100-seed matrices and asserts the failing check sets *exactly* — the guard's known
-gaps (the F-16's R-27 dead weapon since C2 — 641 shots, 0 damaging hits; the other
-three legs' guards are clean — the SEAD leg's AGM-88E salvo overkill is exempted by
-the TargetLost evidence, C5) and the current failing-anchor set (the SEAD leg's two:
-the AGM-88C Pk and the never-fired SAM) — so the moment the model changes either set,
-the pin fails on purpose. And
+matrices and asserts the failing check sets *exactly* — the guard's known gaps (the
+F-16's R-27 dead weapon since C2 — 641 shots, 0 damaging hits; the other three legs'
+guards are clean — the SEAD leg's AGM-88E salvo overkill is exempted by the TargetLost
+evidence, C5) and the current failing-anchor set (the SEAD leg's two: the AGM-88C Pk and
+the never-fired SAM) — so the moment the model changes either set, the pin fails on
+purpose. **J5 gives the canary two cadences**, both pinned in `MatrixPins`: the nightly
+100-seed baseline (unset `AIRCOMBAT_MATRIX_SEEDS`) is the authority, and the PR gate's
+20-seed slice (seeds 1000–1019, ~40 s) pins the coarser measurement too — at 20 seeds the
+F-16vMig29 and F22vSu35 guard sets carry sampling trips the 100-seed run does not, which
+is why the nightly baseline, not the subset, decides the epoch boundary. Both tables are
+re-derived from the run's own failure message, never edited by hand. And
 `MutationCheckTests` runs the degraded-catalog mutations
-([below](#mutation-check-t41f)). Timing on a dev machine: the full 100-seed matrix
-takes ~16 min (F16vMig29 ~7 min, F22vSu35 ~7 min, the SEAD leg ~1.5 min, the WWII
-dogfight seconds — the decisive ends cut most battles short; the extended cap only
-bounds the unresolved ones), and the mutation checks ~8 min
-each (both F16vMig29 × 100 seeds — the zeroed motor 8m12s, the halved motor 7m47s;
-the old numbers ran the battles full-strength to the cap, but under C1 the spent
-wings fly home and land, so even the ties end early).
+([below](#mutation-check-t41f)) at the 100-seed baseline, on the nightly cadence.
+
+Timing on a dev machine (J5 measurement): the four 100-seed matrices take 3m 22s
+(serial; the decisive ends cut most battles short), the 20-seed PR subset 40 s, and the
+mutation checks 1m 51s (zeroed motor) and 1m 45s (halved motor) — both F16vMig29 ×
+100 seeds; under C1 the spent wings fly home and land, so even the ties end early.
 
 ## Scripted must-hit canaries (T4.1d)
 

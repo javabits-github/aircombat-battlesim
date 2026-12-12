@@ -146,9 +146,11 @@ The live plan: [review-2026-12-10-plan.md](review-2026-12-10-plan.md) — Tracks
 phases 0–8, measurement epochs, the mid-epoch CI policy. **Phase 0 (credibility):**
 J3 (this page) ✅ → E4 versioning ✅ → E1 release binaries ✅ → E3 mirror ✅ (GitHub)
 → E2 hosted viewer ✅ (live at https://javabits-github.github.io/aircombat-battlesim/).
-Phase 0 is complete; live status in the plan's unit headings. Both hosts' CI
-are green at `94c6c96` (GitHub: fast + full suite, 12m 32s; Gitea: 1m 05s +
-9m 47s, Pages guarded to skip). The
+Phase 0 is complete; live status in the plan's unit headings. CI is three
+tiers as of J5 (`69401bd`): `fast` + `canaries` (the Slow canaries and the
+deterministic 20-seed matrix subset) on every push/PR, and `full` (the 100-seed
+baseline + mutation checks) nightly and on dispatch. The PR gate measured
+1m 02s locally against the old every-push full job's ~10 min. The
 release machinery is ready — the first `v0.1.0` tag is the act (cutting the page needs
 the `GITEA_TOKEN` secret; without it, `scripts/create-release.sh` by hand). The repo is
 off-site: the GitHub mirror carries the full history (`docs/restore.md`). **Phase 1 is
@@ -156,5 +158,7 @@ complete too:** J1 split `WeaponsSystem.cs` (1,454 → 128 lines) into nine coll
 with the public surface preserved and the golden byte-identical (`35748f5`). **Phase 2 is
 under way:** J2 split `MissileKinematics.cs` (1,048 → 82-line facade + `MissileAero`,
 `MissileEnvelope`, `MissileIntercept`) with the gate-vs-live PIN lines untouched
-(`c03faa3`); next are the CI runtime work (J5/J4) and the data-completeness tests (G5) —
-before the fidelity work (G data, F endgame, H environment, I depth).
+(`c03faa3`); J5 moved the 100-seed matrix and the mutation checks to a nightly baseline and
+made the PR gate a 20-seed subset plus the canaries (`69401bd`); next are J4 (Windows
+golden leg + Playwright) and the data-completeness tests (G5) — before the fidelity work
+(G data, F endgame, H environment, I depth).
