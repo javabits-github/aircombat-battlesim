@@ -313,36 +313,56 @@ public class WebBundleSmokeTests
             {
                 http.BaseAddress = new Uri(baseUrl);
 
-                // The app shell.
-                var home = await http.GetStringAsync("/");
-                Assert.Contains("<div id=\"app\">", home);
-                Assert.Contains("blazor.webassembly", home);
-
-                // The bootstrap script the shell references (the server resolves the fingerprint).
-                var bootstrap = BootstrapScriptRegex.Match(home);
-                Assert.True(bootstrap.Success, "the served index.html references no fingerprinted bootstrap script");
-                using (var bootResp = await http.GetAsync(bootstrap.Value))
+                // A failed request against a served app is a *server-side* fault, and the
+                // cause is only in the dev server's own log — so attach that log to the
+                // failure. (Found on the GitHub runner: GET / returned 500 there while the
+                // same build served 200 locally and on the Gitea runner; without the
+                // server output the 500 was untraceable from CI.)
+                try
                 {
-                    Assert.True(bootResp.IsSuccessStatusCode, $"bootstrap script -> {(int)bootResp.StatusCode}");
-                    Assert.Contains("javascript", bootResp.Content.Headers.ContentType?.MediaType ?? "");
-                }
+                    // The app shell.
+                    var home = await http.GetStringAsync("/");
+                    Assert.Contains("<div id=\"app\">", home);
+                    Assert.Contains("blazor.webassembly", home);
 
-                // The app's own assets.
-                foreach (var asset in new[] { "js/view.js", "css/app.css" })
+                    // The bootstrap script the shell references (the server resolves the fingerprint).
+                    var bootstrap = BootstrapScriptRegex.Match(home);
+                    Assert.True(bootstrap.Success, "the served index.html references no fingerprinted bootstrap script");
+                    using (var bootResp = await http.GetAsync(bootstrap.Value))
+                    {
+                        Assert.True(bootResp.IsSuccessStatusCode, $"bootstrap script -> {(int)bootResp.StatusCode}");
+                        Assert.Contains("javascript", bootResp.Content.Headers.ContentType?.MediaType ?? "");
+                    }
+
+                    // The app's own assets.
+                    foreach (var asset in new[] { "js/view.js", "css/app.css" })
+                    {
+                        using var resp = await http.GetAsync(asset);
+                        Assert.True(resp.IsSuccessStatusCode, $"{asset} -> {(int)resp.StatusCode}");
+                    }
+
+                    // The runtime wasm — the big file the browser fetches at boot. HEAD only.
+                    using var headRequest = new HttpRequestMessage(HttpMethod.Head, "_framework/" + runtimeWasmName);
+                    using var wasmResponse = await http.SendAsync(headRequest);
+                    Assert.True(wasmResponse.IsSuccessStatusCode, $"runtime wasm -> {(int)wasmResponse.StatusCode}");
+
+                    // SPA deep-link fallback: the viewer is a single-page app — an unknown route must
+                    // serve the shell, not 404 (the csproj's StaticWebAssetSpaFallbackEnabled).
+                    var deep = await http.GetStringAsync("/viewer/some/deep/route");
+                    Assert.Contains("<div id=\"app\">", deep);
+                }
+                catch (Exception ex)
                 {
-                    using var resp = await http.GetAsync(asset);
-                    Assert.True(resp.IsSuccessStatusCode, $"{asset} -> {(int)resp.StatusCode}");
+                    string serverTail;
+                    lock (gate)
+                    {
+                        serverTail = $"{stdoutText}\n--- stderr ---\n{stderrText}";
+                    }
+
+                    Assert.Fail(
+                        $"a request to the dev server failed ({ex.GetType().Name}: {ex.Message}).\n" +
+                        $"base url: {baseUrl}\n--- the dev server's log ---\n{serverTail}");
                 }
-
-                // The runtime wasm — the big file the browser fetches at boot. HEAD only.
-                using var headRequest = new HttpRequestMessage(HttpMethod.Head, "_framework/" + runtimeWasmName);
-                using var wasmResponse = await http.SendAsync(headRequest);
-                Assert.True(wasmResponse.IsSuccessStatusCode, $"runtime wasm -> {(int)wasmResponse.StatusCode}");
-
-                // SPA deep-link fallback: the viewer is a single-page app — an unknown route must
-                // serve the shell, not 404 (the csproj's StaticWebAssetSpaFallbackEnabled).
-                var deep = await http.GetStringAsync("/viewer/some/deep/route");
-                Assert.Contains("<div id=\"app\">", deep);
             }
         }
         finally
