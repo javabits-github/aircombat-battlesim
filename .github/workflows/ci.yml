@@ -48,7 +48,7 @@ jobs:
   # PR gate (J5): all the Slow canaries except the nightly-only ones — the 80k/10k-tick
   # battle smoke tests, the golden determinism fingerprint (the constant was computed on
   # Windows, so this Linux leg verifies Linux-matches-Windows; the Windows leg is the
-  # mirror-only `golden-windows` job below — J4), the 10k-tick projectile canary, the SEAD
+  # `golden-windows` job below — J4), the 10k-tick projectile canary, the SEAD
   # canary, the scale benchmark, and the *20-seed* PR subset of the validation matrix (a
   # fixed fifth of the documented baseline: deterministic, ~40 s). The full 100-seed
   # matrix and the T4.1(f/e) mutation checks run in `full` below.
@@ -100,15 +100,13 @@ jobs:
   # computed on Windows; `canaries` above proves Linux still matches it, and this job
   # proves the platform that produced it still does. The matrix is split across workflow
   # jobs on purpose: only the golden needs Windows, so running every canary there would
-  # quadruple the gate for no extra signal. Mirror-only (decision 3: GitHub Actions is the
-  # Windows/browser host; the Gitea runner has no Windows image), which is why the job is
-  # skipped — not pending — on the origin: the label resolves to `ubuntu-latest` there so
-  # a runner picks the job up and the `if` skips it, instead of the job parking forever on
-  # an unknown label. The fast job is untouched and stays ~1 min.
+  # quadruple the gate for no extra signal. Runs on BOTH hosts: the Gitea origin's own
+  # Windows runner (registered with the `windows-latest` label) and GitHub's hosted
+  # Windows runner on the mirror. The fast job is untouched and stays ~1 min.
   golden-windows:
     name: Golden (Windows leg)
-    if: github.repository == 'javabits-github/aircombat-battlesim' && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-    runs-on: ${{ github.repository == 'javabits-github/aircombat-battlesim' && 'windows-latest' || 'ubuntu-latest' }}
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -164,7 +162,7 @@ jobs:
           fi
           exit "$code"
 
-# J4 shipped the Windows golden leg (`golden-windows`) and the browser smoke workflow
-# (browser.yml, E5) on top of the J5 fast/canary/full split. Both are mirror-only by
-# design (decision 3): the origin's runner is Linux and the browser image lives on
-# GitHub Actions.
+# J4 shipped the Windows golden leg (`golden-windows`, on both hosts — the origin has its
+# own Windows runner now) and the browser smoke workflow (`browser.yml`, E5). The browser
+# job stays mirror-only by design (decision 3): the Chromium deps are a Linux concern, and
+# the deploy's browser image lives on GitHub Actions.
