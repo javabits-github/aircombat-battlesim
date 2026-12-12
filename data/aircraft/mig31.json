@@ -17,7 +17,7 @@
   "radarRange": 200000,
   "visualRange": 6000,
   "irstRange": 15000,
-  "rcs": 2.0,
+  "rcs": 2.0, "rcsFront": 1.0, "rcsSide": 3.0, "rcsRear": 1.6,
   "jammerRange": 30000,
   "jammerPower": 3000,
   "hasDataLink": true,

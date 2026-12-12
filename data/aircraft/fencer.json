@@ -17,6 +17,7 @@
   "radarRange": 45000,
   "visualRange": 6000,
   "rcs": 0.05,
+  "generic": true,
   "jammerRange": 35000,
   "jammerPower": 3000,
   "hasDataLink": true,

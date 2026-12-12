@@ -19,6 +19,7 @@
   "radarRange": 0,
   "visualRange": 2500,
   "rcs": 1.0,
+  "generic": true,
   "jammerRange": 0,
   "hasDataLink": false,
   "gunAmmo": 1880,

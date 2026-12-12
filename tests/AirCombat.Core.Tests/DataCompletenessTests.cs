@@ -18,8 +18,11 @@ namespace AirCombat.Core.Tests;
 ///
 /// <para>Snapshot at landing (2026-12-12): G1 red (27/34 airframes lack aspect anchors and
 /// none declares <c>generic</c>), G2 green (the IRST data is already historically correct),
-/// G3 red (no <c>tsfc</c> anywhere). The two reds are the "current gaps" the plan's G5
-/// acceptance requires; they are <c>Skip</c>-ped so the suite stays green until G1/G3 land.</para>
+/// G3 red (no <c>tsfc</c> anywhere). The reds were the "current gaps" the plan's G5
+/// acceptance requires; <c>Skip</c>-ped so the suite stayed green until the units landed.
+/// G1 has since landed (the 18 conventional jets carry the 0.5/1.5/0.8 aspect model; the
+/// 8 props + the fictional Fencer are <c>generic: true</c>), so it is un-skipped and green;
+/// G3 remains red-and-skipped until its unit lands.</para>
 /// </summary>
 public class DataCompletenessTests
 {
@@ -29,11 +32,11 @@ public class DataCompletenessTests
     /// G1's invariant: every airframe declares a complete front/side/rear RCS anchor set, or
     /// an explicit <c>generic: true</c> rationale for its single-scalar RCS (the documented
     /// outcome when a sourced aspect number is not honestly available — plan G1, risk note).
-    /// Red today: 27/34 declare neither.
+    /// Green since G1 landed: the 7 stealth/semi-stealth types keep their sourced anchors, the
+    /// 18 conventional jets carry the 0.5/1.5/0.8 aspect model, and the 8 WWII props + the
+    /// fictional Fencer are <c>generic: true</c>.
     /// </summary>
-    [Fact(Skip = "G1 (aspect RCS across all 34 airframes) has not landed: 27/34 airframes " +
-        "declare neither front/side/rear anchors nor a generic:true rationale (review " +
-        "2026-12-10 §3; docs/review-2026-12-10-plan.md G1). Un-skip in the commit that fills the gap.")]
+    [Fact]
     public void Every_Airframe_Declares_Aspect_Rcs_Or_An_Explicit_Generic_Rationale()
     {
         var missing = LoadAirframes()

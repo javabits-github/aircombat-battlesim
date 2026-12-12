@@ -175,8 +175,17 @@ public class DeterminismTests
     /// with it, so the fingerprint moved. The change is intended (the first behavior-changing
     /// unit since C5: track quality over time) and deterministic — the same-seed determinism
     /// canary still passes — so the new golden is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-12 for G1 (aspect RCS): nine of the canonical battle's twelve
+    /// types — the F-15EX, F-16, F/A-18F and the Su-35S, MiG-29, Su-30SM, Su-34, MiG-31,
+    /// MiG-35 (the F-22/F-35A/F-35C were already anchored) — now declare aspect anchors (the
+    /// conventional-jet model: front 0.5×, side 1.5×, rear 0.8× the scalar), so detection is
+    /// aspect-dependent: who sees whom, when, and from which aspect all shift, which moves the
+    /// launch timing, the merge geometry, and the end state. The change is intended (detection
+    /// is now a function of the target's attitude, not just its nominal scalar) and
+    /// deterministic — the same-seed determinism canary still passes — so the new golden is the
+    /// correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "50f5a2f1ae779016fa6c21010f738fc554912be71f90d5dc860a7c36fcdcb866";
+    private const string ModernBattleGolden = "8a3a912068ddef4bb5faf8e24ced8e06c5f245b922b42153a439d9ed8276f242";
 
     [Fact]
     [Trait("Category", "Slow")]

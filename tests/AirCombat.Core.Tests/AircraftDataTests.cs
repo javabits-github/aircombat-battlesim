@@ -177,7 +177,7 @@ public class AircraftDataTests
             props);
     }
 
-    // --- Aspect-dependent RCS (T2.3) -------------------------------------------------
+    // --- Aspect-dependent RCS (T2.3 + G1) ---------------------------------------------
 
     /// <summary>
     /// The aspect values the seven shipped stealth / semi-stealth types declare (front,
@@ -223,27 +223,77 @@ public class AircraftDataTests
         }
     }
 
+    /// <summary>
+    /// The eighteen conventional jets — the non-stealth, non-semi-stealth types — carry the
+    /// documented conventional-jet aspect model (G1): front = 0.5×, side = 1.5×, rear = 0.8×
+    /// the nominal scalar. These are standard planform ratios for a conventional fighter (the
+    /// nose-on lobe is the smallest, the broadside the largest), recorded as an engineering
+    /// estimate: no published aspect-resolved RCS exists for conventional fighters, so the
+    /// model adds the aspect structure honestly rather than inventing per-airframe numbers
+    /// (docs/adding-content.md, "Aspect-dependent RCS"). Pinned so a data edit that breaks the
+    /// model fails the gate.
+    /// </summary>
+    private static readonly string[] ConventionalJets =
+    [
+        "F-104S Starfighter", "F-15EX Eagle II", "F-16 Fighting Falcon", "F-4C Phantom II",
+        "F-5E Tiger II", "F-86F Sabre", "F/A-18F Super Hornet", "MiG-15bis", "MiG-21bis",
+        "MiG-23ML", "MiG-29 Fulcrum", "MiG-31 Foxhound", "MiG-35 Fulcrum-E", "Su-15",
+        "Su-30SM Flanker-H", "Su-34 Fullback", "Su-35S Flanker-E", "Eurofighter Typhoon",
+    ];
+
     [Fact]
-    public void Conventional_Types_Keep_The_Scalar_From_Every_Aspect()
+    public void Conventional_Jets_Carry_The_Aspect_Model()
     {
-        // Every type *without* published aspect data (the other 27, incl. the fictional
-        // Fencer) falls back to the nominal scalar for all three anchors — the loader
-        // fills unset aspects with it, so detection is exactly the pre-T2.3 behavior.
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
 
-        var uniform = 0;
-        foreach (var m in roster.Values)
+        foreach (var name in ConventionalJets)
         {
-            if (AspectData.ContainsKey(m.Name)) continue;
+            var m = roster[name];
+            // The model: front 0.5×, side 1.5×, rear 0.8× the nominal scalar.
+            Assert.Equal(0.5 * m.Rcs, m.RcsFront, 9);
+            Assert.Equal(1.5 * m.Rcs, m.RcsSide, 9);
+            Assert.Equal(0.8 * m.Rcs, m.RcsRear, 9);
+            // The model's defining ordering: the nose-on lobe is the smallest.
+            Assert.True(m.RcsFront < m.RcsSide,
+                $"{name}: the front aspect ({m.RcsFront}) must be smaller than the side aspect ({m.RcsSide})");
+        }
+    }
+
+    /// <summary>
+    /// The nine generic airframes — the eight WWII props and the fictional Fencer — keep the
+    /// scalar from every aspect (G1's <c>generic: true</c> outcome): no published aspect-resolved
+    /// RCS exists for them (and the props' signature is a different physics again), so the
+    /// scalar is the documented honest approximation and detection stays aspect-independent.
+    /// </summary>
+    private static readonly string[] GenericAirframes =
+    [
+        "A6M5 Zero", "Bf 109 G-6", "Bf 110 C-4", "F4U-4 Corsair", "Fw 190 A-8",
+        "P-51D Mustang", "Spitfire Mk IX", "Yak-9", "Fencer",
+    ];
+
+    [Fact]
+    public void Generic_Airframes_Keep_The_Scalar_From_Every_Aspect()
+    {
+        var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+
+        foreach (var name in GenericAirframes)
+        {
+            var m = roster[name];
             // (xUnit's double Assert.Equal has no string-message overload with a precision,
             // so a failing aspect would otherwise be opaque.)
             Assert.True(Math.Abs(m.RcsFront - m.Rcs) <= 1e-9, $"{m.Name}: front aspect {m.RcsFront} should fall back to the scalar {m.Rcs}");
             Assert.True(Math.Abs(m.RcsSide - m.Rcs) <= 1e-9, $"{m.Name}: side aspect {m.RcsSide} should fall back to the scalar {m.Rcs}");
             Assert.True(Math.Abs(m.RcsRear - m.Rcs) <= 1e-9, $"{m.Name}: rear aspect {m.RcsRear} should fall back to the scalar {m.Rcs}");
-            uniform++;
         }
-        // Exactly the seven aspect-bearing types are non-uniform; the rest are uniform.
-        Assert.Equal(34 - AspectData.Count, uniform);
+
+        // The three aspect sets partition the roster (7 stealth/semi-stealth + 18 conventional
+        // jets + 9 generic = 34) — a typo'd or missing name fails here, not silently.
+        var partitioned = new HashSet<string>(AspectData.Keys);
+        partitioned.UnionWith(ConventionalJets);
+        partitioned.UnionWith(GenericAirframes);
+        Assert.Equal(roster.Count, partitioned.Count);
+        foreach (var m in roster.Values)
+            Assert.True(partitioned.Contains(m.Name), $"{m.Name}: in none of the three aspect sets");
     }
 
     // --- IRST (T2.4) -----------------------------------------------------------------
