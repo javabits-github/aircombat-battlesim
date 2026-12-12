@@ -102,7 +102,7 @@ public class WeaponsGunTests
     {
         Name = "M61", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
         MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
-        StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
+        StallSpeed = 130, FuelCapacity = 3200, Tsfc = 0.4288, FuelReserve = 400,
         MaxAltitude = 16_000, RadarRange = 45_000, VisualRange = 6_000,
         GunCaliber = 20, RoundsPerMinute = 6_000, MuzzleVelocity = 1_020, BurstMass = 0.13,
         GunMounting = mounting,
@@ -162,7 +162,7 @@ public class WeaponsGunTests
         {
             Name = ".303", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
             MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
-            StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
+            StallSpeed = 130, FuelCapacity = 3200, Tsfc = 0.4288, FuelReserve = 400,
             MaxAltitude = 16_000, RadarRange = 45_000, VisualRange = 6_000,
             GunCaliber = 7.9, RoundsPerMinute = 7_200, MuzzleVelocity = 715, BurstMass = 0.0158,
         };

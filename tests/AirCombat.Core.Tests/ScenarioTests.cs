@@ -20,7 +20,7 @@ public class ScenarioTests
     {
         Name = "Test", Mass = 10_000, WingArea = 40, Cd0 = 0.02, KInduced = 0.1,
         MaxThrust = 100_000, MilitaryThrust = 60_000, MaxG = 8, MaxSpeed = 500,
-        StallSpeed = 120, FuelCapacity = 3_000, FuelBurn = 1.0, FuelReserve = 400,
+        StallSpeed = 120, FuelCapacity = 3_000, Tsfc = 0.5886, FuelReserve = 400,
         MaxAltitude = 15_000, RadarRange = 40_000, VisualRange = 5_000,
         GunAmmo = gunAmmo,
         Missiles = new List<MissileLoadSpec>

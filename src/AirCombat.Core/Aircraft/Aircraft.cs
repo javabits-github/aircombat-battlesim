@@ -59,6 +59,34 @@ public sealed class Aircraft : IEntity
     public bool Afterburner { get; set; }
     /// <summary>Fuel remaining (kg).</summary>
     public double Fuel { get; set; }
+
+    /// <summary>
+    /// Current mass (kg) — <b>state, not a constant</b> (G3 — mass as state): the model's
+    /// baseline mass (full fuel, default loadout) minus the fuel burned and the stores
+    /// spent since takeoff. At t = 0 it equals <see cref="AircraftModel.Mass"/> exactly
+    /// (the physics calibration is anchored there); as fuel burns the airframe gets
+    /// lighter and turns measurably better — the acceptance effect of G3 (a bingo-fuel
+    /// jet out-turns the same jet at full fuel). The sim never refuels and fuel never
+    /// exceeds capacity, so mass only ever falls. Stores that leave the rails shed their
+    /// weight the moment they are spent (<see cref="Loadout.SpentStoreMass"/>); gun ammo
+    /// and countermeasures stay in the baseline (rounds are a few kg, and countermeasures
+    /// are not spent at runtime). A squadron loadout heavier than the airframe default is
+    /// the one way spent mass could exceed the stores baked into the baseline — no
+    /// scenario fields one today, and the baseline keeps it honest.
+    /// </summary>
+    public double Mass => Model.Mass - (Model.FuelCapacity - Fuel) - Loadout.SpentStoreMass;
+
+    /// <summary>
+    /// Fuel flow (kg/s) at the reference condition the airframe's <see cref="AircraftModel.Tsfc"/>
+    /// is calibrated on — full throttle at military power, sea level (props: full shaft
+    /// power). The pilot's time-to-home estimate (<c>Pilot.BingoFuel</c>) uses it in place
+    /// of the old flat <c>fuelBurn</c> rate: the same conservative reference (the live burn
+    /// is lower at cruise throttle and altitude), now expressed through the thrust the
+    /// engine actually produces.
+    /// </summary>
+    public double MilitaryFuelFlow => Model.Propeller
+        ? Model.Tsfc * Model.PropPower / 3600.0
+        : Model.Tsfc * Model.MilitaryThrust / (FlightModel.G * 3600.0);
     /// <summary>Structural integrity 1..0 (1 = pristine, 0 = destroyed).</summary>
     public double Integrity { get; set; } = 1.0;
     /// <summary>Whether the aircraft is still flying (false once destroyed or crashed).</summary>
@@ -247,7 +275,7 @@ public sealed class Aircraft : IEntity
         var q = 0.5 * rho * v * v;
         var mach = v / FlightModel.SpeedOfSound(Altitude);
         var thrust = EngineOn ? EffectiveThrust(Afterburner, rho / FlightModel.SeaLevelDensity, v) : 0;
-        var drag0 = FlightModel.ParasiticDrag(Model, q, Integrity, mach);
+        var drag0 = FlightModel.ParasiticDrag(Model, q, Integrity, mach, Loadout.StoreDragArea);
         return (q, thrust, drag0);
     }
 
@@ -295,7 +323,7 @@ public sealed class Aircraft : IEntity
         get
         {
             var (q, _, _) = TurnInputs();
-            var liftCap = FlightModel.LiftLimit(Model, q);
+            var liftCap = FlightModel.LiftLimit(Model, q, Mass);
             return DefenderProfile.HardBankTurnRate(Airspeed, EffectiveMaxG, liftCap);
         }
     }
@@ -307,7 +335,7 @@ public sealed class Aircraft : IEntity
         {
             var v = Math.Max(1.0, Airspeed);
             var (q, _, _) = TurnInputs();
-            var liftCap = FlightModel.LiftLimit(Model, q);
+            var liftCap = FlightModel.LiftLimit(Model, q, Mass);
             var load = DefenderProfile.HardLoadFactor(EffectiveMaxG, liftCap);
             return v * v / (FlightModel.G * Math.Tan(DefenderProfile.HardBank(load)));
         }
@@ -334,8 +362,10 @@ public sealed class Aircraft : IEntity
             // capped at ClAlpha·StallAoA) is the wing's maximum lift coefficient.
             var clMax = FlightModel.ClMax(m);
             var rho = FlightModel.AirDensity(Altitude);
-            // Lift for a max-G turn: q·S·clMax = m·g·nMax → solve for q, then v.
-            var qCorner = m.Mass * FlightModel.G * EffectiveMaxG / (clMax * m.WingArea);
+            // Lift for a max-G turn: q·S·clMax = m·g·nMax → solve for q, then v. The mass
+            // is the live state (G3): a jet that has burned fuel has a lower corner speed —
+            // the wing holds the same G at a slower speed.
+            var qCorner = Mass * FlightModel.G * EffectiveMaxG / (clMax * m.WingArea);
             return Math.Sqrt(Math.Max(0.0, 2.0 * qCorner / rho));
         }
     }

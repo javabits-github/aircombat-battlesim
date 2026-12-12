@@ -2,5 +2,6 @@
   "name": "Mk-82",
   "isBomb": true,
   "pk": 0.85,
-  "lethalRadius": 15
+  "lethalRadius": 15,
+  "launchMass": 227
 }

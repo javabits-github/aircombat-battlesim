@@ -1075,7 +1075,7 @@ public sealed class Pilot
         var basePos = sim.Area.BasePosition(Squadron.Faction);
         var dist = a.DistanceTo(basePos);
         var speed = Math.Max(a.Airspeed, a.Model.StallSpeed); // avoid a blowup when very slow
-        return dist / speed * a.Model.FuelBurn + a.Model.FuelReserve;
+        return dist / speed * a.MilitaryFuelFlow + a.Model.FuelReserve;
     }
 
     /// <summary>

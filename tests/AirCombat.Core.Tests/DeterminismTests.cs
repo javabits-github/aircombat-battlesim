@@ -184,8 +184,16 @@ public class DeterminismTests
     /// is now a function of the target's attitude, not just its nominal scalar) and
     /// deterministic — the same-seed determinism canary still passes — so the new golden is the
     /// correct pin.</para>
+    /// <para>Re-pinned 2026-12-12 for G3 (mass as state): fuel stops being a timer — the burn
+    /// is thrust-driven (TSFC, calibrated so the reference condition burns the old flat
+    /// fuelBurn rate), burnt fuel and spent stores take mass off the airframe, and stores on
+    /// the rack add drag area. The turn limits read the live mass, so every jet grows lighter
+    /// and turns better as its sortie burns down, which moves the launch timing, the merge
+    /// geometry, and the end state, and the fingerprint moved. The change is intended (fuel is
+    /// weight, not a countdown) and deterministic — the same-seed determinism canary still
+    /// passes — so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "8a3a912068ddef4bb5faf8e24ced8e06c5f245b922b42153a439d9ed8276f242";
+    private const string ModernBattleGolden = "3f7c2f1fdd44fd5ba11094a81d7869bbda61b6798eb2227e1e0fa51fbcef34ee";
 
     [Fact]
     [Trait("Category", "Slow")]

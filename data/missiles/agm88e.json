@@ -14,5 +14,6 @@
   "lethalRadius": 30,
   "seekerRange": 148000,
   "seekerError": 10,
-  "reacquireDelay": 3.0
+  "reacquireDelay": 3.0,
+  "launchMass": 360
 }

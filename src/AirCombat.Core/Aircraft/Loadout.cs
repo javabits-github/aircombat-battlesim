@@ -20,6 +20,56 @@ public sealed class Loadout
     public List<MissileLoad> Missiles { get; } = new();
 
     /// <summary>
+    /// Representative store mass (kg) for a missile type that declares no <c>launchMass</c>
+    /// — the mid-size air-to-air class (between an AIM-9's ~85 kg and an AMRAAM's ~161 kg).
+    /// A defensive floor so spending such a store still sheds weight; every shipped missile
+    /// declares its mass today, so the floor is headroom, not active data.
+    /// </summary>
+    public const double FallbackStoreMassKg = 150.0;
+
+    /// <summary>
+    /// Representative external-store drag area (m²) for a store type with no published
+    /// aero data (<c>cd0</c> × <c>referenceArea</c>) — a medium general-purpose store
+    /// (the Mk-82/HARM class frontal area, ~0.05–0.06 m²). The declared-CdA stores use
+    /// their own free-flight drag area, which is a lower bound for the installed penalty
+    /// (base drag and interference add to it); the floor keeps undeclared stores honest.
+    /// </summary>
+    public const double FallbackStoreDragAreaM2 = 0.06;
+
+    /// <summary>
+    /// Mass (kg) of stores spent since takeoff (G3 — mass as state): each <see cref="Consume"/>
+    /// adds the store's mass, so <see cref="Aircraft.Mass"/> falls as missiles leave the
+    /// rails — a jet that empties its racks is measurably lighter (and turns better) than
+    /// the one that didn't. Gun ammo and countermeasures are not tracked here (rounds are
+    /// a few kg and stay in the baseline; countermeasures are not spent at runtime).
+    /// </summary>
+    public double SpentStoreMass { get; private set; }
+
+    /// <summary>
+    /// The drag area (m²) of the stores still on the rack (G3 — stores drag): each carried
+    /// store adds its frontal drag area to the airframe's parasitic drag — declared-CdA
+    /// types use <c>cd0 × referenceArea</c> (their free-flight figure, a lower bound for
+    /// the installed penalty), types without aero data use
+    /// <see cref="FallbackStoreDragAreaM2"/>. Spent stores stop contributing.
+    /// </summary>
+    public double StoreDragArea
+    {
+        get
+        {
+            var area = 0.0;
+            foreach (var ml in Missiles)
+            {
+                if (ml.Count <= 0) continue;
+                var perStore = ml.Type.Cd0 > 0 && ml.Type.ReferenceArea > 0
+                    ? ml.Type.Cd0 * ml.Type.ReferenceArea
+                    : FallbackStoreDragAreaM2;
+                area += ml.Count * perStore;
+            }
+            return area;
+        }
+    }
+
+    /// <summary>
     /// Build a loadout. Guns default to 0; countermeasures default to 200 each. Missiles
     /// start empty — add them with <see cref="WithMissile"/> (or resolve an airframe's
     /// default weapons via <see cref="AircraftModel.CreateLoadout"/>).
@@ -42,11 +92,18 @@ public sealed class Loadout
     public int Count(MissileType type) =>
         Missiles.FirstOrDefault(ml => ml.Type == type)?.Count ?? 0;
 
-    /// <summary>Consume one missile of the given type (no-op if not carried or already spent).</summary>
+    /// <summary>
+    /// Consume one missile of the given type (no-op if not carried or already spent). The
+    /// store's mass joins <see cref="SpentStoreMass"/> (G3): spending a rack sheds weight.
+    /// </summary>
     public void Consume(MissileType type)
     {
         var ml = Missiles.FirstOrDefault(x => x.Type == type);
-        if (ml is { Count: > 0 }) ml.Count--;
+        if (ml is { Count: > 0 })
+        {
+            ml.Count--;
+            SpentStoreMass += type.LaunchMass > 0 ? type.LaunchMass : FallbackStoreMassKg;
+        }
     }
 
     /// <summary>
@@ -80,7 +137,7 @@ public sealed class Loadout
     /// <summary>Copy this loadout (countermeasures and missile counts are consumed in place, so pilots clone before spending).</summary>
     public Loadout Clone()
     {
-        var clone = new Loadout(GunAmmo, Flares, Chaff);
+        var clone = new Loadout(GunAmmo, Flares, Chaff) { SpentStoreMass = SpentStoreMass };
         foreach (var ml in Missiles)
             clone.Missiles.Add(new MissileLoad { Type = ml.Type, Count = ml.Count });
         return clone;

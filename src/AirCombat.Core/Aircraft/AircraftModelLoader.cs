@@ -12,7 +12,7 @@ namespace AirCombat.Core.Air;
 ///   "name": "Fencer", "mass": 9500, "wingArea": 42, "cd0": 0.02, "kInduced": 0.10,
 ///   "clAlpha": 6.0, "stallAoA": 0.35,
 ///   "maxThrust": 115000, "militaryThrust": 70000, "maxG": 8, "maxSpeed": 590,
-///   "stallSpeed": 130, "fuelCapacity": 3200, "fuelBurn": 0.85, "fuelReserve": 400,
+///   "stallSpeed": 130, "fuelCapacity": 3200, "tsfc": 0.43, "fuelReserve": 400,
 ///   "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000, "irstRange": 0,
 ///   "rcs": 0.05, "rcsFront": 0.01, "rcsSide": 0.05, "rcsRear": 0.04,
 ///   "jammerRange": 35000, "jammerPower": 3000, "hasDataLink": true, "stealth": false,
@@ -56,8 +56,8 @@ public sealed class AircraftModelFile
     public double StallSpeed { get; set; }
     /// <summary>Fuel capacity in kg.</summary>
     public double FuelCapacity { get; set; }
-    /// <summary>Fuel burn in kg/s at full throttle, sea level.</summary>
-    public double FuelBurn { get; set; }
+    /// <summary>Thrust-specific fuel consumption (G3): kg per kgf·h for a jet, kg per kW·h for a propeller. Must be positive.</summary>
+    public double Tsfc { get; set; }
     /// <summary>Below this fuel (kg) the pilot declares emergency and heads home.</summary>
     public double FuelReserve { get; set; }
     /// <summary>Max service ceiling in m.</summary>
@@ -169,8 +169,12 @@ public sealed class AircraftModelFile
             throw new InvalidDataException($"Aircraft '{Name}': stallSpeed must be non-negative (got {StallSpeed}).");
         if (FuelCapacity < 0)
             throw new InvalidDataException($"Aircraft '{Name}': fuelCapacity must be non-negative (got {FuelCapacity}).");
-        if (FuelBurn < 0)
-            throw new InvalidDataException($"Aircraft '{Name}': fuelBurn must be non-negative (got {FuelBurn}).");
+        // G3: tsfc replaces the flat fuelBurn rate — the fuel flow follows the thrust the
+        // engine produces. Zero would field an airframe that burns no fuel at all (a schema
+        // drift dropping the field, or a copy-paste of the old flat rate's zero edge), so
+        // it is a hard reject like the functional fields above, not a silent 0.
+        if (Tsfc <= 0)
+            throw new InvalidDataException($"Aircraft '{Name}': tsfc must be positive (got {Tsfc}).");
         if (FuelReserve < 0)
             throw new InvalidDataException($"Aircraft '{Name}': fuelReserve must be non-negative (got {FuelReserve}).");
         if (MaxAltitude < 0)
@@ -276,7 +280,7 @@ public sealed class AircraftModelFile
             MaxSpeed = MaxSpeed,
             StallSpeed = StallSpeed,
             FuelCapacity = FuelCapacity,
-            FuelBurn = FuelBurn,
+            Tsfc = Tsfc,
             FuelReserve = FuelReserve,
             MaxAltitude = MaxAltitude,
             RadarRange = RadarRange,

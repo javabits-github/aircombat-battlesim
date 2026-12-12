@@ -47,6 +47,19 @@ public static class FlightModel
     /// </summary>
     public const double PropellerEfficiency = 0.85;
 
+    /// <summary>
+    /// Afterburner TSFC factor (G3): the afterburner's fuel-consumption penalty over dry
+    /// operation (~1.8–2.2× in published figures — the reheat burns fuel to make thrust,
+    /// not to make it efficient), applied to the dry <see cref="AircraftModel.Tsfc"/> when
+    /// the afterburner is lit. The afterburner thrust itself (MaxThrust vs MilitaryThrust,
+    /// ~1.3–1.75× on this roster) already enters through the thrust the factor multiplies;
+    /// 1.3 keeps the afterburner's total burn close to the established flat 2.2× at the
+    /// typical thrust ratio (~1.7), so the G3 re-model does not silently re-time the
+    /// afterburner dashes. Representative figure, no per-type anchor (the roster's types
+    /// do not publish per-engine AB TSFC ratios).
+    /// </summary>
+    public const double AfterburnerTsfcFactor = 1.3;
+
     /// <summary>ISA-ish exponential density falloff, scale height 8.5 km.</summary>
     public static double AirDensity(double altitude, double seaLevelDensity = SeaLevelDensity) =>
         seaLevelDensity * Math.Exp(-Math.Max(0, altitude) / 8500.0);
@@ -103,9 +116,11 @@ public static class FlightModel
     /// (T4.2c): n = ClMax·q·S/(m·g) — the AoA limit. At or above the corner speed for a
     /// given load the wing holds it; below, the wing cannot produce the load and the turn
     /// is AoA-limited (it stalls out). Thin air lowers q, so this falls with altitude.
+    /// The mass is the live state (G3 — mass as state): a jet that has burned fuel has a
+    /// higher lift limit at the same q — the wing holds more G on a lighter airframe.
     /// </summary>
-    public static double LiftLimit(AircraftModel m, double q) =>
-        ClMax(m) * q * m.WingArea / (m.Mass * G);
+    public static double LiftLimit(AircraftModel m, double q, double mass) =>
+        ClMax(m) * q * m.WingArea / (mass * G);
 
     /// <summary>
     /// The maximum <i>sustained</i> load factor (T4.2c): the largest n such that level
@@ -116,14 +131,17 @@ public static class FlightModel
     /// prop's P/v is flatter), so the sustained turn rate falls with altitude. The 1g
     /// floor: an airframe above its thrust = drag equilibrium is already bleeding in
     /// straight flight, so there the sustained limit stays the wings-level law (the
-    /// low-AoA regime the pre-T4.2c bank law defines).
+    /// low-AoA regime the pre-T4.2c bank law defines). The mass is the live state (G3):
+    /// a lighter airframe holds a higher sustained G at the same thrust — the bingo-fuel
+    /// jet out-turns the full-fuel one.
     /// </summary>
     public static double SustainedLoadFactor(Aircraft a, double q, double thrust, double drag0)
     {
         var m = a.Model;
-        var lift = LiftLimit(m, q);
+        var mass = a.Mass;
+        var lift = LiftLimit(m, q, mass);
         var n = Math.Sqrt(Math.Max(0.0, thrust - drag0) * q * m.WingArea
-            / (m.KInduced * m.Mass * G * m.Mass * G));
+            / (m.KInduced * mass * G * mass * G));
         return Math.Min(a.EffectiveMaxG, Math.Max(1.0, Math.Min(n, lift)));
     }
 
@@ -131,10 +149,13 @@ public static class FlightModel
     /// The parasitic drag in newtons at dynamic pressure <paramref name="q"/> (T4.2c):
     /// Cd0 with the damage degradation and the wave-drag rise — the same shape
     /// <see cref="Step"/> integrates, factored out so the sustained-turn limit and the
-    /// pilot-facing turn rates share one definition.
+    /// pilot-facing turn rates share one definition. <paramref name="storeCdA"/> is the
+    /// drag area (m²) of the stores still on the rack (G3 — stores drag): each added as a
+    /// pure area term, so a loaded jet pays for its racks in the sustained-turn limit too,
+    /// not just in the live integration.
     /// </summary>
-    public static double ParasiticDrag(AircraftModel m, double q, double integrity, double mach) =>
-        m.Cd0 * (1.0 + 0.6 * (1.0 - integrity)) * (1.0 + WaveDragFraction(mach, m.CriticalMach)) * q * m.WingArea;
+    public static double ParasiticDrag(AircraftModel m, double q, double integrity, double mach, double storeCdA = 0.0) =>
+        m.Cd0 * (1.0 + 0.6 * (1.0 - integrity)) * (1.0 + WaveDragFraction(mach, m.CriticalMach)) * q * m.WingArea + storeCdA * q;
 
     /// <summary>
     /// Integrate one physics step.
@@ -194,7 +215,8 @@ public static class FlightModel
         // with altitude. Floored at 1g (see SustainedLoadFactor): an airframe above
         // its thrust = drag equilibrium is already bleeding in straight flight, so
         // there the pre-T4.2c G law stays the low-AoA regime, unchanged.
-        var drag0 = ParasiticDrag(m, q, a.Integrity, mach);
+        var storeCdA = a.Loadout.StoreDragArea;
+        var drag0 = ParasiticDrag(m, q, a.Integrity, mach, storeCdA);
         var nSust = SustainedLoadFactor(a, q, thrust, drag0);
         var maxBank = Math.Acos(1.0 / Math.Max(1.01, nSust));
 
@@ -207,7 +229,7 @@ public static class FlightModel
         var requestedBank = Math.Atan2(turnCommand * v, G);
         var hasExcessEnergy = a.Afterburner || a.ClimbRate > 5 || v > m.MaxSpeed * 0.6;
         var hardG = Math.Min(a.EffectiveMaxG * 1.8, 13.0);
-        var nInst = Math.Min(hardG, LiftLimit(m, q));
+        var nInst = Math.Min(hardG, LiftLimit(m, q, a.Mass));
         var bankLimit = (Math.Abs(requestedBank) > maxBank && hasExcessEnergy)
             ? Math.Acos(1.0 / Math.Max(1.01, nInst))
             : maxBank;
@@ -240,9 +262,10 @@ public static class FlightModel
         a.Heading = MathUtil.WrapAngle(a.Heading + yawRate * dt);
 
         // --- Energy: thrust vs drag vs gravity --- (q, mach and thrust are computed
-        // above, shared with the turn limits)
+        // above, shared with the turn limits). The lift the wing must produce weighs the
+        // *live* mass (G3 — mass as state): a jet that has burned fuel pulls less Cl.
         var n = 1.0 / Math.Cos(bank);
-        var cl = (m.Mass * G * n) / Math.Max(1.0, q * m.WingArea);
+        var cl = (a.Mass * G * n) / Math.Max(1.0, q * m.WingArea);
         // Angle of attack: the required lift coefficient over the lift-curve slope
         // (linear region), capped at the stall angle where the curve saturates.
         a.AngleOfAttack = Math.Min(cl / m.ClAlpha, m.StallAoA);
@@ -254,9 +277,11 @@ public static class FlightModel
         // multiplies the parasitic term (the shared shape, anchored on CriticalMach).
         var cd = m.Cd0 * (1.0 + 0.6 * (1.0 - a.Integrity)) * (1.0 + WaveDragFraction(mach, m.CriticalMach))
                + m.KInduced * clDrag * clDrag;
-        var drag = q * m.WingArea * cd;
+        // Stores on the rack add a pure drag-area term (G3 — stores drag), outside the
+        // airframe's Cd: each store is a fixed m² of frontal area, not a multiplier.
+        var drag = q * m.WingArea * cd + storeCdA * q;
         var gamma = Math.Asin(MathUtil.Clamp(a.ClimbRate / v, -1, 1));
-        var dvDt = (thrust - drag) / m.Mass - G * Math.Sin(gamma);
+        var dvDt = (thrust - drag) / a.Mass - G * Math.Sin(gamma);
 
         var newV = v + dvDt * dt;
 
@@ -279,7 +304,7 @@ public static class FlightModel
         // All (thrust - drag) power not needed to hold speed goes to climbing:
         // maxClimb = (T - D)·v / (m·g). A hard turn (high induced drag) or thin upper
         // air shrinks this, so turns and climbs compete for the same energy.
-        var maxClimb = Math.Max(0.0, (thrust - drag) * v / (m.Mass * G));
+        var maxClimb = Math.Max(0.0, (thrust - drag) * v / (a.Mass * G));
         // The commanded climb is in the aircraft frame; the roll factor converts it to the
         // world frame (inverted → a "climb" command descends). The positive bound is the
         // excess-power limit; when inverted the aircraft cannot climb at all, so the
@@ -300,11 +325,23 @@ public static class FlightModel
         a.Pos = a.Pos + fwd * (a.Speed * dt) + new Vec3(0, 0, a.ClimbRate * dt) + weather.WindVector * dt;
         if (a.Pos.Z < groundHeight) a.Pos = new Vec3(a.Pos.X, a.Pos.Y, groundHeight);
 
-        // --- Fuel ---
+        // --- Fuel (G3 — TSFC burn, mass as state) ---
+        // Burn is thrust-driven: kg/s = TSFC × thrust. Each airframe's Tsfc is
+        // calibrated on the established flat fuelBurn rate — the reference condition
+        // (full throttle at military power, sea level; props: full shaft power) burns
+        // exactly the old rate, so battle pacing is preserved while the *shape* becomes
+        // physical. Jets ride the live EffectiveThrust, so burn already tracks throttle,
+        // the √ρ altitude falloff, damage and the afterburner; the AB adds the
+        // AfterburnerTsfcFactor on top (reheat makes thrust, not efficiency). Props burn
+        // shaft power × throttle with no altitude factor — a supercharged engine holds
+        // its rated power (a deliberate divergence from the old blanket 0.55+0.45ρr).
+        // The burn leaves the airframe: Mass is derived from Fuel (Aircraft.Mass), so
+        // a bingo-fuel jet out-turns the full-fuel one — fuel is weight, not a timer.
         if (a.EngineOn)
         {
-            var burn = m.FuelBurn * a.Throttle * (a.Afterburner ? 2.2 : 1.0)
-                       * (0.55 + 0.45 * densityRatio);
+            var burn = m.Propeller
+                ? m.Tsfc * m.PropPower * a.Throttle / 3600.0
+                : m.Tsfc * thrust / (G * 3600.0) * (a.Afterburner ? AfterburnerTsfcFactor : 1.0);
             a.Fuel = Math.Max(0, a.Fuel - burn * dt);
             if (a.Fuel <= 0)
             {

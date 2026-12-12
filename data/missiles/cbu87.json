@@ -2,5 +2,6 @@
   "name": "CBU-87",
   "isBomb": true,
   "pk": 0.6,
-  "lethalRadius": 60
+  "lethalRadius": 60,
+  "launchMass": 430
 }

@@ -11,7 +11,7 @@
   "criticalMach": 0.85,
   "stallSpeed": 125,
   "fuelCapacity": 3000,
-  "fuelBurn": 1.0,
+  "tsfc": 0.4709,
   "fuelReserve": 400,
   "maxAltitude": 15000,
   "radarRange": 120000,

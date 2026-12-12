@@ -189,13 +189,15 @@ public class BfmStateTests
     [Fact]
     public void CornerSpeed_Matches_The_Lift_Limit_Formula()
     {
-        // ConvModel: m = 9500 kg, S = 42 m², clMax = ClAlpha·StallAoA = 6.0·0.35 = 2.1,
-        // nMax = 8 (intact). At sea level (ρ = 1.225):
-        //   v = √(2·m·g·nMax / (ρ·S·clMax)) = √(2·9500·9.81·8 / (1.225·42·2.1)) ≈ 117.5 m/s.
+        // ConvModel: S = 42 m², clMax = ClAlpha·StallAoA = 6.0·0.35 = 2.1,
+        // nMax = 8 (intact). The mass is the live state (G3 — mass as state): the
+        // fixture flies on 3 000 of the 3 200 kg capacity, so it weighs 9 300 kg,
+        // not the 9 500 kg baseline. At sea level (ρ = 1.225):
+        //   v = √(2·m·g·nMax / (ρ·S·clMax)) = √(2·9300·9.81·8 / (1.225·42·2.1)) ≈ 116.2 m/s.
         var a = NewAircraft(new Vec3(0, 0, 0)); // sea level
-        var expected = Math.Sqrt(2.0 * 9500 * FlightModel.G * 8.0 / (1.225 * 42 * 2.1));
+        var expected = Math.Sqrt(2.0 * a.Mass * FlightModel.G * 8.0 / (1.225 * 42 * 2.1));
         Assert.Equal(expected, a.CornerSpeed, 6);
-        Assert.Equal(117.5, a.CornerSpeed, 1);
+        Assert.Equal(116.2, a.CornerSpeed, 1);
     }
 
     [Fact]
@@ -223,7 +225,7 @@ public class BfmStateTests
             Cd0 = conv.Cd0, KInduced = conv.KInduced, ClAlpha = conv.ClAlpha, StallAoA = conv.StallAoA,
             MaxThrust = conv.MaxThrust, MilitaryThrust = conv.MilitaryThrust, MaxG = conv.MaxG,
             MaxSpeed = conv.MaxSpeed, StallSpeed = conv.StallSpeed,
-            FuelCapacity = conv.FuelCapacity, FuelBurn = conv.FuelBurn, FuelReserve = conv.FuelReserve,
+            FuelCapacity = conv.FuelCapacity, Tsfc = conv.Tsfc, FuelReserve = conv.FuelReserve,
             MaxAltitude = conv.MaxAltitude, RadarRange = conv.RadarRange, VisualRange = conv.VisualRange,
         };
         var bigWing = new AircraftModel
@@ -232,13 +234,15 @@ public class BfmStateTests
             Cd0 = conv.Cd0, KInduced = conv.KInduced, ClAlpha = conv.ClAlpha, StallAoA = conv.StallAoA,
             MaxThrust = conv.MaxThrust, MilitaryThrust = conv.MilitaryThrust, MaxG = conv.MaxG,
             MaxSpeed = conv.MaxSpeed, StallSpeed = conv.StallSpeed,
-            FuelCapacity = conv.FuelCapacity, FuelBurn = conv.FuelBurn, FuelReserve = conv.FuelReserve,
+            FuelCapacity = conv.FuelCapacity, Tsfc = conv.Tsfc, FuelReserve = conv.FuelReserve,
             MaxAltitude = conv.MaxAltitude, RadarRange = conv.RadarRange, VisualRange = conv.VisualRange,
         };
 
-        var a = new Aircraft(1) { Callsign = "T", Faction = Faction.Blue, Model = conv, Loadout = new Loadout(), Pos = new Vec3(0, 0, 0), Fuel = 3_000 };
-        var heavyJet = new Aircraft(2) { Callsign = "H", Faction = Faction.Blue, Model = heavy, Loadout = new Loadout(), Pos = new Vec3(0, 0, 0), Fuel = 3_000 };
-        var bigWingJet = new Aircraft(3) { Callsign = "W", Faction = Faction.Blue, Model = bigWing, Loadout = new Loadout(), Pos = new Vec3(0, 0, 0), Fuel = 3_000 };
+        // Full tanks on all three (G3: mass = baseline − burnt fuel, so a full tank keeps
+        // each airframe at its model's baseline mass — the √2 ratio stays exact).
+        var a = new Aircraft(1) { Callsign = "T", Faction = Faction.Blue, Model = conv, Loadout = new Loadout(), Pos = new Vec3(0, 0, 0), Fuel = conv.FuelCapacity };
+        var heavyJet = new Aircraft(2) { Callsign = "H", Faction = Faction.Blue, Model = heavy, Loadout = new Loadout(), Pos = new Vec3(0, 0, 0), Fuel = conv.FuelCapacity };
+        var bigWingJet = new Aircraft(3) { Callsign = "W", Faction = Faction.Blue, Model = bigWing, Loadout = new Loadout(), Pos = new Vec3(0, 0, 0), Fuel = conv.FuelCapacity };
 
         Assert.Equal(a.CornerSpeed * Math.Sqrt(2), heavyJet.CornerSpeed, 3);
         Assert.Equal(a.CornerSpeed / 2.0, bigWingJet.CornerSpeed, 3);

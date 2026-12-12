@@ -38,7 +38,7 @@ public static class SimFixture
     {
         Name = "Conv", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
         MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
-        StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
+        StallSpeed = 130, FuelCapacity = 3200, Tsfc = 0.4288, FuelReserve = 400,
         MaxAltitude = 16_000, RadarRange = radarRange, VisualRange = 6_000,
         Rcs = rcs, JammerRange = jammerRange,
         JammerPower = jammerRange > 0 ? (jammerPower > 0 ? jammerPower : JammingPhysics.StandardPower) : 0.0,
@@ -67,12 +67,14 @@ public static class SimFixture
 
     /// <summary>
     /// An aircraft at <paramref name="pos"/> in <paramref name="faction"/>, 300 m/s, level,
-    /// on 2 000 kg of fuel. <paramref name="model"/> defaults to <see cref="ConvModel"/>;
-    /// <paramref name="loadout"/> defaults to empty.
+    /// on a full tank (<paramref name="fuel"/> defaults to the model's capacity — the real
+    /// scenarios start full, and since G3 mass is derived from fuel, a full tank keeps the
+    /// fixture's mass equal to the model's baseline mass). <paramref name="model"/> defaults
+    /// to <see cref="ConvModel"/>; <paramref name="loadout"/> defaults to empty.
     /// </summary>
     public static Aircraft NewAircraft(BattleSimulation sim, Faction faction, Vec3 pos,
         Loadout? loadout = null, AircraftModel? model = null,
-        double heading = 0, double fuel = 2_000, double skill = 0.5) => new(sim.NextId())
+        double heading = 0, double fuel = 3_200, double skill = 0.5) => new(sim.NextId())
     {
         Callsign = faction.ToString(),
         Faction = faction,

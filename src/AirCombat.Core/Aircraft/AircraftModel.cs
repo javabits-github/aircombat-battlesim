@@ -87,8 +87,36 @@ public sealed class AircraftModel
     /// <summary>Fuel capacity in kg.</summary>
     public required double FuelCapacity { get; init; }
 
-    /// <summary>Fuel burn in kg/s at full throttle, sea level (scales with throttle and altitude).</summary>
-    public required double FuelBurn { get; init; }
+    /// <summary>
+    /// Thrust-specific fuel consumption (G3 — mass as state), in place of the old flat
+    /// <c>fuelBurn</c> rate: the fuel flow now follows the thrust the engine actually
+    /// produces, so it scales with throttle, air density, damage, and the afterburner
+    /// instead of a fixed kg/s. <b>Units depend on the propulsion branch</b> (the same
+    /// split a real fuel model makes):
+    /// <list type="bullet">
+    /// <item><b>Jets</b> (<see cref="Propeller"/> false): kg of fuel per kilogram-force of
+    /// thrust per hour (the conventional TSFC unit, 1/h). Fuel flow
+    /// (kg/s) = <c>Tsfc · T / 9.81 / 3600</c> with T the effective thrust in newtons; the
+    /// afterburner multiplies by <see cref="FlightModel.AfterburnerTsfcFactor"/> (the
+    /// afterburner's ~2× TSFC penalty, applied to the real afterburner thrust).</item>
+    /// <item><b>Propellers</b>: kg of fuel per kilowatt-hour of shaft power (a piston's
+    /// bsfc; thrust is power/speed, so a thrust-based figure is meaningless for them).
+    /// Fuel flow (kg/s) = <c>Tsfc · PropPower / 3600</c> at the commanded throttle.</item>
+    /// </list>
+    /// <para><b>Provenance — derived, not published.</b> Each airframe's value is derived
+    /// from its <i>established</i> fuel-flow calibration (the old flat rate at full
+    /// throttle, military power, sea level — jets: <c>fuelBurn·9.81·3600/militaryThrust</c>;
+    /// props: <c>fuelBurn·3600/propPower</c>), so the reference-condition fuel flow — and
+    /// with it the battle pacing measured over the project's history — is preserved
+    /// exactly while the model becomes thrust-proportional. The jet figures therefore sit
+    /// below published dry TSFC (~0.75–1.2 1/h) for the modern types and above it for the
+    /// low-thrust cold-war jets, and the prop figures sit ~12× above published piston bsfc
+    /// (~0.25–0.30 kg/kWh): the established calibration is a game-pacing figure, and
+    /// re-calibrating fuel flow to published engine data is a separate data unit, not a
+    /// silent side effect of this one. The loader rejects <c>tsfc ≤ 0</c> — every airframe
+    /// must declare it (the G5 completeness invariant).</para>
+    /// </summary>
+    public required double Tsfc { get; init; }
 
     /// <summary>Below this fuel (kg) the pilot declares emergency and heads home.</summary>
     public required double FuelReserve { get; init; }

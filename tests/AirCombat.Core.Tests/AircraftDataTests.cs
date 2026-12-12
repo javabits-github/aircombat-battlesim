@@ -535,7 +535,7 @@ public class AircraftDataTests
     private const string ValidJson = """
         { "name": "Test", "mass": 10000, "wingArea": 40, "cd0": 0.02, "kInduced": 0.1,
           "maxThrust": 100000, "militaryThrust": 60000, "maxG": 7, "maxSpeed": 500,
-          "stallSpeed": 120, "fuelCapacity": 3000, "fuelBurn": 1.0, "fuelReserve": 400,
+          "stallSpeed": 120, "fuelCapacity": 3000, "tsfc": 0.5886, "fuelReserve": 400,
           "maxAltitude": 15000, "radarRange": 40000, "visualRange": 5000 }
         """;
 

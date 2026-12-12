@@ -14,7 +14,7 @@ public class RcsTests
     {
         Name = "Test", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
         MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
-        StallSpeed = 130, FuelCapacity = 3200, FuelBurn = 0.85, FuelReserve = 400,
+        StallSpeed = 130, FuelCapacity = 3200, Tsfc = 0.4288, FuelReserve = 400,
         MaxAltitude = 16_000, RadarRange = 45_000, VisualRange = 6_000,
         Rcs = rcs, RcsFront = front, RcsSide = side, RcsRear = rear,
     };

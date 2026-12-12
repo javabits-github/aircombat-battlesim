@@ -48,7 +48,7 @@ public class LoaderFuzzTests
           "clAlpha": 6.0, "stallAoA": 0.35,
           "maxThrust": 147000, "militaryThrust": 85000, "maxG": 9.0,
           "maxSpeed": 680, "stallSpeed": 140,
-          "fuelCapacity": 3000, "fuelBurn": 0.9, "fuelReserve": 400,
+          "fuelCapacity": 3000, "tsfc": 0.3739, "fuelReserve": 400,
           "maxAltitude": 18000, "radarRange": 120000, "visualRange": 6000, "irstRange": 12000,
           "rcs": 0.9, "jammerRange": 25000, "jammerPower": 3000, "hasDataLink": true, "stealth": false,
           "gunAmmo": 480, "flares": 200, "chaff": 200,
@@ -97,7 +97,7 @@ public class LoaderFuzzTests
         [InlineData("maxG")]
         [InlineData("stallSpeed")]
         [InlineData("fuelCapacity")]
-        [InlineData("fuelBurn")]
+        [InlineData("tsfc")]
         [InlineData("fuelReserve")]
         [InlineData("maxAltitude")]
         [InlineData("radarRange")]

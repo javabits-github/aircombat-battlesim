@@ -21,8 +21,9 @@ namespace AirCombat.Core.Tests;
 /// G3 red (no <c>tsfc</c> anywhere). The reds were the "current gaps" the plan's G5
 /// acceptance requires; <c>Skip</c>-ped so the suite stayed green until the units landed.
 /// G1 has since landed (the 18 conventional jets carry the 0.5/1.5/0.8 aspect model; the
-/// 8 props + the fictional Fencer are <c>generic: true</c>), so it is un-skipped and green;
-/// G3 remains red-and-skipped until its unit lands.</para>
+/// 8 props + the fictional Fencer are <c>generic: true</c>), and G3 has landed (every
+/// airframe carries a <c>tsfc</c> derived from the established fuelBurn calibration), so
+/// both are un-skipped and green.</para>
 /// </summary>
 public class DataCompletenessTests
 {
@@ -106,14 +107,13 @@ public class DataCompletenessTests
 
     /// <summary>
     /// G3's invariant: every airframe declares the thrust-specific fuel consumption that
-    /// replaces the flat <c>fuelBurn</c> rate, so fuel burn can fall with mass (plan G3:
-    /// "TSFC in place of a flat fuelBurn"). Red today: no airframe has the field. The name is
-    /// provisional — G3 owns the data-model design and may refine it, updating this test with it.
+    /// replaced the flat <c>fuelBurn</c> rate, so fuel burn follows the thrust the engine
+    /// actually produces and mass falls with the burn (plan G3: "TSFC in place of a flat
+    /// fuelBurn"). Green since G3 landed: every airframe carries a <c>tsfc</c> derived from
+    /// the established fuelBurn calibration (the reference condition — full throttle at
+    /// military power, sea level; props: full shaft power — burns exactly the old rate).
     /// </summary>
-    [Fact(Skip = "G3 (mass as state) has not landed: no airframe declares the thrust-specific " +
-        "fuel consumption (tsfc) that replaces the flat fuelBurn (review 2026-12-10 §3; " +
-        "docs/review-2026-12-10-plan.md G3). The field name is provisional — G3 owns the " +
-        "data-model design. Un-skip in the commit that lands it.")]
+    [Fact]
     public void Every_Airframe_Declares_The_Tsfc_That_Mass_As_State_Needs()
     {
         var missing = LoadAirframes()

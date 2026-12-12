@@ -27,7 +27,7 @@ public class JsonLoadingTests
         {
           "name": "Fencer", "mass": 9500, "wingArea": 42, "cd0": 0.02, "kInduced": 0.10,
           "maxThrust": 115000, "militaryThrust": 70000, "maxG": 8, "maxSpeed": 590,
-          "stallSpeed": 130, "fuelCapacity": 3200, "fuelBurn": 0.85, "fuelReserve": 400,
+          "stallSpeed": 130, "fuelCapacity": 3200, "tsfc": 0.4288, "fuelReserve": 400,
           "maxAltitude": 16000, "radarRange": 45000, "visualRange": 6000, "irstRange": 15000,
           "rcs": 0.05, "jammerRange": 35000, "jammerPower": 3000, "hasDataLink": true, "stealth": true,
           "gunAmmo": 600,
@@ -49,7 +49,7 @@ public class JsonLoadingTests
         Assert.Equal(590, m.MaxSpeed, 6);
         Assert.Equal(130, m.StallSpeed, 6);
         Assert.Equal(3200, m.FuelCapacity, 6);
-        Assert.Equal(0.85, m.FuelBurn, 9);
+        Assert.Equal(0.4288, m.Tsfc, 9);
         Assert.Equal(400, m.FuelReserve, 6);
         Assert.Equal(16_000, m.MaxAltitude, 6);
         Assert.Equal(45_000, m.RadarRange, 6);
@@ -77,7 +77,7 @@ public class JsonLoadingTests
         const string json = """
         { "name": "Bare", "mass": 10000, "wingArea": 40, "cd0": 0.02, "kInduced": 0.1,
           "maxThrust": 100000, "militaryThrust": 60000, "maxG": 7, "maxSpeed": 500,
-          "stallSpeed": 120, "fuelCapacity": 3000, "fuelBurn": 1.0, "fuelReserve": 400,
+          "stallSpeed": 120, "fuelCapacity": 3000, "tsfc": 0.5886, "fuelReserve": 400,
           "maxAltitude": 15000, "radarRange": 40000, "visualRange": 5000,
           "jammerPower": 5000 }
         """;
@@ -105,7 +105,7 @@ public class JsonLoadingTests
         const string json = """
         { "name": "JammerNoPower", "mass": 10000, "wingArea": 40, "cd0": 0.02, "kInduced": 0.1,
           "maxThrust": 100000, "militaryThrust": 60000, "maxG": 7, "maxSpeed": 500,
-          "stallSpeed": 120, "fuelCapacity": 3000, "fuelBurn": 1.0, "fuelReserve": 400,
+          "stallSpeed": 120, "fuelCapacity": 3000, "tsfc": 0.5886, "fuelReserve": 400,
           "maxAltitude": 15000, "radarRange": 40000, "visualRange": 5000,
           "jammerRange": 30000 }
         """;
@@ -121,7 +121,7 @@ public class JsonLoadingTests
         const string json = """
         { "name": "Aspect", "mass": 10000, "wingArea": 40, "cd0": 0.02, "kInduced": 0.1,
           "maxThrust": 100000, "militaryThrust": 60000, "maxG": 7, "maxSpeed": 500,
-          "stallSpeed": 120, "fuelCapacity": 3000, "fuelBurn": 1.0, "fuelReserve": 400,
+          "stallSpeed": 120, "fuelCapacity": 3000, "tsfc": 0.5886, "fuelReserve": 400,
           "maxAltitude": 15000, "radarRange": 40000, "visualRange": 5000,
           "rcs": 0.03, "rcsFront": 0.0025, "rcsRear": 0.025 }
         """;
@@ -142,7 +142,7 @@ public class JsonLoadingTests
     private const string GunBaseJson = """
         { "name": "GunTest", "mass": 10000, "wingArea": 40, "cd0": 0.02, "kInduced": 0.1,
           "maxThrust": 100000, "militaryThrust": 60000, "maxG": 7, "maxSpeed": 500,
-          "stallSpeed": 120, "fuelCapacity": 3000, "fuelBurn": 1.0, "fuelReserve": 400,
+          "stallSpeed": 120, "fuelCapacity": 3000, "tsfc": 0.5886, "fuelReserve": 400,
           "maxAltitude": 15000, "radarRange": 40000, "visualRange": 5000,
           "gunAmmo": 480 }
         """;
@@ -321,7 +321,16 @@ public class JsonLoadingTests
             CheckRange(m.StallSpeed, 30, 200, $"{label} stall speed (m/s)");
             CheckRange(m.FuelCapacity, 400, 15_000, $"{label} fuel capacity (kg)");
             Assert.True(m.FuelReserve < m.FuelCapacity, $"{label}: fuel reserve must be below capacity");
-            CheckRange(m.FuelBurn, 0.1, 5.0, $"{label} fuel burn (kg/s)");
+            // TSFC (G3): jets burn kg per kgf·h, props kg per kW·h — different unit
+            // bases, so the sanity band differs. The derived roster values sit at
+            // 0.37–1.94 (jets) and 2.10–4.60 (props); the bands leave headroom
+            // either side (published dry jet TSFC is ~0.75–1.2 1/h — the sim's
+            // derived figures run below it by design, the pacing-preserving
+            // calibration documented on AircraftModel.Tsfc).
+            if (m.Propeller)
+                CheckRange(m.Tsfc, 0.5, 10.0, $"{label} tsfc (kg per kW·h)");
+            else
+                CheckRange(m.Tsfc, 0.1, 5.0, $"{label} tsfc (kg per kgf·h)");
             CheckRange(m.MaxAltitude, 8_000, 20_000, $"{label} ceiling (m)");
             // Real-world fighter radars detect a 1 m² target from ~70–200 km (the sim's
             // reference target); the fictional Fencer sits below that. 250 km leaves headroom.
