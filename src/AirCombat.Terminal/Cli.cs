@@ -49,6 +49,14 @@ public sealed record CliOptions
     /// </summary>
     public string? EventsFile { get; init; }
 
+    /// <summary>
+    /// Optional endgame-instrumentation CSV path (F0); null = no export. When set, the
+    /// battle's per-shot endgame records (closest approach, target peak G, aspect, closing
+    /// speed, LOS rate, the Pk the fuze roll was tested against, pitbull) are written to
+    /// this file after the battle — the per-shot evidence the endgame report aggregates.
+    /// </summary>
+    public string? EndgameFile { get; init; }
+
     /// <summary>Optional map file (a <c>--map</c> path or bare name); null = the scenario's map.</summary>
     public string? MapPath { get; init; }
 
@@ -138,6 +146,7 @@ public static class Cli
         string? tacviewFile = null;
         string? lockLossFile = null;
         string? eventsFile = null;
+        string? endgameFile = null;
         string? mapPath = null;
         var scenarioName = DefaultScenario;
         var scale = 1.0;
@@ -191,6 +200,10 @@ public static class Cli
                 case "--events":
                     if (i + 1 >= args.Length) return (null, "--events expects a file path");
                     eventsFile = args[++i];
+                    break;
+                case "--endgame":
+                    if (i + 1 >= args.Length) return (null, "--endgame expects a file path");
+                    endgameFile = args[++i];
                     break;
                 case "--map":
                     if (i + 1 >= args.Length) return (null, "--map expects a file path");
@@ -250,6 +263,7 @@ public static class Cli
             TacviewFile = tacviewFile,
             LockLossFile = lockLossFile,
             EventsFile = eventsFile,
+            EndgameFile = endgameFile,
             MapPath = mapPath,
             ScenarioName = scenarioName,
             Scale = scale,

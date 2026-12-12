@@ -157,6 +157,24 @@ public class CliParseTests
     }
 
     [Fact]
+    public void Endgame_Value_Is_Parsed()
+    {
+        var (options, error) = Cli.Parse(new[] { "--endgame", "endgame.csv" });
+
+        Assert.Null(error);
+        Assert.Equal("endgame.csv", options!.EndgameFile);
+    }
+
+    [Fact]
+    public void Endgame_With_Missing_Value_Fails()
+    {
+        var (options, error) = Cli.Parse(new[] { "--endgame" });
+
+        Assert.Null(options);
+        Assert.Contains("expects a file path", error);
+    }
+
+    [Fact]
     public void Map_Value_Is_Parsed()
     {
         var (options, error) = Cli.Parse(new[] { "--map", "ridge" });

@@ -348,6 +348,18 @@ internal sealed class MissileGuidance
 
             var prev = m.Pos;
             m.Pos = m.Pos + m.Vel * dt;
+
+            // F0: the endgame instrumentation's closest-approach tracker — the closest
+            // point-to-point approach to the target over the whole flight. A pure
+            // accumulator (it never feeds back into the flight or guidance, and never
+            // touches the RNG), placed before the terrain / area / expiry exits below so
+            // a missile that dies this tick still records this tick's approach.
+            if (targetAlive)
+            {
+                var distToTarget = (target!.Pos - m.Pos).Length;
+                if (m.MinDistToTarget is null || distToTarget < m.MinDistToTarget)
+                    m.MinDistToTarget = distToTarget;
+            }
             // The range budget is consumed at the *actual* speed (T2.1): with the energy
             // model the missile's speed varies (it accelerates under thrust, decays under
             // drag and gravity), so the distance travelled is the real speed, not the
@@ -435,12 +447,13 @@ internal sealed class MissileGuidance
                             ? _weapons.Lethality.ApplyMissileHitOnGround(g3, fuseDist, m.Type, _weapons.LauncherName(m))
                             : false;
                     _sim.RaiseEvent(SimEventType.Hit, $"{m.Type.Name} hit {displayName}");
-                    _weapons.Shots.RecordShot(m, killed ? ShotOutcome.Kill : ShotOutcome.Hit, fuseDist);
+                    // F0: the record carries the exact Pk the roll was tested against.
+                    _weapons.Shots.RecordShot(m, killed ? ShotOutcome.Kill : ShotOutcome.Hit, fuseDist, pk);
                 }
                 else
                 {
                     _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} missed {displayName}");
-                    _weapons.Shots.RecordShot(m, ShotOutcome.Miss, fuseDist);
+                    _weapons.Shots.RecordShot(m, ShotOutcome.Miss, fuseDist, pk);
                 }
             }
         }

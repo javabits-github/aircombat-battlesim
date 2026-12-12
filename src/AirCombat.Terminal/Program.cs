@@ -77,6 +77,7 @@ internal static class Program
             exporter?.Close();
             WriteLockLosses(sim, options.LockLossFile);
             WriteEvents(sim, options.EventsFile);
+            WriteEndgame(sim, options.EndgameFile);
             if (options.RecordFile is { } recordPath)
             {
                 var recordCode = WriteReplay(sim, ticks, options, recordPath);
@@ -148,6 +149,41 @@ internal static class Program
             writer.WriteLine(Inv(e.Time, "F1"));
             writer.WriteLine($"{e.Type}|{e.Message}");
         }
+    }
+
+    /// <summary>
+    /// Writes the battle's endgame instrumentation (F0) to a CSV file — one row per weapon
+    /// shot: the shot's outcome and the endgame geometry behind it (closest approach, target
+    /// peak G, aspect, closing speed, LOS rate, the Pk the fuze roll was tested against,
+    /// pitbull). The per-shot evidence the endgame report (<see cref="EndgameReport"/>)
+    /// aggregates — the drill-down behind its medians. No-op if no path was given. Angles
+    /// are degrees (the <see cref="Endgame"/> record carries radians); numbers use the
+    /// invariant culture. An empty cell is "not measurable": a gun round or a bomb carries
+    /// no endgame model, and a geometry field is null when no target survived to resolution.
+    /// </summary>
+    internal static void WriteEndgame(BattleSimulation sim, string? file)
+    {
+        if (file == null) return;
+        using var writer = new StreamWriter(file, append: false, Encoding.UTF8);
+        writer.WriteLine("time,weapon,launcherId,launcherFaction,targetId,targetFaction,outcome,decoyed,gatePredicted," +
+            "closestApproach,launchTargetId,minDistance,targetPeakG,aspectDeg,closingSpeed,losRateDegS,pkAtFuze,pitbull");
+        foreach (var s in sim.ShotRecords)
+        {
+            var e = s.Endgame;
+            writer.WriteLine(string.Join(',',
+                Inv(s.Time, "F1"), s.WeaponName, s.LauncherId.ToString(), s.LauncherFaction.ToString(),
+                s.TargetId?.ToString() ?? "", s.TargetFaction?.ToString() ?? "", s.Outcome.ToString(),
+                s.Decoyed ? "1" : "0", s.GatePredictedHit ? "1" : "0",
+                Cell(s.ClosestApproach, "F1"), s.LaunchTargetId?.ToString() ?? "",
+                Cell(e?.MinDistance, "F1"), Cell(e?.TargetPeakG, "0.##"),
+                Cell(e?.Aspect is { } asp ? asp * 180 / Math.PI : null, "0.#"),
+                Cell(e?.ClosingSpeed, "0.#"),
+                Cell(e?.LosRate is { } lr ? lr * 180 / Math.PI : null, "0.####"),
+                Cell(e?.PkAtFuze, "0.####"),
+                e is null ? "" : e.WentPitbull ? "1" : "0"));
+        }
+
+        static string Cell(double? v, string fmt) => v is { } x ? Inv(x, fmt) : "";
     }
 
     /// <summary>
@@ -391,6 +427,18 @@ internal static class Program
                 Console.WriteLine($"  Pk {name}: {Inv(w.Pk, "0.###")} ({w.Kills}/{w.Shots})");
                 var gate = GateAgreementLine(name, w);
                 if (gate is { } line)
+                    Console.WriteLine($"  {line}");
+            }
+
+            // F0 (Track F): the endgame report — why the shots missed, per weapon. The
+            // measurement F1–F4's abort/escalate clauses are keyed to. Guided missiles
+            // only: guns and bombs carry no endgame model (a guns-only engagement — the
+            // WWII leg — reports nothing here, which is the honest output).
+            var endgame = EndgameReport.From(aggregate.ShotRecords);
+            if (endgame.TotalShots > 0)
+            {
+                Console.WriteLine("  Endgame (guided missiles; guns/bombs carry no endgame model):");
+                foreach (var line in EndgameReport.Render(endgame))
                     Console.WriteLine($"  {line}");
             }
             Console.WriteLine();
@@ -655,7 +703,7 @@ internal static class Program
     internal static int Fail(string message)
     {
         Console.Error.WriteLine($"error: {message}");
-        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--lockloss <file>] [--events <file>] [--record <file>] [--replay <file>] [--map <file>] [--scenario <name>] [--scale <n>] [--launch-pct <0..1>] [--sensor-pct <0..1>] [--weather <name>] [--version]");
+        Console.Error.WriteLine("usage: AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>] [--tacview <file>] [--lockloss <file>] [--events <file>] [--endgame <file>] [--record <file>] [--replay <file>] [--map <file>] [--scenario <name>] [--scale <n>] [--launch-pct <0..1>] [--sensor-pct <0..1>] [--weather <name>] [--version]");
         return 1;
     }
 

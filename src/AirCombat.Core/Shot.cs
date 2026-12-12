@@ -78,4 +78,64 @@ public sealed record Shot(
     // sibling weapon before this one resolved was overkill, not a dead flyout (C5:
     // AGM-88E — every shot's battery died to an AGM-88C first, so the E's zero damage is
     // salvo economics, not an unreachable flyout).
-    int? LaunchTargetId = null);
+    int? LaunchTargetId = null,
+    // F0 (Track F): the endgame instrumentation — the quantities that explain *why* the
+    // shot ended the way it did (see <see cref="Endgame"/>). Null for gun rounds and
+    // bombs, which carry no seeker / endgame model.
+    Endgame? Endgame = null);
+
+/// <summary>
+/// F0 (Track F): the endgame instrumentation of one guided-missile shot — the quantities
+/// captured at resolution that explain *why* the shot ended the way it did. The review's
+/// claim about the missile-Pk residual is that it is <b>kinematics, not guidance</b>; this
+/// record is the measurement that proves or disproves it, per shot:
+///
+/// <list type="bullet">
+/// <item><see cref="MinDistance"/> — the closest point-to-point approach to the target over
+/// the whole flight (the tick-sampled minimum). The fuze outcomes'
+/// <see cref="Shot.ClosestApproach"/> is the swept value the Pk roll was tested against;
+/// this is how close the missile ever got for the outcomes that never fuze (expired,
+/// energy-out, left-area, terrain).</item>
+/// <item><see cref="TargetPeakG"/> — the target's peak load factor since launch: the
+/// defensive effort the terminal Pk scales by (T2.2(c)).</item>
+/// <item><see cref="Aspect"/> / <see cref="ClosingSpeed"/> / <see cref="LosRate"/> — the
+/// endgame geometry at resolution: the angle between the target's nose and the direction
+/// to the missile (0 = the missile is in the target's nose, head-on; π = tail-chase), the
+/// closing speed (positive = closing), and the line-of-sight rotation rate. Taken from the
+/// <b>true</b> state at resolution — the seeker flies on its own noisy estimate (honest
+/// sensing), so the estimate can differ; the true geometry is what the endgame presented.</item>
+/// <item><see cref="PkAtFuze"/> — the terminal Pk the roll was tested against (the exact
+/// value the fuze block rolled). Fuze outcomes only (<see cref="ShotOutcome.Hit"/>,
+/// <see cref="ShotOutcome.Kill"/>, <see cref="ShotOutcome.Miss"/>); null when the missile
+/// never closed to the gate.</item>
+/// <item><see cref="WentPitbull"/> — whether the missile's guidance had gone inertial (the
+/// midcourse datalink picture lost) at resolution: a pitbull missile that expires is a
+/// guidance loss, not an energy loss.</item>
+/// </list>
+///
+/// <para>Diagnostic only: captured at resolution by the shot recorder, never consumed by
+/// the simulation logic, and never touches the RNG, so it cannot affect the deterministic
+/// outcome (the <see cref="Shot"/> contract). A null field is "not measurable" for that
+/// shot (e.g. the geometry when no target survived to resolution, <see cref="PkAtFuze"/>
+/// when the fuze never fired); the endgame report (<c>Validation/EndgameReport</c>)
+/// counts the nulls rather than guessing. Bombs and gun rounds carry no <see cref="Endgame"/>
+/// at all (their <see cref="Shot"/> records have none): a bomb is a gravity-delivered area
+/// weapon (no seeker, no endgame model) and a gun round's hit model is its own.</para>
+/// </summary>
+public sealed record Endgame(
+    // The closest point-to-point approach to the target over the flight (m); null when the
+    // target was never alive to approach.
+    double? MinDistance,
+    // The target's peak load factor since launch (g) — the terminal Pk's defensive term.
+    double TargetPeakG,
+    // The aspect at resolution (rad): 0 = the missile is in the target's nose (head-on),
+    // π = tail-chase. Null when no target resolved at resolution.
+    double? Aspect,
+    // The closing speed at resolution (m/s), positive when closing; null when no target.
+    double? ClosingSpeed,
+    // The line-of-sight rotation rate at resolution (rad/s); null when no target.
+    double? LosRate,
+    // The terminal Pk the fuze roll was tested against; fuze outcomes only.
+    double? PkAtFuze,
+    // Whether the missile's guidance had gone inertial (pitbull) at resolution.
+    bool WentPitbull);

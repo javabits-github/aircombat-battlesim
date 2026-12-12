@@ -99,6 +99,10 @@ public class ProgramTests
             Assert.Contains("F-22 vs Su-35S (stealth BVR)", output);
             Assert.Contains("FAIL", output);
             Assert.Contains("Out of band", output);
+            // F0 (Track F): the endgame report section — the BVR legs have guided-missile
+            // shots, so the section renders (the guns-only dogfight leg has no endgame
+            // model and the section guard skips it — the honest output).
+            Assert.Contains("Endgame (guided missiles", output);
         }
         finally { Console.SetOut(oldOut); }
     }
@@ -316,6 +320,68 @@ public class ProgramTests
             Assert.Equal("Kill|Red 3 is destroyed", lines[4]);
         }
         finally { File.Delete(file); }
+    }
+
+    // --- WriteEndgame (F0) -----------------------------------------------------------------
+
+    [Fact]
+    public void WriteEndgame_Writes_The_Header_And_A_Row_Per_Shot()
+    {
+        var sim = NewSim();
+        // A guided-missile resolution (the full instrumentation) and a gun round (no
+        // endgame model — every endgame cell is empty).
+        sim.ShotRecords.Add(new Shot(
+            Time: 12.3, WeaponName: "AIM-120D", LauncherId: 7, LauncherFaction: Faction.Blue,
+            TargetId: 5, TargetFaction: Faction.Red, Outcome: ShotOutcome.Kill,
+            Decoyed: false, GatePredictedHit: true, ClosestApproach: 12.5, LaunchTargetId: 5,
+            Endgame: new Endgame(30.0, 4.0, Math.PI / 2, 600.0, 0.02, 0.55, false)));
+        sim.ShotRecords.Add(new Shot(
+            Time: 1.0, WeaponName: "gun", LauncherId: 1, LauncherFaction: Faction.Blue,
+            TargetId: 2, TargetFaction: Faction.Red, Outcome: ShotOutcome.Hit,
+            Decoyed: false, GatePredictedHit: false, ClosestApproach: 5.0));
+
+        var file = Path.GetTempFileName();
+        try
+        {
+            Program.WriteEndgame(sim, file);
+            var lines = File.ReadAllLines(file);
+            Assert.Equal(3, lines.Length); // header + one row per shot
+            Assert.Equal(
+                "time,weapon,launcherId,launcherFaction,targetId,targetFaction,outcome,decoyed,gatePredicted," +
+                "closestApproach,launchTargetId,minDistance,targetPeakG,aspectDeg,closingSpeed,losRateDegS,pkAtFuze,pitbull",
+                lines[0]);
+
+            // The missile row: the angles in degrees (the record carries radians), the
+            // Pk the roll was tested against, the pitbull flag — invariant culture.
+            var missile = lines[1].Split(',');
+            Assert.Equal(18, missile.Length);
+            Assert.Equal("AIM-120D", missile[1]);
+            Assert.Equal("Kill", missile[6]);
+            Assert.Equal("12.5", missile[9]);
+            Assert.Equal("30.0", missile[11]);  // closest approach over the flight (m)
+            Assert.Equal("4", missile[12]);     // the target's peak G since launch
+            Assert.Equal("90", missile[13]);    // aspect: π/2 rad → 90°
+            Assert.Equal("600", missile[14]);   // closing speed (m/s)
+            Assert.Equal("1.1459", missile[15]); // LOS rate: 0.02 rad/s → deg/s
+            Assert.Equal("0.55", missile[16]);  // the Pk the fuze roll was tested against
+            Assert.Equal("0", missile[17]);     // pitbull
+
+            // The gun row: no endgame model — every endgame cell is empty.
+            var gun = lines[2].Split(',');
+            Assert.Equal(18, gun.Length);
+            Assert.Equal("gun", gun[1]);
+            Assert.Equal("Hit", gun[6]);
+            for (var i = 11; i <= 17; i++)
+                Assert.Equal("", gun[i]);
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public void WriteEndgame_Is_A_No_Op_Without_A_File()
+    {
+        var sim = NewSim();
+        Program.WriteEndgame(sim, null); // must not throw
     }
 
     // --- WriteReplay / RunReplay (C6) ------------------------------------------------------

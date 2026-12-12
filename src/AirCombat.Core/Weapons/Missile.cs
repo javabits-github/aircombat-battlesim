@@ -527,6 +527,16 @@ public sealed class Missile : IEntity
     public double TargetG { get; set; } = 1.0;
 
     /// <summary>
+    /// The closest point-to-point approach to the target over the flight (m) — the
+    /// tick-sampled minimum the endgame instrumentation (F0) reports via the shot record's
+    /// <see cref="Endgame"/>. Updated every tick the target is alive; diagnostic only (it
+    /// never feeds back into the guidance or flight logic, and never touches the RNG).
+    /// Null until the missile has had a live target to approach; bombs (which bypass the
+    /// guidance loop) never set it.
+    /// </summary>
+    public double? MinDistToTarget { get; set; }
+
+    /// <summary>
     /// The target this missile was launched at. Unlike <see cref="TargetId"/> (which a
     /// successful decoy nulls), this is fixed at launch so a seeker that can re-acquire
     /// knows which target to re-lock onto once the decoy burns out.

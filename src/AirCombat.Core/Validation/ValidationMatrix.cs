@@ -102,6 +102,14 @@ public sealed record EngagementAggregate
 
     /// <summary>Per-weapon performance aggregated across all seeds (by weapon name).</summary>
     public required IReadOnlyDictionary<string, WeaponOutcome> Weapons { get; init; }
+
+    /// <summary>
+    /// The battles' shot records, pooled across all seeds (F0): the raw evidence the
+    /// endgame report (<see cref="EndgameReport"/>) is computed from — the per-shot
+    /// endgame instrumentation lives on the records, and the medians need the pooled
+    /// samples. Empty for the hand-built aggregates that predate the field.
+    /// </summary>
+    public IReadOnlyList<Shot> ShotRecords { get; init; } = [];
 }
 
 /// <summary>The result of comparing one aggregate quantity against its band.</summary>
@@ -149,6 +157,8 @@ public static class ValidationMatrix
         int blueLanded = 0, redLanded = 0;
         var firstKills = new List<double>(seeds);
         var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging, int GatePredicted, int GateReached, int TargetLost)>();
+        // F0: the shot records, pooled across seeds — the endgame report's raw evidence.
+        var allShots = new List<Shot>();
 
         for (var seed = 0; seed < seeds; seed++)
         {
@@ -157,6 +167,7 @@ public static class ValidationMatrix
                 sim.Tick(Tick);
 
             var o = EngagementOutcome.FromSimulation(engagement.Name, seedBase + seed, sim);
+            allShots.AddRange(sim.ShotRecords); // F0: pool the shot records for the endgame report
 
             blueKills += o.BlueKills;
             redKills += o.RedKills;
@@ -226,6 +237,7 @@ public static class ValidationMatrix
             BlueGroundKills = blueGroundKills,
             RedGroundKills = redGroundKills,
             Weapons = weaponOutcomes,
+            ShotRecords = allShots, // F0: the pooled shot records for the endgame report
         };
     }
 

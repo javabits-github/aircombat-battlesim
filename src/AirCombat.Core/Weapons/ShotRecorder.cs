@@ -1,4 +1,5 @@
 using AirCombat.Core.Air;
+using AirCombat.Core.Entities;
 using AirCombat.Core.EW;
 using AirCombat.Core.Ground;
 using AirCombat.Core.Vectors;
@@ -115,9 +116,12 @@ internal sealed class ShotRecorder
     /// unified lookup (aircraft or ground unit); a decoy nulls the live target, so the
     /// original launch target is reported when it is gone. The closest approach is the
     /// given distance (the fuse gate) or, for the other outcomes, the distance to a live
-    /// target (null when there is none).
+    /// target (null when there is none). <paramref name="pkAtFuze"/> is F0's instrumentation
+    /// hook: the terminal Pk the fuze roll was tested against, passed by the fuze site for
+    /// the fuze outcomes (Hit / Kill / Miss) — the exact value the roll consumed, so the
+    /// record cannot drift from the physics. Null for the outcomes that never fuze.
     /// </summary>
-    internal void RecordShot(Missile m, ShotOutcome outcome, double? closestApproach)
+    internal void RecordShot(Missile m, ShotOutcome outcome, double? closestApproach, double? pkAtFuze = null)
     {
         var targetId = m.TargetId ?? m.OriginalTargetId;
         var target = targetId is { } id ? MissileTargets.ById(_sim, id) : null;
@@ -132,10 +136,58 @@ internal sealed class ShotRecorder
             Decoyed: m.Decoyed,
             GatePredictedHit: m.GatePredictedHit,
             ClosestApproach: closestApproach ?? (target is { Alive: true } t2 ? (t2.Pos - m.Pos).Length : null),
-            LaunchTargetId: m.LaunchTargetId));
+            LaunchTargetId: m.LaunchTargetId,
+            Endgame: CaptureEndgame(m, target, outcome, pkAtFuze)));
     }
 
-    /// <summary>Record a gun round's terminal resolution (see <see cref="RecordShot(Missile, ShotOutcome, double?)"/>).</summary>
+    /// <summary>
+    /// F0: build the endgame instrumentation for one missile resolution — or null for a
+    /// bomb, which bypasses the seeker machinery and carries no endgame model (C5). Reads
+    /// state only: the closest-approach tracker (<see cref="Missile.MinDistToTarget"/>),
+    /// the target's peak G since launch, and the endgame geometry (aspect, closing speed,
+    /// LOS rate) from the <b>true</b> state at resolution — the seeker flies on its own
+    /// noisy estimate, so the estimate can differ (documented on <see cref="Endgame"/>).
+    /// The geometry is computed against whatever target resolves at resolution (a dead
+    /// target's final position is still the geometry the missile died relative to); a null
+    /// field is "not measurable" (no target, or the fuze never fired for the Pk).
+    /// </summary>
+    private Endgame? CaptureEndgame(Missile m, IEntity? target, ShotOutcome outcome, double? pkAtFuze)
+    {
+        if (m.Type.IsBomb) return null; // no seeker, no endgame model (C5)
+
+        double? aspect = null, closingSpeed = null, losRate = null;
+        if (target is { } te)
+        {
+            // The endgame geometry, the same decomposition the PN law flies (GuidanceLaw):
+            // the LOS vector missile → target, the relative velocity, and the LOS-relative
+            // drift. Taken from the true state, not the seeker's estimate.
+            var los = te.Pos - m.Pos;
+            var dist = los.Length;
+            if (dist > 1e-6)
+            {
+                var rHat = los / dist;
+                var vRel = te.Velocity - m.Vel;
+                var radial = Vec3.Dot(vRel, rHat);
+                closingSpeed = -radial; // positive when closing
+                losRate = (vRel - rHat * radial).Length / dist;
+                // Aspect: the angle between the target's nose and the direction to the
+                // missile — 0 = the missile is in the target's nose (head-on), π = tail-chase
+                // (the IR rear-hemisphere boost's geometry, T2.2).
+                aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(m.Pos - te.Pos) - te.Heading));
+            }
+        }
+
+        return new Endgame(
+            MinDistance: m.MinDistToTarget,
+            TargetPeakG: m.TargetG,
+            Aspect: aspect,
+            ClosingSpeed: closingSpeed,
+            LosRate: losRate,
+            PkAtFuze: outcome is ShotOutcome.Hit or ShotOutcome.Kill or ShotOutcome.Miss ? pkAtFuze : null,
+            WentPitbull: m.PitbullActive);
+    }
+
+    /// <summary>Record a gun round's terminal resolution (see <see cref="RecordShot(Missile, ShotOutcome, double?, double?)"/>).</summary>
     internal void RecordShot(Bullet b, ShotOutcome outcome, double? closestApproach)
     {
         var target = b.TargetId.HasValue ? _sim.GetAircraft(b.TargetId.Value) : null;
