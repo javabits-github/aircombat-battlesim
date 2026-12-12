@@ -115,12 +115,13 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-          # The self-hosted Windows runner's user has no write access to setup-dotnet's
-          # default install root (C:\Program Files\dotnet — the job failed there in 9 s),
-          # so install into the workspace instead (always writable; the runner cleans it
-          # up after the run). Windows accepts the forward slash, so one expression fits
-          # every runner this job touches (GitHub's hosted ones too).
-          dotnet-root: ${{ github.workspace }}/sdk
+        env:
+          # This job is Windows-only on both hosts (the origin's self-hosted runner and
+          # GitHub's hosted one), and the origin's user can't write to setup-dotnet's
+          # default install root (C:\Program Files\dotnet — two 9 s failures said so).
+          # setup-dotnet has no dotnet-root input; dotnet-install honors DOTNET_INSTALL_DIR,
+          # so point it at the workspace (always writable, cleaned up after the run).
+          DOTNET_INSTALL_DIR: ${{ github.workspace }}\sdk
 
       # Core + the test project only: the front-end WASM toolchain is not part of this
       # check, and data/ resolves by walking up from the test output directory on any OS.
