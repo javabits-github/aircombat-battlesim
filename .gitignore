@@ -54,3 +54,12 @@ replay/
 
 # E1 release artifacts (scripts/publish-release.sh)
 artifacts/
+
+# Browser smoke tooling (E5/J4) — Node/Playwright is opt-in and CI-only; the .NET
+# build and the xunit suite never touch it.
+node_modules/
+tests/browser/test-results/
+tests/browser/playwright-report/
+
+# The published web bundle (the Pages deploy and the browser job write it locally)
+/bundle/

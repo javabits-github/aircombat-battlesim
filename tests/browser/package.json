@@ -1,0 +1,13 @@
+{
+  "name": "aircombat-browser-smoke",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "E5/J4: in-browser smoke test for the published AirCombat web viewer. CI-only and opt-in locally — Node is not part of the .NET build, so `dotnet build` / `dotnet test` stay toolchain-free.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

@@ -1,0 +1,77 @@
+name: Browser smoke
+
+# E5 (C8's residual) + J4: the in-browser smoke test. The xunit suite pins the bundle's
+# shape and the dev server's wiring, but nothing else executes the published WASM in a
+# real browser — a runtime break (a missing .wasm, a JS host regression, an interop
+# failure) could ship silently. This job publishes the same bundle E2 deploys, serves it
+# with a static host (tests/browser/serve.mjs), and boots it in headless Chromium:
+# the HUD must show a live, advancing frame and the console must be clean.
+#
+# Opt-in locally (decision 3 puts it on GitHub Actions, whose runners carry the browser
+# image): `dotnet build` / `dotnet test` stay toolchain-free; the Node project lives in
+# tests/browser and is documented in its README. On the Gitea host the job is skipped —
+# the mirror runs it (the deploy's own host), exactly like the Pages workflow.
+#
+# Runs on every push/PR (like the fast suite) plus dispatch: a browser break is a
+# publish/runtime fault, so it belongs at the merge gate, not only in the nightly.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+# Superseded runs are cancelled per ref; a browser test is short and side-effect-free.
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  viewer:
+    name: Viewer boots in Chromium
+    runs-on: ubuntu-latest
+    # The mirror's identity — see the header note. A wrong value silently skips the job.
+    if: github.repository == 'javabits-github/aircombat-battlesim'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          # The projects target net10.0; use the .NET 10 SDK (same as ci.yml).
+          dotnet-version: 10.0.x
+
+      - name: Publish the web bundle (the same artifact the Pages deploy ships)
+        run: dotnet publish src/AirCombat.Web -c Release -o bundle --nologo
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/browser/package-lock.json
+
+      - name: Install the test toolchain
+        working-directory: tests/browser
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Boot the published viewer in Chromium
+        working-directory: tests/browser
+        env:
+          # serve.mjs's default; explicit so a moved publish root fails loudly here.
+          BUNDLE_DIR: ${{ github.workspace }}/bundle/wwwroot
+          CI: true
+        run: npm test
+
+      - name: Upload the failure artifacts (screenshot + trace)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-smoke-failure
+          path: |
+            tests/browser/test-results
+            tests/browser/playwright-report
+          retention-days: 7

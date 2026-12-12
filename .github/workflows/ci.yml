@@ -47,10 +47,11 @@ jobs:
 
   # PR gate (J5): all the Slow canaries except the nightly-only ones — the 80k/10k-tick
   # battle smoke tests, the golden determinism fingerprint (the constant was computed on
-  # Windows, so this Linux leg verifies Linux-matches-Windows), the 10k-tick projectile
-  # canary, the SEAD canary, the scale benchmark, and the *20-seed* PR subset of the
-  # validation matrix (a fixed fifth of the documented baseline: deterministic, ~40 s).
-  # The full 100-seed matrix and the T4.1(f/e) mutation checks run in `full` below.
+  # Windows, so this Linux leg verifies Linux-matches-Windows; the Windows leg is the
+  # mirror-only `golden-windows` job below — J4), the 10k-tick projectile canary, the SEAD
+  # canary, the scale benchmark, and the *20-seed* PR subset of the validation matrix (a
+  # fixed fifth of the documented baseline: deterministic, ~40 s). The full 100-seed
+  # matrix and the T4.1(f/e) mutation checks run in `full` below.
   canaries:
     name: Canaries (PR subset, 20 seeds)
     if: github.event_name == 'push' || github.event_name == 'pull_request'
@@ -95,6 +96,36 @@ jobs:
           fi
           exit "$code"
 
+  # J4: the Windows leg of the cross-platform determinism check. The golden constant was
+  # computed on Windows; `canaries` above proves Linux still matches it, and this job
+  # proves the platform that produced it still does. The matrix is split across workflow
+  # jobs on purpose: only the golden needs Windows, so running every canary there would
+  # quadruple the gate for no extra signal. Mirror-only (decision 3: GitHub Actions is the
+  # Windows/browser host; the Gitea runner has no Windows image), which is why the job is
+  # skipped — not pending — on the origin: the label resolves to `ubuntu-latest` there so
+  # a runner picks the job up and the `if` skips it, instead of the job parking forever on
+  # an unknown label. The fast job is untouched and stays ~1 min.
+  golden-windows:
+    name: Golden (Windows leg)
+    if: github.repository == 'javabits-github/aircombat-battlesim' && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ${{ github.repository == 'javabits-github/aircombat-battlesim' && 'windows-latest' || 'ubuntu-latest' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # Core + the test project only: the front-end WASM toolchain is not part of this
+      # check, and data/ resolves by walking up from the test output directory on any OS.
+      - name: Build the core tests
+        run: dotnet build tests/AirCombat.Core.Tests -c Release
+
+      - name: Test (the cross-platform golden fingerprint)
+        run: dotnet test tests/AirCombat.Core.Tests -c Release --no-build --filter "FullyQualifiedName~DeterminismTests"
+
   # Nightly / manual / pre-release baseline (J5): the full suite — the 100-seed matrix
   # (the measurement authority) and both mutation checks (the regression-detection
   # proof). Also the close-out run for a measurement epoch: the epoch boundary is a
@@ -133,5 +164,7 @@ jobs:
           fi
           exit "$code"
 
-# J4 (open) adds the Windows golden leg here as a matrix over `runs-on`, plus E5's
-# opt-in Playwright job. The fast/canary/full split above is the J5 shape it builds on.
+# J4 shipped the Windows golden leg (`golden-windows`) and the browser smoke workflow
+# (browser.yml, E5) on top of the J5 fast/canary/full split. Both are mirror-only by
+# design (decision 3): the origin's runner is Linux and the browser image lives on
+# GitHub Actions.
