@@ -102,7 +102,8 @@ jobs:
   # jobs on purpose: only the golden needs Windows, so running every canary there would
   # quadruple the gate for no extra signal. Runs on BOTH hosts: the Gitea origin's own
   # Windows runner (registered with the `windows-latest` label) and GitHub's hosted
-  # Windows runner on the mirror. The fast job is untouched and stays ~1 min.
+  # Windows runner on the mirror — both use their pre-installed .NET 10 SDK (pinned per
+  # job below), so no SDK download per run. The fast job is untouched and stays ~1 min.
   golden-windows:
     name: Golden (Windows leg)
     if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -111,16 +112,45 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up .NET 10
+      # Use the runner's pre-installed SDK instead of downloading one every run: both
+      # hosts ship a .NET 10 SDK (the origin's at C:\Program Files\dotnet; the hosted
+      # Windows image carries 10.0.x too). The pin matters: without a global.json the
+      # CLI resolves to the *newest* SDK on the machine (a preview 11.x on the origin),
+      # and Directory.Build.props runs AnalysisLevel=latest + TreatWarningsAsErrors, so
+      # a newer analyzer set could fail the build for reasons unrelated to this check.
+      # A job-local global.json scopes the pin to this job — the repo stays unpinned,
+      # every other job keeps its setup-dotnet 10.0.x.
+      - name: Use the pre-installed .NET SDK (pinned to 10.x)
+        id: sdk
+        shell: pwsh
+        run: |
+          $sdks = @()
+          if (Get-Command dotnet -ErrorAction SilentlyContinue) { $sdks = @(dotnet --list-sdks) }
+          $sdks | ForEach-Object { Write-Host $_ }
+          $ten = @($sdks | Where-Object { $_ -match '^10\.' } |
+                     ForEach-Object { [version](($_ -split ' ')[0]) } |
+                     Sort-Object -Descending | Select-Object -First 1)
+          if ($ten) {
+            $pin = $ten.ToString()
+            Write-Host "Pinning this job to the pre-installed SDK $pin"
+            @{ sdk = @{ version = $pin; rollForward = 'latestFeature' } } |
+              ConvertTo-Json -Depth 3 |
+              Set-Content (Join-Path $env:GITHUB_WORKSPACE global.json)
+            Add-Content $env:GITHUB_OUTPUT 'has=true'
+          } else {
+            Write-Host 'No pre-installed .NET 10 SDK found — falling back to setup-dotnet'
+            Add-Content $env:GITHUB_OUTPUT 'has=false'
+          }
+
+      # Fallback only (a runner without a .NET 10 SDK). DOTNET_INSTALL_DIR because the
+      # origin's user cannot write to setup-dotnet's default install root
+      # (C:\Program Files\dotnet); harmless wherever it does run.
+      - name: Set up .NET 10 (fallback — no pre-installed SDK)
+        if: steps.sdk.outputs.has != 'true'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
         env:
-          # This job is Windows-only on both hosts (the origin's self-hosted runner and
-          # GitHub's hosted one), and the origin's user can't write to setup-dotnet's
-          # default install root (C:\Program Files\dotnet — two 9 s failures said so).
-          # setup-dotnet has no dotnet-root input; dotnet-install honors DOTNET_INSTALL_DIR,
-          # so point it at the workspace (always writable, cleaned up after the run).
           DOTNET_INSTALL_DIR: ${{ github.workspace }}\sdk
 
       # Core + the test project only: the front-end WASM toolchain is not part of this
