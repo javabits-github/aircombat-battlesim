@@ -151,6 +151,9 @@ are green at `94c6c96` (GitHub: fast + full suite, 12m 32s; Gitea: 1m 05s +
 9m 47s, Pages guarded to skip). The
 release machinery is ready — the first `v0.1.0` tag is the act (cutting the page needs
 the `GITEA_TOKEN` secret; without it, `scripts/create-release.sh` by hand). The repo is
-off-site: the GitHub mirror carries the full history (`docs/restore.md`). Then J1 (the `WeaponsSystem`
-split) owns Phase 1 alone, before the fidelity work (G data, F endgame, H environment,
-I depth).
+off-site: the GitHub mirror carries the full history (`docs/restore.md`). **Phase 1 is
+complete too:** J1 split `WeaponsSystem.cs` (1,454 → 128 lines) into nine collaborators
+with the public surface preserved and the golden byte-identical (`35748f5`). Next is
+Phase 2 — the `MissileKinematics` split (J2), the CI runtime work (J5/J4), and the
+data-completeness tests (G5) — before the fidelity work (G data, F endgame, H
+environment, I depth).

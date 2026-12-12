@@ -3,6 +3,31 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **J1 — Split `WeaponsSystem.cs`** (2026-12-12, code `35748f5`). The review's
+      "1 454 lines mixing missiles, bullets, bombs, ARMs, terminal Pk and damage" becomes a
+      coordinator plus nine collaborators, along the B2/`PilotRadio` pattern, in four
+      behavior-preserving commits. **The public surface is unchanged** — every caller and
+      test still goes through `WeaponsSystem`.
+  - **The leaves first** (`5927c6c`): `Lethality` (terminal-Pk, the W3(b) warhead
+    consequence, attrition damage), `ShotRecorder` (T3.5 shot records + the R9 lock-loss
+    diagnostic — still RNG-free), `MissileTargets` (aircraft-else-ground-unit id
+    resolution), `WeaponsGeometry` (the swept-proximity point-to-segment test).
+  - **Employment** (`19bb486`): `Guns` (fire gate, fire-rate accumulator, W5 aim error,
+    C2 swept hits), `Bombs` (C5 release, the gravity parabola, blast area), `AntiRadiation`
+    (the ARM release + the seeker's emitter logic and SAM-first re-selection).
+  - **The rest of the seam** (`08a7852`): `MissileEmployment` (the honest air + SAM gate
+    and the shared `BuildAndLaunch`) and `MissileGuidance` (the per-tick fly-out: seeker,
+    midcourse, pitbull, loft, energy, swept fuse, the terminal-Pk roll, the PN steer);
+    `StaleTrackGap`/`IlluminationGimbal` move with the code that reads them. The
+    coordinator is now **128 lines**.
+  - **Tests follow the seam** (`35748f5`): the 1,959-line, 62-test `WeaponsSystemTests` is
+    five files — launch, guidance, terminal-Pk, guns, lethality — one per collaborator, so
+    a regression points at the class that moved. Count unchanged: 62.
+  - **Acceptance measured:** golden byte-identical (`DeterminismTests` incl. the 80k
+    canaries), the gate-vs-flyout cross-check and SEAD/TacView canaries green, fast suite
+    1,149/0, build warning-free. No assertion moved across a seam and no gate anchor was
+    touched (W6).
+
 - [x] **CI green on both hosts — and the bug the annotations exposed** (2026-12-12,
       code `94c6c96`). The mirror's full suite had never passed: its logs are
       admin-only through the API, so the pipeline was taught to explain itself, and

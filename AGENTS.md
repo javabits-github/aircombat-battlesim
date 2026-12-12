@@ -103,7 +103,11 @@ model, the determinism contract, and the front-end contract) is in
 - Flight physics: `FlightModel.cs` (energy model, sustained/instantaneous turn, excess-power climb, roll channel, stall, fuel, terrain).
 - AI: `AI/Pilot.cs` (tactics state machine — the orchestrator: Inbound/Engage/Attack/Evade/Reform/Loiter/Escort/Rtb), its collaborators (the `PilotRadio` pattern — internal sealed class with a back-reference): `AI/PilotPhysiology.cs` (G-LOC, SA, reaction gate), `AI/PilotWeaponEmployment.cs` (launch envelope, missile choice, cooldowns, SEAD), `AI/PilotEvasion.cs` (missile evade, head-on defense), `AI/PilotRadio.cs` (radio calls); `AI/Maneuvers.cs` (maneuver metadata — durations are safety caps), `AI/BfmState.cs` + `AI/BfmController.cs` (closed-loop BFM: laws, triggers, exits).
 - Sensors/EW: `Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs`.
-- Weapons: `Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`).
+- Weapons: `Weapons/` — `WeaponsSystem` is the coordinator (the public surface); its
+  collaborators are `MissileEmployment`, `MissileGuidance`, `Guns`, `Bombs`,
+  `AntiRadiation`, `Lethality`, `ShotRecorder`, `MissileTargets`, `WeaponsGeometry`
+  (J1). Plus `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`
+  (`MissileKinematics` is still its own file — J2 is the next split).
 - Ground/naval: `Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs`.
 - Setup: `Scenario.cs` (`Scenario.Build`, `Scenarios.Skirmish`/`ModernBattle`/`WWII`/`ColdWar`), `BattleArea.cs`, `MapLoader.cs`.
 - Central tuning registry: `Tuning.cs` (B3 — the review-named scattered constants moved **same-valued**: `Ew.MawDetectionRange` (the MAW band, TODO N4's constant half), `Gate.*` (the no-escape gate's quantization bands / integration steps / scan resolution), `Pilot.PostLaunchCrankDuration`. A *move*, never a *change* — editing a value is a deliberate model change (validation matrix + golden re-pin); `TuningRegistryTests` pins the values).

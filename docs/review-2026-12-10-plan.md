@@ -3,7 +3,8 @@
 Status: **proposed 2026-12-10.** Derived from [`review-2026-12-10.md`](review-2026-12-10.md).
 It absorbs the three units left open by the 2026-12-09 plan (`review-followup-plan.md`):
 **C3 → Track F**, **D1 → E3**, **D2 → E1**. Everything else there is ✅ done.
-**Phase 0 in flight:** J3 ✅ 2026-12-10, E4 ✅ `31f1e9b`, E1 ✅ `17cfab0`, E3 ✅ `0f4d7a4`.
+**Phase 0 complete:** J3 ✅ 2026-12-10, E4 ✅ `31f1e9b`, E1 ✅ `17cfab0`, E3 ✅ `0f4d7a4`.
+**Phase 1 complete:** J1 ✅ `35748f5` (the `WeaponsSystem` split).
 
 The review's verdict: *the engineering is A− and the culture is excellent — deterministic,
 honest-sensing, self-critical — but the missile endgame is red, the airframe data is coarse,
@@ -286,13 +287,21 @@ violations are logged; existing engagements are unchanged (all-friendly IFF).
 
 ## Track J — structure & operations (behavior-preserving; golden unchanged)
 
-### J1 — Split `WeaponsSystem.cs` — L, medium risk
+### J1 — Split `WeaponsSystem.cs` — L, medium risk — ✅ DONE 2026-12-12 (`35748f5`)
 **Why:** 1 454 lines mixing missiles, bullets, bombs, ARMs, terminal Pk, and damage.
 **What:** the B2/PilotRadio pattern — collaborators for missile employment, guns, bombs,
 ARM/SEAD, and lethality/damage, with the existing public surface preserved. **Acceptance:**
 golden byte-identical; each collaborator individually testable; `WeaponsSystemTests`
 (1 959 lines) split to match. **Do before Track F** so the endgame changes land in smaller
 files.
+
+**Done:** four behavior-preserving commits (`5927c6c`, `19bb486`, `08a7852`, `35748f5`).
+`WeaponsSystem` is a 128-line coordinator (injected collaborators + the unchanged public
+surface + `LauncherName`); the collaborators are `Lethality`, `ShotRecorder`,
+`MissileTargets`, `WeaponsGeometry`, `Guns`, `Bombs`, `AntiRadiation`, `MissileEmployment`,
+`MissileGuidance`. The test file became five classes, one per collaborator (62 tests, no
+assertion moved). Golden byte-identical, fast suite 1,149/0, build warning-free. See the
+CHANGELOG.
 
 ### J2 — Split `MissileKinematics.cs` — M, low risk
 **What:** separate the gate, the flyout, and the aero/drag helpers; keep the shared
@@ -395,8 +404,8 @@ deliberately broken model. **Deps:** decision 1 (epoch cadence).
 **Phase 0 — credibility (week 1):** J3 status page ✅ → E4 versioning ✅ → E1 binaries
 ✅ → E3 mirror ✅ (decision 5: GitHub) → E2 hosted viewer ✅. The order is not cosmetic:
 E1's acceptance needs E4's `--version`, and E2 needs E3's host — both now in place.
-**Phase 1 — the WeaponsSystem split (weeks 2–4):** J1 alone — it is an L and owns its
-phase (the B2 split took four careful commits; do not schedule it alongside anything).
+**Phase 1 — the WeaponsSystem split (weeks 2–4):** J1 ✅ `35748f5` — it was an L and
+owned its phase (four careful commits, like B2). Next: Phase 2.
 **Phase 2 — operations (weeks 4–5):** J2 `MissileKinematics` split → J5/J4 CI runtime +
 Windows leg → G5 data-completeness tests.
 **Phase 3 — data first (weeks 5–7):** G1 aspect RCS → G2 IRST → G4 EM validation.
