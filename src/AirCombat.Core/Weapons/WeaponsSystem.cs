@@ -17,9 +17,10 @@ public sealed class WeaponsSystem
     private readonly BattleSimulation _sim;
     private readonly Lethality _lethality;
     private readonly ShotRecorder _shots;
+    private readonly Guns _guns;
+    private readonly Bombs _bombs;
+    private readonly AntiRadiation _antiRadiation;
 
-    /// <summary>Per-shooter fractional gun fire-rate accumulator (avoids rounding bias).</summary>
-    private readonly Dictionary<int, double> _gunAccum = new();
 
     /// <summary>
     /// How long (s) the seeker may lose the target before its track is considered stale
@@ -41,6 +42,8 @@ public sealed class WeaponsSystem
 
     /// <summary>The battle this system belongs to (the collaborators' shared reference).</summary>
     internal BattleSimulation Sim => _sim;
+    internal ShotRecorder Shots => _shots;
+    internal Lethality Lethality => _lethality;
 
     /// <summary>Create the weapons system for a battle.</summary>
     public WeaponsSystem(BattleSimulation sim)
@@ -48,6 +51,9 @@ public sealed class WeaponsSystem
         _sim = sim;
         _lethality = new Lethality(this);
         _shots = new ShotRecorder(this);
+        _guns = new Guns(this);
+        _bombs = new Bombs(this);
+        _antiRadiation = new AntiRadiation(this);
     }
 
     /// <summary>
@@ -244,86 +250,19 @@ public sealed class WeaponsSystem
     }
 
     /// <summary>
-    /// Launch an ARM (air-launched anti-radiation missile, T3.2(c)) at a ground emitter, if
-    /// the launcher carries one and the emitter is within the ARM's launch envelope. The fire
-    /// gate and the initial aim use the RWR's <i>estimated</i> emitter position (honest
-    /// sensing) — the pilot never reads the emitter's true state. The ARM is fire-and-forget:
-    /// its seeker homes on the emitter's own radiation (and re-selects the best emitter each
-    /// tick), so there is no midcourse guidance and no no-escape-range gate — the seeker, not
-    /// the launcher's radar, tracks the target.
+    /// Launch an ARM at a ground emitter if the launcher carries one and the emitter is in
+    /// envelope. Delegates to <see cref="AntiRadiation"/> (J1); the gate and the aim use the
+    /// RWR's estimated emitter position (honest sensing).
     /// </summary>
     public bool TryLaunchArm(Aircraft launcher, int emitterId, Vec3 emitterEstimate, MissileType type)
-    {
-        if (!type.IsAntiRadiation) return false; // only an anti-radiation type is an ARM
-        var emitter = _sim.GetGroundUnit(emitterId);
-        if (emitter is not { Alive: true } || emitter.Faction == launcher.Faction) return false;
-        if (!launcher.Alive) return false;
-        if (launcher.Loadout.Count(type) <= 0) return false;
-        if (!launcher.MissilesServiceable) return false; // T4.3(c): a wounded jet's launch systems are dead (as in TryLaunchMissile)
-
-        var dist = (emitterEstimate - launcher.Pos).Length;
-        if (dist < 100) return false; // too close to launch
-        if (dist > type.LaunchRange) return false;
-        var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(emitterEstimate - launcher.Pos) - launcher.Heading));
-        if (aspect > type.MaxAspect) return false;
-
-        launcher.Loadout.Consume(type);
-
-        var m = new Missile(_sim.NextId())
-        {
-            Type = type,
-            LauncherId = launcher.Id,
-            Faction = launcher.Faction,
-            TargetId = emitterId,
-            OriginalTargetId = emitterId,
-            LaunchTargetId = emitterId,
-            Pos = launcher.Pos,
-            Vel = (emitterEstimate - launcher.Pos).Normalized * type.Speed,
-            LaunchSpeed = type.Speed, // the ARM flies its own speed (fire-and-forget; no inherited velocity in this model)
-        };
-        _sim.Missiles.Add(m);
-        _sim.RaiseEvent(SimEventType.Launch, $"{launcher.Callsign} launches {type.Name} at {emitter.Name}");
-        return true;
-    }
+        => _antiRadiation.TryLaunchArm(launcher, emitterId, emitterEstimate, type);
 
     /// <summary>
-    /// Release a bomb (C5) at an enemy ground target, if the launcher carries one. The
-    /// bomb is unguided: it inherits the release aircraft's velocity and falls
-    /// ballistically (see <see cref="StepBomb"/>), detonating on impact over the ground
-    /// units within its blast radius. The target id is bookkeeping only (the shot record's
-    /// intended target) — the bomb does not home on it. The release decision — whether the
-    /// ballistic solution actually lands on the target — is the pilot's (the CCIP-style
-    /// gate in <c>PilotWeaponEmployment.TryBomb</c>); this is the delivery side of it.
+    /// Release a bomb at an enemy ground target if the launcher carries one. Delegates to
+    /// <see cref="Bombs"/> (J1); the release decision (the CCIP-style gate) is the pilot's.
     /// </summary>
     public bool TryDropBomb(Aircraft launcher, int targetId, MissileType type)
-    {
-        if (!type.IsBomb) return false; // only a bomb type is a bomb
-        var target = _sim.GetGroundUnit(targetId);
-        if (target is not { Alive: true } || target.Faction == launcher.Faction) return false;
-        if (!launcher.Alive) return false;
-        if (launcher.Loadout.Count(type) <= 0) return false;
-        if (!launcher.MissilesServiceable) return false; // T4.3(c): a wounded jet's stores-release systems are dead (as in TryLaunchArm/TryLaunchMissile)
-
-        launcher.Loadout.Consume(type);
-
-        var m = new Missile(_sim.NextId())
-        {
-            Type = type,
-            LauncherId = launcher.Id,
-            Faction = launcher.Faction,
-            TargetId = targetId,
-            OriginalTargetId = targetId,
-            LaunchTargetId = targetId,
-            Pos = launcher.Pos,
-            // A bomb inherits the release aircraft's velocity (a gravity-delivered store:
-            // no motor of its own — the type declares no speed).
-            Vel = launcher.Velocity,
-            LaunchSpeed = launcher.Speed,
-        };
-        _sim.Missiles.Add(m);
-        _sim.RaiseEvent(SimEventType.Launch, $"{launcher.Callsign} releases {type.Name} at {target.Name}");
-        return true;
-    }
+        => _bombs.TryDropBomb(launcher, targetId, type);
 
     /// <summary>Display name of a missile's launcher (aircraft callsign or ground unit name).</summary>
     public string LauncherName(Missile m) =>
@@ -380,143 +319,17 @@ public sealed class WeaponsSystem
     }
 
     /// <summary>
-    /// Gun attack: if the target is in range and aspect, fire real projectile rounds
-    /// (each a <see cref="Bullet"/> dynamic object) at the weapon's fire rate. Skill
-    /// shapes the aim error; a round only scores if its flight path actually reaches the
-    /// target — a true projectile model, not instant hit. Returns whether any rounds were
-    /// actually fired this call (so the pilot can announce the start of a gun attack).
+    /// Gun attack: fire real projectile rounds if the target is in range and aspect.
+    /// Delegates to <see cref="Guns"/> (J1); returns whether any rounds were fired this call.
     /// </summary>
     public bool FireGuns(Aircraft shooter, Contact targetContact, double dt)
-    {
-        var target = _sim.GetAircraft(targetContact.TargetId);
-        if (target is not { Alive: true }) return false;
-        if (!shooter.Alive || shooter.Loadout.GunAmmo <= 0) return false;
-        if (shooter.Faction == target.Faction) return false; // no friendly fire
-
-        const double maxRange = 1_500;
-        const double maxAspect = 0.55; // ~31°
-
-        // Envelope on the sensor estimate (honest), not the true position/aspect.
-        var estPos = targetContact.EstimatedPosition;
-        var dist = (estPos - shooter.Pos).Length;
-        if (dist > maxRange || dist < 50) return false;
-        var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(estPos - shooter.Pos) - shooter.Heading));
-        if (aspect > maxAspect) return false;
-
-        var accuracy = shooter.Skill * (1.0 - aspect / maxAspect) * (1.0 - 0.4 * dist / maxRange);
-
-        // The gun's cyclic rate (rounds/s): the airframe's spec (T4.2b), or the generic
-        // gun's 20, scaled by damage (T4.3c: EffectiveGunRate — a jammed gun mount fires
-        // slower on the same 0.5-floor damage ramp as the sensor suite); accumulated so
-        // fractional rounds carry over.
-        var acc = (_gunAccum.TryGetValue(shooter.Id, out var a) ? a : 0.0) + shooter.EffectiveGunRate * dt;
-        var rounds = (int)acc;
-        _gunAccum[shooter.Id] = acc - rounds;
-        rounds = Math.Min(rounds, shooter.Loadout.GunAmmo);
-        if (rounds <= 0) return false;
-
-        shooter.Loadout.GunAmmo -= rounds;
-        for (var i = 0; i < rounds; i++)
-            SpawnBullet(shooter, target, targetContact, accuracy);
-        return true;
-    }
-
-    private void SpawnBullet(Aircraft shooter, Aircraft target, Contact targetContact, double accuracy)
-    {
-        var model = shooter.Model;
-        var bulletSpeed = model.EffectiveMuzzleVelocity;
-        var estPos = targetContact.EstimatedPosition;
-        var dist = (estPos - shooter.Pos).Length;
-        var tGo = dist / bulletSpeed;
-
-        // Lead the (estimated) target to where it will be when the round arrives.
-        var aim = estPos + targetContact.EstimatedVelocity * tGo;
-
-        // Aim error (W5): the sight cone — worse with distance and low skill, its
-        // coefficient the gun's own (T4.2b: muzzle velocity and mounting shape it) —
-        // plus the lead error: the aim point is tGo seconds ahead, and the target's
-        // maneuvering during that flight displaces the impact point ~½·a·tGo², so the
-        // error degrades super-linearly with range, the way real gunnery does (the
-        // WWII gun-Pk suspect, docs/validation.md). See GunPhysics.AimError.
-        var err = GunPhysics.AimError(dist, accuracy, model.DispersionFactor, bulletSpeed);
-        aim += new Vec3(
-            (_sim.Rng.NextDouble() * 2 - 1) * err,
-            (_sim.Rng.NextDouble() * 2 - 1) * err,
-            (_sim.Rng.NextDouble() * 2 - 1) * err * 0.5);
-
-        var dir = (aim - shooter.Pos).Normalized;
-        _sim.Bullets.Add(new Bullet(_sim.NextId())
-        {
-            Faction = shooter.Faction,
-            LauncherId = shooter.Id,
-            TargetId = target.Id,
-            Pos = shooter.Pos + dir * 10, // muzzle
-            Vel = dir * bulletSpeed,
-            Lifetime = Math.Max(0.5, dist / bulletSpeed + 0.5),
-            Damage = model.RoundDamage,
-        });
-    }
+        => _guns.FireGuns(shooter, targetContact, dt);
 
     /// <summary>
-    /// Advance all live gun rounds: fly, expire, and resolve hits (swept). A round that
-    /// passes within the <see cref="GunPhysics.SweepRadius"/> of a target deals its damage
-    /// scaled by the <see cref="GunPhysics.MarginalHitFactor"/> (C2: full inside the lethal
-    /// radius, tapering to zero at the sweep edge).
+    /// Advance all live gun rounds and resolve their swept hits. Delegates to
+    /// <see cref="Guns"/> (J1).
     /// </summary>
-    public void StepBullets(double dt)
-    {
-        foreach (var b in _sim.Bullets)
-        {
-            if (!b.Alive) continue;
-            b.Age += dt;
-            var prev = b.Pos;
-            b.Pos = b.Pos + b.Vel * dt;
-
-            // X13: a round that strikes the ground or leaves the battle area is gone
-            // (projectiles previously ignored terrain and map bounds).
-            if (b.Pos.Z <= _sim.Area.Terrain.HeightAt(b.Pos.X, b.Pos.Y))
-            {
-                b.Alive = false;
-                _shots.RecordShot(b, ShotOutcome.TerrainImpact, null);
-                continue;
-            }
-            if (b.Pos.X < 0 || b.Pos.X > _sim.Area.Width || b.Pos.Y < 0 || b.Pos.Y > _sim.Area.Depth)
-            {
-                b.Alive = false;
-                _shots.RecordShot(b, ShotOutcome.LeftArea, null);
-                continue;
-            }
-
-            if (b.Age > b.Lifetime)
-            {
-                b.Alive = false;
-                _shots.RecordShot(b, ShotOutcome.Expired, null);
-                continue;
-            }
-
-            var target = b.TargetId.HasValue ? _sim.GetAircraft(b.TargetId.Value) : null;
-            if (target is not { Alive: true }) continue;
-
-            // Swept proximity: the round's path segment this tick vs the target.
-            var dist = WeaponsGeometry.PointToSegment(target.Pos, prev, b.Pos);
-            if (dist < GunPhysics.SweepRadius)
-            {
-                b.Alive = false;
-                var source = _sim.GetAircraft(b.LauncherId)?.Callsign ?? "?";
-                // C2: marginal-hit damage — the round's damage scales with how close its
-                // path actually came: full inside the lethal radius, tapering linearly to
-                // zero at the sweep edge (the old model dealt the full round damage for
-                // every path within the sweep — the documented WWII gun-Pk lever).
-                var damage = b.Damage * GunPhysics.MarginalHitFactor(dist);
-                // The target was alive (checked above), so if it is not after the damage
-                // the round delivered the killing blow.
-                _lethality.ApplyDamage(target, damage, source);
-                _shots.RecordShot(b, target.Alive ? ShotOutcome.Hit : ShotOutcome.Kill, dist);
-            }
-        }
-
-        _sim.Bullets.RemoveAll(b => !b.Alive);
-    }
+    public void StepBullets(double dt) => _guns.StepBullets(dt);
 
     /// <summary>Advance all live missiles and resolve hits, decoys and expiries.</summary>
     public void StepMissiles(double dt)
@@ -548,7 +361,7 @@ public sealed class WeaponsSystem
             // never steers, never decoys, and is never intercepted by the seeker logic.
             if (m.Type.IsBomb)
             {
-                StepBomb(m, dt);
+                _bombs.StepBomb(m, dt);
                 continue;
             }
 
@@ -560,7 +373,7 @@ public sealed class WeaponsSystem
             // (possibly new) target. A ground-launched anti-radiation missile (a SAM) does
             // not re-select — its target is fixed; it only gains the home-on-jam lock below.
             if (m.Type.IsAntiRadiation && !m.LauncherIsGround)
-                UpdateArmTarget(m);
+                _antiRadiation.UpdateArmTarget(m);
 
             // T3.2(c): the target resolves to an aircraft OR a ground unit (a SAM site). An
             // anti-radiation missile (an ARM) can home on a ground emitter; a normal
@@ -668,7 +481,7 @@ public sealed class WeaponsSystem
                     // noisy RCS return that degrades with distance. For a ground-launched
                     // missile this is home-on-jam (the target's jammer beacons it); for an
                     // ARM it is the clean lock on the emitter it is homing on.
-                    if (IsBeacon(m, target!))
+                    if (_antiRadiation.IsBeacon(m, target!))
                         err = m.Type.SeekerError * 0.5;
                     if (m.SeekerTrack == null) m.SeekerTrack = new KalmanTrack(err);
                     else if (m.Age - m.SeekerTrack.LastTime > StaleTrackGap)
@@ -876,96 +689,6 @@ public sealed class WeaponsSystem
         _sim.Missiles.RemoveAll(m => m.State == MissileState.Dead);
     }
 
-    // --- C5: bombs — gravity-delivered area weapons ---------------------------------
-
-    /// <summary>
-    /// Step a bomb in flight (C5): a pure ballistic fall under gravity — no thrust, no
-    /// guidance, no drag (a documented simplification: the release solution the pilot
-    /// computes predicts the same gravity-only parabola, so the gate and the fly-out
-    /// agree exactly). The trapezoidal position update is exact for constant
-    /// acceleration, so the flight matches the closed-form release prediction to the
-    /// metre — the CCIP-style gate is tight and self-consistent by construction.
-    ///
-    /// <para>A bomb has two resolution events and nothing else: terrain impact (the
-    /// impact fuze detonates it — <see cref="DetonateBomb"/>) or leaving the battle area
-    /// (lost). There is no range expiry (the fall ends at the ground) and no proximity
-    /// fuse (the impact fuze <i>is</i> the fuze).</para>
-    /// </summary>
-    private void StepBomb(Missile m, double dt)
-    {
-        // Exact for constant gravity: the position gets the half-step gravity term, the
-        // velocity the full one (the trapezoidal form — the same parabola the release
-        // solution solves in closed form).
-        m.Pos = m.Pos + m.Vel * dt + new Vec3(0, 0, -0.5 * FlightModel.G * dt * dt);
-        m.Vel = m.Vel + new Vec3(0, 0, -FlightModel.G * dt);
-
-        // Impact fuze: striking the ground detonates the bomb (C5: the DEAD delivery —
-        // area damage to the enemy ground units within the blast radius).
-        if (m.Pos.Z <= _sim.Area.Terrain.HeightAt(m.Pos.X, m.Pos.Y))
-        {
-            DetonateBomb(m);
-            return;
-        }
-
-        // X13 (as for missiles): a bomb that leaves the battle area is lost — no
-        // detonation, just a spent release.
-        if (m.Pos.X < 0 || m.Pos.X > _sim.Area.Width || m.Pos.Y < 0 || m.Pos.Y > _sim.Area.Depth)
-        {
-            m.State = MissileState.Dead;
-            _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} from {LauncherName(m)} left the battle area");
-            _shots.RecordShot(m, ShotOutcome.LeftArea, null);
-        }
-    }
-
-    /// <summary>
-    /// The bomb's impact-fuze detonation (C5): area damage. Every living enemy ground
-    /// unit within the blast radius (<see cref="MissileType.EffectiveLethalRadius"/>)
-    /// takes a terminal-Pk roll scaled by its distance from the impact — the same
-    /// miss-distance lethality model as a direct hit (full effect at the impact point,
-    /// half at the edge of the radius), so a cluster's wide pattern forgives a loose
-    /// impact and a direct Mk-82 hit does not. Under the current ground-damage semantics
-    /// (W3(b): a hit inside the lethal radius is a kill) a successful roll destroys the
-    /// unit; the <c>damaged</c>/<c>killed</c> split keeps the record honest if the wound
-    /// semantics ever diverge.
-    ///
-    /// <para>The shot records the best consequence across the blast: a kill if any unit
-    /// was destroyed, a damaging hit if any roll landed without killing, and a miss
-    /// otherwise — the bomb detonated where nothing could be hurt (the honest outcome of
-    /// a release whose target drove out of the pattern, or a dud warhead).</para>
-    /// </summary>
-    private void DetonateBomb(Missile m)
-    {
-        m.State = MissileState.Dead;
-        var impact = m.Pos;
-        var radius = m.Type.EffectiveLethalRadius;
-        var damaged = false;
-        var killed = false;
-        foreach (var e in _sim.AllEntities)
-        {
-            if (e is not GroundUnit g || !g.Alive || g.Faction == m.Faction) continue;
-            var dist = (g.Pos - impact).Length;
-            if (dist > radius) continue; // outside the blast — untouched
-            var pk = _lethality.TerminalPkStatic(m, dist);
-            if (_sim.Rng.NextDouble() < pk)
-            {
-                damaged = true;
-                if (_lethality.ApplyMissileHitOnGround(g, dist, m.Type, LauncherName(m)))
-                    killed = true;
-            }
-        }
-
-        if (damaged)
-            _sim.RaiseEvent(SimEventType.Hit, $"{m.Type.Name} detonated on impact");
-        else
-            _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} detonated on impact — nothing in the blast");
-        // The closest-approach field carries the release's delivery error — the distance
-        // from the impact point to the intended target (whatever its state: the blast may
-        // have destroyed it) — for diagnosis.
-        var intended = m.TargetId is { } tid ? _sim.GetGroundUnit(tid) : null;
-        var deliveryError = intended is null ? (double?)null : (intended.Pos - impact).Length;
-        _shots.RecordShot(m, killed ? ShotOutcome.Kill : damaged ? ShotOutcome.Hit : ShotOutcome.Miss, deliveryError);
-    }
-
     /// <summary>Forwarder to <see cref="Lethality"/> (the J1 split keeps the surface here).</summary>
     internal bool ApplyMissileHitOnAircraft(Aircraft target, double fuseDist, MissileType type, string sourceName)
         => _lethality.ApplyMissileHitOnAircraft(target, fuseDist, type, sourceName);
@@ -973,99 +696,6 @@ public sealed class WeaponsSystem
     /// <summary>Forwarder to <see cref="Lethality"/> (the J1 split keeps the surface here).</summary>
     internal bool ApplyMissileHitOnGround(GroundUnit target, double fuseDist, MissileType type, string sourceName)
         => _lethality.ApplyMissileHitOnGround(target, fuseDist, type, sourceName);
-
-    // --- T3.2(c): anti-radiation seeking (home-on-jam + ARM/SEAD) ---------------------
-    // A missile's target id resolves to an aircraft OR a ground unit. A normal missile
-    // always targets an aircraft (the ground lookup then returns null and every code path
-    // behaves exactly as before); an anti-radiation missile (an ARM) can target a ground
-    // emitter, which is what lets one kill a SAM site.
-
-    /// <summary>
-    /// Whether an entity is currently a <b>radiating emitter</b> — transmitting
-    /// electromagnetic energy a passive receiver can home on:
-    /// <list type="bullet">
-    /// <item>An <b>aircraft</b> radiates while its radar is on (emission control, T2.4b)
-    /// or its jammer is transmitting (T3.2(b)).</item>
-    /// <item>A <b>ground unit</b> with a radar (a SAM site's fire-control radar or an
-    /// early-warning radar) radiates continuously while operational — ground radars do not
-    /// switch off; the sensor system holds them in Search/Track and only sets them Off when
-    /// they are destroyed (mirrors the emission discipline in <c>BuildRwrPictures</c>, plus
-    /// the jammer term for aircraft).</item>
-    /// </list>
-    /// Ships and projectiles are not emitters in this model. Pure function of state (no
-    /// RNG), so it is safe to call every tick without disturbing determinism.
-    /// </summary>
-    private bool IsRadiating(IEntity e) => e switch
-    {
-        Aircraft a => a.Alive && (a.RadarOn || _sim.GetEwSuite(a.Id) is { Jamming: true }),
-        GroundUnit g => g.RadarState != RadarState.Off,
-        _ => false,
-    };
-
-    /// <summary>
-    /// Whether the missile's anti-radiation channel has a <b>clean beacon</b> on its
-    /// target (T3.2(c)): a strong, bright emitter the seeker locks onto tightly (a fixed,
-    /// range-independent error) instead of the noisy RCS return that degrades with
-    /// distance.
-    /// <list type="bullet">
-    /// <item>A <b>ground-launched</b> anti-radiation missile (a SAM): the target's
-    /// <i>jammer</i>, while it transmits, is the beacon — <b>home-on-jam</b>. The target's
-    /// own radar does not count: an aircraft with its radar on already presents a strong
-    /// RCS return to the active seeker, so the anti-radiation channel adds value only
-    /// against the much brighter jammer. (No range gate: within the SAM's engagement
-    /// envelope the jammer signal is far above the passive channel's noise floor.)</item>
-    /// <item>An <b>air-launched</b> ARM: any radiating emitter is a clean beacon — the
-    /// seeker exists to home on emitters.</item>
-    /// </list>
-    /// A normal (non-anti-radiation) seeker never beacons.
-    /// </summary>
-    private bool IsBeacon(Missile m, IEntity target)
-    {
-        if (!m.Type.IsAntiRadiation) return false;
-        if (m.LauncherIsGround)
-            return target is Aircraft a && a.Model.JammerRange > 0
-                && _sim.GetEwSuite(a.Id) is { Jamming: true };
-        return IsRadiating(target);
-    }
-
-    /// <summary>
-    /// ARM target selection (T3.2(c)): keep the current target while it is still a live
-    /// opposing emitter; otherwise re-select the best radiating emitter in seeker range —
-    /// SAM sites first (the priority SEAD targets), then other emitters (early-warning
-    /// radars, radiating aircraft), nearest within a tier. With no emitter in range the
-    /// missile goes dark (TargetId null) and coasts until one appears or its fuel runs
-    /// out. Pure function of state (a fixed scan of <see cref="BattleSimulation.AllEntities"/>,
-    /// whose snapshot order is stable) — no RNG, so determinism holds.
-    /// </summary>
-    private void UpdateArmTarget(Missile m)
-    {
-        var current = MissileTargets.Of(_sim, m);
-        if (current is { Alive: true } c && c.Faction != m.Faction && IsRadiating(c))
-            return; // still a live opposing emitter — keep it
-
-        int? bestId = null;
-        var bestScore = double.MaxValue;
-        foreach (var e in _sim.AllEntities)
-        {
-            if (!e.Alive || e.Faction == m.Faction) continue;
-            if (!IsRadiating(e)) continue;
-            var dist = (e.Pos - m.Pos).Length;
-            if (dist > m.Type.SeekerRange) continue;
-            // SAM sites are the priority SEAD targets; other emitters next; nearest within a tier.
-            var score = (e is Ground.SamSite ? 0.0 : 1e6) + dist;
-            if (score < bestScore)
-            {
-                bestScore = score;
-                bestId = e.Id;
-            }
-        }
-
-        if (bestId == m.TargetId) return; // unchanged (covers "no emitter in range")
-        m.TargetId = bestId;
-        m.OriginalTargetId = bestId;
-        if (bestId.HasValue)
-            m.SeekerTrack = null; // a fresh track on the new emitter (a stale one would steer wildly)
-    }
 
     /// <summary>
     /// Proportional-navigation guidance (T4.3(a)): steer the missile's velocity toward the
