@@ -6,7 +6,15 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
-    <StaticWebAssetSpaFallbackEnabled>true</StaticWebAssetSpaFallbackEnabled>
+    <!-- No StaticWebAssetSpaFallbackEnabled: on SDKs that honor it, the static-web-assets
+         system maps it to an ADDITIONAL SPA-fallback endpoint, while the Blazor dev server
+         already registers its own — two fallbacks on the same route is an
+         AmbiguousMatchException, i.e. a 500 on every page of `dotnet run` (found on the
+         GitHub runner's newer SDK; the property is unknown to older SDKs, which is why it
+         looked runner-specific). The dev server's own fallback is what the C8 deep-link
+         test pins, and the deployed bundle is static (GitHub Pages), where the property
+         has no effect. -->
+    <StaticWebAssetSpaFallbackEnabled>false</StaticWebAssetSpaFallbackEnabled>
   </PropertyGroup>
 
   <ItemGroup>
