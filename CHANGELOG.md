@@ -3,6 +3,24 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **G2 — IRST completeness** (2026-12-12, verification; no code change). The plan's
+      "`irstRange` for every airframe that carries one historically" turns out to be already
+      satisfied — G5's pre-written completeness test found the data historically correct when
+      it pinned the invariant — so this unit is the verification + record, landed with no
+      data/code change (nothing moved: no golden re-pin, no matrix drift). Measured: **17/34**
+      airframes carry `irstRange` — exactly the seventeen modern jets, pinned per-value by
+      `AircraftDataTests.IrstData` (10–18 km, the plausible band) — and the other **17/34**
+      (8 WWII props, 8 early cold-war jets, the fictional Fencer) correctly omit it: none of
+      those eras fitted an IRST, and the Fencer's absence is an explicit design choice (it
+      fields IR missiles but no search set; IR employment still works via the seeker/radar
+      cue). The `PreIrstEra` roster (`DataCompletenessTests`) is what turns "no IRST" from a
+      forgotten field into an explicit decision — a modern jet that omits `irstRange` fails
+      instead of silently defaulting to 0, and a pre-IRST airframe that grows one fails the
+      other half; both halves green (26 tests). The sensor model consumes the data
+      (`SensorSystem` scales `IrstRange` by weather × aspect × altitude). The per-value
+      sourcing is bounded (no public aspect-resolved IRST numbers for most of these types),
+      so the honest band + explicit roster is the outcome — the same principle G1 applied to
+      aspect RCS. Fast suite green (919 passed, 1 skipped = the G3 gap).
 - [x] **G1 — aspect RCS across all 34 airframes** (2026-12-12, code `23e8678`). The first
       Phase 3 fidelity unit and the first behavior-changing unit since C7: every airframe
       now declares a complete front/side/rear anchor set or an explicit `generic:true`

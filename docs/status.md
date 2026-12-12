@@ -179,6 +179,8 @@ their units land, G2 (IRST) is green. **Phase 2 is complete; Phase 3 is under wa
 landed (`23e8678`) — all 34 airframes now carry aspect anchors or an explicit `generic`
 rationale (the 18 conventional jets' 0.5/1.5/0.8 model; the golden re-pinned; the
 AIM-120D anchor closes on both BVR legs; the 20-seed drift measured and the pins left
-stale by design until the Phase 4 epoch boundary). Next: G2 (IRST completeness) → G4 (EM
-validation), then Phase 4 — the flight model (G3 mass-as-state → H1 → the epoch
-re-measure).
+stale by design until the Phase 4 epoch boundary). G2 (IRST completeness) landed as a
+verification unit (no data/code change): the data was already complete — 17/34 modern jets
+carry `irstRange`, the 17 pre-IRST airframes correctly omit it, and the `PreIrstEra` roster
+pins the decision. Next: G4 (EM validation), then Phase 4 — the flight model (G3
+mass-as-state → H1 → the epoch re-measure).

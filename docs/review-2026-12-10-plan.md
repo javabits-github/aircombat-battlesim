@@ -239,10 +239,29 @@ re-derivation's measurement. The Fox-2 canary moves to seed 1 (the canonical see
 trajectory now merges to guns without an IR shot — a valid outcome; IR still fires in the
 ColdWar/Skirmish legs and 4 of 5 modern seeds). Chronicle: `docs/validation-history.md`.
 
-### G2 — IRST completeness — S, low risk
+### G2 — IRST completeness — S, low risk — ✅ DONE 2026-12-12 (verification; no code change)
 **What:** `irstRange` for every airframe that carries one historically, and `0`/omitted for
 those that do not. **Acceptance:** the data test distinguishes "no IRST" from "forgot the
 field".
+
+**Done:** the data was already complete — G5's pre-written completeness test found it
+historically correct when it pinned the invariant, so this unit is the verification +
+record, landed with no data/code change (nothing moved: no golden re-pin, no matrix
+drift). Measured 2026-12-12: **17/34** airframes carry `irstRange` — exactly the seventeen
+modern jets, pinned per-value by `AircraftDataTests.IrstData` (10–18 km, the plausible
+band) — and the other **17/34** (the 8 WWII props, the 8 early cold-war jets, and the
+fictional Fencer) correctly omit it: none of those eras fitted an IRST, and the Fencer's
+absence is an explicit design choice (it fields IR missiles but no search set; IR
+employment still works via the seeker/radar cue — the Skirmish leg fires Fox 2 without
+one). The roster — `DataCompletenessTests`'s `PreIrstEra` list and its
+`Irst_Status_Matches_The_Documented_Pre_IRST_Eras` test — is what turns "no IRST" from a
+forgotten field into an explicit decision: a modern jet that omits `irstRange` fails the
+test instead of silently defaulting to 0, and a pre-IRST airframe that grows one fails the
+other half. Both halves green (26 tests). The sensor model consumes the data (`SensorSystem`
+scales `IrstRange` by weather × aspect × altitude), so the completeness has real effect. The
+per-value sourcing is bounded — no public aspect-resolved IRST numbers exist for most of
+these types — so the honest band plus the explicit roster is the outcome, the same principle
+G1 applied to aspect RCS.
 
 ### G3 — Mass as state — M–L, medium risk
 **What:** fuel burns → mass falls; stores weight and stores drag; TSFC in place of a flat
@@ -479,8 +498,8 @@ owned its phase (four careful commits, like B2). Next: Phase 2.
 **Phase 2 — operations (weeks 4–5):** J2 `MissileKinematics` split ✅ `c03faa3` → J5 PR
 subset + nightly full ✅ `69401bd` → J4 Windows golden leg + Playwright ✅ `dbaf533` → G5
 data-completeness tests ✅ `a2d0c76`. **Phase 2 is complete.**
-**Phase 3 — data first (weeks 5–7):** G1 aspect RCS ✅ `23e8678` → G2 IRST → G4 EM
-validation.
+**Phase 3 — data first (weeks 5–7):** G1 aspect RCS ✅ `23e8678` → G2 IRST ✅ (verification;
+the data was already complete) → G4 EM validation.
 **Phase 4 — the flight model (weeks 7–9):** G3 mass-as-state → H1 air-to-air horizon →
 epoch re-measure → bands re-derived.
 **Phase 5 — the endgame (weeks 10–14):** F0 instrumentation → F1 gimbal → F2 guidance →
