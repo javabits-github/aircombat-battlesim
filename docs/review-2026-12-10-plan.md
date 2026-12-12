@@ -341,7 +341,10 @@ jobs — only the golden runs on Windows). It runs on **both hosts**: the origin
 Windows runner (`windows-latest` label), and the first real Windows run went green in 49 s
 (`2fba61f`) — after two runner-proved fixes (the runner user cannot write to
 `C:\Program Files\dotnet`, and `dotnet-root` is not a setup-dotnet input; `DOTNET_INSTALL_DIR`
-is the knob that works). E5's browser job is a separate `browser.yml` workflow, mirror-only
+is the knob that works) — and now uses the runner's **pre-installed** .NET 10 SDK, pinned by
+a job-local `global.json` (`e3b9a03`; the pin keeps the CLI off the origin's preview 11.x,
+which `AnalysisLevel=latest` + `TreatWarningsAsErrors` could fail on); 49 s → 20 s.
+E5's browser job is a separate `browser.yml` workflow, mirror-only
 (the Chromium deps are a Linux concern): it publishes the same bundle E2 deploys, serves it
 with a MIME-correct static host (`tests/browser/serve.mjs`), and boots it in headless
 Chromium — the HUD clock advances, the map/squadron panels render, and the console stays

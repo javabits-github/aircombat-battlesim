@@ -4,7 +4,7 @@ A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-2
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
 - [x] **J4 — CI: Windows golden leg + the Playwright job** (2026-12-12, code `dbaf533`;
-      follow-ups `5673a60`, `2fba61f`). The two CI legs decision 3 recommended: the
+      follow-ups `5673a60`, `2fba61f`, `e3b9a03`). The two CI legs decision 3 recommended: the
       cross-platform determinism check now runs on the platform that produced the golden —
       on **both hosts**, once the origin got its own Windows runner — and the published WASM
       finally executes in a browser (E5, C8's residual), mirror-only. **No C# changed**; the
@@ -21,6 +21,14 @@ so `TODO.md` stays a lean working file (open work + recent review findings).
     (`C:\Program Files\dotnet` — two 9 s failures), and `dotnet-root` is *not* a
     setup-dotnet input (the warning listed the valid ones); `dotnet-install` honors the
     `DOTNET_INSTALL_DIR` environment variable, so the SDK now installs into the workspace.
+    A third change removed the download entirely (`e3b9a03`): both hosts ship a .NET 10
+    SDK, so the job now picks the newest pre-installed 10.x and writes a **job-local**
+    `global.json` pinning it — the pin matters because with no `global.json` the CLI
+    resolves to the *newest* SDK on the machine (a preview 11.x on the origin), and
+    `Directory.Build.props` runs `AnalysisLevel=latest` + `TreatWarningsAsErrors`, where
+    a newer analyzer set could fail the build for reasons unrelated to the check. The repo
+    stays unpinned; every other job keeps its `setup-dotnet` 10.0.x. `setup-dotnet` remains
+    a conditional fallback (with `DOTNET_INSTALL_DIR`). The leg went **49 s → 20 s**.
   - **In-browser smoke** (E5 — `.github/workflows/browser.yml` + `tests/browser/`): publishes
     the same bundle E2 deploys, serves it with a MIME-correct static host (`serve.mjs` —
     `application/wasm`, 404 on missing files, and deliberately **no SPA route fallback**:

@@ -154,7 +154,8 @@ deterministic 20-seed matrix subset) on every push/PR, and `full` (the 100-seed
 baseline + mutation checks) nightly and on dispatch. The PR gate measured
 1m 02s locally against the old every-push full job's ~10 min. J4 (`dbaf533`,
 `5673a60`, `2fba61f`) adds two legs: the Windows golden fingerprint (`golden-windows`,
-on both hosts — the origin's own Windows runner, first green in 49 s) and the in-browser
+on both hosts — the origin's own Windows runner on its pre-installed .NET SDK, first green
+in 49 s, now 20 s) and the in-browser
 smoke (`browser.yml` + `tests/browser`, E5 — C8's residual; mirror-only). The
 release machinery is ready — the first `v0.1.0` tag is the act (cutting the page needs
 the `GITEA_TOKEN` secret; without it, `scripts/create-release.sh` by hand). The repo is
