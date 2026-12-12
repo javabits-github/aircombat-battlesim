@@ -335,17 +335,19 @@ index) and AGENTS.md. See the CHANGELOG.
 opt-in workflow. **Acceptance:** both legs green; the fast job stays under ~3 min.
 **Deps:** E3 (host with matrix support), decision 3.
 
-**Done:** two mirror-only legs. The Windows golden check is a `golden-windows` job in
-`ci.yml` (the platform that produced the golden still produces it; the matrix is split
-across workflow jobs — only the golden runs on Windows — and `runs-on` resolves to
-`ubuntu-latest` on the origin, so the guard skips it instead of parking on an unknown
-label; verified: skipped at Gitea). E5's browser job is a separate `browser.yml` workflow:
-it publishes the same bundle E2 deploys, serves it with a MIME-correct static host
-(`tests/browser/serve.mjs`), and boots it in headless Chromium — the HUD clock advances,
-the map/squadron panels render, and the console stays clean; failure artifacts upload on
-red. Measured: the browser test passes on the published bundle (3.0 s) and fails on a
-deliberately broken copy (runtime wasm removed — the app never boots); the golden facts
-2/2; the fast job stays ~1 min (untouched). See the CHANGELOG.
+**Done:** two legs. The Windows golden check is a `golden-windows` job in `ci.yml` (the
+platform that produced the golden still produces it; the matrix is split across workflow
+jobs — only the golden runs on Windows). It runs on **both hosts**: the origin got its own
+Windows runner (`windows-latest` label), and the first real Windows run went green in 49 s
+(`2fba61f`) — after two runner-proved fixes (the runner user cannot write to
+`C:\Program Files\dotnet`, and `dotnet-root` is not a setup-dotnet input; `DOTNET_INSTALL_DIR`
+is the knob that works). E5's browser job is a separate `browser.yml` workflow, mirror-only
+(the Chromium deps are a Linux concern): it publishes the same bundle E2 deploys, serves it
+with a MIME-correct static host (`tests/browser/serve.mjs`), and boots it in headless
+Chromium — the HUD clock advances, the map/squadron panels render, and the console stays
+clean; failure artifacts upload on red. Measured: the browser test passes on the published
+bundle (3.0 s) and fails on a deliberately broken copy (runtime wasm removed — the app never
+boots); the golden facts 2/2; the fast job stays ~1 min (untouched). See the CHANGELOG.
 
 ### J5 — Suite runtime: PR subset + nightly full — S–M, low risk — ✅ DONE 2026-12-12 (`69401bd`)
 **What:** per-PR runs a fixed 20-seed subset per engagement (deterministic, same ratio
@@ -421,7 +423,8 @@ the 100-seed sets are unchanged. See the CHANGELOG.
    (Pages + matrix support are exactly what E2/E5/J4 need); stays Linux-only if the mirror
    is not GitHub. Affects E3, E5, J4. **Unblocked 2026-12-11** — the mirror *is* GitHub
    (decision 5), so the recommendation stands; decide at E5/J4. **Adopted 2026-12-12;
-   landed in J4** (`dbaf533`) — both legs are mirror-only jobs; the origin stays Linux.
+   landed in J4** (`dbaf533`, `5673a60`, `2fba61f`) — the Windows golden leg runs on both
+   hosts (the origin got its own Windows runner); the browser smoke stays mirror-only.
 4. **Release form.** *Recommend both*: self-contained binaries for players, a `dotnet tool`
    for developers. Affects E1. **Adopted 2026-12-10 (both forms); landed in E1.**
 5. **Mirror destination.** *Recommend GitHub* (community + Pages + Actions); Codeberg is the
