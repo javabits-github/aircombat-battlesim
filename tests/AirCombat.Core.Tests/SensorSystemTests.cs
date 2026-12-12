@@ -176,6 +176,60 @@ public class SensorSystemTests
         Assert.DoesNotContain(obsLow.OwnContacts, c => c.TargetId == tgtLow.Id);
     }
 
+    // --- Radar horizon (H1) ---------------------------------------------------------
+
+    /// <summary>
+    /// Observer and target fly east along the X axis (hot — no notch) at the given
+    /// altitudes, <paramref name="targetX"/> meters apart horizontally, on a map wide
+    /// enough to hold the pair. The observer carries the given radar range; both are
+    /// conventional airframes in clear weather.
+    /// </summary>
+    private static (BattleSimulation sim, Aircraft observer, Aircraft target) HorizonPair(
+        double targetX, double observerZ, double targetZ, double radarRange)
+    {
+        var sim = NewSim(width: targetX + 40_000);
+        var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, observerZ), model: ConvModel(radarRange: radarRange));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(targetX, 0, targetZ), model: ConvModel(), heading: Math.PI / 2);
+        sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
+        return (sim, observer, target);
+    }
+
+    [Fact]
+    public void A_Low_Target_Beyond_The_Radar_Horizon_Drops_Out()
+    {
+        // Both jets at 100 m, 100 km apart: the mutual horizon is 4124·(10+10) ≈ 82.5 km,
+        // so the curvature bulge hides the target — even though the 200 km radar, shrunk
+        // only by the ~0.575 ground-clutter factor at 100 m AGL, still reaches ~115 km
+        // (beyond the 100 km slant). Range alone would detect it; the horizon does not.
+        var (sim, obs, tgt) = HorizonPair(100_000, observerZ: 100, targetZ: 100, radarRange: 200_000);
+        sim.Sensors.UpdateContacts();
+        Assert.DoesNotContain(obs.OwnContacts, c => c.TargetId == tgt.Id);
+    }
+
+    [Fact]
+    public void The_Same_Target_Re_Appears_When_It_Climbs_Above_The_Horizon()
+    {
+        // The same pair with the target climbed to 5 km: the horizon grows to
+        // 4124·(10+70.7) ≈ 333 km and the clutter factor to ≈ 1, so the radar sees it at
+        // the full 200 km — the drop-out above was the horizon, not the range.
+        var (sim, obs, tgt) = HorizonPair(100_000, observerZ: 100, targetZ: 5_000, radarRange: 200_000);
+        sim.Sensors.UpdateContacts();
+        var contact = Assert.Single(obs.OwnContacts, c => c.TargetId == tgt.Id);
+        Assert.Equal(SensorType.Radar, contact.Source);
+    }
+
+    [Fact]
+    public void At_Cruise_Altitude_The_Horizon_Does_Not_Bind()
+    {
+        // Two jets at 8 km, 100 km apart: the horizon is 4124·(89.4+89.4) ≈ 738 km —
+        // far beyond any radar range — so a flat-map engagement at cruise altitude is
+        // unchanged by H1: the horizon only binds where it actually binds.
+        var (sim, obs, tgt) = HorizonPair(100_000, observerZ: 8_000, targetZ: 8_000, radarRange: 200_000);
+        sim.Sensors.UpdateContacts();
+        var contact = Assert.Single(obs.OwnContacts, c => c.TargetId == tgt.Id);
+        Assert.Equal(SensorType.Radar, contact.Source);
+    }
+
     // --- IRST (T2.4) ---------------------------------------------------------------
 
     /// <summary>

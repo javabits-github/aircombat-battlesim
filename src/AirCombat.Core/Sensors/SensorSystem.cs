@@ -258,6 +258,23 @@ public sealed class SensorSystem
 
                 var dist = a.DistanceTo(e);
                 if (dist > radarRange && dist > visualRange && dist > irLockRange && dist > irstRange) continue;
+
+                // H1: the radar horizon (Earth curvature) — the same geometry the ground
+                // radars use (GroundSensorSystem.RadarHorizon), and a *horizontal*
+                // distance (X4): compare it against the X-Y range, not the 3-D slant.
+                // Past the mutual horizon the curvature bulge hides the target from every
+                // line-of-sight sensor — radar, eye, IR, IRST alike — so the gate sits
+                // here, beside the terrain march below (kept separate: the horizon is the
+                // global curvature limit, the march is local obstruction). The altitudes
+                // are MSL, the same convention the ground path uses. At radar/visual
+                // ranges it binds only for very low pairs; the IR/IRST ranges are a few
+                // km, where the horizon can never bind, but they are line-of-sight
+                // sensors too, so they share the honest gate.
+                var dx = a.Pos.X - e.Pos.X;
+                var dy = a.Pos.Y - e.Pos.Y;
+                var horiz = Math.Sqrt(dx * dx + dy * dy);
+                if (horiz > GroundSensorSystem.RadarHorizon(a.Altitude, e.Altitude)) continue;
+
                 if (!HasLineOfSight(a, e)) continue;
 
                 // Stealth shrinks the range at which radar sees the target. The RCS is
