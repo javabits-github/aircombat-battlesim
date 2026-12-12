@@ -182,5 +182,8 @@ AIM-120D anchor closes on both BVR legs; the 20-seed drift measured and the pins
 stale by design until the Phase 4 epoch boundary). G2 (IRST completeness) landed as a
 verification unit (no data/code change): the data was already complete — 17/34 modern jets
 carry `irstRange`, the 17 pre-IRST airframes correctly omit it, and the `PreIrstEra` roster
-pins the decision. Next: G4 (EM validation), then Phase 4 — the flight model (G3
-mass-as-state → H1 → the epoch re-measure).
+pins the decision. G4 (EM-diagram validation) landed test-only (`e60230d`): every airframe's
+sustained and instantaneous turn at 5/10 km sits inside a physics-anchored era envelope (the
+dated exception list is empty) and turn rate falls with altitude across the roster — the
+golden byte-identical. **Phase 3 is complete.** Next: Phase 4 — the flight model (G3
+mass-as-state → H1 air-to-air horizon → the epoch re-measure → bands re-derived).

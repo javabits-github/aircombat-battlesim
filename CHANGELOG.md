@@ -3,6 +3,31 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **G4 — EM-diagram validation** (2026-12-12, test `e60230d`; test-only, no behavior
+      change). The review's data-calibration ask (item 2) closes with the turn check:
+      `EmEnvelopeTests` puts each of the 33 real airframes' sustained and instantaneous turn
+      at 5 km and 10 km against a plausible envelope for its era, so a bad thrust/drag/mass/
+      wing-area number is caught at the airframe level instead of surfacing as a strange kill
+      ratio 100 seeds later — and G3's acceptance ("no airframe violates its EM sanity check")
+      now has the check it points at. Sustained is the peak of `SustainedTurnRate` over a
+      military-power sweep (the strict "sustained" reading — afterburner off); instantaneous is
+      `InstantaneousTurnRate` **at corner speed**, where the wing's lift capacity equals the
+      structural G-limit, so the evasion card's 1.8× transient factor (`HardGFactor`) is nulled
+      by the lift cap and the property returns the airframe's *physical* max-G turn — the
+      published-EM-comparable number, not the policy-inflated F-pole peak. A third test applies
+      the T4.2c invariant to the whole roster: turn rate falls with altitude. A true per-type
+      EM diagram is published for only a handful of types, so — refusing the fabricated
+      precision G1 and G2 did — the envelope is a physics-anchored plausibility band per era
+      (bounds argued from thrust-limited sustained turn, G-limit/wing-loading-limited
+      instantaneous turn, and the known extremes; the Zero's ~35°/s corner-speed peak sets the
+      prop ceiling), with the margins as the documented tolerance. Acceptance met: every
+      airframe is inside its era envelope at both altitudes; the dated exception list is empty.
+      Test-only — golden byte-identical (`8a3a9120…`, no re-pin, no matrix drift), fast suite
+      922 passed / 1 skipped (the G3 gap). Carried forward, not fixed: the Bf 110's wing area
+      (52.3 m²) gives a wing loading (111 kg/m²) below the Zero's (128) — anomalous for a heavy
+      twin, but the published figure is ambiguous (its declared stall speed is only consistent
+      with the larger area), so it is not asserted as an error; a sourced data review is the
+      place to settle it.
 - [x] **G2 — IRST completeness** (2026-12-12, verification; no code change). The plan's
       "`irstRange` for every airframe that carries one historically" turns out to be already
       satisfied — G5's pre-written completeness test found the data historically correct when

@@ -269,11 +269,37 @@ G1 applied to aspect RCS.
 **Acceptance:** a bingo-fuel jet turns measurably better; the matrix re-derives within the
 epoch; no airframe violates its EM sanity check (G4).
 
-### G4 — EM-diagram validation — M, medium risk
+### G4 — EM-diagram validation — M, medium risk — ✅ DONE 2026-12-12 (`e60230d`; test-only)
 **What:** a data test (not a battle test) comparing each airframe's sustained and
 instantaneous turn at 5 000/10 000 m against a published EM envelope, with a documented
 tolerance. **Acceptance:** every airframe either passes or is on a short, dated exception
 list.
+
+**Done:** `EmEnvelopeTests` (three tests over the 33 real airframes, the fictional Fencer
+exempt). **Sustained** turn is the peak of `Aircraft.SustainedTurnRate` over a military-
+power speed sweep (the strict "sustained" reading — afterburner off, the turn the airframe
+holds indefinitely). **Instantaneous** turn is `Aircraft.InstantaneousTurnRate` evaluated
+**at corner speed**: there the wing's lift capacity exactly equals the structural G-limit,
+so the evasion card's 1.8× transient factor (`DefenderProfile.HardGFactor`) is nulled by the
+lift cap and the property returns the airframe's *physical* max-G turn — the
+published-EM-comparable number, not the policy-inflated sweep peak the F-pole gate uses. A
+third test applies the T4.2c invariant to the whole roster: turn rate falls with altitude.
+**Sourcing honesty:** a true per-type EM diagram is published for only a handful of types;
+for the other ~25 there is none, and inventing per-type turn references would be exactly the
+fabricated precision G1 (aspect RCS) and G2 (IRST) refused — so the envelope is a
+*physics-anchored plausibility band* per era (bounds argued from thrust-limited sustained
+turn, G-limit/wing-loading-limited instantaneous turn, and the few historically known
+extremes: the Zero's ~35°/s corner-speed peak sets the prop ceiling), with the margins as
+the documented tolerance. **Acceptance met:** every airframe sits inside its era envelope at
+both altitudes; the dated `EmExceptions` list is empty. Test-only — no sim/data change, so
+the golden is byte-identical (`8a3a9120…`, no re-pin, no matrix drift) and the fast suite is
+green (922 passed, 1 skipped = the G3 gap). This is the check G3's acceptance ("no airframe
+violates its EM sanity check") points at. One observation carried forward, not fixed here:
+the Bf 110's wing area (52.3 m²) gives it a wing loading (111 kg/m²) below the Zero's
+(128) — anomalous for a heavy twin, but the published figure is ambiguous (its declared
+stall speed is only self-consistent with the larger area, and its ~6 aspect ratio implies
+nearer 44 m²), so it is not asserted as an error; a data-review unit with a sourced figure
+is the place to settle it.
 
 ### G5 — Data-completeness tests — S, low risk — ✅ DONE 2026-12-12 (`a2d0c76`)
 **Why:** lock the gaps before filling them. **What:** extend `ContentCountTests` (or a new
@@ -499,7 +525,8 @@ owned its phase (four careful commits, like B2). Next: Phase 2.
 subset + nightly full ✅ `69401bd` → J4 Windows golden leg + Playwright ✅ `dbaf533` → G5
 data-completeness tests ✅ `a2d0c76`. **Phase 2 is complete.**
 **Phase 3 — data first (weeks 5–7):** G1 aspect RCS ✅ `23e8678` → G2 IRST ✅ (verification;
-the data was already complete) → G4 EM validation.
+the data was already complete) → G4 EM validation ✅ `e60230d` (test-only; physics-anchored
+envelope, the exception list empty). **Phase 3 is complete.**
 **Phase 4 — the flight model (weeks 7–9):** G3 mass-as-state → H1 air-to-air horizon →
 epoch re-measure → bands re-derived.
 **Phase 5 — the endgame (weeks 10–14):** F0 instrumentation → F1 gimbal → F2 guidance →
