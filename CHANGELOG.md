@@ -3,6 +3,31 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **G5 — data-completeness tests pin the G1–G3 invariants** (2026-12-12, code
+      `a2d0c76`). The plan's "do first so the work is pinned": the data-completeness
+      contract is written before the fidelity units fill the gaps, so each unit lands
+      against a pre-written invariant instead of redefining "complete" as it goes.
+      `tests/AirCombat.Core.Tests/DataCompletenessTests.cs` reads the **raw**
+      `data/aircraft/*.json` — not the loaded `AircraftModel` — so it sees fields the
+      loader does not parse yet (G1's `generic`, G3's `tsfc`); that is deliberate, the
+      contract precedes the schema. Per-invariant status at landing:
+  - **G1 (aspect RCS) — red, `Skip`-ped.** 27/34 airframes declare neither a complete
+    front/side/rear anchor set nor a `generic:true` rationale (the 7 with anchors: F-22,
+    F-35A/C, Gripen, J-10C, J-20, Rafale). Un-skips when G1 gives each airframe an anchor
+    set or an explicit rationale.
+  - **G2 (IRST) — green `[Fact]`.** The data is already historically correct: all 17
+    modern jets carry `irstRange > 0`, and the pre-IRST-era roster (8 WWII props + 9 early
+    cold-war jets) carries none — all 17 **omit** the key rather than writing `0`, which is
+    exactly the ambiguity the unit resolves. The test pins the roster (keyed by file stem)
+    so "no IRST" becomes an explicit decision: a modern jet that forgets the field fails
+    here instead of silently defaulting to 0.
+  - **G3 (mass as state) — red, `Skip`-ped.** No airframe declares `tsfc` (the
+    thrust-specific fuel consumption that replaces flat `fuelBurn`); the field name is
+    provisional — G3 owns the data-model design. Un-skips when G3 lands it.
+  - Fast suite green (917 passed, 2 skipped); build warning-free. The two reds are the
+    "current gaps" the G5 acceptance requires — they fail the test, and the `Skip` keeps
+    the suite green until the units land.
+
 - [x] **J4 — CI: Windows golden leg + the Playwright job** (2026-12-12, code `dbaf533`;
       follow-ups `5673a60`, `2fba61f`, `e3b9a03`). The two CI legs decision 3 recommended: the
       cross-platform determinism check now runs on the platform that produced the golden —

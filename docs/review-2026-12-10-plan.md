@@ -239,11 +239,23 @@ instantaneous turn at 5 000/10 000 m against a published EM envelope, with a doc
 tolerance. **Acceptance:** every airframe either passes or is on a short, dated exception
 list.
 
-### G5 — Data-completeness tests — S, low risk
+### G5 — Data-completeness tests — S, low risk — ✅ DONE 2026-12-12 (`a2d0c76`)
 **Why:** lock the gaps before filling them. **What:** extend `ContentCountTests` (or a new
 `DataCompletenessTests`) to assert the invariants G1–G3 will establish. **Acceptance:** the
 current gaps fail the test; the test is added as `Skip`/documented until its unit lands, or
 lands with the first fix. **Do first** so the work is pinned.
+
+**Done:** `tests/AirCombat.Core.Tests/DataCompletenessTests.cs` reads the raw
+`data/aircraft/*.json` — so it sees fields the loader does not parse yet (G1's `generic`,
+G3's `tsfc`), which is the point of pinning first. G1 (aspect RCS: every airframe carries a
+complete front/side/rear anchor set or an explicit `generic:true` rationale) is **red** —
+27/34 declare neither — and `Skip`-ped with a dated reason; G3 (mass-as-state: every
+airframe declares the `tsfc` that replaces flat `fuelBurn`) is **red** — none does — and
+`Skip`-ped; both un-skip in the commit that fills the gap. G2 (IRST) is **green**: the data
+is already historically correct — all 17 modern jets carry `irstRange`, the pre-IRST-era
+roster (WWII props + early cold-war jets) must not — so the test pins that state and turns
+"no IRST" from a forgotten field into an explicit decision. Fast suite green (917 passed,
+2 skipped); build warning-free. See the CHANGELOG.
 
 ---
 
@@ -449,7 +461,7 @@ E1's acceptance needs E4's `--version`, and E2 needs E3's host — both now in p
 owned its phase (four careful commits, like B2). Next: Phase 2.
 **Phase 2 — operations (weeks 4–5):** J2 `MissileKinematics` split ✅ `c03faa3` → J5 PR
 subset + nightly full ✅ `69401bd` → J4 Windows golden leg + Playwright ✅ `dbaf533` → G5
-data-completeness tests.
+data-completeness tests ✅ `a2d0c76`. **Phase 2 is complete.**
 **Phase 3 — data first (weeks 5–7):** G1 aspect RCS → G2 IRST → G4 EM validation.
 **Phase 4 — the flight model (weeks 7–9):** G3 mass-as-state → H1 air-to-air horizon →
 epoch re-measure → bands re-derived.

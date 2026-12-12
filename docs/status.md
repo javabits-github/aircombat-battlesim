@@ -167,6 +167,7 @@ under way:** J2 split `MissileKinematics.cs` (1,048 → 82-line facade + `Missil
 (`c03faa3`); J5 moved the 100-seed matrix and the mutation checks to a nightly baseline and
 made the PR gate a 20-seed subset plus the canaries (`69401bd`); J4 added the Windows
 golden leg (both hosts — the origin's own runner) and the mirror-only in-browser smoke —
-C8's residual, closed (`dbaf533`, `2fba61f`); next is
-the data-completeness tests (G5) — before the fidelity work (G data, F endgame, H
-environment, I depth).
+C8's residual, closed (`dbaf533`, `2fba61f`); G5 pinned the G1–G3 data invariants before the
+fidelity work (`a2d0c76`) — G1 (aspect RCS) and G3 (`tsfc`) are red-and-skipped until their
+units land, G2 (IRST) is green. **Phase 2 is complete**; next is Phase 3 — the fidelity work
+(G data: G1 → G2 → G4, then F endgame, H environment, I depth).
