@@ -15,6 +15,8 @@ namespace AirCombat.Core.Weapons;
 public sealed class WeaponsSystem
 {
     private readonly BattleSimulation _sim;
+    private readonly Lethality _lethality;
+    private readonly ShotRecorder _shots;
 
     /// <summary>Per-shooter fractional gun fire-rate accumulator (avoids rounding bias).</summary>
     private readonly Dictionary<int, double> _gunAccum = new();
@@ -37,8 +39,16 @@ public sealed class WeaponsSystem
     /// </summary>
     private const double IlluminationGimbal = 1.05; // ~60°
 
+    /// <summary>The battle this system belongs to (the collaborators' shared reference).</summary>
+    internal BattleSimulation Sim => _sim;
+
     /// <summary>Create the weapons system for a battle.</summary>
-    public WeaponsSystem(BattleSimulation sim) => _sim = sim;
+    public WeaponsSystem(BattleSimulation sim)
+    {
+        _sim = sim;
+        _lethality = new Lethality(this);
+        _shots = new ShotRecorder(this);
+    }
 
     /// <summary>
     /// Launch a missile if the target is in envelope and the weapon is available. The
@@ -370,136 +380,6 @@ public sealed class WeaponsSystem
     }
 
     /// <summary>
-    /// Records a diagnostic <see cref="LockLoss"/> for a missile whose midcourse datalink
-    /// picture was just lost (it is going pitbull). Captures the cause factors (range,
-    /// stealth, jamming, who else was holding the target, and how stale the last estimate
-    /// was) for post-battle analysis. Reads state only — it never touches the RNG or mutates
-    /// any simulation state, so it cannot affect the deterministic outcome.
-    /// </summary>
-    private void RecordLockLoss(Missile m, Aircraft target)
-    {
-        var launcherName = LauncherName(m);
-        var launcherAlive = m.LauncherIsGround
-            ? _sim.GetGroundUnit(m.LauncherId) is { Alive: true }
-            : _sim.GetAircraft(m.LauncherId) is { Alive: true };
-
-        // The launcher's own radar range (weather-adjusted): the airframe's radar for an air
-        // launch, the SamSite's fire-control radar for a ground launch.
-        double radarRange;
-        Vec3 launcherPos;
-        if (m.LauncherIsGround)
-        {
-            var site = _sim.GetGroundUnit(m.LauncherId);
-            launcherPos = site?.Pos ?? Vec3.Zero;
-            radarRange = site is SamSite s ? s.RadarRange * _sim.WeatherAt(launcherPos).SensorFactor : 0;
-        }
-        else
-        {
-            var air = _sim.GetAircraft(m.LauncherId);
-            launcherPos = air?.Pos ?? Vec3.Zero;
-            radarRange = (air?.Model.RadarRange ?? 0) * _sim.WeatherAt(launcherPos).SensorFactor;
-        }
-
-        // The RCS the launcher's radar sees: aspect-dependent (T2.3) — the angle between
-        // the target's nose and the line from the target to the launcher.
-        var aspect = MathUtil.WrapAngle(Vec3.HeadingOf(launcherPos - target.Pos) - target.Heading);
-        var rcs = target.Model.RcsAt(aspect);
-        var stealthFactor = Math.Pow(rcs, 0.25);
-        var distToLauncher = (target.Pos - launcherPos).Length;
-        var ew = _sim.GetEwSuite(target.Id);
-        var jammed = ew != null && ew.Jamming && distToLauncher < target.Model.JammerRange;
-        // T3.2(a): the launcher's effective range against a jamming target is the
-        // burn-through radius (the return must beat the noise + jamming floor).
-        var effectiveRadarRange = radarRange * stealthFactor;
-        if (jammed)
-            effectiveRadarRange = JammingPhysics.BurnThroughRange(effectiveRadarRange, target.Model.JammerPower, JammingPhysics.AirSensitivity);
-
-        // Who else (allied air sensors) still holds the target? The datalink shares the
-        // faction picture, so the lock is lost only when no allied sensor holds it either.
-        var alliedHolding = 0;
-        var nearestAllyDist = double.MaxValue;
-        foreach (var a in _sim.Aircraft)
-        {
-            if (!a.Alive || a.Faction != m.Faction || a.Id == m.LauncherId) continue;
-            var dist = (target.Pos - a.Pos).Length;
-            if (dist < nearestAllyDist) nearestAllyDist = dist;
-            foreach (var c in a.OwnContacts)
-                if (c.TargetId == target.Id) { alliedHolding++; break; }
-        }
-
-        var hasDataLink = !m.LauncherIsGround && _sim.GetAircraft(m.LauncherId) is { } l && l.Model.HasDataLink;
-
-        _sim.LockLosses.Add(new LockLoss(
-            Time: _sim.Time,
-            MissileId: m.Id,
-            MissileName: m.Name,
-            LauncherId: m.LauncherId,
-            LauncherName: launcherName,
-            TargetId: target.Id,
-            TargetName: target.Callsign,
-            DistToLauncher: distToLauncher,
-            LauncherRadarRange: radarRange,
-            TargetRcs: rcs,
-            EffectiveRadarRange: effectiveRadarRange,
-            Jammed: jammed,
-            LauncherAlive: launcherAlive,
-            HasDataLink: hasDataLink,
-            AlliedHolding: alliedHolding,
-            NearestAllyDist: nearestAllyDist,
-            EstimateAge: m.Age - m.LastEstTime,
-            EstimateError: (target.Pos - m.LastEstPos).Length,
-            MissileDistToTarget: (target.Pos - m.Pos).Length,
-            MissileAge: m.Age,
-            MissileState: m.State.ToString()));
-    }
-
-    // --- T3.5: shot records (the validation harness's data source) -----------------
-    // The records are never consumed by the simulation logic and never touch the RNG,
-    // so they cannot affect the deterministic battle outcome (the LockLoss contract).
-
-    /// <summary>
-    /// Record a missile shot's terminal resolution. The target is resolved through the
-    /// unified lookup (aircraft or ground unit); a decoy nulls the live target, so the
-    /// original launch target is reported when it is gone. The closest approach is the
-    /// given distance (the fuse gate) or, for the other outcomes, the distance to a live
-    /// target (null when there is none).
-    /// </summary>
-    private void RecordShot(Missile m, ShotOutcome outcome, double? closestApproach)
-    {
-        var targetId = m.TargetId ?? m.OriginalTargetId;
-        var target = targetId is { } id ? GetMissileTargetById(id) : null;
-        _sim.ShotRecords.Add(new Shot(
-            Time: _sim.Time,
-            WeaponName: m.Type.Name,
-            LauncherId: m.LauncherId,
-            LauncherFaction: m.Faction,
-            TargetId: targetId,
-            TargetFaction: target is { } t ? t.Faction : null,
-            Outcome: outcome,
-            Decoyed: m.Decoyed,
-            GatePredictedHit: m.GatePredictedHit,
-            ClosestApproach: closestApproach ?? (target is { Alive: true } t2 ? (t2.Pos - m.Pos).Length : null),
-            LaunchTargetId: m.LaunchTargetId));
-    }
-
-    /// <summary>Record a gun round's terminal resolution (see <see cref="RecordShot(Missile, ShotOutcome, double?)"/>).</summary>
-    private void RecordShot(Bullet b, ShotOutcome outcome, double? closestApproach)
-    {
-        var target = b.TargetId.HasValue ? _sim.GetAircraft(b.TargetId.Value) : null;
-        _sim.ShotRecords.Add(new Shot(
-            Time: _sim.Time,
-            WeaponName: "gun",
-            LauncherId: b.LauncherId,
-            LauncherFaction: b.Faction,
-            TargetId: b.TargetId,
-            TargetFaction: target?.Faction,
-            Outcome: outcome,
-            Decoyed: false,
-            GatePredictedHit: false, // guns are the fallback weapon: they have no no-escape gate
-            ClosestApproach: closestApproach ?? (target is { Alive: true } t ? (t.Pos - b.Pos).Length : null)));
-    }
-
-    /// <summary>
     /// Gun attack: if the target is in range and aspect, fire real projectile rounds
     /// (each a <see cref="Bullet"/> dynamic object) at the weapon's fire rate. Skill
     /// shapes the aim error; a round only scores if its flight path actually reaches the
@@ -597,20 +477,20 @@ public sealed class WeaponsSystem
             if (b.Pos.Z <= _sim.Area.Terrain.HeightAt(b.Pos.X, b.Pos.Y))
             {
                 b.Alive = false;
-                RecordShot(b, ShotOutcome.TerrainImpact, null);
+                _shots.RecordShot(b, ShotOutcome.TerrainImpact, null);
                 continue;
             }
             if (b.Pos.X < 0 || b.Pos.X > _sim.Area.Width || b.Pos.Y < 0 || b.Pos.Y > _sim.Area.Depth)
             {
                 b.Alive = false;
-                RecordShot(b, ShotOutcome.LeftArea, null);
+                _shots.RecordShot(b, ShotOutcome.LeftArea, null);
                 continue;
             }
 
             if (b.Age > b.Lifetime)
             {
                 b.Alive = false;
-                RecordShot(b, ShotOutcome.Expired, null);
+                _shots.RecordShot(b, ShotOutcome.Expired, null);
                 continue;
             }
 
@@ -618,7 +498,7 @@ public sealed class WeaponsSystem
             if (target is not { Alive: true }) continue;
 
             // Swept proximity: the round's path segment this tick vs the target.
-            var dist = PointToSegment(target.Pos, prev, b.Pos);
+            var dist = WeaponsGeometry.PointToSegment(target.Pos, prev, b.Pos);
             if (dist < GunPhysics.SweepRadius)
             {
                 b.Alive = false;
@@ -630,20 +510,12 @@ public sealed class WeaponsSystem
                 var damage = b.Damage * GunPhysics.MarginalHitFactor(dist);
                 // The target was alive (checked above), so if it is not after the damage
                 // the round delivered the killing blow.
-                ApplyDamage(target, damage, source);
-                RecordShot(b, target.Alive ? ShotOutcome.Hit : ShotOutcome.Kill, dist);
+                _lethality.ApplyDamage(target, damage, source);
+                _shots.RecordShot(b, target.Alive ? ShotOutcome.Hit : ShotOutcome.Kill, dist);
             }
         }
 
         _sim.Bullets.RemoveAll(b => !b.Alive);
-    }
-
-    /// <summary>Distance from point <paramref name="p"/> to the segment a→b.</summary>
-    private static double PointToSegment(Vec3 p, Vec3 a, Vec3 b)
-    {
-        var ab = b - a;
-        var t = MathUtil.Clamp(Vec3.Dot(p - a, ab) / Math.Max(1e-9, Vec3.Dot(ab, ab)), 0, 1);
-        return (p - (a + ab * t)).Length;
     }
 
     /// <summary>Advance all live missiles and resolve hits, decoys and expiries.</summary>
@@ -694,7 +566,7 @@ public sealed class WeaponsSystem
             // anti-radiation missile (an ARM) can home on a ground emitter; a normal
             // missile's target is always an aircraft, for which the ground lookup returns
             // null and the behaviour is unchanged.
-            var target = GetMissileTarget(m);
+            var target = MissileTargets.Of(_sim, m);
             var targetAlive = target is { Alive: true };
 
             // T2.2(c): track the peak load factor the target has pulled since launch.
@@ -726,7 +598,7 @@ public sealed class WeaponsSystem
                     // T3.2(c): resolve through the unified lookup — an ARM that re-selected
                     // onto a ground emitter re-acquires it; the aircraft-only lookup of
                     // before would have failed for a ground target.
-                    var orig = m.OriginalTargetId is { } oid ? GetMissileTargetById(oid) : null;
+                    var orig = m.OriginalTargetId is { } oid ? MissileTargets.ById(_sim, oid) : null;
                     if (orig is { Alive: true })
                     {
                         // Q4: the seeker re-locks the original target if its *predicted*
@@ -864,7 +736,7 @@ public sealed class WeaponsSystem
                             // target (an ARM that re-selected onto an emitter) has no RCS
                             // return to report, so it is not recorded.
                             if (target is Aircraft lockTarget)
-                                RecordLockLoss(m, lockTarget);
+                                _shots.RecordLockLoss(m, lockTarget);
                             var dtSince = m.Age - m.LastEstTime;
                             var estPos = m.LastEstPos + m.LastEstVel * dtSince + m.LastEstAcc * (dtSince * dtSince * 0.5);
                             var tGo = Math.Max(1.0, (estPos - m.Pos).Length) / Math.Max(1.0, m.Speed);
@@ -921,7 +793,7 @@ public sealed class WeaponsSystem
             {
                 m.State = MissileState.Dead;
                 _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} from {LauncherName(m)} hit the ground");
-                RecordShot(m, ShotOutcome.TerrainImpact, null);
+                _shots.RecordShot(m, ShotOutcome.TerrainImpact, null);
                 continue;
             }
 
@@ -931,7 +803,7 @@ public sealed class WeaponsSystem
             {
                 m.State = MissileState.Dead;
                 _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} from {LauncherName(m)} left the battle area");
-                RecordShot(m, ShotOutcome.LeftArea, null);
+                _shots.RecordShot(m, ShotOutcome.LeftArea, null);
                 continue;
             }
 
@@ -946,7 +818,7 @@ public sealed class WeaponsSystem
                 m.State = MissileState.Dead;
                 _sim.RaiseEvent(SimEventType.Miss,
                     $"{m.Type.Name} from {LauncherName(m)} {(outOfEnergy ? "ran out of energy" : "expired")}");
-                RecordShot(m, outOfEnergy ? ShotOutcome.OutOfEnergy : ShotOutcome.Expired, null);
+                _shots.RecordShot(m, outOfEnergy ? ShotOutcome.OutOfEnergy : ShotOutcome.Expired, null);
                 continue;
             }
 
@@ -964,39 +836,39 @@ public sealed class WeaponsSystem
             {
                 fuseDist = Math.Min(
                     Math.Min(
-                        PointToSegment(a.PrevPos, prev, m.Pos),
-                        PointToSegment(a.Pos, prev, m.Pos)),
+                        WeaponsGeometry.PointToSegment(a.PrevPos, prev, m.Pos),
+                        WeaponsGeometry.PointToSegment(a.Pos, prev, m.Pos)),
                     Math.Min(
-                        PointToSegment(prev, a.PrevPos, a.Pos),
-                        PointToSegment(m.Pos, a.PrevPos, a.Pos)));
+                        WeaponsGeometry.PointToSegment(prev, a.PrevPos, a.Pos),
+                        WeaponsGeometry.PointToSegment(m.Pos, a.PrevPos, a.Pos)));
             }
             else
             {
-                fuseDist = PointToSegment(target!.Pos, prev, m.Pos);
+                fuseDist = WeaponsGeometry.PointToSegment(target!.Pos, prev, m.Pos);
             }
 
             if (fuseDist < m.Type.Proximity)
             {
                 m.State = MissileState.Dead;
                 var displayName = target is Aircraft ac ? ac.Callsign : target!.Name;
-                var pk = target is Aircraft a2 ? TerminalPk(m, a2, fuseDist) : TerminalPkStatic(m, fuseDist);
+                var pk = target is Aircraft a2 ? _lethality.TerminalPk(m, a2, fuseDist) : _lethality.TerminalPkStatic(m, fuseDist);
                 if (_sim.Rng.NextDouble() < pk)
                 {
                     // W3(b): the consequence of a successful roll is the detonation
                     // distance — inside the warhead's lethal radius it is a kill, not a
                     // wound (see the ApplyMissileHit* helpers).
                     var killed = target is Aircraft a3
-                        ? ApplyMissileHitOnAircraft(a3, fuseDist, m.Type, LauncherName(m))
+                        ? _lethality.ApplyMissileHitOnAircraft(a3, fuseDist, m.Type, LauncherName(m))
                         : target is GroundUnit g3
-                            ? ApplyMissileHitOnGround(g3, fuseDist, m.Type, LauncherName(m))
+                            ? _lethality.ApplyMissileHitOnGround(g3, fuseDist, m.Type, LauncherName(m))
                             : false;
                     _sim.RaiseEvent(SimEventType.Hit, $"{m.Type.Name} hit {displayName}");
-                    RecordShot(m, killed ? ShotOutcome.Kill : ShotOutcome.Hit, fuseDist);
+                    _shots.RecordShot(m, killed ? ShotOutcome.Kill : ShotOutcome.Hit, fuseDist);
                 }
                 else
                 {
                     _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} missed {displayName}");
-                    RecordShot(m, ShotOutcome.Miss, fuseDist);
+                    _shots.RecordShot(m, ShotOutcome.Miss, fuseDist);
                 }
             }
         }
@@ -1041,7 +913,7 @@ public sealed class WeaponsSystem
         {
             m.State = MissileState.Dead;
             _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} from {LauncherName(m)} left the battle area");
-            RecordShot(m, ShotOutcome.LeftArea, null);
+            _shots.RecordShot(m, ShotOutcome.LeftArea, null);
         }
     }
 
@@ -1073,11 +945,11 @@ public sealed class WeaponsSystem
             if (e is not GroundUnit g || !g.Alive || g.Faction == m.Faction) continue;
             var dist = (g.Pos - impact).Length;
             if (dist > radius) continue; // outside the blast — untouched
-            var pk = TerminalPkStatic(m, dist);
+            var pk = _lethality.TerminalPkStatic(m, dist);
             if (_sim.Rng.NextDouble() < pk)
             {
                 damaged = true;
-                if (ApplyMissileHitOnGround(g, dist, m.Type, LauncherName(m)))
+                if (_lethality.ApplyMissileHitOnGround(g, dist, m.Type, LauncherName(m)))
                     killed = true;
             }
         }
@@ -1091,105 +963,22 @@ public sealed class WeaponsSystem
         // have destroyed it) — for diagnosis.
         var intended = m.TargetId is { } tid ? _sim.GetGroundUnit(tid) : null;
         var deliveryError = intended is null ? (double?)null : (intended.Pos - impact).Length;
-        RecordShot(m, killed ? ShotOutcome.Kill : damaged ? ShotOutcome.Hit : ShotOutcome.Miss, deliveryError);
+        _shots.RecordShot(m, killed ? ShotOutcome.Kill : damaged ? ShotOutcome.Hit : ShotOutcome.Miss, deliveryError);
     }
 
-    private void ApplyDamage(Aircraft target, double amount, string sourceName)
-    {
-        if (!target.Alive) return;
-        target.Integrity -= amount;
-        if (target.Integrity <= 0)
-        {
-            FlightModel.Destroy(target, sourceName);
-            _sim.RaiseEvent(SimEventType.Kill, $"{target.Callsign} destroyed by {sourceName}");
-        }
-    }
-
-    private void ApplyDamageToGround(GroundUnit target, double amount, string sourceName)
-    {
-        if (!target.Alive) return;
-        target.Integrity -= amount;
-        if (target.Integrity <= 0)
-            DestroyGroundUnit(target, sourceName);
-    }
-
-    /// <summary>
-    /// Destroy a ground unit: the emitter goes dark and the kill is raised. Shared by
-    /// the attrition path (<see cref="ApplyDamageToGround"/>) and the warhead path
-    /// (<see cref="ApplyMissileHitOnGround"/>).
-    /// </summary>
-    private void DestroyGroundUnit(GroundUnit target, string sourceName)
-    {
-        target.Alive = false;
-        target.Integrity = 0.0;
-        target.RadarState = RadarState.Off; // a destroyed emitter goes dark
-        _sim.RaiseEvent(SimEventType.Kill, $"{target.Name} destroyed by {sourceName}");
-    }
-
-    /// <summary>
-    /// W3(b): the consequence of a successful missile fuze roll against an aircraft. A
-    /// warhead that detonates **inside its lethal radius** is a kill, not a wound: the
-    /// fragmentation energy density at that range is catastrophic for an airframe (the
-    /// geometry term in <see cref="TerminalPk"/> already treats the lethal radius as
-    /// "the Pk halves here" — inside it, a successful roll destroys the target; the
-    /// probability of the roll itself is unchanged). Outside the lethal radius the old
-    /// wound semantics apply (0.5–0.9 integrity damage — a hit that survives wounds and
-    /// degrades the jet per the T4.3(c) attrition model; a wounded target can still be
-    /// finished off). Before W3(b) every successful roll was a wound, so a single
-    /// missile hit could never kill a pristine jet — kills came only from second hits,
-    /// which the external Pk anchors (and the physics) do not support.
-    /// </summary>
-    /// <returns>True if the target was destroyed by this hit.</returns>
+    /// <summary>Forwarder to <see cref="Lethality"/> (the J1 split keeps the surface here).</summary>
     internal bool ApplyMissileHitOnAircraft(Aircraft target, double fuseDist, MissileType type, string sourceName)
-    {
-        if (!target.Alive) return false;
-        if (fuseDist <= type.EffectiveLethalRadius)
-        {
-            FlightModel.Destroy(target, sourceName);
-            _sim.RaiseEvent(SimEventType.Kill, $"{target.Callsign} destroyed by {sourceName}");
-            return true;
-        }
-        ApplyDamage(target, 0.5 + _sim.Rng.NextDouble() * 0.4, sourceName);
-        return !target.Alive;
-    }
+        => _lethality.ApplyMissileHitOnAircraft(target, fuseDist, type, sourceName);
 
-    /// <summary>
-    /// W3(b): the missile fuze consequence against a ground unit — the same lethal-radius
-    /// kill semantics as <see cref="ApplyMissileHitOnAircraft"/> (a SAM site hit inside
-    /// the warhead's lethal radius is destroyed; outside it, the wound semantics apply).
-    /// </summary>
-    /// <returns>True if the unit was destroyed by this hit.</returns>
+    /// <summary>Forwarder to <see cref="Lethality"/> (the J1 split keeps the surface here).</summary>
     internal bool ApplyMissileHitOnGround(GroundUnit target, double fuseDist, MissileType type, string sourceName)
-    {
-        if (!target.Alive) return false;
-        if (fuseDist <= type.EffectiveLethalRadius)
-        {
-            DestroyGroundUnit(target, sourceName);
-            return true;
-        }
-        ApplyDamageToGround(target, 0.5 + _sim.Rng.NextDouble() * 0.4, sourceName);
-        return !target.Alive;
-    }
+        => _lethality.ApplyMissileHitOnGround(target, fuseDist, type, sourceName);
 
     // --- T3.2(c): anti-radiation seeking (home-on-jam + ARM/SEAD) ---------------------
     // A missile's target id resolves to an aircraft OR a ground unit. A normal missile
     // always targets an aircraft (the ground lookup then returns null and every code path
     // behaves exactly as before); an anti-radiation missile (an ARM) can target a ground
     // emitter, which is what lets one kill a SAM site.
-
-    /// <summary>
-    /// Resolve a missile's target id to the entity it names: an aircraft, else a ground
-    /// unit (a SAM site), else null (the id is stale — the target was destroyed and the
-    /// id was never reused, or the missile has no target).
-    /// </summary>
-    private IEntity? GetMissileTarget(Missile m) =>
-        m.TargetId is { } id ? GetMissileTargetById(id) : null;
-
-    private IEntity? GetMissileTargetById(int id)
-    {
-        var aircraft = _sim.GetAircraft(id);
-        return aircraft ?? (IEntity?)_sim.GetGroundUnit(id);
-    }
 
     /// <summary>
     /// Whether an entity is currently a <b>radiating emitter</b> — transmitting
@@ -1250,7 +1039,7 @@ public sealed class WeaponsSystem
     /// </summary>
     private void UpdateArmTarget(Missile m)
     {
-        var current = GetMissileTarget(m);
+        var current = MissileTargets.Of(_sim, m);
         if (current is { Alive: true } c && c.Faction != m.Faction && IsRadiating(c))
             return; // still a live opposing emitter — keep it
 
@@ -1392,63 +1181,17 @@ public sealed class WeaponsSystem
         m.Vel = direction * speed;
     }
 
-    /// <summary>
-    /// The terminal hit probability (T2.2): a function of the <b>miss distance</b>, the
-    /// warhead's lethal radius, and the target's defensive effort — not a flat coin flip.
-    /// The geometry term is <c>L²/(L² + d²)</c> (1.0 at a 0 m miss, 0.5 at one lethal
-    /// radius, 0.2 at two) — monotonic in the miss distance — scaled by the type's base Pk
-    /// (the max Pk at a 0 m miss, encoding warhead power × target fragility) and the
-    /// weather. For IR, a rear-aspect (tail-chase) shot is a good kill and gets a boost.
-    ///
-    /// <para>T2.2(c): the target's defensive effort acts through its <b>peak load factor</b>
-    /// since launch (<see cref="Missile.TargetG"/>): <c>exp(−0.14 · max(0, g − 2))</c> —
-    /// 1.0 at ≤ 2 g (a gentle turn is not a defensive maneuver), 0.57 at 6 g, 0.38 at 9 g.
-    /// This is the demoted <c>EvasionFactor</c> (deleted in T2.2(a), which had returned 1.0
-    /// for every radar missile): a hard-maneuvering target is a harder kill even when the
-    /// miss distance barely widens, because the seeker's CA track follows a smooth turn
-    /// well. The peak (not the instantaneous g at the fuze) is used because a pilot's
-    /// defensive burst usually ends before the intercept. Monotonic in both the miss
-    /// distance and the target g, as the roadmap requires.</para>
-    /// </summary>
+
+    /// <summary>Forwarder to <see cref="Lethality"/> (the J1 split keeps the surface here).</summary>
     internal double TerminalPk(Missile m, Aircraft target, double missDistance)
-    {
-        var lethal = m.Type.EffectiveLethalRadius;
-        var geometry = lethal * lethal / (lethal * lethal + missDistance * missDistance);
-        var gFactor = Math.Exp(-0.14 * Math.Max(0.0, m.TargetG - 2.0));
-        var pk = m.Type.Pk * geometry * gFactor * _sim.WeatherAt(m.Pos).MissileFactor;
-        if (!m.Type.IsRadarGuided)
-            pk *= IrRearHemisphereFactor(target, m);
-        return MathUtil.Clamp(pk, 0.0, 1.0);
-    }
+        => _lethality.TerminalPk(m, target, missDistance);
 
-    /// <summary>
-    /// The terminal hit probability against a (non-maneuvering) ground target (T3.2(c):
-    /// an ARM hitting a SAM site). The same geometry × base-Pk × weather model as
-    /// <see cref="TerminalPk"/>, without the defensive-g term (a SAM site does not pull G —
-    /// <c>TargetG</c> stays 1.0, so the factor would be a no-op anyway) and without the IR
-    /// rear-hemisphere boost (the ARM is radar-guided; aspect does not matter to its seeker).
-    /// </summary>
+    /// <summary>Forwarder to <see cref="Lethality"/> (the J1 split keeps the surface here).</summary>
     internal double TerminalPkStatic(Missile m, double missDistance)
-    {
-        var lethal = m.Type.EffectiveLethalRadius;
-        var geometry = lethal * lethal / (lethal * lethal + missDistance * missDistance);
-        var gFactor = Math.Exp(-0.14 * Math.Max(0.0, m.TargetG - 2.0));
-        return MathUtil.Clamp(m.Type.Pk * geometry * gFactor * _sim.WeatherAt(m.Pos).MissileFactor, 0.0, 1.0);
-    }
+        => _lethality.TerminalPkStatic(m, missDistance);
 
-    /// <summary>
-    /// The IR rear-hemisphere factor (T2.2): an IR missile approaching from behind the target
-    /// (a tail chase) has a clear view of the target's high-IR-signature tail/engines, so it
-    /// is a good kill. The factor boosts the Pk when the missile is in the target's rear
-    /// hemisphere (the angle between the target's heading and the direction to the missile is
-    /// &gt; 90°). Radar missiles are aspect-insensitive (their seeker sees the whole target),
-    /// so they get no such factor.
-    /// </summary>
+    /// <summary>Forwarder to <see cref="Lethality"/> (the J1 split keeps the surface here).</summary>
     internal static double IrRearHemisphereFactor(Aircraft target, Missile m)
-    {
-        var toMissile = m.Pos - target.Pos;
-        if (toMissile.Length < 1e-6) return 1.0;
-        var cosA = MathUtil.Clamp(Vec3.Dot(Vec3.FromHeading(target.Heading), toMissile.Normalized), -1, 1);
-        return cosA < 0 ? 1.25 : 1.0;
-    }
+        => Lethality.IrRearHemisphereFactor(target, m);
+
 }

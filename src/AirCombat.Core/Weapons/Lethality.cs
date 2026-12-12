@@ -1,0 +1,155 @@
+using AirCombat.Core.Air;
+using AirCombat.Core.Entities;
+using AirCombat.Core.Ground;
+using AirCombat.Core.Vectors;
+
+namespace AirCombat.Core.Weapons;
+
+/// <summary>
+/// Lethality and damage (J1): the terminal-Pk model (T2.2), the warhead consequence
+/// (W3(b) — inside the lethal radius is a kill), and the attrition damage a hit applies.
+/// Split out of <see cref="WeaponsSystem"/>, which keeps the public surface as forwarders.
+/// </summary>
+internal sealed class Lethality
+{
+    private readonly BattleSimulation _sim;
+
+    internal Lethality(WeaponsSystem weapons) => _sim = weapons.Sim;
+
+    internal void ApplyDamage(Aircraft target, double amount, string sourceName)
+    {
+        if (!target.Alive) return;
+        target.Integrity -= amount;
+        if (target.Integrity <= 0)
+        {
+            FlightModel.Destroy(target, sourceName);
+            _sim.RaiseEvent(SimEventType.Kill, $"{target.Callsign} destroyed by {sourceName}");
+        }
+    }
+
+    internal void ApplyDamageToGround(GroundUnit target, double amount, string sourceName)
+    {
+        if (!target.Alive) return;
+        target.Integrity -= amount;
+        if (target.Integrity <= 0)
+            DestroyGroundUnit(target, sourceName);
+    }
+
+    /// <summary>
+    /// Destroy a ground unit: the emitter goes dark and the kill is raised. Shared by
+    /// the attrition path (<see cref="ApplyDamageToGround"/>) and the warhead path
+    /// (<see cref="ApplyMissileHitOnGround"/>).
+    /// </summary>
+    internal void DestroyGroundUnit(GroundUnit target, string sourceName)
+    {
+        target.Alive = false;
+        target.Integrity = 0.0;
+        target.RadarState = RadarState.Off; // a destroyed emitter goes dark
+        _sim.RaiseEvent(SimEventType.Kill, $"{target.Name} destroyed by {sourceName}");
+    }
+
+    /// <summary>
+    /// W3(b): the consequence of a successful missile fuze roll against an aircraft. A
+    /// warhead that detonates **inside its lethal radius** is a kill, not a wound: the
+    /// fragmentation energy density at that range is catastrophic for an airframe (the
+    /// geometry term in <see cref="TerminalPk"/> already treats the lethal radius as
+    /// "the Pk halves here" — inside it, a successful roll destroys the target; the
+    /// probability of the roll itself is unchanged). Outside the lethal radius the old
+    /// wound semantics apply (0.5–0.9 integrity damage — a hit that survives wounds and
+    /// degrades the jet per the T4.3(c) attrition model; a wounded target can still be
+    /// finished off). Before W3(b) every successful roll was a wound, so a single
+    /// missile hit could never kill a pristine jet — kills came only from second hits,
+    /// which the external Pk anchors (and the physics) do not support.
+    /// </summary>
+    /// <returns>True if the target was destroyed by this hit.</returns>
+    internal bool ApplyMissileHitOnAircraft(Aircraft target, double fuseDist, MissileType type, string sourceName)
+    {
+        if (!target.Alive) return false;
+        if (fuseDist <= type.EffectiveLethalRadius)
+        {
+            FlightModel.Destroy(target, sourceName);
+            _sim.RaiseEvent(SimEventType.Kill, $"{target.Callsign} destroyed by {sourceName}");
+            return true;
+        }
+        ApplyDamage(target, 0.5 + _sim.Rng.NextDouble() * 0.4, sourceName);
+        return !target.Alive;
+    }
+
+    /// <summary>
+    /// W3(b): the missile fuze consequence against a ground unit — the same lethal-radius
+    /// kill semantics as <see cref="ApplyMissileHitOnAircraft"/> (a SAM site hit inside
+    /// the warhead's lethal radius is destroyed; outside it, the wound semantics apply).
+    /// </summary>
+    /// <returns>True if the unit was destroyed by this hit.</returns>
+    internal bool ApplyMissileHitOnGround(GroundUnit target, double fuseDist, MissileType type, string sourceName)
+    {
+        if (!target.Alive) return false;
+        if (fuseDist <= type.EffectiveLethalRadius)
+        {
+            DestroyGroundUnit(target, sourceName);
+            return true;
+        }
+        ApplyDamageToGround(target, 0.5 + _sim.Rng.NextDouble() * 0.4, sourceName);
+        return !target.Alive;
+    }
+
+
+    /// <summary>
+    /// The terminal hit probability (T2.2): a function of the <b>miss distance</b>, the
+    /// warhead's lethal radius, and the target's defensive effort — not a flat coin flip.
+    /// The geometry term is <c>L²/(L² + d²)</c> (1.0 at a 0 m miss, 0.5 at one lethal
+    /// radius, 0.2 at two) — monotonic in the miss distance — scaled by the type's base Pk
+    /// (the max Pk at a 0 m miss, encoding warhead power × target fragility) and the
+    /// weather. For IR, a rear-aspect (tail-chase) shot is a good kill and gets a boost.
+    ///
+    /// <para>T2.2(c): the target's defensive effort acts through its <b>peak load factor</b>
+    /// since launch (<see cref="Missile.TargetG"/>): <c>exp(−0.14 · max(0, g − 2))</c> —
+    /// 1.0 at ≤ 2 g (a gentle turn is not a defensive maneuver), 0.57 at 6 g, 0.38 at 9 g.
+    /// This is the demoted <c>EvasionFactor</c> (deleted in T2.2(a), which had returned 1.0
+    /// for every radar missile): a hard-maneuvering target is a harder kill even when the
+    /// miss distance barely widens, because the seeker's CA track follows a smooth turn
+    /// well. The peak (not the instantaneous g at the fuze) is used because a pilot's
+    /// defensive burst usually ends before the intercept. Monotonic in both the miss
+    /// distance and the target g, as the roadmap requires.</para>
+    /// </summary>
+    internal double TerminalPk(Missile m, Aircraft target, double missDistance)
+    {
+        var lethal = m.Type.EffectiveLethalRadius;
+        var geometry = lethal * lethal / (lethal * lethal + missDistance * missDistance);
+        var gFactor = Math.Exp(-0.14 * Math.Max(0.0, m.TargetG - 2.0));
+        var pk = m.Type.Pk * geometry * gFactor * _sim.WeatherAt(m.Pos).MissileFactor;
+        if (!m.Type.IsRadarGuided)
+            pk *= IrRearHemisphereFactor(target, m);
+        return MathUtil.Clamp(pk, 0.0, 1.0);
+    }
+
+    /// <summary>
+    /// The terminal hit probability against a (non-maneuvering) ground target (T3.2(c):
+    /// an ARM hitting a SAM site). The same geometry × base-Pk × weather model as
+    /// <see cref="TerminalPk"/>, without the defensive-g term (a SAM site does not pull G —
+    /// <c>TargetG</c> stays 1.0, so the factor would be a no-op anyway) and without the IR
+    /// rear-hemisphere boost (the ARM is radar-guided; aspect does not matter to its seeker).
+    /// </summary>
+    internal double TerminalPkStatic(Missile m, double missDistance)
+    {
+        var lethal = m.Type.EffectiveLethalRadius;
+        var geometry = lethal * lethal / (lethal * lethal + missDistance * missDistance);
+        var gFactor = Math.Exp(-0.14 * Math.Max(0.0, m.TargetG - 2.0));
+        return MathUtil.Clamp(m.Type.Pk * geometry * gFactor * _sim.WeatherAt(m.Pos).MissileFactor, 0.0, 1.0);
+    }
+
+    /// <summary>
+    /// The IR rear-hemisphere factor (T2.2): an IR missile approaching from behind the target
+    /// (a tail chase) has a clear view of the target's high-IR-signature tail/engines, so it
+    /// is a good kill. The factor boosts the Pk when the missile is in the target's rear
+    /// hemisphere (the angle between the target's heading and the direction to the missile is
+    /// &gt; 90°). Radar missiles are aspect-insensitive (their seeker sees the whole target),
+    /// so they get no such factor.
+    /// </summary>
+    internal static double IrRearHemisphereFactor(Aircraft target, Missile m)
+    {
+        var toMissile = m.Pos - target.Pos;
+        if (toMissile.Length < 1e-6) return 1.0;
+        var cosA = MathUtil.Clamp(Vec3.Dot(Vec3.FromHeading(target.Heading), toMissile.Normalized), -1, 1);
+        return cosA < 0 ? 1.25 : 1.0;
+    }}
