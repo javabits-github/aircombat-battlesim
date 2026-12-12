@@ -153,7 +153,8 @@ release machinery is ready — the first `v0.1.0` tag is the act (cutting the pa
 the `GITEA_TOKEN` secret; without it, `scripts/create-release.sh` by hand). The repo is
 off-site: the GitHub mirror carries the full history (`docs/restore.md`). **Phase 1 is
 complete too:** J1 split `WeaponsSystem.cs` (1,454 → 128 lines) into nine collaborators
-with the public surface preserved and the golden byte-identical (`35748f5`). Next is
-Phase 2 — the `MissileKinematics` split (J2), the CI runtime work (J5/J4), and the
-data-completeness tests (G5) — before the fidelity work (G data, F endgame, H
-environment, I depth).
+with the public surface preserved and the golden byte-identical (`35748f5`). **Phase 2 is
+under way:** J2 split `MissileKinematics.cs` (1,048 → 82-line facade + `MissileAero`,
+`MissileEnvelope`, `MissileIntercept`) with the gate-vs-live PIN lines untouched
+(`c03faa3`); next are the CI runtime work (J5/J4) and the data-completeness tests (G5) —
+before the fidelity work (G data, F endgame, H environment, I depth).

@@ -3,6 +3,32 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **J2 — Split `MissileKinematics.cs`** (2026-12-12, code `c03faa3`). The last
+      1,048-line weapon file becomes a stable facade plus three collaborators, in three
+      behavior-preserving commits. **The public surface is unchanged**; the golden and the
+      gate-vs-live cross-check's PIN lines are byte-identical.
+  - **Aero first** (`d6b3e09`): `MissileAero` takes the pure energy/drag model — mass flow,
+    thrust, the shared atmosphere and wave-drag shapes, drag (with the T4.1a current-mass
+    induced term), the aero-g limit, the speed integration, and the exhaustion end
+    condition. No RNG, no state.
+  - **Gate + intercept model** (`c705241`): `MissileEnvelope` takes the launch gate — the
+    integrated max range, the memoized no-escape range, the geometry-class key, the
+    canonical inputs, and the FNV type hash (the memo remains a pure function of the key,
+    so determinism never depends on which caller computed a class first).
+    `MissileIntercept` takes the gate's two-body check — the representative defender (the
+    live `DefenderProfile` card instantiated with the gate's airframe and reflex) against
+    the coarse lead-point predictor, the shared energy model, and the swept fuze. B1's
+    single source holds: the defender *policy* is still `AI/DefenderProfile`.
+  - **Two dedups fall out:** both gate classes use the J1 `WeaponsGeometry.PointToSegment`
+    instead of their own copies, and its new `AngleBetween` replaces the gate's private one.
+  - **Tests follow the seam** (`c03faa3`): `MissileKinematicsTests` (736 lines, 57 tests)
+    becomes `MissileAeroTests` (41) + `MissileEnvelopeTests` (16), with the shared fixture
+    missiles in `MissileTestTypes`. Count unchanged; the cross-check now names
+    `MissileIntercept`, the class that owns `Intercept`/`DefenderSample`.
+  - **Acceptance measured:** golden byte-identical; gate-vs-live PIN lines unchanged; fast
+    suite 1,149/0; build warning-free. `MissileKinematics` is now an 82-line facade, and no
+    file under `Weapons/` exceeds 666 lines.
+
 - [x] **J1 — Split `WeaponsSystem.cs`** (2026-12-12, code `35748f5`). The review's
       "1 454 lines mixing missiles, bullets, bombs, ARMs, terminal Pk and damage" becomes a
       coordinator plus nine collaborators, along the B2/`PilotRadio` pattern, in four

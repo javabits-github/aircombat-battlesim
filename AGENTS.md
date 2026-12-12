@@ -106,8 +106,10 @@ model, the determinism contract, and the front-end contract) is in
 - Weapons: `Weapons/` — `WeaponsSystem` is the coordinator (the public surface); its
   collaborators are `MissileEmployment`, `MissileGuidance`, `Guns`, `Bombs`,
   `AntiRadiation`, `Lethality`, `ShotRecorder`, `MissileTargets`, `WeaponsGeometry`
-  (J1). Plus `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`
-  (`MissileKinematics` is still its own file — J2 is the next split).
+  (J1). `MissileKinematics` is the missile-model facade (J2) over `MissileAero` (energy/
+  drag), `MissileEnvelope` (the launch gate + memo) and `MissileIntercept` (the gate's
+  two-body check). Plus `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`,
+  `Bullet`.
 - Ground/naval: `Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs`.
 - Setup: `Scenario.cs` (`Scenario.Build`, `Scenarios.Skirmish`/`ModernBattle`/`WWII`/`ColdWar`), `BattleArea.cs`, `MapLoader.cs`.
 - Central tuning registry: `Tuning.cs` (B3 — the review-named scattered constants moved **same-valued**: `Ew.MawDetectionRange` (the MAW band, TODO N4's constant half), `Gate.*` (the no-escape gate's quantization bands / integration steps / scan resolution), `Pilot.PostLaunchCrankDuration`. A *move*, never a *change* — editing a value is a deliberate model change (validation matrix + golden re-pin); `TuningRegistryTests` pins the values).

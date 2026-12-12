@@ -303,10 +303,17 @@ surface + `LauncherName`); the collaborators are `Lethality`, `ShotRecorder`,
 assertion moved). Golden byte-identical, fast suite 1,149/0, build warning-free. See the
 CHANGELOG.
 
-### J2 — Split `MissileKinematics.cs` — M, low risk
+### J2 — Split `MissileKinematics.cs` — M, low risk — ✅ DONE 2026-12-12 (`c03faa3`)
 **What:** separate the gate, the flyout, and the aero/drag helpers; keep the shared
 defender policy as the single source (B1's invariant). **Acceptance:** golden byte-identical;
 the gate-vs-live cross-check PIN lines unchanged.
+
+**Done:** three commits (`d6b3e09`, `c705241`, `c03faa3`). `MissileKinematics` is an
+82-line facade; `MissileAero` (the pure energy/drag model), `MissileEnvelope` (the gate and
+its memo) and `MissileIntercept` (the two-body check) hold the code. The gate classes now
+share `WeaponsGeometry.PointToSegment`/`AngleBetween`; the defender policy is still
+`AI/DefenderProfile`. Tests: `MissileAeroTests` (41) + `MissileEnvelopeTests` (16) from the
+old 57. Golden and the cross-check's PIN lines unchanged.
 
 ### J3 — `docs/status.md`: the current-state one-pager — S, no risk — ✅ DONE 2026-12-10
 **Why:** the chronology is the primary source today. **What:** a living summary — current
@@ -406,8 +413,8 @@ deliberately broken model. **Deps:** decision 1 (epoch cadence).
 E1's acceptance needs E4's `--version`, and E2 needs E3's host — both now in place.
 **Phase 1 — the WeaponsSystem split (weeks 2–4):** J1 ✅ `35748f5` — it was an L and
 owned its phase (four careful commits, like B2). Next: Phase 2.
-**Phase 2 — operations (weeks 4–5):** J2 `MissileKinematics` split → J5/J4 CI runtime +
-Windows leg → G5 data-completeness tests.
+**Phase 2 — operations (weeks 4–5):** J2 `MissileKinematics` split ✅ `c03faa3` → J5/J4 CI
+runtime + Windows leg → G5 data-completeness tests.
 **Phase 3 — data first (weeks 5–7):** G1 aspect RCS → G2 IRST → G4 EM validation.
 **Phase 4 — the flight model (weeks 7–9):** G3 mass-as-state → H1 air-to-air horizon →
 epoch re-measure → bands re-derived.
