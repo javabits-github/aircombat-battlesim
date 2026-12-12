@@ -84,6 +84,28 @@ namespace AirCombat.Core.Tests;
 /// point 4; the WWII TTFK and the SEAD gaps stand). The WWII dogfight and the SEAD leg
 /// stand byte-identical (the props carry no radar; the SEAD decisions are
 /// membership-driven). The bands were re-derived a fourteenth time.</para>
+///
+/// <para>The Phase 4 epoch (G1 aspect RCS + G3 mass as state + H1 the air-to-air radar
+/// horizon) is the first <i>epoch-boundary</i> re-derivation: the cadence decision groups
+/// the behavior-changing units into epochs and re-derives bands and pins once per epoch.
+/// The measured moves (100 seeds): the F-16's edge shrinks (338/80 → 311/95, ratio 4.23 →
+/// 3.27; decisive ends 92 → 54) and the F-22's <i>grows</i> (394/84 → 408/68, ratio 4.69 →
+/// 6.0; decisive ends 29 → 19); the WWII dogfight moves for the first time since C2
+/// (349/207 → 363/208, ratio 1.69 → 1.75 — back inside the near-parity anchor; G3's prop
+/// burn re-shapes the attrition split: 164/17 crashes → 346/130, 213/395 landings → 98/233);
+/// and the SEAD leg keeps its stand-off-suppression character (0/0 kills, 1.0 site/battle,
+/// loss-free, the battery never fires) but its ending moves — decisive ends 100 → 0 (every
+/// battle runs to the cap with jets still flying) and landings 800 → 287 (G3's burn/bingo
+/// re-shape pulls the dry-wing RTB off the C5 ~4174 s stand-down). The anchor sets are
+/// unchanged on all four legs (the eight modern Pk anchors still fail in kind — the
+/// terminal Pk roll; G1's 20-seed AIM-120D closure did not survive G3's re-shuffle; the
+/// WWII TTFK still sits under the 1-minute floor; the SEAD gaps stand). The guard state
+/// moved twice, both absorbed by the re-derivation (the ±20% rule's job): the F-16's
+/// AIM-9X falls 1% under its stale C7 floor and the F-22's R-73 12% under its; the
+/// dead-weapon guard stays silent at 100 seeds (the R-27's two damaging hits persist —
+/// 2 of 695 shots — though it is dead again at the 20-seed subset, the
+/// C1/C2/C7 dynamics-dependence). The bands
+/// were re-derived a fifteenth time; the pins at both cadences re-measured.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 ///
 /// <para><b>Cadence (J5).</b> The seed count is the cadence's: 20 for the PR subset

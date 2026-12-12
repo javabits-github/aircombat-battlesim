@@ -31,16 +31,16 @@ public class ValidationMatrixTests
     /// A synthetic F-16vMiG-29 aggregate: the given kill counts, with the other banded
     /// dimensions at the measured 100-seed baseline (the median TTFK and the per-weapon
     /// tallies) so each test isolates a single failing dimension. The per-weapon tallies
-    /// are the C7 measured baseline (the authoritative aggregate is the
+    /// are the Phase 4 epoch measured baseline (the authoritative aggregate is the
     /// <c>OutcomeDistributionTests</c> canary); they sit in band for the re-derived
-    /// <see cref="ValidationBands.F16vMig29"/>. The R-27 fired 584 times and killed
-    /// none on the C7 baseline — but its confirmation-boosted shots landed one damaging
-    /// hit, so the dead-weapon guard is silent on it (and on the real baseline, as
-    /// <c>OutcomeDistributionTests</c> pins); a test that wants the guard firing builds
-    /// its own dead weapon. The banded quantities themselves all stay in band, so a test
-    /// that varies only the kill counts keeps the other dimensions in band. Every weapon
-    /// the bands pin is present (the T4.1(d) convention bands every weapon that fires, so
-    /// the AIM-9X is here too).
+    /// <see cref="ValidationBands.F16vMig29"/>. The R-27 fired 695 times and killed
+    /// none on the epoch baseline — but its two damaging hits keep the dead-weapon guard
+    /// silent on it (and on the real baseline, as <c>OutcomeDistributionTests</c> pins;
+    /// the state is dynamics-dependent — the R-27 is dead again at the 20-seed subset),
+    /// so a test that wants the guard firing builds its own dead weapon. The banded
+    /// quantities themselves all stay in band, so a test that varies only the kill counts
+    /// keeps the other dimensions in band. Every weapon the bands pin is present (the
+    /// T4.1(d) convention bands every weapon that fires, so the AIM-9X is here too).
     /// </summary>
     private static EngagementAggregate Aggregate(int blueKills, int redKills, int seeds = 100) => new()
     {
@@ -53,25 +53,25 @@ public class ValidationMatrixTests
         DecisiveEnds = 0,
         BattlesWithKills = Math.Max(blueKills, redKills),
         TotalDuration = seeds * 1000.0,
-        MedianTimeToFirstKill = 428.4,   // the measured C7 100-seed baseline (in band)
+        MedianTimeToFirstKill = 423.1,   // the measured epoch 100-seed baseline (in band)
         BlueSurvivors = seeds * 8 - redKills,    // survivors = not shot down by the enemy
         RedSurvivors = seeds * 8 - blueKills,
         BlueCrashes = 0,
         RedCrashes = 0,
         BlueLanded = 0,
         RedLanded = 0,
-        Weapons = new Dictionary<string, WeaponOutcome>   // the measured C7 100-seed baseline (in band)
+        Weapons = new Dictionary<string, WeaponOutcome>   // the measured epoch 100-seed baseline (in band)
         {
-            ["AIM-120D"] = new(876, 77),
-            // The R-27 fired 584 times and killed none on the C7 baseline — but its one
-            // damaging hit (the confirmation-boosted dynamics, C7) keeps the dead-weapon
-            // guard silent, as on the real baseline (pinned by OutcomeDistributionTests).
+            ["AIM-120D"] = new(903, 81),
+            // The R-27 fired 695 times and killed none on the epoch baseline — but its
+            // two damaging hits keep the dead-weapon guard silent, as on the real
+            // baseline (pinned by OutcomeDistributionTests).
             // The R-73 / AIM-9X each killed, so the guard is silent for them too (a kill
             // is a damaging hit).
-            ["R-27"] = new(584, 0, 1),
-            ["R-73"] = new(895, 12),
-            ["AIM-9X"] = new(770, 43),
-            ["gun"] = new(91_424, 286),
+            ["R-27"] = new(695, 0, 2),
+            ["R-73"] = new(942, 12),
+            ["AIM-9X"] = new(769, 34),
+            ["gun"] = new(90_751, 279),
         },
     };
 
@@ -81,11 +81,11 @@ public class ValidationMatrixTests
     [Fact]
     public void The_Measured_Baseline_Is_In_Band()
     {
-        // The measured 100-seed baseline after C7 (338 vs 80, ratio 4.23): every check
-        // passes — the guard is clean (the R-27's confirmation-boosted shots landed one
-        // damaging hit of 584, so the dead-weapon guard is silent; the same state
-        // OutcomeDistributionTests pins).
-        var a = Aggregate(338, 80);
+        // The measured 100-seed baseline at the Phase 4 epoch (311 vs 95, ratio 3.27):
+        // every check passes — the guard is clean (the R-27's two damaging hits of 695
+        // shots keep the dead-weapon guard silent; the same state OutcomeDistributionTests
+        // pins).
+        var a = Aggregate(311, 95);
         var failed = ValidationMatrix.Check(a).Where(c => !c.Pass).Select(c => c.Check).ToArray();
         Assert.Empty(failed);
     }
@@ -95,7 +95,7 @@ public class ValidationMatrixTests
     {
         // 4 vs 3: the ratio (1.33) is below the 1.5 "decisive" threshold — the edge
         // eroded to a coin-flip — and the F-16's kill rate (0.04) falls below its band
-        // floor (2.704); the MiG-29's rate (0.03) is still inside its 0-floor band, and
+        // floor (2.488); the MiG-29's rate (0.03) is still inside its 0-floor band, and
         // the direction pin holds — but the aggregate fails on the ratio and the Blue rate.
         var a = Aggregate(4, 3);
         var ratio = Check(a, "Kill ratio");
@@ -108,8 +108,8 @@ public class ValidationMatrixTests
     public void A_Flipped_Matchup_Fails_The_Direction_Pin()
     {
         // 3 vs 260: the MiG-29 out-kills the F-16 — the direction pin and the ratio fail,
-        // the F-16's kill rate (0.03) falls below its band floor (2.704), and the
-        // MiG-29's rate (2.6) exceeds the 1.2× ceiling (1.008) of its band.
+        // the F-16's kill rate (0.03) falls below its band floor (2.488), and the
+        // MiG-29's rate (2.6) exceeds the 1.2× ceiling (1.14) of its band.
         var a = Aggregate(3, 260);
         Assert.False(Check(a, "Direction").Pass);
         Assert.False(Check(a, "Kill ratio").Pass);
@@ -134,9 +134,9 @@ public class ValidationMatrixTests
     {
         // 370 vs 0: the ratio is +∞ — above any threshold, and the direction holds; with
         // the other dimensions at their in-band baseline values (the Blue kill rate 3.7 is
-        // inside the ±20% band around the C7 baseline 3.38) every check passes — the
-        // guard is clean too (the fixture carries the real baseline's R-27, whose one
-        // damaging hit keeps the dead-weapon guard silent, as the C7 canary pins).
+        // inside the ±20% band around the epoch baseline 3.11) every check passes — the
+        // guard is clean too (the fixture carries the real baseline's R-27, whose two
+        // damaging hits keep the dead-weapon guard silent, as the epoch canary pins).
         var a = Aggregate(370, 0);
         Assert.Equal(double.PositiveInfinity, a.KillRatio);
         Assert.True(Check(a, "Kill ratio").Pass);
@@ -309,17 +309,19 @@ public class ValidationMatrixTests
         // they re-target a distant emitter and attrite): that is overkill, not a dead
         // flyout, so the guard stays silent and the leg's guard stays clean. (The counting
         // rule is pinned by ShotRecordTests' TargetLost test; the end-to-end evidence is
-        // the 100-seed canary.)
-        var a = Aggregate(338, 80) with
+        // the 100-seed canary. The epoch baseline's E kills once — 1/1600 — so the real
+        // guard is silent via the kill itself; the exemption mechanism stays pinned here,
+        // at the C5 shape it was derived on.)
+        var a = Aggregate(311, 95) with
         {
             Weapons = new Dictionary<string, WeaponOutcome>
             {
-                ["AIM-120D"] = new(876, 77),
-                ["R-27"] = new(584, 0, 1),   // live under C7 (its one damaging hit) — the guard is silent for it
-                ["R-73"] = new(895, 12),
-                ["AIM-9X"] = new(770, 43),
+                ["AIM-120D"] = new(903, 81),
+                ["R-27"] = new(695, 0, 2),   // alive at the epoch baseline (its two damaging hits) — the guard is silent for it
+                ["R-73"] = new(942, 12),
+                ["AIM-9X"] = new(769, 34),
                 ["AGM-88E"] = new(1600, 0, 0, 0, 0, 1600),  // fired, 0 damaging — every shot overkill
-                ["gun"] = new(91_424, 286),
+                ["gun"] = new(90_751, 279),
             },
         };
         Assert.True(ValidationMatrix.AllPass(a));   // the exemption keeps the guard clean
@@ -333,16 +335,16 @@ public class ValidationMatrixTests
         // short of a surviving emitter — that one shot is the T4.1d regression, and the
         // guard fires (a zeroed-motor weapon — every shot faces a surviving target — is
         // the extreme case: TargetLost stays 0 and the mutation canary detects it).
-        var a = Aggregate(338, 80) with
+        var a = Aggregate(311, 95) with
         {
             Weapons = new Dictionary<string, WeaponOutcome>
             {
-                ["AIM-120D"] = new(876, 77),
-                ["R-27"] = new(584, 0, 1),
-                ["R-73"] = new(895, 12),
-                ["AIM-9X"] = new(770, 43),
+                ["AIM-120D"] = new(903, 81),
+                ["R-27"] = new(695, 0, 2),
+                ["R-73"] = new(942, 12),
+                ["AIM-9X"] = new(769, 34),
                 ["AGM-88E"] = new(1600, 0, 0, 0, 0, 1599),  // one shot faced a surviving target
-                ["gun"] = new(91_424, 286),
+                ["gun"] = new(90_751, 279),
             },
         };
         var dead = Check(a, "Dead weapon (AGM-88E)");
@@ -355,8 +357,10 @@ public class ValidationMatrixTests
     // its premise — a guard-clean unmutated baseline — was overturned by C2 (the R-27 was
     // a dead weapon on those dynamics) and restored by C7 (the R-27's confirmation-
     // boosted shots landed one damaging hit). Its successor is pinned by
-    // The_Measured_Baseline_Is_In_Band above: the C7 baseline aggregate passes every
-    // check, the dead-weapon guard silent.
+    // The_Measured_Baseline_Is_In_Band above: the Phase 4 epoch baseline aggregate passes
+    // every check, the dead-weapon guard silent (the R-27's two damaging hits persist at
+    // 100 seeds — though it is dead again at the 20-seed subset, the dynamics-dependence
+    // the ValidationBands chronicle documents).
 
     // --- gate/flyout agreement (T4.1c) ----------------------------------------------
 

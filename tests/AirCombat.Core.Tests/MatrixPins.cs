@@ -87,10 +87,11 @@ internal static class MatrixPins
             [(FullSeeds, CanonicalEngagements.F16vMig29.Name)] = new(
                 Guards: [],
                 // The four Pk anchors stay below the 0.1 floor (the terminal Pk roll, the
-                // plan's F-track): AIM-120D 0.06485, AIM-9X 0.06133, R-73 0.02505, R-27 0
-                // (0 kills). The guard is clean again under C7: the R-27's
-                // confirmation-boosted shots land one damaging hit (584 shots, 0 kills) —
-                // no longer a dead weapon.
+                // plan's F-track): AIM-120D 0.0897, AIM-9X 0.04421, R-73 0.01274, R-27 0
+                // (0 kills / 695 shots). The guard is clean at the epoch baseline: the
+                // R-27 keeps its two damaging hits (2 of 695 shots, 0 kills), though it
+                // is dead again at the 20-seed subset (the dynamics-dependence the
+                // C1/C2/C7 chronicle documents).
                 Anchors:
                 [
                     "Anchor Pk (AIM-120D)",
@@ -102,15 +103,16 @@ internal static class MatrixPins
             // Spitfire Mk IX vs Bf 109 G-6 (WWII dogfight), guns only.
             [(FullSeeds, CanonicalEngagements.SpitfirevBf109.Name)] = new(
                 Guards: [],
-                // The TTFK 57.7 s stays below the 1-minute floor (pass-geometry limited,
-                // not damage limited); the gun Pk anchor is closed.
+                // The TTFK 58.5 s stays below the 1-minute floor (pass-geometry limited,
+                // not damage limited); the gun Pk anchor is closed (0.00117 — ~857
+                // rounds/kill, inside the published spread).
                 Anchors: ["Anchor median time-to-first-kill"]),
 
             // F-22 vs Su-35S (stealth BVR).
             [(FullSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
                 Guards: [],
-                // The four missile Pk anchors stay below the 0.1 floor: AIM-120D 0.09109,
-                // AIM-9X 0.05779, R-73 0.0064, R-77 0.03585.
+                // The four missile Pk anchors stay below the 0.1 floor: AIM-120D 0.09652,
+                // AIM-9X 0.05913, R-73 0.00962, R-77 0.02664.
                 Anchors:
                 [
                     "Anchor Pk (AIM-120D)",
@@ -121,25 +123,31 @@ internal static class MatrixPins
 
             // F-15EX strike package vs the SAM network (the C4/C5 SEAD leg).
             [(FullSeeds, CanonicalEngagements.F15ExvSamNetwork.Name)] = new(
-                // The guard is clean: every band holds; the AGM-88E's 0 damage is salvo
-                // overkill (the TargetLost exemption, C5), not a dead weapon.
+                // The guard is clean: every band holds; the AGM-88E's salvo overkill stays
+                // exempt (the TargetLost exemption, C5 — and at the epoch baseline one of
+                // its 1600 shots kills, which keeps it silent either way).
                 Guards: [],
-                // The AGM-88C Pk (0.0625) is below the Desert Storm HARM floor (0.2) —
+                // The AGM-88C Pk (0.0619) is below the Desert Storm HARM floor (0.2) —
                 // the per-shot dilution gap; the SAM anchor is unmeasurable (the
                 // stand-off salvo kills the battery before it fires — a documented gap).
                 Anchors: ["Anchor Pk (AGM-88C)", "Anchor Pk (SAM)"]),
 
             // --- The PR subset (20 seeds: 1000–1019) ---------------------------------
             // These are the same measurement at a fifth of the sample, so the subset is
-            // coarser and its guard set is wider: the three F-16vMig29 and one F22vSu35
-            // band checks below are 20-battle sampling scatter around the 100-seed
-            // baseline (the AIM-9X overshoots its ±20% ceiling on both legs, the R-73
-            // sits 3% under its floor, and the R-27 fires 119 shots without a damaging
-            // hit), not model gaps — the 100-seed cadence is the authority and its guard
-            // is clean. Pinning them keeps the subset a deterministic exact-set check;
-            // they are re-derived with the full pins at the epoch boundary.
+            // coarser and its guard set is wider: the F-16vMig29 and F22vSu35 band checks
+            // below are 20-battle sampling scatter around the 100-seed baseline — Pk
+            // overshoots of a few percent on the high-count weapons, a low-count weapon's
+            // Pk swinging past its ceiling (the R-73's handful of kills), a kill rate over
+            // its 1.2× ceiling on a 20-battle sample, and the R-27's dead-weapon trip
+            // (152 shots, 0 damaging hits — the dynamics-dependence the C1/C2/C7 chronicle
+            // documents; it is alive at 100 seeds) — not model gaps: the 100-seed cadence
+            // is the authority and its guards are clean. The WWII leg's subset also gains
+            // the kill-ratio anchor (2.11 at 20 seeds vs 1.75 at 100 — the near-parity
+            // edge is sampling-sensitive around the 2.0 ceiling). Pinning them keeps the
+            // subset a deterministic exact-set check; they are re-derived with the full
+            // pins at the epoch boundary.
             [(PrSubsetSeeds, CanonicalEngagements.F16vMig29.Name)] = new(
-                Guards: ["Dead weapon (R-27)", "Pk (AIM-9X)", "Pk (R-73)"],
+                Guards: ["Dead weapon (R-27)", "Pk (R-73)", "Red kill rate"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-120D)",
@@ -150,10 +158,10 @@ internal static class MatrixPins
 
             [(PrSubsetSeeds, CanonicalEngagements.SpitfirevBf109.Name)] = new(
                 Guards: [],
-                Anchors: ["Anchor median time-to-first-kill"]),
+                Anchors: ["Anchor kill ratio", "Anchor median time-to-first-kill"]),
 
             [(PrSubsetSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
-                Guards: ["Pk (AIM-9X)"],
+                Guards: ["Pk (AIM-120D)", "Pk (AIM-9X)", "Pk (R-73)"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-120D)",
