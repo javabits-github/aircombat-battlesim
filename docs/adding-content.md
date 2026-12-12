@@ -101,10 +101,16 @@ every `*.json` file by its `name` field.
   generic gun (1200 rpm, 1000 m/s, 0.02 damage per round).
 - `missiles` must name missiles that exist in `data/missiles/` (or the built-in catalog),
   or the load won't resolve.
-- **Aspect RCS:** set `rcsFront`/`rcsSide`/`rcsRear` for stealth and semi-stealth types
-  (their published RCS varies a lot with aspect — an F-35C is ~30× smaller nose-on than
-  broadside). Conventional types can omit them: the scalar `rcs` is the honest
-  approximation for an airframe whose RCS is roughly aspect-independent.
+- **Aspect RCS:** every airframe declares a complete `rcsFront`/`rcsSide`/`rcsRear` anchor
+  set **or** an explicit `"generic": true` rationale (the G5 completeness invariant, green
+  since G1). Stealth and semi-stealth types carry sourced anchors (their published RCS
+  varies a lot with aspect — an F-35C is ~30× smaller nose-on than broadside). The 18
+  conventional jets carry the documented aspect model — front 0.5×, side 1.5×, rear 0.8×
+  the scalar `rcs` (engineering estimates of the published shape, not sourced numbers).
+  The 8 WWII props and the fictional Fencer declare `"generic": true`: their RCS is
+  roughly aspect-independent at these scales, and a sourced aspect set would be
+  fabricated precision. `generic` is loader-inert (the loader's default JSON options
+  ignore unknown properties) — it is the explicit rationale the invariant requires.
 - **IRST:** set `irstRange` for every airframe that carries an infrared search sensor —
   all modern fighters do; the pre-IRST eras (WWII props, early cold-war jets) are `0`.
   Real IRSTs detect fighter-sized targets at roughly 10–20 km depending on the IR band,
@@ -180,13 +186,20 @@ range for a look-down air radar; AGL-scaled for a ground radar, so a high crossi
 target is still seen) and **ground clutter** (a range factor that falls to × 0.3 at the
 surface and ≈ 1 above ~1 km AGL).
 
-**Shipped types with aspect data:** the seven stealth/semi-stealth airframes declare
-`rcsFront`/`rcsSide`/`rcsRear` — true stealth (F-22, F-35C, F-35A, J-20: nose-on is an
-order of magnitude smaller than broadside) and semi-stealth (Rafale, Gripen, J-10C: a
-few times). The other 27 types (and the fictional Fencer) omit them: a conventional
-airframe's RCS is roughly aspect-independent, so the scalar `rcs` from every aspect is
-the honest approximation. `AircraftDataTests` pins the seven aspect sets and checks the
-stealth ordering (front < side; ≥ 5× for true stealth).
+**Shipped types with aspect data (G1, 2026-12-12):** all 34 airframes now carry aspect
+data. The seven stealth/semi-stealth types keep their sourced anchors — true stealth
+(F-22, F-35C, F-35A, J-20: nose-on is an order of magnitude smaller than broadside) and
+semi-stealth (Rafale, Gripen, J-10C: a few times). The 18 conventional jets (cold-war +
+modern) carry the documented aspect model — front 0.5×, side 1.5×, rear 0.8× the scalar
+`rcs`: standard planform ratios for a conventional fighter (nose-on lobe smallest,
+broadside largest), recorded as an engineering estimate because no published
+aspect-resolved RCS exists for conventional fighters — the model adds the aspect
+structure honestly rather than inventing per-airframe numbers. The 8 WWII props and the
+fictional Fencer declare `"generic": true`: their RCS is roughly aspect-independent (a
+prop's signature is different physics again), so the scalar from every aspect stays the
+honest approximation. `AircraftDataTests` pins the partition (7 anchored + 18 modelled +
+9 generic = 34), the exact 0.5/1.5/0.8 ratios, and the stealth ordering (front < side;
+≥ 5× for true stealth).
 
 ### IRST (how detection uses it)
 

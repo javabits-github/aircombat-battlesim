@@ -686,6 +686,86 @@ the `OutcomeDistributionTests` pure-air pins are unchanged. The `SeadBattleTests
 seed-1002 pin still resolves the full chain (armLaunches > 0, armGroundHits > 0,
 groundUnitsDestroyed > 0) under C5.
 
+## G1 — aspect RCS across the fleet (2026-12-12)
+
+**Unit:** Track G, G1 — front/side/rear anchors (or a documented single-value rationale)
+for every airframe, sourced where possible. The first behavior-changing unit since C7 (J1,
+J2, J5, J4, G5 were behavior-preserving) and the first of Phase 3. The plan's G1 sourcing
+risk note (§ Risks) is exercised exactly as written: public aspect-resolved RCS numbers
+for conventional fighters are estimates at best, so the unit lands an honest model where
+no sourced numbers exist and an explicit rationale where even the model would be
+fabricated precision — never a sourced-looking number.
+
+**What changed (data only — the golden re-pinned):** 27 of the 34 `data/aircraft` files.
+The 7 stealth/semi-stealth types keep their sourced anchors untouched (F-22, F-35C, F-35A,
+J-20, Rafale, Gripen, J-10C). The 18 conventional jets (cold-war + modern) get the
+documented aspect model — front 0.5×, side 1.5×, rear 0.8× the scalar `rcs` (standard
+planform ratios: the nose-on lobe is smallest, the broadside largest; engineering
+estimates, pinned exactly by `AircraftDataTests`). The 8 WWII props + the fictional Fencer
+declare `"generic": true` — loader-inert (the default JSON options ignore unknown
+properties), the explicit rationale the G5 invariant requires. Detection is now a function
+of the target's attitude for 25/34 airframes; the 9 generic types keep the aspect-
+independent scalar.
+
+**Golden:** re-pinned (`50f5a2f1…` → `8a3a9120…`). Nine of the canonical ModernBattle's
+twelve types now declare anchors (the F-22/F-35A/F-35C were already anchored), so who
+sees whom, when, and from which aspect all shift — the launch timing, the merge geometry,
+and the end state move. Intended and deterministic (the same-seed determinism canary
+passes); the re-pin is from measurement, not a blessing.
+
+**The 20-seed matrix drift (measured 2026-12-12; the pins stay stale by design mid-epoch):**
+
+- **F22vSu35:** the **AIM-120D Pk anchor closes** — ≥ 0.1 on both BVR legs, the known gap
+  this unit exists to narrow (the stronger, aspect-aware radar picture shifts the launch
+  geometry in the ARH's favour; the C7 baseline had it at 0.09381, just under the floor).
+  The failing-anchor set narrows 4 → 3: AIM-9X 0.08482 (19/224), R-77 0.0181 (4/221),
+  R-73 0.0122 (3/246). The guard set moves identity: the AIM-9X guard clears, R-77 drops
+  below its band floor (0.0181 in [0.0259, 0.03884]). The **ratio anchor (≥ 1.5) passes**
+  — not in the leg's failing set — so the acceptance's "the F-22/Su-35 asymmetry stays
+  inside its measured band" is met, now from aspect-aware physics (the 2.45–3.66× range
+  advantage by aspect, `validation.md`) rather than the old single-scalar ~3.1×.
+- **F16vMig29:** the **AIM-120D Pk anchor closes** likewise (C7: 0.0879). The R-27
+  dead-weapon guard goes **quiet** — G1's geometry shift gives the R-27 its first damaging
+  hits (it still kills nothing: 0/133, so its Pk anchor keeps failing — the guard counts
+  damaging hits, the anchor counts kills). The anchor set changes composition, not count:
+  AIM-120D drops out, a **new TTFK failure** enters — the median first kill lands at
+  396.9 s against the [400, 1200] floor, 0.8% under (the stronger detection picture opens
+  the engagement marginally earlier). The Pk guards shift within their (stale) bands:
+  R-73 0.005 in [0.01073, 0.01609] (1/200), AIM-9X 0.08392 in [0.04467, 0.06701] (12/143).
+- **SpitfirevBf109:** byte-identical, passes — its props are `generic` (loader-inert; the
+  scalar cannot move), so the leg is untouched by construction.
+- **F15ExvSamNetwork:** byte-identical, passes — the F-15EX's anchors moved, but the leg
+  is stand-off suppression (the ARMs home on radiation, the battery dies before the SAM
+  ever fires): the drift did not reach the event sequence.
+
+**Mid-epoch posture:** the 20-seed subset pins and the 100-seed bands stay stale by design
+(`MatrixPins`' doctrine — the subset job is informational between epochs); the found-sets
+above are the measurement for the Phase 4 epoch-boundary re-derivation, and the TTFK floor
+miss (0.8%) is a boundary review item, not a mid-epoch failure to chase. The mid-epoch
+merge signal is the fast suite (919 green, 1 skipped = the G3 gap) + the re-pinned golden +
+the 10 non-matrix canaries (all green).
+
+**The Fox-2 canary's seed shift:** `Full_ModernBattle_Makes_All_Three_Fox_Calls` moves to
+seed 1. The canonical seed's trajectory now fights through to a guns merge (23 m minimum
+approach, 27 gun calls) **without an IR shot**: G1 strengthened the BVR picture (the
+AIM-120D anchor closing is the matrix's confirmation) and the pilot fires the longest-range
+weapon in envelope, so the ARH/SARH never fall out of envelope far enough for the short-
+range IR. Measured across battles — IR is **not** broken: Fox 2 fires in ColdWar (×10),
+Skirmish (×10), and modern seeds 1/2/3/4 (×6/×3/×1/×6); the canonical seed fires ×0. A
+valid trajectory outcome, not a model regression — the same pin-a-reliable-seed reasoning
+as the guns canary ("a seed whose missiles happen to kill everyone first makes zero gun
+calls").
+
+**DefenderPolicyCrossCheck re-pinned from measurement:** the two beam-25 km divergence
+maxima move ~0.5% (AIM-120D 48 203 → 47 980 m, AIM-9X 17 887 → 17 970 m — the larger
+broadside lobe extends the beam engagement slightly); all 12 verdicts and the 8/12
+agreement are intact.
+
+**Acceptance (both met):** the data test requires aspect anchors or an explicit
+`generic: true` rationale (`DataCompletenessTests`' G1 invariant, un-skipped and green;
+`AircraftDataTests` pins the 7 + 18 + 9 = 34 partition and the exact ratios), and the
+F-22/Su-35 asymmetry stays inside its measured band (the ratio anchor passes above).
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

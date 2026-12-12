@@ -217,10 +217,27 @@ approved, dated, sourced decision. **No anchor moves without decision 2.**
 
 ## Track G — data calibration (mostly data; behavior-changing when it moves detection)
 
-### G1 — Aspect RCS across all 34 airframes — M, low risk
+### G1 — Aspect RCS across all 34 airframes — M, low risk — ✅ DONE 2026-12-12 (`23e8678`)
 **What:** front/side/rear anchors (or a documented single-value rationale) for every jet,
 sourced where possible. **Acceptance:** a data test requires aspect anchors or an explicit
 `generic: true` rationale; the F-22/Su-35 asymmetry stays inside its measured band.
+
+**Done:** all 34 airframes carry a complete anchor set or an explicit `generic:true`
+rationale — the G5 invariant, un-skipped and green. The 7 sourced stealth/semi-stealth
+anchor sets are untouched; the 18 conventional jets get the documented aspect model
+(front 0.5×, side 1.5×, rear 0.8× the scalar — standard planform ratios, engineering
+estimates: the sourcing dead-end this plan anticipated for Soviet-era and conventional
+types, resolved as written — an honest model plus a written rationale, never fabricated
+per-airframe numbers); the 8 WWII props + the Fencer are `generic:true` (loader-inert).
+Both acceptance criteria met: the data test (`AircraftDataTests`' 7 + 18 + 9 = 34
+partition + the exact ratios; `DataCompletenessTests`' invariant) and the F-22/Su-35
+ratio anchor (≥ 1.5), which passes under G1 — measured over the 20-seed subset. Golden
+re-pinned (`50f5a2f1…` → `8a3a9120…`); the 20-seed matrix drift is measured (the AIM-120D
+anchor closes on both BVR legs; a new TTFK floor miss on F16vMig29 by 0.8%) and the pins
+stay stale by design until the Phase 4 epoch boundary — the found-sets are that
+re-derivation's measurement. The Fox-2 canary moves to seed 1 (the canonical seed's
+trajectory now merges to guns without an IR shot — a valid outcome; IR still fires in the
+ColdWar/Skirmish legs and 4 of 5 modern seeds). Chronicle: `docs/validation-history.md`.
 
 ### G2 — IRST completeness — S, low risk
 **What:** `irstRange` for every airframe that carries one historically, and `0`/omitted for
@@ -462,7 +479,8 @@ owned its phase (four careful commits, like B2). Next: Phase 2.
 **Phase 2 — operations (weeks 4–5):** J2 `MissileKinematics` split ✅ `c03faa3` → J5 PR
 subset + nightly full ✅ `69401bd` → J4 Windows golden leg + Playwright ✅ `dbaf533` → G5
 data-completeness tests ✅ `a2d0c76`. **Phase 2 is complete.**
-**Phase 3 — data first (weeks 5–7):** G1 aspect RCS → G2 IRST → G4 EM validation.
+**Phase 3 — data first (weeks 5–7):** G1 aspect RCS ✅ `23e8678` → G2 IRST → G4 EM
+validation.
 **Phase 4 — the flight model (weeks 7–9):** G3 mass-as-state → H1 air-to-air horizon →
 epoch re-measure → bands re-derived.
 **Phase 5 — the endgame (weeks 10–14):** F0 instrumentation → F1 gimbal → F2 guidance →

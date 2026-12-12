@@ -105,11 +105,15 @@ pinned in `ExternalAnchorCatalog`.
   analyses of the classic matchup find neither side decisive in a balanced engagement —
   exchange ratios cluster near 1:1. Expectation: the ratio stays inside a near-parity
   band, and neither side erases the other.
-- **F-22 vs Su-35S (stealth BVR): a decisive F-22 edge.** The F-22's ~90× smaller RCS
-  (0.01 vs 0.9 m²) widens its detection range by (0.9/0.01)^¼ ≈ 3.1× (radar range
-  scales with RCS to the ¼ power) — it sees and shoots first, with a fire-and-forget
-  active, against the Su-35's comparable raw performance. Expectation: a decisive F-22
-  lethality edge, in the same shape as the F-16's.
+- **F-22 vs Su-35S (stealth BVR): a decisive F-22 edge.** The contrast is aspect-dependent
+  (G1): the F-22's anchored 0.0025/0.025/0.02 m² against the Su-35's modelled
+  0.45/1.35/0.72 m² is a 180× nose-on, 54× broadside, 36× rearward RCS contrast, widening
+  the F-22's detection range by (contrast)^¼ ≈ 3.66× / 2.71× / 2.45× from those aspects
+  (radar range scales with RCS to the ¼ power) — it sees and shoots first from every
+  aspect, with a fire-and-forget active, against the Su-35's comparable raw performance.
+  Expectation: a decisive F-22 lethality edge, in the same shape as the F-16's. The ratio
+  anchor (≥ 1.5) still passes under G1 — measured over the 20-seed subset, 2026-12-12:
+  the ratio is not in the leg's failing set.
 - **F-15EX strike package vs SAM network (SEAD, C4/C5): suppress the network at a thin cost.**
   The published SEAD record is an *at-most* loss exchange: Desert Storm lost ~10 coalition
   aircraft to SAMs for ~200+ sites destroyed (≈0.05 per site); Bekaa Valley 1982 destroyed
@@ -174,9 +178,10 @@ The sources:
   no air-to-air kills — AF Historical Studies), so the anchor is ≥ 2.0 with no ceiling
   (a more lopsided win is not a regression). F-22 vs Su-35S has no published combat data
   (the F-22 has no air-to-air combat history); the anchor derives from the documented
-  signature physics — the F-22's ~0.01 m² RCS vs the Su-35's ~0.9 m² widens its
-  detection range by (0.9/0.01)^¼ ≈ 3.1×, so it sees and shoots first with a
-  fire-and-forget active — and the design intent (4th-generation air superiority):
+  signature physics — the F-22's anchored 0.0025/0.025/0.02 m² against the Su-35's
+  modelled 0.45/1.35/0.72 m² (G1) widens its detection range by (contrast)^¼ ≈ 2.45–3.66×
+  depending on aspect, so it sees and shoots first from every aspect with a fire-and-forget
+  active — and the design intent (4th-generation air superiority):
   ≥ 1.5. Spitfire vs Bf 109: the Battle of Britain's claimed ratio was ~1.8:1, postwar
   analysis puts the actual near-parity (~1:1–1.2:1), so the anchor is the near-parity
   band [0.8, 2.0].

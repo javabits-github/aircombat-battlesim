@@ -75,8 +75,10 @@ floors** (the known gap; Track F is the program to close it).
   6); no IFF/ROE or civilian traffic (I3).
 - **Flight** is an energy model in `FlightModel.cs` (sustained/instantaneous turn,
   excess-power climb, roll channel, stall, fuel, terrain). Mass is a constant, not a state
-  (G3); airframe RCS is coarse — 27/34 lack aspect anchors and 19/34 carry a generic 1.0
-  (G1); 17/34 define IRST range (G2).
+  (G3); airframe RCS is aspect-aware across the fleet — 25/34 carry front/side/rear anchors
+  (the 7 sourced stealth/semi-stealth sets + the 18 conventional jets' 0.5/1.5/0.8 model)
+  and 9/34 (the WWII props + the fictional Fencer) are explicitly `generic` (G1); 17/34
+  define IRST range (G2).
 
 ## Validation posture
 
@@ -84,7 +86,11 @@ Four canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
 `F15ExvSamNetwork` — over 100 seeds each. Bands and sources:
 [validation.md](validation.md); dated measured snapshots:
 [validation-history.md](validation-history.md). Current baseline: 100 seeds, measured
-2026-12-10 (C7).
+2026-12-10 (C7). G1 (aspect RCS, 2026-12-12) is the first behavior-changing unit since
+C7: its 20-seed drift is measured (the AIM-120D Pk anchor now **closes** on both BVR legs;
+F16vMig29 gains a TTFK floor miss by 0.8% — the first kill arrives marginally earlier) —
+the 100-seed baseline and bands re-derive at the Phase 4 epoch boundary, and mid-epoch the
+matrix pins are stale by design. See the G1 chronicle in validation-history.md.
 
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap
@@ -168,6 +174,11 @@ under way:** J2 split `MissileKinematics.cs` (1,048 → 82-line facade + `Missil
 made the PR gate a 20-seed subset plus the canaries (`69401bd`); J4 added the Windows
 golden leg (both hosts — the origin's own runner) and the mirror-only in-browser smoke —
 C8's residual, closed (`dbaf533`, `2fba61f`); G5 pinned the G1–G3 data invariants before the
-fidelity work (`a2d0c76`) — G1 (aspect RCS) and G3 (`tsfc`) are red-and-skipped until their
-units land, G2 (IRST) is green. **Phase 2 is complete**; next is Phase 3 — the fidelity work
-(G data: G1 → G2 → G4, then F endgame, H environment, I depth).
+fidelity work (`a2d0c76`) — G1 (aspect RCS) and G3 (`tsfc`) were red-and-skipped until
+their units land, G2 (IRST) is green. **Phase 2 is complete; Phase 3 is under way:** G1
+landed (`23e8678`) — all 34 airframes now carry aspect anchors or an explicit `generic`
+rationale (the 18 conventional jets' 0.5/1.5/0.8 model; the golden re-pinned; the
+AIM-120D anchor closes on both BVR legs; the 20-seed drift measured and the pins left
+stale by design until the Phase 4 epoch boundary). Next: G2 (IRST completeness) → G4 (EM
+validation), then Phase 4 — the flight model (G3 mass-as-state → H1 → the epoch
+re-measure).

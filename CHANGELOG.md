@@ -3,6 +3,38 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **G1 — aspect RCS across all 34 airframes** (2026-12-12, code `23e8678`). The first
+      Phase 3 fidelity unit and the first behavior-changing unit since C7: every airframe
+      now declares a complete front/side/rear anchor set or an explicit `generic:true`
+      rationale — the G5 invariant, un-skipped and green. The 7 sourced stealth/semi-stealth
+      anchor sets are untouched; the 18 conventional jets (cold-war + modern) carry the
+      documented aspect model — front 0.5×, side 1.5×, rear 0.8× the scalar `rcs` (standard
+      planform ratios, engineering estimates: no published aspect-resolved RCS exists for
+      conventional fighters, so the model adds the aspect structure honestly rather than
+      inventing per-airframe numbers — the plan's G1 sourcing risk note, exercised as
+      written); the 8 WWII props + the fictional Fencer are `generic:true` (loader-inert —
+      the loader's default JSON options ignore unknown properties; the field is the
+      explicit rationale the invariant requires). Golden re-pinned (`50f5a2f1…` →
+      `8a3a9120…`): nine of the canonical ModernBattle's twelve types now declare anchors,
+      so detection is a function of the target's attitude — the launch timing, merge
+      geometry, and end state all shift; intended and deterministic (the same-seed
+      canary passes). The 20-seed matrix drift is measured and the pins left **stale by
+      design** until the Phase 4 epoch boundary (`MatrixPins`' doctrine): the AIM-120D Pk
+      anchor **closes** on both BVR legs (the known gap narrowing — C7 had 0.0879/0.09381
+      against the 0.1 floor), F16vMig29's R-27 dead-weapon guard goes quiet (its first
+      damaging hits; still 0 kills, the anchor keeps failing), and F16vMig29 gains a new
+      TTFK floor miss — median 396.9 s vs the 400 s floor, 0.8% under (the first kill
+      arrives marginally earlier); SpitfirevBf109 + F15ExvSamNetwork stay byte-identical.
+      The F22vSu35 ratio anchor (≥ 1.5) **passes** — the acceptance's asymmetry band holds,
+      now from aspect-aware physics (2.45–3.66× range advantage by aspect). The Fox-2
+      canary moves to seed 1: the canonical seed's trajectory now fights through to a guns
+      merge without an IR shot (G1 strengthened the BVR picture; the pilot fires the
+      longest-range weapon in envelope) — a valid trajectory outcome, not a regression
+      (measured: IR still fires in ColdWar ×10, Skirmish ×10, and 4 of 5 modern seeds).
+      `AircraftDataTests` pins the 7 + 18 + 9 = 34 partition and the exact 0.5/1.5/0.8
+      ratios; `DefenderPolicyCrossCheckTests` re-pins its two beam-25 km divergence maxima
+      from measurement (~0.5%; all 12 verdicts and the 8/12 agreement intact). Measured
+      snapshot + drift found-sets: the G1 chronicle in `docs/validation-history.md`.
 - [x] **G5 — data-completeness tests pin the G1–G3 invariants** (2026-12-12, code
       `a2d0c76`). The plan's "do first so the work is pinned": the data-completeness
       contract is written before the fidelity units fill the gaps, so each unit lands
