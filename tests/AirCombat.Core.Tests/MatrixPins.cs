@@ -1,0 +1,169 @@
+using System.Globalization;
+using AirCombat.Core.Validation;
+
+namespace AirCombat.Core.Tests;
+
+/// <summary>
+/// The validation-matrix pins per cadence (J5): the <b>PR subset</b> (20 seeds) and the
+/// <b>full baseline</b> (100 seeds). The tests do not hardcode either set — the matrix
+/// class asks this table, which is keyed by seed count, and the seed count comes from
+/// <c>AIRCOMBAT_MATRIX_SEEDS</c> (default: the full baseline).
+///
+/// <para><b>Why two sets.</b> The PR gate runs a fixed 20-seed slice of the documented
+/// 100-seed baseline (seeds 1000–1019). The slice is deterministic, so its aggregate —
+/// and therefore its failing guard/anchor set — is a fixed value; but a 20-battle sample
+/// is a coarser instrument than 100, so the two sets are not interchangeable and each is
+/// measured and pinned on its own. At 100 seeds the F-16vMiG-29 and F-22vSu35 guards are
+/// clean and every 20-seed-only dead-weapon trip is sampling noise from the smaller
+/// sample; that is why the subset pins are the wider set and the nightly baseline is the
+/// one that gates a merge at the epoch boundary. A set that differs between the two
+/// cadences is <i>statistics</i>, not a regression — the nightly run is the authority.</para>
+///
+/// <para><b>Re-derivation.</b> Both tables are measured at an epoch boundary, exactly like
+/// <see cref="ValidationBands"/>: the run prints the found sets in the failure message, so
+/// a legitimate model change is re-pinned from the measurement, never edited by hand. The
+/// mid-epoch CI policy applies unchanged — the subset job is informational between epochs.
+/// </para>
+/// </summary>
+internal static class MatrixPins
+{
+    /// <summary>The documented 100-seed baseline (the nightly/pre-release cadence).</summary>
+    public const int FullSeeds = ValidationMatrix.DefaultSeeds;
+
+    /// <summary>The fixed 20-seed PR subset (seeds 1000–1019 — the first fifth of the baseline).</summary>
+    public const int PrSubsetSeeds = 20;
+
+    /// <summary>The seed count this run's pins were derived at — <c>AIRCOMBAT_MATRIX_SEEDS</c>, default 100.</summary>
+    public static int Seeds { get; } = Parse(Environment.GetEnvironmentVariable("AIRCOMBAT_MATRIX_SEEDS"));
+
+    /// <summary>
+    /// One cadence's pinned failing set for one engagement: the regression-guard checks
+    /// (<see cref="ValidationMatrix.Check"/>) and the external-anchor checks
+    /// (<see cref="ValidationMatrix.CheckAnchors"/>). Empty = the cadence is clean.
+    /// </summary>
+    public sealed record Pin(string[] Guards, string[] Anchors);
+
+    /// <summary>
+    /// Parse <c>AIRCOMBAT_MATRIX_SEEDS</c>. Only the two documented cadences have pins —
+    /// asking for a third count fails loudly rather than silently comparing against the
+    /// wrong table.
+    /// </summary>
+    internal static int Parse(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return FullSeeds;
+        if (!int.TryParse(raw.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var seeds))
+            throw new InvalidOperationException(
+                $"AIRCOMBAT_MATRIX_SEEDS='{raw}' is not a positive integer; use {PrSubsetSeeds} (the PR subset) or {FullSeeds} (the full baseline)");
+
+        if (seeds != PrSubsetSeeds && seeds != FullSeeds)
+            throw new InvalidOperationException(
+                $"AIRCOMBAT_MATRIX_SEEDS={seeds}: no pin table for that seed count — add one to MatrixPins " +
+                $"(the documented cadences are {PrSubsetSeeds} and {FullSeeds})");
+
+        return seeds;
+    }
+
+    /// <summary>The pinned failing set for <paramref name="engagement"/> at this run's cadence.</summary>
+    public static Pin For(string engagement)
+    {
+        if (Pins.TryGetValue((Seeds, engagement), out var pin)) return pin;
+        throw new InvalidOperationException(
+            $"no {Seeds}-seed pin for '{engagement}' — add it to MatrixPins (Coverage_Locks_Every_Cadence shows the gap)");
+    }
+
+    /// <summary>The whole table (the coverage test reads it).</summary>
+    public static IReadOnlyDictionary<(int Seeds, string Engagement), Pin> All => Pins;
+
+    // --- The pins --------------------------------------------------------------------
+    // Re-derived at the epoch boundary from the measured run (the assertion message
+    // prints the found sets). The full-baseline entries carry the known-gap commentary
+    // that used to sit in the test bodies; the subset entries are the same measurement
+    // at 20 seeds, sampling caveats included.
+
+    private static readonly IReadOnlyDictionary<(int Seeds, string Engagement), Pin> Pins =
+        new Dictionary<(int Seeds, string Engagement), Pin>
+        {
+            // F-16 vs MiG-29 (BVR), the T3.4(d2) canary matchup.
+            [(FullSeeds, CanonicalEngagements.F16vMig29.Name)] = new(
+                Guards: [],
+                // The four Pk anchors stay below the 0.1 floor (the terminal Pk roll, the
+                // plan's F-track): AIM-120D 0.06485, AIM-9X 0.06133, R-73 0.02505, R-27 0
+                // (0 kills). The guard is clean again under C7: the R-27's
+                // confirmation-boosted shots land one damaging hit (584 shots, 0 kills) —
+                // no longer a dead weapon.
+                Anchors:
+                [
+                    "Anchor Pk (AIM-120D)",
+                    "Anchor Pk (AIM-9X)",
+                    "Anchor Pk (R-27)",
+                    "Anchor Pk (R-73)",
+                ]),
+
+            // Spitfire Mk IX vs Bf 109 G-6 (WWII dogfight), guns only.
+            [(FullSeeds, CanonicalEngagements.SpitfirevBf109.Name)] = new(
+                Guards: [],
+                // The TTFK 57.7 s stays below the 1-minute floor (pass-geometry limited,
+                // not damage limited); the gun Pk anchor is closed.
+                Anchors: ["Anchor median time-to-first-kill"]),
+
+            // F-22 vs Su-35S (stealth BVR).
+            [(FullSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
+                Guards: [],
+                // The four missile Pk anchors stay below the 0.1 floor: AIM-120D 0.09109,
+                // AIM-9X 0.05779, R-73 0.0064, R-77 0.03585.
+                Anchors:
+                [
+                    "Anchor Pk (AIM-120D)",
+                    "Anchor Pk (AIM-9X)",
+                    "Anchor Pk (R-73)",
+                    "Anchor Pk (R-77)",
+                ]),
+
+            // F-15EX strike package vs the SAM network (the C4/C5 SEAD leg).
+            [(FullSeeds, CanonicalEngagements.F15ExvSamNetwork.Name)] = new(
+                // The guard is clean: every band holds; the AGM-88E's 0 damage is salvo
+                // overkill (the TargetLost exemption, C5), not a dead weapon.
+                Guards: [],
+                // The AGM-88C Pk (0.0625) is below the Desert Storm HARM floor (0.2) —
+                // the per-shot dilution gap; the SAM anchor is unmeasurable (the
+                // stand-off salvo kills the battery before it fires — a documented gap).
+                Anchors: ["Anchor Pk (AGM-88C)", "Anchor Pk (SAM)"]),
+
+            // --- The PR subset (20 seeds: 1000–1019) ---------------------------------
+            // These are the same measurement at a fifth of the sample, so the subset is
+            // coarser and its guard set is wider: the three F-16vMig29 and one F22vSu35
+            // band checks below are 20-battle sampling scatter around the 100-seed
+            // baseline (the AIM-9X overshoots its ±20% ceiling on both legs, the R-73
+            // sits 3% under its floor, and the R-27 fires 119 shots without a damaging
+            // hit), not model gaps — the 100-seed cadence is the authority and its guard
+            // is clean. Pinning them keeps the subset a deterministic exact-set check;
+            // they are re-derived with the full pins at the epoch boundary.
+            [(PrSubsetSeeds, CanonicalEngagements.F16vMig29.Name)] = new(
+                Guards: ["Dead weapon (R-27)", "Pk (AIM-9X)", "Pk (R-73)"],
+                Anchors:
+                [
+                    "Anchor Pk (AIM-120D)",
+                    "Anchor Pk (AIM-9X)",
+                    "Anchor Pk (R-27)",
+                    "Anchor Pk (R-73)",
+                ]),
+
+            [(PrSubsetSeeds, CanonicalEngagements.SpitfirevBf109.Name)] = new(
+                Guards: [],
+                Anchors: ["Anchor median time-to-first-kill"]),
+
+            [(PrSubsetSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
+                Guards: ["Pk (AIM-9X)"],
+                Anchors:
+                [
+                    "Anchor Pk (AIM-120D)",
+                    "Anchor Pk (AIM-9X)",
+                    "Anchor Pk (R-73)",
+                    "Anchor Pk (R-77)",
+                ]),
+
+            [(PrSubsetSeeds, CanonicalEngagements.F15ExvSamNetwork.Name)] = new(
+                Guards: [],
+                Anchors: ["Anchor Pk (AGM-88C)", "Anchor Pk (SAM)"]),
+        };
+}

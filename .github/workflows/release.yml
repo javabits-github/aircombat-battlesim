@@ -38,8 +38,8 @@ jobs:
       - name: Build
         run: dotnet build AirCombat.slnx -c Release
 
-      - name: Test (fast)
-        run: dotnet test AirCombat.slnx -c Release --no-build --filter "Category!=Slow"
+      - name: "Test (full — J5: the matrix + mutation checks gate a release)"
+        run: dotnet test AirCombat.slnx -c Release --no-build
 
       - name: Verify the built binary's version matches the tag
         env:

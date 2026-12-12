@@ -85,63 +85,71 @@ namespace AirCombat.Core.Tests;
 /// stand byte-identical (the props carry no radar; the SEAD decisions are
 /// membership-driven). The bands were re-derived a fourteenth time.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
+///
+/// <para><b>Cadence (J5).</b> The seed count is the cadence's: 20 for the PR subset
+/// (seeds 1000–1019), 100 for the nightly baseline. The expected failing sets live in
+/// <see cref="MatrixPins"/>, keyed by seed count — the run reads
+/// <c>AIRCOMBAT_MATRIX_SEEDS</c> (default 100), so the same four tests serve both jobs
+/// without a second copy or a second code path.</para>
 /// </summary>
 public class OutcomeDistributionTests
 {
     [Fact, Trait("Category", "Slow")]
     public void F16_Vs_Mig29_The_Aggregate_Stays_In_Band() =>
-        Assert_InBand(CanonicalEngagements.F16vMig29,
-            ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-27)", "Anchor Pk (R-73)"],
-            []); // the guard is clean again under C7: the R-27's confirmation-boosted shots land one damaging hit (584 shots, 0 kills) — no longer a dead weapon
+        Assert_InBand(CanonicalEngagements.F16vMig29);
 
     [Fact, Trait("Category", "Slow")]
     public void Spitfire_Vs_Bf109_The_Aggregate_Stays_In_Band() =>
-        Assert_InBand(CanonicalEngagements.SpitfirevBf109,
-            ["Anchor median time-to-first-kill"]);
+        Assert_InBand(CanonicalEngagements.SpitfirevBf109);
 
     [Fact, Trait("Category", "Slow")]
     public void F22_Vs_Su35_The_Aggregate_Stays_In_Band() =>
-        Assert_InBand(CanonicalEngagements.F22vSu35,
-            ["Anchor Pk (AIM-120D)", "Anchor Pk (AIM-9X)", "Anchor Pk (R-73)", "Anchor Pk (R-77)"]);
+        Assert_InBand(CanonicalEngagements.F22vSu35);
 
     [Fact, Trait("Category", "Slow")]
     public void F15Ex_Vs_Sam_Network_The_Aggregate_Stays_In_Band() =>
-        Assert_InBand(CanonicalEngagements.F15ExvSamNetwork,
-            ["Anchor Pk (AGM-88C)", "Anchor Pk (SAM)"],
-            []); // the guard is clean: every band holds; the AGM-88E's 0 damage is salvo overkill (the TargetLost exemption, C5), not a dead weapon
+        Assert_InBand(CanonicalEngagements.F15ExvSamNetwork);
 
     /// <summary>
-    /// Run the engagement over the documented 100-seed baseline and assert: (1) the set
-    /// of failing regression-guard checks is exactly <paramref name="expectedFailingGuards"/>
-    /// (the pinned known gaps — empty for a clean baseline), and (2) the set of failing
-    /// external anchors is exactly <paramref name="expectedFailingAnchors"/> (the pinned
-    /// known gap). A failure names itself in the message.
+    /// Run the engagement at this run's cadence (<see cref="MatrixPins.Seeds"/>) and assert
+    /// (1) the set of failing regression-guard checks is exactly the pinned one and (2) the
+    /// set of failing external anchors is exactly the pinned one. Both mismatches are
+    /// reported together, so a single run names every set that moved — the measurement
+    /// loop for re-deriving the pins.
     /// </summary>
-    private static void Assert_InBand(
-        CanonicalEngagement engagement,
-        string[] expectedFailingAnchors,
-        string[]? expectedFailingGuards = null)
+    private static void Assert_InBand(CanonicalEngagement engagement)
     {
-        expectedFailingGuards ??= [];
+        var pin = MatrixPins.For(engagement.Name);
 
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         var catalog = TestData.MissileCatalog();
 
-        var aggregate = ValidationMatrix.Run(engagement, roster, catalog, ValidationMatrix.DefaultSeeds);
+        var aggregate = ValidationMatrix.Run(engagement, roster, catalog, MatrixPins.Seeds);
 
-        var failedGuardNames = ValidationMatrix.Check(aggregate).Where(c => !c.Pass).Select(c => c.Check).OrderBy(n => n).ToArray();
-
-        Assert.True(Enumerable.SequenceEqual(expectedFailingGuards.OrderBy(n => n), failedGuardNames),
-            $"{engagement.Name} ({aggregate.Seeds} seeds) guard set changed — kills {aggregate.BlueKills} vs " +
-            $"{aggregate.RedKills}, ratio {aggregate.KillRatio:0.##}: expected [{string.Join(", ", expectedFailingGuards.OrderBy(n => n))}] " +
-            $"but found [{string.Join("; ", ValidationMatrix.Check(aggregate).Where(c => !c.Pass).Select(c => c.Describe()))}]: " +
-            "if the model legitimately changed, re-derive the bands and update this pin");
+        var guardChecks = ValidationMatrix.Check(aggregate);
+        var failedGuards = guardChecks.Where(c => !c.Pass).Select(c => c.Check).OrderBy(n => n).ToArray();
 
         var anchorChecks = ValidationMatrix.CheckAnchors(aggregate);
-        var failingAnchors = anchorChecks.Where(c => !c.Pass).Select(c => c.Check).OrderBy(n => n).ToArray();
-        Assert.True(Enumerable.SequenceEqual(expectedFailingAnchors.OrderBy(n => n), failingAnchors),
-            $"the anchor gap changed — expected [{string.Join(", ", expectedFailingAnchors.OrderBy(n => n))}] but " +
-            $"found [{string.Join(", ", failingAnchors)}]: if T4.3 closed the gap, update the expected set " +
-            $"and docs/validation.md — " + string.Join("; ", anchorChecks.Where(c => !c.Pass).Select(c => c.Describe())));
+        var failedAnchors = anchorChecks.Where(c => !c.Pass).Select(c => c.Check).OrderBy(n => n).ToArray();
+
+        var problems = new List<string>(2);
+        if (!Enumerable.SequenceEqual(pin.Guards.OrderBy(n => n), failedGuards))
+        {
+            problems.Add(
+                $"guard set changed — expected [{string.Join(", ", pin.Guards.OrderBy(n => n))}] " +
+                $"but found [{string.Join("; ", guardChecks.Where(c => !c.Pass).Select(c => c.Describe()))}]");
+        }
+
+        if (!Enumerable.SequenceEqual(pin.Anchors.OrderBy(n => n), failedAnchors))
+        {
+            problems.Add(
+                $"anchor gap changed — expected [{string.Join(", ", pin.Anchors.OrderBy(n => n))}] " +
+                $"but found [{string.Join("; ", anchorChecks.Where(c => !c.Pass).Select(c => c.Describe()))}]");
+        }
+
+        Assert.True(problems.Count == 0,
+            $"{engagement.Name} ({aggregate.Seeds} seeds) pins changed: {string.Join(" | ", problems)}. " +
+            "If the model legitimately changed, re-derive MatrixPins at the epoch boundary " +
+            "(the run above is the measurement; never edit a pin by hand to bless a failure).");
     }
 }

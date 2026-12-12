@@ -4,18 +4,25 @@ on:
   push:
     branches: [ main ]
   pull_request:
+  schedule:
+    # J5: the nightly baseline — the full 100-seed validation matrix and the mutation
+    # checks (the Slow tests tagged `Nightly`), which the PR gate deliberately skips.
+    # 03:17 UTC keeps it off the top of the hour (GitHub's busiest scheduling minute).
+    - cron: '17 3 * * *'
+  workflow_dispatch:
 
-# One run at a time per branch/PR; cancel superseded runs.
+# One run at a time per branch/PR; cancel superseded runs. The event name is in the
+# group so a push can never cancel a nightly run mid-flight (J5).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
-  # Fast gate (post-review A3, 2026-12-09): build + everything except the Slow
-  # canaries (~2 min). This is the signal for "did I break the model"; the slow
-  # job below is the full-suite check the repo convention requires on every push.
+  # Fast gate (post-review A3, 2026-12-09): build + everything except the Slow tests
+  # (~1 min). This is the signal for "did I break the model" on every push/PR.
   fast:
     name: Build + fast tests
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -38,22 +45,63 @@ jobs:
       - name: Test (fast)
         run: dotnet test AirCombat.slnx -c Release --no-build --filter "Category!=Slow"
 
-  # Full suite: the Slow canaries — the 80k/10k-tick battle smoke tests, the golden
-  # determinism fingerprint (T3.4(b): the golden constant was computed on Windows,
-  # so this Linux leg verifies Linux-matches-Windows), the 100-seed
-  # OutcomeDistribution matrix (~33 min), and the T4.1(f) mutation checks (~30 min).
-  #
-  # Once a windows-latest runner is available, complete the bidirectional check with
-  # a matrix (Gitea 1.26 Actions is GitHub-Actions-compatible; verify `matrix:`
-  # support on this host first — see docs/review-followup-plan.md decision 2):
-  #   strategy:
-  #     matrix:
-  #       os: [ ubuntu-latest, windows-latest ]
-  #   runs-on: ${{ matrix.os }}
-  # and add ${{ matrix.os }} to the concurrency group above so the two legs don't
-  # cancel each other.
-  slow:
-    name: Full suite (Slow canaries)
+  # PR gate (J5): all the Slow canaries except the nightly-only ones — the 80k/10k-tick
+  # battle smoke tests, the golden determinism fingerprint (the constant was computed on
+  # Windows, so this Linux leg verifies Linux-matches-Windows), the 10k-tick projectile
+  # canary, the SEAD canary, the scale benchmark, and the *20-seed* PR subset of the
+  # validation matrix (a fixed fifth of the documented baseline: deterministic, ~40 s).
+  # The full 100-seed matrix and the T4.1(f/e) mutation checks run in `full` below.
+  canaries:
+    name: Canaries (PR subset, 20 seeds)
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      # Selects the 20-seed pin table in MatrixPins; the default (unset) is the 100-seed
+      # baseline, which is what the nightly job measures.
+      AIRCOMBAT_MATRIX_SEEDS: '20'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install ICU dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libicu-dev
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build AirCombat.slnx -c Release
+
+      - name: Test (Slow canaries, PR subset)
+        # Self-diagnosing failure: download the job log over the GitHub API
+        # needs repo-admin rights, but annotations are public — so on a red leg
+        # this step re-emits the failing test names and their assertion text as
+        # an annotation, and the run explains itself without a human opening
+        # the browser. The tail is the fallback for a crash that emits no
+        # per-test failure line (e.g. the runner killing the process).
+        run: |
+          set +e
+          dotnet test AirCombat.slnx -c Release --no-build --filter "Category=Slow&Category!=Nightly" 2>&1 | tee canaries.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            detail="$(grep -E -A8 '^[[:space:]]+Failed [A-Za-z]' canaries.log | head -c 60000)"
+            [ -z "$detail" ] && detail="$(tail -n 80 canaries.log)"
+            detail="${detail//$'\n'/%0A}"
+            echo "::error title=Canaries failed::${detail}"
+          fi
+          exit "$code"
+
+  # Nightly / manual / pre-release baseline (J5): the full suite — the 100-seed matrix
+  # (the measurement authority) and both mutation checks (the regression-detection
+  # proof). Also the close-out run for a measurement epoch: the epoch boundary is a
+  # merge block that ends with a full-suite green (`workflow_dispatch` this job).
+  full:
+    name: Full suite (nightly baseline)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -73,12 +121,6 @@ jobs:
         run: dotnet build AirCombat.slnx -c Release
 
       - name: Test (full)
-        # Self-diagnosing failure: download the job log over the GitHub API
-        # needs repo-admin rights, but annotations are public — so on a red leg
-        # this step re-emits the failing test names and their assertion text as
-        # an annotation, and the run explains itself without a human opening
-        # the browser. The tail is the fallback for a crash that emits no
-        # per-test failure line (e.g. the runner killing the process).
         run: |
           set +e
           dotnet test AirCombat.slnx -c Release --no-build 2>&1 | tee full.log
@@ -90,3 +132,6 @@ jobs:
             echo "::error title=Full suite failed::${detail}"
           fi
           exit "$code"
+
+# J4 (open) adds the Windows golden leg here as a matrix over `runs-on`, plus E5's
+# opt-in Playwright job. The fast/canary/full split above is the J5 shape it builds on.

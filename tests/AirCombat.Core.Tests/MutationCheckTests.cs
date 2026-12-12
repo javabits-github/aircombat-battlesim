@@ -75,14 +75,17 @@ namespace AirCombat.Core.Tests;
 /// (a weapon that fired but never produced a <c>Kill</c> or <c>Hit</c>), which the test
 /// asserts alongside the general failure.</para>
 ///
-/// <para><b>100 seeds, not fewer.</b> At a small seed count the *unmutated* matrix can
-/// fail on sampling noise (a low-kill weapon dropping to zero kills trips the dead-weapon
-/// guard), so "the matrix fails" would not be a discriminating assertion. At the documented
-/// 100-seed baseline the only failing check is the R-27 dead-weapon guard (C2's re-shaped
-/// dynamics put the R-27 back to a dead weapon — 641 shots, 0 damaging hits; pinned by the
-/// <c>OutcomeDistributionTests</c> canary), and the zero-motor mutation trips that same
-/// guard on *every* missile it fires, so a failure of the mutated run is still attributable
-/// to the mutation.</para>
+/// <para><b>100 seeds, not fewer — hence nightly (J5).</b> At a small seed count the
+/// *unmutated* matrix can fail on sampling noise (a low-kill weapon dropping to zero kills
+/// trips the dead-weapon guard), so "the matrix fails" would not be a discriminating
+/// assertion. At the documented 100-seed baseline the only failing check is the R-27
+/// dead-weapon guard (C2's re-shaped dynamics put the R-27 back to a dead weapon — 641
+/// shots, 0 damaging hits; pinned by the <c>OutcomeDistributionTests</c> canary), and the
+/// zero-motor mutation trips that same guard on *every* missile it fires, so a failure of
+/// the mutated run is still attributable to the mutation. These two checks are therefore
+/// tagged <c>Nightly</c>: the PR gate runs the 20-seed subset (a cheaper signal), while
+/// the full 100-seed mutation check runs nightly and before a release, where its
+/// discriminating power is what matters.</para>
 ///
 /// <para><b>Only the missile-dependent engagements move.</b> The WWII dogfight is guns-only
 /// (no missiles in the era), so its aggregate is byte-identical under the mutation and
@@ -92,7 +95,7 @@ namespace AirCombat.Core.Tests;
 /// </summary>
 public class MutationCheckTests
 {
-    [Fact, Trait("Category", "Slow")]
+    [Fact, Trait("Category", "Slow"), Trait("Category", "Nightly")]
     public void Dead_Missile_Motor_Fails_The_Matrix()
     {
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
@@ -118,7 +121,7 @@ public class MutationCheckTests
             "missiles that fired without damaging a target must trip the dead-weapon guard");
     }
 
-    [Fact, Trait("Category", "Slow")]
+    [Fact, Trait("Category", "Slow"), Trait("Category", "Nightly")]
     public void Halved_Missile_Motor_Fails_The_Matrix()
     {
         // The T4.1e sensitivity reference: a 50% motor cut is no longer absorbed by the
