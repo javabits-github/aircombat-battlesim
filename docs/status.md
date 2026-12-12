@@ -42,7 +42,12 @@ floors** (the known gap; Track F is the program to close it).
   flying straight past. The Kalman-tracked seeker supplies the target estimate; midcourse
   datalink and pitbull share the same law. The launch gate's two-body mirror
   (`MissileKinematics.Intercept`) still flies the coarser lead-point predictor — a
-  deliberate boundary: the gate is a launch filter, not the fly-out.
+  deliberate boundary: the gate is a launch filter, not the fly-out. Since F1 the seeker
+  is **gimbal-limited**: it tracks only while the target stays within its field-of-regard
+  cone (`gimbalLimit`, rad) around the missile's axis — lock loss (a hard break, an
+  overshoot) falls through to the midcourse/pitbull/coast fallbacks and re-acquires on
+  the stale-track window, and the gate's two-body mirror reads the same cone (one policy
+  source, `WeaponsGeometry.SeekerInGimbal`).
 - **Terminal lethality (T2.2/W3(b)).** Miss-distance geometry `L²/(L² + d²)` — 1.0 at a
   0 m miss, 0.5 at one lethal radius — times the type's base Pk times weather; the
   defender's effort acts through its peak G since launch (`exp(−0.14·max(0, g − 2))` —
@@ -53,7 +58,7 @@ floors** (the known gap; Track F is the program to close it).
   aspect-dependent effectiveness (flares favor the rear hemisphere, chaff the front);
   notch/beam evasion is live (T4.3(d)). Countermeasure *discrimination* realism is F4's
   program.
-- **Not yet** (each a plan unit): seeker gimbal/look-angle limits (F1), countermeasure
+- **Not yet** (each a plan unit): countermeasure
   discrimination (F4), seeker–weather coupling (H3 — weather has no geometry to couple
   to yet).
 
@@ -128,6 +133,13 @@ roll was tested against, pitbull) and the `--validate` endgame report (per-weapo
 classes + fuze/expired geometry; `--endgame <file>` dumps the per-shot CSV) are the
 measurement F1–F4's abort clauses are keyed to. No anchor moves except F5's, with a
 published rationale.
+
+F1 (the seeker gimbal, `ab0ebcc`) has landed — the per-missile field-of-regard cone the
+live seeker and the gate both read; the F0 report shifted measurably (the expired-short
+medians moved on every weapon the cone binds; the loss classes re-organized where it
+bites), the golden re-pinned (`1950d2a7…`), and the 20-seed pins re-derived mid-epoch —
+the 100-seed guards moved on both BVR legs (known-red nightly until the Phase 5 epoch
+boundary re-derives the bands; the anchor set is unmoved, 9/20).
 
 ## Tuning knobs (`Tuning.cs`)
 
@@ -217,5 +229,15 @@ the fifteenth re-derivation: both cadences green, the anchors unmoved, the golde
 unchanged). **Phase 5 is under way:** F0 (endgame instrumentation) landed (`8382e59`) —
 the per-shot `Endgame` capture + the `--validate` endgame report + the `--endgame`
 per-shot CSV, no behavior change (the golden unchanged: no events, no RNG, no feedback);
-the report is F1–F4's decision input. Next: F1 (seeker gimbal + look-angle limits) →
-F2–F4 → F5 close-or-re-anchor (decision 2).
+the report is F1–F4's decision input. F1 (the seeker gimbal + look-angle limits) landed
+(`ab0ebcc`) — the per-missile field-of-regard cone (`gimbalLimit`, sourced FOV floored by
+`maxAspect`) read by both the live seeker (lock loss → midcourse/pitbull/coast
+fall-through + stale-track re-acquire) and the gate (one policy source); the F0 report
+shifted measurably (expired-short medians moved on every weapon the cone binds; the R-27's
+pitbull count and the R-73's decoy count moved with it) but the expired-short class stays
+dominant (~72%, ~0.9–1 km) — the gimbal is a fidelity layer, not the dominant lever;
+golden re-pinned (`1950d2a7…`), the cross-check re-baselined (the overshoot row reshapes;
+8/12 agreement stands), the 20-seed pins re-derived mid-epoch (the PR gate stays green as
+the merge signal) with the 100-seed table + bands deferred to the Phase 5 boundary
+(known-red nightly), the Fox-2 canary moved to seed 6 → F2–F4 → F5 close-or-re-anchor
+(decision 2).

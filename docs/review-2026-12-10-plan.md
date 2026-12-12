@@ -184,7 +184,7 @@ low Pk at closed geometry, and SEAD is delivery not lethality (the AGM-88s die 2
 short of stationary sites but kill 99/106 at the gate). The review's claim stands,
 refined. Details: the CHANGELOG entry.
 
-### F1 — Seeker gimbal + look-angle limits — M, medium risk
+### F1 — Seeker gimbal + look-angle limits — M, medium risk — ✅ DONE 2026-12-12 (`ab0ebcc`)
 **Why:** a real seeker loses lock when the target leaves its gimbal; today it does not.
 **What:** per-missile `GimbalLimit`/`LookAngle` data, lock-loss → re-acquire window →
 miss, applied in the live flyout **and** the gate (one policy source, per B1's lesson).
@@ -193,6 +193,38 @@ re-pinned; gate-vs-live cross-check re-baselined.
 **Abort/escalate:** if the gimbal model does not measurably shift miss distance in F0's
 report, stop — the endgame limiter is elsewhere (probably F2/F3), and a lock-loss mechanism
 that changes nothing is dead weight.
+
+**Done:** `gimbalLimit` (rad, half-angle) on `MissileType`/`MissileTypeFile`/JSON — all
+27 non-bomb data files + the 4 built-ins (the bombs exempt; 0 = the unlimited sentinel),
+values the wider of a sourced field-of-regard (AMRAAM ±60°, R-73 ±75°, HOBS IIRs 90°+)
+and the `maxAspect` floor (the invariant `GimbalLimit ≥ MaxAspect`, pinned by the data
+tests — the launch gate permits up to that aspect, so a narrower seeker would waste legal
+launches; shipped band 1.047–1.8 rad). One policy source (the B1 lesson):
+`WeaponsGeometry.SeekerInGimbal`, read by both the live seeker branch (on the *true*
+target direction — the gimbal is a mechanical field-of-regard limit, not a measurement;
+the range gate stays estimate-based) and the gate's two-body fly-out. Live: lock loss
+outside the cone falls through to the midcourse/pitbull/coast fallbacks, re-acquisition
+rides the existing stale-track machinery; gate: blind IR flies straight (the coast's
+stand-in), radar-guided keeps the steer (the midcourse picture's stand-in). The limit
+joins the no-escape memo's type hash (the T4.1(f) rule). **Acceptance met:** the F0
+report shifts measurably and physically-motivated — the expired-short medians move on
+every weapon the cone binds (AIM-9X 500→533 / 430→379 m; AIM-120D 943→923 / 955→929 m;
+R-77 900→915 m), the loss classes re-organize (R-27 pitbull 204→223; R-73 decoys
+475→455), and the cross-check's tail-25 overshoot case is the signature (55 m at 180°,
+lock lost, midcourse fall-through, OutOfEnergy instead of terrain) — but honestly
+secondary: expired-short stays ~72% at ~0.9–1 km, so the gimbal is a fidelity layer, not
+the dominant lever (F2/F3 own that). The abort clause does not fire. Golden re-pinned
+(`3f7c2f1f…` → `1950d2a7…`); cross-check re-baselined (the tail-25 row reshapes, the two
+beam rows drift ≤ ~1% — beam shots start ~90° off-axis, outside the cone, and now begin
+on the midcourse solution; 8/12 agreement unchanged); the 20-seed pins re-derived
+mid-epoch (the F-track cadence keeps the PR gate green as the merge signal — a deviation
+from G1's stale-by-design, documented in MatrixPins; the F-22 leg's AIM-120D anchor
+closes at 20 seeds, 0.12105); the Fox-2 canary moves to seed 6 (seed 1 — G1's re-pin —
+closes without an IR shot; 23/24 seeds produce the progression). The 100-seed guards
+moved on both BVR legs (the R-27 dead again at 100 seeds; the AIM-9X/R-73/R-77/kill-rate
+guards over their stale ceilings) — known-red nightly until the Phase 5 epoch; the
+anchor set is unmoved (9/20). Details: the CHANGELOG entry + the validation-history
+chronicle.
 
 ### F2 — Endgame guidance completion — M, medium risk
 **Why:** the PN law cannot convert a hard beam (B1's cross-check found exactly this).

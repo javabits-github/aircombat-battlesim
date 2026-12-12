@@ -3,6 +3,86 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **F1 — seeker gimbal + look-angle limits**
+      (2026-12-12, code `ab0ebcc`). The second unit of Track F and the first
+      behavior-changing unit of the endgame program: a real seeker loses lock when the
+      target leaves its gimbal; the model's did not. **The data:** one new field per
+      missile type — `gimbalLimit` (rad, half-angle), the cone around the missile's axis
+      the seeker can track within — declared by all 27 non-bomb data files and the four
+      built-ins (the two bombs are exempt: unpowered, no seeker; the 0 default is the
+      documented unlimited sentinel, like the zero ranges). Values take the wider of a
+      sourced seeker field-of-regard and the type's `maxAspect` floor — the launch gate
+      permits launching at up to that aspect and a missile launched along the launcher's
+      heading starts with the target exactly that far off its axis, so a seeker narrower
+      than the launch gate would waste legal launches: the AMRAAM family ±60° (1.047 rad
+      — the source binds), the R-73's ±75° in-flight limit (1.309 — the source binds),
+      the HOBS IIRs at ±90°+ (AIM-9X 1.6 = its aspect floor; ASRAAM/IRIS-T 1.8), and the
+      R-27/R-77/SARH band at the floor (1.0–1.2); the invariant `gimbalLimit ≥ maxAspect`
+      is pinned by the data tests (shipped band 1.047–1.8 rad, 60–103°). **One policy
+      source (the B1 lesson):** `WeaponsGeometry.SeekerInGimbal` — the live fly-out and
+      the gate's two-body prediction ask the same cone test, so they can never disagree
+      on the geometry that decides lock. **The live fly-out:** the cone check joins the
+      seeker-branch gate (range + seeker-live + in-cone) and reads the *true* target
+      direction, not the seeker's estimate — the gimbal is a mechanical field-of-regard
+      limit, a geometric fact about where the seeker can point relative to the missile's
+      axis, not a sensor measurement (the range gate stays estimate-based; that is the
+      acquisition story). Lock loss falls through to the existing guidance fallbacks
+      (midcourse datalink for a radar-guided missile, pitbull, or a coast — an IR missile
+      has no midcourse to fall back on, so it coasts), and re-acquisition rides the
+      existing stale-track machinery (the 1.0 s track-stale reset + the type's re-acquire
+      delay). **The gate:** the same cone on the two-body fly-out, with the consequence
+      deliberately asymmetric and documented: a blind IR missile flies straight (the coarse
+      stand-in for the live coast), a radar-guided one keeps the predictor steer (the
+      coarse stand-in for the launcher's midcourse picture the live model falls through
+      to). The gimbal limit joins the no-escape memo's type hash — a gimbal-only mutation
+      must invalidate the cache (the T4.1(f) stale-entry rule). **Acceptance met — the F0
+      report shifts measurably and physically-motivated (the abort clause does not fire;
+      the 100-seed re-measure vs the epoch baseline):** the expired-short class — the
+      dominant loss class (72% of the F-16 leg's 3340 shots) — moves its closest-approach
+      geometry on every weapon the cone binds (AIM-9X 500 → 533 m on the F-16 leg, 430 →
+      379 m on the F-22 leg; AIM-120D 943 → 923 / 955 → 929 m; R-77 900 → 915 m), the
+      fuze class moves with it (R-73 median miss 10.4 → 12.1 m), and the loss classes
+      re-organize where the cone bites (the R-27's pitbull count 204 → 223 — the
+      gimbal-blind fall-through; the R-73's decoys 475 → 455 on the F-16 leg). The
+      mechanism fires in battle, not just in the geometry tests: the cross-check's
+      overshoot case (the AIM-120D tail 25 km) is the gimbal's signature — the missile
+      passes behind the hard-turning defender at 55 m / 180°, loses lock, falls back on
+      the midcourse picture, and resolves OutOfEnergy instead of re-homing into the
+      terrain. Honest caveat: the shift is real but secondary — the expired-short class
+      stays ~72% and ~0.9–1 km, so the gimbal is a fidelity layer on the endgame, not its
+      dominant lever; F2/F3 (guidance completion, warhead/fuze) own that. The Pk moves
+      both ways across the stale bands (the F-16's AIM-9X +21% — 0.04421 → 0.0535; the
+      F-22's R-77 +29% — 0.02664 → 0.03437; the F-16's AIM-120D −6% — 0.0897 → 0.08451);
+      the WWII leg is byte-identical (no guided missiles), and the SEAD leg barely moves
+      (the AGM-88s are delivery-limited: 99/1600 kills, median Pk 0.948, expired 34.1 km
+      short — unchanged). **Golden:** re-pinned (`3f7c2f1f…` → `1950d2a7…`) — the gimbal
+      reshapes every terminal fly-out; intended and deterministic (the same-seed
+      determinism canary passes). **The gate-vs-live cross-check re-baselined:** one row
+      changes shape (the AIM-120D tail 25 km overshoot above) and the two beam rows drift
+      ≤ ~1% (a beam shot starts ~90° off-axis — outside the 60° cone — so the fly-out now
+      begins on the midcourse datalink solution); every verdict, reached flag, and the
+      8/12 agreement count are unchanged. **The 20-seed pins re-derived mid-epoch** — a
+      deliberate deviation from G1's stale-by-design: the F-track cadence keeps the PR
+      gate's canaries green as the mid-epoch merge signal (the plan's organizing
+      principle 2), while the 100-seed table and the bands stay deferred to the Phase 5
+      epoch boundary (decision point 1): the F-16 leg's found set gains the AIM-120D and
+      AIM-9X band checks (0.06358 under its floor; 0.05714 over its ceiling) and keeps
+      the R-27 dead-weapon trip (139 shots, 0 damaging hits) + the R-73, while the Red
+      kill rate no longer trips; the F-22 leg's AIM-120D anchor *closes* at 20 seeds
+      (0.12105 ≥ 0.1 — the closure G1 saw and G3's re-shuffle lost) while its AIM-9X /
+      R-73 / R-77 anchors stay open. **The Fox-2 canary moves to seed 6** (G1's
+      precedent: seed 1 — G1's own re-pin — now closes at ~1866 s without an IR shot, a
+      valid trajectory-sensitive outcome; 23 of the 24 seeds scanned produce the full ARH
+      → SARH → IR progression; seed 6 pins it with margin: 6 IR shots, decisive at
+      ~3484 s of the 80k-tick cap). **Validation posture:** the fast suite (Core 951 /
+      Terminal 141 / Web 73 / MapGen 37) and the canary subset (14/14) are green; the
+      100-seed guards moved on both BVR legs (the F-16's R-27 is dead again at 100 seeds
+      — 0 damaging hits of 697, the epoch's two hits gone — and its AIM-9X climbs 0.9%
+      over its stale band ceiling; the F-22's Red kill rate + R-73 + R-77 climb over
+      theirs) — known-red nightly until the Phase 5 epoch re-derives the bands and pins;
+      the anchor set is unmoved (9/20 in range — the same eleven failures, the values
+      moved).
+
 - [x] **F0 — endgame instrumentation: per-shot endgame capture and report**
       (2026-12-12, code `8382e59`). The first unit of Track F — measurement-first,
       no behavior change. The review's claim about the missile-Pk residual is that it
