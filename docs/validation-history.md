@@ -914,6 +914,69 @@ byte-identical to G3's — the subset job stays informational until the Phase 4 
 boundary. H1 adds no drift of its own: it is the first behavior-changing unit since C7
 whose measured effect on the canonical battles is exactly zero.
 
+## Phase 4 epoch boundary — the bands re-derived a fifteenth time (2026-12-12)
+
+**Unit:** the epoch boundary itself — the first re-derivation under the cadence decision's
+epoch policy (the plan's Phase 4 close-out). The epoch groups the three behavior-changing
+units that landed since C7 — G1 (the aspect RCS), G3 (mass as state), H1 (the air-to-air
+radar horizon, latent fidelity: pinned by unit test, measured to move no canonical battle)
+— and re-derives the validation data once for all three. The merge block holds: nothing
+else lands between the boundary and its re-derivation, and the boundary closes with the
+full suite green (the plan's definition of done; the CI `workflow_dispatch` full job is
+the formal close-out run). No anchor moved (only F5 may move anchors), no `pk` data edit,
+no hand-edited blessing — the re-derivation is from measurement, at both cadences.
+
+**The epoch's measured moves** (`--validate --seeds 100` — the authoritative baseline; the
+100-seed matrix then ran green against the re-derived bands, every leg's guard clean):
+
+| Leg | C7 baseline | Epoch baseline | What moved |
+|---|---|---|---|
+| F16vMig29 | 338/80, ratio 4.23, 92 dec, TTFK 428.4 s | 311/95, ratio 3.27, 54 dec, TTFK 423.1 s | the F-16's edge shrinks — the re-shaped fight loiters past the decisive point more often (84W/9L/7T); the AIM-9X 0.05584 → 0.04421 falls 1% under its stale C7 floor, absorbed by the re-derivation |
+| SpitfirevBf109 | 349/207, ratio 1.69, TTFK 57.7 s | 363/208, ratio 1.75, TTFK 58.5 s | the first move since C2 — G3's prop burn re-shapes the attrition split (164/17 crashes → 346/130; 213/395 landings → 98/233: fuel exhaustion now crashes more, lands fewer); the ratio stays inside the near-parity anchor, every battle still ends decisively (100/100) |
+| F22vSu35 | 394/84, ratio 4.69, 29 dec, TTFK 523.1 s | 408/68, ratio 6.0, 19 dec, TTFK 489.7 s | the F-22's edge *grows* — the Su-35's kills fall 84 → 68 as the lighter, re-fuelled F-22 fights longer (98W/0L/2T); the R-73 0.01364 → 0.00962 falls 12% under its stale floor, absorbed |
+| F15ExvSamNetwork | 0/0, 100 dec, 1.0 sites/battle | 0/0, 0 dec, 1.0 sites/battle | the character holds (stand-off suppression: loss-free, the battery never fires, 0/0/100 W/L/T) but the *ending* moves — G3's burn/bingo re-shape pulls the dry-wing RTB off the C5 ~4174 s stand-down: every battle now runs to the 45 000-tick cap (287 landings, ~5.1 jets still flying); the AGM-88E's salvo overkill shifts one shot (0 → 1 kill of 1600) |
+
+The anchor sets are unchanged on all four legs (9 of 20 checks in range, as at C7): the
+eight modern Pk anchors still fail in kind (the terminal Pk roll against a defending
+target — the residual Tier-4 gap, decision point 4; G1's 20-seed AIM-120D closure did not
+survive G3's re-shuffle — 0.0897 and 0.09652 against the 0.1 floor), the WWII TTFK still
+sits under the 1-minute floor (58.5 s — the pass-geometry limit the C2 design-space sweep
+measured), and the SEAD gaps stand (the AGM-88C Pk 0.0619 below the Desert Storm HARM
+floor; the SAM anchor unmeasurable — the stand-off salvo kills the battery before it
+fires). The decisive ends fall on both BVR legs (92 → 54, 29 → 19 — each re-shaped fight
+loiters past the decisive point more often) and to zero on SEAD (the endgame-timing move
+above); the WWII dogfight holds at 100/100.
+
+**The re-derivation** — the same ±20% rule, character-preserving (the rules the fourteenth
+re-derivation established): positive baselines ±20%; the 0-floor Red bands (both BVR legs)
+keep floor 0 + the 1.2× ceiling (a more lopsided win is not a regression); the 0-baseline
+R-27 keeps its fixed 0.02 ceiling; `MinKillRatio` stays the documented fixed floor
+(1.5/1.5/1.0/1.0 — not ±20%); the SEAD structural pins ([0, 0] kill rates, the dropped
+TTFK) hold while the stand-off character holds. The two stale guards the epoch re-shuffle
+produced (the F-16's AIM-9X, the F-22's R-73) are absorbed — the ±20% rule's job is to
+absorb small model evolution. The dead-weapon guard stays silent at 100 seeds on every
+leg (the R-27 keeps its two damaging hits — 2 of 695 shots, 0 kills — measured directly;
+the AGM-88E's one kill is a kill), though the R-27 is dead again at the 20-seed subset
+(152 shots, 0 damaging hits — the C1/C2/C7 dynamics-dependence, now a subset pin).
+
+**The subset pins** (`MatrixPins`, re-measured at 20 seeds from the run's own found-sets):
+F16vMig29's guard set re-measures to `[Dead weapon (R-27), Pk (R-73), Red kill rate]`
+(Red kill rate 1.4 over the 1.14 ceiling on a 20-battle sample; R-73 0.01826 over its
+ceiling; the R-27 dead again), F22vSu35's to `[Pk (AIM-120D), Pk (AIM-9X), Pk (R-73)]`
+(AIM-120D 2.5% under its floor, AIM-9X 1.6% over its ceiling, the low-count R-73 swinging
+past its ceiling — the R-77's mid-epoch failure is absorbed by the re-derivation), and the
+WWII leg's anchor set gains the kill ratio (2.11 at 20 seeds vs 1.75 at 100 — the
+near-parity edge is sampling-sensitive around the 2.0 ceiling: statistics, not a
+regression, the nightly is the authority). F15ExvSamNetwork is green at both cadences.
+The full-baseline guard sets are empty on all four legs.
+
+**The golden is unchanged** — `3f7c2f1f…` stands: this unit moves validation data, not
+the model. The mutation checks stay green by construction (the zeroed-motor canary asserts
+the mechanism-based dead-weapon guard, the halved-motor canary ≥1 Pk/kill-rate failure —
+neither reads the re-derived band values); the full suite verifies. The boundary closes
+with the full suite green, and the CI `workflow_dispatch` full job is the formal close-out
+run.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one
@@ -975,24 +1038,35 @@ row is the physical restoration: the fire-and-forget advantage, plus the R-27's 
 on a live radar return (blinded by the F-16's jamming and by the gimbal when the MiG-29
 turns cold) — not a `pk` knob.
 
-### T4.1(c) — the gate/flyout agreement, as measured at T4.3(d)
+### T4.1(c) — the gate/flyout agreement, as measured at the Phase 4 epoch
 
-*(Measured on the post-T4.3(d) model. The Tier-4 exit work changed the missile
-dynamics — the load-factor reset (W2.0), the beam-authority floor (W2.2a), the
-lethal-radius kill semantics (W3(b)), the IR re-data, and the W5 dispersion — so
-these numbers predate the current model. `--validate` prints the per-weapon table
-on every run; re-measure it on the next full validation run and move it here.)*
+*(Re-measured on the Phase 4 epoch baseline — 2026-12-12, the full 100-seed
+`--validate` run, per this note's own instruction; it supersedes the T4.3(d)
+measurement, whose table remains in this file's git history. The Tier-4 exit work
+that predates it changed the missile dynamics — the load-factor reset (W2.0), the
+beam-authority floor (W2.2a), the lethal-radius kill semantics (W3(b)), the IR
+re-data, and the W5 dispersion — and the epoch's three units (G1, G3, H1)
+re-shaped the launch geometry again.)*
 
 | Engagement | Weapon | Predicted | Reached | Expired short | Disagreement |
 |---|---|---|---|---|---|
-| F16vMig29 | AIM-120D (ARH) | 798 | 185 | 613 | 76.82% |
-| F16vMig29 | AIM-9X (IR) | 669 | 214 | 455 | 68.01% |
-| F16vMig29 | R-27 (SARH) | 602 | 6 | 596 | 99.00% |
-| F16vMig29 | R-73 (IR) | 893 | 235 | 658 | 73.68% |
-| F22vSu35 | AIM-120D (ARH) | 932 | 455 | 477 | 51.18% |
-| F22vSu35 | AIM-9X (IR) | 874 | 313 | 561 | 64.19% |
-| F22vSu35 | R-73 (IR) | 896 | 206 | 690 | 77.01% |
-| F22vSu35 | R-77 (SARH) | 925 | 450 | 475 | 51.35% |
+| F16vMig29 | AIM-120D (ARH) | 903 | 322 | 581 | 64.34% |
+| F16vMig29 | AIM-9X (IR) | 769 | 240 | 529 | 68.79% |
+| F16vMig29 | R-27 (SARH) | 695 | 4 | 691 | 99.42% |
+| F16vMig29 | R-73 (IR) | 942 | 209 | 733 | 77.81% |
+| F22vSu35 | AIM-120D (ARH) | 1 005 | 460 | 545 | 54.23% |
+| F22vSu35 | AIM-9X (IR) | 1 167 | 380 | 787 | 67.44% |
+| F22vSu35 | R-73 (IR) | 1 352 | 282 | 1 070 | 79.14% |
+| F22vSu35 | R-77 (SARH) | 1 201 | 536 | 665 | 55.37% |
+
+The epoch's moves, measured: the F-16's AIM-120D disagreement falls 76.82% → 64.34%
+(the epoch's re-shaped detection geometry — G1's aspect RCS moves the launch
+geometry — gives the ARH shots better aspects and more energy margin), the other
+seven weapons drift by a few points with the re-shaped dynamics (the R-27 stays at
+~99% — the SARH illumination dependence is unchanged; the R-73's IR shots keep the
+worst IR disagreement on both legs). The shot counts move with the dynamics (the
+epoch's reshaped battles fire more of everything: the F-16 leg 2 962 → 3 309
+missile shots, the F-22 leg 3 627 → 4 725).
 
 The gate is an **upper bound** on reachability: a large fraction of the shots it blesses
 never reach the target. Two factors drive the disagreement, in that order:

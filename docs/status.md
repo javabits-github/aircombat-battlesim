@@ -94,29 +94,29 @@ Four canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
 `F15ExvSamNetwork` — over 100 seeds each. Bands and sources:
 [validation.md](validation.md); dated measured snapshots:
 [validation-history.md](validation-history.md). Current baseline: 100 seeds, measured
-2026-12-10 (C7). G1 (aspect RCS, 2026-12-12) was the first behavior-changing unit since
-C7; G3 (mass as state, 2026-12-12) is the second: G1's 20-seed drift is measured (the
-AIM-120D Pk anchor now **closes** on both BVR legs; F16vMig29 gains a TTFK floor miss by
-0.8% — the first kill arrives marginally earlier), and G3's too (3 of the 4 legs drift —
-the lighter, re-fuelled airframes move the kill rates and the dogfight TTFK; the found-sets
-are in the validation-history G3 chronicle) — the 100-seed baseline and bands re-derive at
-the Phase 4 epoch boundary, and mid-epoch the matrix pins are stale by design. H1
-(air-to-air radar horizon, 2026-12-12) is the third behavior-changing unit — and moved
-nothing: the golden is unchanged, all four canonical scenarios are byte-identical pre/post,
-and the 20-seed found-sets are identical to G3's (the horizon never binds below the AI's
-500 m floor except for the Su-35/Typhoon radars, and they never held a low-altitude
-geometry). See the G1, G3, and H1 chronicles in validation-history.md.
+2026-12-12 (the Phase 4 epoch). The epoch groups the three behavior-changing units that
+landed since C7 — G1 (aspect RCS), G3 (mass as state), H1 (air-to-air radar horizon,
+latent fidelity: moved nothing — the golden and all four canonical scenarios are
+byte-identical pre/post) — and re-derives the validation data once for all three, from
+measurement, at both cadences (the fifteenth re-derivation; the chronicle is the Phase 4
+epoch entry in validation-history.md). The epoch's measured moves: the F-16's edge shrinks
+(4.23 → 3.27), the F-22's grows (4.69 → 6.0), the WWII dogfight moves for the first time
+since C2 (G3's prop burn re-shapes the attrition split), the SEAD leg keeps its character
+but its ending moves (decisive ends 100 → 0 — the dry-wing RTB now runs to the cap). The
+anchor set is unmoved (only F5 may move anchors), the golden is unchanged (`3f7c2f1f…` —
+this unit moves validation data, not the model), and the two stale guards the re-shuffle
+produced (the F-16's AIM-9X, the F-22's R-73) are absorbed by the ±20% rule.
 
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap
 closes, so the docs get updated instead of the anchor:
 
-| Engagement | Failing anchors (C7 baseline) |
+| Engagement | Failing anchors (Phase 4 epoch baseline) |
 |---|---|
-| `F16vMig29` | 4 missile Pk below the 0.1 floor: AIM-120D 0.0879, AIM-9X 0.05584, R-73 0.01341, R-27 0 kills |
-| `SpitfirevBf109` | TTFK 57.7 s < 60 s floor — pass-geometry limited, not damage limited |
-| `F22vSu35` | 4 missile Pk below the 0.1 floor: AIM-120D 0.09381, AIM-9X 0.07156, R-73 0.01364, R-77 0.03237 |
-| `F15ExvSamNetwork` | AGM-88C Pk 0.0625 < 0.2 (flyout attrition on re-targeted follow-ons); SAM Pk unmeasurable (never fires under stand-off suppression) |
+| `F16vMig29` | 4 missile Pk below the 0.1 floor: AIM-120D 0.0897, AIM-9X 0.04421, R-73 0.01274, R-27 0 kills |
+| `SpitfirevBf109` | TTFK 58.5 s < 60 s floor — pass-geometry limited, not damage limited |
+| `F22vSu35` | 4 missile Pk below the 0.1 floor: AIM-120D 0.09652, AIM-9X 0.05913, R-73 0.00962, R-77 0.02664 |
+| `F15ExvSamNetwork` | AGM-88C Pk 0.0619 < 0.2 (flyout attrition on re-targeted follow-ons); SAM Pk unmeasurable (never fires under stand-off suppression) |
 
 Everything else passes (the guns, the ratios, the other TTFKs, the loss exchange).
 `--validate` prints the anchors but exits on the guard only. The residual is the
@@ -200,9 +200,14 @@ carry `irstRange`, the 17 pre-IRST airframes correctly omit it, and the `PreIrst
 pins the decision. G4 (EM-diagram validation) landed test-only (`e60230d`): every airframe's
 sustained and instantaneous turn at 5/10 km sits inside a physics-anchored era envelope (the
 dated exception list is empty) and turn rate falls with altitude across the roster — the
-golden byte-identical. **Phase 4 is under way:** G3 (mass as state) landed (`7f72d16`) —
+golden byte-identical. **Phase 4 is complete:** G3 (mass as state) landed (`7f72d16`) —
 fuel is weight, not a timer: TSFC burn (pacing-preserving derivation from the old flat
 rate), derived mass (baseline − burnt fuel − spent stores), stores weight and drag; the
 bingo-fuel jet out-turns the full-fuel one, the G4 envelopes hold via the t=0 identity, the
 golden re-pinned, and the 20-seed drift measured (3 legs; pins stale by design until the
-epoch boundary). Next: H1 air-to-air horizon → the epoch re-measure → bands re-derived.
+epoch boundary) → H1 (air-to-air horizon) landed (`0734f98`) — the curvature LOS gate on
+the air sensors, latent fidelity: the golden and all four canonical scenarios
+byte-identical pre/post → the epoch re-measure + bands re-derivation closed (`7aedc66`,
+the fifteenth re-derivation: both cadences green, the anchors unmoved, the golden
+unchanged). Next: Phase 5 — the endgame (F0 instrumentation → F1–F4 → F5 close-or-
+re-anchor, decision 2).

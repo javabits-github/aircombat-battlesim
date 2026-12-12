@@ -598,7 +598,9 @@ data-completeness tests ✅ `a2d0c76`. **Phase 2 is complete.**
 the data was already complete) → G4 EM validation ✅ `e60230d` (test-only; physics-anchored
 envelope, the exception list empty). **Phase 3 is complete.**
 **Phase 4 — the flight model (weeks 7–9):** G3 mass-as-state ✅ `7f72d16` → H1 air-to-air
-horizon ✅ `0734f98` → epoch re-measure → bands re-derived.
+horizon ✅ `0734f98` → epoch re-measure ✅ `7aedc66` → bands re-derived (the fifteenth
+re-derivation, 2026-12-12: both cadences green, anchors unmoved, golden unchanged; the
+chronicle is the Phase 4 epoch entry in `validation-history.md`). **Phase 4 is complete.**
 **Phase 5 — the endgame (weeks 10–14):** F0 instrumentation → F1 gimbal → F2 guidance →
 F3 lethality → F4 countermeasures → epoch re-measure → **F5 close-or-re-anchor**
 (decision 2).

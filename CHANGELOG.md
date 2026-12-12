@@ -3,6 +3,45 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Phase 4 epoch boundary — the validation bands re-derived a fifteenth time**
+      (2026-12-12, code `7aedc66`). The first epoch-boundary re-derivation under the
+      cadence decision: the epoch groups the three behavior-changing units that landed
+      since C7 — G1 (the aspect RCS), G3 (mass as state), H1 (the air-to-air radar
+      horizon, latent fidelity) — and re-derives the validation data once for all three,
+      from measurement, at both cadences. The merge block holds: nothing else lands
+      between the boundary and its re-derivation, and the boundary closes with the full
+      suite green (the plan's definition of done; the CI `workflow_dispatch` full job is
+      the formal close-out run). No anchor moved (only F5 may move anchors), no `pk` data
+      edit, no hand-edited blessing. **The epoch's measured moves** (100-seed
+      `--validate`, the authoritative baseline): the F-16's edge shrinks (338/80 →
+      311/95, ratio 4.23 → 3.27, decisive ends 92 → 54); the F-22's edge grows (394/84 →
+      408/68, ratio 4.69 → 6.0, decisive ends 29 → 19); the WWII dogfight moves for the
+      first time since C2 (349/207 → 363/208 — G3's prop burn re-shapes the attrition
+      split: 164/17 crashes → 346/130, 213/395 landings → 98/233); the SEAD leg keeps its
+      character (0/0, loss-free, 1.0 site/battle) but its ending moves (decisive ends
+      100 → 0 — G3's burn/bingo re-shape pulls the dry-wing RTB off the C5 stand-down;
+      the AGM-88E's salvo overkill shifts one shot: 0 → 1 kill of 1600). **The
+      re-derivation** (`ValidationBands`, the same ±20% character-preserving rule): the
+      two stale guards the epoch re-shuffle produced — the F-16's AIM-9X 1% under its C7
+      floor, the F-22's R-73 12% under its — are absorbed (the ±20% rule's job); the
+      0-floor/0-baseline pins and the SEAD structural pins hold. **The subset pins**
+      (`MatrixPins`, re-measured at 20 seeds from the run's own found-sets): F16vMig29's
+      guard set re-measures to `[Dead weapon (R-27), Pk (R-73), Red kill rate]`,
+      F22vSu35's to `[Pk (AIM-120D), Pk (AIM-9X), Pk (R-73)]` (the R-77's mid-epoch
+      failure absorbed), the WWII leg's anchor set gains the kill ratio (2.11 at 20 seeds
+      vs 1.75 at 100 — sampling scatter around the 2.0 ceiling), F15ExvSamNetwork green
+      at both cadences; the full-baseline guard sets are empty.
+      `ValidationMatrixTests`' fixture moves to the epoch numbers (311/95, TTFK 423.1 s,
+      the R-27's two damaging hits of 695 shots — measured via a throwaway project; the
+      `--validate` report doesn't print damaging hits). **Both cadences green** (the
+      100-seed matrix 4/4, the 20-seed subset 4/4), the anchor set unmoved (9/20 checks
+      in range, as at C7), the golden unchanged (`3f7c2f1f…` — this unit moves validation
+      data, not the model). The mutation checks stay green by construction. The
+      T4.1(c) gate/flyout table is re-measured and moved to the epoch numbers per its own
+      note (the F-16's AIM-120D disagreement 76.8% → 64.3%). Chronicle:
+      `docs/validation-history.md`'s Phase 4 epoch entry; measured snapshot:
+      `docs/validation.md`.
+
 - [x] **H1 — air-to-air radar horizon: the curvature LOS gate on the air sensors**
       (2026-12-12, code `0734f98`). The first Phase 4 sensing unit: air-to-air LOS now
       respects Earth curvature, the same `GroundSensorSystem.RadarHorizon` geometry the
