@@ -192,8 +192,17 @@ public class DeterminismTests
     /// geometry, and the end state, and the fingerprint moved. The change is intended (fuel is
     /// weight, not a countdown) and deterministic — the same-seed determinism canary still
     /// passes — so the new golden is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-12 for F1 (the seeker gimbal): every missile now has a field
+    /// of regard — a cone around its axis the seeker can only track within — so lock is lost
+    /// (and the guidance falls through to its midcourse/pitbull/coast fallbacks) on every
+    /// fly-out whose target leaves the cone, overshoots included, and the gate's two-body
+    /// prediction reads the same cone. That reshapes the whole battle's missile exchanges —
+    /// the launch timing, the merge geometry, and the end state all move — and the fingerprint
+    /// moved with them. The change is intended (a seeker that cannot look behind itself) and
+    /// deterministic — the same-seed determinism canary still passes — so the new golden is
+    /// the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "3f7c2f1fdd44fd5ba11094a81d7869bbda61b6798eb2227e1e0fa51fbcef34ee";
+    private const string ModernBattleGolden = "1950d2a7148b6d6d49e4c9884bd1e149579b911b044c1872cff0c0e143a9a111";
 
     [Fact]
     [Trait("Category", "Slow")]

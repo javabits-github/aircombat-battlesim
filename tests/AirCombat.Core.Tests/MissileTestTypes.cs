@@ -12,7 +12,7 @@ namespace AirCombat.Core.Tests;
 /// </summary>
 internal static class MissileTestTypes
 {
-    internal static MissileType EnergyType(double proximity = 18) => new()
+    internal static MissileType EnergyType(double proximity = 18, double gimbalLimit = 0) => new()
     {
         Name = "TestIR",
         FoxNumber = 1,
@@ -27,6 +27,7 @@ internal static class MissileTestTypes
         Proximity = proximity,
         SeekerRange = 4_000,
         SeekerError = 15,
+        GimbalLimit = gimbalLimit, // F1: 0 = the unlimited sentinel (the legacy behavior)
         // Energy model (T2.1):
         LaunchMass = 88,
         PropellantMass = 60,
@@ -41,7 +42,7 @@ internal static class MissileTestTypes
     };
 
     /// <summary>The same missile without the energy fields (the legacy constant-speed model).</summary>
-    internal static MissileType LegacyType() => new()
+    internal static MissileType LegacyType(double gimbalLimit = 0) => new()
     {
         Name = "TestIR",
         FoxNumber = 1,
@@ -56,6 +57,7 @@ internal static class MissileTestTypes
         Proximity = 18,
         SeekerRange = 4_000,
         SeekerError = 15,
+        GimbalLimit = gimbalLimit, // F1: 0 = the unlimited sentinel (the legacy behavior)
     };
 
     /// <summary>
@@ -64,7 +66,7 @@ internal static class MissileTestTypes
     /// comparison between the two isolates the gate's defender notch phase (the live
     /// pilot notches a radar missile, not an IR one) from any motor/turn difference.
     /// </summary>
-    internal static MissileType RadarType(double proximity = 18) => new()
+    internal static MissileType RadarType(double proximity = 18, double gimbalLimit = 0) => new()
     {
         Name = "TestARH",
         FoxNumber = 3,
@@ -79,6 +81,7 @@ internal static class MissileTestTypes
         Proximity = proximity,
         SeekerRange = 4_000,
         SeekerError = 15,
+        GimbalLimit = gimbalLimit, // F1: 0 = the unlimited sentinel (the legacy behavior)
         // Energy model (T2.1): identical to EnergyType.
         LaunchMass = 88,
         PropellantMass = 60,

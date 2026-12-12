@@ -241,6 +241,15 @@ internal static class MissileIntercept
             // --- Missile step: the live Steer guidance law ---
             var toT = tPos - mPos;
             var dist = Math.Max(1.0, toT.Length);
+            // F1: the seeker gimbal — the same cone test the live fly-out asks (the single
+            // policy source): the seeker tracks only while the target stays within the
+            // gimbal limit of the missile's axis. A radar-guided missile that loses the
+            // seeker cone keeps the predictor steer — the coarse stand-in for the launcher's
+            // midcourse picture the live model falls through to (the gate assumes the
+            // picture is held, as it is at launch). An IR missile has no datalink to fall
+            // back on: it flies straight while blind (the coarse stand-in for the live
+            // coast), and the steer resumes when the target re-enters the cone.
+            var seekerBlind = !WeaponsGeometry.SeekerInGimbal(mDir, toT, t.GimbalLimit) && !t.IsRadarGuided;
             // The time-to-go uses the closing speed (the live S2 fix), floored at half the
             // missile speed so a crossed-behind target still yields a finite tGo.
             var closing = v - Vec3.Dot(tVel, toT / dist);
@@ -252,7 +261,13 @@ internal static class MissileIntercept
             var angleM = Math.Acos(cosA);
             var maxG = Math.Min(t.MaxTurnG, MissileAero.AeroG(t, v, mPos.Z, age, weather));
             double loadFactor;
-            if (angleM < 1e-6)
+            if (seekerBlind)
+            {
+                // The seeker is blind and there is no midcourse to fall back on: the
+                // missile holds its axis straight (the live coast's coarse stand-in).
+                loadFactor = 1.0;
+            }
+            else if (angleM < 1e-6)
             {
                 mDir = wanted;
                 loadFactor = 1.0; // flying straight

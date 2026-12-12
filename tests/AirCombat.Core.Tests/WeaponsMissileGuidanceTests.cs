@@ -1027,4 +1027,92 @@ public class WeaponsMissileGuidanceTests
         Assert.True(m.Decoyed, "Expected the IR to stay decoyed (ReacquireDelay = 0)");
         Assert.Null(m.TargetId);
     }
+
+    // --- F1: the seeker gimbal (field-of-regard limit) --------------------------------
+    // The seeker is fixed on the missile's axis and can only track while the target stays
+    // inside its field of regard (the cone around that axis, the type's GimbalLimit). A
+    // hard break at close range or an overshoot swings the LOS outside the cone: the
+    // seeker loses lock and the missile falls through to the guidance fallbacks — for an
+    // IR missile (no midcourse datalink) a straight coast — and re-acquires when the
+    // target re-enters the cone (the re-acquire window rides on the existing stale-track
+    // machinery). The same cone test gates the gate's two-body prediction
+    // (MissileIntercept) — one policy source (the B1 lesson); the gate side is pinned in
+    // MissileEnvelopeTests.
+
+    [Fact]
+    public void AGimbalLimited_Seeker_Loses_Lock_Outside_The_Cone_And_Reacquires_Inside_It()
+    {
+        var sim = NewSim();
+        // A narrow-gimbal IR missile (~20° field-of-regard half-angle — a gimbal-limited
+        // seeker, far tighter than any shipped HOBS type) and its unlimited-gimbal twin,
+        // flown together so the cone is the only difference between them.
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 22_000, 8_000));
+        target.PrevPos = target.Pos;
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        // Two missiles 100 m apart, both homing on the same target 2 km dead north —
+        // inside the 4 km seeker range and (for the narrow one) inside the cone. Added
+        // directly in the Seek state to pin the guidance behaviour without the launch gate.
+        var mNarrow = new Missile(sim.NextId())
+        {
+            Type = MissileTestTypes.LegacyType(gimbalLimit: 0.35),
+            LauncherId = launcher.Id,
+            Faction = Faction.Blue,
+            TargetId = target.Id,
+            OriginalTargetId = target.Id,
+            State = MissileState.Seek,
+            Pos = new Vec3(20_000, 20_000, 8_000),
+            Vel = new Vec3(0, 850, 0),
+        };
+        var mUnlimited = new Missile(sim.NextId())
+        {
+            Type = MissileTestTypes.LegacyType(),
+            LauncherId = launcher.Id,
+            Faction = Faction.Blue,
+            TargetId = target.Id,
+            OriginalTargetId = target.Id,
+            State = MissileState.Seek,
+            Pos = new Vec3(20_100, 20_000, 8_000),
+            Vel = new Vec3(0, 850, 0),
+        };
+        sim.Missiles.Add(mNarrow); sim.Missiles.Add(mUnlimited);
+
+        // Phase A — acquisition: the target is dead ahead, inside both cones. Both
+        // seekers hold a fresh track (the track's last fix is the missile's own age).
+        sim.Weapons.StepMissiles(0.1);
+        sim.Weapons.StepMissiles(0.1);
+        Assert.NotNull(mNarrow.SeekerTrack);
+        Assert.NotNull(mUnlimited.SeekerTrack);
+        Assert.Equal(mNarrow.Age, mNarrow.SeekerTrack!.LastTime, 9);
+        Assert.Equal(mUnlimited.Age, mUnlimited.SeekerTrack!.LastTime, 9);
+        var narrowVel = mNarrow.Vel;
+        var narrowTrackTime = mNarrow.SeekerTrack!.LastTime;
+
+        // Phase B — the target swings outside the cone: a hard break to 2.4 km abeam and
+        // 800 m ahead (~71° off the missile's axis, still inside the 4 km seeker range —
+        // the range gate passes, the cone blocks). The narrow seeker is blind (the cone
+        // is taken on the *true* direction — a mechanical field-of-regard limit, not a
+        // sensor measurement): its track takes no fix this tick and the missile coasts
+        // straight (an IR missile has no midcourse datalink to fall back on). The
+        // unlimited seeker keeps tracking through the swing.
+        target.Pos = new Vec3(22_400, 20_800, 8_000);
+        target.PrevPos = target.Pos;
+        sim.Weapons.StepMissiles(0.1);
+        Assert.True(mNarrow.State != MissileState.Dead, "the coasting missile is still in flight");
+        Assert.Equal(narrowTrackTime, mNarrow.SeekerTrack!.LastTime, 9); // no fix this tick: lock lost
+        Assert.Equal(narrowVel.X, mNarrow.Vel.X, 9); // coast: the velocity is untouched
+        Assert.Equal(narrowVel.Y, mNarrow.Vel.Y, 9);
+        Assert.Equal(narrowVel.Z, mNarrow.Vel.Z, 9);
+        Assert.Equal(mUnlimited.Age, mUnlimited.SeekerTrack!.LastTime, 9); // still tracking
+
+        // Phase C — the target re-enters the cone (back to dead ahead, 1.5 km): the
+        // narrow seeker re-acquires — the track takes a fresh fix this tick. (The blind
+        // window is under the 1 s stale-track gap, so the track is updated rather than
+        // reset — the existing re-acquire machinery, L15, doing its job.)
+        target.Pos = new Vec3(20_000, 21_500, 8_000);
+        target.PrevPos = target.Pos;
+        sim.Weapons.StepMissiles(0.1);
+        Assert.Equal(mNarrow.Age, mNarrow.SeekerTrack!.LastTime, 9); // re-acquired
+    }
 }

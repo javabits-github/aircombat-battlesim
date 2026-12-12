@@ -10,7 +10,7 @@ namespace AirCombat.Core.Weapons;
 ///   "name": "IR", "foxNumber": 1, "isRadarGuided": false, "isAntiRadiation": false,
 ///   "speed": 850, "maxRange": 28000, "launchRange": 8000, "lockRange": 4000,
 ///   "maxAspect": 1.2, "maxTurnG": 45, "pk": 0.95, "proximity": 18, "lethalRadius": 4.5,
-///   "seekerRange": 4000, "seekerError": 15,
+///   "seekerRange": 4000, "seekerError": 15, "gimbalLimit": 1.4,
 ///   "launchMass": 88, "propellantMass": 60, "boostThrust": 50000, "boostTime": 2.0,
 ///   "sustainThrust": 12000, "sustainTime": 4.0, "referenceArea": 0.02, "cd0": 0.15,
 ///   "clMax": 3.0, "loftAngle": 0.0
@@ -80,6 +80,12 @@ public sealed class MissileTypeFile
     public double SeekerRange { get; set; }
     /// <summary>Base seeker position error (m).</summary>
     public double SeekerError { get; set; }
+    /// <summary>
+    /// The seeker's gimbal limit / look angle (rad, half-angle): the cone around the
+    /// missile's axis the seeker can track within (F1). Optional — defaults to 0, the
+    /// documented unlimited sentinel (like the zero ranges); the shipped files declare it.
+    /// </summary>
+    public double GimbalLimit { get; set; }
     /// <summary>
     /// Seconds after a decoy before the seeker re-acquires the true target; 0 = cannot
     /// re-acquire (a decoy is permanent). Optional — defaults to 0.
@@ -176,6 +182,8 @@ public sealed class MissileTypeFile
             throw new InvalidDataException($"Missile '{Name}': seekerRange must be non-negative (got {SeekerRange}).");
         if (SeekerError < 0)
             throw new InvalidDataException($"Missile '{Name}': seekerError must be non-negative (got {SeekerError}).");
+        if (GimbalLimit < 0)
+            throw new InvalidDataException($"Missile '{Name}': gimbalLimit must be non-negative (got {GimbalLimit}).");
         if (ReacquireDelay < 0)
             throw new InvalidDataException($"Missile '{Name}': reacquireDelay must be non-negative (got {ReacquireDelay}).");
         if (MinLaunchRange < 0)
@@ -208,6 +216,7 @@ public sealed class MissileTypeFile
             LethalRadius = LethalRadius,
             SeekerRange = SeekerRange,
             SeekerError = SeekerError,
+            GimbalLimit = GimbalLimit,
             ReacquireDelay = ReacquireDelay,
             MinLaunchRange = MinLaunchRange,
             LaunchMass = LaunchMass,

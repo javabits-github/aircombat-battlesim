@@ -223,7 +223,25 @@ internal sealed class MissileGuidance
                 // fire-and-forget ARH (the F-16's AIM-120) outperform a SARH (the MiG-29's
                 // R-27) against a maneuvering, jamming defender.
                 var seekerLive = !m.Type.IsSemiActive || contact is not null;
-                if (dist <= m.Type.SeekerRange && seekerLive)
+                // F1: the seeker gimbal — the seeker is fixed on the missile's axis and can
+                // only track while the target stays inside its field of regard (the cone
+                // around that axis, <see cref="MissileType.GimbalLimit"/>). A hard break at
+                // close range or an overshoot swings the LOS outside the cone: the seeker
+                // loses lock and the missile falls through to the guidance fallbacks below
+                // (midcourse datalink for a radar-guided missile, pitbull, or a coast); the
+                // seeker re-acquires when the target re-enters the cone (the range gate and
+                // the stale-track reset above are the re-acquire window). One policy source
+                // (the B1 lesson): the gate's two-body prediction asks the same test.
+                //
+                // The cone is taken on the *true* target direction, not the seeker's
+                // estimate: the gimbal is a mechanical field-of-regard limit — a geometric
+                // fact about where the seeker can point relative to the missile's axis —
+                // not a sensor measurement (the range gate above stays on the estimate;
+                // that is the acquisition story). The gate knows only the true state too,
+                // so the two sides ask the test on identical inputs.
+                var inGimbal = WeaponsGeometry.SeekerInGimbal(
+                    m.Vel, target!.Pos - m.Pos, m.Type.GimbalLimit);
+                if (dist <= m.Type.SeekerRange && seekerLive && inGimbal)
                 {
                     m.PitbullActive = false; // the seeker has taken over; leave pitbull
                     // The seeker's position error: a small base (the data's SeekerError, a few

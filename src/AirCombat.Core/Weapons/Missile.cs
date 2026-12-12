@@ -174,6 +174,25 @@ public sealed class MissileType
     public required double SeekerError { get; init; }
 
     /// <summary>
+    /// The seeker's gimbal limit / look angle (rad, half-angle): the seeker is fixed on the
+    /// missile's axis (boresight) and can only track while the target stays within this
+    /// cone around it. When the target swings outside — a hard break at close range, an
+    /// overshoot — the seeker loses lock and the missile falls through to the guidance
+    /// fallbacks (midcourse datalink for a radar-guided missile, pitbull, or a coast); the
+    /// seeker re-acquires when the target re-enters the cone (and the range gate). 0 = no
+    /// gimbal limit (the legacy/unlimited sentinel, like the zero ranges).
+    ///
+    /// <para>F1: the cone is floored by the type's <see cref="MaxAspect"/> — the launch
+    /// gate already permits launching at up to that aspect, and a missile launched along
+    /// the launcher's heading starts with the target exactly that far off its axis, so a
+    /// seeker narrower than the launch gate would waste legal launches. The shipped data
+    /// takes the wider of a sourced seeker field-of-regard and that floor (the AMRAAM
+    /// family ±60°, the R-73's ±75° in-flight limit, the HOBS IIRs' 90°+); where no source
+    /// binds, the floor does.</para>
+    /// </summary>
+    public double GimbalLimit { get; init; }
+
+    /// <summary>
     /// Seconds after a successful decoy before the seeker re-acquires the true target;
     /// 0 means the missile cannot re-acquire (a decoy is permanent — it coasts off).
     /// Real seekers vary: modern IRSTs (AIM-9X, IRIS-T) and active-radar seekers can
@@ -261,6 +280,7 @@ public static class MissileTypes
         LethalRadius = 4.8,   // T2.2(c): mirrors the calibrated data file (ir.json)
         SeekerRange = 4_000,   // IR seekers have a short acquisition range
         SeekerError = 15,
+        GimbalLimit = 1.4,     // ~80°: mirrors ir.json (a generic modern IR seeker)
         MinLaunchRange = 500,  // T4.3(b): arming + seeker-acquisition distance (mirrors ir.json)
         // Energy model (T2.1): a short-range IR missile (AIM-9-like).
         LaunchMass = 88,
@@ -296,6 +316,7 @@ public static class MissileTypes
         LethalRadius = 10,    // T2.2(c): mirrors the calibrated data file (sarh.json)
         SeekerRange = 15_000,
         SeekerError = 25,
+        GimbalLimit = 1.05,    // ~60°: mirrors sarh.json (the radar-seeker band)
         // Energy model (T2.1): a medium-range SARH missile.
         LaunchMass = 110,
         PropellantMass = 70,
@@ -330,6 +351,7 @@ public static class MissileTypes
         LethalRadius = 8.8,   // T2.2(c): mirrors the calibrated data file (arh.json)
         SeekerRange = 20_000,
         SeekerError = 30,
+        GimbalLimit = 1.05,    // ~60°: mirrors arh.json (the AMRAAM-band sourced figure)
         ReacquireDelay = 3.0,   // modern ARH seekers re-lock once the chaff burns out
         // Energy model (T2.1): a long-range ARH missile (AIM-120-like).
         LaunchMass = 160,
@@ -368,6 +390,7 @@ public static class MissileTypes
         LethalRadius = 15,    // T2.2(c): mirrors the calibrated data file (sam.json)
         SeekerRange = 20_000,  // radar seekers track from much further out
         SeekerError = 20,
+        GimbalLimit = 1.5,     // ~86°: mirrors sam.json (the launch-aspect floor; ground-launched)
         // Energy model (T2.1): a surface-to-air missile (heavier, higher thrust).
         LaunchMass = 200,
         PropellantMass = 120,

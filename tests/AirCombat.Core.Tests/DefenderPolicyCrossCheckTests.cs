@@ -118,15 +118,37 @@ public class DefenderPolicyCrossCheckTests
     /// Every gate verdict, live outcome, reached flag, and the agreement count are
     /// unchanged: 8/12, the same three conservative head-on shots and the same one
     /// optimistic beam chase.
+    /// Re-pinned 2026-12-12 for F1 (the seeker gimbal): the seeker now has a field of
+    /// regard — a cone around the missile's axis it can only track within — and an
+    /// <b>overshooting</b> missile (one that has flown past the target at close range,
+    /// the target now behind its axis) loses lock and falls through to the guidance
+    /// fallbacks. The AIM-120D tail 25 km row is the geometry that moves: the missile
+    /// passes behind the hard-turning defender at t≈28 s (the first gimbal-blind tick
+    /// logs 55 m at 180°; the 25 m fuze radius never fires — a miss on both models, as
+    /// the gate's no-escape call says). The old fly-out re-homed on the target from
+    /// behind and eventually struck the terrain (the C1-era outcome); the gimbal-blind
+    /// seeker instead falls back on the launcher's midcourse datalink picture (the
+    /// pinned F-16 still holds the target), flies that solution, and decays before it
+    /// re-acquires — <see cref="ShotOutcome.OutOfEnergy"/>, the pre-C1 outcome via a
+    /// different mechanism. The defender's MAW reaction timing moves with the changed
+    /// approach (n 6 → 7) and the traced divergence widens (32 842 → 45 623 m). Every
+    /// gate verdict, reached flag, and the agreement count are unchanged: 8/12 — both
+    /// outcomes are misses, so the gate's conservatism on this geometry stands.
+    /// The two AIM-120D beam rows also drift ≤ ~1% (35 445 → 35 749 m; 47 917 → 47 889 m):
+    /// a beam shot starts ~90° off the launch axis — outside the 60° cone — so the fly-out
+    /// now begins on the midcourse datalink solution (the real ARH seeker cannot see
+    /// 90° abeam either) and turns into the cone before the seeker takes over. The gate
+    /// trace is unchanged for a radar-guided type, so the drift is entirely the live
+    /// fly-out; verdicts, shapes, and the agreement count are untouched.
     /// </summary>
     private static readonly string[] ExpectedBaseline =
     [
         "AIM-120D head-on 10km gate=intercept live=Miss reached=True first=Notch n=1 max=(1744m,49m/s,61m)",
         "AIM-120D head-on 25km gate=no-escape live=Miss reached=True first=Notch n=1 max=(6505m,37m/s,679m)",
         "AIM-120D tail 10km gate=intercept live=Kill reached=True first=LagDisplacementRoll n=2 max=(2432m,7m/s,151m)",
-        "AIM-120D tail 25km gate=no-escape live=TerrainImpact reached=False first=Notch n=6 max=(32842m,148m/s,855m)",
-        "AIM-120D beam 10km gate=intercept live=OutOfEnergy reached=False first=none n=0 max=(35445m,129m/s,1091m)",
-        "AIM-120D beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(47917m,114m/s,1049m)",
+        "AIM-120D tail 25km gate=no-escape live=OutOfEnergy reached=False first=Notch n=7 max=(45623m,141m/s,855m)",
+        "AIM-120D beam 10km gate=intercept live=OutOfEnergy reached=False first=none n=0 max=(35749m,127m/s,1101m)",
+        "AIM-120D beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(47889m,114m/s,1049m)",
         "AIM-9X head-on 10km gate=no-escape live=Miss reached=True first=DefensiveSpiral n=1 max=(3973m,43m/s,473m)",
         "AIM-9X head-on 25km gate=no-escape live=Miss reached=True first=DefensiveSpiral n=1 max=(10952m,29m/s,1013m)",
         "AIM-9X tail 10km gate=no-escape live=Expired reached=False first=LagDisplacementRoll n=39 max=(19349m,120m/s,877m)",

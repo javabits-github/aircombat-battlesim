@@ -291,6 +291,87 @@ public class MissileEnvelopeTests
         Assert.True(rneMutated < rne, $"Expected a halved motor to shorten the no-escape range (mutated={rneMutated}, base={rne})");
     }
 
+    // --- F1: the seeker gimbal in the gate's fly-out -----------------------------------
+    // The gate's two-body prediction asks the same cone test as the live fly-out (the
+    // single policy source, the B1 lesson): the seeker tracks only while the target stays
+    // within the gimbal limit of the missile's axis. The *consequence* of a lost lock is
+    // deliberately asymmetric: an IR missile has no midcourse datalink, so the gate's IR
+    // missile flies straight while blind (the coarse stand-in for the live coast); a
+    // radar-guided one keeps the predictor steer — the coarse stand-in for the launcher's
+    // midcourse picture the live model falls through to.
+
+    [Fact]
+    public void The_Seeker_Gimbal_Flips_An_Ir_Missiles_Gate_Verdict()
+    {
+        // The standard beam geometry (the launcher's crossing target): the target starts
+        // 5 km abeam, 90° off the launch axis, flying parallel. A narrow-gimbal IR missile
+        // (~20° field of regard) is blind from the first step — it flies straight along
+        // the launch axis and never comes within the fuze radius of a target that stays
+        // abeam. The unlimited seeker curves onto the predicted point and runs it down
+        // (850 m/s against a 300→650 m/s defender). The cone is the only difference.
+        var (lp, lv) = Launcher();
+        var (tp, tv) = CrossingTarget(300);
+        var weather = Weather.Clear();
+        var narrow = LegacyType(gimbalLimit: 0.35);
+        var unlimited = LegacyType();
+        Assert.False(MissileIntercept.Intercept(narrow, lp, lv, tp, tv, MissileEnvelope.EvadeReactionTime, weather),
+            "a beam shot at a target 90° off-axis is outside any seeker's field of regard: the IR missile flies straight and misses");
+        Assert.True(MissileIntercept.Intercept(unlimited, lp, lv, tp, tv, MissileEnvelope.EvadeReactionTime, weather),
+            "the unlimited seeker curves onto the crossing target and intercepts");
+    }
+
+    [Fact]
+    public void The_Seeker_Gimbal_Does_Not_Steer_A_Radar_Guided_Missile_Off_Its_Predictor()
+    {
+        // The deliberate asymmetry: a radar-guided missile that loses the seeker cone
+        // keeps the gate's predictor steer — the coarse stand-in for the launcher's
+        // midcourse picture the live model falls through to (the gate assumes the picture
+        // is held, as it is at launch). Only the IR missile (no datalink) flies straight
+        // while blind. Same geometry, same type except the gimbal: the verdicts must be
+        // identical (the cone test is never even read for a radar-guided type).
+        var (lp, lv) = Launcher();
+        var (tp, tv) = CrossingTarget(300);
+        var weather = Weather.Clear();
+        var narrow = RadarType(gimbalLimit: 0.35);
+        var unlimited = RadarType();
+        var verdictNarrow = MissileIntercept.Intercept(narrow, lp, lv, tp, tv, MissileEnvelope.EvadeReactionTime, weather);
+        var verdictUnlimited = MissileIntercept.Intercept(unlimited, lp, lv, tp, tv, MissileEnvelope.EvadeReactionTime, weather);
+        Assert.Equal(verdictUnlimited, verdictNarrow);
+    }
+
+    [Fact]
+    public void NoEscapeRange_Seeker_Gimbal_Is_In_The_Memo_Key()
+    {
+        // F1: the gate's fly-out reads the seeker cone, so the gimbal limit is
+        // integration-relevant — the memo's type hash must include it, or two types
+        // identical except for the gimbal would share a cache entry and the first
+        // caller's fly-out would win. (Only the energy-model types reach the memoized
+        // integration — the legacy types return the closed-form estimate above it.)
+        // Geometry: a launch 0.45 rad (26°) off the line of sight — the smallest
+        // launch-aspect class that still puts the target outside a ~20° gimbal, and a
+        // shallow tail chase the energy model can still win (the ~95° beam geometry's
+        // canonical launch aspect wastes the whole range budget on the initial turn —
+        // even an unlimited seeker loses it there). The narrow-gimbal IR missile is
+        // blind from launch (26° > 20°) and flies straight past the fleeing target: its
+        // no-escape range collapses to the degenerate close-range point the scan's
+        // r = 0 always hits. The unlimited seeker turns the 26° onto the target and
+        // runs it down inside the missile's range (the standard tail-chase regime —
+        // several km). The two must not share an entry.
+        var lp = new Vec3(0, 0, 1_000);
+        var lv = new Vec3(0, 850, 0); // the launcher flies north
+        const double launchAspect = 0.454; // rad: the LOS bearing off the launcher's nose
+        var los = new Vec3(Math.Sin(launchAspect), Math.Cos(launchAspect), 0);
+        var tp = lp + los * 5_000;  // the target 5 km ahead-right
+        var tv = los * 300;         // fleeing along the LOS (a near-radial tail chase)
+        var weather = Weather.Clear();
+        var narrow = EnergyType(gimbalLimit: 0.35);
+        var unlimited = EnergyType();
+        var rNarrow = MissileEnvelope.NoEscapeRange(narrow, lp, lv, tp, tv, MissileEnvelope.EvadeReactionTime, weather);
+        var rUnlimited = MissileEnvelope.NoEscapeRange(unlimited, lp, lv, tp, tv, MissileEnvelope.EvadeReactionTime, weather);
+        Assert.True(rUnlimited > rNarrow,
+            $"a beam-blind seeker must not share the curving seeker's cache entry (narrow={rNarrow}, unlimited={rUnlimited})");
+    }
+
     [Fact]
     public void MaxRange_Is_Deterministic()
     {

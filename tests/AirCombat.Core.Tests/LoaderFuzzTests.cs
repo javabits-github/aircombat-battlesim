@@ -252,6 +252,7 @@ public class LoaderFuzzTests
         [InlineData("lethalRadius", -1)]
         [InlineData("seekerRange", -1)]
         [InlineData("seekerError", -1)]
+        [InlineData("gimbalLimit", -1)]
         [InlineData("reacquireDelay", -1)]
         [InlineData("minLaunchRange", -1)]
         [InlineData("loftAngle", -1)]

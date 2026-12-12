@@ -437,7 +437,8 @@ internal static class MissileEnvelope
     /// <summary>
     /// A deterministic hash of the fields the no-escape integration reads (exact double
     /// bits — the fields are static per type, so there is no per-call variation to
-    /// quantize): the energy-model fields, the turn limit, the proximity-fuze radius, and
+    /// quantize): the energy-model fields, the turn limit, the seeker gimbal limit (F1:
+    /// the gate's fly-out steers only inside the cone), the proximity-fuze radius, and
     /// the seeker type (T4.3(d): the defender profile branches on it — a radar-guided
     /// missile is notched, an IR one is not). Two types that differ only in non-integration
     /// fields (the seeker error, the Pk) share a cache entry — the no-escape range does not
@@ -467,6 +468,8 @@ internal static class MissileEnvelope
         Mix(t.IsRadarGuided ? 1.0 : 0.0); // T4.3(d): the defender profile reads the seeker type
         Mix(t.Speed);
         Mix(t.MaxTurnG);
+        Mix(t.GimbalLimit); // F1: the gate's fly-out reads the seeker cone — a gimbal-only
+                            // mutation must hash differently (the T4.1f stale-entry rule)
         Mix(t.Proximity);
         Mix(t.LaunchMass);
         Mix(t.PropellantMass);

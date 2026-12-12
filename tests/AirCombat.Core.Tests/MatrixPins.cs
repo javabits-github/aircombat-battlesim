@@ -134,20 +134,32 @@ internal static class MatrixPins
 
             // --- The PR subset (20 seeds: 1000–1019) ---------------------------------
             // These are the same measurement at a fifth of the sample, so the subset is
-            // coarser and its guard set is wider: the F-16vMig29 and F22vSu35 band checks
-            // below are 20-battle sampling scatter around the 100-seed baseline — Pk
-            // overshoots of a few percent on the high-count weapons, a low-count weapon's
-            // Pk swinging past its ceiling (the R-73's handful of kills), a kill rate over
-            // its 1.2× ceiling on a 20-battle sample, and the R-27's dead-weapon trip
-            // (152 shots, 0 damaging hits — the dynamics-dependence the C1/C2/C7 chronicle
-            // documents; it is alive at 100 seeds) — not model gaps: the 100-seed cadence
-            // is the authority and its guards are clean. The WWII leg's subset also gains
-            // the kill-ratio anchor (2.11 at 20 seeds vs 1.75 at 100 — the near-parity
-            // edge is sampling-sensitive around the 2.0 ceiling). Pinning them keeps the
-            // subset a deterministic exact-set check; they are re-derived with the full
-            // pins at the epoch boundary.
+            // coarser than the nightly baseline: its found sets carry 20-battle sampling
+            // scatter around the 100-seed picture — a low-count weapon's Pk swinging past
+            // its band on a handful of kills, the R-27's dead-weapon trip (the
+            // dynamics-dependence the C1/C2/C7 chronicle documents — it is alive at 100
+            // seeds), and the WWII leg's kill-ratio anchor (2.11 at 20 seeds vs 1.75 at
+            // 100 — the near-parity edge is sampling-sensitive around the 2.0 ceiling).
+            // Pinning them keeps the subset a deterministic exact-set check.
+            //
+            // Re-derived mid-epoch for F1 (2026-12-12) — a deliberate deviation from G1's
+            // "stale by design until the epoch boundary": the plan's organizing principle 2
+            // names the merge signal for a mid-epoch behavior-changing commit as the fast
+            // suite + golden + canaries, and since J5 the canaries job *is* the 20-seed
+            // subset — so the subset pins stay current per behavior-changing unit, or the
+            // PR gate stops being a signal. The found sets below are that re-derivation's
+            // measurement (never hand-edited). The 100-seed table and the bands stay
+            // deferred to the Phase 5 epoch boundary (decision point 1), the nightly
+            // included; this entry's 100-seed counterpart is re-measured with them.
             [(PrSubsetSeeds, CanonicalEngagements.F16vMig29.Name)] = new(
-                Guards: ["Dead weapon (R-27)", "Pk (R-73)", "Red kill rate"],
+                // F1 (2026-12-12, 20 seeds): the gimbal reshuffles the BVR exchange. The
+                // R-27 is dead again (139 shots, 0 damaging hits — the C1/C2/C7
+                // dynamics-dependence); the AIM-120D falls under its band floor (0.06358,
+                // 11/173); the AIM-9X climbs over its band ceiling (0.05714, 8/140 — the
+                // wider IR shots the cone-aware fly-out lands); the R-73 stays under (its
+                // handful of kills, 1/191); the Red kill rate no longer trips its 1.2×
+                // ceiling. The four Pk anchors are unchanged (all under the 0.1 floor).
+                Guards: ["Dead weapon (R-27)", "Pk (AIM-120D)", "Pk (AIM-9X)", "Pk (R-73)"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-120D)",
@@ -161,10 +173,16 @@ internal static class MatrixPins
                 Anchors: ["Anchor kill ratio", "Anchor median time-to-first-kill"]),
 
             [(PrSubsetSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
-                Guards: ["Pk (AIM-120D)", "Pk (AIM-9X)", "Pk (R-73)"],
+                // F1 (2026-12-12, 20 seeds): the AIM-120D climbs over its band ceiling
+                // (0.12105, 23/190) — and with it the 0.1 anchor floor *closes* on this leg
+                // (the same 20-seed closure G1 saw and G3's re-shuffle lost; whether it
+                // survives to 100 seeds is the epoch measurement's call). The R-77 climbs
+                // over its band ceiling (0.0375, 9/240) and its anchor stays open; the
+                // AIM-9X falls under its band floor (0.03046, 6/197); the R-73 stays under
+                // (4/259). The anchor set loses the AIM-120D, keeps the other three.
+                Guards: ["Pk (AIM-120D)", "Pk (AIM-9X)", "Pk (R-73)", "Pk (R-77)"],
                 Anchors:
                 [
-                    "Anchor Pk (AIM-120D)",
                     "Anchor Pk (AIM-9X)",
                     "Anchor Pk (R-73)",
                     "Anchor Pk (R-77)",

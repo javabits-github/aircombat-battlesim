@@ -8,6 +8,7 @@
   "launchRange": 25000,
   "lockRange": 20000,
   "maxAspect": 1.5,
+  "gimbalLimit": 1.5,
   "maxTurnG": 25,
   "pk": 0.95,
   "proximity": 30,

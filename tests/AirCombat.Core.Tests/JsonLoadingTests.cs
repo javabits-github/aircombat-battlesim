@@ -416,7 +416,7 @@ public class JsonLoadingTests
           "name": "IR", "foxNumber": 1, "isRadarGuided": false,
           "speed": 850, "maxRange": 28000, "launchRange": 8000, "lockRange": 4000,
           "maxAspect": 1.2, "maxTurnG": 45, "pk": 0.75, "proximity": 18, "lethalRadius": 12,
-          "seekerRange": 4000, "seekerError": 15
+          "seekerRange": 4000, "seekerError": 15, "gimbalLimit": 1.4
         }
         """;
 
@@ -437,6 +437,27 @@ public class JsonLoadingTests
         Assert.Equal(12, m.EffectiveLethalRadius, 6); // a declared value is used as-is
         Assert.Equal(4_000, m.SeekerRange, 6);
         Assert.Equal(15, m.SeekerError, 6);
+        Assert.Equal(1.4, m.GimbalLimit, 9);
+    }
+
+    [Fact]
+    public void MissileTypeLoader_GimbalLimit_Is_Optional_Zero_Is_Unlimited()
+    {
+        // F1: the gimbal limit is optional — a file without it keeps the legacy unlimited
+        // behavior (0 = the documented sentinel, like the zero ranges). A negative value is
+        // garbage and rejected (the T3.4(e) convention).
+        const string json = """
+        {
+          "name": "NoGimbal", "foxNumber": 1, "isRadarGuided": false,
+          "speed": 850, "maxRange": 28000, "launchRange": 8000, "lockRange": 4000,
+          "maxAspect": 1.2, "maxTurnG": 45, "pk": 0.75, "proximity": 18,
+          "seekerRange": 4000, "seekerError": 15
+        }
+        """;
+        Assert.Equal(0.0, MissileTypeLoader.LoadJson(json).GimbalLimit, 9);
+
+        Assert.Throws<InvalidDataException>(() => MissileTypeLoader.LoadJson(
+            json.Replace("\"seekerError\": 15", "\"seekerError\": 15, \"gimbalLimit\": -1")));
     }
 
     [Fact]
@@ -546,6 +567,15 @@ public class JsonLoadingTests
             // their acquisition range is their launch range (the C4 reachability fix).
             CheckRange(m.SeekerRange, 100, 160_000, $"{m.Name} seeker range (m)");
             CheckRange(m.SeekerError, 1, 100, $"{m.Name} seeker error (m)");
+            // F1: the seeker gimbal limit — every shipped missile declares one, and it
+            // must cover the type's own launch lock aspect (the launch gate permits
+            // launching at up to maxAspect, and a missile launched along the launcher's
+            // heading starts with the target that far off its axis — a narrower seeker
+            // would waste the legal launch). The band is the physical range of a seeker
+            // field of regard: 0.5 rad (~29°, the narrowest plausible gimbal) to π.
+            CheckRange(m.GimbalLimit, 0.5, Math.PI, $"{m.Name} seeker gimbal limit (rad)");
+            Assert.True(m.GimbalLimit >= m.MaxAspect,
+                $"{m.Name}: the seeker gimbal limit ({m.GimbalLimit} rad) must cover the launch lock aspect ({m.MaxAspect} rad)");
 
             // The energy fields (T2.1d): every shipped missile uses the energy model, so
             // validate the calibration. Gated on HasEnergyModel so a legacy file (no energy
