@@ -74,11 +74,12 @@ floors** (the known gap; Track F is the program to close it).
   subsystem damage (I1); ships are invincible and unarmed by design for now (I2, decision
   6); no IFF/ROE or civilian traffic (I3).
 - **Flight** is an energy model in `FlightModel.cs` (sustained/instantaneous turn,
-  excess-power climb, roll channel, stall, fuel, terrain). Mass is a constant, not a state
-  (G3); airframe RCS is aspect-aware across the fleet — 25/34 carry front/side/rear anchors
-  (the 7 sourced stealth/semi-stealth sets + the 18 conventional jets' 0.5/1.5/0.8 model)
-  and 9/34 (the WWII props + the fictional Fencer) are explicitly `generic` (G1); 17/34
-  define IRST range (G2).
+  excess-power climb, roll channel, stall, fuel, terrain). Mass is a state (G3): derived
+  from the baseline minus burnt fuel minus spent stores, TSFC-driven burn, stores add drag
+  area — a jet turns better as it burns down; airframe RCS is aspect-aware across the fleet
+  — 25/34 carry front/side/rear anchors (the 7 sourced stealth/semi-stealth sets + the 18
+  conventional jets' 0.5/1.5/0.8 model) and 9/34 (the WWII props + the fictional Fencer) are
+  explicitly `generic` (G1); 17/34 define IRST range (G2).
 
 ## Validation posture
 
@@ -86,11 +87,14 @@ Four canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
 `F15ExvSamNetwork` — over 100 seeds each. Bands and sources:
 [validation.md](validation.md); dated measured snapshots:
 [validation-history.md](validation-history.md). Current baseline: 100 seeds, measured
-2026-12-10 (C7). G1 (aspect RCS, 2026-12-12) is the first behavior-changing unit since
-C7: its 20-seed drift is measured (the AIM-120D Pk anchor now **closes** on both BVR legs;
-F16vMig29 gains a TTFK floor miss by 0.8% — the first kill arrives marginally earlier) —
-the 100-seed baseline and bands re-derive at the Phase 4 epoch boundary, and mid-epoch the
-matrix pins are stale by design. See the G1 chronicle in validation-history.md.
+2026-12-10 (C7). G1 (aspect RCS, 2026-12-12) was the first behavior-changing unit since
+C7; G3 (mass as state, 2026-12-12) is the second: G1's 20-seed drift is measured (the
+AIM-120D Pk anchor now **closes** on both BVR legs; F16vMig29 gains a TTFK floor miss by
+0.8% — the first kill arrives marginally earlier), and G3's too (3 of the 4 legs drift —
+the lighter, re-fuelled airframes move the kill rates and the dogfight TTFK; the found-sets
+are in the validation-history G3 chronicle) — the 100-seed baseline and bands re-derive at
+the Phase 4 epoch boundary, and mid-epoch the matrix pins are stale by design. See the G1
+and G3 chronicles in validation-history.md.
 
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap
@@ -175,7 +179,7 @@ made the PR gate a 20-seed subset plus the canaries (`69401bd`); J4 added the Wi
 golden leg (both hosts — the origin's own runner) and the mirror-only in-browser smoke —
 C8's residual, closed (`dbaf533`, `2fba61f`); G5 pinned the G1–G3 data invariants before the
 fidelity work (`a2d0c76`) — G1 (aspect RCS) and G3 (`tsfc`) were red-and-skipped until
-their units land, G2 (IRST) is green. **Phase 2 is complete; Phase 3 is under way:** G1
+their units land, G2 (IRST) is green. **Phase 2 is complete; Phase 3 is complete:** G1
 landed (`23e8678`) — all 34 airframes now carry aspect anchors or an explicit `generic`
 rationale (the 18 conventional jets' 0.5/1.5/0.8 model; the golden re-pinned; the
 AIM-120D anchor closes on both BVR legs; the 20-seed drift measured and the pins left
@@ -185,5 +189,9 @@ carry `irstRange`, the 17 pre-IRST airframes correctly omit it, and the `PreIrst
 pins the decision. G4 (EM-diagram validation) landed test-only (`e60230d`): every airframe's
 sustained and instantaneous turn at 5/10 km sits inside a physics-anchored era envelope (the
 dated exception list is empty) and turn rate falls with altitude across the roster — the
-golden byte-identical. **Phase 3 is complete.** Next: Phase 4 — the flight model (G3
-mass-as-state → H1 air-to-air horizon → the epoch re-measure → bands re-derived).
+golden byte-identical. **Phase 4 is under way:** G3 (mass as state) landed (`7f72d16`) —
+fuel is weight, not a timer: TSFC burn (pacing-preserving derivation from the old flat
+rate), derived mass (baseline − burnt fuel − spent stores), stores weight and drag; the
+bingo-fuel jet out-turns the full-fuel one, the G4 envelopes hold via the t=0 identity, the
+golden re-pinned, and the 20-seed drift measured (3 legs; pins stale by design until the
+epoch boundary). Next: H1 air-to-air horizon → the epoch re-measure → bands re-derived.

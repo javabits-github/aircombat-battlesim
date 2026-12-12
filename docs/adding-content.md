@@ -19,7 +19,7 @@ every `*.json` file by its `name` field.
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | string | Display name (also the roster key). |
-| `mass` | number | Mass in kg (airframe + crew + average fuel). |
+| `mass` | number | Baseline mass in kg — airframe + crew + **full fuel** + the default loadout (G3). The live mass is derived from it and only ever falls: baseline − burnt fuel − spent stores, and every turn limit reads the live mass, so a jet turns better as its sortie burns down. |
 | `wingArea` | number | Wing reference area, m². |
 | `cd0` | number | Parasitic drag coefficient. For a propeller (T4.2d), derive it so the sea-level full-throttle thrust = drag equilibrium equals `maxSpeed`: `cd0 = propPower·1000·0.85/(maxSpeed·qS) − kInduced·cl²` (qS = ½ρ₀·maxSpeed²·wingArea, cl = mass·g/qS). |
 | `kInduced` | number | Induced-drag factor k (drag = q·S·(Cd0 + k·n²)). |
@@ -34,7 +34,7 @@ every `*.json` file by its `name` field.
 | `maxSpeed` | number | Published top speed, m/s. The flight model no longer clamps to it (T4.2a: the top speed emerges from thrust = drag); pilots and the BFM still use it as their reference for "fast". For a propeller (T4.2d) this is the sea-level calibration target: `maxThrust` and `cd0` are derived so the sea-level full-throttle equilibrium equals it (the accepted cost: the engine holds power with altitude while drag falls, so the equilibrium climbs above it at altitude). |
 | `stallSpeed` | number | Stall speed, m/s. Must be < `maxSpeed`. |
 | `fuelCapacity` | number | Fuel capacity, kg. |
-| `fuelBurn` | number | Fuel burn, kg/s at full throttle, sea level. |
+| `tsfc` | number | Thrust-specific fuel consumption — **required** (the loader rejects ≤ 0): kg per kgf·h for jets, kg per kW·h for propellers. Replaces the old flat `fuelBurn` (G3): the burn follows the live thrust/power instead of a fixed rate. See the realism guidance for the pacing-preserving derivation. |
 | `fuelReserve` | number | Below this (kg) the pilot declares emergency and heads home. Must be < `fuelCapacity`. |
 | `maxAltitude` | number | Max service ceiling, m. |
 | `radarRange` | number | Radar detection range, m (for a conventional, non-stealth target). |
@@ -66,7 +66,7 @@ every `*.json` file by its `name` field.
   "mass": 10000, "wingArea": 28.0, "cd0": 0.020, "kInduced": 0.11,
   "maxThrust": 147000, "militaryThrust": 85000, "maxG": 9.0,
   "maxSpeed": 680, "criticalMach": 0.85, "stallSpeed": 140,
-  "fuelCapacity": 3000, "fuelBurn": 0.9, "fuelReserve": 400,
+  "fuelCapacity": 3000, "tsfc": 0.3739, "fuelReserve": 400,
   "maxAltitude": 18000, "radarRange": 120000, "visualRange": 6000, "irstRange": 12000,
   "rcs": 0.9, "jammerRange": 25000, "jammerPower": 3000, "hasDataLink": true, "stealth": false,
   "gunAmmo": 480,
@@ -118,6 +118,15 @@ every `*.json` file by its `name` field.
   range is further scaled by the target's aspect (rear = plume, × 1.0; nose-on, × 0.4),
   altitude (× 0.6 near the ground), and weather (× 0.1 in a full storm) — see the
   "IRST" section below.
+- **TSFC (`tsfc`):** required on every airframe (G3 replaced the flat `fuelBurn` rate).
+  The shipped figures are **derived, game-pacing** numbers, not published engine data:
+  each airframe's `tsfc` comes from its established flat `fuelBurn` figure — jets
+  `fuelBurn·9.81·3600/militaryThrust` (kg per kgf·h), props `fuelBurn·3600/propPower`
+  (kg per kW·h) — so the reference condition (full throttle at military power, sea level;
+  props: full shaft power) reproduces the old rate for all 34 airframes. The jet figures
+  sit below the published dry TSFC (~0.75–1.2 1/h) and the prop figures well above piston
+  bsfc; re-calibration against published data is a separate future unit. The range check
+  branches on engine type (jets 0.1–5.0, props 0.5–10.0 — different unit bases).
 - **Emission control:** set `stealth: true` for the four true-stealth designs (F-22,
   F-35C, F-35A, J-20) and leave it `false` for everything else — including the
   semi-stealth Rafale / Gripen / J-10C, which are shaped but not low-observable and
@@ -144,7 +153,9 @@ Three layers, from loose to strict:
    every other magnitude is checked as well — a zero keeps its documented meaning (no
    radar / no jammer / no IRST / no gun / no countermeasures), but a *negative* value is
    rejected (the flight model would otherwise integrate it: negative drag accelerates,
-   negative fuel burns backward, a negative ceiling traps the jet at the ground). A stall
+   a negative ceiling traps the jet at the ground); `tsfc` is stricter — it must be
+   *positive*, not merely non-negative (a zero fuel flow would leave the tanks full
+   forever, G3). A stall
    speed at or above the max speed, a zero ceiling, a military thrust above the max, a
    `propPower` on a jet, or a prop whose `maxThrust` disagrees with P·η/design speed by
    more than 25% is reported as a warning (on `AircraftModelLoader.Warning`, default
@@ -292,7 +303,7 @@ through" stealth. `AircraftDataTests` pins the exact four-airframe stealth set.
 | `seekerError` | number | Base seeker position error, m. |
 | `minLaunchRange` | number | Minimum launch range, m: inside it the shot is refused (the warhead has not armed and the seeker has not acquired). Optional, default 0 (the universal 100 m physical floor still applies). The IR types declare a representative arming + acquisition distance (500 m — no published anchor; the representative-data convention); radar types leave it absent. |
 | `reacquireDelay` | number | Seconds after a decoy before the seeker re-acquires the true target; `0` = a decoy is permanent. Optional, default 0. |
-| `launchMass` | number | Total mass at launch, propellant included, kg. **Optional** — energy model (below). |
+| `launchMass` | number | Total mass at launch, propellant included, kg. **Optional** — the energy model (below) and, since G3, the store weight: an airframe carrying this type sheds its `launchMass` when it fires one (a type without it falls back to a 150 kg defensive default). |
 | `propellantMass` | number | Propellant mass, kg; burns at a constant rate over `boostTime` + `sustainTime`. |
 | `boostThrust` | number | Thrust during the boost phase, N. |
 | `boostTime` | number | Boost-phase duration, s. |

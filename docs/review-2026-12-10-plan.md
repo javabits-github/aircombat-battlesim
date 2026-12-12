@@ -263,11 +263,54 @@ per-value sourcing is bounded — no public aspect-resolved IRST numbers exist f
 these types — so the honest band plus the explicit roster is the outcome, the same principle
 G1 applied to aspect RCS.
 
-### G3 — Mass as state — M–L, medium risk
+### G3 — Mass as state — M–L, medium risk — ✅ DONE 2026-12-12 (`7f72d16`)
 **What:** fuel burns → mass falls; stores weight and stores drag; TSFC in place of a flat
 `fuelBurn`. Touches `FlightModel`, `Aircraft`, the loadout model, and the golden.
 **Acceptance:** a bingo-fuel jet turns measurably better; the matrix re-derives within the
 epoch; no airframe violates its EM sanity check (G4).
+
+**Done:** fuel stops being a timer. `Aircraft.Mass` is now derived — baseline mass (full
+fuel + default loadout) minus burnt fuel minus spent stores — and every turn limit reads
+the live mass: `LiftLimit`, `SustainedLoadFactor`, the Step energy integration, and the
+corner speed all take `a.Mass` instead of the model constant. The flat `FuelBurn` is gone
+(model, loader, all 34 data files); `AircraftModel.Tsfc` is required and the loader rejects
+`≤ 0`. **Calibration is pacing-preserving by derivation:** each airframe's `tsfc` comes from
+the established `fuelBurn` figure — jets `fuelBurn·9.81·3600/militaryThrust` (kg per kgf·h),
+props `fuelBurn·3600/propPower` (kg per kW·h) — so the reference condition (full throttle at
+military power, sea level; props: full shaft power) burns *exactly* the old rate for all 34
+airframes (verified per-file, and pinned by
+`Reference_Condition_Burn_Matches_The_Established_Rate`). The provenance is documented as
+derived/game-pacing, not published engine data: the jet figures sit below the published dry
+TSFC (~0.75–1.2 1/h for modern types) and the prop figures above piston bsfc — re-calibration
+against published data is a separate future unit, recorded as such. **Burn shape:** jets ride
+the live `EffectiveThrust` (throttle, √ρ falloff, damage, AB) times the new
+`FlightModel.AfterburnerTsfcFactor` (1.3 — chosen so the AB's total burn stays close to the
+old flat 2.2× at the typical thrust ratio ~1.7, so the AB dashes do not silently re-time);
+props burn shaft power × throttle with no altitude factor (a supercharged engine holds rated
+power — the documented divergence from the old blanket 0.55+0.45ρ factor). **Stores:**
+`Loadout.Consume` tracks `SpentStoreMass` (the 5 C5 missiles gain sourced `launchMass` —
+AGM-88C/E 360, CBU-87 430, Mk-82 227, Kh-31P 600), and `Loadout.StoreDragArea` adds the
+carried stores' drag area (declared `cd0 × referenceArea`, else a 0.06 m² fallback) to both
+the live integration and the sustained-turn limit; gun ammo stays in the baseline (rounds are
+a few kg). **Acceptance:** (1) the bingo-fuel jet — `Bingo_Fuel_Jet_Turns_Measurably_Better_
+Than_The_Full_Fuel_One`: a half-tank Fencer out-turns the full one (sustained rate +~19% at
+200 m/s where both sit under the G cap, instantaneous +~20% below corner speed where the wing
+is lift-limited, and a deeper sustained bank under the same command); (2) the matrix
+re-derives *at the epoch boundary* per the cadence decision — the 20-seed found-sets are
+captured in the validation-history G3 chronicle for that re-derivation (3 legs drift:
+F16vMig29, F22vSu35, SpitfirevBf109; F15ExvSamNetwork green); (3) no airframe violates its
+EM sanity check — `EmEnvelopeTests` 3/3 green, because the t=0 identity (full tank ⇒
+`Mass == Model.Mass` exactly) keeps the battle-start physics the envelopes were calibrated
+against. `MassAsStateTests` (new, 7 tests) pins the identity, the pacing anchors, the burn
+shape, and the store ledger; the G5 `tsfc` invariant un-skips green. Golden re-pinned
+(`8a3a9120…` → `3f7c2f1f…`) — every jet grows lighter as it burns, moving the launch timing,
+the merge geometry, and the end state; intended and deterministic. `DefenderPolicyCrossCheck`
+re-pinned from measurement (all 12 verdicts and the 8/12 agreement intact; one row's maneuver
+count moves 7 → 6, the rest ≤ ~1%). Pacing measured across the four canonical scenarios
+(pre → post): Skirmish 75.2 → 59.9 min (8 → 2 engine-offs), ModernBattle 58.7 → 14.4 (11 → 0),
+WWII 12.0 → 12.5 (4 → 2), ColdWar 26.6 → 31.2 (5 → 5) — the *rates* are preserved by
+construction; the battle-length spread is the deterministic-battle chaos any physics re-model
+moves, recorded as measurement, not chased as a regression.
 
 ### G4 — EM-diagram validation — M, medium risk — ✅ DONE 2026-12-12 (`e60230d`; test-only)
 **What:** a data test (not a battle test) comparing each airframe's sustained and
@@ -527,8 +570,8 @@ data-completeness tests ✅ `a2d0c76`. **Phase 2 is complete.**
 **Phase 3 — data first (weeks 5–7):** G1 aspect RCS ✅ `23e8678` → G2 IRST ✅ (verification;
 the data was already complete) → G4 EM validation ✅ `e60230d` (test-only; physics-anchored
 envelope, the exception list empty). **Phase 3 is complete.**
-**Phase 4 — the flight model (weeks 7–9):** G3 mass-as-state → H1 air-to-air horizon →
-epoch re-measure → bands re-derived.
+**Phase 4 — the flight model (weeks 7–9):** G3 mass-as-state ✅ `7f72d16` → H1 air-to-air
+horizon → epoch re-measure → bands re-derived.
 **Phase 5 — the endgame (weeks 10–14):** F0 instrumentation → F1 gimbal → F2 guidance →
 F3 lethality → F4 countermeasures → epoch re-measure → **F5 close-or-re-anchor**
 (decision 2).

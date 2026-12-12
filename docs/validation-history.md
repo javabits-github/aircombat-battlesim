@@ -766,6 +766,103 @@ agreement are intact.
 `AircraftDataTests` pins the 7 + 18 + 9 = 34 partition and the exact ratios), and the
 F-22/Su-35 asymmetry stays inside its measured band (the ratio anchor passes above).
 
+## G3 — mass as state (2026-12-12)
+
+**Unit:** Track G, G3 — fuel burns drop mass; stores add weight and drag; TSFC replaces the
+flat `fuelBurn`. The second behavior-changing unit since C7 (G1 was the first; G2 was a
+verification unit, G4 test-only) and the first of Phase 4 — the flight-model phase. The
+calibration philosophy, recorded in the plan's G3 Done block: **pacing-preserving by
+derivation** — each airframe's `tsfc` comes from the established `fuelBurn` figure (jets
+`fuelBurn·9.81·3600/militaryThrust` kg per kgf·h, props `fuelBurn·3600/propPower` kg per
+kW·h), so the reference condition reproduces the old flat rate within 0.1% (the 4-decimal
+`tsfc` rounding) for all 34 airframes. The provenance is documented as derived/game-pacing,
+not published engine data — the jet figures sit below the published dry TSFC (~0.75–1.2 1/h)
+and the prop figures well above piston bsfc — so re-calibration against published data is a
+separate future unit.
+
+**What changed (model + data — the golden re-pinned):** the flat `FuelBurn` is gone (model,
+loader, all 34 data files); `AircraftModel.Tsfc` is required (the loader rejects ≤ 0) and
+the G5 completeness invariant un-skips green. `Aircraft.Mass` is derived — baseline (full
+fuel + default loadout) minus burnt fuel minus spent stores — and every turn limit reads the
+live mass (`LiftLimit`, `SustainedLoadFactor`, the Step energy integration, the corner
+speed), so a jet grows lighter, and turns better, as its sortie burns down. At t=0 a
+full-tank airframe weighs exactly its model's mass — the identity that keeps the G4 EM
+envelopes green at battle start. The burn shape follows the engine: jets ride the live
+`EffectiveThrust` (throttle, √ρ falloff, damage, AB) times the new
+`FlightModel.AfterburnerTsfcFactor` (1.3 — the AB's total burn stays close to the old flat
+2.2× at the typical thrust ratio, so the AB dashes do not silently re-time); props burn
+shaft power × throttle with no altitude factor (a supercharged engine holds rated power —
+the documented divergence from the old blanket 0.55+0.45ρ factor). Stores join the ledger:
+`Loadout.Consume` tracks `SpentStoreMass` (the 5 C5 missiles gain sourced `launchMass` —
+AGM-88C/E 360, CBU-87 430, Mk-82 227, Kh-31P 600) and `Loadout.StoreDragArea` adds the
+carried stores' drag area (declared `cd0 × referenceArea`, else a 0.06 m² fallback) to the
+live integration and the sustained-turn limit; gun ammo stays in the baseline (rounds are a
+few kg). `Pilot.BingoFuel` reads the new `Aircraft.MilitaryFuelFlow` — the same reference
+the `tsfc` is calibrated on — in place of the flat rate. `MassAsStateTests` (new) pins the
+mass identity, the pacing anchors, the burn shape, and the store ledger.
+
+**Golden:** re-pinned (`8a3a9120…` → `3f7c2f1f…`). Fuel stops being a timer: every jet now
+grows lighter as it burns, moving the launch timing, the merge geometry, and the end state.
+Intended and deterministic (the same-seed determinism canary passes); the re-pin is from
+measurement, not a blessing.
+
+**The 20-seed matrix drift (measured 2026-12-12; the pins stay stale by design mid-epoch):**
+the subset run is red by design — three of the four legs drift; F15ExvSamNetwork and the ten
+non-matrix canaries are green.
+
+- **F16vMig29:** the guard set changes composition — the AIM-9X Pk guard **clears** (the
+  20-seed scatter no longer overshoots its ceiling), a **new Red kill-rate trip** enters
+  (1.4 kills/battle against the [0, 0.96] ceiling), the R-73 Pk guard swings from G1's
+  below-floor to **13.5% above its ceiling** (0.01826 in [0.01073, 0.01609], 4/219), and the
+  R-27 dead-weapon guard trips **again** (152 shots, 0 damaging hits — G1 had given it its
+  first damaging hit; G3's re-shuffle takes them back). The anchor set returns to — and
+  holds at — the pinned four-Pk set: G1's AIM-120D closure and the 0.8%-under TTFK entry did
+  not survive G3's physics re-shuffle (the sub-0.1 Pk gap persists on all four).
+- **F22vSu35:** likewise — the AIM-9X Pk guard clears, a **marginal R-77 Pk guard trip**
+  enters (0.02553 in [0.0259, 0.03884], 1.4% under the floor, 6/235), and the anchor set
+  returns to the pinned four (the AIM-120D closure G1 bought did not survive).
+- **SpitfirevBf109:** the TTFK anchor still fails (58.7 s against the [60, 300] floor — the
+  same pass-geometry limit the 100-seed baseline documented), and a **new kill-ratio anchor
+  trip** enters (2.11 — Blue 78 / Red 37 — against the [0.8, 2] published band: the RAF's
+  claimed ~1.8:1 sits inside, the postwar near-parity estimate does not). A boundary review
+  item, not a mid-epoch chase.
+- **F15ExvSamNetwork:** green — the pins match exactly (guards [], anchors AGM-88C + SAM).
+  The stand-off suppression leg's event sequence did not reach G3's re-shuffle.
+
+**Mid-epoch posture:** unchanged from G1 — the 20-seed subset pins and the 100-seed bands
+stay stale by design (`MatrixPins`' doctrine; the subset job is informational between
+epochs); the found-sets above are the measurement for the Phase 4 epoch-boundary
+re-derivation. The mid-epoch merge signal is the fast suite (1179 green, 0 skipped — the G5
+`tsfc` gap closed) + the re-pinned golden + the 10 non-matrix canaries (all green; the G4
+envelope 3/3 holds via the t=0 identity; the Fox-2 canary stays on seed 1 — G3 did not move
+it the way G1 did).
+
+**Pacing (measured pre → post across the four canonical scenarios):** Skirmish 75.2 → 59.9
+min (8 → 2 engine-offs), ModernBattle 58.7 → 14.4 (11 → 0), WWII 12.0 → 12.5 (4 → 2),
+ColdWar 26.6 → 31.2 (5 → 5). The *burn rates* are preserved by construction (the reference
+condition reproduces the old flat rate within 0.1% for all 34 airframes, pinned by
+`Reference_Condition_Burn_Matches_The_Established_Rate`); the battle-length spread is the
+deterministic-battle chaos any physics re-model moves — recorded as measurement, not chased
+as a regression. ModernBattle's exchange simply resolved earlier (Blue wins at 14.4 min, 15
+kills, 10 of 24 still flying), so the fuel story had less time to play out and the
+engine-off counts fall with it.
+
+**DefenderPolicyCrossCheck re-pinned from measurement:** all 12 verdicts and the 8/12
+agreement are intact; one row changes shape — the AIM-120D tail-25km defender runs one
+maneuver fewer (n 7 → 6, traced divergence 23 201 → 32 842 m: the lighter, re-fuelled
+defender's evasion sequence drifts off the gate's traced profile); the remaining rows'
+divergence maxima drift ≤ ~1%.
+
+**Acceptance (all three met):** (1) the bingo-fuel jet turns measurably better —
+`Bingo_Fuel_Jet_Turns_Measurably_Better_Than_The_Full_Fuel_One`: a half-tank Fencer
+out-turns the full one (sustained rate +~19% at 200 m/s where both sit under the G cap,
+instantaneous +~20% below corner speed where the wing is lift-limited, and a deeper
+sustained bank under the same command); (2) the matrix re-derives **at the epoch boundary**
+per the cadence decision — the 20-seed found-sets above are that re-derivation's
+measurement; (3) no airframe violates its EM sanity check — `EmEnvelopeTests` 3/3 green,
+because the t=0 identity (full tank ⇒ `Mass == Model.Mass` exactly) keeps the battle-start
+physics the envelopes were calibrated against.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

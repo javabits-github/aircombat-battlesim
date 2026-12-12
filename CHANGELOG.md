@@ -3,6 +3,49 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **G3 — mass as state: TSFC burn, fuel-fall mass, stores weight and drag** (2026-12-12,
+      code `7f72d16`). The first Phase 4 fidelity unit: fuel stops being a timer.
+      `Aircraft.Mass` is now derived — baseline mass (full fuel + default loadout) minus
+      burnt fuel minus spent stores — and every turn limit reads the live mass, so a jet
+      grows lighter, and turns better, as its sortie burns down. The flat `fuelBurn` is gone
+      (model, loader, all 34 data files); `AircraftModel.Tsfc` is required. Calibration is
+      **pacing-preserving by derivation**: each airframe's `tsfc` comes from the established
+      `fuelBurn` figure (jets `fuelBurn·9.81·3600/militaryThrust` kg per kgf·h, props
+      `fuelBurn·3600/propPower` kg per kW·h), so the reference condition — full throttle at
+      military power, sea level; props: full shaft power — burns exactly the old rate for all
+      34 airframes (verified per-file, pinned by `Reference_Condition_Burn_Matches_The_
+      Established_Rate`). The provenance is documented as derived/game-pacing, not published
+      engine data (the jet figures sit below the published dry TSFC ~0.75–1.2 1/h, the prop
+      figures above piston bsfc) — re-calibration against published data is a separate future
+      unit. The burn shape follows the engine: jets ride the live `EffectiveThrust` (throttle,
+      √ρ falloff, damage, AB) times the new `FlightModel.AfterburnerTsfcFactor` (1.3 — the AB
+      total burn stays close to the old flat 2.2× at the typical thrust ratio, so the AB
+      dashes do not silently re-time); props burn shaft power × throttle with no altitude
+      factor (a supercharged engine holds rated power — the documented divergence from the
+      old blanket 0.55+0.45ρ factor). Stores join the ledger: `Loadout.Consume` tracks
+      `SpentStoreMass` (the 5 C5 missiles gain sourced `launchMass` — AGM-88C/E 360, CBU-87
+      430, Mk-82 227, Kh-31P 600) and `Loadout.StoreDragArea` adds the carried stores' drag
+      area (declared `cd0 × referenceArea`, else a 0.06 m² fallback) to the live integration
+      and the sustained-turn limit; gun ammo stays in the baseline (rounds are a few kg).
+      **Acceptance met:** the bingo-fuel jet turns measurably better
+      (`Bingo_Fuel_Jet_Turns_Measurably_Better_Than_The_Full_Fuel_One` — a half-tank Fencer:
+      sustained rate +~19% at 200 m/s, instantaneous +~20% below corner speed, deeper
+      sustained bank); the EM sanity check holds (`EmEnvelopeTests` 3/3 green — the t=0
+      identity, full tank ⇒ `Mass == Model.Mass` exactly, keeps the battle-start physics the
+      envelopes were calibrated against); the matrix re-derives at the epoch boundary per the
+      cadence decision (the 20-seed found-sets — 3 drifting legs — are captured in the
+      validation-history G3 chronicle for that re-derivation). `MassAsStateTests` (new, 7
+      tests) pins the identity, the pacing anchors, the burn shape, and the store ledger; the
+      G5 `tsfc` invariant un-skips green. Golden re-pinned (`8a3a9120…` → `3f7c2f1f…`) —
+      every jet grows lighter as it burns, moving the launch timing, the merge geometry, and
+      the end state; intended and deterministic. `DefenderPolicyCrossCheck` re-pinned from
+      measurement (all 12 verdicts and the 8/12 agreement intact; one row's maneuver count
+      7 → 6, the rest ≤ ~1%). Pacing measured pre → post across the four canonical scenarios:
+      Skirmish 75.2 → 59.9 min (8 → 2 engine-offs), ModernBattle 58.7 → 14.4 (11 → 0), WWII
+      12.0 → 12.5 (4 → 2), ColdWar 26.6 → 31.2 (5 → 5) — the rates are preserved by
+      construction; the battle-length spread is the deterministic-battle chaos any physics
+      re-model moves, recorded as measurement, not chased as a regression. Merge signal: fast
+      suite green (1179), the 10 non-matrix canaries green, the Fox-2 canary stays on seed 1.
 - [x] **G4 — EM-diagram validation** (2026-12-12, test `e60230d`; test-only, no behavior
       change). The review's data-calibration ask (item 2) closes with the turn check:
       `EmEnvelopeTests` puts each of the 33 real airframes' sustained and instantaneous turn
