@@ -160,12 +160,29 @@ CI (mirror-only; locally opt-in, so the .NET loop stays dependency-free).
 and a published physics argument. **Rule:** measurement-first — F0 lands before any model
 change, and every F unit re-pins the golden and updates the fast pins.
 
-### F0 — Endgame instrumentation — S, no behavior change
+### F0 — Endgame instrumentation — S, no behavior change — ✅ DONE 2026-12-12 (`8382e59`)
 Capture, per shot: miss distance at closest approach, seeker LOS rate at the endgame,
 target G and aspect, fuze state, and the loss reason. Emit as a deterministic aggregate
 (reused by tests; never in the sim loop). **Acceptance:** a report that explains, per
 weapon, *why* shots miss (the review's claim is kinematics, not guidance — prove or
 disprove it before changing anything).
+
+**Done:** `Shot` carries a trailing `Endgame` record — closest approach over the flight
+(`Missile.MinDistToTarget`, a pure per-tick accumulator in the guidance loop), target
+peak G, true-state endgame geometry (aspect/closing/LOS rate — the spec's "seeker LOS
+rate" taken from the truth: the seeker's noisy estimate is not the endgame the target
+experienced), the exact Pk the fuze roll was tested against (passed from the fuze site),
+and the pitbull flag — captured at resolution by the shot recorder; guns/bombs carry
+none. `EndgameReport` (`Validation/`) aggregates it per weapon (loss classes + fuze/
+expired geometry) into the `--validate` report; `--endgame <file>` dumps the per-shot
+CSV. **Acceptance:** the report is F1–F4's decision input (100 seeds, value-identical to
+the epoch baseline — zero drift, the golden unchanged): expired-short dominates every
+weapon (median closest approach ~0.5–1 km — kinematics confirmed as the dominant loss
+class), countermeasures are the big secondary class for the IR/legacy weapons (R-73
+50–52% decoyed; R-27 58% decoyed+pitbull — F4's territory), fuze failures ride honest
+low Pk at closed geometry, and SEAD is delivery not lethality (the AGM-88s die 21–34 km
+short of stationary sites but kill 99/106 at the gate). The review's claim stands,
+refined. Details: the CHANGELOG entry.
 
 ### F1 — Seeker gimbal + look-angle limits — M, medium risk
 **Why:** a real seeker loses lock when the target leaves its gimbal; today it does not.

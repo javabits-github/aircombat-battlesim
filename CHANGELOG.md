@@ -3,6 +3,55 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **F0 — endgame instrumentation: per-shot endgame capture and report**
+      (2026-12-12, code `8382e59`). The first unit of Track F — measurement-first,
+      no behavior change. The review's claim about the missile-Pk residual is that it
+      is *kinematics, not guidance*; F0 is the measurement that proves or disproves
+      it, per shot, before F1–F4 (seeker gimbal, guidance completion, warhead/fuze,
+      countermeasures) touch the model. **The capture:** `Shot` now carries a trailing
+      `Endgame` record (source-compatible — the positional `Shot(...)` constructions
+      are unchanged): the closest point-to-point approach over the whole flight
+      (`Missile.MinDistToTarget` — a pure per-tick accumulator in the guidance loop,
+      placed before the terrain/area/expiry exits, so every outcome records the tick's
+      approach), the target's peak G since launch, the endgame geometry at resolution
+      (aspect — 0 = head-on, π = tail-chase; closing speed; LOS rate — from the *true*
+      state: the spec's "seeker LOS rate" taken from the truth, because the seeker's
+      noisy estimate is not the endgame the target experienced), the exact terminal Pk
+      the fuze roll was tested against (passed from the fuze site — the record cannot
+      drift from the physics), and the pitbull flag. Guns and bombs carry no endgame
+      model (null — the honest output for the guns-only WWII leg is an explanatory
+      line). **The report:** `EndgameReport` (`Validation/`) is a pure function of the
+      shot records — per-weapon loss classes (shots that closed to the gate:
+      kill/wound/Pk-failed, versus shots that never got there: expired/energy-out/
+      left-area/terrain, with cross-cutting decoy/pitbull flags), the fuze-class
+      geometry (median miss, median Pk, mean peak G, head-on/beam/tail aspect split),
+      and the expired-class closest approach. `ValidationMatrix.Run` pools each
+      battle's shot records into the aggregate; `--validate` renders the section per
+      engagement, and `--endgame <file>` dumps the per-shot CSV (angles in degrees,
+      invariant culture — the `--lockloss` pattern). **Acceptance met — the report
+      explains why shots miss, and it refines the review's claim** (the 100-seed run,
+      the authoritative report, is value-identical to the epoch baseline — zero drift;
+      the golden is unchanged `3f7c2f1f…`: no events, no RNG, no feedback, and the
+      fingerprint excludes missiles): expired-short dominates every weapon (71% of
+      the F-16 leg's 3309 missile shots, median closest approach 500–990 m — the
+      missile dies ~1 km short of presenting an endgame; the same story the
+      gate/flyout disagreement tells), but countermeasure/guidance losses are the big
+      secondary class for the IR/legacy weapons (R-73: 475/942 decoyed on the F-16
+      leg, 709/1352 on the F-22 leg — over half; R-27: 201 decoyed + 204 pitbull of
+      695), and the fuze-class failures ride honest low Pk at closed geometry (median
+      miss 10–15 m; R-73's median Pk 0.055–0.059 — the roll fails as the model says
+      it should). SEAD is delivery, not lethality: the AGM-88s die 21–34 km short of
+      *stationary* sites (68–73% expired, 26% terrain), but when they reach the gate
+      they kill near-certainly (median Pk 0.948; the C kills 99 of 106 fuze shots) —
+      the 0.0619-vs-0.2 anchor failure is the flyout, not the warhead. Kinematics is
+      confirmed as the dominant loss class; F1 (gimbal) starts from the expired class,
+      F4 (countermeasures) from the decoy numbers, and the terminal-Pk residual lives
+      where the report says it does: low-Pk rolls at the gate. **Validation posture:**
+      nothing moved — the fast suite (Core 940 / Terminal 141 / Web 73) and the
+      canary subset (incl. the golden) are green, and the 100-seed `--validate`
+      reproduces every epoch-baseline measurement byte-identically (all engagements
+      in band, as at the boundary's close).
+
 - [x] **Phase 4 epoch boundary — the validation bands re-derived a fifteenth time**
       (2026-12-12, code `7aedc66`). The first epoch-boundary re-derivation under the
       cadence decision: the epoch groups the three behavior-changing units that landed

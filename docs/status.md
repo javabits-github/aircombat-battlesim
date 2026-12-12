@@ -121,8 +121,13 @@ closes, so the docs get updated instead of the anchor:
 Everything else passes (the guns, the ratios, the other TTFKs, the loss exchange).
 `--validate` prints the anchors but exits on the guard only. The residual is the
 terminal-Pk roll against a defending target — endgame kinematics, not the guidance law.
-**Track F** (F0 instrumentation first) is the program to close it or re-anchor with a
-sourced range (decision 2). No anchor moves except F5's, with a published rationale.
+**Track F** is the program to close it or re-anchor with a sourced range (decision 2):
+F0 (the endgame instrumentation, `8382e59`) has landed — the per-shot `Endgame`
+capture (closest approach, target peak G, aspect/closing/LOS geometry, the Pk the fuze
+roll was tested against, pitbull) and the `--validate` endgame report (per-weapon loss
+classes + fuze/expired geometry; `--endgame <file>` dumps the per-shot CSV) are the
+measurement F1–F4's abort clauses are keyed to. No anchor moves except F5's, with a
+published rationale.
 
 ## Tuning knobs (`Tuning.cs`)
 
@@ -209,5 +214,8 @@ epoch boundary) → H1 (air-to-air horizon) landed (`0734f98`) — the curvature
 the air sensors, latent fidelity: the golden and all four canonical scenarios
 byte-identical pre/post → the epoch re-measure + bands re-derivation closed (`7aedc66`,
 the fifteenth re-derivation: both cadences green, the anchors unmoved, the golden
-unchanged). Next: Phase 5 — the endgame (F0 instrumentation → F1–F4 → F5 close-or-
-re-anchor, decision 2).
+unchanged). **Phase 5 is under way:** F0 (endgame instrumentation) landed (`8382e59`) —
+the per-shot `Endgame` capture + the `--validate` endgame report + the `--endgame`
+per-shot CSV, no behavior change (the golden unchanged: no events, no RNG, no feedback);
+the report is F1–F4's decision input. Next: F1 (seeker gimbal + look-angle limits) →
+F2–F4 → F5 close-or-re-anchor (decision 2).
