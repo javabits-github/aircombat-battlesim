@@ -146,7 +146,9 @@ The live plan: [review-2026-12-10-plan.md](review-2026-12-10-plan.md) — Tracks
 phases 0–8, measurement epochs, the mid-epoch CI policy. **Phase 0 (credibility):**
 J3 (this page) ✅ → E4 versioning ✅ → E1 release binaries ✅ → E3 mirror ✅ (GitHub)
 → E2 hosted viewer ✅ (live at https://javabits-github.github.io/aircombat-battlesim/).
-Phase 0 is complete; live status in the plan's unit headings. The
+Phase 0 is complete; live status in the plan's unit headings. Both hosts' CI
+are green at `94c6c96` (GitHub: fast + full suite, 12m 32s; Gitea: 1m 05s +
+9m 47s, Pages guarded to skip). The
 release machinery is ready — the first `v0.1.0` tag is the act (cutting the page needs
 the `GITEA_TOKEN` secret; without it, `scripts/create-release.sh` by hand). The repo is
 off-site: the GitHub mirror carries the full history (`docs/restore.md`). Then J1 (the `WeaponsSystem`

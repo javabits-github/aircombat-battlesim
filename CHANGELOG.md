@@ -3,6 +3,41 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **CI green on both hosts — and the bug the annotations exposed** (2026-12-12,
+      code `94c6c96`). The mirror's full suite had never passed: its logs are
+      admin-only through the API, so the pipeline was taught to explain itself, and
+      then it named a real defect.
+  - **Gitea was missing ICU** (`d77bdee`): both jobs now install `libicu-dev`; the
+    full suite completed there for the first time. The Gitea host also reads
+    `.github/workflows`, so the Pages job's repository guard keeps it skipped there.
+  - **Self-diagnosing CI** (`74dd984`): `Test (full)` tees the run through a log and,
+    on failure, emits the failing test names + assertion text as a public
+    `::error` annotation. The first annotation paid for itself immediately.
+  - **The GitHub failure was not the benchmark.** The annotation named
+    `WebBundleSmokeTests.Dev_Server_Serves_The_Viewer` — `GET /` on the dev server
+    returned 500. `62289bc` attaches the dev server's drained stdout/stderr to any
+    failed request; the next run named the cause:
+    `AmbiguousMatchException: The request matched multiple endpoints — Fallback
+    {*path:nonfile}`.
+  - **Cause + fix** (`94c6c96`): the csproj set `StaticWebAssetSpaFallbackEnabled=true`.
+    On SDKs that honor the property the static-web-assets system adds a
+    `{**fallback:nonfile}` endpoint while the Blazor dev server already registers its
+    own — two fallbacks on one route, so every page of `dotnet run` 500s. The host's
+    SDK pack (10.0.15) predates the property, so it was silently inert here and on
+    the Gitea runner — which is why it looked runner-specific rather than like a
+    broken app. Set to `false` with the reasoning in the csproj: the deployed site
+    is static (Pages), where a route fallback has no meaning, and the dev server's
+    own fallback still satisfies the C8 deep-link test.
+  - **Verification at `94c6c96`:** GitHub CI success in 12m 32s (fast + full suite —
+    the first fully green full suite on that runner); Gitea fast 1m 05s, full suite
+    9m 47s; Pages redeployed with its live smoke passing; local full suite 1,168/0.
+    The perf-budget hypothesis (`ScaleBenchmarkTests`) was wrong — the annotation,
+    not a benchmark guess, resolved it.
+  - **A side effect worth keeping:** the mirror's brief private window disabled Pages,
+    and switching back to public did not restore it — the `configure-pages
+    enablement: true` step re-enabled and redeployed on the next run. The "no manual
+    repository setting" claim in E2 holds even after a visibility change.
+
 - [x] **E2 — Host the WASM viewer: a public demo URL** (2026-12-11, code `f1162ef`).
       The plan's "a URL is worth more than any feature": the viewer runs the simulation in
       the browser, so the URL is the discovery surface.
