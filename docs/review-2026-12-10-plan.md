@@ -366,11 +366,38 @@ roster (WWII props + early cold-war jets) must not — so the test pins that sta
 
 ## Track H — sensing & environment (behavior-changing)
 
-### H1 — Air-to-air radar horizon — S, low risk
+### H1 — Air-to-air radar horizon — S, low risk — ✅ DONE 2026-12-12 (`0734f98`)
 **What:** apply Earth-curvature horizon to air-to-air radar/visual LOS (the same
 `RadarHorizon` geometry ground radars use); keep terrain masking. **Acceptance:** a
 low-altitude target at long range drops out and re-appears with altitude; flat-map
 engagements change only where the horizon actually binds; golden re-pinned.
+
+**Done:** the air sensor system applies `GroundSensorSystem.RadarHorizon` — the same
+geometry, the same MSL-altitude convention, the same horizontal-distance semantics (X4:
+compare against the X-Y range, not the 3-D slant) — as a gate beside the terrain march in
+`SensorSystem.UpdateContacts` (kept separate: the horizon is the global curvature limit,
+the ray-march is local obstruction). The gate sits on the shared LOS path, so every
+line-of-sight sensor rides it — radar, visual, IR lock, IRST; at the IR/IRST ranges (a few
+km) the horizon can never bind, but they are LOS sensors too, so they share the honest
+gate. **Acceptance:** (1) the drop-out/re-appearance is pinned by three new sensor tests —
+a 100 m/100 km low pair drops out (`A_Low_Target_Beyond_The_Radar_Horizon_Drops_Out`; it
+*would* have been detected before H1: the clutter-shrunk ~115 km effective range exceeds
+the 100 km slant), the same pair re-appears when the target climbs to 5 km (horizon 333
+km), and an 8 km cruise pair at 100 km is unchanged (horizon 738 km — the gate binds only
+where it binds); (2) flat-map engagements change only where the horizon binds — and in the
+current canonical battles it never binds: the AI's 500 m minimum safe altitude keeps the
+mutual horizon ≥ 184 km (4124·(√500+√500)), above every radar range in the fleet except
+the Su-35 (200 km) and the Typhoon (185 km), and neither held a low-altitude geometry —
+all four canonical scenarios run byte-identical pre/post (Skirmish/WWII confirmed by
+stash-compare at HEAD; ModernBattle/ColdWar match the G3 chronicle's post-G3 numbers),
+and the F22vSu35 found-set — the one matchup carrying a 200 km radar — is byte-identical
+to G3's; (3) the golden is therefore *unchanged* — `3f7c2f1f…` stands, no re-pin needed;
+the "golden re-pinned" acceptance criterion is met vacuously and honestly: nothing moved
+to re-pin. The horizon is latent fidelity — a real mechanism, pinned by test, whose first
+bite awaits a low-altitude roster/geometry. Scope note: the air→ground-emitter (SEAD) path
+keeps its pre-H1 behavior — air-to-ground is outside H1's declared air-to-air scope (a low
+jet vs a long-range ground radar has a ~92 km curvature band at 500 m; no current battle
+reaches it — recorded as a candidate follow-up, not a gap in any measured battle).
 
 ### H2 — 3D weather volumes — L, high risk
 **What:** cloud base/top cells with horizontal extent; ray-occlusion for visual/IR;
@@ -571,7 +598,7 @@ data-completeness tests ✅ `a2d0c76`. **Phase 2 is complete.**
 the data was already complete) → G4 EM validation ✅ `e60230d` (test-only; physics-anchored
 envelope, the exception list empty). **Phase 3 is complete.**
 **Phase 4 — the flight model (weeks 7–9):** G3 mass-as-state ✅ `7f72d16` → H1 air-to-air
-horizon → epoch re-measure → bands re-derived.
+horizon ✅ `0734f98` → epoch re-measure → bands re-derived.
 **Phase 5 — the endgame (weeks 10–14):** F0 instrumentation → F1 gimbal → F2 guidance →
 F3 lethality → F4 countermeasures → epoch re-measure → **F5 close-or-re-anchor**
 (decision 2).

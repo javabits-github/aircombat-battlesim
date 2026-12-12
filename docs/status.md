@@ -63,8 +63,15 @@ floors** (the known gap; Track F is the program to close it).
   data-link shares); RWR reads `OwnContacts`. Air radars (`Sensors/RadarPhysics`) and IR
   (`Sensors/IrPhysics`) with Kalman tracking (`Sensors/KalmanTrack`); the squadron data
   link shares tracks. No god view anywhere.
-- **Horizons.** Ground radars have a radar horizon (`GroundSensorSystem.RadarHorizon`);
-  air-to-air has none — a known gap (H1). Missile-approach warning is a 7 km true-range
+- **Horizons.** Ground radars have a radar horizon (`GroundSensorSystem.RadarHorizon`),
+  and since H1 so does air-to-air: the air sensors gate every line-of-sight sensor (radar,
+  visual, IR lock, IRST) on the same curvature geometry — horizontal distance (X4), MSL
+  altitudes — beside the terrain march (kept separate: the horizon is the global limit, the
+  march is local obstruction). In the current battles the air-to-air horizon never binds —
+  the AI's 500 m floor keeps it ≥ 184 km, above every radar range but the Su-35/Typhoon
+  (185–200 km), which never held a low-altitude geometry — so it is latent fidelity, pinned
+  by test (the golden is unchanged; all four canonical scenarios byte-identical pre/post).
+  Missile-approach warning is a 7 km true-range
   band (`Tuning.Ew.MawDetectionRange`) — a sensor model, not a leak; it does not yet vary
   by missile type, weather, or the airframe's own sensors (TODO N4's realism half).
 - **Weather** is a scalar field: presets (clear/overcast/storm, the time-varying variants,
@@ -93,8 +100,12 @@ AIM-120D Pk anchor now **closes** on both BVR legs; F16vMig29 gains a TTFK floor
 0.8% — the first kill arrives marginally earlier), and G3's too (3 of the 4 legs drift —
 the lighter, re-fuelled airframes move the kill rates and the dogfight TTFK; the found-sets
 are in the validation-history G3 chronicle) — the 100-seed baseline and bands re-derive at
-the Phase 4 epoch boundary, and mid-epoch the matrix pins are stale by design. See the G1
-and G3 chronicles in validation-history.md.
+the Phase 4 epoch boundary, and mid-epoch the matrix pins are stale by design. H1
+(air-to-air radar horizon, 2026-12-12) is the third behavior-changing unit — and moved
+nothing: the golden is unchanged, all four canonical scenarios are byte-identical pre/post,
+and the 20-seed found-sets are identical to G3's (the horizon never binds below the AI's
+500 m floor except for the Su-35/Typhoon radars, and they never held a low-altitude
+geometry). See the G1, G3, and H1 chronicles in validation-history.md.
 
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap

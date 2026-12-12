@@ -863,6 +863,57 @@ measurement; (3) no airframe violates its EM sanity check — `EmEnvelopeTests` 
 because the t=0 identity (full tank ⇒ `Mass == Model.Mass` exactly) keeps the battle-start
 physics the envelopes were calibrated against.
 
+## H1 — air-to-air radar horizon (2026-12-12)
+
+**Unit:** Track H, H1 — the Earth-curvature radar horizon applied to air-to-air LOS, the
+same `GroundSensorSystem.RadarHorizon` geometry the ground radars have always used. The
+third behavior-changing unit since C7 (after G1, G3) and the first of Phase 4's sensing
+work. The gate sits beside the terrain march in `SensorSystem.UpdateContacts` — the
+horizon is the global curvature limit, the ray-march is local obstruction, and both are
+kept — on the shared LOS path, so radar, visual, IR lock, and IRST all ride it (at the
+IR/IRST ranges the horizon can never bind, but they are line-of-sight sensors too). The
+altitudes are MSL — the convention the ground path already uses — and the comparison is
+horizontal (X4), not slant.
+
+**Acceptance (all three met — one of them vacuously, and honestly so):** (1) the drop-out
+and re-appearance are pinned by three new sensor tests — a 100 m/100 km low pair drops out
+(`A_Low_Target_Beyond_The_Radar_Horizon_Drops_Out`; it *would* have been detected before
+H1: the clutter-shrunk effective range at 100 m AGL is 200 km × ~0.575 ≈ 115 km, beyond
+the 100 km slant), the same pair re-appears when the target climbs to 5 km
+(`The_Same_Target_Re_Appears_When_It_Climbs_Above_The_Horizon` — the horizon grows to
+4124·(10+70.7) ≈ 333 km), and an 8 km/8 km pair at 100 km is unchanged
+(`At_Cruise_Altitude_The_Horizon_Does_Not_Bind` — horizon ≈ 738 km: the gate binds only
+where it binds). (2) Flat-map engagements change only where the horizon binds — and in the
+current canonical battles it never binds: the AI's 500 m minimum safe altitude keeps the
+mutual horizon ≥ 184 km (4124·(√500+√500)), above every radar range in the fleet except
+the Su-35 (200 km) and the Typhoon (185 km), and neither held a low-altitude geometry.
+Measured: all four canonical scenarios run byte-identical pre/post — Skirmish 35:24
+("Red stands down", 8 kills / 5 landed) and WWII 26:47 ("Red wins", 6 kills / 3 crashes /
+5 landed), both confirmed by stash-compare at HEAD `609b1bf`; ModernBattle 14:23 ("Blue
+wins", 15 kills, 10 of 24 still flying) and ColdWar 31:11 ("Blue wins", 6 kills / 5
+landed) match the G3 chronicle's post-G3 numbers exactly. The 20-seed found-sets are
+byte-identical to G3's on all three drifting legs — F22vSu35 (the one matchup carrying a
+200 km radar: R-77 0.02553 kills/shot, 6/235), F16vMig29 (Red kill rate 1.4 in [0, 0.96],
+R-73 0.01826 4/219, R-27 152 shots / 0 hits), SpitfirevBf109 (kill ratio 2.11, 78/37;
+median TTFK 58.7 s) — and F15ExvSamNetwork stays green. (3) The golden is **unchanged** —
+`3f7c2f1f…` stands, no re-pin needed; the "golden re-pinned" acceptance criterion is met
+vacuously: nothing moved to re-pin. The horizon is latent fidelity — a real mechanism,
+pinned by test, whose first bite awaits a low-altitude roster/geometry (a Su-35/Typhoon-
+class radar at ~500 m, 184–200 km out).
+
+**Scope note:** the air→ground-emitter (SEAD awareness) path keeps its pre-H1 behavior —
+air-to-ground is outside H1's declared air-to-air scope. A low jet vs a long-range ground
+radar has a curvature band where the same geometry would apply (≈ 92 km at 500 m against
+a 100 km radar); no current battle reaches it (the F15ExvSamNetwork found-set is
+unchanged), recorded as a candidate follow-up, not a gap in any measured battle.
+
+**Mid-epoch posture:** unchanged — the fast suite is 1179 green (0 failed, 0 skipped), the
+golden green and unchanged, the non-matrix canaries all green (the G4 envelope 3/3 holds,
+the Fox-2 canary stays on seed 1), and the 3 drifting matrix legs fail with found-sets
+byte-identical to G3's — the subset job stays informational until the Phase 4 epoch
+boundary. H1 adds no drift of its own: it is the first behavior-changing unit since C7
+whose measured effect on the canonical battles is exactly zero.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

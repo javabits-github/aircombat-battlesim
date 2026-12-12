@@ -3,6 +3,32 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **H1 — air-to-air radar horizon: the curvature LOS gate on the air sensors**
+      (2026-12-12, code `0734f98`). The first Phase 4 sensing unit: air-to-air LOS now
+      respects Earth curvature, the same `GroundSensorSystem.RadarHorizon` geometry the
+      ground radars have always used (same formula, same MSL-altitude convention, same
+      horizontal-distance semantics — X4: compare against the X-Y range, not the 3-D
+      slant). The gate sits beside the terrain march in `SensorSystem.UpdateContacts`
+      (kept separate: the horizon is the global curvature limit, the ray-march is local
+      obstruction), on the shared LOS path — so every line-of-sight sensor rides it:
+      radar, visual, IR lock, IRST. (At the IR/IRST ranges — a few km — the horizon can
+      never bind, but they are LOS sensors too, so they share the honest gate.)
+      **Acceptance met:** the drop-out and re-appearance are pinned by three new sensor
+      tests (a 100 m/100 km low pair drops out — it *would* have been detected before H1,
+      the clutter-shrunk ~115 km effective range exceeding the 100 km slant; the same pair
+      re-appears when the target climbs to 5 km, horizon 333 km; an 8 km cruise pair at
+      100 km is unchanged, horizon 738 km — the gate binds only where it binds). And in
+      the current canonical battles it never binds: the AI's 500 m minimum safe altitude
+      keeps the mutual horizon ≥ 184 km (4124·(√500+√500)), above every radar range in the
+      fleet except the Su-35 (200 km) and the Typhoon (185 km) — which never held a
+      low-altitude geometry in the golden battle. So the golden is **unchanged**
+      (`3f7c2f1f…` stands — no re-pin needed), all four canonical scenarios run
+      byte-identical pre/post (Skirmish/WWII confirmed by stash-compare at HEAD;
+      ModernBattle/ColdWar match the G3 chronicle's post-G3 numbers), the F22vSu35
+      found-set — the one matchup carrying a 200 km radar — is byte-identical to G3's, and
+      the fast suite is 1179 green. Scope note: the air→ground-emitter (SEAD) path keeps
+      its pre-H1 behavior — air-to-ground is outside H1's declared air-to-air scope
+      (recorded as a candidate follow-up).
 - [x] **G3 — mass as state: TSFC burn, fuel-fall mass, stores weight and drag** (2026-12-12,
       code `7f72d16`). The first Phase 4 fidelity unit: fuel stops being a timer.
       `Aircraft.Mass` is now derived — baseline mass (full fuel + default loadout) minus
