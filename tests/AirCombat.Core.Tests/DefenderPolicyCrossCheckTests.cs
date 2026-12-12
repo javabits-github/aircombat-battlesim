@@ -23,7 +23,7 @@ namespace AirCombat.Core.Tests;
 /// sides on the same launch state: the live side is a real battle — the launcher pinned
 /// straight, the defender free to run its own DoEvade policy (no countermeasures, so the
 /// shot is not decoyed; no weapons on either side, so nothing else flies) — and the gate
-/// side is the traced two-body <see cref="MissileKinematics.Intercept"/> on the same
+/// side is the traced two-body <see cref="MissileIntercept.Intercept"/> on the same
 /// geometry. The test pins the measured agreement: the verdict pattern (does the gate's
 /// intercept prediction match how the live shot actually resolved), the defender's
 /// maneuver sequence (what the live policy flies), and the defender trajectory divergence
@@ -254,8 +254,8 @@ public class DefenderPolicyCrossCheckTests
         // production gate's inputs (WeaponsSystem.TryLaunchMissile): the launcher's true
         // state at launch (the missile inherits it), the no-escape reaction constant, the
         // scenario weather.
-        var trace = new List<MissileKinematics.DefenderSample>();
-        var gateSays = MissileKinematics.Intercept(type, blue.Pos, blue.Velocity,
+        var trace = new List<MissileIntercept.DefenderSample>();
+        var gateSays = MissileIntercept.Intercept(type, blue.Pos, blue.Velocity,
             red.Pos, red.Velocity, MissileKinematics.EvadeReactionTime, Weather.Clear(), trace);
 
         // The live side: the defender flies its own policy; the launcher is pinned.
@@ -304,9 +304,9 @@ public class DefenderPolicyCrossCheckTests
             divergence, maxPos, maxSpd, maxAlt);
     }
 
-    private static MissileKinematics.DefenderSample Nearest(List<MissileKinematics.DefenderSample> trace, double age)
+    private static MissileIntercept.DefenderSample Nearest(List<MissileIntercept.DefenderSample> trace, double age)
     {
-        MissileKinematics.DefenderSample best = default;
+        MissileIntercept.DefenderSample best = default;
         var bestDist = double.MaxValue;
         foreach (var s in trace)
         {
