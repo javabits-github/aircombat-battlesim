@@ -321,8 +321,16 @@ faction's data link tell it:
   friendly aircraft.
 
 Sensors are range-limited, aspect-limited, and weather-degraded; terrain blocks line of
-sight. A contact is a *track* (position + estimated velocity + quality), not the target
-object — a pilot never holds a reference to an enemy `Aircraft`.
+sight — and so do **cloud volumes** (H2): `Weather.CloudCells` are discrete occluders for
+the optical/IR sensors (`OpticallyBlocked` — exact segment-vs-cylinder geometry; a
+visual/IR-lock/IRST ray through a cell, or ending inside one, yields no contact, while
+radar is all-weather and passes through). The gate sits beside the terrain march, a blocked
+pair leaving an existing track coasting exactly as it does for terrain masking. The wind
+also drives turbulence — a deterministic gust (pseudo-noise over position and time, no RNG)
+that `FlightModel` adds to the air-mass drift — and icing (cold, moist air costs thrust via
+`IcingFactor`); both are inert under clear weather. A contact is a *track* (position +
+estimated velocity + quality), not the target object — a pilot never holds a reference to an
+enemy `Aircraft`.
 
 A pilot also acts only on **trustworthy** tracks. A contact carries a `Quality` (0..1) and
 an `IsCoasted` flag: a *coasted* contact is a pure extrapolation of the last track (emitted

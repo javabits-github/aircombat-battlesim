@@ -1669,6 +1669,78 @@ the Core leg at 8 m 04 s, inside J5's ~10-minute budget but close to it); the 10
 baseline and the mutation checks are nightly, untouched by I3 — IFF is off in every
 scenario, so their RNG streams are unchanged.
 
+## H2 — 3D weather volumes: cloud occlusion, turbulence, and icing (2026-12-13)
+
+**Unit:** Track H, H2 — 3D weather volumes — the first unit of Phase 7. Weather had been a
+scalar field: the presets (clear/overcast/storm, the time-varying variants, the spatial
+front/shear) scaled sensor ranges and the Pk weather term statistically, with no geometry at
+all — review gap #6 ("weather is a scalar field, not a volume"). H2 gives weather volume:
+cloud cells that occlude the optical/IR sensors, wind-driven turbulence that perturbs the
+flight path, and icing that costs thrust.
+
+**Not a validation event — golden preservation by construction.** Every mechanism is inert
+under clear weather: no cloud cells (the occlusion predicate is a count check), zero wind
+(zero turbulence intensity, zero gust — and the `At()` same-object fast path survives for
+calm air), warm and dry air (the icing factor exactly 1.0, and x · 1.0 is bit-for-bit x).
+All five canonical scenarios are `Weather.Clear()`, so every canonical battle is bit-for-bit
+the pre-H2 simulation. The golden `cb99fcb5…` holds **by construction, not by audit**; no
+band, pin, anchor, or baseline moves, and this is not an epoch-boundary re-derivation. The
+existing scalar factors (`SensorFactor` / `IrFactor` / `MissileFactor` / `SeaLevelDensity`)
+and every preset value are untouched; no built-in preset ships cloud cells (pinned).
+
+**The model:** `CloudCell` — a cylinder (center X/Y, radius, base, top), static scenario data
+on `Weather.CloudCells`, orthogonal to the scalar `CloudCover` (the statistical range scaling
+— a cell is a solid volume you cannot see through, whatever the cover says);
+`Weather.OpticallyBlocked(from, to)` — exact segment-vs-cylinder geometry (the XY projection
+against the cell circle as a quadratic in the segment parameter, intersected with the Z band),
+binary occlusion, endpoints inside counting as blocked (a grazing ray counts; density-weighted
+attenuation is a documented follow-up). The gate sits in `SensorSystem.UpdateContacts` beside
+the terrain march — kept separate on purpose, the `FlatTerrain` fast-path must not skip
+clouds — and blanks the visual / IR-lock / IRST branches only; radar is all-weather and passes
+through (its range already rides `SensorFactor` statistically). A blocked pair yields no
+optical/IR contact — an existing track coasts exactly as it does for terrain masking.
+**Turbulence:** intensity `clamp(WindSpeed / 40, 0, 1)`; the `At(pos)` snapshot carries the
+gust vector — each axis a sum of two sines with golden-ratio-scaled frequencies over
+(position, time), the C7 scan-ripple trick, a pure function, no RNG — which `FlightModel`
+adds to the air-mass drift beside the wind (wind shear already existed; the gust is its
+fluctuating companion). **Icing:** `IcingFactor` (1 = none) from the local temperature
+(onset +5 °C, severe −15 °C) and moisture (cloud + precipitation), scaling thrust — a minimal
+continuous model; an accumulating ice state is a documented follow-up. Missile seekers in
+flight (track loss through a cell) stay **H3** — H2's scope is acquisition + the flight
+model.
+
+**Acceptance (all three met):** (1) a jet in cloud loses visual/IR acquisition — the
+`WeatherVolumeTests` sensor fixtures: a visual fix, an IR-lock fix and an IRST fix are each
+erased by a cell on the ray (the IR lock isolated in hazy air, where the visual range has
+shrunk below the target — in clear air the visual fix always outranks the IR one on quality),
+while the radar contact holds through the same cell, source, range and quality alike.
+(2) Turbulence perturbs the flight path deterministically — the gust wiring is pinned at the
+model level (a 10 m/s gust over 10 s drifts a jet ≈ 100 m east, the same shape as the
+wind-drift pin), the gust is a pure function of (position, time) (the same sample twice is
+bit-for-bit equal, bounded by the wind-scaled amplitude), and storm twin-runs (same seed) run
+to identical states while a stormy battle diverges from its clear twin. (3) Weather presets
+remain reproducible — fresh instances of the same preset sample identically (scalar
+conditions, gust and icing alike; no hidden state in the H2 mechanisms), and no preset ships
+cloud cells.
+
+**A pin change (deliberate).** `WeatherFieldTests`' backward-compatibility pin
+(`Spatially_Constant_Weather_Samples_The_Same_Everywhere`) asserted that any
+spatially-constant weather returns `this` from `At()` — including the *windy* presets. H2
+makes turbulence a field property (the gust varies by position), so windy weather now returns
+a gust-carrying snapshot; the pin splits into `Calm_Weather_Is_Still_A_Constant_Field` (the
+golden-critical identity: zero wind ⇒ same object, same values — every canonical battle) and
+`Windy_Weather_Samples_A_Gust_Carrying_Snapshot` (the new contract: the scalar field
+unchanged, the gust channel position-dependent). The invariant that matters — Clear weather
+is bit-for-bit unchanged — is untouched.
+
+**Verification:** full build 0 warnings / 0 errors; the fast suite green (Core 1 053 =
+1 036 + the 16 `WeatherVolumeTests` + 1 net from the `WeatherFieldTests` split / Terminal
+141 / Web 73 / MapGen 37 — 1 304 total; the golden unchanged); the Slow PR gate green (the
+canaries incl. the golden + the 20-seed matrix subset — 19 tests at their unchanged pins, no
+leg drifted; the Core leg at 8 m 03 s, inside J5's ~10-minute budget); the 100-seed baseline
+and the mutation checks are nightly, untouched by H2 — every canonical scenario is Clear, so
+their RNG streams are unchanged.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

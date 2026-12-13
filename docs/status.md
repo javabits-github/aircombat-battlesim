@@ -81,8 +81,8 @@ decision).
   (Fox 2/3/0) faces the chaff-cloud centroid competition (the cloud's RCS share against
   the target's own aspect-aware RCS, with the active seeker's ECCM discriminating the
   cloud); notch/beam evasion is live (T4.3(d)).
-- **Not yet** (each a plan unit): seeker–weather coupling (H3 — weather has no geometry
-  to couple to yet).
+- **Not yet** (each a plan unit): seeker–weather coupling in flight (H3 — the cloud geometry
+  exists as of H2; a seeker losing its track mid-course through a cell is the next unit).
 
 ## Sensing, EW, weather, damage
 
@@ -116,9 +116,20 @@ decision).
   Missile-approach warning is a 7 km true-range
   band (`Tuning.Ew.MawDetectionRange`) — a sensor model, not a leak; it does not yet vary
   by missile type, weather, or the airframe's own sensors (TODO N4's realism half).
-- **Weather** is a scalar field: presets (clear/overcast/storm, the time-varying variants,
-  the spatial front/shear) scale sensor ranges and the Pk weather term. Not a volume (H2);
-  no 3D structure for seekers to couple to (H3).
+- **Weather is a volume too (H2, landed).** On top of the scalar presets (clear/overcast/
+  storm, the time-varying variants, the spatial front/shear — which scale sensor ranges and
+  the Pk weather term statistically), `Weather.CloudCells` are discrete cloud volumes
+  (cylinders: center, radius, base, top) that **occlude** the optical/IR sensors —
+  `OpticallyBlocked` is exact segment-vs-cylinder geometry, a visual/IR-lock/IRST ray through
+  a cell (or ending inside one) yields no contact, radar is all-weather and passes through;
+  an existing track coasts as it does for terrain masking. The wind drives **turbulence**:
+  the sampled snapshot carries a deterministic gust vector (pseudo-noise over position and
+  time — the C7 golden-ratio trick, no RNG) that rides the flight model's air-mass drift.
+  Cold, moist air **icings** the airframe (`IcingFactor` scales thrust — a minimal continuous
+  model; an accumulating ice state is a documented follow-up). Every mechanism is inert under
+  clear weather (no cells, zero wind, warm and dry): the canonical battles (all Clear) are
+  bit-for-bit the pre-H2 simulation, the golden unchanged by construction, and no built-in
+  preset ships cells. Seeker–weather coupling in flight (track loss through a cell) is H3.
 - **Damage** is `Integrity` + subsystem health (I1, landed): every damaging aircraft hit
   rolls a **location** (engine / radar / controls / pilot, `Tuning.Subsystems` weights) —
   the struck subsystem takes the damage on top of the structural channel, and subsystem
@@ -505,5 +516,8 @@ civilian traffic) landed (`b9df731`) — the opt-in identification model: `Class
 `IffOn`/`HasIff`, the sensor-stamped `Identification`, the squadron ROE gates on one shared
 predicate (`RoeRules.Permits`), civilian traffic, and the `RoeViolation`/`Fratricide`
 events; IFF off by default, so the golden holds by construction (no band, pin, anchor, or
-baseline moves). **Phase 6 is complete (I1 + I2 + I3).** The plan's next open work is
-Phase 7 (H2 3D weather → H3 seeker–weather coupling) and Phase 8's features (K1–K4).
+baseline moves). **Phase 6 is complete (I1 + I2 + I3).** → H2 (3D weather volumes) landed
+(`22621ba`) — cloud cells that occlude the optical/IR sensors, wind-driven turbulence gusts
+riding the flight model's drift, and icing that costs thrust; every mechanism inert under
+clear weather, so the golden holds by construction. The plan's next open work is
+H3 (seeker–weather coupling in flight) and Phase 8's features (K1–K4).

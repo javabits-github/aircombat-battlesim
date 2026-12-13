@@ -3,6 +3,52 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **H2 — 3D weather volumes: cloud cells that occlude, turbulence that
+      perturbs, icing that costs thrust** (2026-12-13, code `22621ba`). The
+      first unit of Phase 7: weather had been a scalar field — presets scaled
+      sensor ranges and the Pk weather term statistically, with no geometry at
+      all (review gap #6). H2 gives weather volume, and the golden is unchanged
+      **by construction**: every mechanism is inert under clear weather (no
+      cells, zero wind, warm and dry), and all five canonical scenarios are
+      `Weather.Clear()` — bit-for-bit the pre-H2 simulation (`cb99fcb5…` holds).
+      **The model:** `CloudCell` — a cylinder (center X/Y, radius, base, top) on
+      `Weather.CloudCells`, static scenario data, orthogonal to the scalar
+      `CloudCover` (the statistical range scaling — a cell is a solid volume you
+      cannot see through, whatever the cover says); `Weather.OpticallyBlocked`
+      — exact segment-vs-cylinder geometry (the XY projection against the cell
+      circle as a quadratic in the segment parameter, intersected with the Z
+      band), binary occlusion, a grazing ray counting as blocked; the gate sits
+      in `SensorSystem` beside the terrain march (kept separate: the
+      `FlatTerrain` fast-path must not skip clouds) and blanks the visual /
+      IR-lock / IRST branches only — radar is all-weather and passes through —
+      with an existing track coasting exactly as it does for terrain masking.
+      **Turbulence:** intensity `clamp(WindSpeed / 40, 0, 1)`; the `At(pos)`
+      snapshot carries a deterministic gust vector — each axis a sum of two
+      sines with golden-ratio-scaled frequencies over (position, time), the C7
+      scan-ripple trick, a pure function, no RNG — which `FlightModel` adds to
+      the air-mass drift beside the wind. **Icing:** `IcingFactor` (1 = none)
+      from the local temperature (onset +5 °C, severe −15 °C) and moisture
+      (cloud + precipitation), scaling thrust — a minimal continuous model; an
+      accumulating ice state is a documented follow-up. The `At()` same-object
+      fast path survives for calm air, so Clear weather keeps its zero-allocation
+      sampling. **Acceptance met:** a jet in cloud loses visual/IR acquisition
+      (the `WeatherVolumeTests` fixtures: a visual, an IR-lock and an IRST fix
+      each erased by a cell on the ray — the IR lock isolated in hazy air, where
+      the visual range has shrunk below the target — while the radar contact
+      holds through the same cell, source, range and quality alike); turbulence
+      perturbs the flight path deterministically (the gust wiring pinned at the
+      model level — a 10 m/s gust over 10 s drifts a jet ≈ 100 m east — the gust
+      a pure function of (position, time), bounded by the wind-scaled amplitude,
+      and storm twin-runs identical while a stormy battle diverges from its
+      clear twin); weather presets remain reproducible (fresh instances of the
+      same preset sample identically; no built-in preset ships cells). Tests:
+      `WeatherVolumeTests` (16 — the geometry, the three sensor gates, the radar
+      pass-through, the gust determinism + bound + flight-path wiring, the storm
+      twin-runs, the icing factor + thrust wiring, the preset posture); the
+      `WeatherFieldTests` constant-field pin splits into the calm-field identity
+      (the golden-critical `At()` fast path) and the new gust-carrying snapshot
+      pin; Core 1036 → 1053. Details: the validation-history chronicle.
+
 - [x] **I3 — IFF / ROE / civilian traffic: identification, the release gates,
       and blue-on-blue** (2026-12-13, code `b9df731`). The third unit of Phase
       6: the simulation had no notion of *whom* a pilot is allowed to shoot —
