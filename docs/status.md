@@ -56,12 +56,17 @@ floors** (the known gap; Track F is the program to close it).
   commitment the energy state can pay for; the PN terminal dash keeps the instantaneous
   aero-g cap). The three bias constants are new model values in `Tuning.Guidance`
   (pinned; editing one re-runs the validation matrix + re-pins the golden).
-- **Terminal lethality (T2.2/W3(b)).** Miss-distance geometry `L²/(L² + d²)` — 1.0 at a
-  0 m miss, 0.5 at one lethal radius — times the type's base Pk times weather; the
-  defender's effort acts through its peak G since launch (`exp(−0.14·max(0, g − 2))` —
-  1.0 at ≤ 2 g, 0.57 at 6 g, 0.38 at 9 g); a fuze draw inside the lethal radius is a kill,
-  not a wound; IR gets a rear-aspect boost. Guns use marginal-hit damage: full inside the
-  8 m lethal radius, tapering linearly to zero at the 20 m sweep edge.
+- **Terminal lethality (T2.2/W3(b), F3).** Miss-distance geometry `Lⁿ/(Lⁿ + dⁿ)`, the
+  exponent set by the warhead class — fragmentation n = 3 (a finite frag cloud, denser
+  inside one lethal radius, collapsing beyond it), continuous-rod + blast n = 2 (the
+  historical `L²/(L² + d²)`, bit-identical); 1.0 at a 0 m miss, 0.5 at one lethal radius
+  (L keeps its half-Pk meaning for every class) — times the type's base Pk times weather;
+  the defender's effort acts through its peak G since launch
+  (`exp(−0.14·max(0, g − 2))` — 1.0 at ≤ 2 g, 0.57 at 6 g, 0.38 at 9 g); a fuze draw
+  inside the lethal radius is a kill, not a wound; IR gets a rear-aspect boost; the
+  proximity-fuze arming delay (`fuzeArmTime`, default 0 = armed at launch) gates the fuze
+  draw. Guns use marginal-hit damage: full inside the 8 m lethal radius, tapering linearly
+  to zero at the 20 m sweep edge.
 - **Countermeasures.** Consumable flares/chaff per loadout, dispensed by the EW suite with
   aspect-dependent effectiveness (flares favor the rear hemisphere, chaff the front);
   notch/beam evasion is live (T4.3(d)). Countermeasure *discrimination* realism is F4's
@@ -161,6 +166,19 @@ R-73 anchors stay open, the AIM-120D closes; the F-22 leg's three anchors hold; 
 100-seed table above is the epoch baseline — untouched until the Phase 5 boundary
 re-derives it, known-red nightly).
 
+F3 (the warhead-class lethality, `5efe9a7`) has landed — the miss-distance geometry is
+class-aware (`Lⁿ/(Lⁿ + dⁿ)`, `Tuning.Warhead`) and all 29 missile types declare a warhead
+class (22 frag / 1 rod — the AIM-120D / 6 blast); the abort clause does not fire: the frag
+cubic is pinned denser inside one lethal radius and thinner beyond it than the rod/blast
+inverse-square, and the battle-level frag fuze Pk dips (F-16 AIM-9X 0.236 → 0.182, R-73
+0.045 → 0.012 median) while the rod geometry stays bit-identical; one anchor regression —
+the F-16's AIM-120D 100-seed Pk 0.10089 → 0.09645, pure coupled dynamics on an anchor
+perched barely above the floor — accepted and flagged for F5 (decision 2); the golden is
+unchanged (`d60bc153…` — the canonical ModernBattle flips no frag outcome at its seed),
+and the 20-seed pins re-derived mid-epoch (the F-16 leg gains the AIM-9X Pk guard; the
+F-22 leg's AIM-9X anchor closes at the subset only — 0.1055 vs the 100-seed authority's
+0.079, sampling scatter, documented).
+
 ## Tuning knobs (`Tuning.cs`)
 
 The central registry (B3) holds the review-named scattered constants, moved
@@ -180,6 +198,10 @@ each marked as such; `TuningRegistryTests` pins the values:
   "not usefully closing" boundary), `LeadClosingFloor` 1.0 (the lead point's
   time-to-go floor), `LeadGain` 0.25 1/s (the uncapped commitment rate). Editing one
   re-runs the validation matrix and re-pins the golden.
+- `Warhead.*` — the warhead-class geometry exponents (F3; **new model values**, not B3
+  moves): `FragmentationExponent` 3.0 (cubic — the finite frag cloud),
+  `ContinuousRodExponent` 2.0 + `BlastExponent` 2.0 (the historical inverse-square).
+  Editing one re-runs the validation matrix and re-pins the golden.
 
 Constants that live with one mechanism stay there, documented in place: the flight
 model's, `GuidanceLaw`'s (N = 4, floor 0.05), the B2-era pilot collaborators'.

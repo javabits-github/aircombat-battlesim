@@ -3,6 +3,60 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **F3 — warhead-class lethality: fragmentation falloff + fuze arming**
+      (2026-12-12, code `5efe9a7`). The fourth unit of Track F: the terminal-
+      lethality model's single lethal radius was too coarse — fragmentation,
+      blast, and continuous-rod warheads do not fall off alike. **The geometry:**
+      the miss-distance term `L²/(L² + d²)` became `Lⁿ/(Lⁿ + dⁿ)` with the
+      exponent set by the warhead class (`Tuning.Warhead`): fragmentation takes
+      the cubic tail (n = 3 — a finite frag cloud whose effective density
+      collapses beyond the lethal radius faster than inverse-square),
+      continuous-rod and blast keep n = 2. The rod/blast term is computed as the
+      original product (not `Math.Pow`), so their Pk — and the closed AIM-120D
+      anchor and the SEAD leg — are **bit-identical** to pre-F3; L keeps its
+      half-Pk meaning for every class (Pk = 0.5·base at d = L). **The class is
+      data:** all 29 missile files declare `warheadClass` (22 fragmentation, 1
+      continuous-rod — the AIM-120D, the one type whose lethality range the
+      radius already carries — and 6 blast: the AGM-88C/E, Kh-31P, CBU-87, Mk-82,
+      and the SAM), resolved against the catalog at load; the built-ins mirror it
+      (Ir/Sarh/Arh fragmentation, Sam blast). **The proximity-fuze arming delay**
+      (`fuzeArmTime`) lands as data + a gate (`m.Age >= FuzeArmTime` before the
+      fuze draws) + loader validation + tests, but is **gate-redundant as
+      shipped**: every file omits it (default 0 = armed at launch), because the
+      launch envelope already carries arming (T4.3(b)) and no sourced per-type
+      setback numbers exist — the mechanism stays for a future sourced type,
+      documented as gate-redundant, not invented. **Acceptance #1 met — Pk is
+      sensitive to warhead class in the expected direction** (the abort clause
+      does not fire): at the unit level the fragmentation cubic is pinned denser
+      inside one lethal radius and thinner beyond it than the rod/blast
+      inverse-square (1/28 vs 1/10 of base at d = 3L); at the battle level the
+      frag fuze Pk dips (F-16 AIM-9X 0.236 → 0.182, R-73 0.045 → 0.012 median)
+      while the rod AIM-120D's geometry stays bit-identical. The WWII
+      (guns-only) and SEAD (blast) legs are byte-identical. **Acceptance #2 — one
+      anchor regression, accepted and flagged for F5:** the F-16's AIM-120D
+      100-seed Pk fell 0.10089 → 0.09645, under the 0.1 published floor — but the
+      AIM-120D is continuous-rod (its geometry bit-identical, same 902 shots,
+      91 → 87 kills); the dip is pure coupled dynamics (F3 weakened the MiG-29's
+      frag missiles, re-shaping the merge and the terminal Pk rolls around it),
+      on an anchor perched barely above the floor pre-F3. 100-seed only (the
+      nightly baseline, pins already deferred); the 20-seed PR gate is unaffected
+      (AIM-120D closed at 0.13472). F5 (decision point 2) is the designated place
+      to close or re-anchor it. **Golden unchanged** (`d60bc153…`): the canonical
+      ModernBattle fields 23 fragmentation shots but is a two-hit battle at its
+      seed — F3's frag-geometry change flips no event outcome. **The 20-seed pins
+      re-derived mid-epoch** (the F-track convention): the F-16 leg gains the
+      AIM-9X Pk guard (0.02976, the frag dip under its band floor); the F-22 leg
+      gains the Red kill rate + R-77 Pk guards and its AIM-9X anchor closes at
+      the subset only (0.1055 — near-field densification + sampling; the 100-seed
+      authority keeps it open at 0.079); the 100-seed table + bands stay deferred
+      to the Phase 5 epoch boundary (known-red nightly). **Validation posture:**
+      the fast suite (Core 980 / Terminal 141 / Web 73 / MapGen 37) and the
+      canary subset (14/14 at 20 seeds) are green; the mutation check 2/2 (the
+      clone carries `WarheadClass`/`FuzeArmTime` verbatim, so the motor mutation
+      stays physical-only); 10 new tests (3 class/fuze terminal-Pk + 6
+      loader/shipped-data + 1 registry pin; the warhead-class alias theory is 9
+      cases) + the re-derived 25 m miss pin.
+
 - [x] **F2 — endgame guidance completion: augmented PN + the energy-aware turn budget**
       (2026-12-12, code `d5cc5ec`). The third unit of Track F and the one the
       missile-Pk residual was actually about: pure PN's gain scales with the

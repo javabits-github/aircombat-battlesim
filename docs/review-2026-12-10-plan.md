@@ -264,7 +264,7 @@ the AIM-120D anchor holds closed); the 100-seed table + bands stay deferred to t
 Phase 5 boundary (known-red nightly). Details: the CHANGELOG entry + the
 validation-history chronicle.
 
-### F3 — Warhead/fuze lethality — S–M, medium risk
+### F3 — Warhead/fuze lethality — S–M, medium risk — ✅ DONE 2026-12-12 (`5efe9a7`)
 **Why:** base Pk 0.95 × a single lethal radius is too coarse; fragmentation vs blast vs
 continuous-rod differ. **What:** per-warhead-class lethal-radius/fuze-arm model (proximity
 fuze arming delay, blast vs fragmentation falloff), wired through `MissileType` data.
@@ -273,6 +273,32 @@ regression.
 **Abort/escalate:** if warhead-class sensitivity does not appear in the expected direction,
 revert — the coarse 0.95 base model may be the honest abstraction, and a finer one that
 changes nothing is complexity without fidelity.
+
+**Done:** the miss-distance geometry became class-aware — `Lⁿ/(Lⁿ + dⁿ)` with the exponent
+from the warhead class (`Tuning.Warhead`: fragmentation 3, continuous-rod 2, blast 2); the
+rod/blast term keeps the historical product form, so their Pk — and the closed AIM-120D
+anchor, the SEAD leg — are bit-identical to pre-F3, and L keeps its half-Pk meaning for
+every class. The class is data: all 29 missile files declare `warheadClass` (22 frag / 1
+rod — the AIM-120D / 6 blast), resolved against the catalog at load; the built-ins mirror
+it. The proximity-fuze arming delay (`fuzeArmTime`) lands as data + a gate + loader
+validation + tests, gate-redundant as shipped (every file omits it — default 0 = armed at
+launch; the launch envelope already carries arming and no sourced per-type setback numbers
+exist — the mechanism stays for a future sourced type, documented, not invented).
+**Acceptance #1 met** (the abort clause does not fire): the frag cubic is pinned denser
+inside one lethal radius and thinner beyond it than the rod/blast inverse-square (1/28 vs
+1/10 of base at d = 3L), and the battle-level frag fuze Pk dips (F-16 AIM-9X 0.236 →
+0.182, R-73 0.045 → 0.012 median) while the rod geometry stays bit-identical; the WWII +
+SEAD legs are byte-identical. **Acceptance #2 — one anchor regression, accepted and
+flagged for F5:** the F-16's AIM-120D 100-seed Pk fell 0.10089 → 0.09645 under the 0.1
+floor — pure coupled dynamics on a borderline anchor (the rod geometry is bit-identical,
+same 902 shots; 91 → 87 kills), 100-seed only, the 20-seed gate unaffected (0.13472
+closed); F5 (decision 2) is the designated place to close or re-anchor. Golden unchanged
+(`d60bc153…` — the canonical ModernBattle flips no frag outcome at its seed); the 20-seed
+pins re-derived mid-epoch (the F-16 leg gains the AIM-9X Pk guard; the F-22 leg gains the
+Red kill rate + R-77 guards, its AIM-9X anchor closing at the subset only — 0.1055 vs the
+100-seed authority's 0.079, sampling scatter documented); the 100-seed table + bands stay
+deferred to the Phase 5 boundary (known-red nightly). Details: the CHANGELOG entry + the
+validation-history chronicle.
 
 ### F4 — Countermeasure discrimination — M, medium risk
 **Why:** flares/chaff currently work as a single probability, not as physics. **What:**

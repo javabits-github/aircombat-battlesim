@@ -1148,6 +1148,80 @@ re-derives the bands; the 100-seed anchor table (the epoch baseline) is untouche
 **The Fox-2 canary:** holds — the canary tier's 80k-tick leg passes at seed 6 under the
 completed law (no re-pin needed).
 
+## F3 — warhead-class lethality (2026-12-12)
+
+**Unit:** Track F, F3 — the per-warhead-class lethal-radius/fuze-arm model wired through
+`MissileType` data. The terminal-lethality model's single lethal radius was too coarse:
+fragmentation, blast, and continuous-rod warheads do not fall off alike, and the plan's
+abort clause was explicit — revert if warhead-class sensitivity does not appear in the
+expected direction.
+
+**What changed (the weapons core — the golden unchanged):** the miss-distance geometry
+term became class-aware — `Lⁿ/(Lⁿ + dⁿ)` with the exponent from the warhead class
+(`Tuning.Warhead`: fragmentation 3, continuous-rod 2, blast 2). The fragmentation cubic
+approximates the finite frag cloud — fragments decelerate, spread, and lose lethality
+beyond the nominal radius faster than inverse-square; L keeps its half-Pk meaning for
+every class (Pk = 0.5·base at d = L). The rod/blast term is computed as the original
+`L²/(L² + d²)` product (not `Math.Pow`), so their Pk — and the closed AIM-120D anchor and
+the SEAD leg — are bit-identical to pre-F3. The class is data: all 29 missile files declare
+`warheadClass` (22 fragmentation, 1 continuous-rod — the AIM-120D, the one type whose
+lethality range the radius already carries — and 6 blast: the AGM-88C/E, Kh-31P, CBU-87,
+Mk-82, and the SAM), resolved against the catalog at load; the built-ins mirror it (Ir/
+Sarh/Arh fragmentation, Sam blast). The proximity-fuze arming delay (`fuzeArmTime`) lands
+as data + a gate (`m.Age >= FuzeArmTime` before the fuze draws) + loader validation +
+tests, but is gate-redundant as shipped: every file omits it (default 0 = armed at
+launch), because the launch envelope already carries arming (T4.3(b)) and no sourced
+per-type setback numbers exist — the mechanism stays for a future sourced type, documented
+as gate-redundant, not invented.
+
+**Golden:** unchanged (`d60bc153…`). The canonical ModernBattle fields 23 fragmentation
+shots (AIM-9X 8, R-77 10, R-33 2, R-73 2, R-27 1) but is a two-hit battle at its seed (one
+rod, one frag) — F3's frag-geometry change flips no event outcome, so the fingerprint does
+not move. Verified by probe + the real test, not assumed.
+
+**The abort clause does not fire — sensitivity in the expected direction (acceptance #1):**
+at the unit level the fragmentation cubic is pinned denser inside one lethal radius and
+thinner beyond it than the rod/blast inverse-square (1/28 vs 1/10 of base at d = 3L; the
+near-field crossover pinned too); at the battle level the frag fuze Pk dips (F-16 leg, 100
+seeds: AIM-9X median fuze Pk 0.236 → 0.182, R-73 0.045 → 0.012) while the rod AIM-120D's
+geometry stays bit-identical (its 0.243 → 0.232 drift is pure coupled dynamics — median
+miss 13.3 → 13.4 m, peak-G profile shifted). The WWII (guns-only) and SEAD (blast) legs
+are byte-identical (AGM-88C 0.06188 both; the SAM never fires under stand-off suppression
+as before).
+
+**One anchor regression — accepted and flagged for F5 (acceptance #2):** the F-16's
+AIM-120D 100-seed Pk fell 0.10089 → 0.09645, under the 0.1 published floor. The AIM-120D
+is continuous-rod — its geometry is bit-identical and it fires the same 902 shots (91 → 87
+kills); the dip is pure coupled dynamics (F3 weakened the MiG-29's frag missiles,
+re-shaping the merge and the terminal Pk rolls around it), on an anchor perched barely
+above the floor (0.10089 vs 0.1) pre-F3 — any battle-reshaping unit would have been likely
+to tip it. It is 100-seed only (the nightly baseline, pins already deferred); the 20-seed
+PR gate is unaffected (AIM-120D closed at 0.13472). The abort clause is silent on it (the
+clause keys to warhead-class *sensitivity*, which is present). F5 — the plan's designated
+anchor decision point, "no anchor moves without decision 2" — is where it closes or
+re-anchors. The 100-seed anchor tally moves 11/20 → 10/20 in band; every other
+previously-failing anchor stays failing.
+
+**The matrix pins (20 seeds re-derived mid-epoch; 100 seeds stale until the Phase 5
+boundary):** the F-track convention keeps the PR gate green as the merge signal. F16vMig29:
+the found set gains the AIM-9X Pk guard (0.02976, 5/168 — the frag dip under its band
+floor), keeps the Blue kill rate (3.9) + AIM-120D Pk (0.13472, 26/193 — the rod stays over
+its ceiling, a coupled-dynamics dip from F2's 0.15625) + the R-27 dead-weapon trip (142
+shots, 0 damaging hits); the anchor set is unchanged [AIM-9X, R-27, R-73]. F22vSu35: the
+AIM-9X climbs over its band ceiling *and* the 0.1 anchor floor (0.1055, 23/218) — its
+anchor closes **at the subset only** (near-field densification of the cubic + 20-battle
+sampling scatter; the 100-seed authority keeps it open at 0.079, deferred); the R-77 climbs
+over its ceiling (0.04013, 12/299) + the Red kill rate over its ceiling (1/battle — the
+first-fifth seed slice is Red-kill-heavy); the R-73 dips under its floor as before (0.00722,
+2/277); the anchor set narrows to [R-73, R-77]. SpitfirevBf109 + F15ExvSamNetwork pass
+(pins unchanged). The 100-seed guards move on both BVR legs — known-red nightly until the
+Phase 5 boundary re-derives the bands; the 100-seed anchor table (the epoch baseline) is
+untouched.
+
+**The Fox-2 canary:** holds — the canary tier passes at seed 6 under F3 (14/14; no re-pin
+needed). **The mutation check:** 2/2 — the clone carries `WarheadClass`/`FuzeArmTime`
+verbatim, so the motor-degradation mutation stays physical-only and still fails the matrix.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one
