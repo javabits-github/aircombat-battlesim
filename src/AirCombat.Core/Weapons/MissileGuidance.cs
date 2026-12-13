@@ -449,7 +449,14 @@ internal sealed class MissileGuidance
                 fuseDist = WeaponsGeometry.PointToSegment(target!.Pos, prev, m.Pos);
             }
 
-            if (fuseDist < m.Type.Proximity)
+            // F3: the proximity fuze is armed by the setback delay — a missile that reaches
+            // the fuze radius before its fuze has armed flies past it undetonated. Under the
+            // launch gates (the IR MinLaunchRange, the universal 100 m floor, the SAM site's
+            // 200 m floor) the delay is inert for every air-launched shot; it binds only where
+            // a gate allows a launch close enough that the fuze cannot arm before the missile
+            // reaches the target (the FuzeArmTime is 0 = armed at launch for the shipped types
+            // whose gates already carry the arming).
+            if (fuseDist < m.Type.Proximity && m.Age >= m.Type.FuzeArmTime)
             {
                 m.State = MissileState.Dead;
                 var displayName = target is Aircraft ac ? ac.Callsign : target!.Name;

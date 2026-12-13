@@ -99,6 +99,20 @@ public sealed class MissileTypeFile
     /// </summary>
     public double MinLaunchRange { get; set; }
 
+    /// <summary>
+    /// The warhead class (F3): "fragmentation" | "blast" | "continuousRod" (case-insensitive;
+    /// "rod" is accepted as an alias). Optional — it defaults to <c>fragmentation</c> (the
+    /// most common class); every shipped file declares it explicitly. The class shapes the
+    /// miss-distance falloff of the terminal Pk (see <see cref="WarheadClass"/>).
+    /// </summary>
+    public string? WarheadClass { get; set; }
+
+    /// <summary>
+    /// Proximity-fuze arming time (s) (F3): the fuze is inert for this long after launch.
+    /// Optional — defaults to 0 (armed at launch, the legacy behaviour).
+    /// </summary>
+    public double FuzeArmTime { get; set; }
+
     // --- Energy model (T2.1) -------------------------------------------------------
     // All optional; 0 = absent (the legacy constant-speed model). A file that declares
     // launchMass, propellantMass, referenceArea and cd0 (all > 0) gets the physical
@@ -188,6 +202,9 @@ public sealed class MissileTypeFile
             throw new InvalidDataException($"Missile '{Name}': reacquireDelay must be non-negative (got {ReacquireDelay}).");
         if (MinLaunchRange < 0)
             throw new InvalidDataException($"Missile '{Name}': minLaunchRange must be non-negative (got {MinLaunchRange}).");
+        if (FuzeArmTime < 0)
+            throw new InvalidDataException($"Missile '{Name}': fuzeArmTime must be non-negative (got {FuzeArmTime}).");
+        var warheadClass = MissileTypeLoader.ParseWarheadClass(Name, WarheadClass);
         if (LoftAngle < 0)
             throw new InvalidDataException($"Missile '{Name}': loftAngle must be non-negative (got {LoftAngle}).");
         // The energy fields: 0 = absent (the documented legacy-model sentinel); negative is garbage.
@@ -219,6 +236,8 @@ public sealed class MissileTypeFile
             GimbalLimit = GimbalLimit,
             ReacquireDelay = ReacquireDelay,
             MinLaunchRange = MinLaunchRange,
+            WarheadClass = warheadClass,
+            FuzeArmTime = FuzeArmTime,
             LaunchMass = LaunchMass,
             PropellantMass = PropellantMass,
             BoostThrust = BoostThrust,
@@ -268,5 +287,30 @@ public static class MissileTypeLoader
         foreach (var path in Directory.GetFiles(directory, "*.json").OrderBy(p => p, StringComparer.Ordinal))
             missiles.Add(Load(path));
         return new MissileCatalog(missiles);
+    }
+
+    /// <summary>
+    /// Parse the warhead-class string (F3): case-insensitive, underscores/spaces tolerated,
+    /// with <c>rod</c> accepted as an alias for <c>continuousRod</c>. Absent (null/empty)
+    /// defaults to <see cref="WarheadClass.Fragmentation"/> (the documented default — the
+    /// most common class). An unrecognised value is rejected with the loader's own error
+    /// style (a silent default would hide a data typo). It lives on the loader, not on
+    /// <see cref="MissileTypeFile"/>: the DTO's own <c>WarheadClass</c> string property
+    /// would otherwise shadow the <see cref="WarheadClass"/> enum name inside it.
+    /// </summary>
+    internal static WarheadClass ParseWarheadClass(string missileName, string? declared)
+    {
+        if (string.IsNullOrWhiteSpace(declared))
+            return WarheadClass.Fragmentation;
+        var key = declared.Trim().Replace("_", "").Replace(" ", "").Replace("-", "").ToLowerInvariant();
+        return key switch
+        {
+            "fragmentation" or "frag" => WarheadClass.Fragmentation,
+            "blast" => WarheadClass.Blast,
+            "continuousrod" or "rod" => WarheadClass.ContinuousRod,
+            _ => throw new InvalidDataException(
+                $"Missile '{missileName}': unknown warheadClass '{declared}' " +
+                $"(expected fragmentation | blast | continuousRod)."),
+        };
     }
 }

@@ -6,6 +6,40 @@ using AirCombat.Core.Vectors;
 namespace AirCombat.Core.Weapons;
 
 /// <summary>
+/// The warhead class (F3, Track F): the lethality <i>mechanism</i> of a missile's warhead,
+/// which shapes how the terminal Pk falls off with the miss distance. The class is data on
+/// the type (each missile file declares its own), not a per-type subclass — the same
+/// data-driven rule as the guidance flags. Three classes, matching the review's taxonomy
+/// ("fragmentation vs blast vs continuous-rod differ"):
+/// <list type="bullet">
+/// <item><b>Fragmentation</b> — a high-explosive warhead whose killing mechanism is the
+/// casing fragments: a finite cloud that disperses, so the effective lethality collapses
+/// beyond the nominal lethal radius faster than inverse-square (the cubic tail,
+/// <see cref="Tuning.Warhead.FragmentationExponent"/>). The small IR/SARH AAM warheads.</item>
+/// <item><b>ContinuousRod</b> — a shaped-charge warhead that jets into an expanding ring
+/// (the AIM-120D's WDU-41/B): high lethality within the ring, carried by the lethal radius.
+/// The historical inverse-square geometry (<see cref="Tuning.Warhead.ContinuousRodExponent"/>).</item>
+/// <item><b>Blast</b> — a large high-explosive warhead whose blast/impulse does the damage
+/// (the SAM / ARM / bomb class): a wide lethal radius that carries the shot. The historical
+/// inverse-square geometry (<see cref="Tuning.Warhead.BlastExponent"/>).</item>
+/// </list>
+/// The class shapes the <i>falloff</i> of the miss-distance geometry term
+/// (<c>Lethality.GeometryTerm</c>); the lethal radius itself stays the per-type data that
+/// carries each warhead's reach (<see cref="MissileType.LethalRadius"/>).
+/// </summary>
+public enum WarheadClass
+{
+    /// <summary>A high-explosive fragmentation warhead (the casing-fragment cloud).</summary>
+    Fragmentation,
+
+    /// <summary>A continuous-rod (shaped-charge, expanding-ring) warhead.</summary>
+    ContinuousRod,
+
+    /// <summary>A large high-explosive blast/impulse warhead (SAM / ARM / bomb).</summary>
+    Blast,
+}
+
+/// <summary>
 /// Static definition of a missile type. Fully self-describing: the guidance category
 /// (radar vs IR) and the Fox call number are data on the type, so a new missile — even a
 /// new guidance category — is a new data instance (or a JSON file in <c>data/missiles</c>),
@@ -160,6 +194,31 @@ public sealed class MissileType
         LethalRadius > 0 ? LethalRadius : Math.Max(Proximity * 0.7, 1.0);
 
     /// <summary>
+    /// The warhead class (F3): the lethality mechanism that shapes the miss-distance
+    /// falloff of the terminal Pk (see <see cref="WarheadClass"/>). The lethal radius
+    /// (<see cref="LethalRadius"/>) carries the warhead's <i>reach</i>; the class carries
+    /// its <i>falloff shape</i> — a fragmentation cloud collapses beyond the radius, a
+    /// rod/blast lethality is carried by the radius itself. Optional in the data file;
+    /// it defaults to <see cref="WarheadClass.Fragmentation"/> (the most common class —
+    /// every shipped file declares it explicitly).
+    /// </summary>
+    public WarheadClass WarheadClass { get; init; } = WarheadClass.Fragmentation;
+
+    /// <summary>
+    /// Proximity-fuze arming time (s) (F3): the fuze is inert for this long after launch
+    /// (the setback-arming delay) — a missile that reaches the fuze radius before the fuze
+    /// has armed flies past it undetonated. 0 = armed at launch (the legacy behaviour, and
+    /// the default): <b>every shipped type omits the field</b> — under the launch gates
+    /// (the IR <see cref="MinLaunchRange"/>, the universal 100 m floor, the SAM site's
+    /// 200 m floor) the delay is inert for every air-launched shot, the gates already carry
+    /// the warhead arming (T4.3(b)), and no sourced per-type setback numbers exist, so a
+    /// live value would be complexity without fidelity (the F3 measurement-first rule).
+    /// The mechanism binds only where a gate allows a launch close enough that the fuze
+    /// cannot arm before the missile reaches the target; a future sourced type can declare it.
+    /// </summary>
+    public double FuzeArmTime { get; init; }
+
+    /// <summary>
     /// Seeker acquisition range (m): the seeker can only track the target while it is
     /// this close. Beyond it the missile is on midcourse guidance (radar-guided: the
     /// launcher's radar via datalink; IR: inertial coast) — the seeker itself can't
@@ -278,6 +337,7 @@ public static class MissileTypes
         Pk = 0.95,            // T2.2(c): max Pk at a 0 m miss (a near-certain kill)
         Proximity = 18,
         LethalRadius = 4.8,   // T2.2(c): mirrors the calibrated data file (ir.json)
+        WarheadClass = WarheadClass.Fragmentation, // F3: mirrors ir.json
         SeekerRange = 4_000,   // IR seekers have a short acquisition range
         SeekerError = 15,
         GimbalLimit = 1.4,     // ~80°: mirrors ir.json (a generic modern IR seeker)
@@ -314,6 +374,7 @@ public static class MissileTypes
         Pk = 0.95,            // T2.2(c): max Pk at a 0 m miss (a near-certain kill)
         Proximity = 20,
         LethalRadius = 10,    // T2.2(c): mirrors the calibrated data file (sarh.json)
+        WarheadClass = WarheadClass.Fragmentation, // F3: mirrors sarh.json
         SeekerRange = 15_000,
         SeekerError = 25,
         GimbalLimit = 1.05,    // ~60°: mirrors sarh.json (the radar-seeker band)
@@ -349,6 +410,7 @@ public static class MissileTypes
         Pk = 0.95,            // T2.2(c): max Pk at a 0 m miss (a near-certain kill)
         Proximity = 25,
         LethalRadius = 8.8,   // T2.2(c): mirrors the calibrated data file (arh.json)
+        WarheadClass = WarheadClass.Fragmentation, // F3: mirrors arh.json
         SeekerRange = 20_000,
         SeekerError = 30,
         GimbalLimit = 1.05,    // ~60°: mirrors arh.json (the AMRAAM-band sourced figure)
@@ -388,6 +450,7 @@ public static class MissileTypes
         Pk = 0.95,            // T2.2(c): max Pk at a 0 m miss (a near-certain kill)
         Proximity = 30,
         LethalRadius = 15,    // T2.2(c): mirrors the calibrated data file (sam.json)
+        WarheadClass = WarheadClass.Blast, // F3: mirrors sam.json (the SAM/ARM/bomb class)
         SeekerRange = 20_000,  // radar seekers track from much further out
         SeekerError = 20,
         GimbalLimit = 1.5,     // ~86°: mirrors sam.json (the launch-aspect floor; ground-launched)

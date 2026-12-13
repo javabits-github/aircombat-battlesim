@@ -12,6 +12,7 @@
   "pk": 0.95,
   "proximity": 25,
   "lethalRadius": 15.2,
+  "warheadClass": "continuousRod",
   "seekerRange": 40000,
   "seekerError": 8,
   "reacquireDelay": 3.0,

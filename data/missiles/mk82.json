@@ -3,5 +3,6 @@
   "isBomb": true,
   "pk": 0.85,
   "lethalRadius": 15,
+  "warheadClass": "blast",
   "launchMass": 227
 }

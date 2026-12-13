@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AirCombat.Core;
 using AirCombat.Core.Air;
 using AirCombat.Core.EW;
@@ -490,6 +491,113 @@ public class JsonLoadingTests
         """;
 
         Assert.Throws<InvalidDataException>(() => MissileTypeLoader.LoadJson(json));
+    }
+
+    // --- MissileTypeLoader: warhead class + fuze arming (F3) ----------------------
+
+    /// <summary>A minimal valid missile file the F3 fields are spliced into.</summary>
+    private const string MissileBaseJson = """
+    {
+      "name": "Test", "foxNumber": 3, "isRadarGuided": true,
+      "speed": 1500, "maxRange": 30000, "launchRange": 18000, "lockRange": 18000,
+      "maxAspect": 1.0, "maxTurnG": 35, "pk": 0.95, "proximity": 25, "lethalRadius": 15,
+      "seekerRange": 40000, "seekerError": 8
+    }
+    """;
+
+    private static string WithMissileField(string fieldJson) =>
+        MissileBaseJson.Replace("\"seekerError\": 8", $"\"seekerError\": 8, {fieldJson}");
+
+    [Fact]
+    public void MissileTypeLoader_Parses_The_Warhead_Class_And_Fuze_Arm_Time()
+    {
+        var m = MissileTypeLoader.LoadJson(WithMissileField(
+            "\"warheadClass\": \"continuousRod\", \"fuzeArmTime\": 0.15"));
+
+        Assert.Equal(WarheadClass.ContinuousRod, m.WarheadClass);
+        Assert.Equal(0.15, m.FuzeArmTime, 9);
+    }
+
+    [Theory]
+    [InlineData("fragmentation", WarheadClass.Fragmentation)]
+    [InlineData("frag", WarheadClass.Fragmentation)]          // the short alias
+    [InlineData("FRAGMENTATION", WarheadClass.Fragmentation)] // case-insensitive
+    [InlineData("blast", WarheadClass.Blast)]
+    [InlineData(" blast ", WarheadClass.Blast)]               // trimmed
+    [InlineData("continuousRod", WarheadClass.ContinuousRod)]
+    [InlineData("continuous-rod", WarheadClass.ContinuousRod)] // dash-insensitive
+    [InlineData("continuous_rod", WarheadClass.ContinuousRod)] // underscore-insensitive
+    [InlineData("rod", WarheadClass.ContinuousRod)]            // the short alias
+    public void MissileTypeLoader_Warhead_Class_Accepts_Case_And_Aliases(string declared, WarheadClass expected)
+    {
+        var m = MissileTypeLoader.LoadJson(WithMissileField($"\"warheadClass\": \"{declared}\""));
+        Assert.Equal(expected, m.WarheadClass);
+    }
+
+    [Fact]
+    public void MissileTypeLoader_Rejects_An_Unknown_Warhead_Class()
+    {
+        // A silent default would hide a data typo — the class shapes the Pk falloff, so an
+        // unrecognised value is rejected with the loader's own error style.
+        var ex = Assert.Throws<InvalidDataException>(() => MissileTypeLoader.LoadJson(
+            WithMissileField("\"warheadClass\": \"plasma\"")));
+        Assert.Contains("unknown warheadClass", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MissileTypeLoader_Warhead_Class_Defaults_To_Fragmentation_When_Omitted()
+    {
+        // Both F3 fields are optional: an omitted warheadClass defaults to fragmentation
+        // (the most common class), an omitted fuzeArmTime to 0 (armed at launch — the
+        // legacy behaviour). Every shipped file declares the class explicitly (pinned by
+        // Every_Shipped_Missile_File_Declares_Its_Warhead_Class_Explicitly).
+        var m = MissileTypeLoader.LoadJson(MissileBaseJson);
+        Assert.Equal(WarheadClass.Fragmentation, m.WarheadClass);
+        Assert.Equal(0.0, m.FuzeArmTime, 9);
+    }
+
+    [Fact]
+    public void MissileTypeLoader_Rejects_A_Negative_Fuze_Arm_Time()
+    {
+        Assert.Throws<InvalidDataException>(() => MissileTypeLoader.LoadJson(
+            WithMissileField("\"fuzeArmTime\": -0.1")));
+    }
+
+    [Fact]
+    public void Every_Shipped_Missile_File_Declares_Its_Warhead_Class_Explicitly()
+    {
+        // F3: the class shapes the terminal-Pk falloff, so a shipped file must not lean on
+        // the loader default — the assignment is a deliberate per-type decision. The raw
+        // JSON is read because the loader silently defaults an omitted field.
+        var dir = TestData.MissilesDataDir();
+        var undeclared = new List<string>();
+        var counts = new Dictionary<WarheadClass, int>();
+        foreach (var path in Directory.GetFiles(dir, "*.json").Order(StringComparer.Ordinal))
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            var stem = Path.GetFileNameWithoutExtension(path);
+            if (!doc.RootElement.TryGetProperty("warheadClass", out var cls)
+                || cls.ValueKind != JsonValueKind.String)
+            {
+                undeclared.Add(stem);
+                continue;
+            }
+            var declared = MissileTypeLoader.ParseWarheadClass(stem, cls.GetString());
+            counts[declared] = counts.GetValueOrDefault(declared) + 1;
+        }
+
+        Assert.True(undeclared.Count == 0,
+            $"Missile file(s) declare no warheadClass: {string.Join(", ", undeclared)}. " +
+            "F3 makes the class a per-type decision — declare it explicitly.");
+
+        // The F3 assignment: one continuous-rod (the AIM-120D — the closed anchor's class,
+        // keeping its Pk bit-identical), six blast (the SAM/ARM/bomb family — the SEAD leg's
+        // classes), the remaining 22 fragmentation (the AAM class whose cubic tail is the
+        // F3 lever). Reclassifying a file is a model change: re-run the validation matrix
+        // and re-pin (the Track-F rule).
+        Assert.Equal(22, counts.GetValueOrDefault(WarheadClass.Fragmentation));
+        Assert.Equal(1, counts.GetValueOrDefault(WarheadClass.ContinuousRod));
+        Assert.Equal(6, counts.GetValueOrDefault(WarheadClass.Blast));
     }
 
     [Fact]

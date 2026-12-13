@@ -13,6 +13,7 @@
   "pk": 0.95,
   "proximity": 35,
   "lethalRadius": 35,
+  "warheadClass": "blast",
   "seekerRange": 110000,
   "seekerError": 10,
   "reacquireDelay": 3.0,

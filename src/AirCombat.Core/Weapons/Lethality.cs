@@ -95,12 +95,14 @@ internal sealed class Lethality
 
 
     /// <summary>
-    /// The terminal hit probability (T2.2): a function of the <b>miss distance</b>, the
-    /// warhead's lethal radius, and the target's defensive effort — not a flat coin flip.
-    /// The geometry term is <c>L²/(L² + d²)</c> (1.0 at a 0 m miss, 0.5 at one lethal
-    /// radius, 0.2 at two) — monotonic in the miss distance — scaled by the type's base Pk
-    /// (the max Pk at a 0 m miss, encoding warhead power × target fragility) and the
-    /// weather. For IR, a rear-aspect (tail-chase) shot is a good kill and gets a boost.
+    /// The terminal hit probability (T2.2, F3): a function of the <b>miss distance</b>, the
+    /// warhead's lethal radius <i>and class</i>, and the target's defensive effort — not a
+    /// flat coin flip. The geometry term is <c>L^n/(L^n + d^n)</c> (1.0 at a 0 m miss, 0.5 at
+    /// one lethal radius, and — for the fragmentation class — a cubic collapse beyond it; see
+    /// <see cref="GeometryTerm"/> and <see cref="Tuning.Warhead"/>) — monotonic in the miss
+    /// distance — scaled by the type's base Pk (the max Pk at a 0 m miss, encoding warhead
+    /// power × target fragility) and the weather. For IR, a rear-aspect (tail-chase) shot is a
+    /// good kill and gets a boost.
     ///
     /// <para>T2.2(c): the target's defensive effort acts through its <b>peak load factor</b>
     /// since launch (<see cref="Missile.TargetG"/>): <c>exp(−0.14 · max(0, g − 2))</c> —
@@ -114,8 +116,7 @@ internal sealed class Lethality
     /// </summary>
     internal double TerminalPk(Missile m, Aircraft target, double missDistance)
     {
-        var lethal = m.Type.EffectiveLethalRadius;
-        var geometry = lethal * lethal / (lethal * lethal + missDistance * missDistance);
+        var geometry = GeometryTerm(m.Type.EffectiveLethalRadius, missDistance, m.Type.WarheadClass);
         var gFactor = Math.Exp(-0.14 * Math.Max(0.0, m.TargetG - 2.0));
         var pk = m.Type.Pk * geometry * gFactor * _sim.WeatherAt(m.Pos).MissileFactor;
         if (!m.Type.IsRadarGuided)
@@ -125,18 +126,53 @@ internal sealed class Lethality
 
     /// <summary>
     /// The terminal hit probability against a (non-maneuvering) ground target (T3.2(c):
-    /// an ARM hitting a SAM site). The same geometry × base-Pk × weather model as
+    /// an ARM hitting a SAM site). The same class-aware geometry × base-Pk × weather model as
     /// <see cref="TerminalPk"/>, without the defensive-g term (a SAM site does not pull G —
     /// <c>TargetG</c> stays 1.0, so the factor would be a no-op anyway) and without the IR
     /// rear-hemisphere boost (the ARM is radar-guided; aspect does not matter to its seeker).
     /// </summary>
     internal double TerminalPkStatic(Missile m, double missDistance)
     {
-        var lethal = m.Type.EffectiveLethalRadius;
-        var geometry = lethal * lethal / (lethal * lethal + missDistance * missDistance);
+        var geometry = GeometryTerm(m.Type.EffectiveLethalRadius, missDistance, m.Type.WarheadClass);
         var gFactor = Math.Exp(-0.14 * Math.Max(0.0, m.TargetG - 2.0));
         return MathUtil.Clamp(m.Type.Pk * geometry * gFactor * _sim.WeatherAt(m.Pos).MissileFactor, 0.0, 1.0);
     }
+
+    /// <summary>
+    /// The warhead's miss-distance geometry term (T2.2, F3): <c>L^n/(L^n + d^n)</c>, which
+    /// keeps the lethal radius <c>L</c> the half-Pk distance for every class, with the
+    /// exponent <c>n</c> set by the <see cref="WarheadClass"/> (see <see cref="Tuning.Warhead"/>).
+    /// The fragmentation class uses the cubic tail — a finite frag cloud whose effective density
+    /// collapses beyond <c>L</c> faster than inverse-square. The continuous-rod and blast classes
+    /// keep the historical inverse-square term, computed as the original <c>L²/(L²+d²)</c> product
+    /// (not <c>Math.Pow</c>) so their Pk — and the closed AIM-120D anchor and the SEAD leg — are
+    /// <b>bit-identical</b> to pre-F3: F3 changes the fragmentation falloff only, leaving the
+    /// classes whose lethality range the lethal radius already carries untouched.
+    /// </summary>
+    private static double GeometryTerm(double lethal, double missDistance, WarheadClass warheadClass)
+    {
+        var n = WarheadExponent(warheadClass);
+        if (n == 2.0)
+        {
+            var l2 = lethal * lethal;
+            return l2 / (l2 + missDistance * missDistance);
+        }
+        var ln = Math.Pow(lethal, n);
+        return ln / (ln + Math.Pow(missDistance, n));
+    }
+
+    /// <summary>The geometry-term exponent for a warhead class (F3 — <see cref="Tuning.Warhead"/>).</summary>
+    private static double WarheadExponent(WarheadClass warheadClass) => warheadClass switch
+    {
+        WarheadClass.Fragmentation => Tuning.Warhead.FragmentationExponent,
+        WarheadClass.ContinuousRod => Tuning.Warhead.ContinuousRodExponent,
+        WarheadClass.Blast => Tuning.Warhead.BlastExponent,
+        // Unreachable (the enum has exactly these three, and the loader emits only named
+        // classes); an unnamed value defaults to the documented default class (fragmentation),
+        // matching MissileType.WarheadClass's and ParseWarheadClass's own default. The
+        // exhaustiveness arm an enum switch expression must carry (cf. BattleArea.SizeForEra).
+        _ => Tuning.Warhead.FragmentationExponent,
+    };
 
     /// <summary>
     /// The IR rear-hemisphere factor (T2.2): an IR missile approaching from behind the target

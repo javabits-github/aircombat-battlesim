@@ -38,6 +38,52 @@ public class WeaponsTerminalPkTests
         Assert.Equal(MissileState.Dead, m.State); // the proximity fuse must have detonated
     }
 
+    [Fact]
+    public void The_Fuze_Stays_Inert_Until_Its_Arming_Delay_Elapses()
+    {
+        // F3: the proximity fuze is armed by the setback delay — a missile that reaches the
+        // fuze radius before the fuze has armed flies past it undetonated. Every shipped type
+        // arms at launch (FuzeArmTime 0 — the gates already carry the arming, T4.3(b)), so
+        // this pins the mechanism a sourced delay would engage: inert inside the fuze radius
+        // before the delay, armed after it.
+        var sim = NewSim();
+        var type = new MissileType
+        {
+            Name = "DelayedFuze", FoxNumber = 1, IsRadarGuided = false,
+            Speed = 850, MaxRange = 28_000, LaunchRange = 8_000, LockRange = 4_000,
+            MaxAspect = 1.2, MaxTurnG = 45, Pk = 0.95, Proximity = 18,
+            SeekerRange = 4_000, SeekerError = 15,
+            FuzeArmTime = 5.0, // a representative setback delay (s)
+        };
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, -2_000, 8_000));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 0, 8_000));
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+        var m = new Missile(sim.NextId())
+        {
+            Type = type,
+            LauncherId = launcher.Id,
+            Faction = Faction.Blue,
+            TargetId = target.Id,
+            Pos = target.Pos + new Vec3(0, -10, 0), // 10 m south — inside the 18 m fuze
+            Vel = new Vec3(0, 850, 0),              // flying north, straight past it
+        };
+        sim.Missiles.Add(m);
+
+        // Unarmed: the first ticks cross the fuze radius (Age 0.1–0.3 s < 5.0 s) and the
+        // missile flies past undetonated.
+        for (var i = 0; i < 3 && m.State != MissileState.Dead; i++)
+            sim.Weapons.StepMissiles(0.1);
+        Assert.NotEqual(MissileState.Dead, m.State);
+
+        // Armed: with the fuze past its delay, the same fuze-radius crossing detonates
+        // (the missile dies on the fuze firing, whatever the Pk roll below it).
+        m.Age = type.FuzeArmTime;
+        m.Pos = target.Pos + new Vec3(0, -10, 0);
+        m.Vel = new Vec3(0, 850, 0);
+        sim.Weapons.StepMissiles(0.1);
+        Assert.Equal(MissileState.Dead, m.State);
+    }
+
     // --- Terminal Pk (T2.2: miss-distance lethality) ------------------------------
     // The terminal Pk is a function of the miss distance and the warhead's lethal radius
     // (Pk = L²/(L² + d²) × base Pk × weather, plus an IR rear-hemisphere factor), not a
@@ -120,12 +166,87 @@ public class WeaponsTerminalPkTests
             Speed = 1_500, MaxRange = 30_000, LaunchRange = 18_000, LockRange = 18_000,
             MaxAspect = 1.0, MaxTurnG = 35, Pk = 0.8, Proximity = 25, LethalRadius = 15,
             SeekerRange = 20_000, SeekerError = 30,
+            WarheadClass = WarheadClass.Fragmentation, // the radar-AAM class (mirrors arh.json/sarh.json)
         };
         var (m, t) = TerminalPair(sim, type, 25);
         var pk = sim.Weapons.TerminalPk(m, t, 25);
-        // 15²/(15²+25²) = 225/850 ≈ 0.265 → well below the base Pk: a miss, not a kill.
-        Assert.Equal(0.8 * 225.0 / 850.0, pk, 3);
+        // F3: a fragmentation warhead's cubic tail — 15³/(15³+25³) = 3375/19000 ≈ 0.178
+        // → well below the base Pk: a miss, not a kill. (Pre-F3 this was the inverse-square
+        // 225/850 ≈ 0.265; the frag class collapses faster beyond L — the F3 model change,
+        // re-derived from the class-aware geometry term.)
+        Assert.Equal(0.8 * 3375.0 / 19000.0, pk, 3);
         Assert.True(pk < 0.35 * type.Pk, $"Expected a 25 m miss to be a miss (Pk {pk:F3})");
+    }
+
+    [Fact]
+    public void Warhead_Class_Sets_The_Falloff_Shape()
+    {
+        // F3 acceptance: the terminal Pk is sensitive to the warhead class in the expected
+        // direction. Three identical radar-guided types (same lethal radius, same base Pk)
+        // differing only in class: the fragmentation cubic collapses faster beyond L than
+        // the rod/blast inverse-square (a finite frag cloud disperses; a rod ring / blast
+        // impulse carries further).
+        var sim = NewSim(); // clear weather → MissileFactor 1.0
+        const double L = 10, basePk = 0.8;
+        MissileType Classy(WarheadClass warheadClass) => new()
+        {
+            Name = "Test" + warheadClass, FoxNumber = 3, IsRadarGuided = true,
+            Speed = 1_500, MaxRange = 30_000, LaunchRange = 18_000, LockRange = 18_000,
+            MaxAspect = 1.0, MaxTurnG = 35, Pk = basePk, Proximity = 25, LethalRadius = L,
+            SeekerRange = 20_000, SeekerError = 30, WarheadClass = warheadClass,
+        };
+        var frag = Classy(WarheadClass.Fragmentation);
+        var rod = Classy(WarheadClass.ContinuousRod);
+        var blast = Classy(WarheadClass.Blast);
+
+        // At one lethal radius every class is at half Pk — L keeps its meaning as the
+        // half-Pk distance whatever the exponent (L^n/(L^n+d^n) = ½ at d = L).
+        foreach (var type in new[] { frag, rod, blast })
+        {
+            var (m, t) = TerminalPair(sim, type, L);
+            Assert.Equal(0.5 * basePk, sim.Weapons.TerminalPk(m, t, L), 9);
+        }
+
+        // Far field (d = 3L): the frag cubic collapses; rod and blast share the historical
+        // inverse-square geometry — the expected direction, with the exact model values.
+        var dFar = 3 * L;
+        var (mf, tf) = TerminalPair(sim, frag, dFar);
+        var (mr, tr) = TerminalPair(sim, rod, dFar);
+        var (mb, tb) = TerminalPair(sim, blast, dFar);
+        var fragPk = sim.Weapons.TerminalPk(mf, tf, dFar);
+        var rodPk = sim.Weapons.TerminalPk(mr, tr, dFar);
+        var blastPk = sim.Weapons.TerminalPk(mb, tb, dFar);
+        Assert.True(fragPk < rodPk,
+            $"Expected the fragmentation Pk to fall faster than the rod's at d = 3L (frag {fragPk:F4} ≥ rod {rodPk:F4})");
+        Assert.Equal(rodPk, blastPk, 9); // rod and blast are the same inverse-square geometry
+        Assert.Equal(basePk / 28.0, fragPk, 9);  // L³/(L³+(3L)³) = 1/28
+        Assert.Equal(basePk / 10.0, rodPk, 9);   // L²/(L²+(3L)²) = 1/10
+
+        // Near field (d = L/2): the frag cloud is denser than inverse-square just inside
+        // the radius — the cubic term sits marginally *above* L²/(L²+d²) there (the
+        // documented near-field effect; it reverses past L).
+        var dNear = L / 2;
+        var (mn, tn) = TerminalPair(sim, frag, dNear);
+        var (mn2, tn2) = TerminalPair(sim, rod, dNear);
+        Assert.True(sim.Weapons.TerminalPk(mn, tn, dNear) > sim.Weapons.TerminalPk(mn2, tn2, dNear),
+            "Expected the frag cloud to be denser than inverse-square just inside L");
+
+        // The rod/blast classes keep the historical product form L²/(L²+d²) exactly (the
+        // pre-F3 geometry, bit-identical for the closed AIM-120D anchor and the SEAD leg).
+        var (mh, th) = TerminalPair(sim, rod, 17);
+        Assert.Equal(basePk * 100.0 / 389.0, sim.Weapons.TerminalPk(mh, th, 17), 9);
+    }
+
+    [Fact]
+    public void Built_In_Types_Mirror_Their_Data_Files_Warhead_Classes()
+    {
+        // The built-ins are the code-side mirrors of the generic data files: the F3 class
+        // assignment — the three AAM generics are fragmentation (the small HE warheads),
+        // the SAM is blast (the large HE class).
+        Assert.Equal(WarheadClass.Fragmentation, MissileTypes.Ir.WarheadClass);
+        Assert.Equal(WarheadClass.Fragmentation, MissileTypes.Sarh.WarheadClass);
+        Assert.Equal(WarheadClass.Fragmentation, MissileTypes.Arh.WarheadClass);
+        Assert.Equal(WarheadClass.Blast, MissileTypes.Sam.WarheadClass);
     }
 
     [Fact]

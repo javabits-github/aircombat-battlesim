@@ -12,6 +12,7 @@
   "pk": 0.95,
   "proximity": 18,
   "lethalRadius": 9.0,
+  "warheadClass": "fragmentation",
   "seekerRange": 6000,
   "seekerError": 6,
   "minLaunchRange": 500,

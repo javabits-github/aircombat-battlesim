@@ -52,4 +52,19 @@ public class TuningRegistryTests
         Assert.Equal(1.0, Tuning.Guidance.LeadClosingFloor); // the lead point's time-to-go floor (fraction of speed)
         Assert.Equal(0.25, Tuning.Guidance.LeadGain); // the uncapped lead-bias commitment rate (1/s)
     }
+
+    [Fact]
+    public void The_Warhead_Values_Are_The_F3_Model_Values()
+    {
+        // F3 (warhead-class lethality): like F2, *new* model values — the class-dependent
+        // geometry-term exponents (L^n/(L^n+d^n), which keeps L the half-Pk distance).
+        // Fragmentation collapses cubic beyond L (a finite frag cloud disperses); the
+        // continuous-rod and blast classes keep the historical inverse-square geometry
+        // (their Pk — and the closed AIM-120D anchor and the SEAD leg — bit-identical).
+        // Editing one is a deliberate model change: re-run the validation matrix and
+        // re-pin the golden (the registry's own doc).
+        Assert.Equal(3.0, Tuning.Warhead.FragmentationExponent);
+        Assert.Equal(2.0, Tuning.Warhead.ContinuousRodExponent);
+        Assert.Equal(2.0, Tuning.Warhead.BlastExponent);
+    }
 }

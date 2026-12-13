@@ -179,4 +179,47 @@ public static class Tuning
         /// </summary>
         public const double LeadGain = 0.25;
     }
+
+    /// <summary>
+    /// The warhead-class lethality falloff exponents (F3): the miss-distance geometry
+    /// term <c>L^n/(L^n + d^n)</c> — which preserves the lethal radius <c>L</c> as the
+    /// half-Pk distance for every class — with the exponent <c>n</c> set by the warhead
+    /// class (<see cref="Weapons.WarheadClass"/>). A steeper exponent collapses the Pk
+    /// faster beyond <c>L</c>; a shallower one carries it further. They are <i>new</i> model
+    /// values (a deliberate F3 model change, not a B3 same-valued move): editing one re-runs
+    /// the validation matrix and re-pins the golden.
+    /// </summary>
+    public static class Warhead
+    {
+        /// <summary>
+        /// The fragmentation exponent: <b>3</b> (cubic). A fragmentation warhead's killing
+        /// mechanism is the casing-fragment cloud — a <i>finite</i> cloud that disperses, so
+        /// the effective fragment density (and the Pk) collapses beyond the nominal lethal
+        /// radius faster than inverse-square: fragments decelerate, spread, and lose lethality
+        /// with distance. The cubic tail approximates that finite reach while keeping <c>L</c>
+        /// the half-Pk distance. Near the burst (d &lt; L) the cubic term is marginally higher
+        /// than inverse-square (a dense cloud) — a small, documented near-field effect swamped
+        /// by the lethal-radius ordering at any realistic miss distance.
+        /// </summary>
+        public const double FragmentationExponent = 3.0;
+
+        /// <summary>
+        /// The continuous-rod exponent: <b>2</b> (the historical inverse-square geometry,
+        /// <c>L²/(L²+d²)</c>). A continuous-rod warhead (the AIM-120D's WDU-41/B) jets into an
+        /// expanding ring whose lethality within the ring is carried by the lethal radius; the
+        /// ring's far-field falloff matches the inverse-square term the model has always used.
+        /// Keeping it at 2 leaves the rod-class Pk — and the closed AIM-120D anchor — bit-identical.
+        /// </summary>
+        public const double ContinuousRodExponent = 2.0;
+
+        /// <summary>
+        /// The blast exponent: <b>2</b> (the historical inverse-square geometry). A large
+        /// blast/impulse warhead (the SAM / ARM / bomb class) carries its shot with a wide
+        /// lethal radius <c>L</c>; its far-field impulse falloff matches the inverse-square
+        /// term, and the fuze-class geometry that reaches it is near-field (d ≤ L), where the
+        /// exponent is second-order. Keeping it at 2 leaves the blast-class Pk — and the SEAD
+        /// leg — bit-identical.
+        /// </summary>
+        public const double BlastExponent = 2.0;
+    }
 }

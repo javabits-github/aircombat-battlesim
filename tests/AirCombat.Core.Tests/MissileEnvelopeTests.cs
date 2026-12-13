@@ -252,6 +252,8 @@ public class MissileEnvelopeTests
         Pk = t.Pk,
         Proximity = t.Proximity,
         LethalRadius = t.LethalRadius,
+        WarheadClass = t.WarheadClass, // F3: the mutation is physical (the motor) only —
+        FuzeArmTime = t.FuzeArmTime,   // the warhead class/fuze stay verbatim with the source
         SeekerRange = t.SeekerRange,
         SeekerError = t.SeekerError,
         MinLaunchRange = t.MinLaunchRange,

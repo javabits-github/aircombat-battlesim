@@ -170,6 +170,8 @@ public class MutationCheckTests
         Pk = t.Pk,
         Proximity = t.Proximity,
         LethalRadius = t.LethalRadius,
+        WarheadClass = t.WarheadClass, // F3: the mutation is physical (the motor) only — the
+        FuzeArmTime = t.FuzeArmTime,   // warhead class/fuze stay verbatim with the source type
         SeekerRange = t.SeekerRange,
         SeekerError = t.SeekerError,
         MinLaunchRange = t.MinLaunchRange,
