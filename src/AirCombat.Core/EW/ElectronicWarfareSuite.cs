@@ -72,9 +72,10 @@ public sealed class ElectronicWarfareSuite
 
     /// <summary>
     /// Countermeasures per burst. A real dispenser pops a small burst of flares/chaff, not
-    /// a single round, so a burst is a few countermeasures.
+    /// a single round, so a burst is a few countermeasures. Internal so the test suite can
+    /// pin the burst-count response against the full-burst size.
     /// </summary>
-    private const int BurstSize = 3;
+    internal const int BurstSize = 3;
 
     // Missile ids this aircraft has already bursted at. A missile is bursted at most once:
     // the old model rolled a decoy every tick a missile sat inside the 1 km shell, which at
@@ -210,9 +211,12 @@ public sealed class ElectronicWarfareSuite
             if (cm <= 0) continue;
 
             // Pop a burst of up to BurstSize countermeasures; one success roll for the burst.
+            // The burst size (what the loadout could supply, capped) feeds the F4
+            // discrimination model: a bigger burst presents more competing sources (flares) or
+            // a brighter cloud (chaff), and a depleted loadout presents a weaker burst.
             var count = Math.Min(BurstSize, cm);
             if (isIr) a.Loadout.Flares -= count; else a.Loadout.Chaff -= count;
-            if (sim.Rng.NextDouble() < DecoyProbability(m, a, est))
+            if (sim.Rng.NextDouble() < DecoyProbability(m, a, est, count))
             {
                 m.Decoyed = true;
                 m.TargetId = null;
@@ -223,10 +227,15 @@ public sealed class ElectronicWarfareSuite
     }
 
     /// <summary>
-    /// The probability that a countermeasure burst decoys an inbound missile (T2.2b): a
-    /// function of the engagement <b>geometry</b>, not a flat skill roll. Three factors,
-    /// all read from what the suite can know (the MAW estimate <paramref name="est"/> and
-    /// the missile's flight direction, its bearing-rate measurement):
+    /// The probability that a countermeasure burst decoys an inbound missile (T2.2b, F4): a
+    /// function of the engagement <b>geometry</b> and the <b>seeker type</b>, not a flat
+    /// skill roll. The geometry factors are shared; the seeker-type term is what F4 adds —
+    /// flare seduction for an IR seeker, a chaff-cloud centroid competition for a radar
+    /// seeker, each read from what the suite can know (the MAW estimate <paramref name="est"/>,
+    /// the missile's flight direction, the defender's flight state, and its loadout's burst
+    /// size <paramref name="burstCount"/>).
+    ///
+    /// <para><b>Shared geometry (T2.2b):</b></para>
     /// <list type="bullet">
     /// <item><b>Aspect</b> — where the missile is relative to the aircraft's nose. Flares
     /// work best from <i>behind</i> (the seeker sees the bright flare ahead of the
@@ -238,12 +247,38 @@ public sealed class ElectronicWarfareSuite
     /// <item><b>Range</b> — the closer the missile, the less time the seeker has to re-lock
     /// onto the decoy (×1.0 at ≥ 500 m, falling to 0 as it closes to zero).</item>
     /// </list>
+    ///
+    /// <para><b>IR seeker (Fox 1) — flare seduction (F4):</b> the geometry above modulated by
+    /// <list type="bullet">
+    /// <item><b>Altitude</b> — a cold, clean sky background lets the flare stand out as a hot
+    /// point source (<see cref="Tuning.Countermeasures.FlareAltitudeGain"/>, ramping to
+    /// <see cref="Tuning.Countermeasures.FlareAltRefAlt"/>).</item>
+    /// <item><b>Thrust</b> — an afterburning plume outshines the flare, so seduction of an
+    /// afterburning jet is harder (<see cref="Tuning.Countermeasures.FlareAfterburnerMask"/>).</item>
+    /// <item><b>Burst count</b> — more flares in the burst, more competing IR sources for the
+    /// seeker to discriminate (<see cref="Tuning.Countermeasures.FlareBurstFloor"/>, ramping to
+    /// 1.0 at a full burst); this is also how depletion bites.</item>
+    /// </list></para>
+    ///
+    /// <para><b>Radar seeker (Fox 2 SARH / Fox 3 ARH / Fox 0 command SAM) — chaff (F4):</b> the
+    /// geometry above modulated by the <b>centroid-vs-range-gate competition</b>: the burst forms
+    /// a dipole cloud whose effective RCS (<see cref="Tuning.Countermeasures.ChaffCloudRcsPerStrip"/>
+    /// per countermeasure) competes with the target's own aspect-aware RCS (G1) for the seeker's
+    /// centroid — the cloud's share of the return, <c>σ_cloud / (σ_cloud + σ_target)</c>, pulls
+    /// the track off the target. A radar seeker's discrimination on top: an <b>active</b> seeker
+    /// (fire-and-forget, Fox 3) carries ECCM — Doppler separates the decelerating, wind-drifting
+    /// cloud from the flying target (the ARH chaff-discrimination constant below); a
+    /// <b>semi-active</b> seeker (Fox 2, riding the launcher's illumination) and a <b>command-guided
+    /// SAM</b> (Fox 0, its fire-control track) lack it and are fully pulled (×1.0).</para>
+    ///
     /// The base burst success rate is 0.55 and skill multiplies the result modestly
-    /// (×1.0…1.2): a good pilot times the burst better, but geometry dominates. The result
-    /// is clamped to [0, 1]. No RNG here — the one success roll stays where it was, so the
-    /// determinism contract (fixed RNG stream) is preserved.
+    /// (×1.0…1.2): a good pilot times the burst better, but geometry and the seeker type
+    /// dominate. The result is clamped to [0, 1]. No RNG here — the one success roll stays
+    /// where it was, so the determinism contract (fixed RNG stream) is preserved.
+    /// <paramref name="burstCount"/> is the countermeasures actually in the burst (the
+    /// loadout's supply, capped at <see cref="BurstSize"/>); it is ≥ 1 on the deployment path.
     /// </summary>
-    internal static double DecoyProbability(Missile m, Aircraft a, Vec3 est)
+    internal static double DecoyProbability(Missile m, Aircraft a, Vec3 est, int burstCount)
     {
         var toMissile = est - a.Pos;
         if (toMissile.Length < 1e-6) return 0.0;
@@ -261,8 +296,30 @@ public sealed class ElectronicWarfareSuite
         var angleOffFactor = 1.0 - 0.25 * closing;                  // 0.75 .. 1.0
         var rangeFactor = Math.Min(1.0, toMissile.Length / 500.0);  // 0 .. 1
         var skillFactor = 1.0 + 0.2 * a.Skill;                      // 1.0 .. 1.2
+        var geometry = 0.55 * aspectFactor * angleOffFactor * rangeFactor * skillFactor;
 
-        return MathUtil.Clamp(0.55 * aspectFactor * angleOffFactor * rangeFactor * skillFactor, 0.0, 1.0);
+        if (!m.Type.IsRadarGuided)
+        {
+            // IR seeker (Fox 1): flare seduction. Altitude (cold background), thrust (an
+            // afterburning plume outshines the flare), and the burst's flare count (more
+            // competing sources, harder discrimination — and depletion weakens the burst).
+            var altitudeFactor = 1.0 + Tuning.Countermeasures.FlareAltitudeGain
+                * Math.Min(1.0, a.Altitude / Tuning.Countermeasures.FlareAltRefAlt);
+            var thrustFactor = a.Afterburner ? Tuning.Countermeasures.FlareAfterburnerMask : 1.0;
+            var burstFraction = (burstCount - 1) / (double)(BurstSize - 1); // 0 at one flare, 1 at a full burst
+            var burstFactor = Tuning.Countermeasures.FlareBurstFloor
+                + (1.0 - Tuning.Countermeasures.FlareBurstFloor) * burstFraction;
+            return MathUtil.Clamp(geometry * altitudeFactor * thrustFactor * burstFactor, 0.0, 1.0);
+        }
+
+        // Radar seeker (Fox 2/3/0): the chaff cloud's centroid competition. The cloud's RCS
+        // share of the total return (cloud + the target's own aspect-aware RCS) pulls the
+        // seeker's centroid off the target; an active seeker's ECCM discriminates the cloud.
+        var sigmaCloud = burstCount * Tuning.Countermeasures.ChaffCloudRcsPerStrip;
+        var sigmaTarget = a.Model.RcsAt(Math.Acos(cosAspect)); // 0 = nose-on, π = astern (the missile's aspect)
+        var cloudShare = sigmaCloud / (sigmaCloud + sigmaTarget);
+        var seekerFactor = m.Type.IsFireAndForget ? Tuning.Countermeasures.ArhChaffDiscrimination : 1.0;
+        return MathUtil.Clamp(geometry * cloudShare * seekerFactor, 0.0, 1.0);
     }
 
     /// <summary>

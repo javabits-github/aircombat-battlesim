@@ -67,4 +67,19 @@ public class TuningRegistryTests
         Assert.Equal(2.0, Tuning.Warhead.ContinuousRodExponent);
         Assert.Equal(2.0, Tuning.Warhead.BlastExponent);
     }
+
+    [Fact]
+    public void The_Countermeasure_Values_Are_The_F4_Model_Values()
+    {
+        // F4 (countermeasure discrimination): like F2/F3, *new* model values — the
+        // per-seeker-type flare-seduction / chaff-cloud constants (the EW suite's
+        // DecoyProbability). Editing one is a deliberate model change: re-run the
+        // validation matrix and re-pin the golden (the registry's own doc).
+        Assert.Equal(0.25, Tuning.Countermeasures.FlareAltitudeGain);    // flare seduction's altitude gain (cold background)
+        Assert.Equal(10_000.0, Tuning.Countermeasures.FlareAltRefAlt);   // the altitude at which that gain saturates (m)
+        Assert.Equal(0.65, Tuning.Countermeasures.FlareAfterburnerMask); // an afterburning plume outshines the flare
+        Assert.Equal(0.70, Tuning.Countermeasures.FlareBurstFloor);      // the one-flare burst's seduction multiplier
+        Assert.Equal(8.0, Tuning.Countermeasures.ChaffCloudRcsPerStrip); // the chaff cloud's RCS per countermeasure (m²)
+        Assert.Equal(0.25, Tuning.Countermeasures.ArhChaffDiscrimination);   // the ARH seeker's ECCM discrimination
+    }
 }

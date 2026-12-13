@@ -152,20 +152,21 @@ internal static class MatrixPins
             // deferred to the Phase 5 epoch boundary (decision point 1), the nightly
             // included; this entry's 100-seed counterpart is re-measured with them.
             [(PrSubsetSeeds, CanonicalEngagements.F16vMig29.Name)] = new(
-                // F3 (2026-12-12, 20 seeds): the warhead-class lethality — fragmentation's
-                // cubic falloff (denser inside one lethal radius, thinner beyond it) — dips
-                // this leg's frag/IR Pk. The AIM-9X (frag) falls under its band floor
-                // (0.02976, 5/168), adding the AIM-9X Pk guard; its anchor stays open (far
-                // under the 0.1 floor). The AIM-120D (continuous-rod, geometry bit-identical
-                // to pre-F3) stays over its band ceiling (0.13472, 26/193 — a coupled-dynamics
-                // dip from F2's 0.15625 as the MiG-29's frag missiles weaken and re-shape the
-                // merge) and stays over the 0.1 anchor floor (the anchor holds closed at the
-                // subset). The Blue kill rate stays over its ceiling (3.9) and the R-27 stays
-                // dead (142 shots, 0 damaging hits — the C1/C2/C7 dynamics-dependence). The
-                // anchor set is unchanged (AIM-9X, R-27, R-73 open). Re-derived from this
-                // run's found set (the F-track mid-epoch convention; the 100-seed table stays
-                // deferred to the Phase 5 epoch boundary).
-                Guards: ["Blue kill rate", "Dead weapon (R-27)", "Pk (AIM-120D)", "Pk (AIM-9X)"],
+                // F4 (2026-12-12, 20 seeds): countermeasure discrimination replaces the flat
+                // burst roll with per-seeker physics — flare seduction (aspect × altitude ×
+                // thrust × burst count) for the IR types, the chaff-cloud centroid competition
+                // (with the active seeker's ECCM) for the radar types — so every missile's
+                // decoy probability moves and the Pk / kill rates re-shape with it. The guard
+                // set grows by two: the R-73 (IR) dips under its band floor (0.00966, 2/207)
+                // and the Red kill rate climbs over its ceiling (1.15 vs 1.14 — the re-shaped
+                // merge favors Red). The Blue kill rate stays over its ceiling (3.85 vs
+                // 3.732), the AIM-120D (ARH) stays over its ceiling (0.14211, 27/190), the
+                // AIM-9X (IR) stays over its ceiling (0.06081, 9/148), and the R-27 stays dead
+                // (145 shots, 0 damaging hits — the C1/C2/C7 dynamics-dependence). The anchor
+                // set is unchanged (AIM-9X, R-27, R-73 open — the terminal Pk roll). Re-derived
+                // from this run's found set (the F-track mid-epoch convention; the 100-seed
+                // table + bands stay deferred to the Phase 5 epoch boundary).
+                Guards: ["Blue kill rate", "Dead weapon (R-27)", "Pk (AIM-120D)", "Pk (AIM-9X)", "Pk (R-73)", "Red kill rate"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",
@@ -178,21 +179,23 @@ internal static class MatrixPins
                 Anchors: ["Anchor kill ratio", "Anchor median time-to-first-kill"]),
 
             [(PrSubsetSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
-                // F3 (2026-12-12, 20 seeds): the warhead-class lethality re-shapes this
-                // leg's 20-seed picture — a coarse instrument, so 20-battle sampling scatter
-                // rides on top of the model change (the 100-seed authority barely moved:
-                // AIM-9X 0.078 → 0.079, R-77 flat, R-73 0.007 → 0.004). The AIM-9X (frag)
-                // climbs over its band ceiling *and* the 0.1 anchor floor (0.1055, 23/218) —
-                // its anchor closes *at the subset only* (near-field densification of the
-                // cubic falloff + sampling; the 100-seed baseline keeps it open, deferred).
-                // The R-77 (frag) climbs over its band ceiling (0.04013, 12/299), adding its
-                // guard; the R-73 (frag) dips under its floor (0.00722, 2/277) as before. The
-                // Red kill rate climbs over its ceiling (1/battle — the first-fifth seed slice
-                // is Red-kill-heavy). The AIM-120D (rod) stays in band + closed (as F2). The
-                // anchor set narrows to R-73 + R-77. Re-derived from this run's found set.
-                Guards: ["Pk (AIM-9X)", "Pk (R-73)", "Pk (R-77)", "Red kill rate"],
+                // F4 (2026-12-12, 20 seeds): countermeasure discrimination re-shapes this
+                // leg's decoy outcomes. The AIM-9X (IR) falls back into its band (0.05381,
+                // 12/223) — its guard clears — but drops under the 0.1 anchor floor, so its
+                // anchor re-opens (the flare-seduction model moves the IR decoy rate enough
+                // to shift the terminal Pk). The AIM-120D (ARH) climbs over its band ceiling
+                // (0.14976, 31/207 — the active seeker's ECCM trims its chaff decoy rate),
+                // taking the AIM-9X's place in the guard set. The R-77 (0.03636, 10/275) and
+                // the R-73 (0.01556, 4/257 — over its ceiling now, not under its floor as at
+                // F3) stay over their ceilings; the Red kill rate stays over its ceiling
+                // (0.85 vs 0.816 — the first-fifth seed slice is Red-kill-heavy). The anchor
+                // set widens to AIM-9X + R-73 + R-77. Re-derived from this run's found set
+                // (the F-track mid-epoch convention; the 100-seed table + bands stay deferred
+                // to the Phase 5 epoch boundary).
+                Guards: ["Pk (AIM-120D)", "Pk (R-73)", "Pk (R-77)", "Red kill rate"],
                 Anchors:
                 [
+                    "Anchor Pk (AIM-9X)",
                     "Anchor Pk (R-73)",
                     "Anchor Pk (R-77)",
                 ]),

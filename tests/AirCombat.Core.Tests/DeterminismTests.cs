@@ -212,8 +212,17 @@ public class DeterminismTests
     /// with lead computation, and a commitment the energy state cannot pay for bleeds the
     /// missile out before it reaches the intercept) and deterministic — the same-seed
     /// determinism canary still passes — so the new golden is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-12 for F4 (countermeasure discrimination): the countermeasure
+    /// roll is no longer one flat burst probability — an IR seeker is now seduced by flares
+    /// (aspect × altitude × thrust × burst count) and a radar seeker faces the chaff-cloud
+    /// centroid competition (the cloud's RCS share against the target's own aspect-aware RCS,
+    /// with an active seeker's ECCM discriminating the decelerating cloud). Every IR/SARH/ARH
+    /// decoy outcome in the battle shifts — the event sequence and the end state move — and
+    /// the fingerprint moved. The change is intended (countermeasures as per-seeker-type
+    /// physics) and deterministic — the same-seed determinism canary still passes — so the
+    /// new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "d60bc1535e80efcde168f3e85e7f514903ffc94ecb3eea3f5f4e0d417ca4fad2";
+    private const string ModernBattleGolden = "32977596bc0de91d27e18a84ec75d92c4af6b31f8add66bf9fc6c55aa00511ca";
 
     [Fact]
     [Trait("Category", "Slow")]

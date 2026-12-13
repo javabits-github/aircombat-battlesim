@@ -222,4 +222,77 @@ public static class Tuning
         /// </summary>
         public const double BlastExponent = 2.0;
     }
+
+    /// <summary>
+    /// The countermeasure-discrimination constants (F4): the per-seeker-type model that
+    /// replaces the single flat burst-probability with physics — flare seduction as a
+    /// function of the burst's aspect/altitude/thrust/count, and chaff as a centroid-vs-
+    /// range-gate competition whose brightness share is read against the target's own
+    /// (aspect-aware) RCS, with an active-seeker ECCM discrimination. They are <i>new</i>
+    /// model values (a deliberate F4 model change, not a B3 same-valued move): editing one
+    /// re-runs the validation matrix and re-pins the golden.
+    /// </summary>
+    public static class Countermeasures
+    {
+        /// <summary>
+        /// The flare-altitude gain: <b>0.25</b>. Flare seduction of an IR seeker improves
+        /// with altitude — a cold, clean sky background and thin, dry air (less IR
+        /// attenuation over the terminal path, less ground-clutter masking) let the flare
+        /// stand out as a clean, hot point source the seeker's amplitude tracker locks onto.
+        /// The factor ramps from 1.0 at sea level to <c>1 + gain</c> at
+        /// <see cref="FlareAltRefAlt"/>, then saturates. An engineering estimate (the
+        /// background-contrast mechanism), not a sourced per-type number.
+        /// </summary>
+        public const double FlareAltitudeGain = 0.25;
+
+        /// <summary>
+        /// The flare-altitude reference altitude (m): <b>10 000</b>. The altitude at which
+        /// the <see cref="FlareAltitudeGain"/> saturates (above it, no further gain).
+        /// </summary>
+        public const double FlareAltRefAlt = 10_000.0;
+
+        /// <summary>
+        /// The afterburner mask: <b>0.65</b>. An afterburning target's plume is a far brighter
+        /// IR source than a flare, so the flare must outshine it to win the seeker's
+        /// amplitude discrimination — seduction of an afterburning jet is harder. The factor
+        /// multiplies the flare burst's success by this when the defender has the afterburner
+        /// lit (dry thrust: 1.0). An engineering estimate (the plume-masking mechanism).
+        /// </summary>
+        public const double FlareAfterburnerMask = 0.65;
+
+        /// <summary>
+        /// The flare-burst floor: <b>0.70</b>. The seduction multiplier of the smallest burst
+        /// (one flare). A burst presents several competing IR sources to the seeker — the more
+        /// flares, the harder the discrimination — so the factor ramps linearly from this floor
+        /// at one flare to 1.0 at a full burst (the EW suite's burst size). It is also how
+        /// depletion bites: an aircraft down to its last flares presents a weaker burst, so its
+        /// IR Pk rises late in a battle.
+        /// </summary>
+        public const double FlareBurstFloor = 0.70;
+
+        /// <summary>
+        /// The chaff-cloud RCS per dispensed countermeasure: <b>8 m²</b>. A chaff burst forms a
+        /// dipole cloud whose resonance-scattering cross-section outshines the airframe it
+        /// protects — the seeker's centroid tracker is pulled toward the brighter cloud. Each
+        /// countermeasure in the burst contributes this much effective RCS (an engineering
+        /// abstraction of a resonance-sized dipole sub-cloud; a full burst's cloud dominates a
+        /// conventional airframe's ~1–10 m² return). The cloud's share of the total return,
+        /// <c>σ_cloud / (σ_cloud + σ_target)</c>, is the centroid competition; the target's own
+        /// aspect-aware RCS (G1) is the denominator, so a brighter target resists the pull.
+        /// </summary>
+        public const double ChaffCloudRcsPerStrip = 8.0;
+
+        /// <summary>
+        /// The active-seeker chaff discrimination: <b>0.25</b>. An active-radar seeker (Fox 3,
+        /// fire-and-forget) carries ECCM — Doppler processing separates the chaff cloud, which
+        /// decelerates rapidly under drag and drifts with the wind, from the target, which keeps
+        /// flying at speed; the cloud is discriminated and the missile stays on the target. A
+        /// semi-active seeker (Fox 2 — riding the launcher's illumination with a simpler tracker)
+        /// and a command-guided SAM (Fox 0 — its fire-control track) lack that discrimination and
+        /// are fully pulled by a bright cloud (factor 1.0). This is the per-seeker-type
+        /// discrimination the F0 baseline already hinted at (the ARH R-77 decoyed ~0.8% vs the
+        /// SARH R-27 ~30%); F4 makes it an explicit model term rather than pure geometry.
+        /// </summary>
+        public const double ArhChaffDiscrimination = 0.25;
+    }
 }

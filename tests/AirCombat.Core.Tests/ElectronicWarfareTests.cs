@@ -175,8 +175,8 @@ public class ElectronicWarfareTests
         // Same range (800 m), same closing velocity, mirrored aspect.
         var mFront = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0), a.Id);
         var mRear = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, -800, 8_000), new Vec3(0, 100, 0), a.Id);
-        var front = ElectronicWarfareSuite.DecoyProbability(mFront, a, mFront.Pos);
-        var rear = ElectronicWarfareSuite.DecoyProbability(mRear, a, mRear.Pos);
+        var front = ElectronicWarfareSuite.DecoyProbability(mFront, a, mFront.Pos, ElectronicWarfareSuite.BurstSize);
+        var rear = ElectronicWarfareSuite.DecoyProbability(mRear, a, mRear.Pos, ElectronicWarfareSuite.BurstSize);
         Assert.True(rear > front,
             $"Expected the rear-aspect IR shot to be easier to decoy (rear {rear:F3} ≤ front {front:F3})");
         Assert.Equal(3.0 * front, rear, 9); // the aspect factor is ×1.5 / ×0.5
@@ -208,8 +208,8 @@ public class ElectronicWarfareTests
             IrPhysics.SignatureAspect(headOn.Pos, defender.Pos, defender.Heading), 1.0);
 
         // The flare side: the defender's burst success probability at each geometry.
-        var pTail = ElectronicWarfareSuite.DecoyProbability(tailChase, defender, tailChase.Pos);
-        var pHeadOn = ElectronicWarfareSuite.DecoyProbability(headOn, defender, headOn.Pos);
+        var pTail = ElectronicWarfareSuite.DecoyProbability(tailChase, defender, tailChase.Pos, ElectronicWarfareSuite.BurstSize);
+        var pHeadOn = ElectronicWarfareSuite.DecoyProbability(headOn, defender, headOn.Pos, ElectronicWarfareSuite.BurstSize);
 
         Assert.Equal(MissileTypes.Ir.LockRange, lockTail, 9); // tail chase: the plume faces the launcher — full lock
         Assert.Equal(0.4 * MissileTypes.Ir.LockRange, lockHeadOn, 9); // head-on: the cold nose — 0.4× lock
@@ -225,8 +225,8 @@ public class ElectronicWarfareTests
         var a = NewDefender(sim);
         var mFront = InboundMissile(sim, MissileTypes.Sarh, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0), a.Id);
         var mRear = InboundMissile(sim, MissileTypes.Sarh, new Vec3(0, -800, 8_000), new Vec3(0, 100, 0), a.Id);
-        var front = ElectronicWarfareSuite.DecoyProbability(mFront, a, mFront.Pos);
-        var rear = ElectronicWarfareSuite.DecoyProbability(mRear, a, mRear.Pos);
+        var front = ElectronicWarfareSuite.DecoyProbability(mFront, a, mFront.Pos, ElectronicWarfareSuite.BurstSize);
+        var rear = ElectronicWarfareSuite.DecoyProbability(mRear, a, mRear.Pos, ElectronicWarfareSuite.BurstSize);
         Assert.True(front > rear,
             $"Expected the front-aspect radar shot to be easier to decoy (front {front:F3} ≤ rear {rear:F3})");
         Assert.Equal(3.0 * rear, front, 9); // the aspect factor is ×1.5 / ×0.5
@@ -240,8 +240,8 @@ public class ElectronicWarfareTests
         // Same aspect (dead ahead) and same closing velocity; only the range differs.
         var far = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0), a.Id);
         var near = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, 250, 8_000), new Vec3(0, -100, 0), a.Id);
-        var pFar = ElectronicWarfareSuite.DecoyProbability(far, a, far.Pos);
-        var pNear = ElectronicWarfareSuite.DecoyProbability(near, a, near.Pos);
+        var pFar = ElectronicWarfareSuite.DecoyProbability(far, a, far.Pos, ElectronicWarfareSuite.BurstSize);
+        var pNear = ElectronicWarfareSuite.DecoyProbability(near, a, near.Pos, ElectronicWarfareSuite.BurstSize);
         Assert.True(pNear < pFar, $"Expected the closer missile to be harder to decoy (near {pNear:F3} ≥ far {pFar:F3})");
         Assert.Equal(0.5 * pFar, pNear, 9); // range factor: min(1, 250/500) = 0.5 vs 1.0
     }
@@ -254,8 +254,8 @@ public class ElectronicWarfareTests
         // Same position (dead ahead), same speed: one flies at the defender, one across.
         var closing = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0), a.Id);
         var crossing = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, 800, 8_000), new Vec3(100, 0, 0), a.Id);
-        var pClosing = ElectronicWarfareSuite.DecoyProbability(closing, a, closing.Pos);
-        var pCrossing = ElectronicWarfareSuite.DecoyProbability(crossing, a, crossing.Pos);
+        var pClosing = ElectronicWarfareSuite.DecoyProbability(closing, a, closing.Pos, ElectronicWarfareSuite.BurstSize);
+        var pCrossing = ElectronicWarfareSuite.DecoyProbability(crossing, a, crossing.Pos, ElectronicWarfareSuite.BurstSize);
         Assert.True(pCrossing > pClosing,
             $"Expected the crossing missile to be easier to decoy (crossing {pCrossing:F3} ≤ closing {pClosing:F3})");
         Assert.Equal(pClosing / 0.75, pCrossing, 9); // the angle-off factor is ×0.75 / ×1.0
@@ -270,8 +270,8 @@ public class ElectronicWarfareTests
         // Same geometry for both (dead side, crossing): only the skill differs.
         var mLow = InboundMissile(sim, MissileTypes.Ir, new Vec3(800, 0, 8_000), new Vec3(100, 0, 0), aLow.Id);
         var mHigh = InboundMissile(sim, MissileTypes.Ir, new Vec3(800, 0, 8_000), new Vec3(100, 0, 0), aHigh.Id);
-        var pLow = ElectronicWarfareSuite.DecoyProbability(mLow, aLow, mLow.Pos);
-        var pHigh = ElectronicWarfareSuite.DecoyProbability(mHigh, aHigh, mHigh.Pos);
+        var pLow = ElectronicWarfareSuite.DecoyProbability(mLow, aLow, mLow.Pos, ElectronicWarfareSuite.BurstSize);
+        var pHigh = ElectronicWarfareSuite.DecoyProbability(mHigh, aHigh, mHigh.Pos, ElectronicWarfareSuite.BurstSize);
         Assert.Equal(1.2 * pLow, pHigh, 9); // the skill factor is ×1.0 / ×1.2
     }
 
@@ -291,9 +291,141 @@ public class ElectronicWarfareTests
         foreach (var (type, pos, vel) in cases)
         {
             var m = InboundMissile(sim, type, pos, vel, a.Id);
-            var p = ElectronicWarfareSuite.DecoyProbability(m, a, m.Pos);
+            var p = ElectronicWarfareSuite.DecoyProbability(m, a, m.Pos, ElectronicWarfareSuite.BurstSize);
             Assert.InRange(p, 0.0, 1.0); // the failure message prints the value and bounds
         }
+    }
+
+    // --- F4: countermeasure discrimination by seeker type ---------------------------
+    // F4 replaces the single flat burst-probability with per-seeker physics. An IR seeker
+    // (Fox 1) is seduced by flares — aspect × altitude (a cold sky background) × thrust (an
+    // afterburning plume outshines the flare) × burst count (more competing sources, and a
+    // depleted loadout presents a weaker burst). A radar seeker's chaff is a centroid-vs-
+    // range-gate competition: the cloud's RCS share of the return pulls the track off the
+    // target, and an active seeker's ECCM discriminates the decelerating cloud from the
+    // flying target. Acceptance: the IR Pk responds to aspect and flare count; the SARH Pk
+    // responds to chaff and geometry. The ratios below are exact because every compared
+    // pair holds the other factors constant.
+
+    [Fact]
+    public void The_Flare_Burst_Size_Responds()
+    {
+        // IR Pk responds to the flare count: a bigger burst presents more competing IR
+        // sources, so it is harder to discriminate — and a depleted loadout (fewer flares
+        // left) presents a weaker burst, so the IR Pk rises late in a battle.
+        var sim = NewSim();
+        var a = NewDefender(sim);
+        var m = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, -800, 8_000), new Vec3(0, 100, 0), a.Id);
+        var p1 = ElectronicWarfareSuite.DecoyProbability(m, a, m.Pos, 1);
+        var p2 = ElectronicWarfareSuite.DecoyProbability(m, a, m.Pos, 2);
+        var p3 = ElectronicWarfareSuite.DecoyProbability(m, a, m.Pos, ElectronicWarfareSuite.BurstSize);
+        Assert.True(p1 < p2 && p2 < p3,
+            $"The burst count must respond monotonically (1:{p1:F3} 2:{p2:F3} 3:{p3:F3})");
+        // The ramp is linear from the floor (one flare) to 1.0 (a full burst): one flare is
+        // FlareBurstFloor of a full burst's seduction.
+        Assert.Equal(Tuning.Countermeasures.FlareBurstFloor * p3, p1, 9);
+    }
+
+    [Fact]
+    public void An_Afterburning_Plume_Outshines_The_Flares()
+    {
+        // IR seduction of an afterburning jet is harder: the plume is a far brighter IR
+        // source than the flare, so the flare must outshine it to win the amplitude
+        // discrimination (FlareAfterburnerMask). Dry thrust is the baseline.
+        var sim = NewSim();
+        var aDry = NewDefender(sim);
+        var aAb = NewDefender(sim);
+        aAb.Afterburner = true;
+        var m = InboundMissile(sim, MissileTypes.Ir, new Vec3(0, -800, 8_000), new Vec3(0, 100, 0), aDry.Id);
+        var pDry = ElectronicWarfareSuite.DecoyProbability(m, aDry, m.Pos, ElectronicWarfareSuite.BurstSize);
+        var pAb = ElectronicWarfareSuite.DecoyProbability(m, aAb, m.Pos, ElectronicWarfareSuite.BurstSize);
+        Assert.True(pAb < pDry,
+            $"The afterburning defender must be harder to seduce (ab {pAb:F3} ≥ dry {pDry:F3})");
+        Assert.Equal(Tuning.Countermeasures.FlareAfterburnerMask * pDry, pAb, 9);
+    }
+
+    [Fact]
+    public void Flares_Seduce_Better_With_Altitude()
+    {
+        // A cold, clean sky background at altitude lets the flare stand out as a hot point
+        // source (FlareAltitudeGain, saturating at FlareAltRefAlt); near the ground the
+        // warm background and ground clutter mask it.
+        var sim = NewSim();
+        var aLow = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 2_000));
+        var aHigh = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 12_000));
+        sim.Aircraft.Add(aLow); sim.Aircraft.Add(aHigh);
+        // Each defender gets its own missile at the *same relative* offset (800 m astern,
+        // at the defender's own altitude), so the line-of-sight geometry is identical and
+        // only the defender's altitude — hence the background-contrast factor — differs.
+        var mLow = InboundMissile(sim, MissileTypes.Ir, aLow.Pos + new Vec3(0, -800, 0), new Vec3(0, 100, 0), aLow.Id);
+        var mHigh = InboundMissile(sim, MissileTypes.Ir, aHigh.Pos + new Vec3(0, -800, 0), new Vec3(0, 100, 0), aHigh.Id);
+        var pLow = ElectronicWarfareSuite.DecoyProbability(mLow, aLow, mLow.Pos, ElectronicWarfareSuite.BurstSize);
+        var pHigh = ElectronicWarfareSuite.DecoyProbability(mHigh, aHigh, mHigh.Pos, ElectronicWarfareSuite.BurstSize);
+        Assert.True(pHigh > pLow,
+            $"Altitude must help the flare (high {pHigh:F3} ≤ low {pLow:F3})");
+        // The gain saturates above the reference altitude: 2000 m is at 0.2 of the ramp,
+        // 12000 m is saturated — the ratio is (1 + gain) / (1 + 0.2 * gain).
+        var gain = Tuning.Countermeasures.FlareAltitudeGain;
+        Assert.Equal(pLow * (1.0 + gain) / (1.0 + 0.2 * gain), pHigh, 9);
+    }
+
+    [Fact]
+    public void The_Chaff_Burst_Size_Responds()
+    {
+        // SARH Pk responds to the chaff: a bigger burst is a brighter cloud, so its share
+        // of the total return (cloud vs the target's own RCS) grows and the centroid is
+        // pulled further off the target.
+        var sim = NewSim();
+        var a = NewDefender(sim);
+        var m = InboundMissile(sim, MissileTypes.Sarh, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0), a.Id);
+        var p1 = ElectronicWarfareSuite.DecoyProbability(m, a, m.Pos, 1);
+        var p2 = ElectronicWarfareSuite.DecoyProbability(m, a, m.Pos, 2);
+        var p3 = ElectronicWarfareSuite.DecoyProbability(m, a, m.Pos, ElectronicWarfareSuite.BurstSize);
+        Assert.True(p1 < p2 && p2 < p3,
+            $"The chaff burst count must respond monotonically (1:{p1:F3} 2:{p2:F3} 3:{p3:F3})");
+        // The cloud share is σ_cloud/(σ_cloud + σ_target) with σ_target = 1 (the fixture's
+        // RCS): 8/9 → 16/17 → 24/25, so a full burst is (24/25)/(8/9) of a single strip.
+        Assert.Equal(p1 * 27.0 / 25.0, p3, 9);
+    }
+
+    [Fact]
+    public void The_Active_Seeker_Discriminates_The_Cloud()
+    {
+        // The per-seeker-type discrimination: an active seeker (Fox 3, fire-and-forget)
+        // carries ECCM — Doppler separates the decelerating, wind-drifting cloud from the
+        // target that keeps flying at speed — so the same chaff burst pulls it far less
+        // than the semi-active seeker (Fox 2). This is the F0 baseline's headline made
+        // explicit (the ARH decoyed ~0.8% vs the SARH ~30%): F4 turns it from pure
+        // geometry into an explicit model term.
+        var sim = NewSim();
+        var a = NewDefender(sim);
+        var mSarh = InboundMissile(sim, MissileTypes.Sarh, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0), a.Id);
+        var mArh = InboundMissile(sim, MissileTypes.Arh, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0), a.Id);
+        var pSarh = ElectronicWarfareSuite.DecoyProbability(mSarh, a, mSarh.Pos, ElectronicWarfareSuite.BurstSize);
+        var pArh = ElectronicWarfareSuite.DecoyProbability(mArh, a, mArh.Pos, ElectronicWarfareSuite.BurstSize);
+        Assert.True(pArh < pSarh,
+            $"The active seeker must discriminate the cloud (arh {pArh:F3} ≥ sarh {pSarh:F3})");
+        Assert.Equal(Tuning.Countermeasures.ArhChaffDiscrimination * pSarh, pArh, 9);
+    }
+
+    [Fact]
+    public void A_Brighter_Target_Resists_The_Cloud()
+    {
+        // The centroid competition's other side: the cloud's pull is its *share* of the
+        // total return, so a target with a larger (brighter) RCS — the aspect-aware RCS of
+        // G1 — competes harder and resists the pull. Same cloud, same geometry, only the
+        // target's RCS differs.
+        var sim = NewSim();
+        var aConv = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(rcs: 1.0));
+        var aBright = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(rcs: 24.0));
+        sim.Aircraft.Add(aConv); sim.Aircraft.Add(aBright);
+        var m = InboundMissile(sim, MissileTypes.Sarh, new Vec3(0, 800, 8_000), new Vec3(0, -100, 0), aConv.Id);
+        var pConv = ElectronicWarfareSuite.DecoyProbability(m, aConv, m.Pos, ElectronicWarfareSuite.BurstSize);
+        var pBright = ElectronicWarfareSuite.DecoyProbability(m, aBright, m.Pos, ElectronicWarfareSuite.BurstSize);
+        Assert.True(pBright < pConv,
+            $"A brighter target must resist the cloud (bright {pBright:F3} ≥ conv {pConv:F3})");
+        // Full-burst cloud = 24 m²: share 24/(24+1) = 0.96 conventional vs 24/(24+24) = 0.5.
+        Assert.Equal(pConv * 25.0 / 48.0, pBright, 9); // 0.5 / 0.96 = 25/48
     }
 
     // --- X10: the MAW / RWR position estimates (R8) --------------------------------
