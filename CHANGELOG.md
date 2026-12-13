@@ -3,6 +3,60 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **F4 — countermeasure discrimination: flare seduction + chaff-cloud competition**
+      (2026-12-12, code `a47451b`). The fifth unit of Track F: flares and chaff
+      worked as a single flat burst probability — one decoy roll — not as physics.
+      **The model:** `DecoyProbability` keeps the shared T2.2b geometry terms
+      (aspect — flares favor the rear hemisphere, angle-off, range, a modest skill
+      multiplier) and adds a seeker-type term. **IR seeker (Fox 1) — flare
+      seduction:** an altitude factor (a cold, clean sky background lets the flare
+      stand out as a hot point source — `FlareAltitudeGain` 0.25, ramping to
+      `FlareAltRefAlt` 10 km), a thrust factor (an afterburning plume outshines the
+      flare, so seduction of an afterburning jet is harder —
+      `FlareAfterburnerMask` 0.65), and a burst-count factor (more flares, more
+      competing IR sources for the seeker to discriminate — `FlareBurstFloor` 0.70 →
+      1.0 at a full burst; this is also how depletion bites: a depleted loadout
+      presents a weaker burst). **Radar seeker (Fox 2 SARH / Fox 3 ARH / Fox 0
+      command SAM) — chaff:** the centroid-vs-range-gate competition — a burst forms
+      a dipole cloud whose effective RCS (`ChaffCloudRcsPerStrip` 8.0 m² per
+      countermeasure) competes with the target's own aspect-aware RCS (G1) for the
+      seeker's centroid — the cloud's share `σ_cloud/(σ_cloud + σ_target)` pulls the
+      track off the target — plus an active-seeker discrimination: fire-and-forget
+      (Fox 3) carries ECCM (Doppler separates the decelerating, wind-drifting cloud
+      from the flying target — `ArhChaffDiscrimination` 0.25), while semi-active
+      (Fox 2, riding the launcher's illumination) and command-guided SAM (Fox 0, its
+      fire-control track) lack it and are fully pulled (×1.0). **The six constants
+      are new model values** in `Tuning.Countermeasures` (pinned; editing one
+      re-runs the validation matrix and re-pins the golden); **no new `MissileType`
+      data** — the seeker taxonomy derives from the existing `FoxNumber` /
+      `IsRadarGuided` / `IsFireAndForget` flags; `DecoyProbability` gains a
+      `burstCount` argument and stays pure (the single success roll stays in
+      `DeployCountermeasures`), so the determinism contract is preserved.
+      **Acceptance #1 met — discrimination moves IR/SARH Pk in the expected
+      direction** (the abort clause does not fire): at the unit level the IR decoy
+      probability responds to aspect (rear ×1.5 / front ×0.5), altitude, thrust, and
+      flare count, and the radar decoy probability responds to chaff count and the
+      cloud-vs-target RCS geometry, with the active seeker discriminating the cloud
+      (ARH < SARH at the same geometry); at the battle level every IR/SARH/ARH decoy
+      outcome shifts. The WWII (guns-only, no missiles) and SEAD (AGM-88 targets
+      ground emitters — no aircraft-decoy path) legs are byte-identical — confirmed
+      by the 20-seed matrix (both legs pass, pins unchanged). **Golden re-pinned**
+      (`d60bc153…` → `32977596…`): the canonical ModernBattle's event sequence and
+      end state move — every decoy roll now reads the seeker-type model — an
+      intended and deterministic change (the same-seed determinism canary still
+      passes). **The 20-seed pins re-derived mid-epoch** (the F-track convention):
+      the F-16 leg gains the R-73 Pk guard (0.00966, 2/207 — the IR dip under its
+      band floor) + the Red kill rate (1.15 vs its 1.14 ceiling — the re-shaped
+      merge favors Red); the F-22 leg swaps the AIM-9X guard for the AIM-120D
+      (0.14976, 31/207 — the active seeker's ECCM trims its chaff decoy rate) and
+      re-opens the AIM-9X anchor (0.05381, 12/223 — under the 0.1 floor); the
+      100-seed table + bands stay deferred to the Phase 5 epoch boundary (known-red
+      nightly). **Validation posture:** the fast suite (Core 987 / Terminal 141 /
+      Web 73 / MapGen 37) and the canary subset (14/14 at 20 seeds, Release) are
+      green; the mutation check 2/2 (the clone carries `FoxNumber` /
+      `IsRadarGuided` verbatim, so the motor mutation stays physical-only); 7 new
+      tests (6 F4 acceptance + 1 registry pin).
+
 - [x] **F3 — warhead-class lethality: fragmentation falloff + fuze arming**
       (2026-12-12, code `5efe9a7`). The fourth unit of Track F: the terminal-
       lethality model's single lethal radius was too coarse — fragmentation,

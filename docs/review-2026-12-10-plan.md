@@ -300,7 +300,7 @@ Red kill rate + R-77 guards, its AIM-9X anchor closing at the subset only — 0.
 deferred to the Phase 5 boundary (known-red nightly). Details: the CHANGELOG entry + the
 validation-history chronicle.
 
-### F4 — Countermeasure discrimination — M, medium risk
+### F4 — Countermeasure discrimination — M, medium risk — ✅ DONE 2026-12-12 (`a47451b`)
 **Why:** flares/chaff currently work as a single probability, not as physics. **What:**
 flare seduction as a function of aspect/altitude/thrust; chaff as a centroid vs range-gate
 competition; both per seeker type. **Acceptance:** the IR Pk responds to aspect and flare
@@ -308,6 +308,35 @@ count; the SARH Pk responds to chaff and geometry; the WWII/SEAD legs stay byte-
 **Abort/escalate:** if countermeasure discrimination does not change IR/SARH Pk in the
 expected direction, stop — and never paper over the residual with a global Pk edit (the
 standing rule: no `pk` data edits).
+
+**Done:** the single flat burst roll became per-seeker-type discrimination —
+`DecoyProbability(m, a, est, burstCount)` keeps the T2.2b geometry terms (aspect,
+angle-off, range, skill) and adds a seeker-type term. The IR seeker (Fox 1) is seduced
+by flares: an altitude factor (a cold sky background lets the flare stand out;
+`FlareAltitudeGain` 0.25 ramping to `FlareAltRefAlt` 10 km), a thrust factor (an
+afterburning plume outshines the flare; `FlareAfterburnerMask` 0.65), and a burst-count
+factor (more competing IR sources; `FlareBurstFloor` 0.70 → 1.0 at a full burst — and
+how depletion bites: a depleted loadout presents a weaker burst). The radar seeker
+(Fox 2/3/0) faces the chaff-cloud centroid competition: the cloud's effective RCS
+(`ChaffCloudRcsPerStrip` 8.0 m² per countermeasure) competes with the target's
+aspect-aware RCS (G1) — the share `σ_cloud/(σ_cloud + σ_target)` pulls the seeker's
+centroid off the target — with an active-seeker ECCM (`ArhChaffDiscrimination` 0.25 for
+fire-and-forget Fox 3; SARH Fox 2 + command SAM Fox 0 fully pulled ×1.0). The six
+constants are new model values in `Tuning.Countermeasures` (pinned); no new `MissileType`
+data (the taxonomy derives from the existing `FoxNumber`/`IsRadarGuided`/
+`IsFireAndForget` flags); `DecoyProbability` stays pure (the single success roll stays in
+`DeployCountermeasures`), so the determinism contract holds. **Acceptance #1 met** (the
+abort clause does not fire): the IR decoy probability responds to aspect (rear ×1.5 /
+front ×0.5), altitude, thrust, and flare count; the radar decoy probability responds to
+chaff count and the cloud-vs-target RCS geometry, with the active seeker discriminating
+the cloud (ARH < SARH); at the battle level every IR/SARH/ARH decoy outcome shifts. The
+WWII (guns-only) + SEAD (ARMs target ground emitters — no aircraft-decoy path) legs are
+byte-identical — the 20-seed matrix passes both (pins unchanged). Golden re-pinned
+(`d60bc153…` → `32977596…` — the intended, deterministic event-sequence move); the
+20-seed pins re-derived mid-epoch (the F-16 leg gains the R-73 Pk guard + the Red kill
+rate; the F-22 leg swaps the AIM-9X guard for the AIM-120D and re-opens the AIM-9X
+anchor); the 100-seed table + bands stay deferred to the Phase 5 boundary (known-red
+nightly). Details: the CHANGELOG entry + the validation-history chronicle.
 
 ### F5 — Close or re-anchor (decision point 2) — S, docs + a decision
 **What:** with F1–F4 landed, re-measure. For each anchor: met → mark closed; still short →

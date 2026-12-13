@@ -67,13 +67,16 @@ floors** (the known gap; Track F is the program to close it).
   proximity-fuze arming delay (`fuzeArmTime`, default 0 = armed at launch) gates the fuze
   draw. Guns use marginal-hit damage: full inside the 8 m lethal radius, tapering linearly
   to zero at the 20 m sweep edge.
-- **Countermeasures.** Consumable flares/chaff per loadout, dispensed by the EW suite with
-  aspect-dependent effectiveness (flares favor the rear hemisphere, chaff the front);
-  notch/beam evasion is live (T4.3(d)). Countermeasure *discrimination* realism is F4's
-  program.
-- **Not yet** (each a plan unit): countermeasure
-  discrimination (F4), seeker–weather coupling (H3 — weather has no geometry to couple
-  to yet).
+- **Countermeasures.** Consumable flares/chaff per loadout, dispensed by the EW suite.
+  Since F4 a burst is **per-seeker-type discrimination**, not a flat probability: an IR
+  seeker (Fox 1) is seduced by flares — aspect (flares favor the rear hemisphere) ×
+  altitude (a cold sky background) × thrust (an afterburning plume outshines the flare) ×
+  burst count (more competing sources; depletion weakens the burst) — and a radar seeker
+  (Fox 2/3/0) faces the chaff-cloud centroid competition (the cloud's RCS share against
+  the target's own aspect-aware RCS, with the active seeker's ECCM discriminating the
+  cloud); notch/beam evasion is live (T4.3(d)).
+- **Not yet** (each a plan unit): seeker–weather coupling (H3 — weather has no geometry
+  to couple to yet).
 
 ## Sensing, EW, weather, damage
 
@@ -179,6 +182,17 @@ and the 20-seed pins re-derived mid-epoch (the F-16 leg gains the AIM-9X Pk guar
 F-22 leg's AIM-9X anchor closes at the subset only — 0.1055 vs the 100-seed authority's
 0.079, sampling scatter, documented).
 
+F4 (the countermeasure discrimination, `a47451b`) has landed — the flat burst roll is
+replaced by per-seeker-type discrimination (an IR seeker seduced by flares — aspect ×
+altitude × thrust × burst count; a radar seeker facing the chaff-cloud centroid
+competition, with the active seeker's ECCM discriminating the cloud); the abort clause
+does not fire: the IR decoy probability responds to aspect/altitude/thrust/flare count and
+the radar decoy to chaff count + cloud-vs-target RCS (ARH < SARH), and every IR/SARH/ARH
+decoy outcome shifts in the battle; the WWII + SEAD legs stay byte-identical; the golden
+re-pinned (`d60bc153…` → `32977596…`) and the 20-seed pins re-derived mid-epoch (the F-16
+leg gains the R-73 Pk guard + the Red kill rate; the F-22 leg swaps the AIM-9X guard for
+the AIM-120D and re-opens the AIM-9X anchor).
+
 ## Tuning knobs (`Tuning.cs`)
 
 The central registry (B3) holds the review-named scattered constants, moved
@@ -202,6 +216,13 @@ each marked as such; `TuningRegistryTests` pins the values:
   moves): `FragmentationExponent` 3.0 (cubic — the finite frag cloud),
   `ContinuousRodExponent` 2.0 + `BlastExponent` 2.0 (the historical inverse-square).
   Editing one re-runs the validation matrix and re-pins the golden.
+- `Countermeasures.*` — the per-seeker-type countermeasure-discrimination constants (F4;
+  **new model values**, not B3 moves): `FlareAltitudeGain` 0.25 + `FlareAltRefAlt` 10 000
+  (the flare-seduction altitude ramp), `FlareAfterburnerMask` 0.65 (the afterburning
+  plume), `FlareBurstFloor` 0.70 (the flare burst-count ramp), `ChaffCloudRcsPerStrip`
+  8.0 (the chaff cloud's RCS per countermeasure), `ArhChaffDiscrimination` 0.25 (the
+  active seeker's ECCM). Editing one re-runs the validation matrix and re-pins the
+  golden.
 
 Constants that live with one mechanism stay there, documented in place: the flight
 model's, `GuidanceLaw`'s (N = 4, floor 0.05), the B2-era pilot collaborators'.

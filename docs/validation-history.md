@@ -1222,6 +1222,73 @@ untouched.
 needed). **The mutation check:** 2/2 — the clone carries `WarheadClass`/`FuzeArmTime`
 verbatim, so the motor-degradation mutation stays physical-only and still fails the matrix.
 
+## F4 — countermeasure discrimination (2026-12-12)
+
+**Unit:** Track F, F4 — the per-seeker-type countermeasure model that replaces the single
+flat burst probability. Flares and chaff worked as one decoy roll, not as physics; the
+plan's abort clause was explicit — stop if countermeasure discrimination does not move
+IR/SARH Pk in the expected direction, and never paper over the residual with a global Pk
+edit.
+
+**What changed (the EW suite — the golden re-pinned):** `DecoyProbability` keeps the
+shared T2.2b geometry terms (aspect — flares favor the rear hemisphere, angle-off, range,
+a modest skill multiplier) and adds a seeker-type term. The IR seeker (Fox 1) is seduced
+by flares: an altitude factor (`FlareAltitudeGain` 0.25, ramping to `FlareAltRefAlt`
+10 km — a cold, clean sky background lets the flare stand out as a hot point source), a
+thrust factor (`FlareAfterburnerMask` 0.65 — an afterburning plume outshines the flare,
+so seduction of an afterburning jet is harder), and a burst-count factor
+(`FlareBurstFloor` 0.70 → 1.0 at a full burst of 3 — more flares, more competing IR
+sources for the seeker to discriminate, and this is how depletion bites: a depleted
+loadout presents a weaker burst). The radar seeker (Fox 2 SARH / Fox 3 ARH / Fox 0
+command SAM) faces the chaff-cloud centroid competition: a burst forms a dipole cloud
+whose effective RCS (`ChaffCloudRcsPerStrip` 8.0 m² per countermeasure) competes with the
+target's own aspect-aware RCS (G1) for the seeker's centroid — the cloud's share
+`σ_cloud/(σ_cloud + σ_target)` pulls the track off the target — plus an active-seeker
+discrimination: fire-and-forget (Fox 3) carries ECCM (Doppler separates the decelerating,
+wind-drifting cloud from the flying target — `ArhChaffDiscrimination` 0.25), while
+semi-active (Fox 2, riding the launcher's illumination) and command-guided SAM (Fox 0,
+its fire-control track) lack it and are fully pulled (×1.0). The six constants are new
+model values in `Tuning.Countermeasures` (pinned); no new `MissileType` data — the seeker
+taxonomy derives from the existing `FoxNumber`/`IsRadarGuided`/`IsFireAndForget` flags;
+`DecoyProbability` gains a `burstCount` argument and stays pure (the single success roll
+stays in `DeployCountermeasures`), so the determinism contract is preserved.
+
+**Golden:** re-pinned (`d60bc153…` → `32977596…`). The canonical ModernBattle's event
+sequence and end state move — every decoy roll in the battle now reads the seeker-type
+model — and the change is intended and deterministic (the same-seed determinism canary
+still passes). Verified by probe + the real test, not assumed.
+
+**The abort clause does not fire — discrimination in the expected direction (acceptance
+#1):** at the unit level the IR decoy probability responds to aspect (rear ×1.5 / front
+×0.5), altitude, thrust, and flare count; the radar decoy probability responds to chaff
+count and the cloud-vs-target RCS geometry, with the active seeker discriminating the
+cloud (ARH < SARH at the same geometry). At the battle level every IR/SARH/ARH decoy
+outcome shifts. The WWII (guns-only, no missiles) and SEAD (AGM-88 targets ground
+emitters — no aircraft-decoy path) legs are byte-identical — confirmed by the 20-seed
+matrix (both legs pass, pins unchanged).
+
+**The matrix pins (20 seeds re-derived mid-epoch; 100 seeds stale until the Phase 5
+boundary):** the F-track convention keeps the PR gate green as the merge signal.
+F16vMig29: the found set grows by two — the R-73 Pk guard (0.00966, 2/207, the IR dip
+under its band floor) and the Red kill rate (1.15 vs its 1.14 ceiling — the re-shaped
+merge favors Red) — keeping the Blue kill rate (3.85 vs its 3.732 ceiling), the AIM-120D
+Pk (0.14211, 27/190), the AIM-9X Pk (0.06081, 9/148), and the R-27 dead-weapon trip
+(145 shots, 0 damaging hits); the anchor set is unchanged [AIM-9X, R-27, R-73].
+F22vSu35: the AIM-9X falls back into its band (0.05381, 12/223 — its guard clears) but
+drops under the 0.1 anchor floor, so its anchor re-opens; the AIM-120D climbs over its
+band ceiling (0.14976, 31/207 — the active seeker's ECCM trims its chaff decoy rate),
+taking the AIM-9X's place in the guard set; the R-77 (0.03636, 10/275) and the R-73
+(0.01556, 4/257 — over its ceiling now, not under its floor as at F3) stay over their
+ceilings; the Red kill rate stays over its ceiling (0.85 vs 0.816); the anchor set
+widens to [AIM-9X, R-73, R-77]. SpitfirevBf109 + F15ExvSamNetwork pass (pins unchanged —
+no aircraft-decoy path). The 100-seed guards move on both BVR legs — known-red nightly
+until the Phase 5 boundary re-derives the bands; the 100-seed anchor table (the epoch
+baseline) is untouched.
+
+**The Fox-2 canary:** holds — the canary tier passes under F4 (seed 6, 14/14). **The
+mutation check:** 2/2 — the clone carries `FoxNumber`/`IsRadarGuided` verbatim, so the
+motor-degradation mutation stays physical-only and still fails the matrix.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one
