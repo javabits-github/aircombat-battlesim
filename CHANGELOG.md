@@ -3,6 +3,51 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **H3 — Seeker–weather coupling: cloud cells blind the missile seeker in
+      flight** (2026-12-13, code `8b37de9`). The second unit of Phase 7, and the
+      weapon-side counterpart to H2: a missile could fly through a cumulonimbus
+      with no effect on its seeker (review gap #6's second face — H2 covered
+      acquisition at the launcher's sensors; H3 covers the weapon in flight).
+      The gate is the **fourth seeker gate** in `MissileGuidance.StepMissiles`,
+      beside `seekerLive` (SARH illumination) and `inGimbal` (the F1 cone): when
+      the missile→target ray pierces a cloud cell — or ends inside one — H2's
+      `OpticallyBlocked` predicate (unchanged: binary, exact segment-vs-cylinder
+      geometry), the seeker folds no measurement and steers nothing, and the
+      missile falls through to the guidance fallbacks it already has — an IR
+      missile (no datalink, no pitbull) coasts straight on its last velocity,
+      exactly as a gimbal break or a lost illumination does. The seeker
+      re-acquires when the ray clears through the **existing stale-track window**
+      (> 1 s stale ⇒ fresh track, the L15 reset) — one policy source, the B1
+      lesson; no new missile state, no new events. **IR seekers only**
+      (`!IsRadarGuided` mirrors H2's optical/IR split): SARH/ARH/SAM/ARM are
+      radio — all-weather — and the check short-circuits before the cell geometry,
+      so a radar-guided missile never pays for the cells. **Precipitation stays
+      statistical** (the `MissileFactor` term on the terminal Pk + the no-escape
+      range): the acceptance is cell-based, and a new in-flight precip term would
+      double-count. **Golden preserved by construction:** no canonical scenario
+      ships cloud cells, the gate short-circuits on the empty-cell count check,
+      and every canonical battle is clear — H2's inertness contract extended to
+      the weapon (`cb99fcb5…` holds, matrix pins unmoved). **Acceptance met:** a
+      shot through a cloud cell degrades measurably — the `SeekerWeatherTests`
+      crossing fixture (F-16 north, MiG-29 crossing east, both pinned, the single
+      scripted shot): the clear AIM-9X fuzes inside the 18 m gate (14 m) while the
+      same shot through a full-coverage cloud bank does not fuze and never gets
+      within a kilometre of the target — measured flight-min 1 775 m (F0's
+      `Endgame.MinDistance`, the honest signal for a shot that never fuzes); the
+      mid-course band fixture pins the track-loss mechanism itself (fresh → stale
+      past the 1 s gap → fresh again, sustained — the L15 re-acquire); clear-weather
+      baselines are unchanged — the clear fixture fuzes exactly as the pre-H3
+      flyout does, the radar twin (AIM-120D through the identical cell) fuzes
+      inside the gate, and the blocked fixture is deterministic (twin runs
+      identical — the gate consumes no RNG). Scope notes: the launch-gate
+      no-escape prediction keeps its statistical weather term (a geometric
+      "will the seeker survive the cloud" prediction at launch time is a documented
+      follow-up); the decoy re-acquire path is not separately gated (the gimbal
+      doesn't gate it either). Tests: `SeekerWeatherTests` (5 — the clear baseline,
+      the cloud degradation contrast, the radar pass-through, the re-acquire
+      trace, the determinism twin); Core 1053 → 1058. Details: the
+      validation-history chronicle.
+
 - [x] **H2 — 3D weather volumes: cloud cells that occlude, turbulence that
       perturbs, icing that costs thrust** (2026-12-13, code `22621ba`). The
       first unit of Phase 7: weather had been a scalar field — presets scaled

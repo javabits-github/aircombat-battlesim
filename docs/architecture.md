@@ -325,7 +325,12 @@ sight — and so do **cloud volumes** (H2): `Weather.CloudCells` are discrete oc
 the optical/IR sensors (`OpticallyBlocked` — exact segment-vs-cylinder geometry; a
 visual/IR-lock/IRST ray through a cell, or ending inside one, yields no contact, while
 radar is all-weather and passes through). The gate sits beside the terrain march, a blocked
-pair leaving an existing track coasting exactly as it does for terrain masking. The wind
+pair leaving an existing track coasting exactly as it does for terrain masking. The same
+optical physics reaches the weapon (H3): an IR missile's own seeker is gated by
+`OpticallyBlocked` on the missile→target ray — a cloud-blocked seeker folds no measurement
+and the missile coasts on its last velocity (the existing guidance fallback), re-acquiring
+through the stale-track reset when the ray clears; radar seekers (SARH/ARH) are all-weather
+and pass through. The wind
 also drives turbulence — a deterministic gust (pseudo-noise over position and time, no RNG)
 that `FlightModel` adds to the air-mass drift — and icing (cold, moist air costs thrust via
 `IcingFactor`); both are inert under clear weather. A contact is a *track* (position +

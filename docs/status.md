@@ -81,8 +81,6 @@ decision).
   (Fox 2/3/0) faces the chaff-cloud centroid competition (the cloud's RCS share against
   the target's own aspect-aware RCS, with the active seeker's ECCM discriminating the
   cloud); notch/beam evasion is live (T4.3(d)).
-- **Not yet** (each a plan unit): seeker–weather coupling in flight (H3 — the cloud geometry
-  exists as of H2; a seeker losing its track mid-course through a cell is the next unit).
 
 ## Sensing, EW, weather, damage
 
@@ -129,7 +127,12 @@ decision).
   model; an accumulating ice state is a documented follow-up). Every mechanism is inert under
   clear weather (no cells, zero wind, warm and dry): the canonical battles (all Clear) are
   bit-for-bit the pre-H2 simulation, the golden unchanged by construction, and no built-in
-  preset ships cells. Seeker–weather coupling in flight (track loss through a cell) is H3.
+  preset ships cells. The weapon rides the same geometry (H3, landed): an IR missile's own
+  seeker is gated by `OpticallyBlocked` on the missile→target ray — a cell on the ray blinds
+  the seeker, the missile coasts on its last velocity through the existing fallback, and the
+  clear ray re-acquires it through the stale-track reset; radar seekers are all-weather and
+  pass through. A shot through cloud degrades measurably; clear-weather baselines are
+  unchanged.
 - **Damage** is `Integrity` + subsystem health (I1, landed): every damaging aircraft hit
   rolls a **location** (engine / radar / controls / pilot, `Tuning.Subsystems` weights) —
   the struck subsystem takes the damage on top of the structural channel, and subsystem
@@ -519,5 +522,9 @@ events; IFF off by default, so the golden holds by construction (no band, pin, a
 baseline moves). **Phase 6 is complete (I1 + I2 + I3).** → H2 (3D weather volumes) landed
 (`22621ba`) — cloud cells that occlude the optical/IR sensors, wind-driven turbulence gusts
 riding the flight model's drift, and icing that costs thrust; every mechanism inert under
-clear weather, so the golden holds by construction. The plan's next open work is
-H3 (seeker–weather coupling in flight) and Phase 8's features (K1–K4).
+clear weather, so the golden holds by construction. → H3 (seeker–weather coupling) landed
+(`8b37de9`) — the cloud geometry reaches the weapon: an IR seeker's own track is gated by
+the same `OpticallyBlocked` predicate, a cloud-blocked missile coasts through the existing
+fallback and re-acquires when the ray clears, radar seekers pass through; the golden holds
+by construction again. **Phase 7 is complete (H2 + H3).** The plan's next open work is
+Phase 8's features (K1–K4).

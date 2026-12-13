@@ -1741,6 +1741,74 @@ leg drifted; the Core leg at 8 m 03 s, inside J5's ~10-minute budget); the 100-s
 and the mutation checks are nightly, untouched by H2 — every canonical scenario is Clear, so
 their RNG streams are unchanged.
 
+## H3 — Seeker–weather coupling: cloud cells blind the missile seeker in flight (2026-12-13)
+
+**Unit:** Track H, H3 — the second unit of Phase 7, and the weapon-side counterpart to H2.
+Review gap #6's second face: H2 gave the weather geometry at acquisition time (the
+launcher's optical/IR sensors), but a missile could still fly through a cumulonimbus with no
+effect on its own seeker — weather scaled the acquisition range and the terminal Pk
+statistically, and nothing in flight. H3 couples the cloud geometry to the weapon: an IR
+seeker's own track is gated by the same optical physics.
+
+**Not a validation event — golden preservation by construction.** The gate short-circuits
+twice before any work: `!m.Type.IsRadarGuided` (a radar-guided missile never asks) and the
+empty-cell count check in `OpticallyBlocked` (no cells ⇒ false, no geometry). No canonical
+scenario ships cloud cells and every canonical battle is Clear — H2's inertness contract
+extended to the weapon — so the golden `cb99fcb5…` holds **by construction, not by audit**;
+no band, pin, anchor, or baseline moves, and no existing pin changed (H3 touches no data, no
+preset, no canonical scenario). The gate consumes no RNG (the occlusion predicate is pure
+geometry), so even a cloudy battle's stream is only shaped by the measurements the blocked
+seeker never folds — the twin-run determinism pin proves the new path is deterministic.
+
+**The model:** the **fourth seeker gate** in `MissileGuidance.StepMissiles`, beside
+`seekerLive` (SARH illumination, the T3.2(c) mechanism) and `inGimbal` (the F1 cone): when
+the missile→target ray pierces a cloud cell — or ends inside one, the H2 `OpticallyBlocked`
+predicate unchanged (binary, exact segment-vs-cylinder) — the seeker folds no measurement and
+steers nothing, and the missile falls through to the guidance fallbacks it already has: an IR
+missile (no datalink — `MidcourseContact` returns null for non-radar guidance; no pitbull —
+that branch requires `IsRadarGuided`) coasts straight on its last velocity, exactly as a
+gimbal break or a lost illumination does. The seeker re-acquires when the ray clears through
+the **existing stale-track window** (> 1 s stale ⇒ fresh track, the L15 reset) — one policy
+source, the B1 lesson; no new missile state, no new events, no new mechanism beyond the gate
+itself. **IR seekers only** (`!IsRadarGuided` mirrors H2's optical/IR split): SARH/ARH/SAM/
+ARM are radio — all-weather — and pass through. There is no visual missile seeker in the sim
+(visual = the pilot's eye — H2 covered its acquisition side). **Precipitation stays
+statistical** (the `MissileFactor` term on the terminal Pk + the no-escape range): the
+acceptance is cell-based, and a new in-flight precip term would double-count. Scope notes:
+the launch-gate no-escape prediction keeps its statistical weather term (a geometric "will
+the seeker survive the cloud" prediction at launch time is a documented follow-up); the
+decoy re-acquire path is not separately gated (the gimbal doesn't gate it either — after a
+re-lock the Seek branch's gate applies on the next tick).
+
+**Acceptance (both met):** (1) a shot through a cloud cell degrades measurably — the
+`SeekerWeatherTests` crossing fixture (F-16 north, MiG-29 crossing east through the shot's
+corridor, both pinned to their straight lines, empty loadouts, the single scripted shot —
+the `WeaponCanaryTests` harness pattern): the clear AIM-9X fuzes inside the 18 m gate
+(14 m swept closest approach); the same shot through a full-coverage cloud bank does not
+fuze and never gets within a kilometre of the target — the coasting missile's flight-minimum
+is **1 775 m** (F0's `Endgame.MinDistance`, the tick-sampled minimum — the honest signal for
+a shot that never fuzes, vs the distance-at-death the `Shot.ClosestApproach` field falls
+back to). The track-loss mechanism itself is pinned by a mid-course band fixture: the trace
+of the missile's own track freshness runs fresh (acquired) → stale (the band blinds it past
+the 1 s gap) → fresh again (the clear ray re-acquires, sustained over a window — guidance
+resumes, not a one-tick fluke). (2) Clear-weather baselines unchanged — the clear fixture
+fuzes exactly as the pre-H3 flyout does (the empty-cell short-circuit), the radar twin
+(AIM-120D through the identical full-coverage cell) fuzes inside the gate (radar passes —
+the gate never asks), and the blocked fixture is deterministic (twin runs at the same seed
+resolve identically). The fixture's measured pins follow the canary convention: seed 1003,
+the fuze/closest-approach signal pinned and the terminal Pk roll's hit/miss draw left to the
+seed (the high-crossing precedent — never pin an RNG artifact).
+
+**Verification:** full build 0 warnings / 0 errors; the fast suite green (Core 1 058 =
+1 053 + the 5 `SeekerWeatherTests` / Terminal 141 / Web 73 / MapGen 37 — 1 309 total; the
+golden unchanged); the Slow PR gate green (the canaries incl. the golden + the 20-seed
+matrix subset — 19 tests at their unchanged pins, no leg drifted; the Core leg at 8 m 06 s,
+inside J5's ~10-minute budget — the third consecutive leg close to the ceiling, a J5 watch
+item; the first gate attempt hit the same transient CLR crash H2's first attempt hit — the
+runtime died before any test output, the re-run was clean). The 100-seed baseline and the
+mutation checks are nightly, untouched by H3 — every canonical scenario is Clear, so their
+RNG streams are unchanged.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one
