@@ -250,7 +250,19 @@ internal sealed class MissileGuidance
                 // so the two sides ask the test on identical inputs.
                 var inGimbal = WeaponsGeometry.SeekerInGimbal(
                     m.Vel, target!.Pos - m.Pos, m.Type.GimbalLimit);
-                if (dist <= m.Type.SeekerRange && seekerLive && inGimbal)
+                // H3: cloud occlusion — an IR seeker cannot see through cloud (the same
+                // optical physics the H2 sensor gate applies to the launcher's eye and
+                // IRST): a cloud cell on the missile→target ray blinds the seeker, and the
+                // missile falls through to the guidance fallbacks below — an IR missile (no
+                // datalink, no pitbull) coasts straight on its last velocity, exactly as a
+                // gimbal break or a lost illumination does. The seeker re-acquires when the
+                // ray clears (the range gate and the stale-track reset above are the
+                // re-acquire window — one policy source, the B1 lesson). Radar seekers are
+                // all-weather and pass through: the check short-circuits before the
+                // geometry, so a radar-guided missile never pays for the cells.
+                var seekerBlocked = !m.Type.IsRadarGuided
+                    && _sim.Weather.OpticallyBlocked(m.Pos, target!.Pos);
+                if (dist <= m.Type.SeekerRange && seekerLive && inGimbal && !seekerBlocked)
                 {
                     m.PitbullActive = false; // the seeker has taken over; leave pitbull
                     // The seeker's position error: a small base (the data's SeekerError, a few
