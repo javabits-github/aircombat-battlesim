@@ -582,12 +582,45 @@ measurably; clear-weather baselines unchanged.
 
 ## Track I — damage & combined arms (behavior-changing)
 
-### I1 — Subsystem damage — L, high risk
+### I1 — Subsystem damage — L, high risk — ✅ DONE 2026-12-12 (`2a496f1`)
 **What:** engine, radar, flight controls, and pilot as damageable subsystems; hits roll
 against a location model; subsystem loss maps to mission effects (radar kill → no shots;
 engine loss → RTB/eject; pilot injury → G/SA penalty). **Acceptance:** mission kills occur
 and are measurable; the gun/IR Pk anchors shift only where the model says they should; the
 event log names the subsystem.
+
+**Done:** `AircraftSubsystems` on `Aircraft` (engine / radar / controls / pilot, each
+0..1, zeroed with the airframe in `FlightModel.Destroy`); `Lethality.RollLocation` — one
+RNG draw per damaging hit, weighted by `Tuning.Subsystems` (engine 0.30, radar 0.20,
+controls 0.25, pilot 0.25) — the struck subsystem takes the damage **on top of** the
+structural channel (kill/abort semantics preserved); the mission effects: engine loss →
+thrust factor 0 + the glide-home decision (base within `GlideRatio` 10 × AGL, else eject
++ an `Ejected` event); radar loss → `RadarServiceable` false (dark immediately — the
+SARH illumination coupling reads it) + radar-guided shots refused at both gates +
+`EffectiveRadarFactor` on the sensor ranges; controls/pilot loss → crash; pilot injury →
+the G-LOC/SA/recovery ramps. Partial damage is a ramp (a wounded engine makes its share
+of thrust; the fuel burn rides the live thrust). The events name the subsystem:
+`Damage`/`Ejected` (new `SimEventType`s; the Terminal summary gains an `Ejected`
+counter; TacView serializes events as `Message` lines, so the recorders flow through
+unchanged). **Acceptance met:** the mission kills occur and are measurable (crashes
+0/2 → 6/8 on the F-16 leg, 0/0 → 12/9 on the F-22 leg), the event log names the subsystem
+(`Damage Su-35S 1 lost engine power` in the canonical ModernBattle), and the gun/IR Pk
+anchors shift only where the model says they should (the WWII leg's systematic attrition
+split — crashes 346/130 → 320/115, landings 98/233 → 117/268: the fuel burn rides the
+live thrust, so a gun-wounded engine sips less). A documented design characteristic
+(not fixed): every damaging hit damages `Integrity` by the full amount while only one
+subsystem takes damage — subsystem health ≥ Integrity always, so full subsystem loss
+essentially never occurs on a surviving jet; **partial** subsystem damage is the common
+mission effect, and the full-loss branches are exercised deterministically by
+`SubsystemDamageTests` (18 tests + the `TuningRegistryTests` pin; Core 987 → 1006).
+Behavior-changing: the golden re-pinned (`32977596…` → `cb99fcb5…`), the seventeenth band
+re-derivation + both cadences' pins re-derived from measurement (the epoch's one genuine
+guard failure: the R-27 dead at both cadences — 785 shots, 0 damaging hits, its one F5
+damaging hit not surviving the I1 RNG reshuffle), the Fox-2 canary re-pinned (seed 6 →
+18 — seed 6's reshuffle loses its SARH window with zero damage events; the mechanism is
+healthy, 20/24 seeds still pin the progression). Per-airframe subsystem vulnerability is
+a documented follow-up (a data unit). Details: the CHANGELOG entry + the
+validation-history chronicle.
 
 ### I2 — Armed, damageable ships — M, medium risk
 **What:** ship integrity/damage, point-defence and anti-ship weapons, and the naval-strike

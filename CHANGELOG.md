@@ -3,6 +3,74 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **I1 — Subsystem damage: the location model, the mission effects, and the
+      Track I epoch** (2026-12-12, code `2a496f1`). The first unit of Phase 6 and
+      the opener of the Track I epoch: damage was one `Integrity` scalar with
+      lethal-radius kill semantics — a hit damaged *something*, but nothing
+      specific. **The model:** every damaging aircraft hit now rolls a **location**
+      (`Lethality.RollLocation` — one RNG draw per damaging hit, weighted by
+      `Tuning.Subsystems`: engine 0.30, radar 0.20, controls 0.25, pilot 0.25); the
+      struck subsystem takes the damage **on top of** the structural channel
+      (`Integrity` still takes the full amount — the kill/abort semantics are
+      preserved); each subsystem's health is 0..1 (`AircraftSubsystems`, zeroed with
+      the airframe on destruction). **The mission effects:** engine loss → thrust
+      factor 0 + the glide-home decision (base within `GlideRatio` 10 × AGL → glide
+      home, else eject + an `Ejected` event); radar loss → the radar darks
+      immediately (`RadarServiceable` false — the SARH illumination coupling reads
+      it, stranding in-flight SARH) + radar-guided shots refused at **both** gates +
+      `EffectiveRadarFactor` on the sensor ranges; controls/pilot loss → immediate
+      crash; pilot injury → the G-LOC threshold ×(0.7 + 0.3 × health), the SA decay
+      ×(0.5 + 0.5 × health), the recovery ×(1.5 − 0.5 × health). Partial damage is a
+      ramp, not a cliff: a wounded engine makes only its share of thrust (and the
+      fuel burn rides the live thrust), a wounded radar sees less, wounded controls
+      cost G authority. The events name the subsystem: `Damage`/`Ejected` (new
+      `SimEventType`s; the Terminal summary gains an `Ejected` counter; TacView
+      flows through unchanged). **Acceptance met:** the mission kills occur and are
+      measurable (crashes 0/2 → 6/8 on the F-16 leg, 0/0 → 12/9 on the F-22 leg —
+      the engine-loss glide/eject + the controls/pilot crashes), the event log names
+      the subsystem (`Damage Su-35S 1 lost engine power` in the canonical Modern
+      Battle), and the gun/IR Pk anchors shift only where the model says they should
+      — the WWII leg's **systematic attrition split** (crashes 346/130 → 320/115,
+      landings 98/233 → 117/268: the fuel burn rides the live thrust, so a
+      gun-wounded engine sips less fuel and more aircraft reach base to land instead
+      of fuel-exhaustion crashing — I1's first measured second-order effect, the
+      model's own design producing it with no new tuning). A documented design
+      characteristic (not fixed): every damaging hit damages `Integrity` by the full
+      amount while only one subsystem takes damage — subsystem health ≥ Integrity
+      always, so full subsystem loss essentially never occurs on a surviving jet;
+      **partial** subsystem damage is the common mission effect, and the full-loss
+      branches are exercised deterministically by `SubsystemDamageTests` (18 tests +
+      the registry pin; Core 987 → 1006). **The Track I epoch re-derives** (the
+      seventeenth band re-derivation, the same ±20% character-preserving rule, both
+      cadences from measurement — never hand-edited): the F-16 / WWII / F-22 bands
+      re-center on the I1 baselines (the F-16's edge grows 3.63 → 4.23; the F-22's
+      holds 4.23 → 4.03 with the decisive ends easing 27 → 19 as the mission kills
+      appear; the WWII dogfight moves by one kill, 363/208 → 362/208; the SEAD leg
+      stands byte-identical — stand-off suppression kills no aircraft, the location
+      model never reaches it); the epoch's one genuine guard failure: the **R-27 is
+      dead at both cadences** (785 shots, 0 damaging hits — its one F5 damaging hit
+      did not survive the I1 RNG reshuffle, the C1/C2/C7 dynamics-dependence, now
+      pinned at 100 seeds too); both AIM-120D ≥ 0.1 anchors **hold** (F-22 0.15324 —
+      barely touched; F-16 0.10359 — cost ~20%, still over the floor, marginally; the
+      F-16 band floor now sits below the anchor floor, a documented choice); the nine
+      known-gap anchors (decision 2) are unmoved. **The golden moves** (`32977596…`
+      → `cb99fcb5…` — the location roll is an RNG draw per damaging hit inside the
+      weapons step, reshaping the whole battle's damage outcomes; intended,
+      deterministic per seed). **The Fox-2 canary re-pins** (seed 6 → 18: I1's
+      reshuffle moves seed 6 out of the SARH window — 76 Fox calls, zero Fox 2, and
+      zero subsystem-damage events, so the radar-loss gate never fired; the mechanism
+      is healthy — the F16vMig29 leg alone fires its R-27 785×, and 20/24 scanned
+      seeds still pin the full progression; seed 18 carries the most SARH margin,
+      47/8/64). Per-airframe subsystem vulnerability is a documented follow-up (a
+      data unit). **Validation posture:** full build 0 warnings / 0 errors; the fast
+      suite (Core 1006 / Terminal 141 / Web 73 / MapGen 37) green with the golden
+      re-pinned (`DeterminismTests` 2/2); the 100-seed + 20-seed matrices 4/4 at the
+      re-pinned pins; the canary subset 14/14 (Release, 20 seeds — the Fox-2 canary
+      at its seed-18 re-pin); the mutation check 2/2 (the degraded catalogs still
+      fail the re-derived bands — the location roll rides the same `ApplyDamage`
+      path). Details: the validation.md epoch update + the validation-history
+      chronicle + the plan's I1 entry.
+
 - [x] **F5 — Phase 5 epoch boundary: the sixteenth band re-derivation + the
       decision-2 known-gap record** (2026-12-12, code `a23589f`). The sixth unit of
       Track F and the review's second *epoch boundary* (decision point 1): with F1–F4

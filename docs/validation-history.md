@@ -1366,6 +1366,121 @@ matrix 4/4 and the 20-seed matrix 4/4 green at the boundary; the canary subset 1
 **The mutation check:** 2/2 — F5 moves no sim code, so the degraded catalogs stay
 physical-only and still fail the re-derived bands.
 
+## I1 — Subsystem damage: the location model, the mission effects, and the Track I epoch's re-derivation (2026-12-12)
+
+**Unit:** Track I, I1 — subsystem damage — the first unit of Phase 6 and the opener of
+the Track I epoch: engine, radar, flight controls, and pilot become damageable
+subsystems; hits roll against a location model; subsystem loss maps to mission effects.
+Behavior-changing by construction — the golden moves, and the bands + pins re-derive
+from measurement at both cadences (the seventeenth re-derivation).
+
+**The model:** every damaging aircraft hit now rolls a **location**
+(`Lethality.RollLocation` — one RNG draw per damaging hit, weighted by
+`Tuning.Subsystems`: engine 0.30, radar 0.20, controls 0.25, pilot 0.25). The struck
+subsystem takes the damage **on top of** the structural channel (`Integrity` still takes
+the full amount — the kill/abort semantics are preserved); each subsystem's health is
+0..1 (`AircraftSubsystems` on `Aircraft`, zeroed with the airframe on destruction). The
+mission effects: **engine loss** → thrust factor 0 + the pilot's glide-home decision
+(base within `GlideRatio` 10 × AGL → glide home, else eject + an `Ejected` event);
+**radar loss** → the radar darks immediately (`RadarServiceable` false — the SARH
+illumination coupling reads it, so a radar-dead launcher also strands its in-flight
+SARH missiles) + radar-guided shots refused at **both** gates + the sensor ranges scale
+by `EffectiveRadarFactor`; **controls/pilot loss** → immediate crash + a `Crash` event;
+**pilot injury** → the G-LOC threshold ×(0.7 + 0.3 × health), the SA decay ×(0.5 + 0.5 ×
+health), the recovery ×(1.5 − 0.5 × health). Partial subsystem damage is a ramp, not a
+cliff: a wounded engine makes only its share of thrust (and the fuel burn rides the live
+thrust), a wounded radar sees less, wounded controls cost G authority. The events name
+the subsystem: `Damage` (subsystem-named) and `Ejected` are new `SimEventType`s; the
+Terminal summary gains an `Ejected` counter. TacView serializes events as `Message`
+lines, so the new types flow through the recorders unchanged.
+
+**A documented design characteristic (not a defect to fix):** every damaging hit damages
+`Integrity` by the full amount while only one subsystem takes damage — so subsystem
+health is ≥ Integrity always, and full subsystem loss essentially never occurs on a jet
+that survives the hit. **Partial** subsystem damage (thrust / radar-reach / G / SA
+degradation) is the common mission effect; the full-loss branches are exercised
+deterministically by `SubsystemDamageTests` (18 tests + the `TuningRegistryTests` pin —
+the registry grows 987 → 1006). I1's acceptance is met in all three forms: the mission
+kills occur and are measurable (the crashes appear — F-22 leg 0/0 → 12/9, F-16 leg 0/2 →
+6/8, the engine-loss glide/eject + the controls/pilot crashes), the event log names the
+subsystem (the acceptance probe shows `Damage Su-35S 1 lost engine power` in the
+canonical ModernBattle), and the gun/IR Pk anchors shift only where the model says they
+should (the WWII leg's systematic attrition split — below). Per-airframe subsystem
+vulnerability is a documented follow-up (the `Tuning.Subsystems` doc — a data unit, not
+this one).
+
+**The re-measurement (100 seeds, the Release `--validate` run — the epoch authority):**
+the F-16's edge grows (363/100 → 364/86, ratio 3.63 → 4.23; decisive ends 56; crashes
+0/2 → 6/8; landings 495/364 → 486/342; median TTFK 408.4 → 406.7 s); the WWII dogfight
+moves by one kill and reshapes its attrition split **systematically** (363/208 → 362/208,
+ratio 1.75 → 1.74; crashes 346/130 → 320/115, landings 98/233 → 117/268 — the fuel burn
+rides the live thrust, so a gun-wounded engine sips less fuel and more aircraft reach
+base to land instead of fuel-exhaustion crashing; I1's first measured second-order
+effect, the model's own design producing it with no new tuning); the F-22's edge holds
+while its decisive ends ease (440/104 → 464/115, ratio 4.23 → 4.03; decisive 27 → 19 —
+the mission kills appear: crashes 0/0 → 12/9; median TTFK 438 → 435.5 s); and the SEAD
+leg is **byte-identical** (stand-off suppression kills no aircraft — the location model
+never reaches it; the battery still dies before the package enters its envelope).
+
+**The bands (the seventeenth re-derivation, the same ±20% character-preserving rule):**
+the F-16, WWII, and F-22 bands re-center on the I1 baselines (F-16 Blue [2.912, 4.368]
+base 3.64, Red [0, 1.032] base 0.86, TTFK [325.36, 488.04] base 406.7; WWII Blue
+[2.896, 4.344] base 3.62, Red [1.664, 2.496] unchanged, TTFK [46.24, 69.36] base 57.8;
+F-22 Blue [3.712, 5.568] base 4.64, Red [0, 1.38] base 1.15, TTFK [348.4, 522.6] base
+435.5) and every weapon Pk band re-centers with them; the SEAD band stands unchanged
+(the byte-identical baseline). One documented choice moves the other way: the F-16's
+AIM-120D band floor (0.082875) now sits **below** the 0.1 anchor floor (the F5-era floor
+sat above it) — the measured Pk 0.10359 clears both, and the band's job is regression
+detection against the measured baseline, not re-imposing the anchor.
+
+**The epoch's one genuine guard failure: the R-27 goes dead at both cadences** (785
+shots, 0 damaging hits, 0 kills — its one F5 damaging hit of 711 did not survive the I1
+RNG reshuffle; the C1/C2/C7 dynamics-dependence, now pinned at 100 seeds too). The
+reshuffle's other moves are absorbed by the re-derivation: the F-16's AIM-120D 0.12897 →
+0.10359 (98/946 — **the ≥0.1 anchor holds, marginally**; the I1 reshuffle costs it ~20%
+but it stays over the floor), the AIM-9X 0.05114 → 0.0653 (51/781), the R-73 0.01665 →
+0.01005 (10/995), the gun 0.00302 → 0.00301 (291/96 769); the WWII gun 0.00117 → 0.00116
+(570/492 416) and the TTFK 58.5 → 57.8 s (still the leg's one known-gap anchor); the
+F-22's AIM-120D 0.15633 → 0.15324 (175/1142 — barely touched), the AIM-9X 0.05802 →
+0.05798, the R-73 0.01586 → 0.01677, the R-77 0.03815 → 0.03725, the gun 0.00223 →
+0.00246. The nine known-gap anchors (decision point 2) are unmoved; the F-16's R-27 is
+now also a dead-weapon guard failure at 100 seeds (pinned in both tables).
+
+**Golden:** moved — `32977596…` → `cb99fcb5…`. The location roll is an RNG draw per
+damaging hit inside the weapons step, so it reshapes the whole battle's damage outcomes
+(the wound paths, the aborts, the end state all move) — the intended behavior change,
+deterministic per seed (the same-seed determinism canary passes; the full hash is
+`cb99fcb59fc28c53dc3559d6f43df01f8ab3b5e5799724018feb238e2c74e430`).
+
+**The pins (both cadences re-derived from the runs' found sets — never hand-edited):**
+the 100-seed guards gain the F-16 leg's `Dead weapon (R-27)` (the epoch's one genuine
+failure); the WWII / F-22 / SEAD guards stay clean. The 20-seed subset carries the
+additional sampling residuals a fifth of the sample produces — the F-16 leg keeps its two
+genuine residuals (the R-27 dead + the R-73 Pk dip, 0.00483, 1/207) and its AIM-120D
+anchor **re-opens at the subset** (0.09744, 19/195 — sampling scatter around the
+100-seed authority's 0.10359, which closes; the F3/F4 subset-scatter precedent); the
+WWII leg gains `Blue kill rate` (4.45 over its 4.344 ceiling — a Blue-leaning seed
+slice); the F-22 leg gains `Red kill rate` (1.4 over 1.38) + `Pk (R-73)` (0.02214 over
+0.02013) — both statistics, not regressions; the SEAD leg is clean. The anchor sets are
+unchanged at 100 seeds (the nine known gaps); the 20-seed anchor sets gain the F-16's
+AIM-120D (the subset re-open above).
+
+**The Fox-2 canary re-pins (seed 6 → 18).** I1's location-roll RNG reshuffle moves
+seed 6's ModernBattle again: 76 Fox calls, **zero** Fox 2 — and zero subsystem-damage
+events, so I1's radar-loss gate never fired; the SARH window simply moved out of
+envelope (a valid outcome, not a bug: the SARH mechanism is healthy — the F16vMig29
+matrix leg alone fires its R-27 785×, and 20 of the 24 scanned seeds still produce the
+full progression). Seed 18 pins the feature with the most SARH margin of any seed (47 Fox
+1 / 8 Fox 2 / 64 Fox 3, decisive at ~2368 s of the 80k-tick cap, no damage events) —
+the G1/F1 trajectory-sensitivity chronicle continues.
+
+**Verification:** full build 0 warnings / 0 errors; the fast suite green (Core 1006 /
+Terminal 141 / Web 73 / MapGen 37 — the golden re-pinned, `DeterminismTests` 2/2); the
+100-seed matrix 4/4 and the 20-seed matrix 4/4 green at the re-pinned pins; the canary
+subset 14/14 (Release, 20 seeds — the Fox-2 canary at its seed-18 re-pin); the mutation
+check 2/2 (the degraded catalogs still fail the re-derived bands — I1's location roll
+rides the same `ApplyDamage` path the degraded catalogs feed).
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

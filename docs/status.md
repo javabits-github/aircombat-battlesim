@@ -101,9 +101,16 @@ decision).
 - **Weather** is a scalar field: presets (clear/overcast/storm, the time-varying variants,
   the spatial front/shear) scale sensor ranges and the Pk weather term. Not a volume (H2);
   no 3D structure for seekers to couple to (H3).
-- **Damage** is one `Integrity` scalar per entity, with lethal-radius kill semantics. No
-  subsystem damage (I1); ships are invincible and unarmed by design for now (I2, decision
-  6); no IFF/ROE or civilian traffic (I3).
+- **Damage** is `Integrity` + subsystem health (I1, landed): every damaging aircraft hit
+  rolls a **location** (engine / radar / controls / pilot, `Tuning.Subsystems` weights) —
+  the struck subsystem takes the damage on top of the structural channel, and subsystem
+  loss fires its mission effect (radar kill → dark + no radar-guided shots; engine loss →
+  glide-home or eject; controls/pilot loss → crash; pilot injury → G/SA penalty), with
+  subsystem-named `Damage`/`Ejected` events. Partial damage is a ramp (a wounded engine
+  makes its share of thrust, a wounded radar sees less). Ships are still invincible and
+  unarmed by design for now (I2, decision 6); no IFF/ROE or civilian traffic (I3).
+  Per-airframe subsystem vulnerability is a documented follow-up (a data unit, not the
+  model).
 - **Flight** is an energy model in `FlightModel.cs` (sustained/instantaneous turn,
   excess-power climb, roll channel, stall, fuel, terrain). Mass is a state (G3): derived
   from the baseline minus burnt fuel minus spent stores, TSFC-driven burn, stores add drag
@@ -118,33 +125,40 @@ Four canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
 `F15ExvSamNetwork` — over 100 seeds each. Bands and sources:
 [validation.md](validation.md); dated measured snapshots:
 [validation-history.md](validation-history.md). Current baseline: 100 seeds, measured
-2026-12-12 (the Phase 5 epoch). The epoch groups the whole F-track — F1 (the seeker
-gimbal limit), F2 (the endgame guidance completion), F3 (the warhead-class lethal radius),
-F4 (the per-seeker countermeasure discrimination) — the second *epoch-boundary*
-re-derivation — and re-derives the validation data once for all four, from measurement,
-at both cadences (the sixteenth re-derivation; the chronicle is the Phase 5 entry in
-validation-history.md). The epoch's measured moves: the F-16's edge grows (3.27 → 3.63),
-the F-22's shrinks (6.0 → 4.23 — the Su-35's kills rise as the endgame work lands its own
-missiles too), the WWII dogfight stands byte-identical (guns-only — no missile model for
-the F-track to move), and the SEAD leg shifts one landing (287 → 286 — an F1/F2
-flyout-timing cascade; the lethality is identical). Both AIM-120D ≥ 0.1 anchors close by
-meeting the floor (F-16 0.0897 → 0.12897 — resolving F3's carry-over; F-22 0.09652 →
-0.15633), and **decision 2 (2026-12-12, approved) keeps the nine remaining gaps as dated
-known-gap canaries at their published floors** — no anchor range moves. The golden is
-unchanged (`32977596…` — F5 moves no sim code; verified, not assumed).
+2026-12-12 (the Track I epoch — I1). The epoch opens with I1 (subsystem damage) — the
+first Phase 6 unit to move the damage model: every damaging aircraft hit now rolls a
+subsystem location (engine / radar / controls / pilot) on top of the structural channel,
+and subsystem loss fires its mission effect. Behavior-changing — the golden moved
+(`32977596…` → `cb99fcb5…`) and the bands + pins re-derived from measurement at both
+cadences (the seventeenth re-derivation; the chronicle is the I1 entry in
+validation-history.md). The epoch's measured moves: the F-16's edge grows (3.63 → 4.23)
+and its mission kills appear (crashes 0/2 → 6/8 — the engine-loss glide/eject + the
+controls/pilot crashes); the WWII dogfight moves by one kill and reshapes its attrition
+split **systematically** (crashes 346/130 → 320/115, landings 98/233 → 117/268 — the
+fuel burn rides the live thrust, so a gun-wounded engine sips less fuel and more aircraft
+reach base to land); the F-22's edge holds (4.23 → 4.03 — its decisive ends ease 27 → 19
+as the mission kills appear: crashes 0/0 → 12/9); and the SEAD leg is byte-identical
+(stand-off suppression kills no aircraft — the location model never reaches it). Both
+AIM-120D ≥ 0.1 anchors hold (F-16 marginally: 0.10359 — the I1 reshuffle costs it ~20%
+but it stays over the floor; F-22: 0.15324), and **decision 2 (2026-12-12, approved) keeps
+the nine remaining gaps as dated known-gap canaries at their published floors** — no
+anchor range moves. The epoch's one genuine guard failure: the R-27 is a dead weapon at
+both cadences (785 shots, 0 damaging hits — its one F5 damaging hit did not survive the
+I1 RNG reshuffle; the C1/C2/C7 dynamics-dependence).
 
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap
 closes, so the docs get updated instead of the anchor:
 
-| Engagement | Failing anchors (Phase 5 epoch baseline — decision 2's known-gap canaries) |
+| Engagement | Failing anchors (Track I epoch baseline — decision 2's known-gap canaries) |
 |---|---|
-| `F16vMig29` | 3 missile Pk below the 0.1 floor: AIM-9X 0.05114, R-73 0.01665, R-27 0 kills (the expired-short energy budget + the terminal Pk roll) |
-| `SpitfirevBf109` | TTFK 58.5 s < 60 s floor — pass-geometry limited, not damage limited |
-| `F22vSu35` | 3 missile Pk below the 0.1 floor: AIM-9X 0.05802, R-73 0.01586, R-77 0.03815 (the R-77 is Pk-failed-dominated — the fuze/illumination path, not the motor) |
+| `F16vMig29` | 3 missile Pk below the 0.1 floor: AIM-9X 0.0653, R-73 0.01005, R-27 0 kills (the expired-short energy budget + the terminal Pk roll); the R-27 is also a dead-weapon guard failure (785 shots, 0 damaging hits) |
+| `SpitfirevBf109` | TTFK 57.8 s < 60 s floor — pass-geometry limited, not damage limited |
+| `F22vSu35` | 3 missile Pk below the 0.1 floor: AIM-9X 0.05798, R-73 0.01677, R-77 0.03725 (the R-77 is Pk-failed-dominated — the fuze/illumination path, not the motor) |
 | `F15ExvSamNetwork` | AGM-88C Pk 0.0619 < 0.2 (salvo overkill on re-targeted follow-ons); SAM Pk unmeasurable (never fires under stand-off suppression) |
 
-Everything else passes — **both AIM-120D anchors now close**, the guns, the ratios, the
+Everything else passes — **both AIM-120D anchors hold** (F-16 marginally, F-22 comfortably),
+the guns, the ratios, the
 other TTFKs, the loss exchange. `--validate` prints the anchors but exits on the guard
 only. The residual is the **expired-short energy budget** — the finite motor running out
 chasing a defending target (the expired shots' median closest approach 430–970 m) — plus
@@ -216,6 +230,29 @@ unchanged (`32977596…`). F2's 8/12 gate cross-check carry-over resolves as a d
 known gap (the two-body gate's honest limit, pinned by `DefenderPolicyCrossCheckTests` —
 a future gate-fidelity unit owns it, not a tuning target). **Track F is complete.**
 
+I1 (subsystem damage, `2a496f1`) has landed — the first unit of Phase 6 and the opener
+of the Track I epoch. The model: every damaging aircraft hit rolls a **location**
+(`Tuning.Subsystems` weights — engine 0.30, radar 0.20, controls 0.25, pilot 0.25); the
+struck subsystem takes the damage on top of the structural channel (kill/abort semantics
+preserved), and subsystem loss fires its mission effect — engine loss → thrust out +
+glide-home (base within `GlideRatio` 10 × AGL) or eject; radar loss → dark + radar-guided
+shots refused at both gates (the SARH illumination coupling strands in-flight SARH);
+controls/pilot loss → crash; pilot injury → G-LOC/SA ramps. Partial damage is a ramp
+(a wounded engine makes its share of thrust; the fuel burn rides the live thrust). The
+events name the subsystem (`Damage` / `Ejected` — new `SimEventType`s; the Terminal
+summary gains an `Ejected` counter). **Acceptance met:** the mission kills occur and are
+measurable (crashes 0/2 → 6/8 on the F-16 leg, 0/0 → 12/9 on the F-22 leg), the event log
+names the subsystem (`Damage Su-35S 1 lost engine power` in the canonical battle), and the
+gun/IR Pk anchors shift only where the model says they should (the WWII leg's systematic
+attrition split — crashes 346/130 → 320/115, landings 98/233 → 117/268). Behavior-
+changing: the golden re-pinned (`32977596…` → `cb99fcb5…`), the seventeenth band
+re-derivation + both cadences' pins re-derived from measurement (the epoch's one genuine
+guard failure: the R-27 dead at both cadences — 785 shots, 0 damaging hits), the Fox-2
+canary re-pinned (seed 6 → 18 — I1's RNG reshuffle moves seed 6 out of the SARH window
+with zero damage events; the mechanism is healthy), 19 new tests (`SubsystemDamageTests`
++ the registry pin; Core 987 → 1006). Per-airframe subsystem vulnerability is a documented
+follow-up (a data unit).
+
 ## Tuning knobs (`Tuning.cs`)
 
 The central registry (B3) holds the review-named scattered constants, moved
@@ -246,6 +283,14 @@ each marked as such; `TuningRegistryTests` pins the values:
   8.0 (the chaff cloud's RCS per countermeasure), `ArhChaffDiscrimination` 0.25 (the
   active seeker's ECCM). Editing one re-runs the validation matrix and re-pins the
   golden.
+- `Subsystems.*` — the I1 location-roll weights + the engine-loss decision criterion
+  (**new model values**, not B3 moves): `EngineLocationWeight` 0.30,
+  `RadarLocationWeight` 0.20, `FlightControlsLocationWeight` 0.25,
+  `PilotLocationWeight` 0.25 (the location roll's shares — one RNG draw per damaging
+  hit), `GlideRatio` 10.0 (the conservative end of the clean-fighter 10–20:1 best-glide
+  band — the engine-loss glide-home decision heuristic, "is base inside glideRatio ×
+  AGL?"). A per-airframe vulnerability table is a documented follow-up (a data unit, not
+  this one). Editing one re-runs the validation matrix and re-pins the golden.
 
 Constants that live with one mechanism stay there, documented in place: the flight
 model's, `GuidanceLaw`'s (N = 4, floor 0.05), the B2-era pilot collaborators'.
@@ -350,6 +395,12 @@ discrimination; the golden re-pinned (`32977596…`) → F5 (the Phase 5 epoch b
 landed (`a23589f`) — the sixteenth band re-derivation at both cadences, decision 2
 resolved (**known-gap canaries, all nine**; both AIM-120D anchors close by meeting the
 floor), the golden unchanged, the gate green at the boundary. **Phase 5 is complete;
-Track F is complete.** The plan's next open work is Phase 6 (depth — I1 subsystem damage,
-I2 armed ships, I3 IFF/ROE), then Phase 7 (H2 3D weather → H3 seeker–weather coupling)
-and Track K's features.
+Track F is complete.** → I1 (subsystem damage) landed (`2a496f1`) — the damage model
+moves: every damaging hit rolls a subsystem location (engine / radar / controls / pilot)
+on top of the structural channel; subsystem loss fires its mission effect (radar kill →
+no shots; engine loss → glide/eject; controls/pilot loss → crash; pilot injury → G/SA
+penalty); the golden re-pinned (`cb99fcb5…`); the seventeenth band re-derivation + both
+cadences' pins re-derived from measurement (the epoch's one guard failure: the R-27 dead
+at both cadences); the Fox-2 canary re-pinned (seed 6 → 18). **Phase 6 opens.** The
+plan's next open work is Phase 6's depth — I2 armed ships, I3 IFF/ROE — then Phase 7
+(H2 3D weather → H3 seeker–weather coupling) and Track K's features.
