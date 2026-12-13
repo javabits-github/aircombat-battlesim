@@ -125,4 +125,58 @@ public static class Tuning
         /// </summary>
         public const double PostLaunchCrankDuration = 15.0;
     }
+
+    /// <summary>
+    /// The missile guidance law's lead-bias constants (F2): the augmented-proportional-
+    /// navigation completion that lets a <i>non-closing</i> aspect convert. Pure PN
+    /// (<see cref="Weapons.GuidanceLaw"/>) commands <c>N·V_c·λ̇</c> — its gain scales with
+    /// the closing speed, so on a beam aspect (the target crossing perpendicular, the range
+    /// not shrinking) the command is starved to the <c>BeamAuthorityFloor</c> residual and,
+    /// on a parallel beam, points anti-parallel to the velocity: the missile flies straight
+    /// past and expires. Real seekers complete PN with <b>lead computation</b> — they fly to
+    /// the predicted intercept point when the aspect stops closing. These constants shape
+    /// that completion (<see cref="Weapons.GuidanceLaw.PnAcceleration"/>): when the bias
+    /// activates, how far ahead the lead point is projected, and how hard the missile turns
+    /// onto it. They are <i>new</i> model values (a deliberate F2 model change, not a B3
+    /// same-valued move) — editing one re-runs the validation matrix and re-pins the golden.
+    /// </summary>
+    public static class Guidance
+    {
+        /// <summary>
+        /// The closing fraction (relative to the missile's own speed) below which an aspect
+        /// counts as <b>starved</b> and the lead bias activates: the bias weight ramps linearly
+        /// from 0 at <c>closing = LeadBlendClosing·v</c> to 1 at <c>closing = 0</c>. 0.5 mirrors
+        /// the launch gate's own boundary (<see cref="Weapons.MissileIntercept"/> treats
+        /// <c>closing &lt; v·0.5</c> as "not usefully closing" for its time-to-go) — an aspect
+        /// closing slower than half the missile speed is not closing in any useful sense, so the
+        /// lead computation takes over there and pure PN keeps every genuinely closing geometry
+        /// (head-on, tail chase) bit-identical.
+        /// </summary>
+        public const double LeadBlendClosing = 0.5;
+
+        /// <summary>
+        /// The time-to-go floor (fraction of the missile's speed) for the lead-point
+        /// extrapolation: on a starved aspect the law assumes the missile can close at its own
+        /// speed (it is faster than the target), giving <c>tGo = dist / (LeadClosingFloor·v)</c>
+        /// — a finite, reachable lead point instead of the infinite one a zero closing would
+        /// produce. 1.0 mirrors the gate's effective beam time-to-go (<c>dist/v</c>), so the
+        /// live lead point lands where the gate's does and the two agree on the conversion.
+        /// </summary>
+        public const double LeadClosingFloor = 1.0;
+
+        /// <summary>
+        /// The lead-bias gain (1/s): the acceleration commanded toward the lead point per unit
+        /// of direction error, scaled by the missile's speed — so the commanded turn <i>rate</i>
+        /// (<c>LeadGain·|leadDir − curDir|</c>) is speed-independent. 0.25 is the *uncapped*
+        /// commitment rate — enough to bend onto the intercept within a few seconds when the
+        /// energy state can pay for it (at 90° off the lead direction: ~20°/s at full bias).
+        /// In practice the energy-aware turn budget
+        /// (<see cref="Weapons.MissileKinematics.SustainedLoadFactor"/>) usually binds first —
+        /// a thrust-balanced ~26 g at cruise turns the same 90° at ~11°/s <i>while holding
+        /// speed</i> — so the gain sets the bias's shape while unbound (the gentle end of the
+        /// ramp) and the budget sets its affordability (the hard end). A deliberate F2 model
+        /// value: editing it re-runs the validation matrix and re-pins the golden.
+        /// </summary>
+        public const double LeadGain = 0.25;
+    }
 }

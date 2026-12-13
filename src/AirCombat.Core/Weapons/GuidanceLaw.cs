@@ -38,6 +38,19 @@ namespace AirCombat.Core.Weapons;
 /// break flew straight past the target, aspect receding, command starved to zero, and
 /// expired tens of kilometres away instead of dying in the engagement area.</para>
 ///
+/// <para><b>The F2 completion.</b> The floored clamp keeps the beam weakness honest, but a
+/// real seeker closes the remaining gap with <b>lead computation</b>: when the aspect stops
+/// closing, it flies to the predicted intercept point rather than nulling a LOS rate that no
+/// longer reflects a closing geometry. <see cref="PnAcceleration"/> therefore adds a
+/// starved-weighted <b>lead bias</b> — zero on every closing aspect (the head-on/tail wins of
+/// T4.3(a) are bit-identical), ramping in as the closing falls toward the beam — bounded by
+/// the missile's <b>energy-aware turn budget</b>: the bias is a sustained commitment, and
+/// induced drag scales with n², so it is capped at the sustained load factor (the thrust-drag
+/// balance g, <see cref="MissileKinematics.SustainedLoadFactor"/>, the missile analogue of the
+/// aircraft's sustained bank, T4.2c). A commitment the energy state cannot pay for bleeds the
+/// missile out before it reaches the intercept; the PN terminal dash — a short burst paid from
+/// the kinetic reserve — keeps the instantaneous aero-g cap and is untouched by the budget.</para>
+///
 /// <para><b>Pure and testable.</b> A static function of its inputs — no RNG, no state —
 /// shared by every live <c>Steer</c> call site (the terminal seeker, the midcourse datalink,
 /// and the pitbull). The launch gate's two-body mirror
@@ -68,26 +81,97 @@ public static class GuidanceLaw
 
     /// <summary>
     /// The proportional-navigation command acceleration (m/s²) for one guidance step:
-    /// <c>N·V_c·v⊥/|r|</c> (see the class remarks for the law and the floored clamp). Zero on
-    /// a collision course (the LOS not rotating); at a non-closing aspect the closing speed
-    /// degrades to the <see cref="BeamAuthorityFloor"/> residual instead of vanishing — a
-    /// reduced command in the drift direction, never a reversed one.
+    /// <c>N·V_c·v⊥/|r|</c> (see the class remarks for the law and the floored clamp),
+    /// <b>completed</b> (F2) with a lead bias on a starved aspect. Zero on a collision course
+    /// (the LOS not rotating); at a non-closing aspect the closing speed degrades to the
+    /// <see cref="BeamAuthorityFloor"/> residual instead of vanishing — a reduced command in
+    /// the drift direction, never a reversed one — and the lead bias turns that residual into
+    /// a commitment onto the predicted intercept point.
+    ///
+    /// <para><b>The F2 lead bias.</b> Pure PN's gain scales with the closing speed, so on a
+    /// beam aspect — the target crossing perpendicular, the range not shrinking — the command
+    /// is starved to the floor residual and, on a <i>parallel</i> beam (the target drifting
+    /// anti-parallel to the missile's own course), that residual points anti-parallel to the
+    /// velocity: it produces no turn at all, and the missile flies straight past and expires.
+    /// This is the honest PN beam weakness T4.3(d) models — but it is also a gap a real seeker
+    /// closes with <b>lead computation</b>: when the aspect stops closing, the missile flies to
+    /// the predicted intercept point rather than nulling a LOS rate that no longer reflects the
+    /// closing geometry. The bias adds exactly that: a turn-toward-the-lead-point acceleration,
+    /// weighted by how starved the aspect is (<see cref="Tuning.Guidance.LeadBlendClosing"/>)
+    /// so it is <i>zero on every closing geometry</i> (head-on, tail chase keep pure PN — the
+    /// T4.3(a) win is untouched) and ramps in only as the closing speed falls toward the beam.
+    /// The lead point is the estimate extrapolated by a closing-floored time-to-go
+    /// (<see cref="Tuning.Guidance.LeadClosingFloor"/>), plus the target's acceleration estimate
+    /// near the fuze where the seeker's track supplies one. The bias refines — it does not
+    /// erase — the notch weakness: a crossing beam against a faster missile converts (the
+    /// physically correct outcome for an ARH with midcourse support), while an <i>outrunning</i>
+    /// notch still defeats the missile (the commit is futile and it expires chasing).</para>
     /// </summary>
     /// <param name="missileVel">The missile's current velocity (m/s).</param>
     /// <param name="los">The LOS vector, missile → target estimate (m).</param>
     /// <param name="dist">The LOS length (m) — the call sites floor it at 1.0.</param>
     /// <param name="targetVel">The target's estimated velocity (m/s) — the seeker track's
     /// velocity estimate, or zero for a fixed point (pitbull) / a stationary target.</param>
-    public static Vec3 PnAcceleration(Vec3 missileVel, Vec3 los, double dist, Vec3 targetVel)
+    /// <param name="targetAcc">The target's estimated acceleration (m/s²) — the seeker track's
+    /// CA estimate, used for the lead point's near-fuze extrapolation; zero for the midcourse
+    /// datalink (which carries no acceleration) and the pitbull (a fixed point). Bounded by
+    /// construction: it only multiplies a <i>small</i> near-fuze time-to-go, never the large
+    /// midcourse one (where this is zero), so the noise-amplification T4.3(a) moved away from
+    /// does not return.</param>
+    /// <param name="sustainedLoadFactor">The energy-aware turn budget (g) — the largest load
+    /// the missile's energy state can <i>sustain</i> (<see cref="MissileKinematics.SustainedLoadFactor"/>:
+    /// the thrust-drag balance, the missile analogue of the aircraft's sustained bank, T4.2c).
+    /// The lead bias is a <b>sustained</b> commitment, so its acceleration is capped at this
+    /// load: induced drag scales with n², and a commitment flown past what the energy state
+    /// can pay for bleeds the missile out before it reaches the intercept (F2's measured
+    /// beam failure — a 90° commit at the aero limit cost 1372 → 124 m/s). The PN command
+    /// itself is untouched: the terminal dash is a short burst paid from the kinetic reserve,
+    /// governed by the steer's instantaneous aero-g cap. The default (no budget) leaves the
+    /// bias uncapped — the law's pure-math behavior; the live steer passes the missile's
+    /// energy state.</param>
+    public static Vec3 PnAcceleration(Vec3 missileVel, Vec3 los, double dist, Vec3 targetVel,
+        Vec3 targetAcc = default, double sustainedLoadFactor = double.PositiveInfinity)
     {
         var rHat = los / dist;
         var vRel = targetVel - missileVel;
         var radial = Vec3.Dot(vRel, rHat);
         // The clamp, floored: authority degrades to a residual at a non-closing aspect
         // instead of vanishing — and never reverses (the command stays in the drift).
-        var floor = BeamAuthorityFloor * missileVel.Length;
+        var speed = missileVel.Length;
+        var floor = BeamAuthorityFloor * speed;
         var closing = Math.Max(floor, -radial);
         var vPerp = vRel - rHat * radial;     // the LOS-relative drift (the λ̇ direction)
-        return vPerp * (NavigationGain * closing / dist);
+        var aPn = vPerp * (NavigationGain * closing / dist);
+
+        // F2: the lead bias — zero on a closing aspect, ramping in as the closing starves.
+        // A stationary missile has no lead authority (it cannot fly to the lead point), so
+        // the bias is skipped entirely; that also keeps the time-to-go finite (the floor
+        // scales with the missile's own speed).
+        if (speed < 1e-9) return aPn;
+        var starved = MathUtil.Clamp(1.0 - closing / (Tuning.Guidance.LeadBlendClosing * speed), 0.0, 1.0);
+        if (starved <= 0.0) return aPn; // a genuinely closing aspect keeps pure PN
+
+        // The lead point: the estimate extrapolated to the (closing-floored) time-to-go, plus
+        // the target's acceleration near the fuze. The floor keeps tGo finite on a beam.
+        var tGo = dist / Math.Max(Tuning.Guidance.LeadClosingFloor * speed, closing);
+        var leadOffset = los + targetVel * tGo + targetAcc * (tGo * tGo * 0.5);
+        var leadLen = Math.Max(1.0, leadOffset.Length);
+        var leadDir = leadOffset / leadLen;
+        var curDir = missileVel / speed;
+        // Turn-toward-the-lead-point: the acceleration that rotates the velocity onto the
+        // lead direction, scaled by speed so the commanded turn *rate* is speed-independent.
+        var aLead = (leadDir - curDir) * (speed * Tuning.Guidance.LeadGain);
+
+        // F2: the energy-aware turn budget — the bias is a sustained commitment, bounded by
+        // the load the energy state can pay for (see the parameter's remarks). The cap scales
+        // the bias down, never reverses it; the PN residual rides on top untouched.
+        var biasAcc = starved * aLead;
+        if (sustainedLoadFactor < double.PositiveInfinity)
+        {
+            var nBias = biasAcc.Length / FlightModel.G;
+            if (nBias > sustainedLoadFactor)
+                biasAcc *= (sustainedLoadFactor * FlightModel.G) / biasAcc.Length;
+        }
+        return aPn + biasAcc;
     }
 }

@@ -166,6 +166,42 @@ internal static class MissileAero
         return q * t.ReferenceArea * t.ClMax / (mass * FlightModel.G);
     }
 
+    /// <summary>
+    /// The maximum <i>sustained</i> load factor (F2): the largest n such that the drag at
+    /// that load balances the thrust — the missile analogue of
+    /// <see cref="FlightModel.SustainedLoadFactor"/> (T4.2c). Induced drag at load n is
+    /// <c>K·(m·g·n)²/(q·S)</c>, so <c>T = D0 + K·(m·g)²·n²/(q·S)</c> →
+    /// <c>n = √(max(0, T−D0)·q·S/(K·(m·g)²))</c>, capped by the design limit and floored
+    /// at 1g — the same floor and rationale as the aircraft's (below the thrust-drag
+    /// equilibrium the "sustained" limit degenerates to the low-authority regime).
+    ///
+    /// <para><b>The energy-aware turn budget.</b> The aero-g limit is an <i>instantaneous</i>
+    /// ceiling (the air can support this much lift this instant); it says nothing about
+    /// whether the missile can <i>pay</i> for a sustained turn — induced drag scales with
+    /// n², so a commitment flown at the limit bleeds speed at hundreds of m/s² (F2's
+    /// measured beam failure: a 90° commit cost 1372 → 124 m/s and expired 7 km short).
+    /// The sustained limit is what the guidance can afford: boost — the motor pays for a
+    /// hard turn (the design cap binds); sustain — the budget is what the thrust balances,
+    /// so the missile holds speed while it commits; coast — thrust is gone and the 1g
+    /// floor binds, and the kinetic reserve is spent by the terminal dash (a short burst
+    /// the instantaneous aero-g cap governs) instead of a sustained midcourse commitment
+    /// that would bleed the missile out. The mass is the current mass (T4.1a), the thrust
+    /// the phase thrust (<see cref="ThrustAt"/>), the zero-lift drag the same
+    /// <see cref="Drag"/> shape the integration uses (at load 0).</para>
+    /// </summary>
+    public static double SustainedLoadFactor(MissileType t, double speed, double altitude, double age, Weather weather)
+    {
+        if (!HasEnergyModel(t)) return t.MaxTurnG; // legacy: the design limit is the only limit
+        var v = Math.Max(1.0, speed);
+        var rho = FlightModel.AirDensity(altitude, weather.SeaLevelDensity);
+        var qS = 0.5 * rho * v * v * t.ReferenceArea;
+        var drag0 = Drag(t, v, altitude, age, weather, 0.0); // the zero-lift drag (the D0 of the balance)
+        var thrust = ThrustAt(t, age);
+        var mass = MassAt(t, age);
+        var n = Math.Sqrt(Math.Max(0.0, thrust - drag0) * qS / (KInduced * mass * mass * FlightModel.G * FlightModel.G));
+        return Math.Min(t.MaxTurnG, Math.Max(1.0, n));
+    }
+
     // --- Speed integration --------------------------------------------------------
 
     /// <summary>

@@ -152,17 +152,24 @@ internal static class MatrixPins
             // deferred to the Phase 5 epoch boundary (decision point 1), the nightly
             // included; this entry's 100-seed counterpart is re-measured with them.
             [(PrSubsetSeeds, CanonicalEngagements.F16vMig29.Name)] = new(
-                // F1 (2026-12-12, 20 seeds): the gimbal reshuffles the BVR exchange. The
-                // R-27 is dead again (139 shots, 0 damaging hits — the C1/C2/C7
-                // dynamics-dependence); the AIM-120D falls under its band floor (0.06358,
-                // 11/173); the AIM-9X climbs over its band ceiling (0.05714, 8/140 — the
-                // wider IR shots the cone-aware fly-out lands); the R-73 stays under (its
-                // handful of kills, 1/191); the Red kill rate no longer trips its 1.2×
-                // ceiling. The four Pk anchors are unchanged (all under the 0.1 floor).
-                Guards: ["Dead weapon (R-27)", "Pk (AIM-120D)", "Pk (AIM-9X)", "Pk (R-73)"],
+                // F2 (2026-12-12, 20 seeds): the endgame-guidance completion (the starved-
+                // weighted lead bias + the energy-aware turn budget) lifts the AIM-120D
+                // aggregate Pk over its band ceiling and — the headline — over the 0.1
+                // anchor floor (0.15625, 30/192): the F16 AIM-120D anchor *closes* (the
+                // first BVR anchor the F-track closes; it opened at C2 and has stayed open
+                // through every re-shuffle since). The Blue kill rate climbs over its band
+                // ceiling too (3.95 — Blue converts more now); the AIM-120D Pk guard and the
+                // kill-rate guard are the stale ±20% bands firing on an *improvement*
+                // (re-derived here per the F-track mid-epoch convention that keeps the PR
+                // gate a signal; the bands and the 100-seed table stay deferred to the
+                // Phase 5 epoch boundary, as F1 documented). The R-27 is still dead (150
+                // shots, 0 damaging hits — the C1/C2/C7 dynamics-dependence). The AIM-9X
+                // (0.03727, 6/161) and R-73 (0.01478, 3/203) anchors stay open — both were
+                // open before F2; the IR dips are low-count sampling + coupled evolution,
+                // not the law regressing (the closing-aspect law is bit-identical, pinned).
+                Guards: ["Blue kill rate", "Dead weapon (R-27)", "Pk (AIM-120D)"],
                 Anchors:
                 [
-                    "Anchor Pk (AIM-120D)",
                     "Anchor Pk (AIM-9X)",
                     "Anchor Pk (R-27)",
                     "Anchor Pk (R-73)",
@@ -173,14 +180,16 @@ internal static class MatrixPins
                 Anchors: ["Anchor kill ratio", "Anchor median time-to-first-kill"]),
 
             [(PrSubsetSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
-                // F1 (2026-12-12, 20 seeds): the AIM-120D climbs over its band ceiling
-                // (0.12105, 23/190) — and with it the 0.1 anchor floor *closes* on this leg
-                // (the same 20-seed closure G1 saw and G3's re-shuffle lost; whether it
-                // survives to 100 seeds is the epoch measurement's call). The R-77 climbs
-                // over its band ceiling (0.0375, 9/240) and its anchor stays open; the
-                // AIM-9X falls under its band floor (0.03046, 6/197); the R-73 stays under
-                // (4/259). The anchor set loses the AIM-120D, keeps the other three.
-                Guards: ["Pk (AIM-120D)", "Pk (AIM-9X)", "Pk (R-73)", "Pk (R-77)"],
+                // F2 (2026-12-12, 20 seeds): the guidance completion lifts the AIM-9X
+                // aggregate Pk threefold (0.09259, 20/216 — the tail-chase conversion win
+                // 0.078 → 0.182 carries it) over its band ceiling, but it stays under the
+                // 0.1 floor (the anchor stays open, far closer than before). The AIM-120D
+                // anchor holds *closed* (≥ 0.1 — F1's 20-seed closure survives F2) and its
+                // Pk guard comes back inside band; the R-77 guard clears too. The R-73 dips
+                // under its band floor (0.00727, 2/275 — a low-count IR missile, the anchor
+                // open either way). The anchor set is unchanged: AIM-9X, R-73, R-77 still
+                // open; AIM-120D still closed.
+                Guards: ["Pk (AIM-9X)", "Pk (R-73)"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",

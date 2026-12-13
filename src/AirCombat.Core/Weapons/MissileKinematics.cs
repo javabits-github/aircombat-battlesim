@@ -59,6 +59,10 @@ public static class MissileKinematics
     public static double AeroG(MissileType t, double speed, double altitude, double age, Weather weather)
         => MissileAero.AeroG(t, speed, altitude, age, weather);
 
+    /// <summary>Forwarder to <see cref="MissileAero"/> (F2: the energy-aware turn budget).</summary>
+    public static double SustainedLoadFactor(MissileType t, double speed, double altitude, double age, Weather weather)
+        => MissileAero.SustainedLoadFactor(t, speed, altitude, age, weather);
+
     /// <summary>Forwarder to <see cref="MissileAero"/> (J2).</summary>
     public static void StepSpeed(Missile m, double dt, Weather weather) => MissileAero.StepSpeed(m, dt, weather);
 

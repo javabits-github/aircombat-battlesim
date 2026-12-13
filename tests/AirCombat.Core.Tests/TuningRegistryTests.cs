@@ -40,4 +40,16 @@ public class TuningRegistryTests
     {
         Assert.Equal(15.0, Tuning.Pilot.PostLaunchCrankDuration); // T2.1c
     }
+
+    [Fact]
+    public void The_Guidance_Values_Are_The_F2_Model_Values()
+    {
+        // F2 (endgame guidance completion): unlike the B3 move above, these are *new* model
+        // values — the augmented PN law's lead-bias constants (the starved-weighted lead
+        // bias + the energy-aware turn budget). Editing one is a deliberate model change:
+        // re-run the validation matrix and re-pin the golden (the registry's own doc).
+        Assert.Equal(0.5, Tuning.Guidance.LeadBlendClosing); // the starve ramp's start (fraction of the missile's speed)
+        Assert.Equal(1.0, Tuning.Guidance.LeadClosingFloor); // the lead point's time-to-go floor (fraction of speed)
+        Assert.Equal(0.25, Tuning.Guidance.LeadGain); // the uncapped lead-bias commitment rate (1/s)
+    }
 }

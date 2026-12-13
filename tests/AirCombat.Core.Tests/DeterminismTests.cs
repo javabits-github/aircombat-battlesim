@@ -201,8 +201,19 @@ public class DeterminismTests
     /// moved with them. The change is intended (a seeker that cannot look behind itself) and
     /// deterministic — the same-seed determinism canary still passes — so the new golden is
     /// the correct pin.</para>
+    /// <para>Re-pinned 2026-12-12 for F2 (endgame guidance completion): the PN law now
+    /// adds a starved-weighted <b>lead bias</b> — zero on every closing aspect (the
+    /// head-on/tail law stays bit-identical), ramping in as the closing starves toward the
+    /// beam — bounded by the missile's <b>energy-aware turn budget</b> (the thrust-drag
+    /// balance g, <c>MissileAero.SustainedLoadFactor</c>). Every missile that crosses the
+    /// beam — the overshoot recovery, the notch fall-through, the terminal lead-pursuit
+    /// blend — flies differently: the event sequence and the end state move, and the
+    /// fingerprint moved. The change is intended (a real seeker closes the remaining gap
+    /// with lead computation, and a commitment the energy state cannot pay for bleeds the
+    /// missile out before it reaches the intercept) and deterministic — the same-seed
+    /// determinism canary still passes — so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "1950d2a7148b6d6d49e4c9884bd1e149579b911b044c1872cff0c0e143a9a111";
+    private const string ModernBattleGolden = "d60bc1535e80efcde168f3e85e7f514903ffc94ecb3eea3f5f4e0d417ca4fad2";
 
     [Fact]
     [Trait("Category", "Slow")]

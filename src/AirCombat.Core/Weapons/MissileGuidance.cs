@@ -529,13 +529,29 @@ internal sealed class MissileGuidance
         // motion — not a lead point extrapolated over the time-to-go: the law nulls the
         // line of sight (a collision-course fly-out) instead of chasing a predicted
         // intercept. The seeker track supplies the relative motion (its position +
-        // velocity); the CA acceleration estimate stays part of the seeker model (it is
-        // recorded above for the pitbull's fixed-point extrapolation) but is no longer
-        // extrapolated into the steer. The closing-speed clamp (floored — see GuidanceLaw)
-        // lives in the law: a non-closing aspect gets a reduced residual command instead of
-        // a reversed one, so an overshooting missile keeps a beam-turn authority and dies in
-        // the engagement area instead of flying straight past.
-        var aCmd = GuidanceLaw.PnAcceleration(m.Vel, toTarget, dist, estVel);
+        // velocity). The closing-speed clamp (floored — see GuidanceLaw) lives in the law:
+        // a non-closing aspect gets a reduced residual command instead of a reversed one, so
+        // an overshooting missile keeps a beam-turn authority and dies in the engagement
+        // area instead of flying straight past.
+        //
+        // F2: the law is *completed* with a lead bias on a starved aspect. The CA acceleration
+        // estimate (estAcc) — which T4.3(a) had parked as pitbull-only — now feeds the lead
+        // point's near-fuze extrapolation inside the law (it is bounded: it only multiplies a
+        // small near-fuze time-to-go, and the midcourse/pitbull pass zero). On a closing aspect
+        // the bias is zero and the command is pure PN, bit-identical to T4.3(a); on a beam it
+        // turns the starved residual into a commitment onto the predicted intercept point.
+        //
+        // F2: the energy-aware turn budget — the bias is a *sustained* commitment, bounded by
+        // the load the missile's energy state can pay for (the thrust-drag balance g, the
+        // missile analogue of the aircraft's sustained bank, T4.2c). Induced drag scales with
+        // n²: a commitment flown at the aero limit bleeds the missile out before it reaches
+        // the intercept (measured: a 90° beam commit cost 1372 → 124 m/s and expired 7 km
+        // short). Boost — the motor pays for the turn; sustain — the budget is what the thrust
+        // balances, so the missile holds speed while it commits; coast — the 1g floor binds
+        // and the kinetic reserve is spent by the PN terminal dash instead. Pure PN on closing
+        // aspects keeps the instantaneous cap untouched — the budget only bounds the bias.
+        var turnBudgetG = MissileKinematics.SustainedLoadFactor(m.Type, m.Speed, m.Pos.Z, m.Age, _sim.WeatherAt(m.Pos));
+        var aCmd = GuidanceLaw.PnAcceleration(m.Vel, toTarget, dist, estVel, estAcc, turnBudgetG);
 
         var current = m.Vel.Normalized;
         // The direction the PN command pushes the velocity this tick. The turn is still

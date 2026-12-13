@@ -140,19 +140,40 @@ public class DefenderPolicyCrossCheckTests
     /// 90° abeam either) and turns into the cone before the seeker takes over. The gate
     /// trace is unchanged for a radar-guided type, so the drift is entirely the live
     /// fly-out; verdicts, shapes, and the agreement count are untouched.
+    /// Re-pinned 2026-12-12 for F2 (endgame guidance completion): the PN law's starved-weighted
+    /// lead bias + energy-aware turn budget reshapes every fly-out that crosses the beam (the
+    /// overshoot recovery, the notch fall-through, the terminal lead-pursuit blend). The
+    /// closing-aspect law stays bit-identical, so the four head-on rows are untouched — but
+    /// every fly-out that crosses the beam flies differently (the lead bias activates exactly
+    /// where the closing starves: the beam and tail rows' starved phases). The two AIM-9X tail
+    /// rows change outcome <i>label</i>: the energy-budgeted missile now ends
+    /// <see cref="ShotOutcome.OutOfEnergy"/> (it holds speed through the commitment and decays
+    /// on the coast) instead of <see cref="ShotOutcome.Expired"/> (the old starved grind bled it
+    /// out on the timer) — one fewer maneuver each (n 39→38, 8→7), the traced divergence moving
+    /// both ways (AIM-9X tail 10 km 19 349 → 34 197 m; tail 25 km 26 740 → 14 813 m) as the live
+    /// defender's evasion drifts off the gate's traced profile. Both stay non-<c>reached</c>
+    /// (gate=no-escape). The AIM-120D tail 25 km and beam 25 km divergence maxima move the same
+    /// way (45 623 → 20 956 m; 47 889 → 23 354 m). Every gate verdict, reached flag, and the
+    /// agreement count are unchanged: 8/12 — the same three conservative head-on shots and the
+    /// same one optimistic beam chase. The AIM-120D beam 10 km row — the optimistic chase the
+    /// abort clause names — keeps its PIN line byte-identical (the defender never evades on that
+    /// geometry, so the divergence is defender-vs-defender and the budget does not touch it); only
+    /// its resolve time moves (41 → 142 s: the missile survives the motor phase at full speed and
+    /// decays on the coast instead of bleeding out mid-commitment), and the gate's "intercept"
+    /// call on it stays the model's honest optimism against a fly-out that now flies longer.
     /// </summary>
     private static readonly string[] ExpectedBaseline =
     [
         "AIM-120D head-on 10km gate=intercept live=Miss reached=True first=Notch n=1 max=(1744m,49m/s,61m)",
         "AIM-120D head-on 25km gate=no-escape live=Miss reached=True first=Notch n=1 max=(6505m,37m/s,679m)",
         "AIM-120D tail 10km gate=intercept live=Kill reached=True first=LagDisplacementRoll n=2 max=(2432m,7m/s,151m)",
-        "AIM-120D tail 25km gate=no-escape live=OutOfEnergy reached=False first=Notch n=7 max=(45623m,141m/s,855m)",
+        "AIM-120D tail 25km gate=no-escape live=OutOfEnergy reached=False first=Notch n=7 max=(20956m,140m/s,855m)",
         "AIM-120D beam 10km gate=intercept live=OutOfEnergy reached=False first=none n=0 max=(35749m,127m/s,1101m)",
-        "AIM-120D beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(47889m,114m/s,1049m)",
+        "AIM-120D beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(23354m,114m/s,1049m)",
         "AIM-9X head-on 10km gate=no-escape live=Miss reached=True first=DefensiveSpiral n=1 max=(3973m,43m/s,473m)",
         "AIM-9X head-on 25km gate=no-escape live=Miss reached=True first=DefensiveSpiral n=1 max=(10952m,29m/s,1013m)",
-        "AIM-9X tail 10km gate=no-escape live=Expired reached=False first=LagDisplacementRoll n=39 max=(19349m,120m/s,877m)",
-        "AIM-9X tail 25km gate=no-escape live=Expired reached=False first=DefensiveSpiral n=8 max=(26740m,54m/s,994m)",
+        "AIM-9X tail 10km gate=no-escape live=OutOfEnergy reached=False first=LagDisplacementRoll n=38 max=(34197m,121m/s,2102m)",
+        "AIM-9X tail 25km gate=no-escape live=OutOfEnergy reached=False first=DefensiveSpiral n=7 max=(14813m,54m/s,994m)",
         "AIM-9X beam 10km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(18191m,120m/s,1128m)",
         "AIM-9X beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(17906m,114m/s,1044m)",
     ];

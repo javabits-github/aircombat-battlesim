@@ -260,6 +260,59 @@ public class MissileAeroTests
         Assert.True(gDry > gLaunch, $"Expected the lighter (post-burnout) missile to sustain more g (launch={gLaunch}, dry={gDry})");
     }
 
+    // --- Sustained turn budget (F2) ------------------------------------------------
+
+    [Fact]
+    public void Sustained_Design_Limit_For_Legacy() =>
+        Assert.Equal(45, MissileAero.SustainedLoadFactor(LegacyType(), 850, 0, 0, Weather.Clear()), 3);
+
+    [Fact]
+    public void Sustained_Boost_Phase_Capped_At_Design_Limit()
+    {
+        // The boost motor (50 kN) is thrust-rich: the thrust-drag balance at 850 m/s exceeds
+        // the design limit, so the cap binds — the motor pays for a hard turn (F2: the budget
+        // is non-binding during boost).
+        var t = EnergyType();
+        Assert.Equal(45, MissileAero.SustainedLoadFactor(t, 850, 0, 0, Weather.Clear()), 3);
+    }
+
+    [Fact]
+    public void Sustained_Sustain_Phase_Drag_Balances_Thrust()
+    {
+        // The invariant the budget encodes: at the sustained load the drag balances the thrust
+        // — the missile holds speed while it commits. Mid-sustain (age 3 of the 6 s burn,
+        // 58 kg): n ≈ 37 g, and the drag at that load ≈ the 12 kN sustain thrust.
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        var n = MissileAero.SustainedLoadFactor(t, 850, 0, 3, weather);
+        var drag = MissileAero.Drag(t, 850, 0, 3, weather, n);
+        Assert.InRange(n, 1.0, 45.0); // between the coast floor and the design cap
+        Assert.InRange(drag, MissileAero.ThrustAt(t, 3) - 1.0, MissileAero.ThrustAt(t, 3) + 1.0);
+    }
+
+    [Fact]
+    public void Sustained_Coast_Floors_At_OneG()
+    {
+        // Post-burnout the thrust is gone: the balance goes negative and the 1g floor binds
+        // (the aircraft's T4.2c rationale) — the kinetic reserve is spent by the terminal
+        // dash, not by a sustained commitment that would bleed the missile out.
+        var t = EnergyType();
+        Assert.Equal(1.0, MissileAero.SustainedLoadFactor(t, 850, 0, 100, Weather.Clear()), 6);
+    }
+
+    [Fact]
+    public void Sustained_Falls_With_Altitude()
+    {
+        // A rocket's thrust does not fall with altitude, but the induced-drag cost of a given
+        // load grows as q falls (∝ 1/qS) — so the sustained budget falls with altitude (the
+        // opposite of the jet's √ρ thrust falloff; the same Drag/AeroG altitude physics).
+        var t = EnergyType();
+        var weather = Weather.Clear();
+        var gSea = MissileAero.SustainedLoadFactor(t, 850, 0, 3, weather);
+        var gHigh = MissileAero.SustainedLoadFactor(t, 850, 10_000, 3, weather);
+        Assert.True(gHigh < gSea, $"Expected the sustained budget to fall with altitude (sea={gSea}, high={gHigh})");
+    }
+
     // --- Speed integration --------------------------------------------------------
 
     [Fact]
