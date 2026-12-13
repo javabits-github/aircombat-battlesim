@@ -273,6 +273,10 @@ internal sealed class PilotWeaponEmployment
         // T4.3(c): a wounded jet's launch systems are dead — the gate (TryLaunchMissile)
         // refuses the shot, so the pilot does not plan it either (decision/gate agreement).
         if (!_pilot.Aircraft.MissilesServiceable) return false;
+        // I1 (subsystem damage): radar kill — no shots. A dark radar refuses the
+        // radar-guided types (the gate carries the same check — decision/gate agreement);
+        // the IR seeker and the gun are unaffected, so a radar-dead jet still fights.
+        if (type.IsRadarGuided && !_pilot.Aircraft.RadarServiceable) return false;
         if (aspect > type.MaxAspect) return false;
         // T4.3(b): IR launch doctrine — keep the pilot's envelope decision in step with the
         // fire gate. An IR shot beyond the aspect-scaled seeker lock range is not planned
@@ -324,8 +328,10 @@ internal sealed class PilotWeaponEmployment
         {
             // T4.3(c): the pilot's own sensor-range model carries the damage factor too —
             // a wounded jet's radar sees less, so it holds fire until the contact is
-            // inside the *degraded* picture (the same factor the sensors use).
-            var sensorRange = _pilot.Aircraft.Model.RadarRange * _sensorFactor * _pilot.Aircraft.EffectiveSensorFactor * _pilot.SensorRangePct;
+            // inside the *degraded* picture (the same factor the sensors use). I1: the
+            // radar subsystem's health rides it as well (a wounded radar's hold-fire
+            // range shrinks with its reach; a lost one is refused outright above).
+            var sensorRange = _pilot.Aircraft.Model.RadarRange * _sensorFactor * _pilot.Aircraft.EffectiveSensorFactor * _pilot.Aircraft.EffectiveRadarFactor * _pilot.SensorRangePct;
             if (dist >= sensorRange) return false;
         }
         // Data-link fire-control coordination: a long-range (radar-guided) shot is held

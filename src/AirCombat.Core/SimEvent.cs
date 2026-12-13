@@ -32,6 +32,19 @@ public enum SimEventType
     Radio,
     /// <summary>A pilot began a combat flight maneuver (e.g. a break, scissors, yo-yo).</summary>
     Maneuver,
+    /// <summary>
+    /// An aircraft's subsystem was lost to damage (I1) — the message names the
+    /// subsystem (engine / radar / flight controls / pilot). Raised once, on the
+    /// crossing: a wounded subsystem does not re-raise, and a lost one's mission
+    /// effect (glide/eject, dark radar, crash) follows.
+    /// </summary>
+    Damage,
+    /// <summary>
+    /// A pilot ejected (I1 — engine failure the jet cannot glide home from): the jet
+    /// is lost (<see cref="BattleSimulation.FlyingCount"/> drops it) but the pilot
+    /// bailed out — a mission kill, not a shoot-down.
+    /// </summary>
+    Ejected,
 }
 
 /// <summary>A timestamped battle event, used for the log and for tests.</summary>

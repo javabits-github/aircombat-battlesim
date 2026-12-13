@@ -35,6 +35,13 @@ internal sealed class MissileEmployment
         // still does, at a degraded rate: Aircraft.EffectiveGunRate). The pilot's
         // InEnvelope carries the same check (the decision/gate agreement rule).
         if (!launcher.MissilesServiceable) return false;
+        // I1 (subsystem damage): radar kill — no shots. A radar-guided missile is the
+        // launcher's fire-control product: SARH rides the launcher's illumination, ARH
+        // is cued by the radar fix, and the midcourse update needs the radar alive. A
+        // dark radar (Radar subsystem lost) refuses every radar-guided type; the IR
+        // seeker and the gun are passive/unguided and unaffected. The pilot's InEnvelope
+        // carries the same check (the decision/gate agreement rule, as above).
+        if (type.IsRadarGuided && !launcher.RadarServiceable) return false;
 
         // Fire gate on the sensor estimate (honest), not the true position/aspect.
         var estPos = targetContact.EstimatedPosition;

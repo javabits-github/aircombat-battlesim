@@ -417,10 +417,13 @@ public sealed class Pilot
         // Emission control (T2.4b): a stealth airframe flies silent — radar off — except
         // while actually attacking, when the pilot turns it on to get a fire-control fix
         // and launch. Non-stealth airframes keep the radar on at all times (the
-        // expression is a no-op for them). The sensors, the RWR picture, and the jammer
+        // expression is a no-op for them). I1: a jet whose radar subsystem is lost stays
+        // dark whatever the discipline says — the radar is gone, not off-duty (the SARH
+        // illumination coupling reads this flag, so a radar-dead launcher also strands
+        // its in-flight SARH missiles). The sensors, the RWR picture, and the jammer
         // gate read this with a one-tick lag (they run earlier in the tick), the same
         // deliberate-lag pattern as the jammer read.
-        a.RadarOn = !a.Model.Stealth || State == PilotState.Attack;
+        a.RadarOn = a.RadarServiceable && (!a.Model.Stealth || State == PilotState.Attack);
         // Jammer scheduling (T3.2(b)): the pilot drives the jammer — it transmits while
         // a radar threat is present (an RWR alert, a ground-RWR alert, or an inbound
         // missile) and keeps transmitting for a quiet window after the last warning,
@@ -519,7 +522,7 @@ public sealed class Pilot
             PendingKind.Evade =>
                 (sim.GetEwSuite(a.Id)?.InboundMissile ?? sim.IncomingMissileOn(a.Id)) != null,
             PendingKind.SamBreak => SamBreakWarranted(sim) != null,
-            PendingKind.Rtb => a.Fuel < BingoFuel(sim) || a.Integrity < AbortIntegrity, // T4.3(c): a damage abort stays warranted (integrity only falls)
+            PendingKind.Rtb => a.Fuel < BingoFuel(sim) || a.Integrity < AbortIntegrity || a.Subsystems.Engine <= 0, // T4.3(c): a damage abort stays warranted (integrity only falls); I1: an engine loss stays warranted (the engine does not restart)
             PendingKind.EnterAttack =>
                 (d.TargetId ?? TargetId) is { } tid && ContactFor(tid) is { } c && InWeaponEnvelope(c),
             PendingKind.Disengage => DisengageWarranted(sim),
@@ -557,9 +560,12 @@ public sealed class Pilot
                 StateTime = 0;
                 TaskPoint = sim.Area.BasePosition(Squadron.Faction);
                 // T4.3(c): name the cause — the fuel call keeps its Fuel event, a damage
-                // abort is general information (there is no "damaged" event kind).
+                // abort is general information, and I1's engine loss names the glide (a
+                // dead engine burns no fuel, so the fuel call cannot be it).
                 if (a.Fuel < BingoFuel(sim))
                     sim.RaiseEvent(SimEventType.Fuel, $"{a.Callsign} low fuel, returning to base");
+                else if (a.Subsystems.Engine <= 0)
+                    sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} engine failure — gliding for base");
                 else
                     sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} badly damaged, returning to base");
                 break;
@@ -794,6 +800,21 @@ public sealed class Pilot
         if ((a.Fuel < BingoFuel(sim) || a.Integrity < AbortIntegrity || weaponsExpended)
             && State != PilotState.Rtb)
             SetState(sim, PilotState.Rtb, PendingKind.Rtb);
+
+        // 2b. Engine loss (I1 — subsystem damage): the mission effect of a dead engine.
+        // The jet glides (thrust is zero — the flight model's engine factor carries it);
+        // the pilot decides from the energy state: base inside the glide reach
+        // (Tuning.Subsystems.GlideRatio × AGL) → head home (the gated RTB decision — it
+        // may still crash short, the honest outcome of a good decision on imperfect
+        // physics); out of reach → eject, now (an emergency is not held for the reaction
+        // time — the jet is lost, the pilot bailed out: a mission kill, measurable in the
+        // log). A jet already gliding (Rtb) keeps gliding; a pilot-less jet glides and
+        // crashes — nobody is flying it.
+        if (a.Subsystems.Engine <= 0 && State != PilotState.Rtb)
+        {
+            HandleEngineLoss(sim);
+            if (!a.Alive) return; // ejected — the jet is gone; nothing left to fly this tick
+        }
 
         switch (State)
         {
@@ -1076,6 +1097,39 @@ public sealed class Pilot
         var dist = a.DistanceTo(basePos);
         var speed = Math.Max(a.Airspeed, a.Model.StallSpeed); // avoid a blowup when very slow
         return dist / speed * a.MilitaryFuelFlow + a.Model.FuelReserve;
+    }
+
+    /// <summary>
+    /// The mission effect of an engine loss (I1): glide home, or eject. The decision is
+    /// the energy state's, deterministic (no RNG): base inside the glide reach
+    /// (<see cref="Tuning.Subsystems.GlideRatio"/> × above-ground altitude) → the gated
+    /// RTB decision (the pilot heads home under gravity — the flight model's dead-engine
+    /// descent is worse than the clean-glide figure, so it may still crash short, the
+    /// honest outcome of a good decision on imperfect physics); out of reach → eject,
+    /// immediately (an emergency is not held for the reaction time): the jet is lost —
+    /// <see cref="FlightModel.Destroy"/> retires it (not flying, not landed safely) and
+    /// the <see cref="SimEventType.Ejected"/> event names the cause. A mission kill:
+    /// measurable in the log, not a shoot-down (the weapon's Pk is not credited with it;
+    /// the shot that caused the loss is recorded as the hit it was).
+    /// </summary>
+    private void HandleEngineLoss(BattleSimulation sim)
+    {
+        var a = Aircraft;
+        var basePos = sim.Area.BasePosition(Squadron.Faction);
+        var agl = a.Altitude - sim.Area.Terrain.HeightAt(a.Pos.X, a.Pos.Y);
+        var glideReach = Tuning.Subsystems.GlideRatio * Math.Max(0.0, agl);
+        if (a.DistanceTo(basePos) <= glideReach)
+        {
+            // Base is inside the glide reach: head home (the re-validation keeps the
+            // decision warranted — the engine does not restart).
+            SetState(sim, PilotState.Rtb, PendingKind.Rtb);
+        }
+        else
+        {
+            // Out of reach: eject — the jet is lost, the pilot bailed out.
+            FlightModel.Destroy(a, "ejected");
+            sim.RaiseEvent(SimEventType.Ejected, $"{a.Callsign} ejected — engine failure");
+        }
     }
 
     /// <summary>

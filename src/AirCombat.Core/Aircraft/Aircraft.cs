@@ -89,6 +89,14 @@ public sealed class Aircraft : IEntity
         : Model.Tsfc * Model.MilitaryThrust / (FlightModel.G * 3600.0);
     /// <summary>Structural integrity 1..0 (1 = pristine, 0 = destroyed).</summary>
     public double Integrity { get; set; } = 1.0;
+    /// <summary>
+    /// The subsystems' health (I1 — subsystem damage): engine, radar, flight controls,
+    /// pilot, each 0..1. A damaging hit rolls a location and the struck subsystem takes
+    /// the damage on top of the structural channel — the two fail on their own scales
+    /// (the airframe at <see cref="Integrity"/> ≤ 0, a subsystem at its own ≤ 0, where
+    /// its mission effect fires). Zeroed with the airframe on destruction.
+    /// </summary>
+    public AircraftSubsystems Subsystems { get; set; } = new();
     /// <summary>Whether the aircraft is still flying (false once destroyed or crashed).</summary>
     public bool Alive { get; set; } = true;
     /// <summary>
@@ -225,8 +233,15 @@ public sealed class Aircraft : IEntity
     // Note: Fuel is set in the object initializer (Model is a required init property,
     // assigned after the ctor body runs, so it cannot be read here).
 
-    /// <summary>Effective max G after damage.</summary>
-    public double EffectiveMaxG => Model.MaxG * (0.45 + 0.55 * Integrity);
+    /// <summary>
+    /// Effective max G after damage: the structural channel (<see cref="Integrity"/>,
+    /// the 0.45-floor ramp it has always carried) times the flight-controls channel
+    /// (I1 — damaged control runs / hydraulics cost authority on the same 0.5-floor
+    /// ramp as the sensor suite; lost controls crash the jet outright, so the floor is
+    /// all a wounded-control jet ever sees). 1.0 × 1.0 = unchanged for an undamaged one.
+    /// </summary>
+    public double EffectiveMaxG =>
+        Model.MaxG * (0.45 + 0.55 * Integrity) * (0.5 + 0.5 * Math.Max(0.0, Subsystems.FlightControls));
 
     /// <summary>
     /// Effective sensor-suite reach after damage (T4.3c): a wounded airframe's radar,
@@ -260,6 +275,26 @@ public sealed class Aircraft : IEntity
     /// value, no published anchor.
     /// </summary>
     public bool MissilesServiceable => Integrity >= 0.5;
+
+    /// <summary>
+    /// Whether the radar still works (I1 — subsystem damage): binary, like the real
+    /// systems — a wounded radar degrades its reach (<see cref="EffectiveRadarFactor"/>)
+    /// but a <b>lost</b> one is dark: the jet transmits nothing, fires no radar-guided
+    /// weapon, and a SARH missile already in flight loses its illumination. The fire
+    /// gate (<c>MissileEmployment</c>) and the pilot's envelope carry the same check
+    /// (the decision/gate agreement rule, as <see cref="MissilesServiceable"/>).
+    /// </summary>
+    public bool RadarServiceable => Subsystems.Radar > 0;
+
+    /// <summary>
+    /// Effective radar detection reach after subsystem damage (I1): the same 0.5-floor
+    /// ramp as <see cref="EffectiveSensorFactor"/> (which carries the structural channel
+    /// over the whole suite), times this radar-only term — a wounded radar sees less, a
+    /// lost one is dark (0). The air sensors' radar range and the SEAD ground picture
+    /// read it; the IR seeker and IRST do not (they are not radars).
+    /// </summary>
+    public double EffectiveRadarFactor =>
+        Subsystems.Radar <= 0 ? 0.0 : 0.5 + 0.5 * Subsystems.Radar;
 
     /// <summary>
     /// The turn-limit inputs at the current state (T4.2c): dynamic pressure, available
@@ -379,15 +414,25 @@ public sealed class Aircraft : IEntity
     /// √(ρ/ρ₀) turbine falloff. Propeller aircraft (T4.2a): the constant-power branch —
     /// <see cref="PropThrust"/> — the afterburner flag is inert for them (a supercharged
     /// engine has no afterburner; the data keeps maxThrust = militaryThrust).</para>
+    ///
+    /// <para>Two damage channels multiply in (I1 keeps them separate on purpose): the
+    /// <b>structural</b> one — <c>0.35 + 0.65 × Integrity</c>, the airframe's damage ramp
+    /// (an intact jet is unaffected) — and the <b>engine</b> one — the engine subsystem's
+    /// health, <i>pure proportionally</i> (an engine is the most damage-sensitive system
+    /// on the jet: a 50%-damaged engine makes half the thrust, and a lost one makes
+    /// none — the jet glides, and the pilot's engine-loss response decides glide-home
+    /// vs eject). The fuel burn rides the live thrust, so a wounded engine also sips
+    /// less — the G3 TSFC model needs no change.</para>
     /// </summary>
     public double EffectiveThrust(bool afterburner, double densityRatio, double speed)
     {
         var damageFactor = 0.35 + 0.65 * Integrity;
+        var engineFactor = Math.Max(0.0, Subsystems.Engine);
         if (Model.Propeller)
-            return PropThrust(damageFactor, speed);
+            return PropThrust(damageFactor * engineFactor, speed);
         var baseThrust = afterburner ? Model.MaxThrust : Model.MilitaryThrust;
         var densityFactor = Math.Sqrt(Math.Max(0.0, densityRatio));
-        return baseThrust * Throttle * densityFactor * damageFactor;
+        return baseThrust * Throttle * densityFactor * damageFactor * engineFactor;
     }
 
     /// <summary>

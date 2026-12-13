@@ -96,10 +96,15 @@ internal sealed class PilotPhysiology
 
     /// <summary>
     /// The sustained load factor (g) above which this pilot's G-LOC exposure accumulates:
-    /// 9 g for a top-skill pilot down to 7 g for a poor one (the untrained G-LOC range).
-    /// A pure function of skill, no RNG.
+    /// 9 g for a top-skill pilot down to 7 g for a poor one (the untrained G-LOC range),
+    /// further scaled down by a wounded pilot subsystem (I1): an injured pilot's G
+    /// tolerance degrades on the <c>0.7 + 0.3 × health</c> ramp — a 50%-injured top-skill
+    /// pilot blacks out at 7.65 g instead of 9 g (the injury penalty the spec names: G and
+    /// SA). At full health the factor is 1.0 — the T3.1a behaviour, unchanged. A pure
+    /// function of skill and the subsystem's health, no RNG.
     /// </summary>
-    internal double GLocThreshold => 9.0 - 2.0 * (1.0 - _pilot.Aircraft.Skill);
+    internal double GLocThreshold =>
+        (9.0 - 2.0 * (1.0 - _pilot.Aircraft.Skill)) * (0.7 + 0.3 * _pilot.Aircraft.Subsystems.Pilot);
 
     /// <summary>
     /// How long (s) an unconscious pilot stays out of control once the load drops to a
@@ -188,14 +193,20 @@ internal sealed class PilotPhysiology
     /// is being evaded (high workload) or recover when the threat is gone. Called at the
     /// top of the pilot's state body (after <see cref="UpdateGLoc"/>, so an unconscious
     /// pilot counts as not working); the reaction gate reads the result when it arms a
-    /// decision.
+    /// decision. I1: a wounded pilot subsystem stretches the timescales — the injury
+    /// penalty's SA half: an injured pilot loses the picture faster (the decay time scales
+    /// by <c>0.5 + 0.5 × health</c>) and regains it slower (the recovery time by
+    /// <c>1.5 − 0.5 × health</c>); at full health both are ×1.0 — the T3.1b behaviour,
+    /// unchanged. A pure function of the workload history, dt, and the subsystem's health
+    /// (no RNG), so the battle stays deterministic.
     /// </summary>
     internal void UpdateSa(BattleSimulation sim, double dt)
     {
+        var health = _pilot.Aircraft.Subsystems.Pilot;
         var working = !_gloc && _pilot.State == PilotState.Evade;
         _sa = working
-            ? Math.Max(0.0, _sa - dt / SaDecayTime)
-            : Math.Min(1.0, _sa + dt / SaRecoveryTime);
+            ? Math.Max(0.0, _sa - dt / (SaDecayTime * (0.5 + 0.5 * health)))
+            : Math.Min(1.0, _sa + dt / (SaRecoveryTime * (1.5 - 0.5 * health)));
     }
 
     // --- Reaction gate (see <see cref="Pilot.ReactionTime"/>) ---------------------------------

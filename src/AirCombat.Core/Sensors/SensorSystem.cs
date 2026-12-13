@@ -234,8 +234,14 @@ public sealed class SensorSystem
             // IRST ranges below (the seeker/IRST are electronics too), and the SEAD
             // ground-radar range further down; visual range is the pilot's eyes and is
             // not damageable. At full integrity the factor is 1.0 — undamaged battles
-            // are bit-for-bit unchanged.
-            var radarRange = a.RadarOn ? a.Model.RadarRange * w.SensorFactor * a.EffectiveSensorFactor : 0;
+            // are bit-for-bit unchanged. I1 adds the radar-only channel on top: the
+            // radar subsystem's own health (Aircraft.EffectiveRadarFactor) scales the
+            // two radar ranges (a wounded radar sees less, a lost one is dark — the
+            // RadarOn gate zeroes it outright); the IR lock and IRST carry the structural
+            // channel only (they are not radars).
+            var radarRange = a.RadarOn
+                ? a.Model.RadarRange * w.SensorFactor * a.EffectiveSensorFactor * a.EffectiveRadarFactor
+                : 0;
             var visualRange = a.Model.VisualRange * w.Visibility * (1.0 - 0.5 * w.Precipitation);
             var ir = _sim.MissileCatalog.FindIr();
             var irLockRange = ir != null ? ir.LockRange * w.MissileFactor * a.EffectiveSensorFactor : 0;
@@ -446,7 +452,7 @@ public sealed class SensorSystem
             var groundContacts = new List<Contact>(4);
             if (a.RadarOn)
             {
-                var groundRange = a.Model.RadarRange * w.SensorFactor * a.EffectiveSensorFactor; // T4.3(c): damage shrinks the suite's SEAD reach too
+                var groundRange = a.Model.RadarRange * w.SensorFactor * a.EffectiveSensorFactor * a.EffectiveRadarFactor; // T4.3(c): damage shrinks the suite's SEAD reach too; I1: the radar subsystem's health rides it as well
                 foreach (var g in _sim.GroundUnits)
                 {
                     if (!g.Alive || g.Faction == a.Faction) continue;

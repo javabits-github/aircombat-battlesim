@@ -221,8 +221,18 @@ public class DeterminismTests
     /// the fingerprint moved. The change is intended (countermeasures as per-seeker-type
     /// physics) and deterministic — the same-seed determinism canary still passes — so the
     /// new golden is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-12 for I1 (subsystem damage): every damaging aircraft hit now
+    /// rolls a <b>location</b> — the struck subsystem takes the damage on top of the
+    /// structural channel — and a subsystem that crosses zero fires its mission effect: the
+    /// engine loss (thrust out, glide-home or eject), the radar loss (dark, no radar-guided
+    /// shots), the controls/pilot loss (the crash). The location roll is an RNG draw per
+    /// damaging hit inside the weapons step, so it reshapes the whole battle's damage
+    /// outcomes — the wound paths, the aborts, the end state all move — and the fingerprint
+    /// moved. The change is intended (a hit now damages <i>something</i> specific, and the
+    /// log names it) and deterministic — the same-seed determinism canary still passes — so
+    /// the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "32977596bc0de91d27e18a84ec75d92c4af6b31f8add66bf9fc6c55aa00511ca";
+    private const string ModernBattleGolden = "cb99fcb59fc28c53dc3559d6f43df01f8ab3b5e5799724018feb238e2c74e430";
 
     [Fact]
     [Trait("Category", "Slow")]

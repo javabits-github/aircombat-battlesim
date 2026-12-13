@@ -19,11 +19,82 @@ internal sealed class Lethality
     internal void ApplyDamage(Aircraft target, double amount, string sourceName)
     {
         if (!target.Alive) return;
+        // I1 (subsystem damage): the hit rolls a <b>location</b> — the subsystem it
+        // strikes takes the same damage the structural channel does, on its own scale.
+        // Structure and function fail together; each on its own threshold (the airframe
+        // at Integrity ≤ 0, a subsystem at its own ≤ 0, where the mission effect fires).
+        var kind = RollLocation();
+        var lost = target.Subsystems.Damage(kind, amount);
+        if (lost && OnSubsystemLost(target, kind, sourceName))
+            return; // the loss ended the jet (controls / pilot) — no structural damage on a dead airframe
         target.Integrity -= amount;
         if (target.Integrity <= 0)
         {
             FlightModel.Destroy(target, sourceName);
             _sim.RaiseEvent(SimEventType.Kill, $"{target.Callsign} destroyed by {sourceName}");
+        }
+    }
+
+    /// <summary>
+    /// The location roll (I1): which subsystem a damaging hit strikes, drawn against
+    /// <see cref="Tuning.Subsystems"/>'s weights (engine 0.30 / radar 0.20 / flight
+    /// controls 0.25 / pilot 0.25 — the weights sum to 1.0). One <see cref="BattleSimulation.Rng"/>
+    /// draw per damaging aircraft hit, taken inside the weapons step (the tick's last),
+    /// so the sequence stays deterministic — like every other roll in the sim, the draw
+    /// order is the contract.
+    /// </summary>
+    private AircraftSubsystem RollLocation()
+    {
+        var r = _sim.Rng.NextDouble();
+        var engine = Tuning.Subsystems.EngineLocationWeight;
+        if (r < engine) return AircraftSubsystem.Engine;
+        r -= engine;
+        var radar = Tuning.Subsystems.RadarLocationWeight;
+        if (r < radar) return AircraftSubsystem.Radar;
+        r -= radar;
+        var controls = Tuning.Subsystems.FlightControlsLocationWeight;
+        if (r < controls) return AircraftSubsystem.FlightControls;
+        return AircraftSubsystem.Pilot; // the last weight absorbs any float residue
+    }
+
+    /// <summary>
+    /// The mission effect of a subsystem loss (I1) — raised once, on the crossing
+    /// (<see cref="AircraftSubsystems.Damage"/> reports it), and it names the subsystem
+    /// in the log (the acceptance criterion). Engine: the jet glides — the pilot's
+    /// engine-loss response (glide-home vs eject) plays out on its next tick. Radar:
+    /// the radar goes dark now (the pilot's discipline keeps it dark) — radar-guided
+    /// shots are refused from here on and a SARH missile in flight loses its
+    /// illumination (<c>MissileGuidance</c> reads <see cref="Aircraft.RadarOn"/>).
+    /// Flight controls / pilot: unrecoverable — the sim has no spin dynamics and an
+    /// unconscious pilot is already out of control, so the loss <b>is</b> the crash:
+    /// the jet is destroyed here and the loss is logged as a crash naming the cause
+    /// (a mission kill — measurable in the log, not credited to the weapon's Pk as a
+    /// shoot-down; the shot record still counts the hit that caused it).
+    /// </summary>
+    /// <returns>True if the loss destroyed the aircraft (controls / pilot).</returns>
+    private bool OnSubsystemLost(Aircraft target, AircraftSubsystem kind, string sourceName)
+    {
+        switch (kind)
+        {
+            case AircraftSubsystem.Engine:
+                _sim.RaiseEvent(SimEventType.Damage, $"{target.Callsign} lost engine power");
+                return false; // the jet glides; the pilot decides glide-home vs eject
+            case AircraftSubsystem.Radar:
+                _sim.RaiseEvent(SimEventType.Damage, $"{target.Callsign} lost its radar");
+                target.RadarOn = false; // dark now, not next tick — the illumination coupling is immediate
+                return false;
+            case AircraftSubsystem.FlightControls:
+                _sim.RaiseEvent(SimEventType.Damage, $"{target.Callsign} lost its flight controls");
+                FlightModel.Destroy(target, sourceName);
+                _sim.RaiseEvent(SimEventType.Crash, $"{target.Callsign} lost control and crashed");
+                return true;
+            case AircraftSubsystem.Pilot:
+                _sim.RaiseEvent(SimEventType.Damage, $"{target.Callsign}'s pilot was killed");
+                FlightModel.Destroy(target, sourceName);
+                _sim.RaiseEvent(SimEventType.Crash, $"{target.Callsign} crashed — the pilot was killed");
+                return true;
+            default:
+                return false; // unreachable (the enum has exactly these four)
         }
     }
 

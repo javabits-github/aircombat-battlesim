@@ -373,11 +373,17 @@ public static class FlightModel
         }
     }
 
-    /// <summary>Mark an aircraft destroyed (no longer flying, zero integrity).</summary>
+    /// <summary>
+    /// Mark an aircraft destroyed (no longer flying, zero integrity). The subsystems
+    /// (I1) are zeroed with it: a destroyed airframe has no working systems — the
+    /// functional state stays consistent with the structural one for any reader
+    /// (the log, the exporter, the tests).
+    /// </summary>
     public static void Destroy(Aircraft a, string cause)
     {
         if (!a.Alive) return;
         a.Alive = false;
         a.Integrity = 0;
+        a.Subsystems.Zero();
     }
 }

@@ -295,4 +295,60 @@ public static class Tuning
         /// </summary>
         public const double ArhChaffDiscrimination = 0.25;
     }
+
+    /// <summary>
+    /// The subsystem-damage constants (I1): the <b>location model</b> — the weights with
+    /// which a damaging hit picks the subsystem it strikes — and the engine-loss
+    /// <b>glide reach</b> that decides glide-home vs eject. They are <i>new</i> model
+    /// values (a deliberate I1 model change, not a B3 same-valued move): editing one
+    /// re-runs the validation matrix and re-pins the golden. The weights are one shared
+    /// table (the review's "a location model", singular) — representative doctrine
+    /// coefficients, no published anchor, in the same convention as the other damage
+    /// ramps (<see cref="Air.Aircraft.EffectiveSensorFactor"/>); a per-airframe
+    /// vulnerability table is a data unit, not this one.
+    /// </summary>
+    public static class Subsystems
+    {
+        /// <summary>
+        /// The engine's share of the location roll: <b>0.30</b>. The engine is a large,
+        /// consequential target (the intake path, the engine face behind it) — the most
+        /// frequently struck subsystem on a forward-hemisphere hit, but still protected
+        /// by the airframe around it.
+        /// </summary>
+        public const double EngineLocationWeight = 0.30;
+
+        /// <summary>
+        /// The radar's share: <b>0.20</b>. The radome is a small, expendable nose section
+        /// — less often struck than the engine or the cockpit, but a hit there routinely
+        /// destroys the radar (the antenna behind a composite radome does not survive).
+        /// </summary>
+        public const double RadarLocationWeight = 0.20;
+
+        /// <summary>
+        /// The flight controls' share: <b>0.25</b>. Control runs and hydraulics thread
+        /// the whole airframe (wing roots, fuselage spine), so a hit anywhere can sever
+        /// them — the second-most-struck subsystem, and the one whose loss is
+        /// unrecoverable (the jet crashes).
+        /// </summary>
+        public const double FlightControlsLocationWeight = 0.25;
+
+        /// <summary>
+        /// The pilot's share: <b>0.25</b>. The cockpit is a known hit zone — protected
+        /// (the cockpit box, the canopy frame) but not immune; a hit here wounds the
+        /// pilot (G/SA penalties) or, on the worst rolls, kills him (the jet crashes).
+        /// </summary>
+        public const double PilotLocationWeight = 0.25;
+
+        /// <summary>
+        /// The glide ratio (distance per altitude) the engine-loss decision assumes:
+        /// <b>10</b>. A clean fighter glides on the order of 10–20:1 at best glide; the
+        /// decision heuristic ("is base inside <c>glideRatio × AGL</c>?") takes the
+        /// conservative end. It is the pilot's <i>decision</i> criterion, not a promise:
+        /// the flight model's dead-engine descent (the stall floor's ~20 m/s sink) is
+        /// worse than the clean-glide figure, so a jet that takes the glide home may
+        /// still crash short — the honest outcome of a bad decision made on good
+        /// information.
+        /// </summary>
+        public const double GlideRatio = 10.0;
+    }
 }

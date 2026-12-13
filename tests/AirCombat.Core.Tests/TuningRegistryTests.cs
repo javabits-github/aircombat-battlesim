@@ -69,6 +69,24 @@ public class TuningRegistryTests
     }
 
     [Fact]
+    public void The_Subsystem_Values_Are_The_I1_Model_Values()
+    {
+        // I1 (subsystem damage): like F2/F3/F4, *new* model values — the location
+        // model's weights (which subsystem a damaging hit strikes) and the engine-loss
+        // glide reach. Editing one is a deliberate model change: re-run the validation
+        // matrix and re-pin the golden (the registry's own doc).
+        Assert.Equal(0.30, Tuning.Subsystems.EngineLocationWeight);
+        Assert.Equal(0.20, Tuning.Subsystems.RadarLocationWeight);
+        Assert.Equal(0.25, Tuning.Subsystems.FlightControlsLocationWeight);
+        Assert.Equal(0.25, Tuning.Subsystems.PilotLocationWeight);
+        Assert.Equal(1.0, Tuning.Subsystems.EngineLocationWeight
+                       + Tuning.Subsystems.RadarLocationWeight
+                       + Tuning.Subsystems.FlightControlsLocationWeight
+                       + Tuning.Subsystems.PilotLocationWeight, 9); // the weights sum to 1.0
+        Assert.Equal(10.0, Tuning.Subsystems.GlideRatio); // the glide-home decision's reach (m per m)
+    }
+
+    [Fact]
     public void The_Countermeasure_Values_Are_The_F4_Model_Values()
     {
         // F4 (countermeasure discrimination): like F2/F3, *new* model values — the

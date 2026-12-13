@@ -131,6 +131,34 @@ namespace AirCombat.Core.Tests;
 /// shots persists at 100 seeds — though it is dead again at the 20-seed subset, the
 /// C1/C2/C7 dynamics-dependence). The bands were re-derived a sixteenth time; the pins at
 /// both cadences re-measured at the boundary.</para>
+///
+/// <para>The Track I epoch (the review's damage and combined-arms track — <b>I1 the
+/// subsystem damage</b>, its first unit) is the third epoch boundary and the seventeenth
+/// band re-derivation. I1 puts a <b>location model</b> on every damaging aircraft hit: the
+/// struck subsystem (engine / radar / controls / pilot — <see cref="Tuning.Subsystems"/>'s
+/// location weights) takes the damage on top of the structural channel, and a subsystem
+/// that crosses zero fires its mission effect — the engine loss (thrust out; glide-home vs
+/// eject), the radar loss (dark, no radar-guided shots), the controls/pilot loss (the
+/// crash), the pilot injury (the G/SA penalty). The location roll is an RNG draw per
+/// damaging hit inside the weapons step, so it reshapes the whole battle's damage outcomes.
+/// The measured moves (100 seeds): the F-16's edge grows (363/100 → 364/86, ratio 3.63 →
+/// 4.23 — the MiG-29's kills fall as its wounded jets lose thrust/radar) and its mission
+/// kills appear (crashes 0/2 → 6/8); the F-22's edge holds (440/104 → 464/115, ratio 4.23
+/// → 4.03 — both sides kill more, the decisive ends ease 27 → 19, crashes 0/0 → 12/9); the
+/// WWII dogfight's kills move by one (363/208 → 362/208 — the props carry no missiles, so
+/// the only I1 coupling is the gun) but its <b>attrition split shifts systematically</b>
+/// (crashes 346/130 → 320/115, landings 98/233 → 117/268 — the fuel burn rides the live
+/// thrust, so a gun-wounded engine sips less and more aircraft reach base to land; I1's
+/// first measured second-order effect, the G3 TSFC model unchanged); and the SEAD leg stands
+/// byte-identical (the ARMs target ground emitters — I1 damages aircraft; the ground damage
+/// model is I2's). The anchor set is <b>unchanged</b> (the nine known-gap canaries stand —
+/// decision point 2; both AIM-120D ≥0.1 anchors still close, the F-16's now marginally at
+/// 0.10359). The guard state moves once: the F-16's AIM-9X and R-73 Pks shift past their
+/// stale F5 bands (legitimate I1 moves — the ±20% rule re-centers them) and <b>the R-27 is
+/// a dead weapon at 100 seeds again</b> (0 damaging hits of 785 shots — the I1 RNG
+/// reshuffle did not keep its F5 damaging hit; dead at both cadences now, pinned as a known
+/// failure — the C1/C2/C7 dynamics-dependence). The bands were re-derived a seventeenth
+/// time; the pins at both cadences re-measured at the boundary.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 ///
 /// <para><b>Cadence (J5).</b> The seed count is the cadence's: 20 for the PR subset

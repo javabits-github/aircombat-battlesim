@@ -920,8 +920,12 @@ internal static class Program
         }
         var kills = sim.Events.Count(e => e.Type == SimEventType.Kill);
         var crashes = sim.Events.Count(e => e.Type == SimEventType.Crash);
+        // I1 (subsystem damage): an ejected pilot's jet is lost too (the battle-end check
+        // reads it out of FlyingCount) — it gets its own counter, because it is a mission
+        // kill (the pilot bailed out), not a shoot-down.
+        var ejected = sim.Events.Count(e => e.Type == SimEventType.Ejected);
         var landed = sim.Events.Count(e => e.Type == SimEventType.Landed);
-        Console.WriteLine($"Kills: {kills}  Crashes: {crashes}  Landed: {landed}");
+        Console.WriteLine($"Kills: {kills}  Crashes: {crashes}  Ejected: {ejected}  Landed: {landed}");
 
         PrintEntityModel(sim);
     }

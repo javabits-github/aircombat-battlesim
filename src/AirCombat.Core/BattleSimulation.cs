@@ -449,10 +449,10 @@ public sealed class BattleSimulation
             // conditions. With no spatial variation this is the global weather itself.
             FlightModel.Step(a, pilot?.TurnCommand ?? 0.0, pilot?.ClimbCommand ?? 0.0,
                 pilot?.RollCommand ?? 0.0, dt, WeatherAt(a.Pos), ground);
-            // The only way physics kills an aircraft is a terrain impact (missile
-            // kills happen in the weapons step below), so a death here is a crash. The
-            // aircraft was alive at the top of the loop (the continue above), so any
-            // death during the step is a crash.
+            // The only way physics kills an aircraft is a terrain impact (weapon kills
+            // — and I1's subsystem-loss crashes — happen in the weapons step below), so
+            // a death here is a crash. The aircraft was alive at the top of the loop
+            // (the continue above), so any death during the step is a crash.
             if (!a.Alive)
                 RaiseEvent(SimEventType.Crash, $"{a.Callsign} crashed into terrain");
             // A controlled landing retires the jet (still Alive, but no longer flying).

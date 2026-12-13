@@ -162,7 +162,7 @@ public class BattleSmokeTests
     public void Full_ModernBattle_Makes_All_Three_Fox_Calls()
     {
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
-        // Seeded (6) ⇒ stable. The seed matters: the pilot fires the longest-range weapon
+        // Seeded (18) ⇒ stable. The seed matters: the pilot fires the longest-range weapon
         // in envelope, so whether the ARH/SARH ever fall out of envelope far enough for the
         // short-range IR to become the choice is trajectory-sensitive. G1 (aspect RCS,
         // 2026-12-12) strengthened the radar picture and the BVR exchange, so the then-
@@ -172,10 +172,17 @@ public class BattleSmokeTests
         // shot either (53 Fox 1 / 0 Fox 2 / 57 Fox 3, Blue wins), while 23 of the 24 seeds
         // scanned produce the full progression (IR still fires in the ColdWar and Skirmish
         // legs and in the other modern seeds — the mechanism is healthy, seed 1's trajectory
-        // is just no longer a pinner). Seed 6 pins the headline feature with margin (6 IR
-        // shots, decisive at ~3484 s of the 80k-tick cap) without resting on one trajectory
-        // — the same reasoning as the guns canary below.
-        var sim = Run(Scenarios.ModernBattle(roster, seed: 6).WithMissileCatalog(TestData.MissileCatalog()), FullBattleTicks);
+        // is just no longer a pinner). Seed 6 then pinned the headline feature with margin.
+        // I1 (subsystem damage, 2026-12-12) re-shuffled the trajectories once more: seed 6's
+        // battle now fights through with zero SARH (23 Fox 1 / 0 Fox 2 / 53 Fox 3 — and zero
+        // subsystem-damage events, so I1's radar-loss gate never fired; the location roll's
+        // RNG draw moved the SARH window out of envelope — a valid outcome, not a bug: the
+        // SARH mechanism is healthy, the F16vMig29 matrix leg alone fires its R-27 785×, and
+        // 20 of the 24 seeds scanned still produce the full progression). Seed 18 pins the
+        // feature with the most SARH margin of any seed (47 Fox 1 / 8 Fox 2 / 64 Fox 3,
+        // decisive at ~2368 s of the 80k-tick cap, no damage events) without resting on one
+        // trajectory — the same reasoning as the guns canary below.
+        var sim = Run(Scenarios.ModernBattle(roster, seed: 18).WithMissileCatalog(TestData.MissileCatalog()), FullBattleTicks);
 
         Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
 
