@@ -47,7 +47,15 @@ floors** (the known gap; Track F is the program to close it).
   cone (`gimbalLimit`, rad) around the missile's axis — lock loss (a hard break, an
   overshoot) falls through to the midcourse/pitbull/coast fallbacks and re-acquires on
   the stale-track window, and the gate's two-body mirror reads the same cone (one policy
-  source, `WeaponsGeometry.SeekerInGimbal`).
+  source, `WeaponsGeometry.SeekerInGimbal`). Since F2 the law is **completed** with a
+  lead bias on a starved aspect: pure PN's gain scales with the closing speed, so a real
+  seeker's lead computation — flying to the predicted intercept point when the aspect
+  stops closing — joins the law, starved-weighted (zero on every closing aspect; the
+  head-on/tail wins bit-identical) and bounded by the missile's **energy-aware turn
+  budget** (the thrust-drag balance g, `MissileAero.SustainedLoadFactor` — a sustained
+  commitment the energy state can pay for; the PN terminal dash keeps the instantaneous
+  aero-g cap). The three bias constants are new model values in `Tuning.Guidance`
+  (pinned; editing one re-runs the validation matrix + re-pins the golden).
 - **Terminal lethality (T2.2/W3(b)).** Miss-distance geometry `L²/(L² + d²)` — 1.0 at a
   0 m miss, 0.5 at one lethal radius — times the type's base Pk times weather; the
   defender's effort acts through its peak G since launch (`exp(−0.14·max(0, g − 2))` —
@@ -141,10 +149,23 @@ bites), the golden re-pinned (`1950d2a7…`), and the 20-seed pins re-derived mi
 the 100-seed guards moved on both BVR legs (known-red nightly until the Phase 5 epoch
 boundary re-derives the bands; the anchor set is unmoved, 9/20).
 
+F2 (the endgame guidance completion, `d5cc5ec`) has landed — the PN law completed with a
+starved-weighted lead bias + the energy-aware turn budget; the abort clause does not
+fire: the F-16's AIM-120D aggregate Pk 0.06358 → 0.15625 (20 seeds) — over the 0.1
+floor, **the first BVR anchor the F-track closes** — and the F-22's AIM-9X triples
+(0.03046 → 0.09259); the cross-check stays 8/12 (the two AIM-9X tail rows relabel
+Expired → OutOfEnergy, non-reached — the 8/12 ceiling is the honest two-body limit the
+abort clause anticipated; an F5 known-gap-canary candidate), the golden re-pinned
+(`d60bc153…`), and the 20-seed pins re-derived mid-epoch (the F-16 leg's AIM-9X / R-27 /
+R-73 anchors stay open, the AIM-120D closes; the F-22 leg's three anchors hold; the
+100-seed table above is the epoch baseline — untouched until the Phase 5 boundary
+re-derives it, known-red nightly).
+
 ## Tuning knobs (`Tuning.cs`)
 
 The central registry (B3) holds the review-named scattered constants, moved
-**same-valued** — a *move*, never a *change*; `TuningRegistryTests` pins the values:
+**same-valued** — a *move*, never a *change* — and, since F2, new model values too,
+each marked as such; `TuningRegistryTests` pins the values:
 
 - `Ew.MawDetectionRange` — 7 000 m, the MAW detection band.
 - `Gate.*` — the no-escape gate's approximation constants: the geometry-class
@@ -154,6 +175,11 @@ The central registry (B3) holds the review-named scattered constants, moved
   They shape the gate's *fidelity*, not its policy — the defender's evasion policy is
   `AI/DefenderProfile`'s (B1's single-source card).
 - `Pilot.PostLaunchCrankDuration` — 15 s, the post-launch afterburner window (T2.1c).
+- `Guidance.*` — the augmented PN law's lead-bias constants (F2; **new model values**,
+  not B3 moves): `LeadBlendClosing` 0.5 (the starve ramp's start — the gate's own
+  "not usefully closing" boundary), `LeadClosingFloor` 1.0 (the lead point's
+  time-to-go floor), `LeadGain` 0.25 1/s (the uncapped commitment rate). Editing one
+  re-runs the validation matrix and re-pins the golden.
 
 Constants that live with one mechanism stay there, documented in place: the flight
 model's, `GuidanceLaw`'s (N = 4, floor 0.05), the B2-era pilot collaborators'.
@@ -239,5 +265,11 @@ dominant (~72%, ~0.9–1 km) — the gimbal is a fidelity layer, not the dominan
 golden re-pinned (`1950d2a7…`), the cross-check re-baselined (the overshoot row reshapes;
 8/12 agreement stands), the 20-seed pins re-derived mid-epoch (the PR gate stays green as
 the merge signal) with the 100-seed table + bands deferred to the Phase 5 boundary
-(known-red nightly), the Fox-2 canary moved to seed 6 → F2–F4 → F5 close-or-re-anchor
-(decision 2).
+(known-red nightly), the Fox-2 canary moved to seed 6 → F2 (endgame guidance completion)
+landed (`d5cc5ec`) — the PN law completed with a starved-weighted lead bias + the
+energy-aware turn budget (the missile analogue of the aircraft's sustained bank): the
+abort clause does not fire — the F-16's AIM-120D aggregate Pk 0.06358 → 0.15625 (20
+seeds), the first BVR anchor the F-track closes, and the F-22's AIM-9X triples (0.03046
+→ 0.09259); the cross-check stays 8/12 (the honest two-body limit the abort clause
+anticipated — an F5 known-gap-canary candidate), the golden re-pinned (`d60bc153…`),
+the 20-seed pins re-derived mid-epoch → F3–F4 → F5 close-or-re-anchor (decision 2).

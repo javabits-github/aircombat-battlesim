@@ -226,7 +226,7 @@ guards over their stale ceilings) — known-red nightly until the Phase 5 epoch;
 anchor set is unmoved (9/20). Details: the CHANGELOG entry + the validation-history
 chronicle.
 
-### F2 — Endgame guidance completion — M, medium risk
+### F2 — Endgame guidance completion — M, medium risk — ✅ DONE 2026-12-12 (`d5cc5ec`)
 **Why:** the PN law cannot convert a hard beam (B1's cross-check found exactly this).
 **What:** augmented PN with lead bias / a terminal lead-pursuit blend near the fuze, plus
 the energy-aware turn budget the current law ignores. Keep it a completion of the existing
@@ -235,6 +235,34 @@ anchors; cross-check verdict agreement improves (8/12 is the baseline to beat).
 **Abort/escalate:** if augmented PN does not move beam-geometry Pk toward the floor, stop
 rather than tune constants — escalate as a decision point; the 8/12 gate divergence may be
 the honest limit of the two-body model.
+
+**Done:** the PN law completed with a starved-weighted **lead bias** — zero on every
+closing aspect (the T4.3(a) head-on/tail wins bit-identical, pinned), ramping in as the
+closing starves toward the beam (`Tuning.Guidance.LeadBlendClosing` 0.5 — the gate's own
+"not usefully closing" boundary; the lead point extrapolated by a closing-floored tGo +
+the near-fuze target acceleration; `LeadGain` 0.25 1/s) — bounded by the **energy-aware
+turn budget** (`MissileAero.SustainedLoadFactor`: the thrust-drag balance g, the missile
+analogue of the aircraft's sustained bank; fully data-derived, capped MaxTurnG / floored
+1g, legacy → the design limit). The bias is a sustained commitment: measured, the
+uncapped 90° beam commit bled 1372 → 124 m/s and expired 7 km short (the death spiral);
+under the budget the missile holds speed through it. The PN terminal dash is untouched
+(the instantaneous aero-g cap). **Acceptance #1 met — beam Pk rises, head-on anchors
+unbroken** (the abort clause does not fire): the F-16's AIM-120D aggregate Pk 0.06358 →
+0.15625 (30/192, 20 seeds) — over the 0.1 floor, **the first BVR anchor the F-track
+closes**; the F-22's AIM-9X triples (0.03046 → 0.09259 — the tail-chase conversion win
+0.078 → 0.182); per-aspect beam 0.108 per-shot (0.407 per-fuze); the WWII + SEAD legs
+byte-identical. **Acceptance #2 not met — the cross-check stays 8/12** (the two AIM-9X
+tail rows relabel Expired → OutOfEnergy, non-reached; the AIM-120D divergence rows drift;
+the beam-10km optimistic chase resolves 41 → 142 s — no verdict, reached flag, or
+agreement count moves); the 8/12 ceiling is the honest limit of the two-body model the
+abort clause's own parenthetical anticipated — an F5 known-gap-canary candidate / a
+future gate-fidelity unit, not a tuning target. Golden re-pinned (`1950d2a7…` →
+`d60bc153…`); the 20-seed pins re-derived mid-epoch (the F-16 leg's AIM-120D anchor
+closes, the stale ±20% bands fire on the improvement — Blue kill rate 3.95 + Pk 0.15625
+guards; the F-22 leg's AIM-9X climbs over its ceiling, the R-73 dips under its floor,
+the AIM-120D anchor holds closed); the 100-seed table + bands stay deferred to the
+Phase 5 boundary (known-red nightly). Details: the CHANGELOG entry + the
+validation-history chronicle.
 
 ### F3 — Warhead/fuze lethality — S–M, medium risk
 **Why:** base Pk 0.95 × a single lethal radius is too coarse; fragmentation vs blast vs

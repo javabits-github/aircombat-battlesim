@@ -3,6 +3,77 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **F2 — endgame guidance completion: augmented PN + the energy-aware turn budget**
+      (2026-12-12, code `d5cc5ec`). The third unit of Track F and the one the
+      missile-Pk residual was actually about: pure PN's gain scales with the
+      closing speed, so on a beam the command starves to the floor residual
+      and — on a parallel beam — points anti-parallel to the velocity; the
+      missile flies straight past and expires (T4.3(d)'s honest weakness). A
+      real seeker completes PN with **lead computation** — it flies to the
+      predicted intercept point when the aspect stops closing. Two
+      components, both completions of the existing law. **The lead bias:**
+      starved-weighted (`Tuning.Guidance.LeadBlendClosing` 0.5 — the gate's
+      own "not usefully closing" boundary) and **zero on every closing
+      aspect** (the head-on/tail wins of T4.3(a) stay bit-identical,
+      pinned), ramping in as the closing starves; the lead point
+      extrapolates the estimate by a closing-floored time-to-go
+      (`LeadClosingFloor` 1.0 — the gate's effective beam tGo) plus the
+      target's acceleration near the fuze (the CA estimate T4.3(a) parked as
+      pitbull-only — bounded: it only multiplies a small near-fuze tGo, so
+      the noise-amplification T4.3(a) moved away from does not return); the
+      gain (`LeadGain` 0.25 1/s) makes the commanded turn rate
+      speed-independent. The bias refines, not erases, the notch weakness: a
+      crossing beam against a faster missile converts; an outrunning notch
+      still defeats the missile. **The energy-aware turn budget**
+      (`MissileAero.SustainedLoadFactor`): the thrust-drag balance g —
+      n = √(max(0, T−D0)·qS/(K·(mg)²)), the missile analogue of the
+      aircraft's sustained bank (T4.2c) — capped at MaxTurnG, floored at 1g,
+      legacy types keeping the design limit; fully data-derived (zero new
+      constants beyond the three pinned `Tuning.Guidance` values — new model
+      values, not B3 moves). The bias is a *sustained* commitment and induced
+      drag scales with n²: measured, the uncapped 90° beam commit bled
+      1372 → 124 m/s and expired 7 km short (the death spiral F0's trace
+      caught); under the budget the missile holds speed through the
+      commitment. The PN terminal dash is untouched — a short burst from the
+      kinetic reserve, governed by the instantaneous aero-g cap.
+      **Acceptance #1 met — beam Pk rises, head-on anchors unbroken** (the
+      abort clause does not fire): the F-16's AIM-120D aggregate Pk 0.06358
+      → **0.15625** (30/192, 20 seeds) — over the 0.1 floor, **the first BVR
+      anchor the F-track closes** (it opened at C2 and stayed open through
+      every re-shuffle since); per-aspect beam 0.108 per-shot (0.407
+      per-fuze), head-on 0.246, tail 0.120; the F-22's AIM-9X aggregate
+      triples (0.03046 → 0.09259, 20/216 — the tail-chase conversion win
+      0.078 → 0.182 carries it). The WWII + SEAD legs are byte-identical.
+      **Acceptance #2 not met — the cross-check stays 8/12:** the two AIM-9X
+      tail rows relabel Expired → OutOfEnergy (both non-reached, one fewer
+      maneuver each), the AIM-120D tail-25 + beam-25 divergence maxima drift,
+      and the beam-10km optimistic chase resolves 41 → 142 s (the missile
+      survives the motor phase at full speed and decays on the coast) — no
+      verdict, reached flag, or agreement count moves; the 8/12 ceiling is
+      the honest limit of the two-body model the abort clause's own
+      parenthetical anticipated — an F5 known-gap-canary candidate / a
+      future gate-fidelity unit, not a tuning target. **Golden:** re-pinned
+      (`1950d2a7…` → `d60bc153…`) — every missile that crosses the beam
+      flies differently (the overshoot recovery, the notch fall-through, the
+      terminal lead-pursuit blend); intended and deterministic (the same-seed
+      determinism canary passes). **The 20-seed pins re-derived mid-epoch**
+      (the F-track convention): the F-16 leg gains the Blue kill rate (3.95)
+      + AIM-120D Pk guards — the stale ±20% bands firing on an *improvement*
+      — keeps the R-27 dead-weapon trip (150 shots, 0 damaging hits), and
+      its AIM-120D anchor closes while the AIM-9X (6/161) + R-73 (3/203)
+      anchors stay open (low-count IR sampling + coupled evolution; the
+      closing-aspect law is bit-identical); the F-22 leg's AIM-9X climbs
+      over its band ceiling, the R-73 dips under its floor (0.00727), the
+      AIM-120D anchor holds closed, the R-77 guard clears (9/296); the
+      100-seed table + bands stay deferred to the Phase 5 epoch boundary
+      (known-red nightly). **Validation posture:** the fast suite (Core 962 /
+      Terminal 141 / Web 73 / MapGen 37) and the canary subset (14/14 + the
+      non-Core Slow legs — the Web bundle smoke + the Terminal report
+      structure) are green; 10 new tests (5 law + 5 sustained-g) + the
+      registry pin; the two receding-geometry law tests re-pinned to the
+      completed law's command (the receding aspect is starved — the bias
+      activates there by design).
+
 - [x] **F1 — seeker gimbal + look-angle limits**
       (2026-12-12, code `ab0ebcc`). The second unit of Track F and the first
       behavior-changing unit of the endgame program: a real seeker loses lock when the

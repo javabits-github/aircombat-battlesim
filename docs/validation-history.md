@@ -1059,6 +1059,95 @@ full ARH → SARH → IR progression (IR still fires in the ColdWar/Skirmish leg
 pins the headline feature with margin: 6 IR shots, decisive at ~3484 s of the 80k-tick
 cap, 12 kills.
 
+## F2 — endgame guidance completion (2026-12-12)
+
+**Unit:** Track F, F2 — augmented PN with a lead bias + the energy-aware turn budget; a
+completion of the existing law (the plan's words), not a new model. The unit the
+missile-Pk residual was actually about: F0's report put the dominant loss class on
+kinematics (expired-short ~72%, ~0.9–1 km) and B1's cross-check on the guidance law's
+beam weakness — a real seeker completes PN with lead computation, flying to the predicted
+intercept point when the aspect stops closing.
+
+**What changed (the weapons core — the golden re-pinned):** `GuidanceLaw.PnAcceleration`
+gains two components. **The lead bias** — starved-weighted: the weight ramps linearly
+from 0 at `closing = LeadBlendClosing·v` (0.5·v — the launch gate's own "not usefully
+closing" boundary) to 1 at closing = 0, so it is **zero on every closing aspect** (the
+head-on/tail-chase law is bit-identical, pinned by the law tests) and activates exactly
+where pure PN starves. The lead point extrapolates the seeker estimate by a
+closing-floored time-to-go (`tGo = dist / (LeadClosingFloor·v)`, 1.0·v — the gate's
+effective beam tGo, so the live lead point lands where the gate's does), plus the
+target's acceleration estimate near the fuze (the CA estimate T4.3(a) had parked as
+pitbull-only — bounded: it only multiplies a small near-fuze tGo, never the large
+midcourse one, so the noise-amplification T4.3(a) moved away from does not return). The
+bias gain (`LeadGain` 0.25 1/s) scales the acceleration by speed, making the commanded
+turn *rate* speed-independent. The bias refines, not erases, the notch weakness: a
+crossing beam against a faster missile converts (the physically correct outcome for an
+ARH with midcourse support); an outrunning notch still defeats the missile. **The
+energy-aware turn budget** — `MissileAero.SustainedLoadFactor`: the thrust-drag balance
+g, n = √(max(0, T−D0)·qS/(K·(mg)²)) — the missile analogue of the aircraft's sustained
+bank (T4.2c): capped at the type's MaxTurnG, floored at 1g (the equilibrium floor),
+legacy types (no energy model) keeping the design limit. Fully data-derived — zero new
+constants beyond the three `Tuning.Guidance` values (new model values, pinned in
+`TuningRegistryTests`). The bias is a *sustained* commitment and induced drag scales
+with n²: measured, the uncapped 90° beam commit bled 1372 → 124 m/s and expired 7 km
+short (the death spiral F0's trace caught); under the budget the missile holds speed
+through the commitment (the ProbeB trace: 1372 m/s held through the motor phase). The
+PN terminal dash is untouched — a short burst paid from the kinetic reserve, governed by
+the steer's instantaneous aero-g cap; the budget bounds the bias only.
+
+**Golden:** re-pinned (`1950d2a7…` → `d60bc153…`). Every missile that crosses the beam
+flies differently — the overshoot recovery, the notch fall-through, the terminal
+lead-pursuit blend — so the event sequence and the end state move. Intended and
+deterministic (the same-seed determinism canary passes); the re-pin is from
+measurement. The WWII leg is byte-identical (no guided missiles); the SEAD leg
+byte-identical (the AGM-88s are delivery-limited and never starve on a beam).
+
+**The abort clause does not fire — beam Pk rises, head-on anchors unbroken
+(acceptance #1):** the F-16's AIM-120D aggregate Pk 0.06358 → **0.15625** (30/192, 20
+seeds) — over the 0.1 anchor floor: **the first BVR anchor the F-track closes** (it
+opened at C2 and stayed open through every re-shuffle since). Per-aspect (ProbeA, 20
+seeds): beam 0.108 per-shot (0.407 per-fuze), head-on 0.246, tail 0.120. The F-22's
+AIM-9X aggregate triples (0.03046 → 0.09259, 20/216 — the tail-chase conversion win
+0.078 → 0.182 carries it; head-on 3/67, beam 3/72). The closing-aspect law is
+bit-identical — the cross-check's four head-on rows, the T4.3(a) wins.
+
+**The cross-check stays 8/12 (acceptance #2 not met — the ceiling is the honest
+limit):** the plan's acceptance asked for improvement over the 8/12 baseline; none
+appears. The two AIM-9X tail rows relabel Expired → OutOfEnergy (the energy-budgeted
+missile holds speed through the commitment and decays on the coast instead of bleeding
+out on the timer — both non-reached, one fewer maneuver each: n 39→38, 8→7); the
+AIM-120D tail-25 + beam-25 divergence maxima drift (45 623 → 20 956 m; 47 889 → 23 354
+m) as the live defender's evasion drifts off the gate's traced profile; the beam-10km
+optimistic chase — the row the abort clause names — keeps its PIN line byte-identical
+but resolves 41 → 142 s (the missile survives the motor phase at full speed and decays
+on the coast), and the gate's "intercept" call on it stays the model's honest optimism.
+Every verdict, reached flag, and the agreement count are unchanged. The abort clause's
+own parenthetical anticipated exactly this — "the 8/12 gate divergence may be the honest
+limit of the two-body model" — so it is recorded as such: an F5 known-gap-canary
+candidate / a future gate-fidelity unit (the gate's two-body predictor does not model
+the bias; closing the divergence is a gate-fidelity question, not a tuning target).
+
+**The matrix pins (20 seeds re-derived mid-epoch; 100 seeds stale until the Phase 5
+boundary):** the F-track convention (F1's documented deviation) keeps the PR gate green
+as the merge signal. F16vMig29: the found set gains the Blue kill rate (3.95 over its
+3.732 ceiling) + the AIM-120D Pk guard (0.15625 over its 0.10764 ceiling) — the stale
+±20% bands firing on an *improvement*, re-derivable mid-epoch; keeps the R-27
+dead-weapon trip (150 shots, 0 damaging hits — the C1/C2/C7 dynamics-dependence); the
+anchor set loses the AIM-120D (**closed**) and keeps the AIM-9X (0.03727, 6/161) + R-27
+(0) + R-73 (0.01478, 3/203) — the IR dips are low-count sampling + coupled evolution
+(the ProbeA head-on AIM-9X 0 kills is a 44-shot sample), not the law regressing.
+F22vSu35: the AIM-9X climbs over its band ceiling (0.09259) but stays under the 0.1
+floor (the anchor stays open, far closer than before); the R-73 dips under its floor
+(0.00727, 2/275 — a low-count IR missile); the AIM-120D anchor holds *closed* (≥ 0.1 —
+F1's 20-seed closure survives F2) and its Pk guard comes back inside band; the R-77
+guard clears (9/296 — the same 9 kills, more shots); the anchor set is unchanged [AIM-9X,
+R-73, R-77]. SpitfirevBf109 + F15ExvSamNetwork pass (pins unchanged). The 100-seed
+guards move on both BVR legs as F1's did — known-red nightly until the Phase 5 boundary
+re-derives the bands; the 100-seed anchor table (the epoch baseline) is untouched.
+
+**The Fox-2 canary:** holds — the canary tier's 80k-tick leg passes at seed 6 under the
+completed law (no re-pin needed).
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one
