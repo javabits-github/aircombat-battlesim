@@ -622,10 +622,41 @@ healthy, 20/24 seeds still pin the progression). Per-airframe subsystem vulnerab
 a documented follow-up (a data unit). Details: the CHANGELOG entry + the
 validation-history chronicle.
 
-### I2 — Armed, damageable ships — M, medium risk
+### I2 — Armed, damageable ships — M, medium risk — ✅ DONE 2026-12-13 (`6ad85c3`)
 **What:** ship integrity/damage, point-defence and anti-ship weapons, and the naval-strike
 half of C4. **Acceptance:** an anti-ship strike can sink a ship; the C4 naval leg becomes a
 measurable canonical engagement (or a documented second leg); the maritime maps matter.
+
+**Done:** ships are damageable and armed. The structural channel: `Integrity` with the
+ground-unit wound semantics — a hit inside the warhead's lethal radius sinks outright (the
+anti-ship effect the warhead class implies), outside it a 0.5–0.9 wound — and the `Sunk`
+event names the ship and its killer. The area defence: an armed ship runs the SAM-site
+pattern on a hull (its own radar feeds its own contacts; the launch gate reads the radar
+estimate, not truth), while an unarmed or sunken ship stays dark and silent — no radar, no
+launches, no RNG draws (the dark-ship invariants are the test-level proof the golden is
+unchanged: `cb99fcb5…` holds; ModernBattle fields no ships). Detection: the aircraft's own
+radar sees the hull as a separate `SeaContacts` picture (ships never feed the air-to-air
+logic or the data link; the clutter-scaled RCS folds into the range's ¼-power scaling,
+`Tuning.Naval.SurfaceRcsFactor` 0.02; pure geometry, no noise draw). Blue's weapon: the
+AGM-84D (the 30th catalog entry) — Fox 3 fire-and-forget, sea-skimming strike gate
+(`SeaSkimLaunchFloor` 300 m, `StrikeCeiling` 9 000 m), 2× per strike jet; the fuze-vs-terrain
+ordering is fixed ship-scoped only (an AShM reaching the waterline inside its own armed fuze
+radius resolves as a hit, not a terrain impact), which keeps the four air legs byte-identical.
+The C4 naval half is the **fifth canonical engagement**: `Fa18FvSurfaceGroup` — an 8× F/A-18F
+strike package (one-sided) vs three armed Red ships (frigate/corvette/destroyer, 8/4/8 SAMs)
+on the english-channel map. **Acceptance met:** an anti-ship strike sinks a ship (100/100
+battles, exactly one sink each — the salvo economics: the whole 16-round package commits on
+the nearest hull, the rest overkills the wreck); the naval leg is measurable (bands + pins at
+both cadences, re-derived from measurement — never hand-edited); the maritime maps matter
+(english-channel hosts the leg). **Not an eighteenth re-derivation:** the golden is unchanged
+and the four existing legs are byte-identical — the naval bands are the fifth leg's bands from
+its own first 100-seed measurement, the same ±20% rule. The SAM Vietnam anchor `[0.009, 0.057]`
+is re-enabled by this leg (the C4 SEAD leg's stand-off suppression left it dormant) and closes
+at 0.0545; the AGM-84D is banded, not anchored — the Falklands 1982 Exocet record (5 fired / 3
+hits / 2 sunk) is an n=5 hit record with ambiguous quantity mapping, so the C5 dropped-SAM-band
+precedent governs. Tests: `NavalStrikeTests` (8 unit tests + the `NavalBattleCanary`),
+`WeaponsLethalityTests` +4, `CanonicalEngagementTests` +2, the `TuningRegistryTests` naval pin;
+Core 1006 → 1021. Details: the CHANGELOG entry + the validation-history chronicle.
 
 ### I3 — IFF / ROE / civilian traffic — M–L, high risk
 **What:** an IFF state per entity, ROE gates on weapons release, neutral/civilian traffic,
@@ -785,7 +816,12 @@ the 100-seed sets are unchanged. See the CHANGELOG.
    fallback; a backup-only remote is the minimum. Affects E2, E3, J4. **Adopted 2026-12-11
    (GitHub); landed in E3** (`0f4d7a4`).
 6. **Ships.** *Recommend arm and damage them* — it is the only way "combined arms" is true.
-   Affects I2.
+   Affects I2. **Resolved 2026-12-13 (decision 6, approved): arm and damage them.** Ships
+   carry structural integrity (the ground-unit wound semantics — inside the lethal radius
+   sinks, outside it wounds) + area-defence SAMs (the SAM-site pattern on a hull); aircraft
+   radar sees the hull as a `SeaContacts` picture; the AGM-84D (Fox 3, sea-skimming, the 30th
+   catalog entry) sinks them. The C4 naval half lands as the fifth canonical engagement
+   (`Fa18FvSurfaceGroup`, english-channel). Landed in I2 (`6ad85c3`).
 7. **AWACS/tanker modeling.** *Recommend a role-tagged `Aircraft` first* (data-driven, no
    new entity kind), then split only if the model demands it. Affects K1.
 8. **Multiplayer timing.** *Recommend after K3* (a campaign is the thing worth sharing).

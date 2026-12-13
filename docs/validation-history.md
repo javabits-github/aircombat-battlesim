@@ -1481,6 +1481,130 @@ subset 14/14 (Release, 20 seeds — the Fox-2 canary at its seed-18 re-pin); the
 check 2/2 (the degraded catalogs still fail the re-derived bands — I1's location roll
 rides the same `ApplyDamage` path the degraded catalogs feed).
 
+## I2 — Armed, damageable ships: the naval-strike leg, the fifth canonical engagement (2026-12-13)
+
+**Unit:** Track I, I2 — armed, damageable ships — the second unit of Phase 6
+(**decision 6 resolved 2026-12-13**: arm and damage ships) and the naval-strike half of
+C4. Ships were static and invulnerable — no radar of their own, no weapons, no damage
+path, no way for an aircraft to find them over the water. I2 arms them, makes them
+detectable, and makes them sinkable, and adds the **fifth canonical engagement**
+(`Fa18FvSurfaceGroup`) as C4's measurable naval half. **I2 is not an epoch-boundary
+re-derivation:** the ship-scoped fuze-vs-terrain guard touches no air leg, the golden is
+unchanged, and the four existing legs stand byte-identical — their bands and pins do not
+move. The naval bands are the fifth leg's bands from its own first 100-seed measurement
+under the same ±20% character-preserving rule — a new baseline, not a re-centering.
+
+**The model:** `Ship` gains a SAM loadout + integrity; an **armed ship** runs the SAM-site
+pattern on a hull — its own radar picture, area-defence launch at an aircraft inside the
+envelope (the launch gate reads the radar estimate, not truth; the generic "SAM" catalog
+type, 20 rounds — 8/4/8 — + the 60 s reload) — while an **unarmed or sunken ship stays
+dark and silent** (no radar, no launches, no RNG draws: the dark-ship invariants, pinned
+by `NavalStrikeTests`' 8 units, are the test-level proof the golden is unchanged).
+**Detection:** the aircraft's own radar sees the hull as a **sea contact** — a separate
+`SeaContacts` picture (the return is off the hull, so a dark ship is still detectable;
+the range scales with the clutter-scaled RCS to the ¼ power — `Tuning.Naval.SurfaceRcsFactor`
+0.02 folding the sea clutter into the effective return; pure geometry — range + LOS, no
+noise draw, so deterministic). Ships never feed the air-to-air logic or the data link;
+only the anti-ship side action reads `SeaContacts` — the honest-sensing convention holds.
+**The weapon:** `agm84d.json` — the 30th missile (Fox 3, sea-skimming, anti-ship,
+`isAntiShip`; 250 m/s, max range 130 km, proximity fuze with a 30 m lethal radius,
+pk 0.95, blast-class warhead) — employed by `PilotWeaponEmployment.TryAntiShip` at the
+strike gate (`Tuning.Naval.SeaSkimLaunchFloor` 300 m over target, `StrikeCeiling`
+9 000 m; the package carries an explicit 2×AGM-84D loadout). The gate's no-escape check
+passes the strike shot (the constant-speed branch's ~122 km range against the ~30 km
+shot; a ship target gets no aircraft-style notch/break evasion). **Fuze vs terrain
+ordering is fixed ship-scoped only:** an AShM diving on a sea-skimming ship can reach the
+waterline in the same tick it closes inside the fuze radius, and the terrain exit would
+log that as a miss ("hit the ground") before the swept fuze rolls — but a detonation
+inside the fuze radius is a hit. `MissileGuidance.shipFuzePending` skips the terrain exit
+exactly when the fuze's own condition holds for a live ship target; no other path changes,
+which is why the four air legs are byte-identical. **Lethality on a hull:** the structural
+channel only (no I1 subsystem split on a ship), with the ground-unit semantics — a hit
+inside the warhead's lethal radius sinks outright, outside it the 0.5–0.9 wound applies.
+The AGM-84D's fuze sits **exactly at** the lethal radius (30 m = 30 m), so every fuze
+resolution is a sink — the measured Damaging = Kills = 100/100 (the wound class exists;
+the fuze geometry makes it unreachable for this missile). Sinking is the acceptance
+event: `Sunk` names the ship and its killer, and the sunken hull goes dark. The registry
+grows the three `Naval.*` knobs (pinned by `The_Naval_Values_Are_The_I2_Model_Values`).
+
+**The fifth engagement:** `Fa18FvSurfaceGroup` — an 8× F/A-18F strike package (2×AGM-84D
+per jet; one-sided, `RedModel = null`) vs three armed Red ships (frigate / corvette /
+destroyer, 8/4/8 area-defence SAMs) on the **english-channel** maritime map, `MaxTicks`
+45 000 — the defended group sits ~233 km from the package's start, so the transit + the
+AShM fly-out + the fuel-bingo RTB home leg need the SEAD leg's extra time (the 25k
+default would time out with the package still transiting).
+
+**The measurement (100 seeds — the first):** 0 Blue aircraft kills / 334 Red (0W / 96L /
+4T by kills — the Red "wins" are the attrition side's), **2 decisive ends** (98 battles
+run to the 45k cap: the surface group is never fully destroyed, so the wing never fully
+retires), median TTFK 411.8 s (the first kill is an *aircraft* kill — the ship SAMs'
+attrition; the salvo's sinks are not aircraft kills), survivors 454/0, crashes 12/0,
+landed 87/0, **`BlueShipsSunk` 100 — exactly one hull per battle**. The character is
+**a stand-off salvo that buys one hull — at the price of the package's edge**: the whole
+16-round salvo commits on the *nearest* hull (the side action's best-contact scan does not
+re-target while a ship lives) — the corvette sinks, the rest of the group survives; the
+overkill tail dies on the corpse (1 467 of the 1 600 gate-predicted shots expire short of
+the fuze gate — the AGM-84D's short-expiry energy budget chasing the sea-skimming run;
+the 133 that close yield 100 damaging hits, all sinks — Pk 0.0625, Damaging = Kills =
+100, TargetLost 0). The cost side is the defended sea area's teeth: the ships'
+area-defence SAMs shoot **3.34 jets per battle** (334/6 125 — Pk 0.0545; the package pays
+~42% of its strength for the mission kill). **The ship SAM anchor closes** (0.0545 ∈
+[0.009, 0.057] — the Vietnam SA-2/SA-3 series reused: the ship SAM is the same generic
+"SAM" catalog type engaging the same target class), closing at the nightly cadence the
+anchor the C4 SEAD leg left dormant (the SAM never fires under stand-off suppression;
+this record stays valid for that leg).
+
+**The 20-seed subset (the first):** the same character (0/71, 0W / 20L / 0T, 0 decisive
+ends, TTFK 433.3 s, sinks 20/20), the AGM-84D Pk identical at 0.0625 (20/320 — the
+salvo's geometry is fixed; GateReach 22), the ship SAM Pk 0.0575 (71/1 235) — which
+**opens the Vietnam anchor by 0.8%** (0.05749 over the 0.057 ceiling: sampling scatter
+on a fifth of the sample; the AIM-120D subset-scatter precedent — the nightly run is the
+authority, pinned subset-only).
+
+**The bands (the fifth leg's first-measurement bands — not an eighteenth re-derivation):**
+Blue kill rate [0, 0] (base 0 — the structural pin of the one-sidedness: Red fields no
+aircraft), Red kill rate [2.672, 4.008] (base 3.34 — the ship-SAM attrition), TTFK
+[329.44, 494.16] s (base 411.8), **ship-kill rate [0.8, 1.2]** (base 1.0 — the mission
+metric), AGM-84D [0.05, 0.075] (base 0.0625), SAM [0.043624, 0.065437] (base 0.0545).
+The Blue kill rate is the [0, 0] pin, the ship-kill rate carries the mission check, and
+the kill-ratio band is dropped (a one-sided battle has no air-side exchange ratio — the
+measured 0/334 is degenerate).
+
+**The anchors:** the ship SAM reuses the Vietnam SA-2/SA-3 series verbatim (the same era
+caveat the SEAD leg documents applies: the model's SAM is a modern battery against a
+fast-transiting package, not a 1965 SA-2 against slower aircraft). The **AGM-84D is
+banded, not anchored**: the closest published record — the Falklands 1982 air-launched
+Exocet record (five fired, three hits, two ships sunk — USNI/migflug) — is a hit record
+against defended ships at n=5 whose quantity mapping (hits vs sinks vs the model's
+per-shot kill) is ambiguous; the C5 dropped-SAM-band precedent governs — the record is
+cited qualitatively, the measured Pk carries a ±20% regression band. No kill-ratio anchor
+(retired on a one-sided leg), no loss-exchange anchor (the C4 field is ground-specific;
+no published aircraft-lost-per-ship-sunk reference exists), no TTFK anchor (no published
+naval-strike reference — banded only).
+
+**Golden:** unchanged — `cb99fcb5…` holds (the full hash
+`cb99fcb59fc28c53dc3559d6f43df01f8ab3b5e5799724018feb238e2c74e430`). The dark-ship
+invariants are the test-level proof: unarmed/sunken ships draw no RNG and do nothing, and
+ModernBattle fields no ships — the fuze-vs-terrain guard is ship-scoped, so the air legs'
+RNG streams are untouched.
+
+**The pins (both cadences, re-derived from the first measurement's found sets — never
+hand-edited):** the 100-seed pin is the clean set — guards empty, anchors empty (the SAM
+anchor closes; the AGM-84D is banded, not anchored; both weapons kill, so no dead-weapon
+trip). The 20-seed pin's guards are clean too (the same character at a fifth of the
+sample); its anchor set gains `Anchor Pk (SAM)` (the 0.8% subset opening above). The
+four legacy legs' pins are unmoved (the Track I epoch's sets stand).
+
+**Verification:** full build 0 warnings / 0 errors; the fast suite green (Core 1 021 /
+Terminal 141 / Web 73 / MapGen 37 — 1 272 total; the golden unchanged, `DeterminismTests`
+2/2); the 100-seed matrix 5/5 and the 20-seed matrix 5/5 green at the first-measurement
+pins; the canaries job green (Core 16/16 at 20 seeds — `NavalBattleCanary` included, Web
+2/2, Terminal 1/1); the mutation check 2/2 (the degraded catalogs still fail the bands —
+F16vMig29 is byte-identical under I2, so the mutation behaviour is unchanged); the
+manual `--validate --seeds 100` path is exercised end-to-end by
+`ProgramTests.RunValidation_Two_Seeds_Prints_A_Report_And_Exits_One` (green) — the 100-seed
+run deliberately not repeated by hand (the matrix tests are the authority).
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

@@ -3,6 +3,85 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **I2 — Armed, damageable ships: the hull as a target, the sea as a
+      detection surface, and the fifth canonical engagement** (2026-12-13, code
+      `6ad85c3`). The second unit of Phase 6 (**decision 6 resolved 2026-12-13:
+      arm and damage them** — the only way "combined arms" is true): ships were
+      static and invulnerable — no radar of their own, no weapons, no damage
+      path, no way for an aircraft to find them over the water. **The model:**
+      ships now carry structural `Integrity` with the ground-unit wound semantics
+      (a hit inside the warhead's lethal radius sinks outright — the anti-ship
+      effect the warhead class implies; outside it a 0.5–0.9 wound), and the
+      `Sunk` event names the ship and its killer. The area defence: an armed
+      ship runs the SAM-site pattern on a hull (its own radar feeds its own
+      contacts; the launch gate reads the radar estimate, not truth), while an
+      unarmed or sunken ship stays dark and silent — no radar, no launches, no
+      RNG draws (**the dark-ship invariants are the test-level proof the golden
+      is unchanged**: `cb99fcb5…` holds; ModernBattle fields no ships).
+      Detection: the aircraft's own radar sees the hull as a separate
+      `SeaContacts` picture — the return is off the hull (a dark ship is still
+      detectable), the clutter-scaled RCS folds into the range's ¼-power scaling
+      (`Tuning.Naval.SurfaceRcsFactor` 0.02), pure geometry (range + LOS, no
+      noise draw); ships never feed the air-to-air logic or the data link —
+      only the anti-ship side action reads `SeaContacts`, so the honest-sensing
+      convention holds. **The weapon:** the AGM-84D (the 30th catalog entry) —
+      Fox 3 fire-and-forget, sea-skimming, `isAntiShip` (250 m/s, 130 km,
+      proximity fuze at a 30 m lethal radius, blast warhead), employed at the
+      strike gate (`Tuning.Naval.SeaSkimLaunchFloor` 300 m, `StrikeCeiling`
+      9 000 m) with an explicit 2× loadout per strike jet; its proximity fuze
+      sits exactly at the lethal radius, so every fuze resolution is a sink (the
+      measured Damaging = Kills = 100/100). The fuze-vs-terrain ordering is
+      fixed **ship-scoped only**: an AShM diving on a sea-skimming ship can
+      reach the waterline in the same tick it closes inside the fuze radius,
+      and the terrain exit would log that as a miss before the swept fuze rolls
+      — but a detonation inside the fuze radius is a hit, not a terrain impact,
+      so `MissileGuidance.shipFuzePending` skips the terrain exit exactly when
+      the fuze's own condition holds for a live ship target; no other path
+      changes, which is why the four air legs are byte-identical. **The fifth
+      canonical engagement:** `Fa18FvSurfaceGroup` — an 8× F/A-18F strike
+      package (one-sided; `RedModel = null`) vs three armed Red ships
+      (frigate/corvette/destroyer, 8/4/8 area-defence SAMs) on the
+      english-channel map, `MaxTicks` 45 000; `ValidationMatrix` gains the map
+      loader + the `BlueShipsSunk` tally, and `--validate` wires the fifth leg +
+      the `fa18fvsurfacegroup` alias. **Acceptance met:** an anti-ship strike
+      sinks a ship (100/100 battles, exactly one sink each — the salvo economics:
+      the whole 16-round package commits on the nearest hull, the rest overkills
+      the wreck, the same pattern as the C4 leg's AGM-88E); the C4 naval half is
+      a measurable canonical engagement (bands + pins at both cadences,
+      re-derived from measurement — never hand-edited); the maritime maps matter
+      (english-channel hosts the leg). **Not an eighteenth re-derivation:** the
+      golden is unchanged and the four existing legs are byte-identical, so
+      their bands do not move — the naval bands are the fifth leg's bands from
+      its own first 100-seed measurement under the same ±20% rule. **Measured
+      (100 seeds):** 0 Blue aircraft kills / 334 Red (ship-SAM attrition, 3.34
+      jets per battle), 0W/96L/4T, median TTFK 411.8 s, AGM-84D Pk 0.0625
+      (1 600 shots — the dilution is the 1 467-shot short-expiry tail chasing
+      the sea-skimmer, 133 gate-reached, 0 TargetLost), ship SAM Pk 0.0545
+      (334/6 125). The **SAM Vietnam anchor `[0.009, 0.057]` is re-enabled** by
+      this leg — the C4 SEAD leg's stand-off suppression left it dormant (the
+      SAM never fires) — and **closes at 0.0545**; the 20-seed subset measures
+      it at 0.0575, opening the 0.057 ceiling by 0.8%, so the anchor is pinned
+      subset-only (the AIM-120D subset-scatter precedent; nightly is the
+      authority). The AGM-84D is **banded, not anchored** — the Falklands 1982
+      Exocet record (5 fired / 3 hits / 2 sunk; hit 0.6, sink 0.4, ~1.8 hits
+      per sink — USNI/migflug) is an n=5 hit record with ambiguous quantity
+      mapping, so the C5 dropped-SAM-band precedent governs (qualitative cite +
+      a ±20% regression band). **Validation posture:** full build 0 warnings /
+      0 errors; the fast suite (Core 1021 / Terminal 141 / Web 73 / MapGen 37 =
+      1272) green with the golden unchanged (`DeterminismTests` 2/2); the
+      100-seed matrix 5/5 and the 20-seed subset 5/5 at the measured pins; the
+      canaries job green (Core 16/16 incl. `NavalBattleCanary` + the 20-seed
+      subset, Web 2/2, Terminal 1/1 `RunValidation`); the mutation check 2/2
+      (F16vMig29-only — I2 is inert there, golden-unchanged is the proof).
+      Tests: `NavalStrikeTests` (8 unit tests — the ship's picture, the
+      area-defence launch, the dark-ship invariants, sea-contact detection +
+      range, the AShM side action + its negative case — plus the
+      `NavalBattleCanary` Slow end-to-end sink), `WeaponsLethalityTests` +4
+      (ship fuze semantics), `CanonicalEngagementTests` +2 (shape + map), the
+      `TuningRegistryTests` naval pin; Core 1006 → 1021. Details: the
+      validation.md naval-leg update + the validation-history chronicle + the
+      plan's I2 entry.
+
 - [x] **I1 — Subsystem damage: the location model, the mission effects, and the
       Track I epoch** (2026-12-12, code `2a496f1`). The first unit of Phase 6 and
       the opener of the Track I epoch: damage was one `Integrity` scalar with

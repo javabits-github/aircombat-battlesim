@@ -9,15 +9,16 @@
 >
 > **Update rule (the plan's definition of done):** a unit that moves the model, an anchor,
 > a knob, or a decision updates this page in the same commit.
-> Last updated: 2026-12-12 — created by J3; updated by E4 (versioning), E1 (release
-> binaries + tool), J5 (CI cadences), J4 (CI legs; decision 3 adopted), and F5 (the
-> Phase 5 epoch boundary; decision 2 resolved).
+> Last updated: 2026-12-13 — created by J3; updated by E4 (versioning), E1 (release
+> binaries + tool), J5 (CI cadences), J4 (CI legs; decision 3 adopted), F5 (the
+> Phase 5 epoch boundary; decision 2 resolved), I1 (subsystem damage — the Track I
+> epoch), and I2 (armed, damageable ships; decision 6 resolved).
 
 ## What this is
 
 A headless air-combat battle simulation in plain .NET 10 (C# 14) with **zero NuGet
 dependencies in the core**: deterministic 0.1 s ticks from a seeded RNG, data-driven
-entities (34 aircraft across three eras, 29 missile types, 9 maps), honest sensing —
+entities (34 aircraft across three eras, 30 missile types, 9 maps), honest sensing —
 pilots act only on what their own sensors and the data link give them — and two front-ends
 (an isometric ASCII terminal, a Blazor WASM web viewer) over one shared core. No game
 engine, no async in the core, no god view anywhere.
@@ -30,12 +31,13 @@ the Phase 5 epoch, with the IR/SARH residuals kept as dated known-gap canaries**
 complete; decision 2 — no anchor moved, every remaining red is an approved, sourced
 decision).
 
-- **Catalog.** 29 missile types are JSON in `data/missiles/` — four generic families (IR,
-  SARH, ARH, SAM) plus twenty-five named real-world weapons (the cold-war AIM-9B/AIM-7B/
-  AIM-4C/R-3/R-5, the C5 named ARM family AGM-88C/AGM-88E/Kh-31P, and the `isBomb`-flagged
-  CBU-87/Mk-82). A missile is self-describing — its own Fox number, radar-vs-IR flag,
-  motor, seeker; airframes *name* their missiles in JSON, resolved against the
-  `MissileCatalog` at load time. A new missile is a new file, not a new class.
+- **Catalog.** 30 missile types are JSON in `data/missiles/` — four generic families (IR,
+  SARH, ARH, SAM) plus twenty-six named real-world weapons (the cold-war AIM-9B/AIM-7B/
+  AIM-4C/R-3/R-5, the C5 named ARM family AGM-88C/AGM-88E/Kh-31P, the I2 anti-ship
+  AGM-84D, and the `isBomb`-flagged CBU-87/Mk-82). A missile is self-describing — its own
+  Fox number, radar-vs-IR flag, motor, seeker; airframes *name* their missiles in JSON,
+  resolved against the `MissileCatalog` at load time. A new missile is a new file, not a
+  new class.
 - **Guidance (T4.3(a)).** Proportional navigation — `a = N·V_c·λ̇`, N = 4
   (`GuidanceLaw.NavigationGain`) — with the LOS rate taken from the seeker's relative-motion
   estimate, not an extrapolated lead point. The closing-speed clamp is floored at 5% of the
@@ -107,8 +109,12 @@ decision).
   loss fires its mission effect (radar kill → dark + no radar-guided shots; engine loss →
   glide-home or eject; controls/pilot loss → crash; pilot injury → G/SA penalty), with
   subsystem-named `Damage`/`Ejected` events. Partial damage is a ramp (a wounded engine
-  makes its share of thrust, a wounded radar sees less). Ships are still invincible and
-  unarmed by design for now (I2, decision 6); no IFF/ROE or civilian traffic (I3).
+  makes its share of thrust, a wounded radar sees less). Ships are armed and damageable
+  (I2, landed — decision 6 resolved): hull `Integrity` + area-defence SAMs (the SAM-site
+  pattern on a hull — own radar picture, launch gate reads the estimate), detectable as
+  sea contacts off the aircraft's own radar, and sinkable by an anti-ship warhead inside
+  its lethal radius — an unarmed or sunken ship stays dark and silent (no RNG draws, so
+  the golden is unchanged). No IFF/ROE or civilian traffic (I3).
   Per-airframe subsystem vulnerability is a documented follow-up (a data unit, not the
   model).
 - **Flight** is an energy model in `FlightModel.cs` (sustained/instantaneous turn,
@@ -121,8 +127,8 @@ decision).
 
 ## Validation posture
 
-Four canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
-`F15ExvSamNetwork` — over 100 seeds each. Bands and sources:
+Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
+`F15ExvSamNetwork`, `Fa18FvSurfaceGroup` — over 100 seeds each. Bands and sources:
 [validation.md](validation.md); dated measured snapshots:
 [validation-history.md](validation-history.md). Current baseline: 100 seeds, measured
 2026-12-12 (the Track I epoch — I1). The epoch opens with I1 (subsystem damage) — the
@@ -146,6 +152,25 @@ anchor range moves. The epoch's one genuine guard failure: the R-27 is a dead we
 both cadences (785 shots, 0 damaging hits — its one F5 damaging hit did not survive the
 I1 RNG reshuffle; the C1/C2/C7 dynamics-dependence).
 
+The epoch continues with I2 (armed, damageable ships — decision 6 resolved, 2026-12-13):
+the fifth engagement `Fa18FvSurfaceGroup` (F/A-18F strike package vs a defended surface
+group on the english-channel map) is measured for the first time. **Not** an
+epoch-boundary re-derivation: the ship-scoped fuze/terrain guard touches no air leg, the
+golden is unchanged (`cb99fcb5…` holds — ModernBattle fields no ships, and the dark-ship
+invariants draw no RNG), the four baselines stand as I1 measured them, and the naval
+bands are the fifth leg's own first-measurement ±20% bands. The measured character:
+**a stand-off salvo that buys one hull — at the price of the package's edge** — exactly
+one ship sunk per battle (100/100; the corvette, the nearest hull — the overkill tail
+dies on the corpse: 1 467 of the 1 600 gate-predicted AShMs expire short, the 133 that
+close yield 100 damaging hits, all sinks), 3.34 jets lost per battle to the ships'
+area-defence SAMs (6 125 shots, Pk 0.0545 — the package pays ~42% of its strength for
+the mission kill), and **the ship SAM's Pk lands inside the published Vietnam SA-2/SA-3
+spread [0.009, 0.057] — closing the anchor the C4 SEAD leg left dormant** (the ship SAM
+is the same generic type firing; it opens by 0.8% on the 20-seed slice — sampling
+scatter, the nightly run is the authority). The AGM-84D is banded, not anchored (the
+Falklands 1982 Exocet record — five fired, three hits, two sunk — is n=5 with an
+ambiguous quantity mapping; the C5 dropped-SAM-band precedent governs).
+
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap
 closes, so the docs get updated instead of the anchor:
@@ -156,10 +181,11 @@ closes, so the docs get updated instead of the anchor:
 | `SpitfirevBf109` | TTFK 57.8 s < 60 s floor — pass-geometry limited, not damage limited |
 | `F22vSu35` | 3 missile Pk below the 0.1 floor: AIM-9X 0.05798, R-73 0.01677, R-77 0.03725 (the R-77 is Pk-failed-dominated — the fuze/illumination path, not the motor) |
 | `F15ExvSamNetwork` | AGM-88C Pk 0.0619 < 0.2 (salvo overkill on re-targeted follow-ons); SAM Pk unmeasurable (never fires under stand-off suppression) |
+| `Fa18FvSurfaceGroup` | 0 — none: the ship SAM's Vietnam anchor **closes** at I2 (0.0545 ∈ [0.009, 0.057]; the AGM-84D is banded, not anchored — the Falklands n=5 quantity ambiguity) |
 
 Everything else passes — **both AIM-120D anchors hold** (F-16 marginally, F-22 comfortably),
-the guns, the ratios, the
-other TTFKs, the loss exchange. `--validate` prints the anchors but exits on the guard
+the guns, the ratios, the other TTFKs, the loss exchange, and the naval leg's SAM anchor
+(closed at I2: 0.0545). `--validate` prints the anchors but exits on the guard
 only. The residual is the **expired-short energy budget** — the finite motor running out
 chasing a defending target (the expired shots' median closest approach 430–970 m) — plus
 the terminal Pk roll for the shots that do arrive: the kinematic limiter F0 named that
@@ -253,6 +279,35 @@ with zero damage events; the mechanism is healthy), 19 new tests (`SubsystemDama
 + the registry pin; Core 987 → 1006). Per-airframe subsystem vulnerability is a documented
 follow-up (a data unit).
 
+I2 (armed, damageable ships, `6ad85c3`) has landed — the naval-strike half of C4 and
+decision 6 resolved (2026-12-13). The model: `Ship` gains a SAM loadout + integrity; an
+armed ship runs the SAM-site pattern on a hull (own radar picture, area-defence launch at
+an aircraft inside the envelope; the generic "SAM" type, 20 rounds — 8/4/8 — + the 60 s
+reload), while an unarmed or sunken ship stays dark and silent (no radar, no launches, no
+RNG draws — the dark-ship invariants that keep the golden unchanged). The aircraft's own
+radar sees the hull as a **sea contact** (a separate `SeaContacts` picture; the range
+scales with the clutter-scaled RCS to the ¼ power — `Tuning.Naval.SurfaceRcsFactor` 0.02;
+pure geometry, no noise draw); ships never feed the air-to-air logic or the data link —
+only the anti-ship side action reads `SeaContacts` (the honest-sensing convention holds).
+The weapon: `agm84d.json` (the 30th missile — Fox 3, sea-skimming, `isAntiShip`; 250 m/s,
+130 km range, 30 m proximity fuze = lethal radius, pk 0.95, blast-class) employed by
+`TryAntiShip` at the strike gate (`SeaSkimLaunchFloor` 300 m over target, `StrikeCeiling`
+9 000 m; the package carries an explicit 2×AGM-84D loadout). Fuze-vs-terrain ordering is
+fixed **ship-scoped only** (an AShM diving on a sea-skimming ship that reaches the
+waterline inside the fuze radius must not log a terrain miss before the fuze rolls — a
+detonation inside the fuze radius is a hit); hull lethality uses the ground-unit
+semantics (inside the lethal radius sinks outright, outside the 0.5–0.9 wound — the
+AGM-84D's fuze sits exactly at the lethal radius, so every fuze resolution is a sink).
+**Acceptance met:** an anti-ship strike sinks a ship (measured: exactly one hull per
+battle, 100/100), C4's naval leg is a measurable fifth canonical engagement
+(`Fa18FvSurfaceGroup`, english-channel), and the maritime maps matter (the first
+map-named engagement). The golden is unchanged (`cb99fcb5…` — ModernBattle fields no
+ships); the naval bands are the fifth leg's own first-measurement bands (not an
+eighteenth re-derivation); the ship SAM's Pk (0.0545) closes the Vietnam anchor the C4
+leg left dormant. The fast suite grows Core 1006 → 1021 (`NavalStrikeTests`' 8 units +
+`NavalBattleCanary` + the engagement/lethality/catalog coverage; the registry pins the
+three `Naval.*` knobs).
+
 ## Tuning knobs (`Tuning.cs`)
 
 The central registry (B3) holds the review-named scattered constants, moved
@@ -290,7 +345,16 @@ each marked as such; `TuningRegistryTests` pins the values:
   hit), `GlideRatio` 10.0 (the conservative end of the clean-fighter 10–20:1 best-glide
   band — the engine-loss glide-home decision heuristic, "is base inside glideRatio ×
   AGL?"). A per-airframe vulnerability table is a documented follow-up (a data unit, not
-  this one). Editing one re-runs the validation matrix and re-pins the golden.
+   this one). Editing one re-runs the validation matrix and re-pins the golden.
+- `Naval.*` — the I2 naval-strike knobs (**new model values**, not B3 moves):
+  `SurfaceRcsFactor` 0.02 (folds the sea clutter into the effective surface return — a
+  frigate's raw ~5 000 m² would hand a surface searcher an unphysically long reach; the
+  detection range scales with RCS to the ¼ power), `SeaSkimLaunchFloor` 300.0 (the AShM
+  launch floor, m over target — the strike discipline's floor, not the missile's own
+  minimum launch range), `StrikeCeiling` 9 000.0 (the strike package's preferred
+  altitude band, m — the dive to a sea-skimmer stays within its energy budget). Editing
+  one re-runs the validation matrix; the golden is unaffected (ModernBattle fields no
+  ships).
 
 Constants that live with one mechanism stay there, documented in place: the flight
 model's, `GuidanceLaw`'s (N = 4, floor 0.05), the B2-era pilot collaborators'.
@@ -317,7 +381,10 @@ Eight decision points in the plan — resolve before the unit that needs them:
 5. **Mirror destination** — GitHub recommended (Codeberg fallback; a backup-only remote
    is the minimum). **Adopted 2026-12-11 (GitHub); landed in E3** (`0f4d7a4`) — sync via
    `scripts/mirror.sh`, restore procedure in `docs/restore.md`.
-6. **Ships** — arm and damage them (the only way "combined arms" is true). Open; gates I2.
+6. **Ships** — arm and damage them (the only way "combined arms" is true).
+   **Resolved 2026-12-13 (approved): arm and damage.** Landed in I2 (`6ad85c3`): hull
+   integrity + area-defence SAMs + sea-contact detection + the AGM-84D anti-ship weapon;
+   the fifth canonical engagement (`Fa18FvSurfaceGroup`) measures the naval strike.
 7. **AWACS/tanker modeling** — a role-tagged `Aircraft` first. Open; gates K1.
 8. **Multiplayer timing** — after K3. Open; gates K5.
 
@@ -401,6 +468,12 @@ on top of the structural channel; subsystem loss fires its mission effect (radar
 no shots; engine loss → glide/eject; controls/pilot loss → crash; pilot injury → G/SA
 penalty); the golden re-pinned (`cb99fcb5…`); the seventeenth band re-derivation + both
 cadences' pins re-derived from measurement (the epoch's one guard failure: the R-27 dead
-at both cadences); the Fox-2 canary re-pinned (seed 6 → 18). **Phase 6 opens.** The
-plan's next open work is Phase 6's depth — I2 armed ships, I3 IFF/ROE — then Phase 7
-(H2 3D weather → H3 seeker–weather coupling) and Track K's features.
+at both cadences); the Fox-2 canary re-pinned (seed 6 → 18) → I2 (armed, damageable
+ships) landed (`6ad85c3`) — decision 6 resolved: hull integrity + area-defence SAMs +
+sea-contact detection + the AGM-84D anti-ship weapon (the 30th missile); the ship-scoped
+fuze-vs-terrain guard keeps the four air legs byte-identical (the golden unchanged,
+`cb99fcb5…`); the fifth canonical engagement `Fa18FvSurfaceGroup` measured for the first
+time — a stand-off salvo buys one hull at the price of the package's edge, and the ship
+SAM's Pk (0.0545) closes the Vietnam anchor the C4 leg left dormant. **Phase 6 is under
+way (I1 + I2 landed).** The plan's next open work is Phase 6's depth — I3 IFF/ROE — then
+Phase 7 (H2 3D weather → H3 seeker–weather coupling) and Track K's features.
