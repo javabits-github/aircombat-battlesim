@@ -36,7 +36,17 @@ internal sealed class Guns
         var target = _sim.GetAircraft(targetContact.TargetId);
         if (target is not { Alive: true }) return false;
         if (!shooter.Alive || shooter.Loadout.GunAmmo <= 0) return false;
-        if (shooter.Faction == target.Faction) return false; // no friendly fire
+        // I3: with the IFF model on, the squadron's rules of engagement decide (on the
+        // identification the shooter's own picture carries); with it off (the default — every
+        // existing battle) the bare faction gate stands, byte-for-byte the pre-I3 check.
+        if (_sim.IffEnabled)
+        {
+            if (!_sim.RoePermits(shooter, targetContact)) return false;
+        }
+        else if (shooter.Faction == target.Faction)
+        {
+            return false; // no friendly fire
+        }
 
         const double maxRange = 1_500;
         const double maxAspect = 0.55; // ~31°
@@ -63,6 +73,12 @@ internal sealed class Guns
         shooter.Loadout.GunAmmo -= rounds;
         for (var i = 0; i < rounds; i++)
             SpawnBullet(shooter, target, targetContact, accuracy);
+        // I3: gun fire at a contact that is not a confirmed hostile is logged as an ROE
+        // violation — permitted under a weapons-free ROE, but worth auditing. Only when the
+        // IFF model is on; off, every contact is an enemy.
+        if (_sim.IffEnabled && targetContact.Identification != Identification.Hostile)
+            _sim.RaiseEvent(SimEventType.RoeViolation,
+                $"{shooter.Callsign} fired guns at {target.Callsign} — not a confirmed hostile");
         return true;
     }
 
@@ -148,6 +164,13 @@ internal sealed class Guns
             {
                 b.Alive = false;
                 var source = _sim.GetAircraft(b.LauncherId)?.Callsign ?? "?";
+                // I3: a round that hits an aircraft of its own coalition is blue-on-blue
+                // (fratricide) — the consequence of gunnery at an unknown / civilian contact
+                // under a weapons-free ROE. Only when the IFF model is on (off, guns only ever
+                // target the other coalition, so this never fires).
+                if (_sim.IffEnabled && b.Faction == target.Faction)
+                    _sim.RaiseEvent(SimEventType.Fratricide,
+                        $"gun fire from {source} hit {target.Callsign} — friendly fire (same coalition)");
                 // C2: marginal-hit damage — the round's damage scales with how close its
                 // path actually came: full inside the lethal radius, tapering linearly to
                 // zero at the sweep edge (the old model dealt the full round damage for

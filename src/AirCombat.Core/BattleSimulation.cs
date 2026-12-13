@@ -108,6 +108,16 @@ public sealed class BattleSimulation
     /// default loadouts resolve their missiles against it.
     /// </summary>
     public MissileCatalog MissileCatalog { get; init; } = MissileCatalog.Default;
+    /// <summary>
+    /// Whether this battle runs the IFF / identification model (I3). <b>False</b> (the
+    /// default — every existing scenario) keeps the enemies-only detection invariant and the
+    /// bare faction weapons gates, so the battle is bit-for-bit the pre-I3 simulation.
+    /// <b>True</b> turns on same-coalition / civilian detection, the contact identification,
+    /// and the ROE gates (friendly / unknown / neutral contacts, the ROE-violation log, and
+    /// blue-on-blue under a permissive ROE). Set from <see cref="Scenario.Iff"/> at build
+    /// time; it is a battle-wide capability, not a per-entity flag.
+    /// </summary>
+    public bool IffEnabled { get; init; }
     /// <summary>The weapons system (missile launch, guidance, guns).</summary>
     public WeaponsSystem Weapons { get; }
     /// <summary>The air sensor system (radar / IR / visual).</summary>
@@ -178,6 +188,20 @@ public sealed class BattleSimulation
     /// <summary>The pilot for an aircraft, or null if it has none (a pilot-less aircraft).</summary>
     public Pilot? GetPilot(int aircraftId) =>
         _pilots.TryGetValue(aircraftId, out var p) ? p : null;
+
+    /// <summary>
+    /// I3: whether the squadron <paramref name="shooter"/> belongs to is permitted, by its rules
+    /// of engagement, to release weapons at <paramref name="contact"/> — the identification the
+    /// shooter's own picture carries decides (honest sensing: no truth read of the target). A
+    /// pilot-less airframe defaults to <see cref="Roe.HostilesOnly"/>, the restrictive doctrine.
+    /// The weapons release gates consult this (only when <see cref="IffEnabled"/>); the pilot's
+    /// targeting gates call <see cref="RoeRules.Permits"/> with the squadron ROE directly.
+    /// </summary>
+    internal bool RoePermits(Aircraft shooter, Contact contact)
+    {
+        var roe = _pilots.TryGetValue(shooter.Id, out var p) ? p.Squadron.Roe : Roe.HostilesOnly;
+        return RoeRules.Permits(roe, contact.Identification);
+    }
 
     /// <summary>Register an EW suite (keyed by its aircraft's id) and return it.</summary>
     public ElectronicWarfareSuite AddEwSuite(ElectronicWarfareSuite s)

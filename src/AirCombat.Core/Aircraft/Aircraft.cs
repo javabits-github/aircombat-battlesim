@@ -16,6 +16,22 @@ public enum Faction
 }
 
 /// <summary>
+/// What kind of entity this is, independent of which coalition it flies for (I3). A
+/// <see cref="Military"/> airframe is a combatant; a <see cref="Civilian"/> one is
+/// non-combatant traffic (airliner, patrol, private) that the rules of engagement are
+/// meant to protect. Faction answers <i>whose</i> side an entity is on; classification
+/// answers <i>what</i> it is. Defaults to <see cref="Military"/>, so every existing
+/// entity is unchanged.
+/// </summary>
+public enum Classification
+{
+    /// <summary>A combatant (a military airframe — the default).</summary>
+    Military,
+    /// <summary>Non-combatant traffic (a civilian airframe).</summary>
+    Civilian,
+}
+
+/// <summary>
 /// A single aircraft: kinematic state + performance + damage.
 /// The pilot (AI) writes the control commands each tick; the flight model integrates them.
 /// Implements <see cref="IEntity"/> so it is a first-class dynamic object.
@@ -28,6 +44,21 @@ public sealed class Aircraft : IEntity
     public required string Callsign { get; init; }
     /// <summary>Which side this aircraft fights for.</summary>
     public required Faction Faction { get; init; }
+    /// <summary>
+    /// What kind of entity this is (I3): a combatant or civilian traffic. Defaults to
+    /// <see cref="Classification.Military"/>, so every existing aircraft is unchanged; a
+    /// civilian scenario spawns aircraft with <see cref="Classification.Civilian"/>.
+    /// </summary>
+    public Classification Classification { get; init; } = Classification.Military;
+    /// <summary>
+    /// Whether this aircraft's IFF transponder is answering (I3). When on, an interrogating
+    /// observer identifies a same-coalition aircraft as <see cref="Sensors.Identification.Friendly"/>
+    /// rather than unknown; when off (silent running, a failure, or no transponder) the
+    /// observer cannot confirm it is friendly and the contact stays unidentified. Runtime
+    /// state — a pilot (or a scenario) can switch it off. Defaults on; the equipment side
+    /// (whether the airframe <i>has</i> IFF) is <see cref="AircraftModel.HasIff"/>.
+    /// </summary>
+    public bool IffOn { get; set; } = true;
     /// <summary>The static performance definition of this airframe.</summary>
     public required AircraftModel Model { get; init; }
     /// <summary>The current weapons/countermeasure inventory (mutated as it is spent).</summary>

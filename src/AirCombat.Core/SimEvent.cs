@@ -52,6 +52,19 @@ public enum SimEventType
     /// record, <see cref="Ship.Alive"/> is false).
     /// </summary>
     Sunk,
+    /// <summary>
+    /// A weapon was released at a contact that is not a confirmed hostile (I3) — an unknown
+    /// or civilian identification engaged under a weapons-free ROE. The squadron's doctrine
+    /// permits the shot, but the event logs the engagement: the audit trail for ROE discipline
+    /// (and the terminal log's record of a non-hostile engagement).
+    /// </summary>
+    RoeViolation,
+    /// <summary>
+    /// A weapon hit an aircraft of the same coalition (I3) — blue-on-blue / fratricide, the
+    /// consequence of engaging an unknown or civilian contact under a weapons-free ROE. The
+    /// message names the victim and the weapon that hit it.
+    /// </summary>
+    Fratricide,
 }
 
 /// <summary>A timestamped battle event, used for the log and for tests.</summary>

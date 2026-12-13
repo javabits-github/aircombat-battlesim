@@ -27,6 +27,26 @@ public enum SensorType
 }
 
 /// <summary>
+/// What the observing sensor <i>knows</i> about a contact's identity (I3) — the honest
+/// identification a pilot acts on, not the contact's true faction. It is stamped at
+/// detection from the target's <see cref="Air.Classification"/> and IFF state, and it rides
+/// the data link like every other contact field. A contact that never went through the IFF
+/// path — every existing battle, and every enemy contact — stays <see cref="Hostile"/>, so
+/// the enemies-only invariant ("a contact I hold is hostile") is preserved by construction.
+/// </summary>
+public enum Identification
+{
+    /// <summary>A confirmed hostile (the other coalition). The default — pre-IFF contacts.</summary>
+    Hostile,
+    /// <summary>A confirmed friendly: same coalition with its IFF transponder answering.</summary>
+    Friendly,
+    /// <summary>Not positively identified: same coalition but IFF silent, or no positive ID.</summary>
+    Unknown,
+    /// <summary>Non-combatant: civilian traffic.</summary>
+    Neutral,
+}
+
+/// <summary>
 /// A detected enemy as seen through one sensor. The position is an *estimate* (with
 /// sensor error), not the true position — this is what makes the simulation honest:
 /// a pilot can only act on what its sensors report.
@@ -46,6 +66,16 @@ public sealed class Contact
     public required double Quality { get; set; }
     /// <summary>Which sensor produced this contact.</summary>
     public required SensorType Source { get; init; }
+
+    /// <summary>
+    /// The identification this contact carries (I3): what the observer knows about the
+    /// target's identity. Defaults to <see cref="Identification.Hostile"/>, so every contact
+    /// from a pre-IFF battle — and every enemy contact — is unchanged; the IFF detection
+    /// path stamps <see cref="Identification.Friendly"/> / <see cref="Identification.Unknown"/>
+    /// / <see cref="Identification.Neutral"/> on same-coalition and civilian detections, and
+    /// the data link copies it across like every other field.
+    /// </summary>
+    public Identification Identification { get; set; } = Identification.Hostile;
 
     /// <summary>
     /// Whether this contact is a coasted (predicted) track — emitted while the target is
@@ -132,6 +162,15 @@ public sealed class Track
     /// missile seeker also uses this type but never emits contacts, so it leaves it unset.
     /// </summary>
     public SensorType Source = SensorType.Radar;
+
+    /// <summary>
+    /// The identification this track's contacts carry (I3). Set from the best fix's
+    /// identification each tick, so a coasted contact (emitted while the target is masked)
+    /// inherits it and a masked friendly stays identified instead of reverting to the
+    /// Hostile default. Defaults to <see cref="Identification.Hostile"/> — the pre-IFF
+    /// invariant (every existing battle).
+    /// </summary>
+    public Identification Identification = Identification.Hostile;
 
     /// <summary>
     /// The seconds this track has been held continuously (C7): accumulated per fix, and
@@ -260,7 +299,14 @@ public sealed class SensorSystem
 
             foreach (var e in _sim.Aircraft)
             {
-                if (!e.Alive || e.Faction == a.Faction) continue;
+                if (!e.Alive || e.Id == a.Id) continue;
+                // I3: with the IFF model off (the default — every existing battle) the
+                // enemies-only invariant holds: a same-coalition aircraft is never detected,
+                // so the picture, the RWR inversion, and every contact consumer stay
+                // bit-for-bit the pre-I3 simulation. With it on, same-coalition and civilian
+                // traffic are detected too, and stamped with an identification below (the
+                // self-skip above replaces the same-faction skip that used to cover it).
+                if (e.Faction == a.Faction && !_sim.IffEnabled) continue;
 
                 var dist = a.DistanceTo(e);
                 if (dist > radarRange && dist > visualRange && dist > irLockRange && dist > irstRange) continue;
@@ -420,6 +466,15 @@ public sealed class SensorSystem
                 track.Source = best.Source; // X11: remember the source for coasting
                 best.EstimatedPosition = track.Position;
                 best.EstimatedVelocity = track.Velocity;
+
+                // I3: stamp the identification this contact carries, and remember it on the
+                // track so a coasted contact (emitted while the target is masked) keeps it
+                // instead of reverting to the Hostile default. Off (the default — every
+                // existing battle) leaves both at Hostile, preserving the invariant.
+                if (_sim.IffEnabled)
+                    best.Identification = Identify(a, e);
+                track.Identification = best.Identification;
+
                 contacts.Add(best);
             }
 
@@ -617,10 +672,34 @@ public sealed class SensorSystem
                 Quality = 0.3 * (1.0 - gap / CoastWindow),
                 Source = track.Source,
                 IsCoasted = true, // a pure prediction, not a fresh fix — the launch gate refuses it
+                Identification = track.Identification, // I3: a masked track keeps its identification
             });
         }
 
         foreach (var id in toRemove) byTarget.Remove(id);
+    }
+
+    /// <summary>
+    /// The identification an observer derives for a detected target (I3) — a pure function
+    /// of the target's classification, faction, and IFF state, with no RNG draw (so it never
+    /// shifts the sensor noise stream). Civilian traffic is <see cref="Identification.Neutral"/>;
+    /// the other coalition is <see cref="Identification.Hostile"/> (unchanged from the
+    /// enemies-only invariant); a same-coalition military airframe is
+    /// <see cref="Identification.Friendly"/> when its IFF transponder is answering (and the
+    /// airframe is equipped) and <see cref="Identification.Unknown"/> when it is silent. It
+    /// models the IFF answer as a fact rather than a probabilistic interrogation — the v1
+    /// simplification — and is sensor-source independent (radar, visual, IR, and IRST fixes
+    /// all resolve the same way).
+    /// </summary>
+    private static Identification Identify(Aircraft observer, Aircraft target)
+    {
+        if (target.Classification == Classification.Civilian)
+            return Identification.Neutral;
+        if (target.Faction != observer.Faction)
+            return Identification.Hostile;
+        return target.IffOn && target.Model.HasIff
+            ? Identification.Friendly
+            : Identification.Unknown;
     }
 
     private Contact MakeContact(Aircraft a, Aircraft e, double dist, double maxRange, SensorType source, double quality, double error)

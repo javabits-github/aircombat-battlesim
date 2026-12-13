@@ -365,11 +365,12 @@ public sealed class Pilot
         // can see it (and it's an enemy), otherwise fall back to the usual acquisition.
         if (Squadron.Order.TargetId is { } orderedId)
         {
-            // Q4: adopt the ordered target only if we actually hold a contact on it. Contacts
-            // are enemies-only and a dead target's track drops, so a contact implies (alive,
-            // enemy) — no truth read needed.
+            // Q4: adopt the ordered target only if we actually hold a contact on it. With the IFF
+            // model off (the default) contacts are enemies-only and a dead target's track drops, so
+            // a contact implies (alive, enemy) — no truth read needed. With it on a contact may be
+            // friendly / unknown / civilian, so the squadron's ROE must also permit the target.
             var c = ContactFor(orderedId);
-            if (c != null)
+            if (c != null && (!sim.IffEnabled || RoeRules.Permits(Squadron.Roe, c.Identification)))
             {
                 TargetId = orderedId;
                 return InWeaponEnvelope(c) ? PilotState.Attack : PilotState.Engage;
@@ -1587,8 +1588,9 @@ public sealed class Pilot
 
     /// <summary>
     /// Acquire a target from the sensor picture: prefer the squadron leader's current
-    /// target if it is detected, otherwise the best (highest-quality) detected enemy.
-    /// Only enemies actually seen by the sensors are eligible — no god view.
+    /// target if it is detected, otherwise the best (highest-quality) detected target.
+    /// Only contacts actually seen by the sensors are eligible — no god view; with the
+    /// IFF model on, the squadron's ROE also gates which identifications are engaged.
     /// </summary>
     private Aircraft? AcquireTarget(BattleSimulation sim)
     {
@@ -1601,8 +1603,12 @@ public sealed class Pilot
             if (lp != null && lp.TargetId.HasValue)
             {
                 var lt = sim.GetAircraft(lp.TargetId.Value);
-                if (lt is { Alive: true } && lt.Faction != a.Faction && ContactFor(lt.Id) != null)
-                    return lt;
+                if (lt is { Alive: true })
+                {
+                    var lc = ContactFor(lt.Id);
+                    if (lc != null && MayEngage(lc, lt, sim))
+                        return lt;
+                }
             }
         }
 
@@ -1610,7 +1616,8 @@ public sealed class Pilot
         foreach (var c in a.Contacts)
         {
             var e = sim.GetAircraft(c.TargetId);
-            if (e is not { Alive: true } || e.Faction == a.Faction) continue;
+            if (e is not { Alive: true }) continue;
+            if (!MayEngage(c, e, sim)) continue;
             if (best == null || c.Quality > best.Quality ||
                 (Math.Abs(c.Quality - best.Quality) < 0.05 && c.Range < best.Range))
             {
@@ -1620,6 +1627,18 @@ public sealed class Pilot
 
         return best != null ? sim.GetAircraft(best.TargetId) : null;
     }
+
+    /// <summary>
+    /// I3: whether this pilot may take <paramref name="target"/> (as seen on
+    /// <paramref name="c"/>) as an engagement target. With the IFF model off (the default —
+    /// every existing battle) the enemies-only invariant holds, so the check is the bare
+    /// "is it not one of us" faction gate. With it on, the squadron's ROE decides, on the
+    /// identification the pilot's own picture carries (honest — no truth read).
+    /// </summary>
+    private bool MayEngage(Contact c, Aircraft target, BattleSimulation sim) =>
+        sim.IffEnabled
+            ? RoeRules.Permits(Squadron.Roe, c.Identification)
+            : target.Faction != Aircraft.Faction;
 
     /// <summary>Pure-pursuit navigation with a lead, writing the control commands.</summary>
     private void NavigateTo(Vec3 dest, double dt)

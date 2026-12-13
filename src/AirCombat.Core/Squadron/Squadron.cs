@@ -32,6 +32,31 @@ public sealed class SquadronOrder
 }
 
 /// <summary>
+/// A squadron's rules of engagement (I3): when its pilots may release weapons. The ROE is
+/// read together with a contact's <see cref="Sensors.Identification"/> at the weapons gates
+/// — it is the doctrine that decides whether an unidentified or non-combatant contact is
+/// engaged. Defaults to <see cref="HostilesOnly"/>, the discipline every existing scenario
+/// flies under.
+/// </summary>
+public enum Roe
+{
+    /// <summary>
+    /// Fire only on confirmed hostiles (the default). Friendly, unknown, and civilian
+    /// contacts are held — the discipline every existing scenario flies under, so the ROE
+    /// gate is inert for them.
+    /// </summary>
+    HostilesOnly,
+    /// <summary>
+    /// Fire at will on anything not positively identified as friendly, as well as on
+    /// hostiles — the permissive ROE that can produce a blue-on-blue or civilian engagement
+    /// (and the Fratricide / ROE-violation events that log it).
+    /// Identified friendlies are still held: you do not shoot your own wingmen on a known
+    /// track, so the fratricide path runs through unknown / civilian contacts.
+    /// </summary>
+    WeaponsFree,
+}
+
+/// <summary>
 /// A group of aircraft flying a formation under one leader. The player issues general
 /// orders to the squadron; the leader executes and wingmen follow the formation.
 /// </summary>
@@ -41,6 +66,12 @@ public sealed class Squadron
     public required string Name { get; init; }
     /// <summary>Which side the squadron fights for.</summary>
     public required Faction Faction { get; init; }
+    /// <summary>
+    /// The squadron's rules of engagement (I3). Defaults to <see cref="Roe.HostilesOnly"/>
+    /// — fire only on confirmed hostiles, the discipline every existing scenario flies under.
+    /// A scenario can set <see cref="Roe.WeaponsFree"/> to model a permissive ROE.
+    /// </summary>
+    public Roe Roe { get; init; } = Roe.HostilesOnly;
     /// <summary>The squadron's aircraft (leader first).</summary>
     public List<Aircraft> Members { get; } = new();
     /// <summary>The current order (defaults to Hold).</summary>

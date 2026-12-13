@@ -499,6 +499,13 @@ internal sealed class MissileGuidance
                                 ? _weapons.Lethality.ApplyMissileHitOnShip(s3, fuseDist, m.Type, _weapons.LauncherName(m))
                                 : false;
                     _sim.RaiseEvent(SimEventType.Hit, $"{m.Type.Name} hit {displayName}");
+                    // I3: a missile that hits an aircraft of its own coalition is blue-on-blue
+                    // (fratricide) — the consequence of engaging an unknown / civilian contact
+                    // under a weapons-free ROE. Only when the IFF model is on (off, missiles
+                    // only ever target the other coalition, so this never fires).
+                    if (_sim.IffEnabled && target is Aircraft fratTarget && m.Faction == fratTarget.Faction)
+                        _sim.RaiseEvent(SimEventType.Fratricide,
+                            $"{m.Type.Name} hit {fratTarget.Callsign} — friendly fire (same coalition)");
                     // F0: the record carries the exact Pk the roll was tested against.
                     _weapons.Shots.RecordShot(m, killed ? ShotOutcome.Kill : ShotOutcome.Hit, fuseDist, pk);
                 }

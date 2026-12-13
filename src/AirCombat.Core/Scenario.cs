@@ -38,6 +38,14 @@ public sealed class SquadronSpec
     /// so the fight is held at a realistic altitude instead of skimming the deck.
     /// </summary>
     public double? CombatAltitude { get; init; }
+    /// <summary>
+    /// The squadron's rules of engagement (I3). Defaults to
+    /// <see cref="Roe.HostilesOnly"/> (fire only on confirmed hostiles — the discipline
+    /// every existing scenario flies under); set <see cref="Roe.WeaponsFree"/> to model a
+    /// permissive ROE. Only meaningful when the scenario runs the IFF model
+    /// (<see cref="Scenario.Iff"/>).
+    /// </summary>
+    public Roe Roe { get; init; } = Roe.HostilesOnly;
 }
 
 /// <summary>Kind of ground unit to deploy.</summary>
@@ -112,6 +120,36 @@ public sealed class ShipSpec
 }
 
 /// <summary>
+/// Declarative description of a piece of civilian (non-combatant) traffic to deploy (I3).
+/// A civilian airframe carries <see cref="Air.Classification.Civilian"/>: the sensors stamp
+/// it <see cref="Sensors.Identification.Neutral"/> regardless of coalition (the identification
+/// is sensor-independent), it carries no weapons, and it flies a fixed transit (no pilot — the
+/// pilot-less flight model holds its heading and altitude). It is the traffic the rules of
+/// engagement are meant to protect: a permissive ROE that engages it commits a violation.
+/// </summary>
+public sealed class CivilianSpec
+{
+    /// <summary>Callsign prefix (the aircraft are "<c>Name 1</c>", "<c>Name 2</c>", …).</summary>
+    public required string Name { get; init; }
+    /// <summary>
+    /// Which side the traffic belongs to (attribution only — a civilian's identification is
+    /// <see cref="Sensors.Identification.Neutral"/> whichever coalition it flies for). Defaults
+    /// to <see cref="Faction.Blue"/>.
+    /// </summary>
+    public Faction Faction { get; init; } = Faction.Blue;
+    /// <summary>The airframe type (any model — a transport, a patrol, a private jet).</summary>
+    public required AircraftModel Model { get; init; }
+    /// <summary>Where the traffic starts (meters; Z = the transit altitude).</summary>
+    public required Vec3 Start { get; init; }
+    /// <summary>The transit heading (rad, the <see cref="Vec3.HeadingOf"/> convention; 0 = north).</summary>
+    public double Heading { get; init; }
+    /// <summary>The transit speed (m/s).</summary>
+    public double Speed { get; init; } = 200;
+    /// <summary>How many aircraft to field.</summary>
+    public int Count { get; init; } = 1;
+}
+
+/// <summary>
 /// A battle setup: a map (by era or explicit), weather, the squadrons and ground
 /// units to deploy. <see cref="Build"/> produces a runnable <see cref="BattleSimulation"/>.
 /// </summary>
@@ -159,6 +197,20 @@ public sealed class Scenario
     public double SensorRangePct { get; init; } = 0.95;
 
     /// <summary>
+    /// Whether this battle runs the IFF / identification model (I3). When <b>false</b> (the
+    /// default — every existing scenario), the sensors detect only the opposing faction (the
+    /// enemies-only invariant), contacts carry no identification, and the weapons gates are
+    /// the bare faction checks: the battle is bit-for-bit the pre-I3 simulation, so the golden
+    /// and every canonical leg are unchanged <i>by construction</i>. When <b>true</b>,
+    /// same-coalition and civilian traffic are detected and stamped with an
+    /// <see cref="Sensors.Identification"/>, and the ROE gates read it — enabling friendly /
+    /// unknown / neutral contacts, the ROE-violation log, and (under a permissive ROE)
+    /// blue-on-blue. A capability, not a per-entity flag: it is the scenario that decides
+    /// whether identification is modelled at all.
+    /// </summary>
+    public bool Iff { get; init; }
+
+    /// <summary>
     /// Return a copy of this scenario that uses the given map (e.g. a loaded heightmap
     /// map). The scenario's unit placements are scaled proportionally to the map's size
     /// relative to the size they were designed for (the current area if one is set, else
@@ -199,6 +251,7 @@ public sealed class Scenario
                 Skill = s.Skill,
                 Count = s.Count,
                 CombatAltitude = s.CombatAltitude,
+                Roe = s.Roe,
             }).ToList(),
             GroundUnits = GroundUnits.Select(g => new GroundUnitSpec
             {
@@ -223,10 +276,21 @@ public sealed class Scenario
                 Missiles = sh.Missiles,
                 RadarRange = sh.RadarRange,
             }).ToList(),
+            Civilians = Civilians.Select(c => new CivilianSpec
+            {
+                Name = c.Name,
+                Faction = c.Faction,
+                Model = c.Model,
+                Start = Scale(c.Start, sx, sy),
+                Heading = c.Heading,
+                Speed = c.Speed,
+                Count = c.Count,
+            }).ToList(),
             Seed = Seed,
             MissileCatalog = MissileCatalog,
             LaunchRangePct = LaunchRangePct,
             SensorRangePct = SensorRangePct,
+            Iff = Iff,
         };
     }
 
@@ -243,10 +307,12 @@ public sealed class Scenario
         Squadrons = Squadrons,
         GroundUnits = GroundUnits,
         Ships = Ships,
+        Civilians = Civilians,
         Seed = Seed,
         MissileCatalog = catalog,
         LaunchRangePct = LaunchRangePct,
         SensorRangePct = SensorRangePct,
+        Iff = Iff,
     };
 
     /// <summary>Return a copy of this scenario with the given base launch aggressiveness.</summary>
@@ -259,10 +325,12 @@ public sealed class Scenario
         Squadrons = Squadrons,
         GroundUnits = GroundUnits,
         Ships = Ships,
+        Civilians = Civilians,
         Seed = Seed,
         MissileCatalog = MissileCatalog,
         LaunchRangePct = pct,
         SensorRangePct = SensorRangePct,
+        Iff = Iff,
     };
 
     /// <summary>Return a copy of this scenario with the given base sensor-range gate.</summary>
@@ -275,10 +343,12 @@ public sealed class Scenario
         Squadrons = Squadrons,
         GroundUnits = GroundUnits,
         Ships = Ships,
+        Civilians = Civilians,
         Seed = Seed,
         MissileCatalog = MissileCatalog,
         LaunchRangePct = LaunchRangePct,
         SensorRangePct = pct,
+        Iff = Iff,
     };
 
     /// <summary>
@@ -294,10 +364,12 @@ public sealed class Scenario
         Squadrons = Squadrons,
         GroundUnits = GroundUnits,
         Ships = Ships,
+        Civilians = Civilians,
         Seed = Seed,
         MissileCatalog = MissileCatalog,
         LaunchRangePct = LaunchRangePct,
         SensorRangePct = SensorRangePct,
+        Iff = Iff,
     };
 
     /// <summary>The weather for the battle (defaults to clear).</summary>
@@ -308,6 +380,15 @@ public sealed class Scenario
     public List<GroundUnitSpec> GroundUnits { get; init; } = new();
     /// <summary>The ships to deploy (defaults to none).</summary>
     public List<ShipSpec> Ships { get; init; } = new();
+    /// <summary>
+    /// The civilian (non-combatant) traffic to deploy (I3; defaults to none). Civilian
+    /// airframes carry <see cref="Air.Classification.Civilian"/>, fly a fixed transit (no
+    /// pilot), and are stamped <see cref="Sensors.Identification.Neutral"/> by the sensors —
+    /// the traffic a permissive ROE must not engage. Only meaningful when the scenario runs
+    /// the IFF model (<see cref="Iff"/>); with it off the traffic is still spawned, but the
+    /// enemies-only sensors never see it (the pre-I3 invariant).
+    /// </summary>
+    public List<CivilianSpec> Civilians { get; init; } = new();
     /// <summary>The RNG seed (determinism — the same seed reproduces the same battle).</summary>
     public int Seed { get; init; } = 20_261_116;
 
@@ -315,12 +396,13 @@ public sealed class Scenario
     public BattleSimulation Build()
     {
         var area = Area ?? MapLoader.ForEra(Era);
-        var sim = new BattleSimulation(Seed) { Area = area, Weather = Weather, MissileCatalog = MissileCatalog };
+        var sim = new BattleSimulation(Seed) { Area = area, Weather = Weather, MissileCatalog = MissileCatalog, IffEnabled = Iff };
 
         foreach (var spec in Squadrons)
         {
             var squadron = new Squadron { Name = spec.Name, Faction = spec.Faction,
-                CombatAltitude = spec.CombatAltitude ?? Squadron.DefaultCombatAltitude };
+                CombatAltitude = spec.CombatAltitude ?? Squadron.DefaultCombatAltitude,
+                Roe = spec.Roe };
             var home = area.BasePosition(spec.Faction);
             // Face the *opposite* faction's base (not our own): a squadron's initial
             // heading should point toward the enemy, so the battle starts converging.
@@ -415,6 +497,33 @@ public sealed class Scenario
                 RadarRange = spec.RadarRange,
                 RadarState = sam is not null ? RadarState.Search : RadarState.Off,
             });
+        }
+
+        foreach (var spec in Civilians)
+        {
+            // I3: civilian traffic — non-combatant aircraft (Classification.Civilian) with no
+            // pilot. The pilot-less flight model holds their heading and altitude (a fixed
+            // transit), they carry no weapons, and the sensors stamp them Neutral regardless of
+            // coalition (the identification is sensor-independent). They are the traffic a
+            // permissive ROE must not engage; a faction that deploys no military aircraft can
+            // still field them, and they count toward its strength (a documented simplification —
+            // no current scenario fields civilians alongside an all-civilian faction).
+            for (var i = 0; i < spec.Count; i++)
+            {
+                var a = new Aircraft(sim.NextId())
+                {
+                    Callsign = $"{spec.Name} {i + 1}",
+                    Faction = spec.Faction,
+                    Classification = Classification.Civilian,
+                    Model = spec.Model,
+                    Loadout = new Loadout(0, 0, 0), // no weapons — traffic, not a combatant
+                    Pos = spec.Start + new Vec3(i * 150, 0, 0),
+                    Heading = spec.Heading,
+                    Speed = spec.Speed,
+                    Fuel = spec.Model.FuelCapacity,
+                };
+                sim.Aircraft.Add(a);
+            }
         }
 
         // Record the starting strength so a faction that deploys no aircraft can't be

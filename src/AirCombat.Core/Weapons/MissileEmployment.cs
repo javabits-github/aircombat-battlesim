@@ -27,7 +27,19 @@ internal sealed class MissileEmployment
     {
         var target = _sim.GetAircraft(targetContact.TargetId);
         if (target is null) return false;
-        if (!target.Alive || target.Faction == launcher.Faction) return false;
+        if (!target.Alive) return false;
+        // I3: with the IFF model on, the squadron's rules of engagement decide whether this shot
+        // is permitted, on the identification the launcher's own picture carries (honest — no truth
+        // read of the target). With it off (the default — every existing battle) the bare faction
+        // gate stands, byte-for-byte the pre-I3 check.
+        if (_sim.IffEnabled)
+        {
+            if (!_sim.RoePermits(launcher, targetContact)) return false;
+        }
+        else if (target.Faction == launcher.Faction)
+        {
+            return false;
+        }
         if (!launcher.Alive) return false;
         if (launcher.Loadout.Count(type) <= 0) return false;
         // T4.3(c): a jet hit by a missile that survives takes its launch/arming systems
@@ -123,9 +135,16 @@ internal sealed class MissileEmployment
         // gatePredicted: true — the no-escape gate predicted this shot would reach the
         // target (T4.1c: the flag rides the missile to its Shot record for the
         // gate/flyout agreement diagnostic).
-        return BuildAndLaunch(launcher, target, type,
+        var launched = BuildAndLaunch(launcher, target, type,
             lofting: type.LoftAngle > 0 && dist > 0.25 * type.MaxRange,
             gatePredicted: true);
+        // I3: a shot released at a contact that is not a confirmed hostile is logged as an ROE
+        // violation — permitted under a weapons-free ROE, but worth auditing (the acceptance
+        // trail). Only when the IFF model is on; off, every contact is an enemy.
+        if (launched && _sim.IffEnabled && targetContact.Identification != Identification.Hostile)
+            _sim.RaiseEvent(SimEventType.RoeViolation,
+                $"{launcher.Callsign} fired {type.Name} at {target.Callsign} — not a confirmed hostile");
+        return launched;
     }
 
     /// <summary>

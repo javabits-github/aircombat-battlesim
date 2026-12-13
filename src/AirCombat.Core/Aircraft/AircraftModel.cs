@@ -210,6 +210,18 @@ public sealed class AircraftModel
     /// </summary>
     public bool Stealth { get; init; } = false;
 
+    /// <summary>
+    /// Whether this airframe carries a working IFF transponder (I3). Modern military
+    /// airframes do; the equipment side of identification is distinct from the runtime
+    /// <see cref="Aircraft.IffOn"/> state (whether the transponder is answering right now).
+    /// An airframe without IFF can never be confirmed friendly — its own coalition sees it
+    /// as <see cref="Sensors.Identification.Unknown"/> — but classification still governs: a
+    /// civilian is <see cref="Sensors.Identification.Neutral"/> regardless. Defaults to true
+    /// (equipped), so every existing military airframe is unchanged; a civilian type turns it
+    /// off in its JSON.
+    /// </summary>
+    public bool HasIff { get; init; } = true;
+
     // --- Default weapons (the airframe's standard load) -------------------------
     //
     // These are the weapons an aircraft of this type fields by default. A scenario may

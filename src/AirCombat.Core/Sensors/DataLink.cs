@@ -206,6 +206,7 @@ public sealed class DataLink
             Source = c.Source,
             IsCoasted = c.IsCoasted,
             EstimatedVelocity = c.EstimatedVelocity,
+            Identification = c.Identification, // I3: the identification rides the link too
         };
     }
 
