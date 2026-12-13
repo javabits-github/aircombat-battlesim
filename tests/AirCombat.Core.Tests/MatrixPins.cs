@@ -86,15 +86,17 @@ internal static class MatrixPins
             // F-16 vs MiG-29 (BVR), the T3.4(d2) canary matchup.
             [(FullSeeds, CanonicalEngagements.F16vMig29.Name)] = new(
                 Guards: [],
-                // The four Pk anchors stay below the 0.1 floor (the terminal Pk roll, the
-                // plan's F-track): AIM-120D 0.0897, AIM-9X 0.04421, R-73 0.01274, R-27 0
-                // (0 kills / 695 shots). The guard is clean at the epoch baseline: the
-                // R-27 keeps its two damaging hits (2 of 695 shots, 0 kills), though it
-                // is dead again at the 20-seed subset (the dynamics-dependence the
-                // C1/C2/C7 chronicle documents).
+                // The three Pk anchors stay below the 0.1 floor (decision point 2: known-gap
+                // canaries — the expired-short energy budget + the terminal Pk roll are the
+                // limiters): AIM-9X 0.05114, R-73 0.01665, R-27 0 (0 kills / 711 shots). The
+                // AIM-120D anchor CLOSED at the Phase 5 epoch (0.12897 — the F1–F4 endgame
+                // work lifted it over the floor; F3's carry-over resolved). The guard is clean
+                // at the epoch baseline (the re-derived bands absorb the improvements): the
+                // R-27 keeps its one damaging hit (1 of 711 shots, 0 kills), though it is dead
+                // again at the 20-seed subset (the dynamics-dependence the C1/C2/C7 chronicle
+                // documents).
                 Anchors:
                 [
-                    "Anchor Pk (AIM-120D)",
                     "Anchor Pk (AIM-9X)",
                     "Anchor Pk (R-27)",
                     "Anchor Pk (R-73)",
@@ -111,11 +113,14 @@ internal static class MatrixPins
             // F-22 vs Su-35S (stealth BVR).
             [(FullSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
                 Guards: [],
-                // The four missile Pk anchors stay below the 0.1 floor: AIM-120D 0.09652,
-                // AIM-9X 0.05913, R-73 0.00962, R-77 0.02664.
+                // The three missile Pk anchors stay below the 0.1 floor (decision point 2:
+                // known-gap canaries): AIM-9X 0.05802, R-73 0.01586, R-77 0.03815. The
+                // AIM-120D anchor CLOSED at the Phase 5 epoch (0.15633 — the F1–F4 endgame
+                // work lifted it over the floor). The guard is clean at the epoch baseline
+                // (the re-derived bands absorb the improvements: the Red kill rate 1.04 and
+                // the AIM-120D/R-77/R-73 Pks all sit inside the new bands).
                 Anchors:
                 [
-                    "Anchor Pk (AIM-120D)",
                     "Anchor Pk (AIM-9X)",
                     "Anchor Pk (R-73)",
                     "Anchor Pk (R-77)",
@@ -147,26 +152,23 @@ internal static class MatrixPins
             // names the merge signal for a mid-epoch behavior-changing commit as the fast
             // suite + golden + canaries, and since J5 the canaries job *is* the 20-seed
             // subset — so the subset pins stay current per behavior-changing unit, or the
-            // PR gate stops being a signal. The found sets below are that re-derivation's
-            // measurement (never hand-edited). The 100-seed table and the bands stay
-            // deferred to the Phase 5 epoch boundary (decision point 1), the nightly
-            // included; this entry's 100-seed counterpart is re-measured with them.
+            // PR gate stops being a signal. The found sets below are the measurement
+            // (never hand-edited). The Phase 5 epoch boundary (F5) has since re-measured
+            // both cadences and the bands together (decision point 1); the entries below
+            // are that boundary's 20-seed re-derivation.
             [(PrSubsetSeeds, CanonicalEngagements.F16vMig29.Name)] = new(
-                // F4 (2026-12-12, 20 seeds): countermeasure discrimination replaces the flat
-                // burst roll with per-seeker physics — flare seduction (aspect × altitude ×
-                // thrust × burst count) for the IR types, the chaff-cloud centroid competition
-                // (with the active seeker's ECCM) for the radar types — so every missile's
-                // decoy probability moves and the Pk / kill rates re-shape with it. The guard
-                // set grows by two: the R-73 (IR) dips under its band floor (0.00966, 2/207)
-                // and the Red kill rate climbs over its ceiling (1.15 vs 1.14 — the re-shaped
-                // merge favors Red). The Blue kill rate stays over its ceiling (3.85 vs
-                // 3.732), the AIM-120D (ARH) stays over its ceiling (0.14211, 27/190), the
-                // AIM-9X (IR) stays over its ceiling (0.06081, 9/148), and the R-27 stays dead
-                // (145 shots, 0 damaging hits — the C1/C2/C7 dynamics-dependence). The anchor
-                // set is unchanged (AIM-9X, R-27, R-73 open — the terminal Pk roll). Re-derived
-                // from this run's found set (the F-track mid-epoch convention; the 100-seed
-                // table + bands stay deferred to the Phase 5 epoch boundary).
-                Guards: ["Blue kill rate", "Dead weapon (R-27)", "Pk (AIM-120D)", "Pk (AIM-9X)", "Pk (R-73)", "Red kill rate"],
+                // Phase 5 epoch (20 seeds): the sixteenth band re-derivation absorbs the
+                // F-track's improvements — the Blue kill rate, the AIM-120D / AIM-9X Pks, and
+                // the Red kill rate all sit inside the new bands, so the guard set shrinks to
+                // the two genuine 20-seed residuals: the R-73 (IR) Pk dips under its
+                // (re-centered) floor (0.00966, 2/207 — a low-count weapon at a fifth of the
+                // sample) and the R-27 is a dead weapon again (145 shots, 0 damaging hits —
+                // the C1/C2/C7 dynamics-dependence; it is alive at 100 seeds, where its one
+                // damaging hit keeps the guard silent). The anchor set is unchanged (AIM-9X,
+                // R-27, R-73 open — the terminal Pk roll + the expired-short energy budget;
+                // decision point 2 known-gap canaries). Re-derived from this run's found set
+                // (the epoch-boundary measurement, never hand-edited).
+                Guards: ["Dead weapon (R-27)", "Pk (R-73)"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",
@@ -179,20 +181,14 @@ internal static class MatrixPins
                 Anchors: ["Anchor kill ratio", "Anchor median time-to-first-kill"]),
 
             [(PrSubsetSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
-                // F4 (2026-12-12, 20 seeds): countermeasure discrimination re-shapes this
-                // leg's decoy outcomes. The AIM-9X (IR) falls back into its band (0.05381,
-                // 12/223) — its guard clears — but drops under the 0.1 anchor floor, so its
-                // anchor re-opens (the flare-seduction model moves the IR decoy rate enough
-                // to shift the terminal Pk). The AIM-120D (ARH) climbs over its band ceiling
-                // (0.14976, 31/207 — the active seeker's ECCM trims its chaff decoy rate),
-                // taking the AIM-9X's place in the guard set. The R-77 (0.03636, 10/275) and
-                // the R-73 (0.01556, 4/257 — over its ceiling now, not under its floor as at
-                // F3) stay over their ceilings; the Red kill rate stays over its ceiling
-                // (0.85 vs 0.816 — the first-fifth seed slice is Red-kill-heavy). The anchor
-                // set widens to AIM-9X + R-73 + R-77. Re-derived from this run's found set
-                // (the F-track mid-epoch convention; the 100-seed table + bands stay deferred
-                // to the Phase 5 epoch boundary).
-                Guards: ["Pk (AIM-120D)", "Pk (R-73)", "Pk (R-77)", "Red kill rate"],
+                // Phase 5 epoch (20 seeds): the sixteenth band re-derivation absorbs the
+                // F-track's improvements — the AIM-120D / R-73 / R-77 Pks and the Red kill
+                // rate all sit inside the new bands, so the guard set is clean (the 100-seed
+                // picture's AIM-120D closure holds at the subset too). The anchor set is
+                // unchanged (AIM-9X, R-73, R-77 open — the terminal Pk roll + the expired-short
+                // energy budget; decision point 2 known-gap canaries). Re-derived from this
+                // run's found set (the epoch-boundary measurement, never hand-edited).
+                Guards: [],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",

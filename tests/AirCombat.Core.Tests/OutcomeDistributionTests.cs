@@ -106,6 +106,31 @@ namespace AirCombat.Core.Tests;
 /// 2 of 695 shots — though it is dead again at the 20-seed subset, the
 /// C1/C2/C7 dynamics-dependence). The bands
 /// were re-derived a fifteenth time; the pins at both cadences re-measured.</para>
+///
+/// <para>The Phase 5 epoch (the review's Track F — F1 the seeker gimbal limit, F2 the
+/// endgame guidance completion, F3 the warhead-class lethal radius, F4 the per-seeker
+/// countermeasure discrimination) is the second epoch boundary and the sixteenth band
+/// re-derivation (F5): decision point 2 resolves every remaining anchor gap — the eight
+/// still-short modern Pk anchors, the WWII TTFK, and the SEAD ARM/SAM — as <b>dated,
+/// sourced known-gap canaries</b> (no anchor range moves; re-anchoring would bless the
+/// honest energy/semantics gap). The measured moves (100 seeds): the F-16's edge grows
+/// (311/95 → 363/100, ratio 3.27 → 3.63; decisive ends 54 → 56) and the F-22's shrinks
+/// (408/68 → 440/104, ratio 6.0 → 4.23 — the Su-35's kills rise 68 → 104; decisive ends
+/// 19 → 27); the WWII dogfight stands byte-identical (363/208 — guns-only, no missile
+/// model for the F-track to move); and the SEAD leg keeps its stand-off-suppression
+/// character with one landing shifting (287 → 286 — an F1/F2 flyout-timing cascade; the
+/// lethality identical). The anchor set shrinks 11 → 9: <b>both AIM-120D anchors close</b>
+/// (F-16 0.0897 → 0.12897, F-22 0.09652 → 0.15633 — the cumulative F1/F2/F4 endgame work
+/// lifts them over the 0.1 floor); the nine remaining gaps are limited by the expired-short
+/// energy budget (the finite motor running out chasing a defending target) and the terminal
+/// Pk roll — the kinematic limiter F0 named that Track F did not own. The guard state is
+/// fully absorbed by the re-derivation: all four legs are clean at 100 seeds (the Phase 4
+/// era's over-ceiling failures — the F-16's AIM-120D/R-73, the F-22's Red kill rate /
+/// AIM-120D / R-77 / R-73 — are all <i>improvements</i>, re-centered by the ±20% rule),
+/// and the dead-weapon guard stays silent everywhere (the R-27's one damaging hit of 711
+/// shots persists at 100 seeds — though it is dead again at the 20-seed subset, the
+/// C1/C2/C7 dynamics-dependence). The bands were re-derived a sixteenth time; the pins at
+/// both cadences re-measured at the boundary.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 ///
 /// <para><b>Cadence (J5).</b> The seed count is the cadence's: 20 for the PR subset

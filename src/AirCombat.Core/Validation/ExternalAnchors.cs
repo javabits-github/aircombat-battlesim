@@ -172,12 +172,12 @@ public static class ExternalAnchorCatalog
 
     /// <summary>
     /// Spitfire vs Bf 109 (WWII dogfight) — the classic near-parity matchup. The measured
-    /// numbers sit inside the exchange-ratio anchor (1.34, a slight Spitfire edge within
-    /// the near-parity band); the gun Pk anchor fails (0.00214 is above the 1/600 ceiling
-    /// — the rate-weighted representative round is ~1.3× more lethal per round than the
-    /// best published WWII figure) and the time-to-first-kill anchor fails (56.2 s, below
-    /// the 1-minute floor — the gun-lethal opening exchanges): the two known gaps of this
-    /// engagement, the T4.3 work.
+    /// numbers sit inside the exchange-ratio anchor (1.75, a slight Spitfire edge within
+    /// the near-parity band); the gun Pk anchor is <b>closed</b> (C2's marginal-hit gun
+    /// damage: 0.00117 — ~857 rounds/kill, inside the published WWII spread), and the
+    /// time-to-first-kill anchor is the engagement's one remaining known gap (58.5 s, below
+    /// the 1-minute floor — the gun-lethal opening exchanges are pass-geometry limited, the
+    /// C2 design-space sweep measured it; decision point 2 keeps it a known-gap canary).
     /// </summary>
     public static readonly ExternalAnchors SpitfirevBf109 = new()
     {
