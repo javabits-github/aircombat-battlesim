@@ -485,6 +485,27 @@ airframes only — otherwise a silent jet could never attack a BVR target at all
 the next tick. Silent until launch. For non-stealth airframes every one of these terms
 is a no-op (their radar is always on), so their behaviour is exactly the pre-T2.4 one.
 
+**Identification and ROE (I3 — opt-in).** With the IFF model on (`Scenario.Iff`, default
+off), every contact also carries an `Identification` — what the observer *knows*, stamped
+at detection by `SensorSystem.Identify` (a pure, RNG-free, sensor-source-independent
+function): a civilian airframe → `Neutral`, the other coalition → `Hostile` (the
+enemies-only invariant), a same-coalition airframe → `Friendly` when its transponder
+answers (`Aircraft.IffOn`) and the airframe is equipped (`AircraftModel.HasIff`), else
+`Unknown`. It rides the track (a coasted contact keeps it instead of reverting to
+Hostile) and the data link. The squadron's `Roe` (`HostilesOnly` / `WeaponsFree`) decides
+on that identification which contacts may be engaged — `RoeRules.Permits` is the *single*
+predicate the pilot's targeting gates (`AcquireTarget` / `MayEngage`, order adoption) and
+the weapons release gates (the A2A missile gate, the gun gate) both read, so the decision
+and the gate can never diverge: Hostile is always engaged, Friendly is always held (you do
+not shoot your own on a known track), Unknown / Neutral only under `WeaponsFree`. A
+release at a non-hostile logs `RoeViolation`; a same-coalition hit logs `Fratricide`
+(both appended to `SimEventType` after `Sunk` — golden-safe: the fingerprint hashes
+ordinals, not messages). `CivilianSpec` fields the traffic: `Classification.Civilian`, no
+pilot (the pilot-less flight model holds a fixed transit), no weapons. With the model off
+(the default — every existing battle) the picture stays enemies-only and the gates are the
+bare faction checks, so the simulation is bit-for-bit the pre-I3 one; bombs / ARM / AShM
+target ground and sea and carry no ROE gate in either mode.
+
 Every dynamic object — aircraft, missiles, ground units (stations + vehicles), ships, and
 bullets — implements `IEntity` (`src/AirCombat.Core/Entities/IEntity.cs`):
 

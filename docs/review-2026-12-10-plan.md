@@ -658,10 +658,35 @@ precedent governs. Tests: `NavalStrikeTests` (8 unit tests + the `NavalBattleCan
 `WeaponsLethalityTests` +4, `CanonicalEngagementTests` +2, the `TuningRegistryTests` naval pin;
 Core 1006 → 1021. Details: the CHANGELOG entry + the validation-history chronicle.
 
-### I3 — IFF / ROE / civilian traffic — M–L, high risk
+### I3 — IFF / ROE / civilian traffic — M–L, high risk — ✅ DONE 2026-12-13 (`b9df731`)
 **What:** an IFF state per entity, ROE gates on weapons release, neutral/civilian traffic,
 and a blue-on-blue event. **Acceptance:** a scenario can produce a fratricide event; ROE
 violations are logged; existing engagements are unchanged (all-friendly IFF).
+
+**Done:** landed (`b9df731`). The IFF model is **opt-in** (`Scenario.Iff`, default off), so
+the golden (`cb99fcb5…`) holds **by construction, not by audit** — every existing scenario
+keeps the enemies-only detection invariant and the bare faction gates. The model:
+`Classification` (Military / Civilian) + `Aircraft.IffOn` (runtime transponder) +
+`AircraftModel.HasIff` (equipment); `Identification` (Hostile / Friendly / Unknown / Neutral)
+stamped at detection by the pure, RNG-free, sensor-source-independent `SensorSystem.Identify`
+and riding the track (a coasted contact keeps it) + the data link; per-squadron `Roe`
+(HostilesOnly / WeaponsFree) with `RoeRules.Permits` the single release predicate the pilot's
+targeting gates *and* the weapons gates both read (Hostile always engaged, Friendly always
+held, Unknown / Neutral only under WeaponsFree — decision and gate can never diverge);
+`CivilianSpec` traffic (no pilot, no weapons, Neutral). Events: `RoeViolation` (a release at a
+non-hostile, missile + gun gates) + `Fratricide` (a same-coalition hit, missile fuze + gun
+rounds), appended after `Sunk` — golden-safe (the fingerprint hashes ordinals; IFF-off raises
+neither). The gates branch on `IffEnabled` (the A2A missile gate, the gun gate, the pilot's
+`AcquireTarget` / `MayEngage`, order adoption); bombs / ARM / AShM (ground / sea targets) are
+untouched. **Acceptance met:** a WeaponsFree squadron engaging an IFF-silent friendly produces
+a fratricide — the `IffRoeTests` fixture flies a pinned straight-line tail-chase (inside the
+launch gate's ~1.5 km no-escape envelope against a fleeing target) and takes the shot through
+the live fire gate on the sensor-stamped identification; seed 1003 is measured to hit. ROE
+violations are logged at the missile and gun gates. Existing engagements are unchanged (IFF off
+— the golden holds, the four canonical legs byte-identical). Tests: `IffRoeTests` (15 — the
+release-predicate truth table, the detection stamping, the enemies-only invariant, the ROE
+gates, the fratricide fixture); Core 1021 → 1036. Details: the CHANGELOG entry + the
+validation-history chronicle.
 
 ---
 

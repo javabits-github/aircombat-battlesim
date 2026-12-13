@@ -1605,6 +1605,70 @@ manual `--validate --seeds 100` path is exercised end-to-end by
 `ProgramTests.RunValidation_Two_Seeds_Prints_A_Report_And_Exits_One` (green) — the 100-seed
 run deliberately not repeated by hand (the matrix tests are the authority).
 
+## I3 — IFF / ROE / civilian traffic: the opt-in identification model (2026-12-13)
+
+**Unit:** Track I, I3 — IFF / ROE / civilian traffic — the third unit of Phase 6, closing
+it (I1 subsystems → I2 ships → I3 IFF/ROE). The simulation had no notion of *whom* a pilot
+is allowed to shoot — every detected contact was an enemy and every weapons release a bare
+faction check. I3 adds the identification model: per-entity classification (military /
+civilian), IFF state, the contact identification the sensors stamp, squadron rules of
+engagement, civilian traffic, and the events that log an ROE violation and a blue-on-blue.
+
+**Not a validation event — golden preservation by construction.** The model is opt-in
+(`Scenario.Iff`, default off): with it off, detection is byte-identical (no new RNG draws —
+the enemies-only invariant holds) and every weapons gate reduces to the bare faction check
+verbatim, so every existing scenario is bit-for-bit the pre-I3 simulation. The golden
+`cb99fcb5…` holds **by construction, not by audit**; no band, pin, anchor, or baseline
+moves, and this is not an epoch-boundary re-derivation (the seventeenth stays the
+seventeenth). The two new event types append after `Sunk` — the fingerprint hashes
+event-type ordinals, not messages, and IFF-off raises neither, so even the event stream is
+untouched.
+
+**The model:** `Classification` (Military / Civilian) + `Aircraft.IffOn` (the runtime
+transponder) + `AircraftModel.HasIff` (the equipment side); `Identification` (Hostile /
+Friendly / Unknown / Neutral) stamped at detection by `SensorSystem.Identify` — pure,
+RNG-free, sensor-source independent (civilian → Neutral; the other coalition → Hostile,
+the enemies-only invariant; same-coalition → Friendly when the IFF answers and the airframe
+is equipped, else Unknown) — riding the track (a coasted contact keeps it instead of
+reverting to Hostile) and the data link; per-squadron `Roe` (HostilesOnly / WeaponsFree)
+with `RoeRules.Permits` the single release predicate the pilot's targeting gates *and* the
+weapons gates both read (Hostile always engaged, Friendly always held — you do not shoot
+your own on a known track — Unknown / Neutral only under WeaponsFree), so the decision and
+the gate can never diverge; `CivilianSpec` traffic (no pilot — the pilot-less flight model
+holds a fixed transit — no weapons, stamped Neutral regardless of coalition). The gates
+branch on `IffEnabled`: the A2A missile gate, the gun gate, the pilot's `AcquireTarget` /
+`MayEngage`, and order adoption; bombs / ARM / AShM (ground / sea targets) are untouched.
+
+**Acceptance (all three met):** (1) a scenario can produce a fratricide event — the
+`IffRoeTests` fixture flies a WeaponsFree squadron over an IFF-silent friendly and a
+civilian transit and takes the shot through the live fire gate. The geometry is a pinned
+straight-line tail-chase at ~1 km: inside the launch gate's no-escape envelope, which the
+reviewed model caps at ~1.5 km against a *fleeing* target (the must-hit canaries' 4 km
+geometry is for the scripted `LaunchMissile` path, which skips the envelope — the gate path
+must respect it). Seed 1003 is measured to hit (30/30 at range = 1 000; the range is
+parameterized — 800 / 1 200 are non-monotonic at 15/30 and 18/30, so 1 000 is the pin, not
+a sweep average). (2) ROE violations are logged — `RoeViolation` at the missile and gun
+gates, pinned by the WeaponsFree-engaging-an-Unknown and -engaging-a-Civilian tests; the
+fratricide itself logs `Fratricide` (a same-coalition hit — the missile fuze and the gun
+rounds). (3) existing engagements are unchanged — IFF off by default keeps the enemies-only
+picture and the bare faction gates; the golden holds and the 20-seed matrix subset is green
+at its unchanged pins — no leg drifted.
+
+**The fixture design (a measurement note).** The gate test launches on a `LaunchContact`
+carrying the *sensor-stamped* `Identification` (asserted) on the target's *true
+kinematics* — the converged-track idealization the suite's `ContactFlying`/`ContactOn`
+helpers already use. A raw sensor track re-noises its position every tick, so its velocity
+estimate random-walks (±480 m/s per tick from the 168 m radar error at 4 km), and the
+no-escape band it lands in becomes seed luck; the honest identification chain is pinned
+end-to-end separately by the detection test.
+
+**Verification:** full build 0 warnings / 0 errors; the fast suite green (Core 1 036 =
+1 021 + the 15 `IffRoeTests` / Terminal 141 / Web 73 / MapGen 37 — 1 287 total; the golden
+unchanged); the Slow PR gate green (the canaries + the 20-seed matrix subset — 19 tests;
+the Core leg at 8 m 04 s, inside J5's ~10-minute budget but close to it); the 100-seed
+baseline and the mutation checks are nightly, untouched by I3 — IFF is off in every
+scenario, so their RNG streams are unchanged.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

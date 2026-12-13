@@ -12,7 +12,8 @@
 > Last updated: 2026-12-13 — created by J3; updated by E4 (versioning), E1 (release
 > binaries + tool), J5 (CI cadences), J4 (CI legs; decision 3 adopted), F5 (the
 > Phase 5 epoch boundary; decision 2 resolved), I1 (subsystem damage — the Track I
-> epoch), and I2 (armed, damageable ships; decision 6 resolved).
+> epoch), I2 (armed, damageable ships; decision 6 resolved), and I3 (IFF / ROE /
+> civilian traffic — the opt-in identification model).
 
 ## What this is
 
@@ -89,6 +90,21 @@ decision).
   data-link shares); RWR reads `OwnContacts`. Air radars (`Sensors/RadarPhysics`) and IR
   (`Sensors/IrPhysics`) with Kalman tracking (`Sensors/KalmanTrack`); the squadron data
   link shares tracks. No god view anywhere.
+- **Identification & ROE (I3, landed — opt-in).** With the IFF model on (`Scenario.Iff`,
+  default off), every contact also carries the **identification** the observer derives —
+  `SensorSystem.Identify`, a pure, RNG-free, sensor-source-independent function of the
+  target's `Classification` (Military / Civilian), faction, and IFF state (`Aircraft.IffOn`
+  + `AircraftModel.HasIff`): civilian traffic is `Neutral`, the other coalition is `Hostile`
+  (the enemies-only invariant), a same-coalition airframe is `Friendly` when its IFF answers
+  and it is equipped, else `Unknown`. It rides the track (a coasted contact keeps it) and the
+  data link. The squadron's `Roe` (HostilesOnly / WeaponsFree) decides — on that identification,
+  via `RoeRules.Permits`, the single predicate both the pilot's targeting gates and the weapons
+  release gates read — which contacts may be engaged: Hostile always, Friendly never (you do not
+  shoot your own on a known track), Unknown / Neutral only under WeaponsFree. `CivilianSpec`
+  fields the traffic (no pilot — a fixed transit — no weapons). A release at a non-hostile logs
+  `RoeViolation`; a same-coalition hit logs `Fratricide` (both appended after `Sunk`). **Off
+  (the default — every existing battle) the picture stays enemies-only and the gates are the
+  bare faction checks, so the golden is unchanged by construction.**
 - **Horizons.** Ground radars have a radar horizon (`GroundSensorSystem.RadarHorizon`),
   and since H1 so does air-to-air: the air sensors gate every line-of-sight sensor (radar,
   visual, IR lock, IRST) on the same curvature geometry — horizontal distance (X4), MSL
@@ -114,7 +130,7 @@ decision).
   pattern on a hull — own radar picture, launch gate reads the estimate), detectable as
   sea contacts off the aircraft's own radar, and sinkable by an anti-ship warhead inside
   its lethal radius — an unarmed or sunken ship stays dark and silent (no RNG draws, so
-  the golden is unchanged). No IFF/ROE or civilian traffic (I3).
+  the golden is unchanged).
   Per-airframe subsystem vulnerability is a documented follow-up (a data unit, not the
   model).
 - **Flight** is an energy model in `FlightModel.cs` (sustained/instantaneous turn,
@@ -170,6 +186,16 @@ is the same generic type firing; it opens by 0.8% on the 20-seed slice — sampl
 scatter, the nightly run is the authority). The AGM-84D is banded, not anchored (the
 Falklands 1982 Exocet record — five fired, three hits, two sunk — is n=5 with an
 ambiguous quantity mapping; the C5 dropped-SAM-band precedent governs).
+
+The epoch closes with I3 (IFF / ROE / civilian traffic, 2026-12-13) — and it is **not a
+validation event at all**: the identification model is opt-in (`Scenario.Iff`, default
+off), so every existing scenario keeps the enemies-only picture and the bare faction
+gates — the golden holds **by construction, not by audit**, and no band, pin, anchor, or
+baseline moves (no re-derivation; the matrix is untouched). What I3 adds is a capability
+the scenarios can turn on: same-coalition / civilian detection, the contact
+identification, the squadron ROE gates, and the `RoeViolation` / `Fratricide` events —
+pinned by `IffRoeTests` (15 units, including the acceptance fixture: a WeaponsFree
+squadron producing a measured fratricide on seed 1003).
 
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap
@@ -474,6 +500,10 @@ sea-contact detection + the AGM-84D anti-ship weapon (the 30th missile); the shi
 fuze-vs-terrain guard keeps the four air legs byte-identical (the golden unchanged,
 `cb99fcb5…`); the fifth canonical engagement `Fa18FvSurfaceGroup` measured for the first
 time — a stand-off salvo buys one hull at the price of the package's edge, and the ship
-SAM's Pk (0.0545) closes the Vietnam anchor the C4 leg left dormant. **Phase 6 is under
-way (I1 + I2 landed).** The plan's next open work is Phase 6's depth — I3 IFF/ROE — then
-Phase 7 (H2 3D weather → H3 seeker–weather coupling) and Track K's features.
+SAM's Pk (0.0545) closes the Vietnam anchor the C4 leg left dormant → I3 (IFF / ROE /
+civilian traffic) landed (`b9df731`) — the opt-in identification model: `Classification` +
+`IffOn`/`HasIff`, the sensor-stamped `Identification`, the squadron ROE gates on one shared
+predicate (`RoeRules.Permits`), civilian traffic, and the `RoeViolation`/`Fratricide`
+events; IFF off by default, so the golden holds by construction (no band, pin, anchor, or
+baseline moves). **Phase 6 is complete (I1 + I2 + I3).** The plan's next open work is
+Phase 7 (H2 3D weather → H3 seeker–weather coupling) and Phase 8's features (K1–K4).

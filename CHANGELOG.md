@@ -3,6 +3,51 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **I3 — IFF / ROE / civilian traffic: identification, the release gates,
+      and blue-on-blue** (2026-12-13, code `b9df731`). The third unit of Phase
+      6: the simulation had no notion of *whom* a pilot is allowed to shoot —
+      every detected contact was an enemy and every weapons release a bare
+      faction check. I3 adds an **opt-in** identification model, and the golden
+      is unchanged **by construction, not by audit**: `Scenario.Iff` defaults
+      off, so every existing scenario keeps the enemies-only detection invariant
+      and the bare faction gates — bit-for-bit the pre-I3 simulation
+      (`cb99fcb5…` holds). **The model:** `Classification` (Military / Civilian)
+      on the airframe + `Aircraft.IffOn` (the runtime transponder state) +
+      `AircraftModel.HasIff` (the equipment side); `Identification`
+      (Hostile / Friendly / Unknown / Neutral) stamped at detection by
+      `SensorSystem.Identify` — a pure, RNG-free, sensor-source-independent
+      function (civilian → Neutral; the other coalition → Hostile, the
+      enemies-only invariant; same-coalition → Friendly when the IFF answers and
+      the airframe is equipped, else Unknown) that rides the track (a coasted
+      contact keeps it instead of reverting to Hostile) and the data link;
+      `Roe` (HostilesOnly / WeaponsFree) per squadron, with `RoeRules.Permits`
+      the single release predicate the pilot's targeting gates *and* the weapons
+      gates both read (Hostile always engaged, Friendly always held — you do not
+      shoot your own on a known track — Unknown / Neutral engaged only under
+      WeaponsFree), so "whom may I shoot" and "may I release" can never
+      diverge; and `CivilianSpec` traffic — `Classification.Civilian`, no pilot
+      (the pilot-less flight model holds a fixed transit), no weapons, stamped
+      Neutral regardless of coalition. **The events:** `SimEventType.RoeViolation`
+      (a release at a contact that is not a confirmed hostile — at the missile
+      *and* gun gates) + `Fratricide` (a same-coalition hit — the missile fuze
+      and the gun rounds), appended after `Sunk` (golden-safe: the fingerprint
+      hashes ordinals, not messages, and IFF-off raises neither). **The gates**
+      branch on `IffEnabled` — the A2A missile gate, the gun gate, the pilot's
+      `AcquireTarget` / `MayEngage`, and order adoption; off, the bare faction
+      check stands verbatim. Bombs / ARM / AShM target ground and sea and are
+      untouched. **Acceptance met:** a WeaponsFree squadron engaging an
+      IFF-silent friendly produces a fratricide — the `IffRoeTests` acceptance
+      fixture flies a pinned straight-line tail-chase (inside the launch gate's
+      ~1.5 km no-escape envelope against a fleeing target, the reviewed model's
+      binding constraint) and takes the shot through the live fire gate on the
+      contact the launcher's own sensors stamped; seed 1003 is measured to hit.
+      ROE violations are logged at the missile and gun gates. Existing
+      engagements are unchanged (IFF off by default — the golden holds and the
+      four canonical legs are byte-identical). Tests: `IffRoeTests` (15 — the
+      release-predicate truth table, the detection stamping, the enemies-only
+      invariant, the ROE hold/fire gates, and the fratricide fixture); Core
+      1021 → 1036. Details: the validation-history chronicle.
+
 - [x] **I2 — Armed, damageable ships: the hull as a target, the sea as a
       detection surface, and the fifth canonical engagement** (2026-12-13, code
       `6ad85c3`). The second unit of Phase 6 (**decision 6 resolved 2026-12-13:
