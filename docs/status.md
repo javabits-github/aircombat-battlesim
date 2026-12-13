@@ -10,7 +10,8 @@
 > **Update rule (the plan's definition of done):** a unit that moves the model, an anchor,
 > a knob, or a decision updates this page in the same commit.
 > Last updated: 2026-12-12 — created by J3; updated by E4 (versioning), E1 (release
-> binaries + tool), J5 (CI cadences), and J4 (CI legs; decision 3 adopted).
+> binaries + tool), J5 (CI cadences), J4 (CI legs; decision 3 adopted), and F5 (the
+> Phase 5 epoch boundary; decision 2 resolved).
 
 ## What this is
 
@@ -24,8 +25,10 @@ engine, no async in the core, no god view anywhere.
 ## The missile model
 
 The question a newcomer asks first. The short answer: **a data-driven catalog, proportional
-navigation, miss-distance terminal Pk — and an endgame that is honestly below the published
-floors** (the known gap; Track F is the program to close it).
+navigation, miss-distance terminal Pk — and an endgame that closed both BVR anchors at
+the Phase 5 epoch, with the IR/SARH residuals kept as dated known-gap canaries** (Track F
+complete; decision 2 — no anchor moved, every remaining red is an approved, sourced
+decision).
 
 - **Catalog.** 29 missile types are JSON in `data/missiles/` — four generic families (IR,
   SARH, ARH, SAM) plus twenty-five named real-world weapons (the cold-war AIM-9B/AIM-7B/
@@ -115,40 +118,47 @@ Four canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
 `F15ExvSamNetwork` — over 100 seeds each. Bands and sources:
 [validation.md](validation.md); dated measured snapshots:
 [validation-history.md](validation-history.md). Current baseline: 100 seeds, measured
-2026-12-12 (the Phase 4 epoch). The epoch groups the three behavior-changing units that
-landed since C7 — G1 (aspect RCS), G3 (mass as state), H1 (air-to-air radar horizon,
-latent fidelity: moved nothing — the golden and all four canonical scenarios are
-byte-identical pre/post) — and re-derives the validation data once for all three, from
-measurement, at both cadences (the fifteenth re-derivation; the chronicle is the Phase 4
-epoch entry in validation-history.md). The epoch's measured moves: the F-16's edge shrinks
-(4.23 → 3.27), the F-22's grows (4.69 → 6.0), the WWII dogfight moves for the first time
-since C2 (G3's prop burn re-shapes the attrition split), the SEAD leg keeps its character
-but its ending moves (decisive ends 100 → 0 — the dry-wing RTB now runs to the cap). The
-anchor set is unmoved (only F5 may move anchors), the golden is unchanged (`3f7c2f1f…` —
-this unit moves validation data, not the model), and the two stale guards the re-shuffle
-produced (the F-16's AIM-9X, the F-22's R-73) are absorbed by the ±20% rule.
+2026-12-12 (the Phase 5 epoch). The epoch groups the whole F-track — F1 (the seeker
+gimbal limit), F2 (the endgame guidance completion), F3 (the warhead-class lethal radius),
+F4 (the per-seeker countermeasure discrimination) — the second *epoch-boundary*
+re-derivation — and re-derives the validation data once for all four, from measurement,
+at both cadences (the sixteenth re-derivation; the chronicle is the Phase 5 entry in
+validation-history.md). The epoch's measured moves: the F-16's edge grows (3.27 → 3.63),
+the F-22's shrinks (6.0 → 4.23 — the Su-35's kills rise as the endgame work lands its own
+missiles too), the WWII dogfight stands byte-identical (guns-only — no missile model for
+the F-track to move), and the SEAD leg shifts one landing (287 → 286 — an F1/F2
+flyout-timing cascade; the lethality is identical). Both AIM-120D ≥ 0.1 anchors close by
+meeting the floor (F-16 0.0897 → 0.12897 — resolving F3's carry-over; F-22 0.09652 →
+0.15633), and **decision 2 (2026-12-12, approved) keeps the nine remaining gaps as dated
+known-gap canaries at their published floors** — no anchor range moves. The golden is
+unchanged (`32977596…` — F5 moves no sim code; verified, not assumed).
 
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap
 closes, so the docs get updated instead of the anchor:
 
-| Engagement | Failing anchors (Phase 4 epoch baseline) |
+| Engagement | Failing anchors (Phase 5 epoch baseline — decision 2's known-gap canaries) |
 |---|---|
-| `F16vMig29` | 4 missile Pk below the 0.1 floor: AIM-120D 0.0897, AIM-9X 0.04421, R-73 0.01274, R-27 0 kills |
+| `F16vMig29` | 3 missile Pk below the 0.1 floor: AIM-9X 0.05114, R-73 0.01665, R-27 0 kills (the expired-short energy budget + the terminal Pk roll) |
 | `SpitfirevBf109` | TTFK 58.5 s < 60 s floor — pass-geometry limited, not damage limited |
-| `F22vSu35` | 4 missile Pk below the 0.1 floor: AIM-120D 0.09652, AIM-9X 0.05913, R-73 0.00962, R-77 0.02664 |
-| `F15ExvSamNetwork` | AGM-88C Pk 0.0619 < 0.2 (flyout attrition on re-targeted follow-ons); SAM Pk unmeasurable (never fires under stand-off suppression) |
+| `F22vSu35` | 3 missile Pk below the 0.1 floor: AIM-9X 0.05802, R-73 0.01586, R-77 0.03815 (the R-77 is Pk-failed-dominated — the fuze/illumination path, not the motor) |
+| `F15ExvSamNetwork` | AGM-88C Pk 0.0619 < 0.2 (salvo overkill on re-targeted follow-ons); SAM Pk unmeasurable (never fires under stand-off suppression) |
 
-Everything else passes (the guns, the ratios, the other TTFKs, the loss exchange).
-`--validate` prints the anchors but exits on the guard only. The residual is the
-terminal-Pk roll against a defending target — endgame kinematics, not the guidance law.
-**Track F** is the program to close it or re-anchor with a sourced range (decision 2):
-F0 (the endgame instrumentation, `8382e59`) has landed — the per-shot `Endgame`
-capture (closest approach, target peak G, aspect/closing/LOS geometry, the Pk the fuze
-roll was tested against, pitbull) and the `--validate` endgame report (per-weapon loss
-classes + fuze/expired geometry; `--endgame <file>` dumps the per-shot CSV) are the
-measurement F1–F4's abort clauses are keyed to. No anchor moves except F5's, with a
-published rationale.
+Everything else passes — **both AIM-120D anchors now close**, the guns, the ratios, the
+other TTFKs, the loss exchange. `--validate` prints the anchors but exits on the guard
+only. The residual is the **expired-short energy budget** — the finite motor running out
+chasing a defending target (the expired shots' median closest approach 430–970 m) — plus
+the terminal Pk roll for the shots that do arrive: the kinematic limiter F0 named that
+Track F did not own; a missile motor/energy unit is the candidate follow-up that would
+close the IR/SARH residuals. **Decision 2 (2026-12-12, approved): all nine stay
+known-gap canaries** at their published floors — re-anchoring them to a lower sourced
+range would bless the honest gap, which the standing rules forbid ("no anchor edit that
+merely blesses a failure"); each gap's physics argument + loss-class breakdown is
+recorded per anchor in [validation.md](validation.md). F0 (the endgame instrumentation,
+`8382e59`) is the measurement source: the per-shot `Endgame` capture (closest approach,
+target peak G, aspect/closing/LOS geometry, the Pk the fuze roll was tested against,
+pitbull) and the `--validate` endgame report (per-weapon loss classes + fuze/expired
+geometry; `--endgame <file>` dumps the per-shot CSV).
 
 F1 (the seeker gimbal, `ab0ebcc`) has landed — the per-missile field-of-regard cone the
 live seeker and the gate both read; the F0 report shifted measurably (the expired-short
@@ -193,6 +203,19 @@ re-pinned (`d60bc153…` → `32977596…`) and the 20-seed pins re-derived mid-
 leg gains the R-73 Pk guard + the Red kill rate; the F-22 leg swaps the AIM-9X guard for
 the AIM-120D and re-opens the AIM-9X anchor).
 
+F5 (the Phase 5 epoch boundary, `a23589f`) has landed — the sixteenth band re-derivation
+(the F-16 + F-22 bands re-center on the new baselines, absorbing the Phase 4 era's
+over-ceiling guards, all improvements; the Spitfire + SEAD bands stand unchanged), the
+pins re-pinned at both cadences from the runs' found sets, and **decision 2 resolved:
+known-gap canaries — all nine.** Both AIM-120D anchors close by meeting the floor (F-16
+0.0897 → 0.12897, F-22 0.09652 → 0.15633); the nine remaining gaps — the six low-Pk
+missiles, the WWII TTFK, the SEAD AGM-88C / SAM — stay at their published floors as dated,
+sourced known gaps, each with its physics argument + loss-class breakdown in
+validation.md. Behavior-preserving by construction — no sim code moves, the golden is
+unchanged (`32977596…`). F2's 8/12 gate cross-check carry-over resolves as a documented
+known gap (the two-body gate's honest limit, pinned by `DefenderPolicyCrossCheckTests` —
+a future gate-fidelity unit owns it, not a tuning target). **Track F is complete.**
+
 ## Tuning knobs (`Tuning.cs`)
 
 The central registry (B3) holds the review-named scattered constants, moved
@@ -234,8 +257,12 @@ Eight decision points in the plan — resolve before the unit that needs them:
 1. **Matrix cadence** — per commit or per epoch? *Per epoch*: golden + fast pins per
    commit, the 100-seed matrix and bands once per epoch. **Adopted in the plan text.**
 2. **F5 re-anchor policy** — a two-outcome exit (meet the floor, or replace with a
-   sourced range + a published physics argument; never a silent edit). Open; gates the
-   end of Track F.
+   sourced range + a published physics argument; never a silent edit). **Resolved
+   2026-12-12 (approved): known-gap canaries — all nine.** Both AIM-120D anchors closed
+   by meeting the floor at the Phase 5 epoch; the nine remaining gaps stay at their
+   published floors as dated, sourced known gaps (re-anchoring them would bless the
+   honest energy/semantics gap), recorded per anchor with physics arguments in
+   validation.md. Landed in F5 (`a23589f`); Track F complete.
 3. **CI platform for the browser/Windows legs** — GitHub Actions on the mirror.
    **Adopted 2026-12-12; landed in J4** (`dbaf533`, `5673a60`, `2fba61f`): the Windows
    golden leg runs on both hosts (the origin got its own Windows runner); the browser
@@ -315,4 +342,14 @@ abort clause does not fire — the F-16's AIM-120D aggregate Pk 0.06358 → 0.15
 seeds), the first BVR anchor the F-track closes, and the F-22's AIM-9X triples (0.03046
 → 0.09259); the cross-check stays 8/12 (the honest two-body limit the abort clause
 anticipated — an F5 known-gap-canary candidate), the golden re-pinned (`d60bc153…`),
-the 20-seed pins re-derived mid-epoch → F3–F4 → F5 close-or-re-anchor (decision 2).
+the 20-seed pins re-derived mid-epoch → F3 (warhead-class lethality) landed (`5efe9a7`) —
+the miss-distance geometry is class-aware (`Lⁿ/(Lⁿ + dⁿ)`, all 29 types declare a warhead
+class); one anchor regression (the F-16's AIM-120D 0.10089 → 0.09645) flagged for F5 →
+F4 (countermeasure discrimination) landed (`a47451b`) — per-seeker-type decoy
+discrimination; the golden re-pinned (`32977596…`) → F5 (the Phase 5 epoch boundary)
+landed (`a23589f`) — the sixteenth band re-derivation at both cadences, decision 2
+resolved (**known-gap canaries, all nine**; both AIM-120D anchors close by meeting the
+floor), the golden unchanged, the gate green at the boundary. **Phase 5 is complete;
+Track F is complete.** The plan's next open work is Phase 6 (depth — I1 subsystem damage,
+I2 armed ships, I3 IFF/ROE), then Phase 7 (H2 3D weather → H3 seeker–weather coupling)
+and Track K's features.

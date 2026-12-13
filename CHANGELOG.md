@@ -3,6 +3,60 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **F5 — Phase 5 epoch boundary: the sixteenth band re-derivation + the
+      decision-2 known-gap record** (2026-12-12, code `a23589f`). The sixth unit of
+      Track F and the review's second *epoch boundary* (decision point 1): with F1–F4
+      landed, re-measure the 100-seed matrix, re-derive the bands + pins once for the
+      whole F-track, and resolve every failing anchor as closed or an approved known
+      gap. **Behavior-preserving by construction** — no sim code moves, so the golden
+      holds (`32977596…`; verified, not assumed: the fast suite's determinism canary
+      passes unmodified) and the re-derivation is a measurement-layer change.
+      **Decision 2 (approved 2026-12-12): known-gap canaries — all nine.** The epoch's
+      100-seed re-measurement closes **both AIM-120D ≥ 0.1 anchors by meeting the
+      floor** — F-16 0.0897 → 0.12897 (resolving F3's carry-over, 0.10089 → 0.09645),
+      F-22 0.09652 → 0.15633 (closing the leg's dynamics-coupling chronicle: Tier-4
+      exit closed, C2 re-opened, C7 held open, G1 closed at the 20-seed subset, G3
+      re-opened, and the F1/F2/F4 cumulative endgame work closes for good). The nine
+      remaining gaps — the six low-Pk missiles (AIM-9X / R-27 / R-73 on each BVR leg),
+      the WWII TTFK (58.5 s < 60 s, pass-geometry limited), and the SEAD AGM-88C /
+      SAM — **stay at their published floors** as dated, sourced known-gap canaries:
+      re-anchoring them to a lower sourced range would bless the honest energy/
+      semantics gap, which the standing rules forbid ("no anchor edit that merely
+      blesses a failure"). The acceptance is met in its second form — the validation
+      gate is green, and every remaining red is an explicitly approved, dated, sourced
+      decision — each recorded in `validation.md` with its physics argument +
+      loss-class breakdown. The common limiter, from the endgame report: the
+      **expired-short energy budget** (the expired shots' median closest approach
+      430–970 m — the finite motor running out chasing a defending target) plus the
+      terminal Pk roll for the shots that do arrive; the R-77 is the named exception
+      (Pk-failed-dominated, 799 vs 350 expired — the SARH illumination-loss/fuze
+      path, not the motor). A missile motor/energy unit is the candidate follow-up —
+      the kinematic limiter F0 named that Track F did not own.
+      **The bands re-derive a sixteenth time** (the same ±20% character-preserving
+      rule): the F-16 and F-22 bands re-center on the new baselines (F-16 363/100,
+      ratio 3.63 — the edge grows; F-22 440/104, ratio 4.23 — the edge shrinks as the
+      endgame work lands the Su-35's missiles too: its R-77 0.02664 → 0.03815 and R-73
+      0.00962 → 0.01586), absorbing the Phase 4 era's over-ceiling guards — all
+      improvements; the Spitfire and SEAD bands stand unchanged (the byte-identical /
+      identical-lethality baselines — the WWII dogfight is guns-only, the F-track has
+      no missile model for the props to move; the SEAD leg shifts one landing, 287 →
+      286 — an F1/F2 flyout-timing cascade). **The pins re-pin at both cadences** from
+      the runs' found sets, never hand-edited: the 100-seed guards are clean on all
+      four legs (the R-27's one damaging hit of 711 shots keeps the dead-weapon guard
+      silent); the 20-seed subset keeps the F-16 leg's two genuine sampling trips (the
+      R-27 dead-weapon re-trip at 145 shots — the C1/C2/C7 dynamics-dependence — and
+      the low-count R-73 Pk dip, 0.00966, 2/207); the anchor sets shrink 11 → 9.
+      F2's 8/12 gate cross-check carry-over resolves as a documented known gap (the
+      two-body gate's honest limit the abort clause anticipated, pinned by
+      `DefenderPolicyCrossCheckTests` — a future gate-fidelity unit owns it, not a
+      tuning target). **Validation posture:** full build 0 warnings / 0 errors; the
+      fast suite (Core 987 / Terminal 141 / Web 73 / MapGen 37) green with the golden
+      unchanged; the 100-seed + 20-seed matrices 4/4; the canary subset 14/14
+      (Release, 20 seeds); the mutation check 2/2 (F5 moves no sim code, so the
+      degraded catalogs stay physical-only against the re-derived bands). Details: the
+      validation.md epoch update + the validation-history chronicle + the plan's F5
+      entry.
+
 - [x] **F4 — countermeasure discrimination: flare seduction + chaff-cloud competition**
       (2026-12-12, code `a47451b`). The fifth unit of Track F: flares and chaff
       worked as a single flat burst probability — one decoy roll — not as physics.

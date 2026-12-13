@@ -1289,6 +1289,83 @@ baseline) is untouched.
 mutation check:** 2/2 — the clone carries `FoxNumber`/`IsRadarGuided` verbatim, so the
 motor-degradation mutation stays physical-only and still fails the matrix.
 
+## F5 — Phase 5 epoch boundary: the sixteenth band re-derivation + the decision-2 known-gap record (2026-12-12)
+
+**Unit:** Track F, F5 — close or re-anchor (decision point 2) — and the review's second
+*epoch boundary* (decision point 1): with F1–F4 landed, re-measure the 100-seed matrix,
+re-derive the bands + pins once for the whole F-track, and resolve every failing anchor
+as closed or an approved known gap. Behavior-preserving by construction: no sim code
+moves, so the golden holds and the re-derivation is a measurement-layer change.
+
+**The re-measurement (100 seeds, the Release `--validate` run — the epoch authority):**
+the F-16's edge grows (311/95 → 363/100, ratio 3.27 → 3.63; decisive ends 54 → 56;
+median TTFK 423.1 → 408.4 s); the F-22's edge shrinks (408/68 → 440/104, ratio 6.0 →
+4.23 — the Su-35's kills rise 68 → 104 as the F-track's endgame work lands its own
+missiles too: the Su-35's R-77 Pk 0.02664 → 0.03815 and R-73 0.00962 → 0.01586;
+decisive ends 19 → 27; median TTFK 489.7 → 438 s); the WWII dogfight stands
+byte-identical (363/208, ratio 1.75 — guns-only, no missile model for the F-track to
+move); and the SEAD leg keeps its stand-off-suppression character (0/0 kills, 1.0
+site/battle, loss-free, the battery never fires) with one landing shifting (287 → 286 —
+an F1/F2 flyout-timing cascade; the lethality is identical).
+
+**The bands (the sixteenth re-derivation, the same ±20% character-preserving rule):**
+the F-16 and F-22 bands re-center on the new baselines — absorbing the Phase 4 era's
+over-ceiling guards, all of them *improvements* (the F-16's AIM-120D 0.12897 over its
+0.10764 ceiling and R-73 0.01665 over its 0.01529; the F-22's Red kill rate 1.04 over
+its 0.816, AIM-120D 0.15633 over its 0.11582, R-77 0.03815 over its 0.03197, R-73
+0.01586 over its 0.01154) — while the Spitfire and SEAD bands stand unchanged (the
+byte-identical / identical-lethality baselines). The guard state is fully absorbed: all
+four legs clean at 100 seeds, the dead-weapon guard silent everywhere (the R-27's one
+damaging hit of 711 shots persists at 100 seeds — though it is dead again at the
+20-seed subset, 145 shots, the C1/C2/C7 dynamics-dependence).
+
+**Golden:** unchanged (`32977596…`) — F5 moves no sim code, so the canonical
+ModernBattle's event sequence and end state are untouched (the fast suite's
+determinism canary passes unmodified). Verified, not assumed.
+
+**Decision point 2 (approved 2026-12-12): known-gap canaries — all nine.** The anchor
+set shrinks 11 → 9. **Both AIM-120D ≥ 0.1 anchors close by meeting the floor** (F-16
+0.0897 → 0.12897 — resolving F3's carry-over, 0.10089 → 0.09645; F-22 0.09652 →
+0.15633 — the leg's dynamics-coupling chronicle ends: Tier-4 exit closed, C2 re-opened,
+C7 held open, G1 closed at the subset, G3 re-opened, and the F1/F2/F4 cumulative
+endgame work closes for good). The nine remaining gaps — the six low-Pk missiles (the
+AIM-9X / R-27 / R-73 on the F-16 leg, the AIM-9X / R-73 / R-77 on the F-22 leg), the
+WWII TTFK, and the SEAD AGM-88C / SAM — **stay at their published floors** as dated,
+sourced known-gap canaries: re-anchoring them to a lower sourced range would bless the
+honest energy/semantics gap, which the standing rules forbid ("no anchor edit that
+merely blesses a failure"). The acceptance is met in its second form — the validation
+gate is green, and every remaining red is an explicitly approved, dated, sourced
+decision. The common limiter, from the endgame report's loss-class breakdowns: the
+**expired-short energy budget** (the finite motor running out chasing a defending
+target — the expired shots' median closest approach 430–970 m, outside the fuze's reach)
+plus the **terminal Pk roll** for the shots that do arrive (fuze median Pk 0.014–0.381)
+— the kinematic limiter F0 named that Track F (F1–F4) did not own; a missile
+motor/energy unit is the candidate that would close the IR/SARH residuals. The one
+exception names the mechanism from the other side: the **R-77 is Pk-failed-dominated**
+(799 Pk-failed vs 350 expired; fuze median Pk 0.028) — the SARH illumination-loss path
+and the fuze lethality, not the motor. The per-anchor physics arguments + loss-class
+breakdowns are the record in `validation.md` (the status-table section); the F2-flagged
+8/12 gate cross-check stays a documented known gap (the honest two-body limit the abort
+clause anticipated — pinned by `DefenderPolicyCrossCheckTests`, not a matrix anchor).
+
+**The matrix pins (both cadences re-derived at the boundary, from the runs' found sets —
+never hand-edited):** the 100-seed guards are `[]` on all four legs; the anchors shrink
+to the nine known gaps (F-16 [AIM-9X, R-27, R-73], Spitfire [TTFK], F-22 [AIM-9X, R-73,
+R-77], SEAD [AGM-88C, SAM]). The 20-seed guards shrink to the F-16 leg's two genuine
+residuals — the R-73 Pk dip (0.00966, 2/207 — a low-count weapon at a fifth of the
+sample) and the R-27 dead-weapon trip (145 shots); the F-22 leg's guard set is clean
+(the 100-seed AIM-120D closure holds at the subset); the anchor sets are unchanged. The
+synthetic fixtures move with the epoch (the `ValidationMatrixTests` tallies → the Phase
+5 baselines; the `ExternalAnchorTests` WWII premise corrected — the gun anchor closed at
+C2, the TTFK is the leg's one known gap).
+
+**Verification:** full build 0 warnings / 0 errors; the fast suite green (Core 987 /
+Terminal 141 / Web 73 / MapGen 37 — the golden `32977596…` unchanged); the 100-seed
+matrix 4/4 and the 20-seed matrix 4/4 green at the boundary; the canary subset 14/14
+(Release, 20 seeds). **The Fox-2 canary:** holds (the canary tier passes in the 14/14).
+**The mutation check:** 2/2 — F5 moves no sim code, so the degraded catalogs stay
+physical-only and still fail the re-derived bands.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one
@@ -1350,50 +1427,60 @@ row is the physical restoration: the fire-and-forget advantage, plus the R-27's 
 on a live radar return (blinded by the F-16's jamming and by the gimbal when the MiG-29
 turns cold) — not a `pk` knob.
 
-### T4.1(c) — the gate/flyout agreement, as measured at the Phase 4 epoch
+### T4.1(c) — the gate/flyout agreement, as measured at the Phase 5 epoch
 
-*(Re-measured on the Phase 4 epoch baseline — 2026-12-12, the full 100-seed
-`--validate` run, per this note's own instruction; it supersedes the T4.3(d)
-measurement, whose table remains in this file's git history. The Tier-4 exit work
-that predates it changed the missile dynamics — the load-factor reset (W2.0), the
-beam-authority floor (W2.2a), the lethal-radius kill semantics (W3(b)), the IR
-re-data, and the W5 dispersion — and the epoch's three units (G1, G3, H1)
-re-shaped the launch geometry again.)*
+*(Re-measured on the Phase 5 epoch baseline — 2026-12-12, the full 100-seed
+`--validate` run, per this note's own instruction; it supersedes the Phase 4
+measurement, whose table remains in this file's git history. The F-track's four
+units — F1's seeker gimbal limit, F2's endgame guidance completion, F3's
+warhead-class lethal radius, F4's per-seeker countermeasure discrimination —
+re-shaped the terminal fly-out, and the disagreement moves with the endgame work.)*
 
 | Engagement | Weapon | Predicted | Reached | Expired short | Disagreement |
 |---|---|---|---|---|---|
-| F16vMig29 | AIM-120D (ARH) | 903 | 322 | 581 | 64.34% |
-| F16vMig29 | AIM-9X (IR) | 769 | 240 | 529 | 68.79% |
-| F16vMig29 | R-27 (SARH) | 695 | 4 | 691 | 99.42% |
-| F16vMig29 | R-73 (IR) | 942 | 209 | 733 | 77.81% |
-| F22vSu35 | AIM-120D (ARH) | 1 005 | 460 | 545 | 54.23% |
-| F22vSu35 | AIM-9X (IR) | 1 167 | 380 | 787 | 67.44% |
-| F22vSu35 | R-73 (IR) | 1 352 | 282 | 1 070 | 79.14% |
-| F22vSu35 | R-77 (SARH) | 1 201 | 536 | 665 | 55.37% |
+| F16vMig29 | AIM-120D (ARH) | 977 | 521 | 456 | 46.67% |
+| F16vMig29 | AIM-9X (IR) | 743 | 251 | 492 | 66.22% |
+| F16vMig29 | R-27 (SARH) | 711 | 5 | 706 | 99.3% |
+| F16vMig29 | R-73 (IR) | 961 | 292 | 669 | 69.61% |
+| F22vSu35 | AIM-120D (ARH) | 1 113 | 767 | 346 | 31.09% |
+| F22vSu35 | AIM-9X (IR) | 1 103 | 433 | 670 | 60.74% |
+| F22vSu35 | R-73 (IR) | 1 198 | 345 | 853 | 71.2% |
+| F22vSu35 | R-77 (SARH) | 1 337 | 888 | 449 | 33.58% |
 
-The epoch's moves, measured: the F-16's AIM-120D disagreement falls 76.82% → 64.34%
-(the epoch's re-shaped detection geometry — G1's aspect RCS moves the launch
-geometry — gives the ARH shots better aspects and more energy margin), the other
-seven weapons drift by a few points with the re-shaped dynamics (the R-27 stays at
-~99% — the SARH illumination dependence is unchanged; the R-73's IR shots keep the
-worst IR disagreement on both legs). The shot counts move with the dynamics (the
-epoch's reshaped battles fire more of everything: the F-16 leg 2 962 → 3 309
-missile shots, the F-22 leg 3 627 → 4 725).
+The epoch's moves, measured: the disagreement **falls on every weapon**, and most on
+the BVR arms the F-track targeted — the F-16's AIM-120D 64.34% → 46.67% (the
+76.82% → 64.34% Phase 4 fall continued) and the F-22's 54.23% → 31.09%: F2's
+energy-aware endgame guidance keeps the missile's speed through the beam commits, and
+F1's gimbal limit + F4's seeker-specific countermeasure discrimination (the ARH's ECCM
+keeps the decoy counts near zero: 1 on the F-16 leg, 4 on the F-22 leg) trim the
+expired-short class. The R-27 stays at ~99% — the SARH illumination dependence is
+unchanged. The R-73 improves on both legs (77.81% → 69.61%, 79.14% → 71.2%) but keeps
+the worst IR disagreement on the F-22 leg. The R-77 posts the biggest fall
+(55.37% → 33.58% — the same SARH guidance completion; its residual is now
+Pk-failed-dominated, 799 vs 350 expired — the fuze/illumination path, not the motor).
+The shot counts move slightly with the re-shaped battles (the F-16 leg 3 309 → 3 392
+missile shots, the F-22 leg 4 725 → 4 751).
 
 The gate is an **upper bound** on reachability: a large fraction of the shots it blesses
 never reach the target. Two factors drive the disagreement, in that order:
 
-1. **Energy — dominant (~75–100% of the expired-short shots in every case).** The gate
+1. **Energy — the dominant component of the expired-short class.** The gate
    integrates the *same* `StepSpeed` energy model the live missile flies, but steers it on
    the target's *true* state — a perfect estimator. The live missile steers on the noisy
    seeker / midcourse picture, and the wasted corrections bleed the energy margin: a
-   flight the gate predicts as "just enough" burns out short (`OutOfEnergy`).
-2. **Decoys — secondary (the gate models no countermeasures).** A decoyed shot coasts
-   off and burns out. Older seekers (the R-27, the R-73) lock onto the decoy
-   permanently — at the T4.1(b) measurement, 16% and 52% of their F16vMig29
-   expired-short shots, 39% for the R-73 in F22vSu35; modern seekers (the AIM-120D, the
-   AIM-9X, the R-77) re-acquire once the decoy burns out (the flag clears), so their
-   disagreement is pure energy.
+   flight the gate predicts as "just enough" burns out short (`OutOfEnergy`). At the
+   earlier T4.1(b)/(c) measurements energy explained ~75–100% of the expired-short
+   shots; F2's energy-aware endgame turn budget trims the class at the Phase 5 epoch
+   (the AIM-120D disagreement falls by a third on both legs), but it stays dominant —
+   the expired shots' median closest approach 430–970 m is the finite motor running out
+   chasing a defending target.
+2. **Decoys — secondary (the gate models no countermeasures at all).** A decoyed shot
+   coasts off and burns out; F4's per-seeker discrimination re-shapes the ledger — the
+   F-16 leg's 586 total decoys (the R-73's 379, the R-27's 180 chaff, the AIM-9X's 26,
+   the AIM-120D's 1 — the ARH's ECCM) and the F-22 leg's 487 (the R-73's 453, the
+   AIM-9X's 28, the R-77's 2, the AIM-120D's 4): the older IR/SARH seekers still take
+   the bulk, the modern ARH stays near zero. The SEAD leg's ARMs take none (0 of 3 200
+   shots — the stand-off route never meets a countermeasure).
 
 ### T4.1(f) — the mutation measurements, at the T4.3(d) baseline
 

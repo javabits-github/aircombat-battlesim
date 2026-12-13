@@ -338,12 +338,48 @@ rate; the F-22 leg swaps the AIM-9X guard for the AIM-120D and re-opens the AIM-
 anchor); the 100-seed table + bands stay deferred to the Phase 5 boundary (known-red
 nightly). Details: the CHANGELOG entry + the validation-history chronicle.
 
-### F5 — Close or re-anchor (decision point 2) — S, docs + a decision
+### F5 — Close or re-anchor (decision point 2) — S, docs + a decision — ✅ DONE 2026-12-12 (`a23589f`)
 **What:** with F1–F4 landed, re-measure. For each anchor: met → mark closed; still short →
 replace the floor with a sourced range (cited) and write the physics argument in
 `validation.md`; or move the anchor to a separate "known-gap canary" that is expected-red.
 **Acceptance:** the validation gate is green, or every remaining red is an explicitly
 approved, dated, sourced decision. **No anchor moves without decision 2.**
+
+**Done:** the Phase 5 epoch boundary — the second *epoch-boundary* re-derivation, carrying
+the whole F-track at once. **Decision 2 approved (2026-12-12): known-gap canaries, all
+nine** — the 100-seed re-measurement closes **both AIM-120D ≥ 0.1 anchors by meeting the
+floor** (F-16 0.0897 → 0.12897, resolving F3's carry-over; F-22 0.09652 → 0.15633,
+closing the leg's dynamics-coupling chronicle — Tier-4 exit closed, C2 re-opened, C7 held
+open, G1 closed at the subset, G3 re-opened, the F1/F2/F4 cumulative endgame work closes
+for good), and the nine remaining gaps — the six low-Pk missiles (AIM-9X / R-27 / R-73 on
+each BVR leg), the WWII TTFK, and the SEAD AGM-88C / SAM — **stay at their published
+floors** as dated, sourced known-gap canaries (re-anchoring them to a lower sourced range
+would bless the honest energy/semantics gap, which the standing rules forbid — "no anchor
+edit that merely blesses a failure"). The acceptance is met in its second form: the gate is
+green and every remaining red is an explicitly approved, dated, sourced decision — each
+recorded in `validation.md` with its physics argument + loss-class breakdown. The common
+limiter, from the endgame report: the **expired-short energy budget** (the expired shots'
+median closest approach 430–970 m — the finite motor running out chasing a defending
+target) plus the **terminal Pk roll** for the shots that do arrive; the R-77 is the named
+exception (Pk-failed-dominated, 799 vs 350 expired — the SARH illumination-loss/fuze
+path, not the motor). A missile motor/energy unit is the candidate follow-up that would
+close the IR/SARH residuals — the kinematic limiter F0 named that Track F did not own.
+The bands re-derived a **sixteenth time** (the F-16 + F-22 bands re-center on the new
+baselines — absorbing the Phase 4 era's over-ceiling guards, all improvements; the
+Spitfire + SEAD bands stand unchanged — byte-identical / identical-lethality baselines);
+the pins re-pinned at **both cadences** from the runs' found sets, never hand-edited (the
+100-seed guards clean on all four legs — the R-27's one damaging hit of 711 shots keeps
+the dead-weapon guard silent; the 20-seed subset keeps the F-16 leg's two genuine
+sampling trips — the R-27 dead-weapon re-trip at 145 shots and the low-count R-73 Pk
+dip). F2's 8/12 gate cross-check carry-over resolves as a **documented known gap** (the
+two-body gate's honest limit the abort clause anticipated, pinned by
+`DefenderPolicyCrossCheckTests` — a future gate-fidelity unit owns it, not a tuning
+target). Behavior-preserving by construction: **golden unchanged** (`32977596…` — no sim
+code moves). Verified: full build 0 warnings / 0 errors; the fast suite green (Core 987 /
+Terminal 141 / Web 73 / MapGen 37); the 100-seed + 20-seed matrices 4/4; the canary
+subset 14/14 (Release, 20 seeds); the mutation check 2/2 (the degraded catalogs stay
+physical-only against the re-derived bands). Details: the validation.md epoch update +
+the validation-history chronicle + the CHANGELOG entry.
 
 ---
 
@@ -698,6 +734,12 @@ the 100-seed sets are unchanged. See the CHANGELOG.
    current convention but makes F/G/H unaffordable. Affects F, G, H, I, J5.
 2. **F5 re-anchor policy.** *Recommend a two-outcome exit:* meet the floor, or replace it
    with a sourced range + a written physics argument (never a silent edit). Affects F.
+   **Resolved 2026-12-12 (decision 2, approved): known-gap canaries — all nine.** Both
+   AIM-120D anchors closed by meeting the floor at the Phase 5 epoch; the nine remaining
+   gaps stay at their published floors as dated, sourced known-gap canaries (re-anchoring
+   them would bless the honest energy/semantics gap — "no anchor edit that merely blesses
+   a failure"), recorded per-anchor in `validation.md` with physics arguments +
+   loss-class breakdowns. Landed in F5 (`a23589f`).
 3. **CI platform for the browser/Windows legs.** *Recommend GitHub Actions on the mirror*
    (Pages + matrix support are exactly what E2/E5/J4 need); stays Linux-only if the mirror
    is not GitHub. Affects E3, E5, J4. **Unblocked 2026-12-11** — the mirror *is* GitHub
