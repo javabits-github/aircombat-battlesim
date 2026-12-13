@@ -1,4 +1,5 @@
 using AirCombat.Core.Air;
+using AirCombat.Core.Entities;
 using AirCombat.Core.Ground;
 using AirCombat.Core.Vectors;
 using AirCombat.Core.Squadrons;
@@ -97,6 +98,17 @@ public sealed class ShipSpec
 
     /// <summary>Fuel capacity in kg.</summary>
     public double FuelCapacity { get; init; } = 100_000;
+
+    /// <summary>
+    /// Area-defence SAMs loaded at deployment (I2). 0 (the default) = <b>unarmed</b> —
+    /// the M9-era ship: dark, no picture, no RNG draws (the golden's invariant). A
+    /// positive value arms the ship with the generic "SAM" catalog type and switches its
+    /// fire-control radar on (the build loop owns the wiring).
+    /// </summary>
+    public int Missiles { get; init; }
+
+    /// <summary>Fire-control radar range in m (the area-defence picture, I2).</summary>
+    public double RadarRange { get; init; } = 70_000;
 }
 
 /// <summary>
@@ -208,6 +220,8 @@ public sealed class Scenario
                 Heading = sh.Heading,
                 MaxSpeed = sh.MaxSpeed,
                 FuelCapacity = sh.FuelCapacity,
+                Missiles = sh.Missiles,
+                RadarRange = sh.RadarRange,
             }).ToList(),
             Seed = Seed,
             MissileCatalog = MissileCatalog,
@@ -384,11 +398,22 @@ public sealed class Scenario
 
         foreach (var spec in Ships)
         {
-            sim.Ships.Add(new Ship(sim.NextId())
+            // I2: an armed ship carries the generic "SAM" catalog type for its area defence
+            // and runs its fire-control radar (the scenario switches it on — the same
+            // resolution the SAM sites use); an unarmed ship stays dark, exactly as the
+            // M9-era ship was (no picture, no RNG draws — the golden's invariant).
+            var sam = spec.Missiles > 0 ? MissileCatalog.Find("SAM") ?? MissileTypes.Sam : null;
+            sim.Ships.Add(new Ship(sim.NextId(), spec.Missiles)
             {
                 Name = spec.Name, Faction = spec.Faction, Pos = spec.Position,
                 Heading = spec.Heading, MaxSpeed = spec.MaxSpeed,
                 FuelCapacity = spec.FuelCapacity, Fuel = spec.FuelCapacity,
+                Sam = sam,
+                // The deployment magazine is the full load (I2): the area defence fires it
+                // and reloads back up to it (ReloadTime per round — the SAM site's pattern).
+                MaxMissiles = spec.Missiles,
+                RadarRange = spec.RadarRange,
+                RadarState = sam is not null ? RadarState.Search : RadarState.Off,
             });
         }
 

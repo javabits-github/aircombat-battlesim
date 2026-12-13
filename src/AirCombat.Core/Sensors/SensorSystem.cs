@@ -471,6 +471,43 @@ public sealed class SensorSystem
                 }
             }
             a.GroundContacts = groundContacts;
+
+            // I2 (the naval-strike picture): the aircraft's own radar also detects surface
+            // ships — the return is off the <i>hull</i>, so a ship needs no radar of its
+            // own to be seen (a dark ship is still detectable; the SEAD loop's radiating
+            // gate has no naval counterpart). Same template as the ground loop: a separate
+            // picture (ships are not aircraft — they never feed the air-to-air logic or the
+            // data link; only the anti-ship side action reads SeaContacts), a pure function
+            // of geometry (range + LOS, no sensor-noise draw → deterministic). The range
+            // carries the surface-return scaling: the detection range scales with the
+            // clutter-scaled RCS to the ¼ power (<see cref="Tuning.Naval.SurfaceRcsFactor"/>
+            // folds the sea clutter into the effective return — the "the physics says, the
+            // sensor says less" convention). The ship moves, so the contact carries its
+            // exact velocity (the honest estimate a midcourse/seeker solution would use).
+            var seaContacts = new List<Contact>(4);
+            if (a.RadarOn)
+            {
+                var seaBase = a.Model.RadarRange * w.SensorFactor * a.EffectiveSensorFactor * a.EffectiveRadarFactor; // T4.3(c)/I1: weather + damage shrink the suite's reach, as in the ground loop
+                foreach (var s in _sim.Ships)
+                {
+                    if (!s.Alive || s.Faction == a.Faction) continue;
+                    var surfaceFactor = Math.Pow(s.Rcs * Tuning.Naval.SurfaceRcsFactor, 0.25);
+                    var seaRange = seaBase * surfaceFactor;
+                    var sdist = (s.Pos - a.Pos).Length;
+                    if (sdist > seaRange) continue;
+                    if (!HasLineOfSight(a.Pos, s.Pos)) continue;
+                    seaContacts.Add(new Contact
+                    {
+                        TargetId = s.Id,
+                        EstimatedPosition = s.Pos, // the surface return pins it (no noise draw)
+                        EstimatedVelocity = s.Velocity, // exact: the ship's own velocity
+                        Range = sdist,
+                        Quality = 0.6 + 0.4 * (1 - sdist / seaRange),
+                        Source = SensorType.Radar,
+                    });
+                }
+            }
+            a.SeaContacts = seaContacts;
         }
 
         // A new sensor picture is available; invalidate any cached RWR tracking maps.

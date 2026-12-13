@@ -58,15 +58,19 @@ public sealed class GroundSensorSystem
     private const double CoastWindow = 3.0;
 
     /// <summary>
-    /// X11: emit coasted contacts for this radar's tracks that were *not* updated this
+    /// X11: emit coasted contacts for this sensor's tracks that were *not* updated this
     /// tick (the target is temporarily masked), and drop tracks that have coasted past the
     /// window or whose target is gone. Detected targets are already in <paramref name="contacts"/>
     /// (their track was updated this tick, so <c>LastTime == time</c>) and are skipped.
     /// Coasting is pure prediction (no RNG), so it keeps the sim deterministic.
+    /// <para>I2: sensor-agnostic — the tracks are keyed by sensor id and the range is
+    /// measured from the sensor's position, so a ground radar and an armed ship's
+    /// fire-control radar (I2) share this code (the ids are battle-wide unique, so the
+    /// track dictionaries never collide).</para>
     /// </summary>
-    private void CoastTracks(GroundUnit g, List<Contact> contacts, double time)
+    private void CoastTracks(int sensorId, Vec3 sensorPos, List<Contact> contacts, double time)
     {
-        if (!_tracks.TryGetValue(g.Id, out var byTarget) || byTarget.Count == 0) return;
+        if (!_tracks.TryGetValue(sensorId, out var byTarget) || byTarget.Count == 0) return;
 
         var toRemove = new List<int>();
         var coasting = new List<(int TargetId, Sensors.Track Track)>();
@@ -114,7 +118,7 @@ public sealed class GroundSensorSystem
                 TargetId = targetId,
                 EstimatedPosition = coasted,
                 EstimatedVelocity = track.Velocity,
-                Range = (coasted - g.Position).Length,
+                Range = (coasted - sensorPos).Length,
                 Quality = 0.3 * (1.0 - gap / CoastWindow),
                 Source = SensorType.Radar,
                 IsCoasted = true, // a pure prediction, not a fresh fix — the launch gate refuses it
@@ -267,7 +271,7 @@ public sealed class GroundSensorSystem
 
             // X11: coast tracks that were not updated this tick, so a temporarily-masked
             // target stays in the shared picture for a short window instead of flickering.
-            CoastTracks(g, contacts, _sim.Time);
+            CoastTracks(g.Id, g.Position, contacts, _sim.Time);
 
             switch (g)
             {
@@ -285,8 +289,140 @@ public sealed class GroundSensorSystem
             g.RadarState = contacts.Count > 0 ? RadarState.Track : RadarState.Search;
         }
 
+        UpdateShipSensors();
+
         // A new sensor picture is available; invalidate any cached RWR tracking maps.
         _sim.BumpSensorGeneration();
+    }
+
+    /// <summary>
+    /// I2: rebuild the fire-control picture of every armed, radiating ship. The ship's
+    /// area defence reads its <b>own</b> <see cref="Ship.Contacts"/> (ships are not in
+    /// the faction's ground picture — <c>GroundPicture</c> is built from ground units
+    /// only), so this loop is the ship's sensor. It mirrors the ground radar's physics
+    /// term for term — a surface fire-control radar is a ground radar on a hull: the
+    /// stealth RCS ¼-power, the jamming burn-through (ground sensitivity — a surface dish
+    /// gathers noise the same way), the radar horizon from the mast height, the
+    /// low-altitude clutter gate, the terrain line-of-sight, the Doppler notch, the
+    /// scan/confirm quality terms, the coarse noisy track, and the Doppler radial
+    /// velocity. The established pattern: the air and ground sensors already carry
+    /// parallel instantiations of this physics; the ship loop is the third.
+    ///
+    /// <para><b>Gating (the golden's invariant):</b> only an <b>armed</b> ship
+    /// (<see cref="Ship.Sam"/> != null) with a <b>radiating</b> radar
+    /// (<see cref="Ship.RadarState"/> != <see cref="RadarState.Off"/>) runs this loop —
+    /// an unarmed or radar-dead ship has no picture and draws <b>no RNG</b> (the M9-era
+    /// ships and the ModernBattle golden are untouched). A sunken ship goes dark. The
+    /// drawn RNG (the noisy track + the Doppler error) is taken in the aircraft-list
+    /// order, exactly like the ground loop — the draw sequence is the contract.</para>
+    /// </summary>
+    private void UpdateShipSensors()
+    {
+        foreach (var s in _sim.Ships)
+        {
+            if (!s.Alive)
+            {
+                s.RadarState = RadarState.Off; // a sunk ship's radar is dark
+                continue;
+            }
+            if (s.Sam is null || s.RadarState == RadarState.Off) continue; // unarmed or dark: no picture, no draws
+
+            // T3.3: the radar feels the weather at its own location (a surface antenna sits
+            // at the sea surface, so the wind shear adds nothing).
+            var w = _sim.WeatherAt(s.Pos);
+
+            var contacts = new List<Contact>(8);
+            var baseRange = s.RadarRange * w.SensorFactor;
+
+            foreach (var a in _sim.Aircraft)
+            {
+                if (!a.Alive || a.Faction == s.Faction) continue;
+
+                var dist = (a.Pos - s.Pos).Length;
+                if (dist > baseRange) continue;
+
+                // Stealth shrinks radar range (¼ power law), aspect-dependent (T2.3) — the
+                // same term the ground loop carries.
+                var aspect = MathUtil.WrapAngle(Vec3.HeadingOf(s.Pos - a.Pos) - a.Heading);
+                var stealthFactor = Math.Pow(a.Model.RcsAt(aspect), 0.25);
+
+                // Jamming (T3.2(a)): a jamming target loads the ship's radar twice as hard
+                // as an air radar (the ground sensitivity — a surface dish gathers more of
+                // the noise) and shortens its detection range to the burn-through radius.
+                // (X12: the previous tick's jammer state, the deliberate lag — same as the
+                // ground loop.)
+                var ew = _sim.GetEwSuite(a.Id);
+                var jammed = ew != null && ew.Jamming && dist < a.Model.JammerRange;
+                var jamPower = jammed ? a.Model.JammerPower : 0.0;
+                var effectiveRange = baseRange * stealthFactor;
+                if (jamPower > 0)
+                    effectiveRange = JammingPhysics.BurnThroughRange(effectiveRange, jamPower, JammingPhysics.GroundSensitivity);
+                if (dist > effectiveRange) continue;
+
+                // Radar horizon (Earth curvature) from the ship's mast height — the same
+                // horizontal-distance comparison the ground loop carries (X4).
+                var dx = a.Pos.X - s.Pos.X;
+                var dy = a.Pos.Y - s.Pos.Y;
+                var horiz = Math.Sqrt(dx * dx + dy * dy);
+                if (horiz > RadarHorizon(s.MastHeight, a.Altitude)) continue;
+
+                // Low-altitude clutter (X3): masked close to the surface, same as the ground
+                // loop (over water the terrain height is ~0, so AGL ≈ MSL altitude).
+                var agl = a.Altitude - _sim.Area.Terrain.HeightAt(a.Pos.X, a.Pos.Y);
+                if (agl < 30) continue;
+
+                // Terrain line-of-sight.
+                if (!HasLineOfSight(s.Pos, a.Pos)) continue;
+
+                // T2.3(b): Doppler notch, AGL-scaled — same as the ground loop.
+                var notchRadial = Vec3.Dot(a.Velocity, (a.Pos - s.Pos).Normalized);
+                if (RadarPhysics.InNotch(notchRadial)
+                    && dist > effectiveRange * RadarPhysics.ClutterFactor(agl))
+                    continue;
+
+                // The quality terms — the same cluster as the ground loop (jamming load +
+                // scan ripple + held-track confirmation; PeekTrack, no ghost side effect).
+                var quality = (0.7 + 0.3 * (1 - dist / baseRange))
+                    * JammingPhysics.QualityFactor(dist, jamPower, JammingPhysics.GroundSensitivity)
+                    * RadarPhysics.ScanFactor(_sim.Time, s.Id, Vec3.HeadingOf(a.Pos - s.Pos))
+                    * RadarPhysics.ConfirmationFactor(PeekTrack(s.Id, a.Id)?.HeldSeconds ?? 0.0);
+
+                // The coarse noisy fix (the same error scale as the ground loop: 120 m base
+                // + 1.2% of range), smoothed into a track.
+                var err = 120 + dist * 0.012;
+                var measurement = a.Pos + new Vec3(
+                    (_sim.Rng.NextDouble() * 2 - 1) * err,
+                    (_sim.Rng.NextDouble() * 2 - 1) * err,
+                    (_sim.Rng.NextDouble() * 2 - 1) * err * 0.5);
+                var track = GetTrack(s.Id, a.Id);
+                track.Update(measurement, _sim.Time);
+                track.Source = SensorType.Radar; // X11: surface radars only produce radar fixes
+
+                // The Doppler radial velocity (±3 m/s error) — same as the ground loop.
+                var losDir = (a.Pos - s.Pos).Normalized;
+                var radial = Vec3.Dot(a.Velocity, losDir)
+                    + (_sim.Rng.NextDouble() * 2 - 1) * 3.0;
+                var radialVelocity = losDir * radial;
+                contacts.Add(new Contact
+                {
+                    TargetId = a.Id,
+                    EstimatedPosition = track.Position,
+                    EstimatedVelocity = radialVelocity,
+                    Range = dist,
+                    Quality = MathUtil.Clamp(quality, 0, 1),
+                    Source = SensorType.Radar,
+                });
+            }
+
+            // X11: coast the ship's own tracks (the shared, sensor-agnostic coasting).
+            CoastTracks(s.Id, s.Pos, contacts, _sim.Time);
+
+            s.Contacts.Clear();
+            s.Contacts.AddRange(contacts);
+
+            // The ship's radar is tracking if it holds any contact, else searching.
+            s.RadarState = contacts.Count > 0 ? RadarState.Track : RadarState.Search;
+        }
     }
 
     /// <summary>

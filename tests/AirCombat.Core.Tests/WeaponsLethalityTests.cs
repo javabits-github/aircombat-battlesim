@@ -12,7 +12,7 @@ namespace AirCombat.Core.Tests;
 
 /// <summary>
 /// W3(b): the fuze consequence — a detonation inside the warhead lethal radius is a
-/// kill, outside it wounds; aircraft and ground units (J1).
+/// kill, outside it wounds; aircraft, ground units, and (I2) ships (J1).
 /// </summary>
 public class WeaponsLethalityTests
 {
@@ -137,5 +137,92 @@ public class WeaponsLethalityTests
         Assert.False(killed);
         Assert.True(site.Alive);
         Assert.InRange(site.Integrity, 0.1 - 1e-9, 0.5 + 1e-9);
+    }
+
+    // --- I2: ships — the same fuze consequence on a hull ---------------------------
+    // A ship carries the structural channel only (no subsystem split): a detonation
+    // inside the warhead's lethal radius sinks it outright (the anti-ship effect the
+    // warhead class implies against a hull at contact range), outside it the wound
+    // semantics apply (0.5–0.9 integrity — a wounded ship keeps steaming and can be
+    // finished off, the same honest two-hit economics as a ground unit).
+
+    private static Ship NewShip(BattleSimulation sim, int samMagazine = 8)
+    {
+        var ship = new Ship(sim.NextId(), samMagazine)
+        {
+            Name = "Red Frigate",
+            Faction = Faction.Red,
+            Pos = new Vec3(0, 0, 0),
+            Sam = samMagazine > 0 ? MissileTypes.Sam : null,
+            MaxMissiles = samMagazine,
+            RadarState = samMagazine > 0 ? RadarState.Search : RadarState.Off,
+        };
+        sim.Ships.Add(ship);
+        return ship;
+    }
+
+    [Fact]
+    public void A_Ship_Hit_Inside_The_Lethal_Radius_Sinks_It()
+    {
+        var sim = NewSim();
+        var ship = NewShip(sim);
+
+        // 5 m — inside the 15 m lethal radius: the detonation sinks the hull.
+        var sunk = sim.Weapons.ApplyMissileHitOnShip(ship, 5.0, LethalWarhead(), "TestLauncher");
+
+        Assert.True(sunk, "a detonation inside the lethal radius must sink");
+        Assert.False(ship.Alive);
+        Assert.Equal(0.0, ship.Integrity, 9);
+        Assert.Equal(RadarState.Off, ship.RadarState); // the sunken ship's radar goes dark
+        Assert.Contains(sim.Events, e => e.Type == SimEventType.Sunk && e.Message.Contains("Red Frigate"));
+    }
+
+    [Fact]
+    public void A_Ship_Hit_Outside_The_Lethal_Radius_Wounds()
+    {
+        var sim = NewSim();
+        var ship = NewShip(sim);
+
+        // 20 m with a 15 m lethal radius: the wound semantics — integrity drops, the
+        // ship survives (a wounded hull keeps steaming, per the attrition model).
+        var sunk = sim.Weapons.ApplyMissileHitOnShip(ship, 20.0, LethalWarhead(), "TestLauncher");
+
+        Assert.False(sunk);
+        Assert.True(ship.Alive);
+        Assert.InRange(ship.Integrity, 0.1 - 1e-9, 0.5 + 1e-9);
+        Assert.Equal(RadarState.Search, ship.RadarState); // a wounded ship keeps its radar
+    }
+
+    [Fact]
+    public void A_Wounded_Ship_Is_Finished_Off_By_An_Outside_Lethal_Hit()
+    {
+        var sim = NewSim();
+        var ship = NewShip(sim);
+        ship.Integrity = 0.4; // already wounded (the attrition regime)
+
+        // Any wound (0.5–0.9) on a 0.4-integrity hull is fatal — second hits finish
+        // wounded ships, the same economics as a wounded jet or ground unit.
+        var sunk = sim.Weapons.ApplyMissileHitOnShip(ship, 20.0, LethalWarhead(), "TestLauncher");
+
+        Assert.True(sunk);
+        Assert.False(ship.Alive);
+    }
+
+    [Fact]
+    public void A_Sunken_Ship_Is_Not_Damaged_Again()
+    {
+        var sim = NewSim();
+        var ship = NewShip(sim);
+        sim.Weapons.ApplyMissileHitOnShip(ship, 5.0, LethalWarhead(), "TestLauncher");
+        Assert.False(ship.Alive);
+
+        // The overkill tail: further hits on the wreck are no-ops (the dead-target
+        // exemption's counterpart — a sunken ship leaves the living picture).
+        var sunk = sim.Weapons.ApplyMissileHitOnShip(ship, 5.0, LethalWarhead(), "TestLauncher");
+
+        Assert.False(sunk);
+        Assert.Equal(0.0, ship.Integrity, 9);
+        // Exactly one Sunk event — the wreck does not raise a second.
+        Assert.Single(sim.Events, e => e.Type == SimEventType.Sunk);
     }
 }

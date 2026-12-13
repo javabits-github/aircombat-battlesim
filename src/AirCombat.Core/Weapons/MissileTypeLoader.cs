@@ -49,6 +49,14 @@ public sealed class MissileTypeFile
     /// radius instead (see <see cref="ToType"/>).
     /// </summary>
     public bool IsBomb { get; set; }
+    /// <summary>
+    /// Whether this type is an <b>anti-ship</b> weapon (I2): its designated targets are
+    /// surface ships. Optional — defaults to false (an air-to-air / ground-attack weapon).
+    /// An AShM is an ordinary radar-guided file with this flag set; the flag drives the
+    /// employment side (the pilot's anti-ship side action), not the missile's physics.
+    /// (Anti-ship bombs are not modelled — the bomb path resolves against ground units.)
+    /// </summary>
+    public bool IsAntiShip { get; set; }
     /// <summary>Flight speed (m/s).</summary>
     public double Speed { get; set; }
     /// <summary>Maximum range (m, energy-limited).</summary>
@@ -222,6 +230,7 @@ public sealed class MissileTypeFile
             IsRadarGuided = IsRadarGuided,
             IsAntiRadiation = IsAntiRadiation,
             IsBomb = IsBomb,
+            IsAntiShip = IsAntiShip,
             Speed = Speed,
             MaxRange = MaxRange,
             LaunchRange = LaunchRange,

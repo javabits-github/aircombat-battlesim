@@ -107,6 +107,37 @@ internal sealed class Lethality
     }
 
     /// <summary>
+    /// Apply attrition damage to a ship (I2): the structural channel only — a ship has
+    /// no subsystem split (one hull, one damage state). The wound semantics match the
+    /// ground unit's (0.5–0.9 of integrity per hit); crossing zero sinks the ship (the
+    /// <see cref="SinkShip"/> path raises the Sunk event).
+    /// </summary>
+    internal void ApplyDamageToShip(Ship target, double amount, string sourceName)
+    {
+        if (!target.Alive) return;
+        target.Integrity -= amount;
+        if (target.Integrity <= 0)
+            SinkShip(target, sourceName);
+    }
+
+    /// <summary>
+    /// Sink a ship (I2): the hull is gone — integrity pinned at 0, radars dark, the
+    /// area-defence magazine spent, and the <see cref="SimEventType.Sunk"/> event raised
+    /// naming the ship and its killer (the acceptance criterion: the event log names the
+    /// loss). Shared by the attrition path (<see cref="ApplyDamageToShip"/>) and the
+    /// warhead path (<see cref="ApplyMissileHitOnShip"/>). The wreck stays in
+    /// <see cref="BattleSimulation.Ships"/> (the battle's record of what was fielded);
+    /// <see cref="Ship.Alive"/> is false, so every consumer (the sensors, the renderers,
+    /// the fingerprint) drops it from the living picture.
+    /// </summary>
+    internal void SinkShip(Ship target, string sourceName)
+    {
+        target.Integrity = 0.0;
+        target.RadarState = RadarState.Off; // a sunk ship's radar is dark
+        _sim.RaiseEvent(SimEventType.Sunk, $"{target.Name} sunk by {sourceName}");
+    }
+
+    /// <summary>
     /// Destroy a ground unit: the emitter goes dark and the kill is raised. Shared by
     /// the attrition path (<see cref="ApplyDamageToGround"/>) and the warhead path
     /// (<see cref="ApplyMissileHitOnGround"/>).
@@ -161,6 +192,28 @@ internal sealed class Lethality
             return true;
         }
         ApplyDamageToGround(target, 0.5 + _sim.Rng.NextDouble() * 0.4, sourceName);
+        return !target.Alive;
+    }
+
+    /// <summary>
+    /// W3(b)/I2: the missile fuze consequence against a ship — the same lethal-radius
+    /// semantics as the ground unit, with the anti-ship effect the warhead class implies:
+    /// a hit <b>inside</b> the warhead's lethal radius sinks the ship outright (the
+    /// fragmentation/blast energy against a hull at contact range is catastrophic — the
+    /// anti-ship warhead's whole purpose), and outside it the wound semantics apply
+    /// (0.5–0.9 integrity — a ship that survives the first hit is wounded and can be
+    /// finished off, the same honest two-hit economics as a ground unit).
+    /// </summary>
+    /// <returns>True if the ship was sunk by this hit.</returns>
+    internal bool ApplyMissileHitOnShip(Ship target, double fuseDist, MissileType type, string sourceName)
+    {
+        if (!target.Alive) return false;
+        if (fuseDist <= type.EffectiveLethalRadius)
+        {
+            SinkShip(target, sourceName);
+            return true;
+        }
+        ApplyDamageToShip(target, 0.5 + _sim.Rng.NextDouble() * 0.4, sourceName);
         return !target.Alive;
     }
 

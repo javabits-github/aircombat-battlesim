@@ -302,7 +302,8 @@ public sealed class Pilot
     // Weapon-employment layer (B2: split into <see cref="PilotWeaponEmployment"/>). The
     // launch envelope (the no-escape zone + the aspect / track-quality / sensor-range /
     // data-link gates), the missile choice, the launch cooldown + the post-launch crank
-    // (T2.1c), and the SEAD side action (T3.2(c)) live there; the pilot keeps the Attack
+    // (T2.1c), and the side actions — SEAD (T3.2(c)), the C5 bomb release, and the I2
+    // anti-ship strike — live there; the pilot keeps the Attack
     // branch (DoAttack) that asks for the shot and flies the post-launch spread, and the
     // InWeaponEnvelope read-through the state machine uses to decide whether a target is
     // worth attacking.
@@ -450,6 +451,11 @@ public sealed class Pilot
         // package that happens to fly over its target releases; it does not break off the
         // mission to aim.
         _weapons.TryBomb(sim);
+        // I2 (the naval strike): the anti-ship side action — if we carry an AShM and the
+        // radar holds an enemy ship inside the launch envelope, fire one at it (per-ship
+        // cooldown). Like the other side actions it does not change the pilot's state or
+        // target: a strike package that detects its target shoots; the air task continues.
+        _weapons.TryAntiShip(sim);
         // If the jet left the Rtb state mid-flare-down (e.g. an inbound missile triggered
         // an evade), cancel the landing so the terrain-avoidance pull-up is restored — a
         // jet that is not on a controlled approach must not be allowed to reach the ground.
@@ -625,8 +631,9 @@ public sealed class Pilot
         return (site, est);
     }
 
-    // (TrySead — the SEAD side action (T3.2(c)) — lives in <see cref="PilotWeaponEmployment"/>;
-    // the pilot's Update calls it after the state settles, so it runs even mid-engagement.)
+    // (TrySead — the SEAD side action (T3.2(c)) — and TryAntiShip — the I2 anti-ship
+    // side action — live in <see cref="PilotWeaponEmployment"/>;
+    // the pilot's Update calls them after the state settles, so they run even mid-engagement.)
 
     /// <summary>
     /// Whether the attack no longer makes sense (the trigger for disengaging to

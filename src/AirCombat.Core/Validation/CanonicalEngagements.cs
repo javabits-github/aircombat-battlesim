@@ -1,5 +1,6 @@
 using AirCombat.Core.Air;
 using AirCombat.Core.Vectors;
+using AirCombat.Core.Weapons;
 
 namespace AirCombat.Core.Validation;
 
@@ -26,6 +27,13 @@ namespace AirCombat.Core.Validation;
 /// the package suppresses part of the network at a cost, with the placeholder ARM's
 /// reachability gap and the IADS's undiminished lethality documented against the
 /// published SEAD anchors.</item>
+/// <item><b>F/A-18F strike package vs surface group</b> (naval strike, I2) — the
+/// naval-strike half of C4: the one-sided matchup (Red fields armed ships only) that
+/// validates the air-vs-surface exchange — AShM employment against a defended sea
+/// area, ship area-defence attrition on the penetrating package, and the ships-sunk
+/// mission metric on the english-channel maritime map. Expectation: the package
+/// sinks the surface group from stand-off at the cost of the ships' SAMs, measured
+/// against the published Falklands Exocet record.</item>
 /// </list>
 /// </summary>
 public static class CanonicalEngagements
@@ -111,6 +119,60 @@ public static class CanonicalEngagements
         MaxTicks = 45_000,
     };
 
+    /// <summary>
+    /// F/A-18F strike package (Blue) vs surface group (Red ships only) — the naval-strike
+    /// half of C4 (I2): the one-sided matchup that validates the air-vs-surface exchange —
+    /// AShM employment against a defended sea area, ship area-defence attrition on the
+    /// penetrating package, and the ships-sunk mission metric. The package is 8 F/A-18F
+    /// (the canonical 2×4 deployment from the Blue corner) carrying the explicit AShM strike
+    /// load (2× AGM-84D Harpoon per jet — the engagement's <see cref="CanonicalEngagement.Loadout"/>,
+    /// resolved against the catalog at build time; the airframe data files and the
+    /// ModernBattle golden stay untouched). The defending side fields three armed ships
+    /// (frigate/corvette/destroyer, 8/4/8 area-defence SAMs) on the english-channel
+    /// maritime map — the sea cells are verified water (the group's northward steaming
+    /// path stays clear for the whole battle), and the group's centroid is the package's
+    /// engage point (the defended sea area). The stand-off dynamics: the AShM launches at
+    /// up to 120 km (the package launches from stand-off), the ships' SAMs (25 km envelope)
+    /// reach the package only as it penetrates — the real exchange exists on both sides.
+    /// The cap matches the SEAD leg (45k): the ~233 km transit + the AShM fly-out + the
+    /// fuel-bingo RTB home leg need the time (the 25k default would time out the battle
+    /// with the package still transiting).
+    /// </summary>
+    public static readonly CanonicalEngagement Fa18FvSurfaceGroup = new()
+    {
+        Name = "Fa18FvSurfaceGroup",
+        DisplayName = "F/A-18F strike package vs surface group (naval strike)",
+        Era = Era.Modern,
+        BlueModel = "F/A-18F Super Hornet",
+        RedModel = null, // one-sided: the defending side fields armed ships only
+        // The Red surface group on verified english-channel water cells (the sea cells:
+        // (42,42), (43,40), (44,44) — cell + 4 neighbours ≤ 0, bilinear 0.00 at centre;
+        // the northward steaming path is water for the whole 45 000-tick battle at the
+        // 15 m/s default). All three armed (the area defence is the exchange's Red half):
+        // a frigate, a corvette, a destroyer — 8/4/8 area-defence SAMs.
+        Ships = new List<ShipSpec>
+        {
+            new() { Name = "Red Frigate", Faction = Faction.Red,
+                    Position = new Vec3(212_500, 212_500, 0), Heading = 0, MaxSpeed = 15,
+                    Missiles = 8, RadarRange = 70_000 },
+            new() { Name = "Red Corvette", Faction = Faction.Red,
+                    Position = new Vec3(217_500, 202_500, 0), Heading = 0, MaxSpeed = 15,
+                    Missiles = 4, RadarRange = 70_000 },
+            new() { Name = "Red Destroyer", Faction = Faction.Red,
+                    Position = new Vec3(222_500, 222_500, 0), Heading = 0, MaxSpeed = 15,
+                    Missiles = 8, RadarRange = 70_000 },
+        },
+        // The strike load (I2): 2× AGM-84D Harpoon per jet — the explicit loadout the
+        // engagement composes (the airframe's default AIM-9X/AIM-120D load is replaced:
+        // the package is a strike platform, its defence is chaff + the ships it sinks).
+        Loadout = new List<MissileLoadSpec>
+        {
+            new() { Name = "AGM-84D", Count = 2 },
+        },
+        Map = "english-channel",
+        MaxTicks = 45_000,
+    };
+
     /// <summary>All canonical engagements, in order.</summary>
     public static IReadOnlyList<CanonicalEngagement> All { get; } = new[]
     {
@@ -118,5 +180,6 @@ public static class CanonicalEngagements
         SpitfirevBf109,
         F22vSu35,
         F15ExvSamNetwork,
+        Fa18FvSurfaceGroup,
     };
 }

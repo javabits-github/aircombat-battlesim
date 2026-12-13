@@ -115,6 +115,17 @@ public sealed record EngagementOutcome
     /// combined-arms engagements, whose defending side fields no aircraft).</summary>
     public int RedGroundKills { get; init; }
 
+    /// <summary>
+    /// Red ships sunk by Blue weapons (I2 naval strike: the mission metric — a ship sink,
+    /// not an aircraft loss). Optional (default 0) so the hand-built aggregates that
+    /// predate the field stay source-compatible.
+    /// </summary>
+    public int BlueShipsSunk { get; init; }
+
+    /// <summary>Blue ships sunk by Red weapons (always 0 for the naval-strike engagement,
+    /// whose defending side fields ships only — ships do not shoot at ships).</summary>
+    public int RedShipsSunk { get; init; }
+
     /// <summary>The first kill's battle time (seconds), or null if no kills were scored.</summary>
     public double? TimeToFirstKill { get; init; }
 
@@ -137,9 +148,10 @@ public sealed record EngagementOutcome
     /// <i>killer's</i> tallies (the d2 convention: BlueKills = Red aircraft destroyed by
     /// Blue). Aircraft kills tally here; ground-unit kills (C4 combined-arms — a SAM-site
     /// kill, not an aircraft loss) tally separately in <see cref="BlueGroundKills"/>/
-    /// <see cref="RedGroundKills"/>; a dead jet no kill shot names is a crash (terrain
-    /// impact — <c>FlightModel.Destroy</c> records no cause on the entity); a landed jet
-    /// is safe.
+    /// <see cref="RedGroundKills"/>, and ship sinks (I2 naval strike) in
+    /// <see cref="BlueShipsSunk"/>/<see cref="RedShipsSunk"/>; a dead jet no kill shot
+    /// names is a crash (terrain impact — <c>FlightModel.Destroy</c> records no cause on
+    /// the entity); a landed jet is safe.
     /// </summary>
     public static EngagementOutcome FromSimulation(string engagement, int seed, BattleSimulation sim)
     {
@@ -151,6 +163,8 @@ public sealed record EngagementOutcome
         var redVictims = new HashSet<int>();
         var blueGroundVictims = new HashSet<int>(); // C4: Red ground units destroyed by Blue
         var redGroundVictims = new HashSet<int>();  // C4: Blue ground units destroyed by Red
+        var blueShipVictims = new HashSet<int>();   // I2: Red ships sunk by Blue
+        var redShipVictims = new HashSet<int>();    // I2: Blue ships sunk by Red
         double? firstKill = null;
         var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging, int GatePredicted, int GateReached, int TargetLost)>();
 
@@ -230,6 +244,14 @@ public sealed record EngagementOutcome
                     if (groundVictim.Faction == Faction.Red) blueGroundVictims.Add(victimId);
                     else redGroundVictims.Add(victimId);
                 }
+                else if (sim.GetShip(victimId) is { } shipVictim)
+                {
+                    // I2 naval strike: not a ground unit either — a ship sink (the AShM's
+                    // mission kill). A ship sinks on its first kill shot (Alive → false),
+                    // so the set is the cheap overkill guard the other tallies carry.
+                    if (shipVictim.Faction == Faction.Red) blueShipVictims.Add(victimId);
+                    else redShipVictims.Add(victimId);
+                }
                 continue;
             }
             if (firstKill is null || s.Time < firstKill.Value)
@@ -261,6 +283,8 @@ public sealed record EngagementOutcome
             RedLanded = redLanded,
             BlueGroundKills = blueGroundVictims.Count,
             RedGroundKills = redGroundVictims.Count,
+            BlueShipsSunk = blueShipVictims.Count,
+            RedShipsSunk = redShipVictims.Count,
             TimeToFirstKill = firstKill,
             Weapons = weaponOutcomes,
         };

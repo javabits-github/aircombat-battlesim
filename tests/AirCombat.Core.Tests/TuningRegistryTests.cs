@@ -87,6 +87,18 @@ public class TuningRegistryTests
     }
 
     [Fact]
+    public void The_Naval_Values_Are_The_I2_Model_Values()
+    {
+        // I2 (armed, damageable ships): like F2/F3/F4/I1, *new* model values — the
+        // surface-return RCS scaling, the sea-skimmer launch floor, and the strike
+        // discipline's ceiling. Editing one is a deliberate model change: re-run the
+        // validation matrix and re-pin the golden (the registry's own doc).
+        Assert.Equal(0.02, Tuning.Naval.SurfaceRcsFactor);      // the clutter-limited surface-return scaling
+        Assert.Equal(300.0, Tuning.Naval.SeaSkimLaunchFloor);   // the AShM launch floor (m over target)
+        Assert.Equal(9_000.0, Tuning.Naval.StrikeCeiling);      // the strike package's preferred band (m)
+    }
+
+    [Fact]
     public void The_Countermeasure_Values_Are_The_F4_Model_Values()
     {
         // F4 (countermeasure discrimination): like F2/F3, *new* model values — the

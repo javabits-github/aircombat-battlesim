@@ -91,6 +91,17 @@ public sealed record EngagementAggregate
     /// <summary>Ground units (SAM sites) destroyed per battle.</summary>
     public double BlueGroundKillRate => BlueGroundKills / (double)Seeds;
 
+    /// <summary>Red ships sunk by Blue weapons, across all seeds (I2 naval strike: the
+    /// mission metric). Optional (default 0) so the hand-built aggregates that predate
+    /// the field stay source-compatible.</summary>
+    public int BlueShipsSunk { get; init; }
+
+    /// <summary>Blue ships sunk by Red weapons, across all seeds.</summary>
+    public int RedShipsSunk { get; init; }
+
+    /// <summary>Ships (sunk) per battle — the naval-strike mission metric (I2).</summary>
+    public double BlueShipKillRate => BlueShipsSunk / (double)Seeds;
+
     /// <summary>
     /// The combined-arms loss-exchange (C4): attacker aircraft lost per defender ground
     /// unit destroyed (<c>RedKills / BlueGroundKills</c>) — the SEAD anchor quantity.
@@ -138,17 +149,22 @@ public static class ValidationMatrix
     /// <summary>
     /// Run <paramref name="engagement"/> over the seeds <c>seedBase</c> …
     /// <c>seedBase + seeds - 1</c> (each capped at the engagement's <see cref="CanonicalEngagement.MaxTicks"/>)
-    /// and aggregate the outcomes.
+    /// and aggregate the outcomes. <paramref name="mapLoader"/> resolves the engagement's
+    /// <see cref="CanonicalEngagement.Map"/> when it names one (I2: the naval leg runs on
+    /// the english-channel map; the caller supplies the resolver — Core is location-agnostic);
+    /// null for the era-default legs.
     /// </summary>
     public static EngagementAggregate Run(
         CanonicalEngagement engagement,
         IReadOnlyDictionary<string, AircraftModel> roster,
         MissileCatalog catalog,
         int seeds = DefaultSeeds,
-        int seedBase = 1000)
+        int seedBase = 1000,
+        Func<string, BattleArea>? mapLoader = null)
     {
         int blueKills = 0, redKills = 0;
         int blueGroundKills = 0, redGroundKills = 0;
+        int blueShipsSunk = 0, redShipsSunk = 0;
         int blueWins = 0, redWins = 0;
         var decisiveEnds = 0;
         var totalDuration = 0.0;
@@ -162,7 +178,7 @@ public static class ValidationMatrix
 
         for (var seed = 0; seed < seeds; seed++)
         {
-            var sim = engagement.CreateScenario(roster, catalog, seedBase + seed).Build();
+            var sim = engagement.CreateScenario(roster, catalog, seedBase + seed, mapLoader).Build();
             for (var i = 0; i < engagement.MaxTicks && !sim.BattleOver; i++)
                 sim.Tick(Tick);
 
@@ -173,6 +189,8 @@ public static class ValidationMatrix
             redKills += o.RedKills;
             blueGroundKills += o.BlueGroundKills;
             redGroundKills += o.RedGroundKills;
+            blueShipsSunk += o.BlueShipsSunk;
+            redShipsSunk += o.RedShipsSunk;
             if (o.BlueKills > o.RedKills) blueWins++;
             else if (o.RedKills > o.BlueKills) redWins++;
             if (o.DecisiveEnd) decisiveEnds++;
@@ -236,6 +254,8 @@ public static class ValidationMatrix
             RedLanded = redLanded,
             BlueGroundKills = blueGroundKills,
             RedGroundKills = redGroundKills,
+            BlueShipsSunk = blueShipsSunk,
+            RedShipsSunk = redShipsSunk,
             Weapons = weaponOutcomes,
             ShotRecords = allShots, // F0: the pooled shot records for the endgame report
         };
@@ -245,7 +265,8 @@ public static class ValidationMatrix
     /// Compare the aggregate against its bands (the engagement's documented bands by
     /// default; an explicit <paramref name="bands"/> for tests): one check per banded
     /// quantity (kill rates, the decisiveness threshold, the direction pin, the
-    /// time-to-kill band, the C4 ground-kill rate, and each banded weapon's Pk), plus the
+    /// time-to-kill band, the C4 ground-kill rate, the I2 ship-kill rate, and each banded
+    /// weapon's Pk), plus the
     /// dead-weapon guard
     /// (T4.1d): a catalog weapon that fired but never *damaged* a target fails, banded or
     /// not. An
@@ -292,6 +313,16 @@ public static class ValidationMatrix
             checks.Add(new("Ground kill rate", gk.Contains(a.BlueGroundKillRate),
                 $"{a.BlueGroundKillRate.ToString("0.###", inv)} sites/battle in {gk.Describe()} " +
                 $"(Blue destroyed {a.BlueGroundKills} ground units)"));
+        }
+
+        // I2 naval strike: the ship-kill rate (ships sunk per battle) — the naval mission
+        // metric. Optional: the non-naval engagements leave it unbanded (no check), the
+        // naval-strike engagement bands it.
+        if (bands.ShipKillRate is { } sk)
+        {
+            checks.Add(new("Ship kill rate", sk.Contains(a.BlueShipKillRate),
+                $"{a.BlueShipKillRate.ToString("0.###", inv)} ships/battle in {sk.Describe()} " +
+                $"(Blue sank {a.BlueShipsSunk} ships)"));
         }
 
         foreach (var (weapon, range) in bands.WeaponPk)

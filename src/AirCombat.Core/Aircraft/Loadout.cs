@@ -108,12 +108,13 @@ public sealed class Loadout
 
     /// <summary>
     /// Whether the aircraft can fight air-to-air: guns or any *air-to-air* missile with
-    /// rounds left. Anti-radiation missiles are SEAD (ground-attack) weapons and bombs
-    /// (C5) are area-delivery ground weapons — the same filter the weapon-envelope check
-    /// applies — so a jet carrying only ARMs or only bombs has no air fight left and
-    /// counts as weapons-dry (C1's weapons-expended RTB trigger reads this).
+    /// rounds left. Anti-radiation missiles are SEAD (ground-attack) weapons, bombs
+    /// (C5) are area-delivery ground weapons, and anti-ship missiles (I2) are surface-
+    /// attack weapons — the same filter the weapon-envelope check applies — so a jet
+    /// carrying only ARMs, only bombs, or only AShMs has no air fight left and counts as
+    /// weapons-dry (C1's weapons-expended RTB trigger reads this).
     /// </summary>
-    public bool HasAirToAirWeapons => GunAmmo > 0 || Missiles.Any(ml => ml.Count > 0 && !ml.Type.IsAntiRadiation && !ml.Type.IsBomb);
+    public bool HasAirToAirWeapons => GunAmmo > 0 || Missiles.Any(ml => ml.Count > 0 && !ml.Type.IsAntiRadiation && !ml.Type.IsBomb && !ml.Type.IsAntiShip);
 
     /// <summary>
     /// The first anti-radiation missile type (an ARM) with rounds left, or null if the
@@ -123,6 +124,16 @@ public sealed class Loadout
     /// </summary>
     public MissileType? GetAntiRadiation() =>
         Missiles.FirstOrDefault(ml => ml.Count > 0 && ml.Type.IsAntiRadiation)?.Type;
+
+    /// <summary>
+    /// The first anti-ship missile type (an AShM) with rounds left, or null if the
+    /// aircraft carries none (I2: the naval-strike role). Like <see cref="GetAntiRadiation"/>,
+    /// this filters on the type's own <see cref="MissileType.IsAntiShip"/> flag, so a new
+    /// AShM is a data file; the pilot's side action
+    /// (<c>PilotWeaponEmployment.TryAntiShip</c>) picks the ship to fire it at.
+    /// </summary>
+    public MissileType? GetAntiShip() =>
+        Missiles.FirstOrDefault(ml => ml.Count > 0 && ml.Type.IsAntiShip)?.Type;
 
     /// <summary>
     /// The bomb types (C5: the DEAD area weapons) carried with rounds left, in loadout

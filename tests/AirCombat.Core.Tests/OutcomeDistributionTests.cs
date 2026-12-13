@@ -6,7 +6,7 @@ namespace AirCombat.Core.Tests;
 
 /// <summary>
 /// T3.5(e): the validation matrix as a Slow canary — the canonical matchups (the three
-/// pure-air legs plus the C4 combined-arms SEAD leg), 100
+/// pure-air legs, the C4 combined-arms SEAD leg, and the I2 naval-strike leg), 100
 /// seeds each (base 1000 — the T3.4(d2) canary's seed range). Each seed's battle is
 /// deterministic (the unit-(b) golden pins same-seed ⇒ same battle, across platforms), so
 /// the 100-seed aggregate is a *fixed* number. Two references are checked against it
@@ -159,12 +159,41 @@ namespace AirCombat.Core.Tests;
 /// reshuffle did not keep its F5 damaging hit; dead at both cadences now, pinned as a known
 /// failure — the C1/C2/C7 dynamics-dependence). The bands were re-derived a seventeenth
 /// time; the pins at both cadences re-measured at the boundary.</para>
+///
+/// <para>I2 (armed, damageable ships — the naval-strike half of C4, the second I unit) is
+/// <b>not</b> an epoch-boundary re-derivation: the ship-scoped fuze-vs-terrain guard
+/// touches no air leg, the golden is unchanged, and the four existing legs stand
+/// byte-identical — their bands and pins do not move. What I2 adds is the <b>fifth
+/// leg</b> (<c>Fa18FvSurfaceGroup</c>), whose bands are its own first-measurement ±20%
+/// bands: an 8× F/A-18F strike package vs three armed Red ships (frigate / corvette /
+/// destroyer, 8/4/8 area-defence SAMs) on the english-channel map. The measured
+/// character (100 seeds): <b>a stand-off salvo that buys one hull — at the price of the
+/// package's edge</b>. The whole 16-round salvo commits on the <i>nearest</i> hull (the
+/// side action's best-contact scan does not re-target while a ship lives): the corvette
+/// sinks — <b>exactly one ship per battle at both cadences</b> (100/100, 20/20) — while
+/// the overkill tail dies on the corpse (1 467 of the 1 600 gate-predicted shots expire
+/// short of the fuze gate; the 133 that close yield 100 damaging hits — all sinks: the
+/// lethal radius equals the 30 m proximity fuze, so no AShM wound class exists,
+/// Damaging = Kills = 100, Pk 0.0625). The cost side is the defended sea area's teeth:
+/// the ships' area-defence SAMs (the generic "SAM", 20 rounds — 8/4/8 — + the 60 s
+/// reload) shoot <b>3.34 jets per battle</b> (334/6 125, Pk 0.0545) — the package pays
+/// ~42% of its strength for the mission kill (0W / 96L / 4T by kills, 2 decisive ends,
+/// 12 crashes / 87 landings; the Blue kill rate is the structural [0, 0] pin of the
+/// one-sidedness, the ship-kill rate the mission metric). The <b>ship SAM anchor
+/// closes</b> (0.0545 ∈ [0.009, 0.057] — the Vietnam SA-2/SA-3 series reused: the ship
+/// SAM is the same generic catalog type engaging the same target class; it opens by 0.8%
+/// at the 20-seed subset, 0.0575, pinned subset-only — sampling scatter, the nightly run
+/// is the authority); the AGM-84D is banded, not anchored (the Falklands 1982
+/// air-launched Exocet record — 5 fired / 3 hit / 2 sunk — is a hit record at n=5 whose
+/// quantity mapping is ambiguous; the C5 dropped-SAM-band precedent governs). The guard
+/// is clean at both cadences (both weapons kill — no dead-weapon trip). The fifth
+/// leg's pins are re-derived from its first measurement (never hand-edited).</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 ///
 /// <para><b>Cadence (J5).</b> The seed count is the cadence's: 20 for the PR subset
 /// (seeds 1000–1019), 100 for the nightly baseline. The expected failing sets live in
 /// <see cref="MatrixPins"/>, keyed by seed count — the run reads
-/// <c>AIRCOMBAT_MATRIX_SEEDS</c> (default 100), so the same four tests serve both jobs
+/// <c>AIRCOMBAT_MATRIX_SEEDS</c> (default 100), so the same five tests serve both jobs
 /// without a second copy or a second code path.</para>
 /// </summary>
 public class OutcomeDistributionTests
@@ -185,6 +214,10 @@ public class OutcomeDistributionTests
     public void F15Ex_Vs_Sam_Network_The_Aggregate_Stays_In_Band() =>
         Assert_InBand(CanonicalEngagements.F15ExvSamNetwork);
 
+    [Fact, Trait("Category", "Slow")]
+    public void Fa18F_Vs_Surface_Group_The_Aggregate_Stays_In_Band() =>
+        Assert_InBand(CanonicalEngagements.Fa18FvSurfaceGroup);
+
     /// <summary>
     /// Run the engagement at this run's cadence (<see cref="MatrixPins.Seeds"/>) and assert
     /// (1) the set of failing regression-guard checks is exactly the pinned one and (2) the
@@ -199,7 +232,11 @@ public class OutcomeDistributionTests
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         var catalog = TestData.MissileCatalog();
 
-        var aggregate = ValidationMatrix.Run(engagement, roster, catalog, MatrixPins.Seeds);
+        // The map loader (I2): the naval leg names its map (english-channel) — the tests
+        // resolve it (Core is location-agnostic). The era-default legs name no map, so
+        // the loader is never called for them.
+        var aggregate = ValidationMatrix.Run(engagement, roster, catalog, MatrixPins.Seeds,
+            mapLoader: engagement.Map is null ? null : TestData.MapLoader());
 
         var guardChecks = ValidationMatrix.Check(aggregate);
         var failedGuards = guardChecks.Where(c => !c.Pass).Select(c => c.Check).OrderBy(n => n).ToArray();

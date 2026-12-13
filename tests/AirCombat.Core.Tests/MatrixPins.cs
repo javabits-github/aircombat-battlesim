@@ -148,6 +148,28 @@ internal static class MatrixPins
                 // stand-off salvo kills the battery before it fires — a documented gap).
                 Anchors: ["Anchor Pk (AGM-88C)", "Anchor Pk (SAM)"]),
 
+            // F/A-18F strike package vs surface group (the I2 naval-strike leg).
+            [(FullSeeds, CanonicalEngagements.Fa18FvSurfaceGroup.Name)] = new(
+                // Track I epoch (100 seeds): the leg's first measurement — the guard is
+                // clean. The salvo's economics (exactly one hull per battle, 100/100 —
+                // the whole 16-round salvo commits on the nearest hull, the rest dies on
+                // the corpse) and the ship-SAM attrition (3.34 jets/battle, 334/6125)
+                // both sit inside their first-measurement ±20% bands, as do the AGM-84D
+                // Pk (0.0625 — every damaging hit sinks, Damaging = Kills = 100: the
+                // lethal radius equals the 30 m proximity fuze, so no AShM wound class
+                // exists; the dilution is the 1 467-shot short-expiry tail) and the
+                // ship SAM Pk (0.0545). No dead
+                // weapon (both weapons kill). The TTFK band (411.8 s median — the first
+                // kill is an aircraft kill: the ship-SAM attrition) holds. Re-derived
+                // from this run's found set (never hand-edited).
+                Guards: [],
+                // The SAM anchor CLOSES at the nightly cadence (0.0545 ∈ [0.009, 0.057] —
+                // the ship SAM is the same generic "SAM" catalog type the Vietnam anchor
+                // describes, engaging the same target class); the AGM-84D is banded, not
+                // anchored (the Falklands n=5 quantity ambiguity — documented qualitatively,
+                // not bent into a range). The leg's one anchor holds: the set is empty.
+                Anchors: []),
+
             // --- The PR subset (20 seeds: 1000–1019) ---------------------------------
             // These are the same measurement at a fifth of the sample, so the subset is
             // coarser than the nightly baseline: its found sets carry 20-battle sampling
@@ -224,5 +246,19 @@ internal static class MatrixPins
             [(PrSubsetSeeds, CanonicalEngagements.F15ExvSamNetwork.Name)] = new(
                 Guards: [],
                 Anchors: ["Anchor Pk (AGM-88C)", "Anchor Pk (SAM)"]),
+
+            [(PrSubsetSeeds, CanonicalEngagements.Fa18FvSurfaceGroup.Name)] = new(
+                // Track I epoch (20 seeds): the guard is clean — the same character as the
+                // nightly authority (exactly one hull per battle, 20/20; the AGM-84D Pk is
+                // identical at 0.0625 — the salvo's geometry is fixed; the Red kill rate
+                // 3.55 and the TTFK 433.3 s sit inside their ±20% bands; the ship SAM Pk
+                // 0.0575 — 71/1235 — inside its band too).
+                Guards: [],
+                // The SAM anchor opens by 0.8% at the subset (0.05749 over the 0.057
+                // ceiling — sampling scatter on a fifth of the sample; the nightly
+                // authority's 0.0545 closes it; the AIM-120D subset-scatter precedent —
+                // the nightly run is the authority). Re-derived from this run's found
+                // set (never hand-edited).
+                Anchors: ["Anchor Pk (SAM)"]),
         };
 }

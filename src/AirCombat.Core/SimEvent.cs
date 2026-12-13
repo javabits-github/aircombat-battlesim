@@ -45,6 +45,13 @@ public enum SimEventType
     /// bailed out — a mission kill, not a shoot-down.
     /// </summary>
     Ejected,
+    /// <summary>
+    /// A ship was sunk (I2): its integrity crossed zero under weapon fire — the
+    /// message names the ship and its killer. The ship is removed from the battle's
+    /// living picture (<see cref="BattleSimulation.Ships"/> keeps the wreck for the
+    /// record, <see cref="Ship.Alive"/> is false).
+    /// </summary>
+    Sunk,
 }
 
 /// <summary>A timestamped battle event, used for the log and for tests.</summary>

@@ -240,6 +240,40 @@ public static class ExternalAnchorCatalog
         TimeToFirstKill = null, // no published SEAD time-to-first-kill reference — banded only (the regression guard)
     };
 
+    /// <summary>
+    /// F/A-18F strike package vs surface group (naval strike, I2) — the naval-strike half
+    /// of C4. One published reference anchors the leg: the <b>ship SAM</b> reuses the
+    /// Vietnam SA-2/SA-3 series (the same generic "SAM" catalog type the ground sites
+    /// carry, engaging the same target class — aircraft; the era caveat the SEAD leg
+    /// documents applies verbatim: the model's SAM is a modern battery against a
+    /// fast-transiting package, not a 1965 SA-2 against slower aircraft). The <b>AGM-84D
+    /// is banded, not anchored</b>: the closest published record — the Falklands 1982
+    /// air-launched Exocet record (five fired, three hits, two ships sunk: the hit rate
+    /// 0.6, the sink rate 0.4, ~1.8 hits per sink — USNI/migflug) — is a hit record
+    /// against defended ships at n=5, and its quantity mapping (hits vs sinks vs the
+    /// model's per-shot kill) is ambiguous; the dropped-SAM-band precedent (C5: a
+    /// published quantity that does not map cleanly is documented, not bent into a range)
+    /// governs — the Falklands record is cited qualitatively in docs/validation.md, and
+    /// the measured Pk carries a ±20% regression band instead of a fabricated anchor. The
+    /// kill-ratio anchor is retired (a one-sided battle has no air-side exchange ratio);
+    /// no loss-exchange anchor (the C4 loss-exchange field is ground-specific, and no
+    /// published aircraft-lost-per-ship-sunk reference exists).
+    /// </summary>
+    public static readonly ExternalAnchors Fa18FvSurfaceGroup = new()
+    {
+        Engagement = "Fa18FvSurfaceGroup",
+        WeaponPk = new Dictionary<string, Anchor>
+        {
+            ["SAM"] = new(new Band { Min = 0.009, Max = 0.057 },
+                "Vietnam SAM effectiveness (Momyer, Air Power in Three Wars): SA-2/SA-3 5.7% (1965) to 0.9% (1968), 1.15% (Linebacker II) — the published spread's ends; the ship SAM is the same generic type"),
+            // AGM-84D: banded, not anchored — the Falklands Exocet record (5 fired / 3 hit /
+            // 2 sunk) is a hit record at n=5 whose quantity mapping is ambiguous; documented
+            // qualitatively (see the entry summary + docs/validation.md), not bent into a range.
+        },
+        KillRatio = null, // retired: a one-sided battle has no air-side exchange ratio
+        TimeToFirstKill = null, // no published naval-strike time-to-first-kill reference — banded only
+    };
+
     /// <summary>All anchors, in the order of <see cref="CanonicalEngagements.All"/>.</summary>
     public static IReadOnlyList<ExternalAnchors> All { get; } = new[]
     {
@@ -247,6 +281,7 @@ public static class ExternalAnchorCatalog
         SpitfirevBf109,
         F22vSu35,
         F15ExvSamNetwork,
+        Fa18FvSurfaceGroup,
     };
 
     /// <summary>The anchors for the named engagement (throws if unknown).</summary>

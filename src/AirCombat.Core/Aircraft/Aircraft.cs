@@ -142,6 +142,20 @@ public sealed class Aircraft : IEntity
     public List<Sensors.Contact> GroundContacts { get; set; } = new();
 
     /// <summary>
+    /// Surface ships the aircraft's own radar detects (I2 — the naval-strike picture).
+    /// Kept <i>separate</i> from <see cref="OwnContacts"/>/<see cref="Contacts"/> on the
+    /// same principle as <see cref="GroundContacts"/>: ships are not aircraft, so they
+    /// never feed the air-to-air logic or the data link — only the anti-ship side action
+    /// reads this list. The detection is a pure function of geometry (range + LOS; no
+    /// sensor-noise draw), so it keeps the battle deterministic — the SEAD loop's
+    /// template. Unlike a ground emitter, a ship needs no radar of its own to be seen:
+    /// the return is off the <i>hull</i> (its radar cross-section, clutter-scaled by
+    /// <see cref="Tuning.Naval.SurfaceRcsFactor"/>), so a dark ship is still detectable.
+    /// The ship moves, so the contact carries its exact velocity (no noise draw).
+    /// </summary>
+    public List<Sensors.Contact> SeaContacts { get; set; } = new();
+
+    /// <summary>
     /// The ids of enemy aircraft that have a live long-range (radar-guided, air-launched)
     /// missile this aircraft launched at. Rebuilt every tick by the data link from the live
     /// missile list, so it can never drift out of sync with the world. A target leaves the

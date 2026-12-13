@@ -1,5 +1,6 @@
 using AirCombat.Core;
 using AirCombat.Core.Air;
+using AirCombat.Core.Entities;
 using AirCombat.Core.Ground;
 using AirCombat.Core.Squadrons;
 using AirCombat.Core.Validation;
@@ -11,8 +12,9 @@ namespace AirCombat.Core.Tests;
 /// T3.5(a): the canonical engagement definitions. Pins the deployment geometry (the
 /// F-16vMiG-29 must stay bit-identical to the T3.4(d2) canary's inline builder), the
 /// fielding (the three pure-air legs 8v8 with the right airframes and loads, no
-/// ground/ship; the C4 combined-arms leg one-sided — a strike package against a ground
-/// deployment), and the build contract (roster resolution, determinism at t=0).
+/// ground/ship; the C4 combined-arms legs one-sided — the SEAD leg a strike package
+/// against a ground deployment, the I2 naval leg against a surface group), and the
+/// build contract (roster resolution, determinism at t=0).
 /// </summary>
 public class CanonicalEngagementTests
 {
@@ -149,6 +151,77 @@ public class CanonicalEngagementTests
         // The cap is raised above the modern default: the ~390 km transit + the fuel-bingo
         // RTB home leg needs the extra time (the 25k default left the package loitering).
         Assert.Equal(45_000, engagement.MaxTicks);
+    }
+
+    [Fact]
+    public void Fa18FvSurfaceGroup_Is_A_One_Sided_Naval_Strike()
+    {
+        // I2's naval-strike leg (the C4 combined-arms half on water): the F/A-18F strike
+        // package (Blue) against three armed Red ships on the english-channel maritime
+        // map — the defending side fields ships only, no aircraft, no ground units. The
+        // package's engage point is the surface group's centroid (the defended sea area).
+        var engagement = CanonicalEngagements.Fa18FvSurfaceGroup;
+        var scenario = engagement.CreateScenario(Roster, Catalog, seed: 42, TestData.MapLoader());
+        var sim = scenario.Build();
+
+        // One-sided fielding: 8 Blue F/A-18F (the canonical 2×4 deployment), no Red aircraft.
+        Assert.Equal(8, sim.Aircraft.Count);
+        Assert.Equal(8, sim.Aircraft.Count(a => a.Faction == Faction.Blue));
+        Assert.Equal(0, sim.Aircraft.Count(a => a.Faction == Faction.Red));
+        Assert.All(sim.Aircraft, a => Assert.Equal("F/A-18F Super Hornet", a.Model.Name));
+        Assert.Empty(sim.GroundUnits);
+
+        // The surface group: three armed Red ships — each carries the generic "SAM" area
+        // defence with its full magazine and runs its fire-control radar (the scenario's
+        // armed-ship wiring). The magazines are 8/4/8 (frigate/corvette/destroyer).
+        Assert.Equal(3, sim.Ships.Count);
+        Assert.All(sim.Ships, s =>
+        {
+            Assert.Equal(Faction.Red, s.Faction);
+            Assert.True(s.Alive);
+            Assert.NotNull(s.Sam); // armed — the generic SAM type
+            Assert.Equal(RadarState.Search, s.RadarState); // radar on — the picture exists
+            Assert.Equal(s.MaxMissiles, s.Missiles); // the magazine starts full
+        });
+        Assert.Equal(new[] { 8, 4, 8 }, sim.Ships.Select(s => s.MaxMissiles).ToArray());
+        Assert.Equal(new[] { "Red Frigate", "Red Corvette", "Red Destroyer" },
+            sim.Ships.Select(s => s.Name).ToArray());
+
+        // The explicit AShM strike load (I2): 2× AGM-84D per jet — the airframe's default
+        // AAM load is replaced (the package is a strike platform). The gun stays loaded,
+        // so HasAirToAirWeapons holds and the C1 dry-wing RTB does not fire.
+        Assert.All(sim.Aircraft, a =>
+        {
+            Assert.Equal(new[] { "AGM-84D" }, MissileNames(a));
+            Assert.Equal(2, a.Loadout.Missiles.Single(ml => ml.Type.IsAntiShip).Count);
+            Assert.True(a.Loadout.GunAmmo > 0);
+            Assert.True(a.Loadout.HasAirToAirWeapons);
+        });
+
+        // The engage point is the surface group's centroid (the defended sea area), not
+        // the box center: ((212.5+217.5+222.5)/3, (212.5+202.5+222.5)/3, CenterAltitude) km.
+        var centroid = new Vec3(652_500 / 3.0, 637_500 / 3.0, 9_000);
+        Assert.All(scenario.Squadrons, s =>
+        {
+            Assert.Equal(OrderKind.Engage, s.Order.Kind);
+            Assert.Equal(centroid, s.Order.Point);
+        });
+
+        // The cap matches the SEAD leg (45k): the ~233 km transit + the AShM fly-out +
+        // the fuel-bingo RTB home leg need the time.
+        Assert.Equal(45_000, engagement.MaxTicks);
+        Assert.Equal("english-channel", engagement.Map);
+    }
+
+    [Fact]
+    public void A_Mapped_Engagement_Without_A_Loader_Fails_Descriptively()
+    {
+        // Core is location-agnostic: the naval leg names its map, so building it with no
+        // mapLoader must fail with an error that names the map and the fix.
+        var ex = Assert.Throws<InvalidOperationException>(
+            () => CanonicalEngagements.Fa18FvSurfaceGroup.CreateScenario(Roster, Catalog, seed: 1));
+        Assert.Contains("english-channel", ex.Message);
+        Assert.Contains("map", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     // --- fielding ---------------------------------------------------------------

@@ -83,6 +83,19 @@ public sealed class MissileType
     public bool IsAntiRadiation { get; init; }
 
     /// <summary>
+    /// Whether this missile is an <b>anti-ship</b> weapon (I2): its designated targets are
+    /// surface ships. The flag drives the employment side — the pilot's anti-ship side
+    /// action (<c>PilotWeaponEmployment.TryAntiShip</c>) fires it at radar-detected ships
+    /// inside the launch envelope, and the weapon choice keeps it out of the air-to-air
+    /// shot (like the ARM and the bomb). The missile itself is an ordinary radar-guided
+    /// type: its seeker homes on the ship's surface return exactly like an ARH on an
+    /// aircraft — the difference is the <i>target</i>, not the seeker. (Anti-ship <b>bombs</b>
+    /// are not modelled — the bomb path resolves against ground units only; a future unit
+    /// would add the waterline blast there.)
+    /// </summary>
+    public bool IsAntiShip { get; init; }
+
+    /// <summary>
     /// Whether this type is an unguided <b>bomb</b> (C5): a gravity-delivered munition
     /// released from the carrier aircraft with no motor, no guidance, and no seeker. A
     /// bomb flies a ballistic parabola under gravity (it inherits the release aircraft's

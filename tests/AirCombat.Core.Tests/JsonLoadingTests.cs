@@ -591,13 +591,14 @@ public class JsonLoadingTests
             "F3 makes the class a per-type decision — declare it explicitly.");
 
         // The F3 assignment: one continuous-rod (the AIM-120D — the closed anchor's class,
-        // keeping its Pk bit-identical), six blast (the SAM/ARM/bomb family — the SEAD leg's
-        // classes), the remaining 22 fragmentation (the AAM class whose cubic tail is the
+        // keeping its Pk bit-identical), seven blast (the SAM/ARM/bomb family — the SEAD leg's
+        // classes — plus the I2 AGM-84D anti-ship missile, a blast warhead against a hull),
+        // the remaining 22 fragmentation (the AAM class whose cubic tail is the
         // F3 lever). Reclassifying a file is a model change: re-run the validation matrix
         // and re-pin (the Track-F rule).
         Assert.Equal(22, counts.GetValueOrDefault(WarheadClass.Fragmentation));
         Assert.Equal(1, counts.GetValueOrDefault(WarheadClass.ContinuousRod));
-        Assert.Equal(6, counts.GetValueOrDefault(WarheadClass.Blast));
+        Assert.Equal(7, counts.GetValueOrDefault(WarheadClass.Blast));
     }
 
     [Fact]
@@ -611,12 +612,12 @@ public class JsonLoadingTests
     {
         var dir = TestData.MissilesDataDir();
         var files = Directory.GetFiles(dir, "*.json");
-        // The repo ships 29 missile types (four generic + twenty-five named, incl. five
-        // cold-war early missiles and the C5 named ARMs + bombs); pin the set so a dropped
-        // file is caught.
+        // The repo ships 30 missile types (four generic + twenty-six named, incl. five
+        // cold-war early missiles, the C5 named ARMs + bombs, and the I2 AGM-84D
+        // anti-ship missile); pin the set so a dropped file is caught.
         var catalog = MissileTypeLoader.LoadDirectory(dir);
-        Assert.Equal(29, catalog.Missiles.Count);
-        Assert.Equal(29, files.Length);
+        Assert.Equal(30, catalog.Missiles.Count);
+        Assert.Equal(30, files.Length);
         var names = catalog.Missiles.Select(m => m.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
         var expected = new[]
         {
@@ -628,6 +629,8 @@ public class JsonLoadingTests
             // C5: the named anti-radiation missiles (the HARM family + the Kh-31P) and the
             // unguided/cluster bombs (the generic arm.json stand-in is gone).
             "AGM-88C", "AGM-88E", "Kh-31P", "CBU-87", "Mk-82",
+            // I2: the anti-ship missile (the naval-strike leg's AShM).
+            "AGM-84D",
         }.OrderBy(n => n, StringComparer.Ordinal).ToArray();
         Assert.Equal(expected, names);
 

@@ -332,6 +332,13 @@ public sealed record EngagementBands
     /// </summary>
     public Band? GroundKillRate { get; init; }
 
+    /// <summary>
+    /// The ship-kill rate band (I2 naval strike: Red ships sunk by Blue weapons per
+    /// battle — the naval mission metric), or null if this engagement is not banded on it
+    /// (every other leg fields no ships).
+    /// </summary>
+    public Band? ShipKillRate { get; init; }
+
     /// <summary>Per-weapon Pk bands (by weapon name), or empty if none are banded.</summary>
     public IReadOnlyDictionary<string, Band> WeaponPk { get; init; } = new Dictionary<string, Band>();
 }
@@ -555,6 +562,51 @@ public static class ValidationBands
         },
     };
 
+    /// <summary>
+    /// F/A-18F strike package vs surface group (naval strike, I2) — the naval-strike half
+    /// of C4, measured at the Track I epoch (the second I unit, after I1). The character:
+    /// <b>a stand-off salvo that buys one hull — at the price of the package's edge</b>.
+    /// The package launches its AShMs from stand-off (the 120 km envelope) and the whole
+    /// 16-round salvo commits on the <i>nearest</i> hull (the side action's best-contact
+    /// scan does not re-target while a ship lives): the corvette sinks — <b>exactly one
+    /// ship per battle at both cadences</b> (100/100, 20/20) — while the rest of the
+    /// defended group survives (the overkill tail dies on the corpse: 1 467 of the 1 600
+    /// shots the gate predicted to hit expire short of the fuze gate; the 133 that close on
+    /// it yield 100 damaging hits — all inside the lethal radius, which equals the 30 m
+    /// proximity fuze, so every fuze success is a sink and no AShM wound class exists,
+    /// Damaging = Kills = 100).
+    /// The cost side is the defended sea area's teeth: the ships' area-defence SAMs (the
+    /// generic "SAM", 20 rounds — 8/4/8 — + the 60 s reload) shoot <b>3.34 jets per battle</b> — the
+    /// package pays ~42% of its strength for the mission kill (the leg's RedKillRate is
+    /// attrition, not an air fight). The Blue kill rate is the structural [0, 0] pin of
+    /// the one-sidedness (Red fields no aircraft); the ship-kill rate is the mission
+    /// metric. The ship SAM's Pk (0.0545, 334/6125) lands <b>inside</b> the published
+    /// Vietnam SA-2/SA-3 spread [0.009, 0.057] — the anchor closes at the nightly
+    /// cadence (it opens by 0.8% on the 20-seed slice — sampling scatter, the nightly
+    /// run is the authority). The AGM-84D is banded, not anchored: the Falklands 1982
+    /// air-launched Exocet record (5 fired / 3 hit / 2 sunk) is a hit record at n=5 whose
+    /// quantity mapping is ambiguous — cited qualitatively (docs/validation.md), the
+    /// dropped-SAM-band precedent governs. 0W / 96L / 4T by kills (the Red "wins" are the
+    /// attrition side's), 2 decisive ends, 12 crashes / 87 landings. The same ±20% rule,
+    /// character-preserving, on the measured baseline.
+    /// </summary>
+    public static readonly EngagementBands Fa18FvSurfaceGroup = new()
+    {
+        Engagement = "Fa18FvSurfaceGroup",
+        BlueKillRate = new Band { Min = 0, Max = 0 },              // baseline 0.0 — structural: Red fields no aircraft (the one-sidedness pin; holds at both cadences)
+        RedKillRate = new Band { Min = 2.672, Max = 4.008 },       // baseline 3.34 (±20%) — the ship-SAM attrition on the package (334/100 battles; the leg's cost side — a fifth of the sample lands at 3.55, in band)
+        MinKillRatio = 1.0,                                        // no decisiveness requirement — the one-sided engagement has no kill-ratio to band (Blue 0; the mission metric carries the check)
+        BlueMustNotLose = false,                                   // the strike mission is not a dominance pin — the ship-kill rate carries the mission check
+        TimeToFirstKill = new Band { Min = 329.44, Max = 494.16 }, // baseline 411.8 s (±20%) — the first kill is an aircraft kill: the ship SAMs' attrition (the salvo's sinks are not aircraft kills)
+        GroundKillRate = null,                                     // no ground units (the naval leg)
+        ShipKillRate = new Band { Min = 0.8, Max = 1.2 },          // baseline 1.0 ships/battle (±20%) — the mission metric: the salvo buys exactly one hull per battle (deterministic at both cadences: 100/100, 20/20)
+        WeaponPk = new Dictionary<string, Band>
+        {
+            ["AGM-84D"] = new Band { Min = 0.05, Max = 0.075 },     // baseline 0.0625 (100/1600; ±20%) — every damaging hit sinks (Damaging = Kills = 100: lethal radius = the 30 m proximity fuze, no wound class); the dilution is the short-expiry tail (1 467/1 600). Identical at both cadences (the salvo's geometry is fixed)
+            ["SAM"] = new Band { Min = 0.043624, Max = 0.065437 },  // baseline 0.054531 (334/6125; ±20%, rounded outward) — the ship SAM's area-defence Pk; inside the Vietnam anchor at the nightly cadence (the subset's 0.0575 opens it by 0.8% — sampling scatter)
+        },
+    };
+
     /// <summary>All bands, in the order of <see cref="CanonicalEngagements.All"/>.</summary>
     public static IReadOnlyList<EngagementBands> All { get; } = new[]
     {
@@ -562,6 +614,7 @@ public static class ValidationBands
         SpitfirevBf109,
         F22vSu35,
         F15ExvSamNetwork,
+        Fa18FvSurfaceGroup,
     };
 
     /// <summary>The bands for the named engagement (throws if unknown).</summary>

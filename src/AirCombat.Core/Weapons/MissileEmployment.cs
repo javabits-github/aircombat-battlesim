@@ -182,6 +182,107 @@ internal sealed class MissileEmployment
     }
 
     /// <summary>
+    /// Launch an anti-ship missile at a ship (I2): the strike path's fire gate. The
+    /// target is a <b>ship</b> (not an aircraft), so the air-to-air gate's terms (the
+    /// target's g, the IR aspect signature, the data-link engagement hold) do not apply;
+    /// what carries over is the honest-sensing rule (the gate fires on the sensor
+    /// <paramref name="targetContact"/>'s estimate), the loadout spend, the serviceable
+    /// check, and the launch-envelope geometry (the no-escape range from the energy
+    /// model, the hard launch-range cap). The anti-ship specifics:
+    /// <list type="bullet">
+    /// <item>The sea-skimmer floor (<see cref="Tuning.Naval.SeaSkimLaunchFloor"/>): a
+    /// shot taken from below the floor's altitude-over-target is refused — the missile's
+    /// dive to a sea-skimming target needs the geometry (the strike discipline's floor).</item>
+    /// <item>The target must be an enemy ship, afloat.</item>
+    /// <item>The gate is <i>fire-and-forget</i>-shaped: an AShM's seeker homes on the
+    /// ship's surface return autonomously (the same exemption an ARH gets), so a fresh
+    /// (non-coasted) radar fix cues it even below the quality bar.</item>
+    /// </list>
+    /// The construction is the shared <see cref="BuildAndLaunchShip"/> — the gate and the
+    /// fly-out agree by construction, like every other launch path.
+    /// </summary>
+    public bool TryLaunchAntiShip(Aircraft launcher, Ship target, Contact targetContact, MissileType type, double launchPct = 1.0)
+    {
+        if (target is not { Alive: true } || target.Faction == launcher.Faction) return false;
+        if (!launcher.Alive) return false;
+        if (!type.IsAntiShip) return false; // the gate is the anti-ship path's — an A2A missile is not it
+        if (launcher.Loadout.Count(type) <= 0) return false;
+        // T4.3(c): a wounded jet's launch systems are dead (the same check the air gate carries).
+        if (!launcher.MissilesServiceable) return false;
+        // I1: a radar kill — no radar-guided shots. An AShM is radar-guided fire control:
+        // a dark radar refuses it (the pilot's side action carries the same check).
+        if (type.IsRadarGuided && !launcher.RadarServiceable) return false;
+
+        // Fire gate on the sensor estimate (honest), not the true position.
+        var estPos = targetContact.EstimatedPosition;
+        var dist = (estPos - launcher.Pos).Length;
+        if (dist < 100) return false; // too close to launch (the universal floor)
+        if (dist > type.LaunchRange) return false; // the hard cap pre-check
+        var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(estPos - launcher.Pos) - launcher.Heading));
+        if (aspect > type.MaxAspect) return false;
+        // T4.3(b): the minimum launch range (warhead arming + seeker acquisition).
+        if (dist < type.MinLaunchRange) return false;
+        // The sea-skimmer floor (I2): the launch altitude over the target must clear the
+        // dive geometry the seeker's sea-skim profile demands.
+        if (launcher.Pos.Z - estPos.Z < Tuning.Naval.SeaSkimLaunchFloor) return false;
+        // Track-quality gate (the fire-and-forget shape): a coasted track is never
+        // launch-worthy; a fresh radar fix cues the autonomous seeker (the ARH exemption).
+        if (!targetContact.IsLaunchWorthy(Contact.MinQualityForSkill(launcher.Skill), type.IsFireAndForget)) return false;
+
+        // The launch envelope from the energy model (the same two-body no-escape model
+        // the air gate uses — the missile flies the same profile), with the design
+        // launch range as the hard cap and the pilot's aggressiveness scaling it.
+        // I2: the AShM's launch velocity is <b>target-directed</b> (the ARM/SAM
+        // convention — the missile is cued at the contact, not inherited along the
+        // launcher's nose): its own seeker homes on the ship's surface return
+        // autonomously, so the midcourse only needs a heading toward the estimated
+        // target. The gate and the construction (<see cref="BuildAndLaunchShip"/>)
+        // both derive the velocity from the same sensor estimate — they agree by
+        // construction, like every other launch path.
+        var targetVel = targetContact.EstimatedVelocity;
+        var launchVel = (estPos - launcher.Pos).Normalized * type.Speed;
+        var rne = MissileKinematics.NoEscapeRange(type, launcher.Pos, launchVel, estPos, targetVel, MissileKinematics.EvadeReactionTime, _sim.WeatherAt(launcher.Pos));
+        var maxLaunch = Math.Min(type.LaunchRange, Math.Max(0.0, rne)) * launchPct;
+        if (dist > maxLaunch) return false;
+
+        launcher.Loadout.Consume(type);
+        return BuildAndLaunchShip(launcher, target, targetContact, type, gatePredicted: true);
+    }
+
+    /// <summary>
+    /// The shared anti-ship construction (I2): the gate path builds the missile here —
+    /// the same initial state the no-escape gate predicted from: a <b>target-directed</b>
+    /// launch velocity at the design speed (the ARM/SAM convention — the contact cue is
+    /// the ship's estimated position, the seeker homes autonomously, and the ground-
+    /// launched SAM path uses the identical convention), so the gate and the fly-out
+    /// agree by construction. <paramref name="gatePredicted"/> records on the missile
+    /// whether the shot passed the fire gate (the gate/flyout agreement diagnostic, as
+    /// every launch path carries).
+    /// </summary>
+    private bool BuildAndLaunchShip(Aircraft launcher, Ship target, Contact targetContact, MissileType type, bool gatePredicted)
+    {
+        var est = targetContact.EstimatedPosition;
+        var vel = (est - launcher.Pos).Normalized * type.Speed;
+        var m = new Missile(_sim.NextId())
+        {
+            Type = type,
+            LauncherId = launcher.Id,
+            Faction = launcher.Faction,
+            TargetId = target.Id,
+            OriginalTargetId = target.Id,
+            LaunchTargetId = target.Id,
+            Pos = launcher.Pos,
+            Vel = vel,
+            LaunchSpeed = vel.Length,
+            Lofting = false, // a sea-skim profile: the AShM dives to the waterline, it does not loft
+            GatePredictedHit = gatePredicted,
+        };
+        _sim.Missiles.Add(m);
+        _sim.RaiseEvent(SimEventType.Launch, $"{launcher.Callsign} launches {type.Name} at {target.Name}");
+        return true;
+    }
+
+    /// <summary>
     /// Launch a SAM from a ground site at a target, if in envelope and ammo remains. The fire
     /// gate and the initial aim use the fire-control radar's *estimated* position (the contact),
     /// not the target's true state — the honest-sensing rule (mirrors <see cref="TryLaunchMissile"/>).
@@ -215,6 +316,45 @@ internal sealed class MissileEmployment
         };
         _sim.Missiles.Add(m);
         _sim.RaiseEvent(SimEventType.Launch, $"{site.Name} launches {type.Name} at {target.Callsign}");
+        return true;
+    }
+
+    /// <summary>
+    /// Launch an area-defence SAM from a ship at a target (I2): the ship's own fire
+    /// control — the same construction as the ground site's (the honest fire gate on the
+    /// radar estimate, the ammo spend, the reaction cooldown is the ship's), with the
+    /// ship's position as the launch point. The ship's area defence is an <i>area</i>
+    /// weapon against aircraft, not a point-defence interception of inbound missiles
+    /// (documented: the SAM model has no inbound-interception role).
+    /// </summary>
+    public bool TryLaunchSamFromShip(Ship ship, Contact targetContact)
+    {
+        var target = _sim.GetAircraft(targetContact.TargetId);
+        if (target is not { Alive: true } || target.Faction == ship.Faction) return false;
+        if (!ship.Alive || ship.Sam is not { } type) return false;
+        if (ship.Missiles <= 0) return false;
+
+        // Fire gate + initial aim on the radar estimate (honest), not the true state.
+        var est = targetContact.EstimatedPosition;
+        var dist = (est - ship.Pos).Length;
+        if (dist > type.LaunchRange || dist < 200) return false;
+        if (est.Z < 50 || est.Z > 25_000) return false;
+
+        var m = new Missile(_sim.NextId())
+        {
+            Type = type,
+            LauncherId = ship.Id,
+            LauncherIsGround = true, // the ship is a surface launcher: no inherited velocity, ground-path guidance
+            Faction = ship.Faction,
+            TargetId = target.Id,
+            OriginalTargetId = target.Id,
+            LaunchTargetId = target.Id,
+            Pos = ship.Pos + new Vec3(0, 0, 10),
+            Vel = (est - ship.Pos).Normalized * type.Speed,
+            LaunchSpeed = type.Speed,
+        };
+        _sim.Missiles.Add(m);
+        _sim.RaiseEvent(SimEventType.Launch, $"{ship.Name} launches {type.Name} at {target.Callsign}");
         return true;
     }
 

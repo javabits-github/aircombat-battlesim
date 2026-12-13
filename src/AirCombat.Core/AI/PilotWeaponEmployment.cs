@@ -12,20 +12,22 @@ namespace AirCombat.Core.AI;
 /// <see cref="PilotRadio"/> pattern). <i>How</i> the pilot employs its weapons: the launch
 /// envelope (the no-escape zone, the aspect / track-quality / sensor-range gates, the
 /// data-link fire-control coordination), the missile choice, the launch cooldown and the
-/// post-launch crank window (T2.1c), and the SEAD side action (T3.2(c) — ARM launches at
-/// ground emitters).
+/// post-launch crank window (T2.1c), and the side actions: SEAD (T3.2(c) — ARM launches at
+/// ground emitters), the C5 bomb release, and the I2 anti-ship strike (AShM launches at
+/// radar-detected ships).
 ///
 /// <para>The pilot owns one of these. It reads the pilot's live <see cref="Pilot.Aircraft"/>,
 /// <see cref="Pilot.LaunchRangePct"/>, <see cref="Pilot.SensorRangePct"/>, and
 /// <see cref="Pilot.IsUnconscious"/>, and owns the weapon-employment state: the launch
 /// cooldown, the post-launch crank, the per-emitter SEAD cooldown, the per-target bomb
-/// release cooldown (C5), and the current weather
+/// release cooldown (C5), the per-ship AShM cooldown (I2), and the current weather
 /// inputs to the envelope estimate. The <i>tactics</i> stay in the pilot — the Attack
 /// state's DoAttack asks this layer for the shot (<see cref="TryLaunchMissile"/>) and flies
 /// the post-launch spread itself (the radio call is the pilot's too); the envelope is also
 /// the same predicate the state machine reads to decide whether a target is worth attacking
-/// (<see cref="InWeaponEnvelope"/>). The side actions (SEAD's <see cref="TrySead"/> and the
-/// C5 bomb release <see cref="TryBomb"/>) bypass the envelope entirely — they are ground
+/// (<see cref="InWeaponEnvelope"/>). The side actions (SEAD's <see cref="TrySead"/>, the
+/// C5 bomb release <see cref="TryBomb"/>, and the I2 anti-ship strike
+/// <see cref="TryAntiShip"/>) bypass the envelope entirely — they are ground/surface
 /// weapons, not part of the air fight.</para>
 ///
 /// <para>No RNG is used in this layer (the shot's Pk rolls live in the weapons system), so
@@ -62,6 +64,14 @@ internal sealed class PilotWeaponEmployment
     private readonly Dictionary<int, double> _bombCooldown = new();
     // How long (s) the pilot waits before re-attacking the same ground target with a bomb.
     private const double BombCooldown = 60.0;
+    // I2 (naval strike): per-ship AShM launch cooldown. After the pilot launches an AShM
+    // at a ship, it does not re-launch at that same ship until this expires — enough time
+    // for the missile to reach it and hit or miss (the same "let the weapon arrive"
+    // discipline the bomb cooldown carries). Keyed by ship id; pure bookkeeping (no RNG),
+    // so the battle stays deterministic.
+    private readonly Dictionary<int, double> _antiShipCooldown = new();
+    // How long (s) the pilot waits before re-engaging the same ship with an AShM.
+    private const double AntiShipCooldown = 60.0;
     // The current weather sensor factor (updated each tick from the sim's weather). The
     // pilot's own radar range is Model.RadarRange * this; it is the reference for the
     // sensor-range launch gate (honest sensing: the pilot knows its own radar, not the
@@ -225,6 +235,59 @@ internal sealed class PilotWeaponEmployment
     }
 
     /// <summary>
+    /// I2 (the naval-strike side action): if the aircraft carries an AShM and its radar
+    /// holds an enemy surface ship inside the launch envelope, fire one at it — subject to
+    /// a per-ship cooldown so we do not spam. Like <see cref="TrySead"/> and
+    /// <see cref="TryBomb"/> this is a <i>side action</i>: it does not interrupt the pilot's
+    /// air task (the jet keeps its state and target — a strike package that happens to
+    /// detect its target shoots; it does not break off the mission to aim).
+    ///
+    /// <para>The picture is <see cref="Aircraft.SeaContacts"/> — the ships the radar
+    /// detects off their hulls (the return needs no ship radar of its own, and the pilot
+    /// acts on its <i>estimate</i>, never on truth — the honest-sensing rule). An
+    /// unconscious pilot (G-LOC) does not launch offensive weapons; a radar kill (I1)
+    /// refuses a radar-guided AShM (the gate carries the same check — decision/gate
+    /// agreement). Among in-envelope ships it prefers the one the dive solution is
+    /// comfortable with (a contact at or below the strike ceiling — inert for a
+    /// sea-skimming ship, whose Z ≈ 0 always qualifies; doctrine made explicit, matching
+    /// the <see cref="Tuning.Naval.StrikeCeiling"/> doc), then the nearest. The launch
+    /// itself carries the strike geometry (the sea-skimmer floor, the no-escape envelope —
+    /// <c>WeaponsSystem.TryLaunchAntiShip</c>), so a side-action scan that the gate
+    /// refuses simply retries next tick (no cooldown set on a failed launch).</para>
+    /// </summary>
+    internal void TryAntiShip(BattleSimulation sim)
+    {
+        if (_pilot.IsUnconscious) return;
+        var a = _pilot.Aircraft;
+        var type = a.Loadout.GetAntiShip();
+        if (type is null) return; // no AShM carried — not a strike platform
+        // I1: a radar kill — no radar-guided shots (the gate carries the same check).
+        if (type.IsRadarGuided && !a.RadarServiceable) return;
+
+        Contact? best = null;
+        var bestScore = double.MaxValue;
+        foreach (var c in a.SeaContacts)
+        {
+            var s = sim.GetShip(c.TargetId);
+            if (s is not { Alive: true } || s.Faction == a.Faction) continue;
+            var dist = (c.EstimatedPosition - a.Pos).Length;
+            if (dist < 100 || dist > type.LaunchRange) continue; // outside the launch envelope
+            var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(c.EstimatedPosition - a.Pos) - a.Heading));
+            if (aspect > type.MaxAspect) continue;
+            // Strike discipline (I2): prefer the dive-friendly contact, then the nearest.
+            var score = (c.EstimatedPosition.Z <= Tuning.Naval.StrikeCeiling ? 0.0 : 1e6) + dist;
+            if (score < bestScore) { best = c; bestScore = score; }
+        }
+        if (best is null) return;
+
+        var shipId = best.TargetId;
+        if (_antiShipCooldown.TryGetValue(shipId, out var until) && sim.Time < until)
+            return; // still cooling down on this ship
+        if (sim.Weapons.TryLaunchAntiShip(a, sim.GetShip(shipId)!, best, type, _pilot.LaunchRangePct))
+            _antiShipCooldown[shipId] = sim.Time + AntiShipCooldown;
+    }
+
+    /// <summary>
     /// The closed-form ballistic release solution (C5): where a bomb released from
     /// <paramref name="pos"/> with velocity <paramref name="vel"/> lands. Solves
     /// <c>z₀ + v_z·t − ½g·t² = terrain</c> for the fall time and evaluates the parabola
@@ -254,10 +317,11 @@ internal sealed class PilotWeaponEmployment
         var a = _pilot.Aircraft;
         var dist = (c.EstimatedPosition - a.Pos).Length;
         var aspect = AspectToContact(c);
-        // Anti-radiation missiles are SEAD (ground) weapons, and bombs (C5) are
-        // gravity-delivered area weapons — neither is air-to-air: they do not put an
-        // aircraft target "in weapon envelope" for the air fight (see ChooseWeapon).
-        return a.Loadout.Missiles.Any(ml => !ml.Type.IsAntiRadiation && !ml.Type.IsBomb && InEnvelope(ml.Type, c, dist, aspect))
+        // Anti-radiation missiles are SEAD (ground) weapons, bombs (C5) are
+        // gravity-delivered area weapons, and anti-ship missiles (I2) are surface-attack
+        // weapons — none of them is air-to-air: they do not put an aircraft target "in
+        // weapon envelope" for the air fight (see ChooseWeapon).
+        return a.Loadout.Missiles.Any(ml => !ml.Type.IsAntiRadiation && !ml.Type.IsBomb && !ml.Type.IsAntiShip && InEnvelope(ml.Type, c, dist, aspect))
             || (a.Loadout.GunAmmo > 0 && dist < 1_500 && aspect < 0.55);
     }
 
@@ -392,8 +456,11 @@ internal sealed class PilotWeaponEmployment
         // area weapons released on a ballistic solution (TryBomb) — also never a candidate
         // for the air-to-air shot: a bomb has no guidance to bring it onto a manoeuvring
         // aircraft, and dropping one "at" a fighter is not a weapon-employment decision.
+        // Anti-ship missiles (I2) are surface-attack weapons fired at ships via TryAntiShip
+        // — their seeker homes on a ship's surface return, not an aircraft's, so they are
+        // never a candidate here either (the same filter InWeaponEnvelope carries).
         return _pilot.Aircraft.Loadout.Missiles
-            .Where(ml => !ml.Type.IsAntiRadiation && !ml.Type.IsBomb && InEnvelope(ml.Type, c, dist, aspect))
+            .Where(ml => !ml.Type.IsAntiRadiation && !ml.Type.IsBomb && !ml.Type.IsAntiShip && InEnvelope(ml.Type, c, dist, aspect))
             .OrderByDescending(ml => ml.Type.LaunchRange)
             .Select(ml => ml.Type)
             .FirstOrDefault();

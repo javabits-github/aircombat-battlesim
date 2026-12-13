@@ -298,12 +298,13 @@ internal static class Program
             case "f16vmig29":
             case "spitfirevbf109":
             case "f22vsu35":
+            case "fa18fvsurfacegroup":
                 scenario = CreateCanonicalScenario(scenarioName, seed, out error);
                 break;
             default:
                 scenario = null;
                 error = $"unknown scenario '{scenarioName}' (expected 'skirmish', 'modern', 'wwii', 'coldwar', " +
-                        "'f16vmig29', 'spitfirevbf109', or 'f22vsu35')";
+                        "'f16vmig29', 'spitfirevbf109', 'f22vsu35', or 'fa18fvsurfacegroup')";
                 break;
         }
 
@@ -410,7 +411,7 @@ internal static class Program
         foreach (var engagement in CanonicalEngagements.All)
         {
             var sw = Stopwatch.StartNew();
-            var aggregate = ValidationMatrix.Run(engagement, roster, catalog, options.Seeds);
+            var aggregate = ValidationMatrix.Run(engagement, roster, catalog, options.Seeds, mapLoader: LoadMap);
             sw.Stop();
 
             Console.WriteLine();
@@ -418,6 +419,10 @@ internal static class Program
             Console.WriteLine(
                 $"  Kills: Blue {aggregate.BlueKills} / Red {aggregate.RedKills}   ratio {Inv(aggregate.KillRatio, "0.##")}   " +
                 $"battles {aggregate.BlueWins}W / {aggregate.RedWins}L / {aggregate.Ties}T   decisive ends {aggregate.DecisiveEnds}");
+            if (aggregate.BlueShipsSunk > 0 || aggregate.RedShipsSunk > 0)
+                Console.WriteLine(
+                    $"  Ships sunk: Blue {aggregate.BlueShipsSunk} / Red {aggregate.RedShipsSunk}   " +
+                    $"ship kill rate {Inv(aggregate.BlueShipKillRate, "0.###")}/battle");
             Console.WriteLine(
                 $"  Survivors: Blue {aggregate.BlueSurvivors} / Red {aggregate.RedSurvivors}   " +
                 $"crashes {aggregate.BlueCrashes} / {aggregate.RedCrashes}   landed {aggregate.BlueLanded} / {aggregate.RedLanded}   " +
@@ -550,6 +555,16 @@ internal static class Program
         return arg; // let MapLoader.Load report the missing file
     }
 
+    /// <summary>
+    /// The map loader the validation harness and the canonical-scenario builder thread to
+    /// the engagements (I2): a bare map name (an engagement's <c>Map</c> field — e.g.
+    /// "english-channel") resolves to <c>data/maps/&lt;name&gt;.json</c> via
+    /// <see cref="ResolveMapPath"/> and loads with <see cref="MapLoader"/>. Core is
+    /// location-agnostic — the engagement names its map, the caller resolves it (the same
+    /// split the roster and missile catalog carry).
+    /// </summary>
+    private static BattleArea LoadMap(string name) => MapLoader.Load(ResolveMapPath(name));
+
     /// <summary>Build the skirmish scenario, loading the Fencer model from the data directory.</summary>
     private static Scenario? CreateSkirmishScenario(int seed, out string? error)
     {
@@ -594,7 +609,8 @@ internal static class Program
             e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
         if (engagement is null)
         {
-            error = $"unknown canonical scenario '{name}' (expected f16vmig29, spitfirevbf109, or f22vsu35)";
+            error = $"unknown canonical scenario '{name}' " +
+                    $"(expected {string.Join(", ", CanonicalEngagements.All.Select(e => e.Name.ToLowerInvariant()))})";
             return null;
         }
 
@@ -612,9 +628,9 @@ internal static class Program
                 catalog = MissileCatalog.Default;
             }
             error = null;
-            return engagement.CreateScenario(roster, catalog, seed);
+            return engagement.CreateScenario(roster, catalog, seed, LoadMap);
         }
-        catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException or ArgumentException)
+        catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException or ArgumentException or InvalidDataException)
         {
             error = $"could not build the '{engagement.Name}' engagement: {ex.Message}";
             return null;

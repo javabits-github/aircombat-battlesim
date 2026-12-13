@@ -67,6 +67,23 @@ public sealed class WeaponsSystem
         => _missiles.TryLaunchSam(site, targetContact);
 
     /// <summary>
+    /// Launch an anti-ship missile at a ship (I2), if the launcher carries one and the
+    /// ship is in envelope. Delegates to <see cref="MissileEmployment"/>; the gate and the
+    /// aim use the sea-contact estimate (honest sensing), and the launch velocity is
+    /// target-directed (the ARM/SAM convention — the AShM's seeker homes autonomously).
+    /// </summary>
+    public bool TryLaunchAntiShip(Aircraft launcher, Ship target, Contact targetContact, MissileType type, double launchPct = 1.0)
+        => _missiles.TryLaunchAntiShip(launcher, target, targetContact, type, launchPct);
+
+    /// <summary>
+    /// Launch an area-defence SAM from a ship at a target, if in envelope and ammo remains
+    /// (I2). Delegates to <see cref="MissileEmployment"/>; the gate and the initial aim use
+    /// the ship's own fire-control radar estimate (honest sensing).
+    /// </summary>
+    public bool TryLaunchSamFromShip(Ship ship, Contact targetContact)
+        => _missiles.TryLaunchSamFromShip(ship, targetContact);
+
+    /// <summary>
     /// Launch an ARM at a ground emitter if the launcher carries one and the emitter is in
     /// envelope. Delegates to <see cref="AntiRadiation"/> (J1); the gate and the aim use the
     /// RWR's estimated emitter position (honest sensing).
@@ -81,10 +98,16 @@ public sealed class WeaponsSystem
     public bool TryDropBomb(Aircraft launcher, int targetId, MissileType type)
         => _bombs.TryDropBomb(launcher, targetId, type);
 
-    /// <summary>Display name of a missile's launcher (aircraft callsign or ground unit name).</summary>
+    /// <summary>
+    /// Display name of a missile's launcher (aircraft callsign, ground unit or ship name).
+    /// I2: ship-launched SAMs carry <see cref="Missile.LauncherIsGround"/> (the ground
+    /// guidance path) but their launcher is a ship — the ship lookup resolves it; the
+    /// ground/air lookups are unchanged (ids are battle-wide unique, so a ship id never
+    /// resolves as a ground unit and vice versa).
+    /// </summary>
     public string LauncherName(Missile m) =>
         m.LauncherIsGround
-            ? _sim.GetGroundUnit(m.LauncherId)?.Name ?? "ground"
+            ? _sim.GetGroundUnit(m.LauncherId)?.Name ?? _sim.GetShip(m.LauncherId)?.Name ?? "ground"
             : _sim.GetAircraft(m.LauncherId)?.Callsign ?? "?";
 
     /// <summary>
@@ -113,6 +136,10 @@ public sealed class WeaponsSystem
     /// <summary>Forwarder to <see cref="Lethality"/> (the J1 split keeps the surface here).</summary>
     internal bool ApplyMissileHitOnGround(GroundUnit target, double fuseDist, MissileType type, string sourceName)
         => _lethality.ApplyMissileHitOnGround(target, fuseDist, type, sourceName);
+
+    /// <summary>Forwarder to <see cref="Lethality"/> (the J1 split keeps the surface here).</summary>
+    internal bool ApplyMissileHitOnShip(Ship target, double fuseDist, MissileType type, string sourceName)
+        => _lethality.ApplyMissileHitOnShip(target, fuseDist, type, sourceName);
 
     /// <summary>Forwarder to <see cref="Lethality"/> (the J1 split keeps the surface here).</summary>
     internal double TerminalPk(Missile m, Aircraft target, double missDistance)

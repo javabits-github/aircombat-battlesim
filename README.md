@@ -247,7 +247,7 @@ locally; see its README).
 │   └── review-followup-plan.md # the post-review implementation plan (tracks A-D)
 ├── data/
 │   ├── aircraft/        # 34 aircraft model JSON files (modern + WWII + cold war)
-│   ├── missiles/        # 29 missile type JSON files
+│   ├── missiles/        # 30 missile type JSON files
 │   └── maps/            # 9 map JSON files (flat + heightmap)
 ├── src/
 │   ├── AirCombat.Core/  # the simulation (zero NuGet deps)

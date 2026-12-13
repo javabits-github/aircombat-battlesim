@@ -351,4 +351,50 @@ public static class Tuning
         /// </summary>
         public const double GlideRatio = 10.0;
     }
+
+    /// <summary>
+    /// The naval constants (I2 — armed, damageable ships): the <b>surface-return</b>
+    /// scaling that gives a ship's radar cross-section its detection-range weight, the
+    /// <b>sea-skimmer geometry</b> (the launch floor an anti-ship missile must fly
+    /// above to reach a ship — a sea-skimming target is hard to hit from above), and
+    /// the <b>strike-discipline ranges</b> the pilot's anti-ship side action gates on.
+    /// They are <i>new</i> model values (a deliberate I2 model change, not a B3
+    /// same-valued move): editing one re-runs the validation matrix and re-pins the
+    /// golden. The convention matches the other damage/envelope ramps
+    /// (<see cref="Subsystems"/>): representative doctrine coefficients, no published
+    /// anchor — the per-ship class data (RCS, SAM magazine) lives on the ship itself.
+    /// </summary>
+    public static class Naval
+    {
+        /// <summary>
+        /// The surface-return RCS scaling: <b>0.02</b>. A ship's radar cross-section is
+        /// enormous (a frigate is ~5 000 m² — orders of magnitude above a fighter), but
+        /// the sea-surface return is violently cluttered: the detection range scales
+        /// with RCS to the ¼ power, so the raw figure would hand a surface searcher an
+        /// unphysically long reach. The 0.02 factor folds the clutter-limited surface
+        /// search into the effective return a surface-search radar actually resolves —
+        /// the same "the physics says, the sensor says less" convention as the jamming
+        /// and clutter factors.
+        /// </summary>
+        public const double SurfaceRcsFactor = 0.02;
+
+        /// <summary>
+        /// The sea-skimmer launch floor: <b>300 m</b>. A ship presents a low, small
+        /// target near the sea surface; an anti-ship missile launched from a high
+        /// altitude must dive through the sea-skimming layer to reach it, and the
+        /// strike gate refuses a shot from below this altitude-over-target (the
+        /// engagement geometry the seeker's dive profile demands). It is the strike
+        /// discipline's floor, not the missile's own minimum launch range.
+        /// </summary>
+        public const double SeaSkimLaunchFloor = 300.0;
+
+        /// <summary>
+        /// The strike engagement's preferred altitude band, upper bound: <b>9 000 m</b>.
+        /// A strike package loiters above the SAM envelopes but low enough that the
+        /// anti-ship missile's dive to a sea-skimmer stays within its energy budget —
+        /// the side action prefers a contact this high or lower (the release geometry
+        /// the ballistic/dive solution is comfortable with).
+        /// </summary>
+        public const double StrikeCeiling = 9_000.0;
+    }
 }

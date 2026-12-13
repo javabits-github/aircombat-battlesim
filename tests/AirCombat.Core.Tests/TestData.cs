@@ -66,4 +66,41 @@ public static class TestData
     /// </summary>
     public static MissileCatalog MissileCatalog() =>
         _missileCatalog ??= MissileTypeLoader.LoadDirectory(MissilesDataDir());
+
+    /// <summary>
+    /// Locate the repo's <c>data/maps</c> directory by walking up from the test output
+    /// directory (same walk as <see cref="AircraftDataDir"/>).
+    /// </summary>
+    public static string MapsDataDir()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = new DirectoryInfo(Path.Combine(dir.FullName, "data", "maps"));
+            if (candidate.Exists) return candidate.FullName;
+        }
+        throw new DirectoryNotFoundException($"Could not locate data/maps from {AppContext.BaseDirectory}");
+    }
+
+    private static readonly Dictionary<string, BattleArea> Maps = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Load the named map from <c>data/maps</c> (cached) — the resolver for an
+    /// engagement's <see cref="AirCombat.Core.Validation.CanonicalEngagement.Map"/> field
+    /// (I2: the naval leg runs on the english-channel map). The cache keeps repeated
+    /// matrix seeds from re-reading the same file (and the same <see cref="BattleArea"/>
+    /// instance across the seeds of one run).
+    /// </summary>
+    public static BattleArea Map(string name)
+    {
+        if (Maps.TryGetValue(name, out var area)) return area;
+        return Maps[name] = AirCombat.Core.MapLoader.Load(Path.Combine(MapsDataDir(), name + ".json"));
+    }
+
+    /// <summary>
+    /// The map-loader function the validation harness threads to the engagements
+    /// (<see cref="AirCombat.Core.Validation.ValidationMatrix.Run"/>'s <c>mapLoader</c>):
+    /// a bare map name → the loaded <see cref="BattleArea"/>. Core is location-agnostic —
+    /// the engagement names its map, the caller resolves it.
+    /// </summary>
+    public static Func<string, BattleArea> MapLoader() => Map;
 }

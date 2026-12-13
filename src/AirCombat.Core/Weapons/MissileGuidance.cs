@@ -61,6 +61,14 @@ internal sealed class MissileGuidance
             var site = _sim.GetGroundUnit(m.LauncherId);
             if (site is SamSite { Alive: true } s)
                 return s.Contacts.FirstOrDefault(c => c.TargetId == targetId);
+            // I2: a ship-launched SAM's launcher is a ship (the surface-launcher flag
+            // routes it here) — its midcourse updates come from the ship's own fire-
+            // control picture, exactly like the ground site's. Ids are battle-wide
+            // unique, so the ground lookup above never resolves a ship id (and the
+            // ship lookup never resolves a ground id): the existing paths are unchanged.
+            var ship = _sim.GetShip(m.LauncherId);
+            if (ship is { Alive: true })
+                return ship.Contacts.FirstOrDefault(c => c.TargetId == targetId);
             return null;
         }
         var launcher = _sim.GetAircraft(m.LauncherId);
@@ -134,10 +142,11 @@ internal sealed class MissileGuidance
             if (m.Type.IsAntiRadiation && !m.LauncherIsGround)
                 _weapons.AntiRadiation.UpdateArmTarget(m);
 
-            // T3.2(c): the target resolves to an aircraft OR a ground unit (a SAM site). An
-            // anti-radiation missile (an ARM) can home on a ground emitter; a normal
-            // missile's target is always an aircraft, for which the ground lookup returns
-            // null and the behaviour is unchanged.
+            // T3.2(c) + I2: the target resolves to an aircraft, a ground unit (a SAM
+            // site), or a ship (an AShM's surface target). An anti-radiation missile (an
+            // ARM) can home on a ground emitter; a normal missile's target is an aircraft
+            // or (I2) a ship, for which the other lookups return null and the behaviour is
+            // unchanged.
             var target = MissileTargets.Of(_sim, m);
             var targetAlive = target is { Alive: true };
 
@@ -388,10 +397,25 @@ internal sealed class MissileGuidance
             // MaxRange/Speed the data implies instead of ending early.
             m.Travelled += (MissileKinematics.HasEnergyModel(m.Type) ? m.Speed : m.Type.Speed) * dt;
 
+            // I2: an AShM diving on a sea-skimming ship can reach the waterline in the same
+            // tick it closes inside the fuze radius. The terrain exit below would log that
+            // as a miss ("hit the ground") before the swept fuze (further down) rolls — but a
+            // detonation inside the fuze radius is a hit, not a terrain impact. So a live
+            // ship target whose swept path this tick is inside the (armed) fuze radius skips
+            // the terrain exit and falls through to the fuze block, which resolves it: the
+            // guard is *exactly* the fuze's own condition for a ship target (a
+            // point-vs-segment distance to the hull), so the fall-through always detonates —
+            // the missile never tunnels under the water's surface with a ship inside its fuse.
+            // Unarmed ships / air / ground targets are untouched (the guard is ship-only), so
+            // the four air legs' fly-outs are bit-identical.
+            var shipFuzePending = target is Ship fuzeShip && fuzeShip.Alive
+                && m.Age >= m.Type.FuzeArmTime
+                && WeaponsGeometry.PointToSegment(fuzeShip.Pos, prev, m.Pos) < m.Type.Proximity;
+
             // X13: a missile that strikes the ground is destroyed (it can't fly through a
             // mountain). Aircraft get this terrain check in the flight model; projectiles
             // previously ignored it and flew through terrain until their fuel ran out.
-            if (m.Pos.Z <= _sim.Area.Terrain.HeightAt(m.Pos.X, m.Pos.Y))
+            if (!shipFuzePending && m.Pos.Z <= _sim.Area.Terrain.HeightAt(m.Pos.X, m.Pos.Y))
             {
                 m.State = MissileState.Dead;
                 _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} from {_weapons.LauncherName(m)} hit the ground");
@@ -431,8 +455,9 @@ internal sealed class MissileGuidance
             // missile (a SAM moves ~140 m per 0.1 s tick against a 30 m fuse) cannot tunnel
             // through it between ticks, and a crossing still scores (L16). The four
             // endpoint-to-segment distances approximate the segment-segment distance well.
-            // For a ground unit (a SAM site) — static or slowly mobile — a path-vs-point
-            // check against its position suffices (T3.2(c): an ARM can hit a ground emitter).
+            // For a ground unit (a SAM site) or a ship (I2) — static or slowly mobile — a
+            // path-vs-point check against its position suffices (T3.2(c): an ARM can hit a
+            // ground emitter; I2: an AShM can hit a ship).
             double fuseDist;
             if (target is Aircraft a)
             {
@@ -470,7 +495,9 @@ internal sealed class MissileGuidance
                         ? _weapons.Lethality.ApplyMissileHitOnAircraft(a3, fuseDist, m.Type, _weapons.LauncherName(m))
                         : target is GroundUnit g3
                             ? _weapons.Lethality.ApplyMissileHitOnGround(g3, fuseDist, m.Type, _weapons.LauncherName(m))
-                            : false;
+                            : target is Ship s3
+                                ? _weapons.Lethality.ApplyMissileHitOnShip(s3, fuseDist, m.Type, _weapons.LauncherName(m))
+                                : false;
                     _sim.RaiseEvent(SimEventType.Hit, $"{m.Type.Name} hit {displayName}");
                     // F0: the record carries the exact Pk the roll was tested against.
                     _weapons.Shots.RecordShot(m, killed ? ShotOutcome.Kill : ShotOutcome.Hit, fuseDist, pk);
