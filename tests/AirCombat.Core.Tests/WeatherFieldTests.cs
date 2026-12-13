@@ -20,11 +20,43 @@ public class WeatherFieldTests
     // --- Backward compatibility ---------------------------------------------------
 
     [Fact]
-    public void Spatially_Constant_Weather_Samples_The_Same_Everywhere()
+    public void Calm_Weather_Is_Still_A_Constant_Field()
     {
-        // The backward-compatibility invariant: a weather without spatial parameters is a
-        // constant field — At() returns the weather itself (no allocation) with the same
-        // values at every position, so existing battles are bit-for-bit unchanged.
+        // The backward-compatibility invariant (H2 onward): *calm* air — zero wind — has no
+        // turbulence, so a weather without spatial parameters is still a constant field and
+        // At() returns the weather itself (no allocation) with the same values everywhere.
+        // Every canonical battle is Clear, so they are bit-for-bit the pre-H2 simulation.
+        var positions = new[]
+        {
+            new Vec3(0, 0, 0),
+            new Vec3(10_000, 20_000, 5_000),
+            new Vec3(40_000, 40_000, 15_000),
+            new Vec3(200_000, 300_000, 8_500),
+        };
+        // Clear, and a cloudy-but-calm weather (the scalar cloud without any wind): both calm.
+        foreach (var w in new[]
+        {
+            Weather.Clear(),
+            new Weather { CloudCover = 0.8, Visibility = 0.6 },
+        })
+        {
+            Assert.False(w.HasSpatialVariation, $"{w.Summary} should have no spatial variation");
+            Assert.Equal(0, w.TurbulenceIntensity, 9);
+            foreach (var pos in positions)
+            {
+                var sample = w.At(pos, MapW, MapD);
+                Assert.Same(w, sample); // the calm constant field is itself: same object, same values
+            }
+        }
+    }
+
+    [Fact]
+    public void Windy_Weather_Samples_A_Gust_Carrying_Snapshot()
+    {
+        // H2: turbulence is a field property — the gust varies by position — so any weather
+        // with wind samples a snapshot (not the weather itself). The scalar conditions stay
+        // constant (no shear/front: the same wind/visibility/cloud/precip/temperature at
+        // every position), but the gust channel is position-dependent and non-zero.
         var positions = new[]
         {
             new Vec3(0, 0, 0),
@@ -34,16 +66,32 @@ public class WeatherFieldTests
         };
         foreach (var w in new[]
         {
-            Weather.Clear(), Weather.Overcast(), Weather.Storm(),
+            Weather.Overcast(), Weather.Storm(),
             Weather.ClearVarying(), Weather.OvercastVarying(), Weather.StormVarying(),
         })
         {
             Assert.False(w.HasSpatialVariation, $"{w.Summary} should have no spatial variation");
+            Assert.True(w.TurbulenceIntensity > 0, $"{w.Summary} (windy) should be turbulent");
+
             foreach (var pos in positions)
             {
                 var sample = w.At(pos, MapW, MapD);
-                Assert.Same(w, sample); // the constant field is itself: same object, same values
+                Assert.NotSame(w, sample); // a gust-carrying snapshot, not the reference weather
+
+                // The scalar field is unchanged: the snapshot reports the reference values.
+                Assert.Equal(w.WindSpeed, sample.WindSpeed, 9);
+                Assert.Equal(w.Visibility, sample.Visibility, 9);
+                Assert.Equal(w.CloudCover, sample.CloudCover, 9);
+                Assert.Equal(w.Precipitation, sample.Precipitation, 9);
+                Assert.Equal(w.Temperature, sample.Temperature, 9);
+
+                // The gust is non-zero wherever there is wind.
+                Assert.NotEqual(Vec3.Zero, sample.TurbulenceGust);
             }
+
+            // …and position-dependent: the gusts at the first and last positions differ.
+            Assert.NotEqual(w.At(positions[0], MapW, MapD).TurbulenceGust,
+                w.At(positions[^1], MapW, MapD).TurbulenceGust);
         }
     }
 

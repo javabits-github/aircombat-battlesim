@@ -182,7 +182,10 @@ public static class FlightModel
         // Shared by the turn limits below and the energy model (T4.2c).
         var q = 0.5 * rho * v * v;
         var mach = v / SpeedOfSound(a.Altitude);
-        var thrust = a.EngineOn ? a.EffectiveThrust(a.Afterburner, densityRatio, v) : 0;
+        // H2: airframe icing cuts thrust (IcingFactor — a minimal continuous model). It is
+        // exactly 1.0 in warm or dry air, and x · 1.0 is bit-for-bit x, so Clear weather's
+        // thrust is unchanged.
+        var thrust = a.EngineOn ? a.EffectiveThrust(a.Afterburner, densityRatio, v) * weather.IcingFactor : 0;
 
         // --- Roll: integrate the maneuver roll attitude ---
         // The roll rate is limited by a speed-scaled maximum (a faster airframe can roll
@@ -321,8 +324,12 @@ public static class FlightModel
         a.Speed = newV * Math.Sqrt(1 - sinGamma * sinGamma);
 
         // --- Integrate position (air motion + wind drift) ---
+        // H2: the turbulent gust rides the drift — the fluctuating air-mass motion the jet is
+        // advected with. Zero in calm air (Clear weather's snapshot carries no gust), so the
+        // sum is bit-for-bit the historical wind drift there.
         var fwd = Vec3.FromHeading(a.Heading);
-        a.Pos = a.Pos + fwd * (a.Speed * dt) + new Vec3(0, 0, a.ClimbRate * dt) + weather.WindVector * dt;
+        a.Pos = a.Pos + fwd * (a.Speed * dt) + new Vec3(0, 0, a.ClimbRate * dt)
+            + (weather.WindVector + weather.TurbulenceGust) * dt;
         if (a.Pos.Z < groundHeight) a.Pos = new Vec3(a.Pos.X, a.Pos.Y, groundHeight);
 
         // --- Fuel (G3 — TSFC burn, mass as state) ---

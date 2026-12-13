@@ -4,6 +4,20 @@ using AirCombat.Core.Vectors;
 namespace AirCombat.Core;
 
 /// <summary>
+/// A single cloud volume (H2): a cylinder — a horizontal extent (a center and a radius) and
+/// a vertical band (a <see cref="Base"/> and a <see cref="Top"/>, meters MSL). A discrete
+/// occluder for the optical/IR sensors: a line of sight whose segment pierces the cell — or
+/// ends inside it — is blocked for visual/IR; radar is all-weather and passes through. Cells
+/// are static scenario data (they do not move; moving clouds are a documented follow-up).
+/// </summary>
+/// <param name="CenterX">The cell center's east coordinate (meters).</param>
+/// <param name="CenterY">The cell center's north coordinate (meters).</param>
+/// <param name="Radius">The cell's horizontal radius (meters, &gt; 0).</param>
+/// <param name="Base">The cloud base — the bottom of the vertical band (meters MSL).</param>
+/// <param name="Top">The cloud top — the top of the vertical band (meters MSL; &gt; <see cref="Base"/>).</param>
+public sealed record CloudCell(double CenterX, double CenterY, double Radius, double Base, double Top);
+
+/// <summary>
 /// Atmospheric conditions for a battle. Data-driven and settable per scenario.
 /// Weather affects air density (performance), wind drift, sensor ranges and missile
 /// reliability — so the same engagement plays out differently in a storm vs clear air.
@@ -29,6 +43,19 @@ namespace AirCombat.Core;
 /// flight model, sensors, missiles) sample the field at the entity's position via
 /// <c>sim.WeatherAt(pos)</c> instead of reading the single global values; the global
 /// properties (the HUD summary, the TacView line) keep reporting the reference conditions.</para>
+///
+/// <para><b>Cloud volumes, turbulence, icing (H2).</b> Clouds are no longer only a scalar:
+/// <see cref="CloudCells"/> are discrete cloud volumes (cylinders — center, radius, base,
+/// top) that <b>occlude</b> the optical/IR sensors (<see cref="OpticallyBlocked"/> — a visual/IR
+/// ray through a cell yields no contact; radar is all-weather and passes through). The wind
+/// also drives <b>turbulence</b>: <see cref="TurbulenceIntensity"/> scales with the local wind
+/// speed, and the <see cref="At">sampled snapshot</see> carries the deterministic gust vector
+/// (<see cref="TurbulenceGust"/>) the flight model adds to the air-mass drift — a pure function
+/// of (position, time), no RNG, in the same house style as the shear and the front. Cold, moist
+/// air <b>icings</b> the airframe: <see cref="IcingFactor"/> scales the thrust down (a minimal
+/// continuous model; an accumulating ice state is a documented follow-up). Every mechanism is
+/// inert under clear weather (no cells, zero wind, warm and dry), so the canonical battles —
+/// all <see cref="Clear"/> — are bit-for-bit the pre-H2 simulation.</para>
 /// </summary>
 public sealed class Weather
 {
@@ -186,6 +213,162 @@ public sealed class Weather
         FrontCloudDelta != 0 || FrontPrecipitationDelta != 0 || FrontVisibilityDelta != 0 ||
         FrontTemperatureDelta != 0 || FrontWindDelta != 0;
 
+    // --- Cloud volumes, turbulence, icing (H2) ------------------------------------------
+
+    /// <summary>
+    /// The cloud cells (H2): discrete cloud volumes that occlude the optical/IR sensors.
+    /// Empty (the default — every existing scenario) means nothing is occluded, so the battle
+    /// is bit-for-bit the pre-H2 simulation. Cells are static scenario data and are read from
+    /// the reference weather, not folded into the <see cref="At">snapshot</see>: occlusion is
+    /// a property of a ray between two points, not of one point. They are orthogonal to the
+    /// scalar <see cref="CloudCover"/> (the statistical range scaling) — a cell is a solid
+    /// volume you cannot see through, whatever the cover says.
+    /// </summary>
+    public List<CloudCell> CloudCells { get; } = new();
+
+    /// <summary>
+    /// Whether the segment from→to is blocked by a cloud cell (H2): the optical/IR sensors
+    /// (visual, IR lock, IRST) cannot see through cloud — a line of sight whose segment
+    /// pierces a cell, or ends inside one, yields no contact. Radar is all-weather and passes
+    /// through (its range already rides <see cref="SensorFactor"/>). The cell is a solid
+    /// cylinder — a grazing ray counts as blocked (binary occlusion; a density-weighted
+    /// attenuation is a documented follow-up). Pure geometry — no RNG, deterministic.
+    /// </summary>
+    public bool OpticallyBlocked(Vec3 from, Vec3 to)
+    {
+        if (CloudCells.Count == 0) return false;
+        foreach (var cell in CloudCells)
+            if (SegmentPiercesCell(from, to, cell))
+                return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Exact segment-vs-cylinder test: the segment's XY projection against the cell circle (a
+    /// quadratic in the segment parameter <c>t</c> ∈ [0, 1]), intersected with the cell's Z
+    /// band (z is linear in the same <c>t</c>). The two <c>t</c> intervals must overlap for
+    /// the ray to be blocked. A segment with no XY motion is vertical: it pierces only when
+    /// directly under the column.
+    /// </summary>
+    private static bool SegmentPiercesCell(Vec3 from, Vec3 to, CloudCell cell)
+    {
+        // The XY projection: |f + t·d|² = r².
+        var dx = to.X - from.X;
+        var dy = to.Y - from.Y;
+        var fx = from.X - cell.CenterX;
+        var fy = from.Y - cell.CenterY;
+        var a = dx * dx + dy * dy;
+        double t0, t1;
+        if (a <= 1e-12)
+        {
+            // Vertical segment: inside the column only if directly under it.
+            if (fx * fx + fy * fy > cell.Radius * cell.Radius) return false;
+            t0 = 0; t1 = 1;
+        }
+        else
+        {
+            var b = 2 * (fx * dx + fy * dy);
+            var c = fx * fx + fy * fy - cell.Radius * cell.Radius;
+            var disc = b * b - 4 * a * c;
+            if (disc < 0) return false;
+            var sq = Math.Sqrt(disc);
+            t0 = Math.Max((-b - sq) / (2 * a), 0);
+            t1 = Math.Min((-b + sq) / (2 * a), 1);
+            if (t0 > t1) return false; // the circle is crossed beyond the segment
+        }
+
+        // The Z band: solve z(t) ∈ [Base, Top].
+        var dz = to.Z - from.Z;
+        double z0, z1;
+        if (Math.Abs(dz) < 1e-12)
+        {
+            // Horizontal segment: in the band or not at all.
+            if (from.Z < cell.Base || from.Z > cell.Top) return false;
+            z0 = 0; z1 = 1;
+        }
+        else
+        {
+            var tb = (cell.Base - from.Z) / dz;
+            var tt = (cell.Top - from.Z) / dz;
+            z0 = Math.Max(Math.Min(tb, tt), 0);
+            z1 = Math.Min(Math.Max(tb, tt), 1);
+            if (z0 > z1) return false; // the band is crossed beyond the segment
+        }
+
+        return Math.Max(t0, z0) <= Math.Min(t1, z1);
+    }
+
+    // Turbulence constants (H2) — physical defaults, the same house style as the oscillation
+    // periods above (fixed, documented, not scenario-tunable): a 40 m/s wind is fully
+    // turbulent; the gust amplitude is a fraction of the local wind speed scaled by the
+    // intensity; the pseudo-noise runs at a ~42 s temporal and ~5 km spatial base scale.
+    private const double TurbulenceFullSpeed = 40.0;
+    private const double TurbulenceGustFactor = 0.15;
+    private const double TurbulenceTimeFreq = 0.15;
+    private const double TurbulenceSpaceFreq = 0.0013;
+
+    /// <summary>
+    /// The turbulent gust velocity (m/s) at a sampled point (H2) — the fluctuating air-mass
+    /// motion the flight model adds to the wind drift. Zero on the reference (global) weather:
+    /// a gust is a field property and needs a position, so only the snapshot <see cref="At">
+    /// At</see> returns carries one. A pure function of (position, time) — no RNG, so the
+    /// determinism contract holds.
+    /// </summary>
+    public Vec3 TurbulenceGust { get; init; }
+
+    /// <summary>
+    /// Turbulence intensity 0..1 from the current wind (H2): mechanical turbulence scales
+    /// with the wind — <c>TurbulenceFullSpeed</c> (40 m/s) and above is fully turbulent. A
+    /// pure function (no RNG); calm air is exactly 0, so Clear weather carries no gust and is
+    /// bit-for-bit the pre-H2 flight model.
+    /// </summary>
+    public double TurbulenceIntensity => MathUtil.Clamp(WindSpeed / TurbulenceFullSpeed, 0, 1);
+
+    /// <summary>
+    /// The gust pseudo-noise (H2): each axis a sum of two sines with golden-ratio-scaled
+    /// frequencies — the C7 scan-ripple trick (irrational frequency ratios, so no two components
+    /// lock into a short repeat) — and position/phase offsets, so the gust varies smoothly over
+    /// kilometres and tens of seconds. Deterministic, continuous, RNG-free.
+    /// </summary>
+    private static Vec3 GustVector(Vec3 pos, double time, double amplitude)
+    {
+        const double Phi = 1.618033988749895;
+        var t = TurbulenceTimeFreq * time;
+        var x = TurbulenceSpaceFreq * pos.X;
+        var y = TurbulenceSpaceFreq * pos.Y;
+        var z = TurbulenceSpaceFreq * pos.Z;
+        var gx = Math.Sin(t + x + 0.7) + Math.Sin(Phi * t + Phi * y + 2.1);
+        var gy = Math.Sin(Phi * t + y + 4.2) + Math.Sin(t / Phi + Phi * x + 1.4);
+        var gz = Math.Sin(Phi * t + z + 5.6) + Math.Sin(t / Phi + Phi * z + 3.3);
+        return new Vec3(gx, gy, gz) * amplitude;
+    }
+
+    // Icing constants (H2) — physical defaults: icing forms below +5 °C in moist air, worst
+    // near −15 °C, and costs at most a quarter of the thrust (a minimal continuous model —
+    // an accumulating ice state is a documented follow-up).
+    private const double IcingOnsetTempC = 5.0;
+    private const double IcingSevereTempC = -15.0;
+    private const double IcingMaxThrustLoss = 0.25;
+
+    /// <summary>
+    /// Icing factor 0..1 (H2): 1 = no icing. Airframe icing forms in cold, moist air — below
+    /// the onset temperature with cloud or precipitation — and costs thrust (the flight model
+    /// scales it). A pure function of the local conditions, so a cold front feels it (its
+    /// temperature delta rides the snapshot); Clear air (warm and dry) is exactly 1 — the
+    /// thrust is bit-for-bit the pre-H2 one.
+    /// </summary>
+    public double IcingFactor
+    {
+        get
+        {
+            if (Temperature >= IcingOnsetTempC) return 1.0;
+            var moisture = MathUtil.Clamp(CloudCover + Precipitation, 0, 1);
+            if (moisture <= 0) return 1.0;
+            var cold = (IcingOnsetTempC - Temperature) / (IcingOnsetTempC - IcingSevereTempC);
+            return 1.0 - IcingMaxThrustLoss * MathUtil.Clamp(cold, 0, 1) * moisture;
+        }
+    }
+
     /// <summary>
     /// Advance the weather clock by <paramref name="dt"/> seconds. The simulation calls this
     /// once per tick; the current parameter values (and thus the derived factors) then reflect
@@ -218,8 +401,10 @@ public sealed class Weather
     /// </summary>
     public Weather At(Vec3 pos, double? mapWidth = null, double? mapDepth = null)
     {
-        if (!HasSpatialVariation)
-            return this; // a spatially constant field: the same conditions everywhere
+        // H2: turbulence is a field property too — calm air (zero wind) has none, so the
+        // same-object fast path survives for Clear weather (the bit-for-bit invariant).
+        if (!HasSpatialVariation && TurbulenceIntensity == 0)
+            return this; // a spatially constant, calm field: the same conditions everywhere
 
         var blend = FrontBlend(pos, mapWidth, mapDepth);
 
@@ -232,7 +417,15 @@ public sealed class Weather
             wind = wind + Vec3.FromHeading(FrontWindHeading) * FrontWindDelta * blend;
 
         var speed = wind.Length;
-        return new Weather
+        // H2: the turbulent gust at this point — the fluctuating air-mass motion the flight
+        // model adds to the drift. It scales with the local wind (gusty weather is turbulent
+        // weather); zero in calm air. A pure function of (position, time) — no RNG.
+        var intensity = MathUtil.Clamp(speed / TurbulenceFullSpeed, 0, 1);
+        var gust = intensity == 0
+            ? Vec3.Zero
+            : GustVector(pos, Time, TurbulenceGustFactor * speed * intensity);
+
+        var snapshot = new Weather
         {
             // The snapshot stores the (clamped) values it will report: a zero-amplitude
             // weather's getters return the stored values exactly, so the snapshot is a
@@ -245,7 +438,9 @@ public sealed class Weather
             CloudCover = MathUtil.Clamp(CloudCover + FrontCloudDelta * blend, 0, 1),
             Precipitation = MathUtil.Clamp(Precipitation + FrontPrecipitationDelta * blend, 0, 1),
             Temperature = MathUtil.Clamp(Temperature + FrontTemperatureDelta * blend, -60, 60),
+            TurbulenceGust = gust,
         };
+        return snapshot;
     }
 
     /// <summary>
@@ -443,5 +638,6 @@ public sealed class Weather
     public string Summary =>
         $"wind {WindSpeed.ToString("F0", Inv)}m/s, vis {Visibility.ToString("P0", Inv)}, cloud {CloudCover.ToString("P0", Inv)}, precip {Precipitation.ToString("P0", Inv)}, {Temperature.ToString("F0", Inv)}°C"
         + (HasFront ? " + front" : "")
-        + (ShearSpeed != 0 ? " + shear" : "");
+        + (ShearSpeed != 0 ? " + shear" : "")
+        + (CloudCells.Count > 0 ? " + " + CloudCells.Count.ToString(Inv) + " cloud cells" : "");
 }

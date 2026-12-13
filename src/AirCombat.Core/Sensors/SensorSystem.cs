@@ -329,6 +329,17 @@ public sealed class SensorSystem
 
                 if (!HasLineOfSight(a, e)) continue;
 
+                // H2: cloud occlusion — the optical/IR sensors (visual, IR lock, IRST) cannot
+                // see through a cloud cell (a discrete volume: base/top + horizontal extent).
+                // Radar is all-weather and passes through (its range already rides SensorFactor).
+                // The cells are static scenario data on the reference weather, and occlusion is
+                // a property of the *ray*, not of a point, so this reads the global weather
+                // rather than the observer's snapshot. A blocked pair yields no optical/IR
+                // contact below — an existing track coasts exactly as it does for terrain
+                // masking. (No cells — every existing battle — the predicate is a count check
+                // and returns false: bit-for-bit the pre-H2 picture.)
+                var cloudBlocked = _sim.Weather.OpticallyBlocked(a.Pos, e.Pos);
+
                 // Stealth shrinks the range at which radar sees the target. The RCS is
                 // aspect-dependent (T2.3): the angle between the target's nose and the
                 // line from the target to us selects the front/side/rear lobe, so a
@@ -406,14 +417,16 @@ public sealed class SensorSystem
                         quality: (0.6 + 0.4 * (1 - dist / effectiveRadarRange)) * JammingPhysics.QualityFactor(dist, jamPower, JammingPhysics.AirSensitivity) * skillFactor,
                         error: 120 + dist * 0.012));
 
-                // Visual contact (short range, sharp; stealth coatings barely matter).
-                if (dist < visualRange)
+                // Visual contact (short range, sharp; stealth coatings barely matter). H2:
+                // cloud cells block it — the eye cannot see through cloud.
+                if (dist < visualRange && !cloudBlocked)
                     best = Better(best, MakeContact(a, e, dist, visualRange, SensorType.Visual,
                         quality: 0.85 + 0.15 * (1 - dist / visualRange),
                         error: 40 + dist * 0.004));
 
-                // IR lock (aspect-limited, for the IR missile).
-                if (ir != null && dist < irLockRange)
+                // IR lock (aspect-limited, for the IR missile). H2: cloud cells block it —
+                // the seeker cannot acquire through cloud.
+                if (ir != null && dist < irLockRange && !cloudBlocked)
                 {
                     // Q4: gate the aspect on the sensor's *estimated* position of the target
                     // (its current track), not the true position — a real IR seeker acquires
@@ -433,7 +446,9 @@ public sealed class SensorSystem
                 // lower-quality than radar (so where a live radar fix reaches, the radar
                 // contact still wins the per-target best), and — being passive — it never
                 // appears on the target's RWR.
-                if (dist < effectiveIrstRange)
+                // H2: cloud cells block it too — IR cannot pass through cloud (the scalar
+                // IrFactor already scales the range statistically; the cell is the volume).
+                if (dist < effectiveIrstRange && !cloudBlocked)
                     best = Better(best, MakeContact(a, e, dist, effectiveIrstRange, SensorType.InfraredSearch,
                         quality: 0.5 + 0.3 * (1 - dist / effectiveIrstRange),
                         error: 150 + dist * 0.02));
