@@ -3,10 +3,10 @@ using AirCombat.Frontend.Shared;
 namespace AirCombat.Frontend.Shared.Tests;
 
 /// <summary>
-/// The axis shaping filter (<c>frontend-shared-core.md</c> § shared v1 contents: "dead zones,
+/// The axis shaping filter (<c>frontend-shared-core.md</c> section shared v1 contents: "dead zones,
 /// smoothing, calibration"): center trim, gain, clamp, the bipolar vs. unipolar dead zone (with
 /// rescale so full deflection still saturates), the dt-aware exponential smoothing, and the
-/// guards. This is the pure calibration half of the input mapping — both front-ends' sticks and
+/// guards. This is the pure calibration half of the input mapping - both front-ends' sticks and
 /// tilt rigs feel identical because of it.
 /// </summary>
 public class AxisFilterTests
@@ -110,7 +110,7 @@ public class AxisFilterTests
         // First sample seeds the filter (no startup ramp from zero).
         Assert.Equal(0.0, filter.Next(0.0, 0.016), 9);
 
-        // A step to 1.0 glides partway: alpha = 1 - e^(-dt/tau) = 1 - e^(-0.16) ≈ 0.148.
+        // A step to 1.0 glides partway: alpha = 1 - e^(-dt/tau) = 1 - e^(-0.16) ~ 0.148.
         var second = filter.Next(1.0, 0.016);
         var alpha = 1.0 - Math.Exp(-0.016 / 0.1);
         Assert.Equal(alpha, second, 9);

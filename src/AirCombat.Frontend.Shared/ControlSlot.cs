@@ -1,13 +1,13 @@
 namespace AirCombat.Frontend.Shared;
 
 /// <summary>
-/// The device-neutral control vocabulary the shared input mapper speaks (W2 —
-/// <c>frontend-shared-core.md</c> § the two-consumer rule: "the input mapping is a
+/// The device-neutral control vocabulary the shared input mapper speaks (W2 -
+/// <c>frontend-shared-core.md</c> section the two-consumer rule: "the input mapping is a
 /// source-agnostic <see cref="AirCombat.Core.AI.ManualInput"/> producer (gamepad first,
 /// CoreMotion tilt second)"). A platform front-end polls its own hardware (an XInput
 /// gamepad, a tilt sensor, touch) and fills an <see cref="InputSample"/> indexed by these
 /// slots; the mapper then shapes the slots into flight commands + discrete intents through a
-/// <see cref="BindingProfile"/>. No MonoGame / UIKit / key types appear here — the same slots
+/// <see cref="BindingProfile"/>. No MonoGame / UIKit / key types appear here - the same slots
 /// serve every source, so one binding model remaps all of them.
 ///
 /// <para><b>Sign convention:</b> analog axis slots are normalized by the platform glue so that
@@ -21,16 +21,16 @@ public enum ControlSlot
 {
     // --- Analog axes (bipolar, normalized -1..1; +1 = the action's positive direction) ---------
 
-    /// <summary>Left stick, horizontal — conventionally turn (right = +1).</summary>
+    /// <summary>Left stick, horizontal - conventionally turn (right = +1).</summary>
     LeftStickX = 0,
 
-    /// <summary>Left stick, vertical — conventionally climb (up = +1; the glue flips the raw axis).</summary>
+    /// <summary>Left stick, vertical - conventionally climb (up = +1; the glue flips the raw axis).</summary>
     LeftStickY = 1,
 
-    /// <summary>Right stick, horizontal — conventionally roll (right = +1).</summary>
+    /// <summary>Right stick, horizontal - conventionally roll (right = +1).</summary>
     RightStickX = 2,
 
-    /// <summary>Right stick, vertical — conventionally throttle trim (up = +1).</summary>
+    /// <summary>Right stick, vertical - conventionally throttle trim (up = +1).</summary>
     RightStickY = 3,
 
     // --- Analog triggers (unipolar, 0..1; 0 = released, 1 = fully pulled) ----------------------
@@ -85,7 +85,7 @@ public enum ControlSlot
     /// <summary>Select / view / back.</summary>
     Select = 19,
 
-    /// <summary>Sentinel — one past the last real slot; sizes the sample's storage. Never a real input.</summary>
+    /// <summary>Sentinel - one past the last real slot; sizes the sample's storage. Never a real input.</summary>
     Count = 20,
 }
 
@@ -102,8 +102,8 @@ public static class ControlSlots
             or ControlSlot.LeftTrigger or ControlSlot.RightTrigger;
 
     /// <summary>
-    /// Whether the slot reads as a unipolar analog source (0..1 — a trigger) rather than a
-    /// bipolar axis (-1..1 — a thumbstick). Triggers shape their dead zone from the released
+    /// Whether the slot reads as a unipolar analog source (0..1 - a trigger) rather than a
+    /// bipolar axis (-1..1 - a thumbstick). Triggers shape their dead zone from the released
     /// end; sticks from the center.
     /// </summary>
     public static bool IsUnipolar(this ControlSlot slot) =>

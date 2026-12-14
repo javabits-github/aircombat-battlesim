@@ -10,10 +10,10 @@ using static AirCombat.Core.Tests.SimFixture;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// Tests for T4.3(c) — wipeout/attrition: damage degrades the sensor suite and the
+/// Tests for T4.3(c) - wipeout/attrition: damage degrades the sensor suite and the
 /// weapons as well as g (the <c>EffectiveMaxG</c> precedent: linear ramps with a floor,
 /// no per-type special cases), a jet hit by a missile that survives loses its launch
-/// systems, and a badly damaged pilot aborts the mission (RTB) and lands — so attrition,
+/// systems, and a badly damaged pilot aborts the mission (RTB) and lands - so attrition,
 /// not just wipeout, can decide a battle. At full integrity every factor is 1.0 and the
 /// pre-T4.3(c) behaviour is bit-for-bit unchanged; these tests pin the wounded regime.
 /// </summary>
@@ -24,7 +24,7 @@ public class AttritionTests
     [Fact]
     public void The_Damage_Ramps_Hold_A_Half_Floor()
     {
-        // The sensor suite and the gun degrade on the same linear ramp (0.5 + 0.5·I,
+        // The sensor suite and the gun degrade on the same linear ramp (0.5 + 0.5*I,
         // the EffectiveMaxG doctrine: systems degrade with integrity, never below a
         // floor while the jet flies); the missiles are binary (the launch controls
         // either work or they do not).
@@ -39,7 +39,7 @@ public class AttritionTests
 
         a.Integrity = 0.5;
         Assert.Equal(0.75, a.EffectiveSensorFactor, 9);
-        Assert.Equal(15.0, a.EffectiveGunRate, 9); // 20 × (0.5 + 0.5×0.5)
+        Assert.Equal(15.0, a.EffectiveGunRate, 9); // 20 x (0.5 + 0.5x0.5)
         Assert.True(a.MissilesServiceable, "Exactly half integrity still flies the missiles");
 
         a.Integrity = 0.49;
@@ -55,8 +55,8 @@ public class AttritionTests
     [Fact]
     public void Damaged_Radar_Loses_Reach_But_The_Eyes_Do_Not()
     {
-        // A wounded jet's radar suite shrinks (0.5 + 0.5·I): at half integrity the
-        // 20 km radar reaches 15 km, so the target at 17 km is lost — while the visual
+        // A wounded jet's radar suite shrinks (0.5 + 0.5*I): at half integrity the
+        // 20 km radar reaches 15 km, so the target at 17 km is lost - while the visual
         // contact at 3 km (the pilot's eyes, not damageable) stays. The healthy control
         // proves both targets were detectable to begin with.
         var (simH, obsH, radH, visH) = Pair();
@@ -87,7 +87,7 @@ public class AttritionTests
     public void Damaged_Gun_Fires_Slower()
     {
         // A jammed gun mount fires slower on the same damage ramp: at half integrity
-        // the generic 20 rounds/s gun fires 15 — 1.5 rounds per 0.1 s tick, so the
+        // the generic 20 rounds/s gun fires 15 - 1.5 rounds per 0.1 s tick, so the
         // first tick fires one round (the accumulator carries the fraction) instead
         // of two, on identical geometry.
         var sim = NewSim();
@@ -99,10 +99,10 @@ public class AttritionTests
 
         var contact = ContactOn(target, healthy.Pos, SensorType.Visual);
         sim.Weapons.FireGuns(healthy, contact, 0.1);
-        Assert.Equal(2, sim.Bullets.Count); // 20 rounds/s × 0.1 s
+        Assert.Equal(2, sim.Bullets.Count); // 20 rounds/s x 0.1 s
 
         sim.Weapons.FireGuns(wounded, contact, 0.1);
-        Assert.Equal(3, sim.Bullets.Count); // + 10 rounds/s × 0.1 s = 1 round
+        Assert.Equal(3, sim.Bullets.Count); // + 10 rounds/s x 0.1 s = 1 round
     }
 
     // --- Missile inoperability (the gate + the pilot agree) --------------------------
@@ -111,9 +111,9 @@ public class AttritionTests
     public void Wounded_Jet_Cannot_Launch_Missiles()
     {
         // A jet hit by a missile that survives takes its launch/arming systems with
-        // it: below half integrity the gate refuses every missile — the tail-chase IR
+        // it: below half integrity the gate refuses every missile - the tail-chase IR
         // shot the healthy launcher takes at 1 km and the head-on ARH shot at 5 km are
-        // both refused (the gun still does, at a degraded rate — a separate test).
+        // both refused (the gun still does, at a degraded rate - a separate test).
         var sim = NewSim();
         var ir = TestData.MissileCatalog().Find("AIM-9X")!;
         var arh = TestData.MissileCatalog().Find("AIM-120D")!;
@@ -143,7 +143,7 @@ public class AttritionTests
     {
         // The decision/gate agreement rule (as in T4.3(b)): the pilot's envelope
         // decision carries the same serviceability check, so a wounded jet does not
-        // plan a shot the gate would refuse — it stays Engage with no missile and no
+        // plan a shot the gate would refuse - it stays Engage with no missile and no
         // Fox 1. The healthy pilot on the same geometry fires (the pair's control).
         var (simW, pW, aW, bW) = PilotPair(wounded: true);
         aW.Contacts.Add(ContactFlying(bW, aW.Pos, 0.0));
@@ -182,7 +182,7 @@ public class AttritionTests
     {
         // A jet below the abort threshold (a missile hit that did not destroy it, or
         // sustained gun damage) ends the sortie: the pilot RTBs exactly like a fuel
-        // emergency — same discrete decision, same reaction gate — and the event names
+        // emergency - same discrete decision, same reaction gate - and the event names
         // the cause (there is no "damaged" event kind, so it is general information).
         var sim = NewSim();
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), fuel: 2_000);
@@ -207,8 +207,8 @@ public class AttritionTests
     public void A_Glancing_Hit_Keeps_The_Pilot_Fighting()
     {
         // The abort threshold sits below the launch-systems line: a glancing missile
-        // hit (0.35 ≤ I < 0.5) strips the missiles but leaves the jet fighting with
-        // its gun — it does not abort. (0.34 aborts — the pair's other side.) The gun
+        // hit (0.35 <= I < 0.5) strips the missiles but leaves the jet fighting with
+        // its gun - it does not abort. (0.34 aborts - the pair's other side.) The gun
         // is also what keeps the jet out of C1's weapons-dry RTB: the abort under test
         // is the *damage* trigger, not the weapons trigger.
         var sim = NewSim();
@@ -232,7 +232,7 @@ public class AttritionTests
     {
         // A pilot with a real reaction time does not abort instantly: the decision is
         // held for the reaction window (the jet keeps its current plan meanwhile) and
-        // re-validated on expiry — and the damage trigger is part of the re-validation
+        // re-validated on expiry - and the damage trigger is part of the re-validation
         // (integrity only falls, so the abort stays warranted; without it the pending
         // decision would be dropped on a fuel-healthy jet and the abort would never
         // apply).
@@ -259,7 +259,7 @@ public class AttritionTests
     public void Attrition_Decides_The_Battle_With_Zero_Kills()
     {
         // The mission-level end condition, attrition's way: the blue jet is badly
-        // damaged, aborts (RTB), flies home and lands — a landed jet is safe but no
+        // damaged, aborts (RTB), flies home and lands - a landed jet is safe but no
         // longer flying, so the faction's flying count reaches zero and the battle is
         // decided. No kill was needed: a wing that bleeds damage runs out of fighters
         // without a total wipeout. The gun keeps the abort attributable to the *damage*
@@ -281,7 +281,7 @@ public class AttritionTests
             sim.Tick(0.1);
 
         Assert.True(sim.BattleOver, "The battle should end once the last blue jet is home");
-        // C1 label fix: a landed jet is safe, not a loss — with a 0-0 kill exchange the
+        // C1 label fix: a landed jet is safe, not a loss - with a 0-0 kill exchange the
         // done side *stands down* instead of losing. The old rule labelled the standing
         // side the winner whenever the other side's jets had all landed.
         Assert.Equal("Blue stands down", sim.Result);

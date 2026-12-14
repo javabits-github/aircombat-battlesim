@@ -6,7 +6,7 @@ namespace AirCombat.Core.Tests;
 /// <summary>
 /// T3.5(c): the per-battle outcome metric (<see cref="EngagementOutcome"/>). The first
 /// draft of the file had two bugs the 100-seed measurement exposed: the victims were
-/// tallied as the killer's side (a faction swap — F-16vMiG-29 came back 3/11 instead of
+/// tallied as the killer's side (a faction swap - F-16vMiG-29 came back 3/11 instead of
 /// the d2 baseline's 11/3), and the per-weapon tuples were mutated as local copies and
 /// never written back to the dictionary (every Pk read zero). These pin the accounting
 /// invariants on the fast WWII engagement.
@@ -52,7 +52,7 @@ public class EngagementOutcomeTests
         var o = RunOne(1000);
 
         // A guns-only WWII dogfight (both sides converge on the center) always fires gun
-        // rounds — and the tallies must come from the shot records, not from the loadout.
+        // rounds - and the tallies must come from the shot records, not from the loadout.
         Assert.True(o.Weapons.TryGetValue("gun", out var gun) && gun.Shots > 0,
             "a guns-only dogfight must have fired gun rounds (the shot records feed the Pk)");
 

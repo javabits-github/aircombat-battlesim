@@ -41,16 +41,16 @@ public sealed class CampaignRunResult
 /// campaign state (hard attrition: survivors carry fuel, stores, wounds, and skill into
 /// the next mission; destroyed airframes are lost for good). The run is deterministic:
 /// the same campaign file + rosters + catalog + maps rebuild the same trajectory, mission
-/// for mission — the campaign's replay record. The runner mutates the campaign in place
+/// for mission - the campaign's replay record. The runner mutates the campaign in place
 /// (the campaign IS the carried state); replay re-resolves the file fresh.
 /// </summary>
 public static class CampaignRunner
 {
-    /// <summary>Tick length (s) — the sim's fixed timestep, as everywhere else.</summary>
+    /// <summary>Tick length (s) - the sim's fixed timestep, as everywhere else.</summary>
     public const double Tick = 0.1;
 
     /// <summary>
-    /// Default per-mission tick cap. 45 000 ticks = 75 simulated minutes — the longest
+    /// Default per-mission tick cap. 45 000 ticks = 75 simulated minutes - the longest
     /// canonical engagement's cap (<c>CanonicalEngagement.MaxTicks</c> at 45 000), so a
     /// campaign mission never runs longer than the validation harness's longest battle.
     /// </summary>
@@ -58,8 +58,8 @@ public static class CampaignRunner
 
     /// <summary>
     /// Run every mission of the campaign in order, capturing each battle's outcome into
-    /// the campaign state as it goes. Deterministic: same inputs → same per-mission
-    /// results. A mission that hits the tick cap ends there (not a failure — the campaign
+    /// the campaign state as it goes. Deterministic: same inputs -> same per-mission
+    /// results. A mission that hits the tick cap ends there (not a failure - the campaign
     /// continues; the cap is a runaway-battle guard, not a semantic).
     /// </summary>
     public static CampaignRunResult Run(Campaign campaign, int maxTicksPerMission = DefaultMaxTicksPerMission)

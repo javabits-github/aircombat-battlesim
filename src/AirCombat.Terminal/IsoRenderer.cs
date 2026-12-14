@@ -26,7 +26,7 @@ public sealed class IsoRenderer
     private readonly int _maxEvents;
     private readonly bool _useColor;
 
-    // T3.4(f): the frame is product output — invariant culture, so a comma-decimal console
+    // T3.4(f): the frame is product output - invariant culture, so a comma-decimal console
     // renders the same numbers (and the frame-structure tests assert on them).
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -67,7 +67,7 @@ public sealed class IsoRenderer
         _items = new List<(Vec3 pos, char ch, int col)>();
         _sb = new System.Text.StringBuilder(_mapRows * (_cols + 2));
 
-        // Start fitted to the whole map (zoom 1×, centered on the map center).
+        // Start fitted to the whole map (zoom 1x, centered on the map center).
         SetView(1.0, sim.Area.Width * 0.5, sim.Area.Depth * 0.5);
     }
 
@@ -79,7 +79,7 @@ public sealed class IsoRenderer
     /// makes a 12-squadron battle over 40 km inspectable: zoom in to see individual aircraft
     /// and pan to follow the action, instead of the whole map being a handful of glyphs.
     /// <paramref name="panZ"/> (default 0 = the ground plane) centers the view on an
-    /// altitude: the projection lifts a symbol by z/2·scale, so centering on the action's
+    /// altitude: the projection lifts a symbol by z/2*scale, so centering on the action's
     /// altitude keeps a high-altitude fight in the middle of the frame.
     /// </summary>
     public void SetView(double zoom, double panX, double panY, double panZ = 0)
@@ -103,7 +103,7 @@ public sealed class IsoRenderer
 
     /// <summary>
     /// Project a world position (meters, X=east Y=north Z=up) to a character cell on the
-    /// isometric grid: a 2:1 diamond (ix = x−y, iy = (x+y)/2) with altitude lifting the
+    /// isometric grid: a 2:1 diamond (ix = x-y, iy = (x+y)/2) with altitude lifting the
     /// symbol up the screen. Exposed (internal) so the projection is unit-testable.
     /// </summary>
     internal (int col, int row) Project(Vec3 p)
@@ -240,7 +240,7 @@ public sealed class IsoRenderer
             var stats = leader != null
                 ? $"spd {leader.Speed.ToString("F0", Inv),4}  alt {leader.Altitude.ToString("F0", Inv),5}  fuel {leader.Fuel.ToString("F0", Inv),5}  {string.Join(" ", leader.Loadout.Missiles.Select(ml => $"{ml.Count}{ml.Type.Name}"))} {leader.Loadout.GunAmmo}G"
                 : "— wiped out —";
-            // The index is a fixed-width field ({i,2} → "[ 1]" … "[12]") so single- and
+            // The index is a fixed-width field ({i,2} -> "[ 1]" ... "[12]") so single- and
             // double-digit squadron numbers keep every following column aligned.
             sb.Append($"{sel}[{i,2}] {s.Name,-12} {s.Faction,-4} {alive}/{total}  {s.Order.Kind,-7} {stats}\n");
         }

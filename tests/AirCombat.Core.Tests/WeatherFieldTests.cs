@@ -7,7 +7,7 @@ namespace AirCombat.Core.Tests;
 /// Behaviour tests for the spatial half of the <see cref="Weather"/> model (T3.3): the
 /// weather is a field sampled per position/altitude via <see cref="Weather.At"/>, with a
 /// wind shear (altitude) and a moving front (location + time). These pin the contract that
-/// the field is a pure function of (position, time) — deterministic — and that a weather
+/// the field is a pure function of (position, time) - deterministic - and that a weather
 /// without spatial parameters is a constant field (bit-for-bit the historical behaviour).
 /// The assertions are directional or bounded, so they are robust to the lumped coefficients
 /// while still catching a broken or non-deterministic model.
@@ -22,7 +22,7 @@ public class WeatherFieldTests
     [Fact]
     public void Calm_Weather_Is_Still_A_Constant_Field()
     {
-        // The backward-compatibility invariant (H2 onward): *calm* air — zero wind — has no
+        // The backward-compatibility invariant (H2 onward): *calm* air - zero wind - has no
         // turbulence, so a weather without spatial parameters is still a constant field and
         // At() returns the weather itself (no allocation) with the same values everywhere.
         // Every canonical battle is Clear, so they are bit-for-bit the pre-H2 simulation.
@@ -53,7 +53,7 @@ public class WeatherFieldTests
     [Fact]
     public void Windy_Weather_Samples_A_Gust_Carrying_Snapshot()
     {
-        // H2: turbulence is a field property — the gust varies by position — so any weather
+        // H2: turbulence is a field property - the gust varies by position - so any weather
         // with wind samples a snapshot (not the weather itself). The scalar conditions stay
         // constant (no shear/front: the same wind/visibility/cloud/precip/temperature at
         // every position), but the gust channel is position-dependent and non-zero.
@@ -89,7 +89,7 @@ public class WeatherFieldTests
                 Assert.NotEqual(Vec3.Zero, sample.TurbulenceGust);
             }
 
-            // …and position-dependent: the gusts at the first and last positions differ.
+            // ...and position-dependent: the gusts at the first and last positions differ.
             Assert.NotEqual(w.At(positions[0], MapW, MapD).TurbulenceGust,
                 w.At(positions[^1], MapW, MapD).TurbulenceGust);
         }
@@ -153,7 +153,7 @@ public class WeatherFieldTests
     public void Front_Sweeps_With_Time()
     {
         // A front (a band of cloud) moving east at 10 m/s, starting at the map center,
-        // 10 km wide (±5 km around the line).
+        // 10 km wide (+/-5 km around the line).
         var w = new Weather
         {
             CloudCover = 0.0, FrontCloudDelta = 1.0,
@@ -162,8 +162,8 @@ public class WeatherFieldTests
             FrontOriginX = 0.5, FrontOriginY = 0.5,
         };
 
-        var west = new Vec3(10_000, 20_000, 0);  // 10 km behind the line at t=0 → inside
-        var east = new Vec3(35_000, 20_000, 0);  // 15 km ahead of the line at t=0 → outside
+        var west = new Vec3(10_000, 20_000, 0);  // 10 km behind the line at t=0 -> inside
+        var east = new Vec3(35_000, 20_000, 0);  // 15 km ahead of the line at t=0 -> outside
 
         // At t = 0: behind the front is inside it, ahead is clear.
         Assert.Equal(1.0, w.FrontBlend(west, MapW, MapD), 9);
@@ -187,7 +187,7 @@ public class WeatherFieldTests
     [Fact]
     public void Front_Effects_Are_Exact_At_Full_Blend_And_Unchanged_Outside()
     {
-        // A static front (speed 0 — a fixed bad-weather band) across the map center:
+        // A static front (speed 0 - a fixed bad-weather band) across the map center:
         // inside it the parameters shift by exactly their deltas; outside, untouched.
         var w = new Weather
         {
@@ -202,13 +202,13 @@ public class WeatherFieldTests
             FrontOriginX = 0.5, FrontOriginY = 0.5,
         };
 
-        var inside = w.At(new Vec3(0, 20_000, 0), MapW, MapD);      // 20 km behind → full blend
-        var outside = w.At(new Vec3(40_000, 20_000, 0), MapW, MapD); // 20 km ahead → no blend
+        var inside = w.At(new Vec3(0, 20_000, 0), MapW, MapD);      // 20 km behind -> full blend
+        var outside = w.At(new Vec3(40_000, 20_000, 0), MapW, MapD); // 20 km ahead -> no blend
 
         Assert.Equal(0.8, inside.CloudCover, 9);   // 0.1 + 0.7
         Assert.Equal(0.5, inside.Precipitation, 9); // 0 + 0.5
-        Assert.Equal(0.6, inside.Visibility, 9);   // 1.0 − 0.4
-        Assert.Equal(7, inside.Temperature, 9);    // 15 − 8
+        Assert.Equal(0.6, inside.Visibility, 9);   // 1.0 - 0.4
+        Assert.Equal(7, inside.Temperature, 9);    // 15 - 8
         var expectedWind = w.WindVector + Vec3.FromHeading(Math.PI / 4) * 12;
         Assert.Equal(expectedWind.Length, inside.WindSpeed, 6);
         Assert.Equal(Vec3.HeadingOf(expectedWind), inside.WindHeading, 9);
@@ -268,7 +268,7 @@ public class WeatherFieldTests
     {
         // Two identically-configured spatial weathers advanced identically must sample
         // bit-for-bit identically at every position: the field is a pure function of
-        // (position, time) — no RNG, no wall clock.
+        // (position, time) - no RNG, no wall clock.
         var a = Weather.FrontalPassage(40_000);
         var b = Weather.FrontalPassage(40_000);
         var positions = new[]

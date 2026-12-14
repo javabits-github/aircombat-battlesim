@@ -36,9 +36,9 @@ public class MapSvgTests
         // Four vertices: nose, left wing, tail notch, right wing.
         Assert.Equal(4, pts.Length);
 
-        // The nose is straight up (north, +Y) at (0, s)…
+        // The nose is straight up (north, +Y) at (0, s)...
         Assert.Equal("0,10.0", pts[0]);
-        // …and the tail notch is straight down at (0, -0.3 s).
+        // ...and the tail notch is straight down at (0, -0.3 s).
         Assert.Equal("0,-3.0", pts[2]);
     }
 
@@ -106,7 +106,7 @@ public class MapSvgTests
         var proj = new MapProjection(40_000, 40_000, view: 1000);
         var lines = MapSvg.GridLines(proj, 40_000, 40_000).ToArray();
 
-        // A 4×4 grid has 3 internal lines in each of the two isometric directions.
+        // A 4x4 grid has 3 internal lines in each of the two isometric directions.
         Assert.Equal(6, lines.Length);
     }
 
@@ -127,15 +127,15 @@ public class MapSvgTests
     public void BasePoint_Sits_On_The_Terrain_Surface()
     {
         var proj = new MapProjection(40_000, 40_000, view: 1000);
-        // A 2×2 grid: the (1, 1) cell is 100 m high.
+        // A 2x2 grid: the (1, 1) cell is 100 m high.
         var sampler = new TerrainSampler(new double[][] { new[] { 0.0, 0.0 }, new[] { 0.0, 100.0 } }, 40_000, 40_000);
 
-        // Over the high cell the base point is lifted to the 100 m surface…
+        // Over the high cell the base point is lifted to the 100 m surface...
         var (x, y) = MapSvg.BasePoint(proj, sampler, 30_000, 30_000);
         var (ex, ey) = proj.Project(30_000, 30_000, 100);
         Assert.Equal(ex, x, 3);
         Assert.Equal(ey, y, 3);
-        // …while with no sampler it stays at sea level.
+        // ...while with no sampler it stays at sea level.
         var (fx, fy) = MapSvg.BasePoint(proj, null, 30_000, 30_000);
         Assert.Equal(proj.Project(30_000, 30_000, 0).Y, fy, 3);
         Assert.True(y < fy); // the surface lifts the point up on screen
@@ -149,10 +149,10 @@ public class MapSvgTests
         var proj = new MapProjection(40_000, 40_000, view: 1000);
         var sb = MapSvg.ScaleBarGeometry(proj);
 
-        // A fixed screen-space position (bottom-left)…
+        // A fixed screen-space position (bottom-left)...
         Assert.Equal(MapSvg.ScaleBarX, sb.X, 6);
         Assert.Equal(MapSvg.ScaleBarY, sb.Y, 6);
-        // …a comfortable bar length, and a non-empty "nice" distance label.
+        // ...a comfortable bar length, and a non-empty "nice" distance label.
         Assert.InRange(sb.Length, MapSvg.ScaleBarTargetLength * 0.5, MapSvg.ScaleBarTargetLength * 1.5);
         Assert.False(string.IsNullOrEmpty(sb.Label));
 

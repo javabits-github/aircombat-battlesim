@@ -72,10 +72,10 @@ public abstract class GroundUnit : IEntity
     /// <summary>Velocity vector (m/s) in the current heading.</summary>
     public Vec3 Velocity => Vec3.FromHeading(Heading) * Speed;
 
-    /// <summary>Always 0 — a ground unit stays level.</summary>
+    /// <summary>Always 0 - a ground unit stays level.</summary>
     public double Roll => 0.0;
 
-    /// <summary>Always 0 — a ground unit stays level.</summary>
+    /// <summary>Always 0 - a ground unit stays level.</summary>
     public double Pitch => 0.0;
 
     /// <summary>The unit's heading (rad, 0 = north, clockwise).</summary>
@@ -84,10 +84,10 @@ public abstract class GroundUnit : IEntity
     /// <summary>Ground speed (m/s).</summary>
     public double Airspeed => Speed;
 
-    /// <summary>Always 1 g — a ground unit does not pull G.</summary>
+    /// <summary>Always 1 g - a ground unit does not pull G.</summary>
     public double LoadFactor => 1.0;
 
-    /// <summary>Always 0 — a ground unit has no angle of attack.</summary>
+    /// <summary>Always 0 - a ground unit has no angle of attack.</summary>
     public double AngleOfAttack => 0.0;
 
     /// <summary>
@@ -113,7 +113,7 @@ public abstract class GroundUnit : IEntity
             }
         }
 
-        // X2: keep the unit on the ground — snap Z to the terrain surface + antenna
+        // X2: keep the unit on the ground - snap Z to the terrain surface + antenna
         // height. Without this a unit placed at Z=0 stays at sea level over a mountain,
         // so the ground-sensor LOS starts inside the ground and the radar sees nothing.
         SyncToTerrain(sim);
@@ -219,7 +219,7 @@ public sealed class SamSite : GroundUnit
 
         // Keep the current target if it is still valid, otherwise re-select. The envelope
         // check uses the fire-control radar's *estimated* position (the contact), not the
-        // target's true state — the honest-sensing rule (the air path gates on
+        // target's true state - the honest-sensing rule (the air path gates on
         // Contact.EstimatedPosition too). A target whose track is lost (no contact) or that
         // has left the envelope per the estimate is dropped and re-selected.
         var current = TargetId.HasValue ? picture.FirstOrDefault(c => c.TargetId == TargetId.Value) : null;
@@ -243,7 +243,7 @@ public sealed class SamSite : GroundUnit
     /// <summary>
     /// Whether an *estimated* target position is inside the launch envelope. The SAM acts on
     /// its fire-control radar's *estimated* position (range + altitude), not the target's true
-    /// state — the honest-sensing rule (the air path gates on <c>Contact.EstimatedPosition</c> too).
+    /// state - the honest-sensing rule (the air path gates on <c>Contact.EstimatedPosition</c> too).
     /// </summary>
     private bool InEnvelope(Vec3 estPos)
     {

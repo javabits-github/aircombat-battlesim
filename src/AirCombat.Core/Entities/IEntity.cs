@@ -81,7 +81,7 @@ public interface IEntity
     /// <summary>Yaw (rad, 0 = north, clockwise).</summary>
     double Yaw { get; }
 
-    /// <summary>Heading — an alias for <see cref="Yaw"/>.</summary>
+    /// <summary>Heading - an alias for <see cref="Yaw"/>.</summary>
     double Heading => Yaw;
 
     /// <summary>Whether the object is still operational.</summary>

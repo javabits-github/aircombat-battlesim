@@ -8,18 +8,18 @@ namespace AirCombat.Core.Weapons;
 /// <summary>
 /// The warhead class (F3, Track F): the lethality <i>mechanism</i> of a missile's warhead,
 /// which shapes how the terminal Pk falls off with the miss distance. The class is data on
-/// the type (each missile file declares its own), not a per-type subclass — the same
+/// the type (each missile file declares its own), not a per-type subclass - the same
 /// data-driven rule as the guidance flags. Three classes, matching the review's taxonomy
 /// ("fragmentation vs blast vs continuous-rod differ"):
 /// <list type="bullet">
-/// <item><b>Fragmentation</b> — a high-explosive warhead whose killing mechanism is the
+/// <item><b>Fragmentation</b> - a high-explosive warhead whose killing mechanism is the
 /// casing fragments: a finite cloud that disperses, so the effective lethality collapses
 /// beyond the nominal lethal radius faster than inverse-square (the cubic tail,
 /// <see cref="Tuning.Warhead.FragmentationExponent"/>). The small IR/SARH AAM warheads.</item>
-/// <item><b>ContinuousRod</b> — a shaped-charge warhead that jets into an expanding ring
+/// <item><b>ContinuousRod</b> - a shaped-charge warhead that jets into an expanding ring
 /// (the AIM-120D's WDU-41/B): high lethality within the ring, carried by the lethal radius.
 /// The historical inverse-square geometry (<see cref="Tuning.Warhead.ContinuousRodExponent"/>).</item>
-/// <item><b>Blast</b> — a large high-explosive warhead whose blast/impulse does the damage
+/// <item><b>Blast</b> - a large high-explosive warhead whose blast/impulse does the damage
 /// (the SAM / ARM / bomb class): a wide lethal radius that carries the shot. The historical
 /// inverse-square geometry (<see cref="Tuning.Warhead.BlastExponent"/>).</item>
 /// </list>
@@ -41,8 +41,8 @@ public enum WarheadClass
 
 /// <summary>
 /// Static definition of a missile type. Fully self-describing: the guidance category
-/// (radar vs IR) and the Fox call number are data on the type, so a new missile — even a
-/// new guidance category — is a new data instance (or a JSON file in <c>data/missiles</c>),
+/// (radar vs IR) and the Fox call number are data on the type, so a new missile - even a
+/// new guidance category - is a new data instance (or a JSON file in <c>data/missiles</c>),
 /// not a new enum value or a new class. The weapons, EW, radio, and sensor code all read
 /// these two flags instead of switching on a fixed kind.
 /// </summary>
@@ -70,11 +70,11 @@ public sealed class MissileType
     /// only on its target's radar cross-section. Two roles share the flag:
     /// <list type="bullet">
     /// <item>A <b>ground-launched</b> anti-radiation missile (a SAM) homes on its target's
-    /// <i>jammer</i> when the target is jamming — <b>home-on-jam</b>. The jammer is a bright
+    /// <i>jammer</i> when the target is jamming - <b>home-on-jam</b>. The jammer is a bright
     /// beacon, so the seeker holds a tighter lock than the RCS return alone: jamming is a
     /// double-edged sword (it blinds the enemy's <i>sensors</i> but beacons its <i>missiles</i>).</item>
     /// <item>An <b>air-launched</b> anti-radiation missile (an ARM, e.g. a HARM) <i>selects</i>
-    /// and homes on the best radiating emitter (a ground SAM site, or a radiating aircraft) —
+    /// and homes on the best radiating emitter (a ground SAM site, or a radiating aircraft) -
     /// the <b>SEAD</b> role. It prefers ground emitters, then the nearest.</item>
     /// </list>
     /// A normal radar-guided missile (SARH, ARH) is <c>false</c>: its seeker tracks the
@@ -84,13 +84,13 @@ public sealed class MissileType
 
     /// <summary>
     /// Whether this missile is an <b>anti-ship</b> weapon (I2): its designated targets are
-    /// surface ships. The flag drives the employment side — the pilot's anti-ship side
+    /// surface ships. The flag drives the employment side - the pilot's anti-ship side
     /// action (<c>PilotWeaponEmployment.TryAntiShip</c>) fires it at radar-detected ships
     /// inside the launch envelope, and the weapon choice keeps it out of the air-to-air
     /// shot (like the ARM and the bomb). The missile itself is an ordinary radar-guided
     /// type: its seeker homes on the ship's surface return exactly like an ARH on an
-    /// aircraft — the difference is the <i>target</i>, not the seeker. (Anti-ship <b>bombs</b>
-    /// are not modelled — the bomb path resolves against ground units only; a future unit
+    /// aircraft - the difference is the <i>target</i>, not the seeker. (Anti-ship <b>bombs</b>
+    /// are not modelled - the bomb path resolves against ground units only; a future unit
     /// would add the waterline blast there.)
     /// </summary>
     public bool IsAntiShip { get; init; }
@@ -99,14 +99,14 @@ public sealed class MissileType
     /// Whether this type is an unguided <b>bomb</b> (C5): a gravity-delivered munition
     /// released from the carrier aircraft with no motor, no guidance, and no seeker. A
     /// bomb flies a ballistic parabola under gravity (it inherits the release aircraft's
-    /// velocity), has no proximity fuse, and detonates on <b>impact</b> — its warhead
+    /// velocity), has no proximity fuse, and detonates on <b>impact</b> - its warhead
     /// or submunitions spray over an area, so <see cref="LethalRadius"/> carries the
     /// bomb's <b>blast radius</b> (the area-damage extent; the terminal-Pk model reads
     /// it exactly like a warhead's lethal radius: full effect at the impact point, half
     /// at the edge). The weapons system steps bombs on their own ballistic branch and
     /// resolves them at terrain impact; the pilot releases them through a computed
     /// ballistic (CCIP-style) release solution rather than a launch envelope. Everything
-    /// else a missile declares — seeker, guidance limits, energy model — is absent (0)
+    /// else a missile declares - seeker, guidance limits, energy model - is absent (0)
     /// for a bomb: the guidance-category flags stay false, and the loader exempts the
     /// missile-only fields (speed, ranges, proximity fuse, guidance limit) while
     /// requiring the blast radius instead.
@@ -117,13 +117,13 @@ public sealed class MissileType
     /// Whether this missile's seeker is <b>semi-active</b> radar homing (SARH): a passive
     /// receiver that can only track the target while the <i>launcher's</i> radar keeps
     /// illuminating it. Derived from the Fox convention (2 = SARH) so a new missile is
-    /// self-describing: an active (ARH, Fox 3) or IR (Fox 1) seeker is <c>false</c> — it
+    /// self-describing: an active (ARH, Fox 3) or IR (Fox 1) seeker is <c>false</c> - it
     /// homes autonomously, fire-and-forget, independent of the launcher.
     ///
     /// <para>A semi-active missile that loses the launcher's illumination (the target jacks
     /// out of the radar's range/aspect, is jammed past burn-through, or the launcher turns
     /// away) goes blind: its seeker can no longer track, so it flies pitbull to its last
-    /// intercept solution and — because the target has maneuvered off that stale point —
+    /// intercept solution and - because the target has maneuvered off that stale point -
     /// misses (see <c>WeaponsSystem</c>). This is the core of why a fire-and-forget ARH
     /// (the F-16's AIM-120) outperforms a SARH (the MiG-29's R-27) against a maneuvering,
     /// jamming defender: the F-16 can launch and then turn away freely, while the MiG-29 is
@@ -133,17 +133,17 @@ public sealed class MissileType
 
     /// <summary>
     /// Whether this missile is <b>fire-and-forget</b>: an active-radar (ARH, Fox 3) seeker
-    /// that acquires and homes on the target autonomously after launch — the launcher's
+    /// that acquires and homes on the target autonomously after launch - the launcher's
     /// radar is not needed for the kill. Derived from the Fox convention, like
     /// <see cref="IsSemiActive"/>: an ARH (or an anti-radiation missile, Fox 3) is
-    /// <c>true</c>; a SARH (Fox 2 — its terminal homing rides the launcher's
+    /// <c>true</c>; a SARH (Fox 2 - its terminal homing rides the launcher's
     /// illumination), an IR (Fox 1), or a command-guided SAM (Fox 0) is <c>false</c>.
     ///
     /// <para>The flag relaxes the <i>launcher's</i> track-quality requirement at the
     /// launch decision (the <c>fireAndForget</c> exemption in
     /// <see cref="Contact.IsLaunchWorthy"/>): the launcher's track cues the missile and
     /// feeds its midcourse updates, but the terminal acquisition is the missile's own
-    /// seeker — a jamming-degraded yet <i>fresh</i> (non-coasted) radar fix is enough
+    /// seeker - a jamming-degraded yet <i>fresh</i> (non-coasted) radar fix is enough
     /// to launch one. A SARH keeps the full quality bar: a poor launcher track predicts
     /// a poor illumination the missile's semi-active seeker cannot work with.</para>
     /// </summary>
@@ -163,35 +163,35 @@ public sealed class MissileType
     /// Maximum guidance load factor (g): the hardest the missile's control surfaces can
     /// pull. The achievable *turn rate* follows from this and the current speed (see
     /// <see cref="MaxTurnRate"/>), so a fast missile turns through a smaller angle per
-    /// second than a slow one for the same airframe limit. Real values run ~10–20 g for
-    /// early IR/SARH seekers, 40–60 g for modern imaging-IR seekers, and 20–40 g for
+    /// second than a slow one for the same airframe limit. Real values run ~10-20 g for
+    /// early IR/SARH seekers, 40-60 g for modern imaging-IR seekers, and 20-40 g for
     /// modern radar missiles.
     /// </summary>
     public required double MaxTurnG { get; init; }
 
     /// <summary>
     /// The maximum turn rate (rad/s) at <paramref name="speed"/> (m/s): a load-factor
-    /// limit converts to an angular rate as ω = <c>MaxTurnG · g / speed</c>. At 850 m/s
-    /// and 40 g that is ~0.46 rad/s (26°/s) — physical control-surface authority. (Before
-    /// T1.2 this quantity was stored directly as rad/s with values of 8–28, implying
+    /// limit converts to an angular rate as ω = <c>MaxTurnG * g / speed</c>. At 850 m/s
+    /// and 40 g that is ~0.46 rad/s (26°/s) - physical control-surface authority. (Before
+    /// T1.2 this quantity was stored directly as rad/s with values of 8-28, implying
     /// ~1 900 g at 850 m/s, so guidance authority was effectively infinite and no target
     /// could out-turn a missile.)
     /// </summary>
     public double MaxTurnRate(double speed) => MaxTurnG * FlightModel.G / Math.Max(1.0, speed);
 
     /// <summary>
-    /// Base hit probability (0..1): the *maximum* Pk (at a 0 m miss — a warhead that
+    /// Base hit probability (0..1): the *maximum* Pk (at a 0 m miss - a warhead that
     /// detonates against the airframe is a near-certain kill, so the shipped missiles are
     /// all calibrated to 0.95; T2.2(c)). The actual terminal Pk is this scaled down by the
     /// miss distance (the warhead's lethal radius), the target's peak load factor (a
-    /// hard-maneuvering defender is a harder kill; T2.2(c)), the weather, and — for IR —
+    /// hard-maneuvering defender is a harder kill; T2.2(c)), the weather, and - for IR -
     /// the approach aspect; see <c>WeaponsSystem.TerminalPk</c>.
     /// </summary>
     public required double Pk { get; init; }
     /// <summary>Proximity fuse radius (m): the distance at which the proximity fuze detonates.</summary>
     public required double Proximity { get; init; }
     /// <summary>
-    /// The warhead's lethal radius (m): the miss distance at which the Pk is halved. Optional —
+    /// The warhead's lethal radius (m): the miss distance at which the Pk is halved. Optional -
     /// if 0, a default is derived from the proximity fuse radius (the blast is lethal well
     /// inside the fuze's detonation radius). See <see cref="EffectiveLethalRadius"/> (T2.2).
     /// </summary>
@@ -210,18 +210,18 @@ public sealed class MissileType
     /// The warhead class (F3): the lethality mechanism that shapes the miss-distance
     /// falloff of the terminal Pk (see <see cref="WarheadClass"/>). The lethal radius
     /// (<see cref="LethalRadius"/>) carries the warhead's <i>reach</i>; the class carries
-    /// its <i>falloff shape</i> — a fragmentation cloud collapses beyond the radius, a
+    /// its <i>falloff shape</i> - a fragmentation cloud collapses beyond the radius, a
     /// rod/blast lethality is carried by the radius itself. Optional in the data file;
-    /// it defaults to <see cref="WarheadClass.Fragmentation"/> (the most common class —
+    /// it defaults to <see cref="WarheadClass.Fragmentation"/> (the most common class -
     /// every shipped file declares it explicitly).
     /// </summary>
     public WarheadClass WarheadClass { get; init; } = WarheadClass.Fragmentation;
 
     /// <summary>
     /// Proximity-fuze arming time (s) (F3): the fuze is inert for this long after launch
-    /// (the setback-arming delay) — a missile that reaches the fuze radius before the fuze
+    /// (the setback-arming delay) - a missile that reaches the fuze radius before the fuze
     /// has armed flies past it undetonated. 0 = armed at launch (the legacy behaviour, and
-    /// the default): <b>every shipped type omits the field</b> — under the launch gates
+    /// the default): <b>every shipped type omits the field</b> - under the launch gates
     /// (the IR <see cref="MinLaunchRange"/>, the universal 100 m floor, the SAM site's
     /// 200 m floor) the delay is inert for every air-launched shot, the gates already carry
     /// the warhead arming (T4.3(b)), and no sourced per-type setback numbers exist, so a
@@ -234,7 +234,7 @@ public sealed class MissileType
     /// <summary>
     /// Seeker acquisition range (m): the seeker can only track the target while it is
     /// this close. Beyond it the missile is on midcourse guidance (radar-guided: the
-    /// launcher's radar via datalink; IR: inertial coast) — the seeker itself can't
+    /// launcher's radar via datalink; IR: inertial coast) - the seeker itself can't
     /// re-converge on truth from far away.
     /// </summary>
     public required double SeekerRange { get; init; }
@@ -248,25 +248,25 @@ public sealed class MissileType
     /// <summary>
     /// The seeker's gimbal limit / look angle (rad, half-angle): the seeker is fixed on the
     /// missile's axis (boresight) and can only track while the target stays within this
-    /// cone around it. When the target swings outside — a hard break at close range, an
-    /// overshoot — the seeker loses lock and the missile falls through to the guidance
+    /// cone around it. When the target swings outside - a hard break at close range, an
+    /// overshoot - the seeker loses lock and the missile falls through to the guidance
     /// fallbacks (midcourse datalink for a radar-guided missile, pitbull, or a coast); the
     /// seeker re-acquires when the target re-enters the cone (and the range gate). 0 = no
     /// gimbal limit (the legacy/unlimited sentinel, like the zero ranges).
     ///
-    /// <para>F1: the cone is floored by the type's <see cref="MaxAspect"/> — the launch
+    /// <para>F1: the cone is floored by the type's <see cref="MaxAspect"/> - the launch
     /// gate already permits launching at up to that aspect, and a missile launched along
     /// the launcher's heading starts with the target exactly that far off its axis, so a
     /// seeker narrower than the launch gate would waste legal launches. The shipped data
     /// takes the wider of a sourced seeker field-of-regard and that floor (the AMRAAM
-    /// family ±60°, the R-73's ±75° in-flight limit, the HOBS IIRs' 90°+); where no source
+    /// family +/-60°, the R-73's +/-75° in-flight limit, the HOBS IIRs' 90°+); where no source
     /// binds, the floor does.</para>
     /// </summary>
     public double GimbalLimit { get; init; }
 
     /// <summary>
     /// Seconds after a successful decoy before the seeker re-acquires the true target;
-    /// 0 means the missile cannot re-acquire (a decoy is permanent — it coasts off).
+    /// 0 means the missile cannot re-acquire (a decoy is permanent - it coasts off).
     /// Real seekers vary: modern IRSTs (AIM-9X, IRIS-T) and active-radar seekers can
     /// re-lock once the decoy burns out, while older/semi-active seekers lock onto the
     /// decoy and are lost. Data-driven so each missile declares its own capability.
@@ -274,7 +274,7 @@ public sealed class MissileType
     public double ReacquireDelay { get; init; }
 
     /// <summary>
-    /// Minimum launch range (m) (T4.3(b)): closer than this, a launch is not taken — the
+    /// Minimum launch range (m) (T4.3(b)): closer than this, a launch is not taken - the
     /// warhead has not armed, the seeker has not acquired, and the launcher is inside the
     /// motor's blast/fragment zone. 0 = absent (the universal 100 m physical floor in
     /// <c>WeaponsSystem.TryLaunchMissile</c> applies); the IR missiles declare a
@@ -302,7 +302,7 @@ public sealed class MissileType
     public double SustainThrust { get; init; }
     /// <summary>Sustain-phase duration (s).</summary>
     public double SustainTime { get; init; }
-    /// <summary>Reference area for the drag calculation (m²).</summary>
+    /// <summary>Reference area for the drag calculation (m^2).</summary>
     public double ReferenceArea { get; init; }
     /// <summary>Zero-lift drag coefficient (dimensionless).</summary>
     public double Cd0 { get; init; }
@@ -322,13 +322,13 @@ public sealed class MissileType
 /// <summary>
 /// Built-in missile types. The prototype ships four (IR, SARH, ARH, SAM); adding a new
 /// weapon system is just adding another data instance here (or a JSON file in
-/// <c>data/missiles</c>) — the weapons system is data-driven.
+/// <c>data/missiles</c>) - the weapons system is data-driven.
 /// </summary>
 public static class MissileTypes
 {
     /// <summary>
     /// Short-range infrared homing missile: fast lock, tight turn (45 g), big aspect limit.
-    /// <b>Speed is ~Mach 2 (700 m/s)</b> — deliberately faster than a fighter's afterburner
+    /// <b>Speed is ~Mach 2 (700 m/s)</b> - deliberately faster than a fighter's afterburner
     /// speed (~590 m/s). An IR missile that is slower than its target can never close on one
     /// that turns directly away and lights the afterburner (the standard evade), so it would
     /// expire at a few km off the target with a 0% hit rate regardless of seeker quality (P3).
@@ -368,7 +368,7 @@ public static class MissileTypes
     };
 
     /// <summary>
-    /// Medium-range semi-active radar homing (SARH) air-to-air missile — Fox 2. The
+    /// Medium-range semi-active radar homing (SARH) air-to-air missile - Fox 2. The
     /// launcher's radar illuminates the target: longer reach than IR but less agile, and
     /// countered by chaff (not flares) plus maneuvers. Radar seekers track from further out
     /// than IR but with more error.
@@ -404,7 +404,7 @@ public static class MissileTypes
     };
 
     /// <summary>
-    /// Long-range active radar homing (ARH) air-to-air missile — Fox 3. Fire-and-forget
+    /// Long-range active radar homing (ARH) air-to-air missile - Fox 3. Fire-and-forget
     /// beyond visual range: the missile carries its own radar. The longest reach of the AAMs
     /// with a lower turn limit than a short-range IR missile (35 g vs 45 g); countered by
     /// chaff and jamming as well as by hard turns at the endgame.
@@ -452,7 +452,7 @@ public static class MissileTypes
         FoxNumber = 0,
         IsRadarGuided = true,
         // T3.2(c) home-on-jam: when its (aircraft) target is jamming, the seeker locks onto
-        // the jammer — a bright beacon — for a tighter lock than the RCS return alone.
+        // the jammer - a bright beacon - for a tighter lock than the RCS return alone.
         IsAntiRadiation = true,
         Speed = 1_400,
         MaxRange = 30_000,
@@ -500,7 +500,7 @@ public sealed class MissileLoad
 /// A missile reference in an airframe's default weapons: the missile's name (resolved
 /// against the battle's <see cref="MissileCatalog"/> at load time) and how many are
 /// carried. This is what lets an aircraft's JSON name its missiles without the core
-/// knowing the specific types — a new missile is a JSON file, and an airframe that wants
+/// knowing the specific types - a new missile is a JSON file, and an airframe that wants
 /// it just names it.
 /// </summary>
 public sealed class MissileLoadSpec
@@ -543,7 +543,7 @@ public sealed class MissileCatalog
 
     /// <summary>
     /// The first non-radar-guided (IR) missile, or null if the catalog has none. A bomb
-    /// (C5) is not an IR missile — it has no seeker at all — so it never wins this lookup
+    /// (C5) is not an IR missile - it has no seeker at all - so it never wins this lookup
     /// (the sensors read it for the IR lock range; a bomb's zero fields would blank it).
     /// </summary>
     public MissileType? FindIr() => Missiles.FirstOrDefault(m => !m.IsRadarGuided && !m.IsBomb);
@@ -556,7 +556,7 @@ public enum MissileState
     Coast,
     /// <summary>Seeking the target (guided).</summary>
     Seek,
-    /// <summary>Expired, hit, or decoyed — no longer live.</summary>
+    /// <summary>Expired, hit, or decoyed - no longer live.</summary>
     Dead,
 }
 
@@ -591,7 +591,7 @@ public sealed class Missile : IEntity
     /// inherits the launcher's velocity, so this is the launcher's airspeed (plus the climb
     /// component); a ground-launched one is the design speed (the ground adds nothing). The
     /// motor then boosts the missile to its design max (<see cref="MissileType.Speed"/>) and
-    /// the energy model caps the speed at the peak <c>max(Type.Speed, LaunchSpeed)</c> —
+    /// the energy model caps the speed at the peak <c>max(Type.Speed, LaunchSpeed)</c> -
     /// normally the design max, or the inherited speed when a fast launcher hands the
     /// missile more energy than its motor can add. Set in the object initializer at launch
     /// (after the constructor, per the init-property rule).
@@ -626,7 +626,7 @@ public sealed class Missile : IEntity
     public double TargetG { get; set; } = 1.0;
 
     /// <summary>
-    /// The closest point-to-point approach to the target over the flight (m) — the
+    /// The closest point-to-point approach to the target over the flight (m) - the
     /// tick-sampled minimum the endgame instrumentation (F0) reports via the shot record's
     /// <see cref="Endgame"/>. Updated every tick the target is alive; diagnostic only (it
     /// never feeds back into the guidance or flight logic, and never touches the RNG).
@@ -643,12 +643,12 @@ public sealed class Missile : IEntity
     public int? OriginalTargetId { get; set; }
 
     /// <summary>
-    /// The target this missile was designated against at launch (C5) — unlike
+    /// The target this missile was designated against at launch (C5) - unlike
     /// <see cref="OriginalTargetId"/> (which an ARM re-selection updates to the current
     /// designation for the decoy re-lock), this is never overwritten: the mismatch between
     /// the two is a midcourse re-selection, and the shot record's overkill evidence reads
     /// it (a shot whose launch designation was destroyed by a sibling weapon before this
-    /// one resolved was overkill, not a dead flyout — the dead-weapon guard's exemption).
+    /// one resolved was overkill, not a dead flyout - the dead-weapon guard's exemption).
     /// </summary>
     public int? LaunchTargetId { get; set; }
 
@@ -662,7 +662,7 @@ public sealed class Missile : IEntity
     /// The missile's own seeker track on the target: a maneuvering-aware Kalman filter
     /// (constant-acceleration model with adaptive process noise) built from the seeker's
     /// noisy measurements. The missile steers on this estimate (not the target's true
-    /// state), so sensor error propagates through the whole shot — the seeker cannot
+    /// state), so sensor error propagates through the whole shot - the seeker cannot
     /// re-converge on truth the way a god-view guidance would. The CA model + adaptive gain
     /// is what lets the seeker keep up with a turning/evading target (P3).
     /// </summary>
@@ -674,7 +674,7 @@ public sealed class Missile : IEntity
     /// missile age at which it was last updated. This is the starting point for the
     /// pitbull: when the datalink picture is lost the missile extrapolates this solution
     /// to a fixed intercept point and flies to it (inertial flight) instead of coasting
-    /// straight on a stale velocity — matching a real missile that keeps flying to where
+    /// straight on a stale velocity - matching a real missile that keeps flying to where
     /// its target was last predicted to be after the datalink drops ("go pitbull").
     /// </summary>
     public Vec3 LastEstPos { get; set; }
@@ -729,7 +729,7 @@ public sealed class Missile : IEntity
     /// <summary>Velocity vector (m/s).</summary>
     public Vec3 Velocity => Vel;
 
-    /// <summary>Always 0 — a missile does not roll.</summary>
+    /// <summary>Always 0 - a missile does not roll.</summary>
     public double Roll => 0.0;
 
     /// <summary>Pitch (rad, + nose up), derived from the velocity vector.</summary>
@@ -754,13 +754,13 @@ public sealed class Missile : IEntity
     /// <summary>Speed (m/s).</summary>
     public double Airspeed => Vel.Length;
 
-    /// <summary>Always 0 — a missile has no angle of attack.</summary>
+    /// <summary>Always 0 - a missile has no angle of attack.</summary>
     public double AngleOfAttack => 0.0;
 
     /// <summary>
     /// Remaining propellant as a 0..1 fraction. With the energy model (T2.1) this is the
     /// propellant fraction (1 until the burn starts, 0 at burnout); without it (the legacy
-    /// constant-speed model) it is the range-budget fraction (1 − Travelled/MaxRange).
+    /// constant-speed model) it is the range-budget fraction (1 - Travelled/MaxRange).
     /// </summary>
     public double Fuel =>
         MissileKinematics.HasEnergyModel(Type)

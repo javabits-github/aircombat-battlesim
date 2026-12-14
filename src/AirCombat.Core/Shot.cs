@@ -30,7 +30,7 @@ public enum ShotOutcome
 }
 
 /// <summary>
-/// A diagnostic record of one weapon shot's terminal resolution — a missile or a gun
+/// A diagnostic record of one weapon shot's terminal resolution - a missile or a gun
 /// round, and how it ended. Captures the shot's participants (launcher, target, both
 /// factions) and its outcome (the <see cref="ShotOutcome"/> plus the closest approach,
 /// for miss-distance analysis) so a battle's weapons performance can be measured:
@@ -40,7 +40,7 @@ public enum ShotOutcome
 ///
 /// <para>Diagnostic only: it is recorded by the weapons system at each resolution but
 /// never consumed by the simulation logic (and never touches the RNG), so it cannot
-/// affect the deterministic battle outcome — the same contract as <see cref="LockLoss"/>.
+/// affect the deterministic battle outcome - the same contract as <see cref="LockLoss"/>.
 /// It is the data source of the T3.5 validation harness (<c>Validation/EngagementOutcome</c>),
 /// which would otherwise have to parse the display-only event messages.</para>
 /// </summary>
@@ -70,45 +70,45 @@ public sealed record Shot(
     bool GatePredictedHit,
     // Closest approach to the target (m) at resolution, or null if there was no live target.
     double? ClosestApproach,
-    // The target the missile was *designated* against at launch (C5) — the designation an
+    // The target the missile was *designated* against at launch (C5) - the designation an
     // anti-radiation seeker may have re-selected mid-flight (TargetId above is the target
     // at resolution, so a mismatch between the two is a re-selection). Null for gun rounds
     // and anything launched without a designation. This is the evidence the dead-weapon
     // guard's overkill exemption reads: a shot whose designated target was destroyed by a
     // sibling weapon before this one resolved was overkill, not a dead flyout (C5:
-    // AGM-88E — every shot's battery died to an AGM-88C first, so the E's zero damage is
+    // AGM-88E - every shot's battery died to an AGM-88C first, so the E's zero damage is
     // salvo economics, not an unreachable flyout).
     int? LaunchTargetId = null,
-    // F0 (Track F): the endgame instrumentation — the quantities that explain *why* the
+    // F0 (Track F): the endgame instrumentation - the quantities that explain *why* the
     // shot ended the way it did (see <see cref="Endgame"/>). Null for gun rounds and
     // bombs, which carry no seeker / endgame model.
     Endgame? Endgame = null);
 
 /// <summary>
-/// F0 (Track F): the endgame instrumentation of one guided-missile shot — the quantities
+/// F0 (Track F): the endgame instrumentation of one guided-missile shot - the quantities
 /// captured at resolution that explain *why* the shot ended the way it did. The review's
 /// claim about the missile-Pk residual is that it is <b>kinematics, not guidance</b>; this
 /// record is the measurement that proves or disproves it, per shot:
 ///
 /// <list type="bullet">
-/// <item><see cref="MinDistance"/> — the closest point-to-point approach to the target over
+/// <item><see cref="MinDistance"/> - the closest point-to-point approach to the target over
 /// the whole flight (the tick-sampled minimum). The fuze outcomes'
 /// <see cref="Shot.ClosestApproach"/> is the swept value the Pk roll was tested against;
 /// this is how close the missile ever got for the outcomes that never fuze (expired,
 /// energy-out, left-area, terrain).</item>
-/// <item><see cref="TargetPeakG"/> — the target's peak load factor since launch: the
+/// <item><see cref="TargetPeakG"/> - the target's peak load factor since launch: the
 /// defensive effort the terminal Pk scales by (T2.2(c)).</item>
-/// <item><see cref="Aspect"/> / <see cref="ClosingSpeed"/> / <see cref="LosRate"/> — the
+/// <item><see cref="Aspect"/> / <see cref="ClosingSpeed"/> / <see cref="LosRate"/> - the
 /// endgame geometry at resolution: the angle between the target's nose and the direction
 /// to the missile (0 = the missile is in the target's nose, head-on; π = tail-chase), the
 /// closing speed (positive = closing), and the line-of-sight rotation rate. Taken from the
-/// <b>true</b> state at resolution — the seeker flies on its own noisy estimate (honest
+/// <b>true</b> state at resolution - the seeker flies on its own noisy estimate (honest
 /// sensing), so the estimate can differ; the true geometry is what the endgame presented.</item>
-/// <item><see cref="PkAtFuze"/> — the terminal Pk the roll was tested against (the exact
+/// <item><see cref="PkAtFuze"/> - the terminal Pk the roll was tested against (the exact
 /// value the fuze block rolled). Fuze outcomes only (<see cref="ShotOutcome.Hit"/>,
 /// <see cref="ShotOutcome.Kill"/>, <see cref="ShotOutcome.Miss"/>); null when the missile
 /// never closed to the gate.</item>
-/// <item><see cref="WentPitbull"/> — whether the missile's guidance had gone inertial (the
+/// <item><see cref="WentPitbull"/> - whether the missile's guidance had gone inertial (the
 /// midcourse datalink picture lost) at resolution: a pitbull missile that expires is a
 /// guidance loss, not an energy loss.</item>
 /// </list>
@@ -126,7 +126,7 @@ public sealed record Endgame(
     // The closest point-to-point approach to the target over the flight (m); null when the
     // target was never alive to approach.
     double? MinDistance,
-    // The target's peak load factor since launch (g) — the terminal Pk's defensive term.
+    // The target's peak load factor since launch (g) - the terminal Pk's defensive term.
     double TargetPeakG,
     // The aspect at resolution (rad): 0 = the missile is in the target's nose (head-on),
     // π = tail-chase. Null when no target resolved at resolution.

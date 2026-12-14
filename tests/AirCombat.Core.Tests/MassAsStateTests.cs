@@ -4,19 +4,19 @@ using AirCombat.Core.Vectors;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// G3 — mass as state. The unit's contract, in one line: fuel is weight, not a timer.
+/// G3 - mass as state. The unit's contract, in one line: fuel is weight, not a timer.
 /// These tests pin the three legs of that claim:
 /// <list type="bullet">
-/// <item><b>The mass identity.</b> <see cref="Aircraft.Mass"/> is derived — baseline mass
-/// minus the burnt fuel minus the spent stores — so it falls with the burn *exactly*, and
+/// <item><b>The mass identity.</b> <see cref="Aircraft.Mass"/> is derived - baseline mass
+/// minus the burnt fuel minus the spent stores - so it falls with the burn *exactly*, and
 /// at t = 0 (full tank, clean racks) it equals the model's baseline mass to the kilogram
 /// (the anchor that keeps the G4 envelope checks green at the start of every battle).</item>
-/// <item><b>The TSFC burn.</b> Burn is thrust-driven (kg/s = TSFC × thrust), calibrated so
-/// the reference condition — full throttle at military power, sea level; props: full shaft
-/// power — burns exactly the old flat <c>fuelBurn</c> rate (the pacing-preserving
+/// <item><b>The TSFC burn.</b> Burn is thrust-driven (kg/s = TSFC x thrust), calibrated so
+/// the reference condition - full throttle at military power, sea level; props: full shaft
+/// power - burns exactly the old flat <c>fuelBurn</c> rate (the pacing-preserving
 /// derivation). The shape follows the engine: jets ride throttle/√ρ/damage/AB through the
-/// live thrust, props ride shaft power × throttle with no altitude falloff.</item>
-/// <item><b>The acceptance.</b> A jet on bingo fuel out-turns the full-fuel one — the
+/// live thrust, props ride shaft power x throttle with no altitude falloff.</item>
+/// <item><b>The acceptance.</b> A jet on bingo fuel out-turns the full-fuel one - the
 /// sustained and instantaneous turn limits both read the live mass, so the lighter
 /// airframe holds more G on the same wing. Stores join in: spending a rack sheds its
 /// weight (<see cref="Loadout.SpentStoreMass"/>) and its drag area
@@ -81,7 +81,7 @@ public class MassAsStateTests
     [Fact]
     public void Mass_Falls_With_The_Burn_Exactly()
     {
-        // The identity: every kilogram burnt leaves the airframe — Δmass = Δfuel, to the
+        // The identity: every kilogram burnt leaves the airframe - Δmass = Δfuel, to the
         // gram, over a sustained burn. (Empty racks: no store spend to confound it.)
         var a = NewJet(TestData.Fencer().FuelCapacity - 500, speed: 250, alt: 5_000);
         var fuel0 = a.Fuel;
@@ -101,7 +101,7 @@ public class MassAsStateTests
     {
         // The pacing-preserving derivation: the reference condition (full throttle at
         // military power, sea level; props: full shaft power) burns exactly the old flat
-        // fuelBurn rate the calibration was derived from — Fencer 0.85 kg/s, Spitfire
+        // fuelBurn rate the calibration was derived from - Fencer 0.85 kg/s, Spitfire
         // 1.0 kg/s. The 4-decimal tsfc rounding leaves a sub-0.1% residue.
         var jet = NewJet(TestData.Fencer().FuelCapacity);
         Assert.InRange(jet.MilitaryFuelFlow, 0.85 * 0.995, 0.85 * 1.005);
@@ -110,8 +110,8 @@ public class MassAsStateTests
 
         // And the live burn matches the reference at the reference condition: one tick at
         // 100 m, full throttle, military power burns MilitaryFuelFlow scaled by the live
-        // density factor. (Clear weather's sea-level density is temperature-derived —
-        // 1.225·273.15/288.15 ≈ 1.161 — so the constant's sea level is not the atmosphere
+        // density factor. (Clear weather's sea-level density is temperature-derived -
+        // 1.225*273.15/288.15 ~ 1.161 - so the constant's sea level is not the atmosphere
         // the jet actually sits in; the test follows the real one.)
         var seaJet = NewJet(TestData.Fencer().FuelCapacity, alt: 100);
         var w = Weather.Clear();
@@ -127,7 +127,7 @@ public class MassAsStateTests
     {
         // Thrust carries the throttle linearly, so the burn does too: one tick at half
         // throttle burns exactly half of what full throttle burns (identical state apart
-        // from the throttle — the 0.5 scaling is exact in IEEE arithmetic).
+        // from the throttle - the 0.5 scaling is exact in IEEE arithmetic).
         var full = NewJet(1_000);
         var half = NewJet(1_000, throttle: 0.5);
         var fuelFull = full.Fuel;
@@ -144,8 +144,8 @@ public class MassAsStateTests
     public void Afterburner_Burn_Scales_With_Thrust_Ratio_And_The_Tsfc_Factor()
     {
         // The AB penalty is multiplicative on top of the thrust the reheat actually
-        // produces: burn(AB)/burn(mil) = (MaxThrust/MilitaryThrust) × AfterburnerTsfcFactor.
-        // One tick, identical state — the ratio is the model's own arithmetic, pinned exactly.
+        // produces: burn(AB)/burn(mil) = (MaxThrust/MilitaryThrust) x AfterburnerTsfcFactor.
+        // One tick, identical state - the ratio is the model's own arithmetic, pinned exactly.
         var m = TestData.Fencer();
         var mil = NewJet(1_000, ab: false);
         var ab = NewJet(1_000, ab: true);
@@ -162,7 +162,7 @@ public class MassAsStateTests
     [Fact]
     public void Prop_Burn_Scales_With_Throttle_And_Holds_With_Altitude()
     {
-        // Props burn shaft power × throttle — linear in throttle (one tick, exact), and
+        // Props burn shaft power x throttle - linear in throttle (one tick, exact), and
         // with *no* density factor: the supercharged engine holds its rated power with
         // altitude (the documented divergence from the old blanket 0.55+0.45ρr factor).
         var sea = NewProp(1_000, alt: 100);
@@ -184,18 +184,18 @@ public class MassAsStateTests
     public void Bingo_Fuel_Jet_Turns_Measurably_Better_Than_The_Full_Fuel_One()
     {
         // G3's acceptance, in the plan's words: "a bingo-fuel jet turns measurably
-        // better". Two identical Fencers at the same speed and altitude — one full, one
+        // better". Two identical Fencers at the same speed and altitude - one full, one
         // on half a tank (1 600 kg lighter, ~17%). The turn limits read the *live* mass:
         //
-        //  - Sustained (200 m/s, 5 km): the thrust-limited load rises with 1/m² — the
+        //  - Sustained (200 m/s, 5 km): the thrust-limited load rises with 1/m^2 - the
         //    lighter jet holds ~7.5 G against the full jet's ~6.2 G (both under the 8 G
         //    cap, so the margin is the physics, not the clip). The sustained turn rate
         //    follows: measurably higher, > 5% expected with room to spare.
         //  - Instantaneous (150 m/s, below the corner speed for the hard limit): the
-        //    AoA-limited regime — the wing holds ClMax·qS/(mg) regardless of thrust, so
+        //    AoA-limited regime - the wing holds ClMax*qS/(mg) regardless of thrust, so
         //    the lighter airframe pulls proportionally more (n ∝ 1/m, ~+20%).
         //  - Dynamic: the same hard-turn command converges to the lighter jet's higher
-        //    sustained bank (3 s ≫ the 0.15 s bank-easing lag, so both are at their caps).
+        //    sustained bank (3 s >> the 0.15 s bank-easing lag, so both are at their caps).
         var m = TestData.Fencer();
         var full = NewJet(m.FuelCapacity, speed: 200);
         var half = NewJet(m.FuelCapacity / 2, speed: 200);
@@ -223,9 +223,9 @@ public class MassAsStateTests
     [Fact]
     public void Spent_Stores_Shed_Weight_And_Drag()
     {
-        // The rack's worth: a declared-CdA store (AIM-120D: cd0 × referenceArea) and a
+        // The rack's worth: a declared-CdA store (AIM-120D: cd0 x referenceArea) and a
         // no-aero store (CBU-87: the fallback drag area) both weigh and drag while
-        // carried; spending one sheds its mass (Consume → SpentStoreMass) and stops its
+        // carried; spending one sheds its mass (Consume -> SpentStoreMass) and stops its
         // drag contribution. An empty-rack consume is a no-op; a type with no launchMass
         // falls back to the defensive store mass.
         var cat = TestData.MissileCatalog();
@@ -262,7 +262,7 @@ public class MassAsStateTests
         Assert.Equal(0, loadout.Count(amraam));
 
         // The defensive floor: a store with no launchMass still sheds weight when spent.
-        // (Consume matches the type by reference — hold one instance, as the sim does.)
+        // (Consume matches the type by reference - hold one instance, as the sim does.)
         var legacyType = MissileTestTypes.LegacyType();
         var legacy = new Loadout().WithMissile(legacyType, 1);
         legacy.Consume(legacyType);

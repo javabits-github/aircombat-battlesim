@@ -4,7 +4,7 @@ using AirCombat.Core.Weapons;
 namespace AirCombat.Core.Air;
 
 /// <summary>
-/// The operational role of an airframe (K1 — decision 7: a role-tagged aircraft, not a
+/// The operational role of an airframe (K1 - decision 7: a role-tagged aircraft, not a
 /// new entity kind). The role shapes what the airframe's pilot may do and what the
 /// airframe contributes; everything else about it (the flight model, the entity model,
 /// the damage model) is the plain aircraft it always was.
@@ -12,20 +12,20 @@ namespace AirCombat.Core.Air;
 public enum AirframeRole
 {
     /// <summary>
-    /// A fighter/attack airframe — the default, and every airframe that existed before
+    /// A fighter/attack airframe - the default, and every airframe that existed before
     /// K1: it searches, engages, and RTBs exactly as before.
     /// </summary>
     Fighter,
     /// <summary>
-    /// An airborne early warning airframe — a big-radar C2 platform. Its long-range
+    /// An airborne early warning airframe - a big-radar C2 platform. Its long-range
     /// picture feeds the faction data link through the existing sensor/data-link
     /// machinery (no new C2 system), and its crew takes no targets (the acquisition
     /// discipline gate in the AI): it holds its station area instead of charging into
-    /// a fight it cannot — or should not — fight.
+    /// a fight it cannot - or should not - fight.
     /// </summary>
     Aew,
     /// <summary>
-    /// A tanker — an aerial-refueling platform. It offloads fuel to friendly
+    /// A tanker - an aerial-refueling platform. It offloads fuel to friendly
     /// receivers inside <see cref="Tuning.Refueling.Envelope"/> (the refueling step);
     /// a fuel-critical fighter within <see cref="Tuning.Refueling.DiversionRange"/>
     /// diverts to it instead of returning to base.
@@ -45,19 +45,19 @@ public sealed class AircraftModel
     /// <summary>Empty-ish mass in kg (airframe + crew + average fuel).</summary>
     public required double Mass { get; init; }
 
-    /// <summary>Wing reference area in m².</summary>
+    /// <summary>Wing reference area in m^2.</summary>
     public required double WingArea { get; init; }
 
     /// <summary>Parasitic drag coefficient (Cd0).</summary>
     public required double Cd0 { get; init; }
 
-    /// <summary>Induced drag factor (k). Drag = q·S·(Cd0 + k·n²).</summary>
+    /// <summary>Induced drag factor (k). Drag = q*S*(Cd0 + k*n^2).</summary>
     public required double KInduced { get; init; }
 
     /// <summary>
     /// Lift-curve slope (per radian) in the linear region, used to derive the angle of
-    /// attack from the required lift coefficient: AoA ≈ CL / CLα. A real wing is ~2π
-    /// (thin-airfoil) to ~5–6 per radian; 0.1 would be 10× too small.
+    /// attack from the required lift coefficient: AoA ~ CL / CLα. A real wing is ~2π
+    /// (thin-airfoil) to ~5-6 per radian; 0.1 would be 10x too small.
     /// </summary>
     public double ClAlpha { get; init; } = 6.0;
 
@@ -70,7 +70,7 @@ public sealed class AircraftModel
     /// <summary>
     /// Max thrust in N, sea level. For a jet: the afterburner figure (the flight model
     /// uses <see cref="MilitaryThrust"/> without it). For a propeller (T4.2a): the peak
-    /// (static) thrust — the cap on the constant-power curve T = P·η/v.
+    /// (static) thrust - the cap on the constant-power curve T = P*η/v.
     /// </summary>
     public required double MaxThrust { get; init; }
 
@@ -80,14 +80,14 @@ public sealed class AircraftModel
     /// <summary>
     /// Whether this airframe is propeller-driven (true) or a jet (false, the default).
     /// The flight model branches on it (T4.2a): a jet gets constant-N thrust, a prop
-    /// the constant-power branch (<see cref="PropPower"/> turned into T = P·η/v, capped
+    /// the constant-power branch (<see cref="PropPower"/> turned into T = P*η/v, capped
     /// at <see cref="MaxThrust"/>).
     /// </summary>
     public bool Propeller { get; init; }
 
     /// <summary>
     /// Rated shaft power in kW (propeller aircraft only; 0 for jets). The propeller
-    /// branch of the flight model (T4.2a) turns this into thrust: T = P·η/v, capped at
+    /// branch of the flight model (T4.2a) turns this into thrust: T = P*η/v, capped at
     /// <see cref="MaxThrust"/> (the peak/static thrust).
     /// </summary>
     public double PropPower { get; init; }
@@ -118,7 +118,7 @@ public sealed class AircraftModel
     public required double FuelCapacity { get; init; }
 
     /// <summary>
-    /// Thrust-specific fuel consumption (G3 — mass as state), in place of the old flat
+    /// Thrust-specific fuel consumption (G3 - mass as state), in place of the old flat
     /// <c>fuelBurn</c> rate: the fuel flow now follows the thrust the engine actually
     /// produces, so it scales with throttle, air density, damage, and the afterburner
     /// instead of a fixed kg/s. <b>Units depend on the propulsion branch</b> (the same
@@ -126,24 +126,24 @@ public sealed class AircraftModel
     /// <list type="bullet">
     /// <item><b>Jets</b> (<see cref="Propeller"/> false): kg of fuel per kilogram-force of
     /// thrust per hour (the conventional TSFC unit, 1/h). Fuel flow
-    /// (kg/s) = <c>Tsfc · T / 9.81 / 3600</c> with T the effective thrust in newtons; the
+    /// (kg/s) = <c>Tsfc * T / 9.81 / 3600</c> with T the effective thrust in newtons; the
     /// afterburner multiplies by <see cref="FlightModel.AfterburnerTsfcFactor"/> (the
-    /// afterburner's ~2× TSFC penalty, applied to the real afterburner thrust).</item>
+    /// afterburner's ~2x TSFC penalty, applied to the real afterburner thrust).</item>
     /// <item><b>Propellers</b>: kg of fuel per kilowatt-hour of shaft power (a piston's
     /// bsfc; thrust is power/speed, so a thrust-based figure is meaningless for them).
-    /// Fuel flow (kg/s) = <c>Tsfc · PropPower / 3600</c> at the commanded throttle.</item>
+    /// Fuel flow (kg/s) = <c>Tsfc * PropPower / 3600</c> at the commanded throttle.</item>
     /// </list>
-    /// <para><b>Provenance — derived, not published.</b> Each airframe's value is derived
+    /// <para><b>Provenance - derived, not published.</b> Each airframe's value is derived
     /// from its <i>established</i> fuel-flow calibration (the old flat rate at full
-    /// throttle, military power, sea level — jets: <c>fuelBurn·9.81·3600/militaryThrust</c>;
-    /// props: <c>fuelBurn·3600/propPower</c>), so the reference-condition fuel flow — and
-    /// with it the battle pacing measured over the project's history — is preserved
+    /// throttle, military power, sea level - jets: <c>fuelBurn*9.81*3600/militaryThrust</c>;
+    /// props: <c>fuelBurn*3600/propPower</c>), so the reference-condition fuel flow - and
+    /// with it the battle pacing measured over the project's history - is preserved
     /// exactly while the model becomes thrust-proportional. The jet figures therefore sit
-    /// below published dry TSFC (~0.75–1.2 1/h) for the modern types and above it for the
-    /// low-thrust cold-war jets, and the prop figures sit ~12× above published piston bsfc
-    /// (~0.25–0.30 kg/kWh): the established calibration is a game-pacing figure, and
+    /// below published dry TSFC (~0.75-1.2 1/h) for the modern types and above it for the
+    /// low-thrust cold-war jets, and the prop figures sit ~12x above published piston bsfc
+    /// (~0.25-0.30 kg/kWh): the established calibration is a game-pacing figure, and
     /// re-calibrating fuel flow to published engine data is a separate data unit, not a
-    /// silent side effect of this one. The loader rejects <c>tsfc ≤ 0</c> — every airframe
+    /// silent side effect of this one. The loader rejects <c>tsfc &lt;= 0</c> - every airframe
     /// must declare it (the G5 completeness invariant).</para>
     /// </summary>
     public required double Tsfc { get; init; }
@@ -164,7 +164,7 @@ public sealed class AircraftModel
     /// Infrared search (IRST) detection range in m for a target of average signature:
     /// the effective range is scaled down by the target's aspect (rear = exhaust plume,
     /// hottest; nose-on, coolest), altitude (near-ground blends into the warm ground
-    /// background), and weather (clouds/rain absorb IR) — see <c>IrPhysics</c>. It is
+    /// background), and weather (clouds/rain absorb IR) - see <c>IrPhysics</c>. It is
     /// independent of RCS, so a stealth target is visible to it. 0 = no IRST fitted
     /// (the pre-IRST eras: WWII props and early cold-war jets).
     /// </summary>
@@ -174,7 +174,7 @@ public sealed class AircraftModel
     /// Nominal relative radar cross-section. 1.0 = conventional. Radar detection range
     /// scales with RCS to the 1/4 power, so a stealth airframe (RCS 0.05) is detected at
     /// roughly half the range of a conventional one. This is the fallback used for every
-    /// aspect when no aspect values are set — a conventional airframe's RCS is roughly
+    /// aspect when no aspect values are set - a conventional airframe's RCS is roughly
     /// aspect-independent, so the single scalar is the honest approximation for it.
     /// </summary>
     public double Rcs { get; init; } = 1.0;
@@ -189,13 +189,13 @@ public sealed class AircraftModel
     public double RcsRear { get; init; }
 
     /// <summary>
-    /// The RCS for a given aspect angle (rad, 0 = dead ahead, ±π = dead astern): linear
+    /// The RCS for a given aspect angle (rad, 0 = dead ahead, +/-π = dead astern): linear
     /// interpolation between the front (0°), side (90°), and rear (180°) anchors. A radar
-    /// sees a stealth airframe very differently nose-on than broadside, and the ¼-power
+    /// sees a stealth airframe very differently nose-on than broadside, and the 1/4-power
     /// range law turns that RCS contrast into a detection-range contrast (T2.3). When no
     /// aspect values are set (all zero) the nominal scalar <see cref="Rcs"/> is returned
-    /// for every aspect. The result is clamped to ≥ 0 so invalid data cannot make the
-    /// ¼-power range scale NaN.
+    /// for every aspect. The result is clamped to >= 0 so invalid data cannot make the
+    /// 1/4-power range scale NaN.
     /// </summary>
     public double RcsAt(double aspect)
     {
@@ -216,7 +216,7 @@ public sealed class AircraftModel
 
     /// <summary>
     /// Radiated power of the ECM jammer in watts (T3.2(a)). 0 = no jammer fitted. The
-    /// power sets how hard the jammer loads the enemy radar — see
+    /// power sets how hard the jammer loads the enemy radar - see
     /// <see cref="EW.JammingPhysics"/> for the burn-through range and quality factor it
     /// produces; <see cref="JammerRange"/> is the envelope within which it transmits.
     /// </summary>
@@ -232,7 +232,7 @@ public sealed class AircraftModel
     /// Whether this airframe is a true-stealth design (T2.4b). A stealth airframe flies
     /// under emission control: its pilot keeps the radar off (silent running) except
     /// while actually attacking, so it is absent from the enemy's RWR picture until it
-    /// commits — see <see cref="Aircraft.RadarOn"/> for the runtime state and
+    /// commits - see <see cref="Aircraft.RadarOn"/> for the runtime state and
     /// <c>AI.Pilot.Update</c> for the discipline. Non-stealth airframes keep their radar
     /// on at all times (the flag is a no-op for them). This is the emission-control
     /// behaviour, distinct from the RCS values, which govern how hard the airframe is to
@@ -244,8 +244,8 @@ public sealed class AircraftModel
     /// Whether this airframe carries a working IFF transponder (I3). Modern military
     /// airframes do; the equipment side of identification is distinct from the runtime
     /// <see cref="Aircraft.IffOn"/> state (whether the transponder is answering right now).
-    /// An airframe without IFF can never be confirmed friendly — its own coalition sees it
-    /// as <see cref="Sensors.Identification.Unknown"/> — but classification still governs: a
+    /// An airframe without IFF can never be confirmed friendly - its own coalition sees it
+    /// as <see cref="Sensors.Identification.Unknown"/> - but classification still governs: a
     /// civilian is <see cref="Sensors.Identification.Neutral"/> regardless. Defaults to true
     /// (equipped), so every existing military airframe is unchanged; a civilian type turns it
     /// off in its JSON.
@@ -254,7 +254,7 @@ public sealed class AircraftModel
 
     /// <summary>
     /// The operational role (K1): <see cref="AirframeRole.Fighter"/> is the default and
-    /// the pre-K1 behavior — a fighter/attack airframe that searches, engages, and RTBs
+    /// the pre-K1 behavior - a fighter/attack airframe that searches, engages, and RTBs
     /// as before. <see cref="AirframeRole.Aew"/> and <see cref="AirframeRole.Tanker"/>
     /// are the support roles: their pilots take no targets (the AI's acquisition
     /// discipline gate), and a tanker's fuel offloads to receivers inside the
@@ -268,11 +268,11 @@ public sealed class AircraftModel
     //
     // These are the weapons an aircraft of this type fields by default. A scenario may
     // override them per squadron (SquadronSpec.Loadout), but when it doesn't, each
-    // aircraft carries its airframe's profile — so an F-35 (IR + ARH, no SARH) fights
+    // aircraft carries its airframe's profile - so an F-35 (IR + ARH, no SARH) fights
     // differently from an F-15 (ARH + SARH, no IR). Guns default to 0 (a weaponless
     // airframe); countermeasures default to 200 each, matching Loadout. The missiles are
     // named (not typed) so the airframe's JSON can reference any missile in the battle's
-    // catalog — a new missile is a JSON file, and an airframe that wants it just names it.
+    // catalog - a new missile is a JSON file, and an airframe that wants it just names it.
 
     /// <summary>Default gun rounds carried (the airframe's standard cannon load).</summary>
     public int GunAmmo { get; init; }
@@ -280,14 +280,14 @@ public sealed class AircraftModel
     // --- Gun specification (T4.2b) -------------------------------------------------
     //
     // The airframe's cannon, as published: a mixed installation (a Spitfire's four .303s
-    // plus two .50s) is represented by a single <i>representative</i> round — one whose
-    // energy reproduces the installation's published per-pass energy — fired at the
+    // plus two .50s) is represented by a single <i>representative</i> round - one whose
+    // energy reproduces the installation's published per-pass energy - fired at the
     // installation's total cyclic rate. All four fields are all-or-nothing (the loader
     // rejects a partial spec): zero everywhere means the airframe has no gun spec and
     // fights with the generic gun (see <see cref="GunPhysics"/>).
 
     /// <summary>
-    /// Gun caliber in mm — the largest caliber in the installation (a descriptor: the
+    /// Gun caliber in mm - the largest caliber in the installation (a descriptor: the
     /// damage comes from the round's energy, not its size). 0 = no gun spec.
     /// </summary>
     public double GunCaliber { get; init; }
@@ -317,20 +317,20 @@ public sealed class AircraftModel
     public bool HasGunSpec => RoundsPerMinute > 0;
 
     /// <summary>
-    /// The gun's cyclic rate in rounds/s — the spec's rate, or the generic gun's 20.
+    /// The gun's cyclic rate in rounds/s - the spec's rate, or the generic gun's 20.
     /// </summary>
     public double GunRatePerSecond =>
         HasGunSpec ? RoundsPerMinute / 60.0 : GunPhysics.GenericRatePerSecond;
 
     /// <summary>
-    /// The round's muzzle velocity in m/s — the spec's, or the generic gun's 1000.
+    /// The round's muzzle velocity in m/s - the spec's, or the generic gun's 1000.
     /// </summary>
     public double EffectiveMuzzleVelocity =>
         HasGunSpec ? MuzzleVelocity : GunPhysics.GenericMuzzleVelocity;
 
     /// <summary>
     /// Damage per direct hit (T4.2b): the reference round's 0.02, scaled by the round's
-    /// kinetic energy (½·mass·v²) — a 20 mm round (~17× the .303's energy) does ~17×
+    /// kinetic energy (1/2*mass*v^2) - a 20 mm round (~17x the .303's energy) does ~17x
     /// the damage. A spec-less (generic) gun deals exactly the reference 0.02.
     /// </summary>
     public double RoundDamage => HasGunSpec
@@ -342,7 +342,7 @@ public sealed class AircraftModel
     /// 0.15, scaled by the round's time of flight (a slower round lets the target move
     /// off the aim point more: √(1000/v)) and by the mounting (a wing mount scatters
     /// 25% wider). A spec-less (generic) gun is exactly the legacy 0.15. The lead-error
-    /// term (W5 — the target's maneuvering during the round's flight time) is added on
+    /// term (W5 - the target's maneuvering during the round's flight time) is added on
     /// top by <see cref="Weapons.GunPhysics.AimError"/>; this coefficient stays the
     /// gun's own sight cone.
     /// </summary>

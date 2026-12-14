@@ -9,7 +9,7 @@ namespace AirCombat.Web;
 /// </summary>
 public sealed class MapView
 {
-    /// <summary>The zoom range (the terminal allows 1×–16×).</summary>
+    /// <summary>The zoom range (the terminal allows 1x-16x).</summary>
     public const double MinZoom = 1.0, MaxZoom = 16.0;
 
     private readonly double _viewCenter;
@@ -37,7 +37,7 @@ public sealed class MapView
     }
 
     /// <summary>
-    /// Multiply the zoom by <paramref name="factor"/> (clamped to <see cref="MinZoom"/>–
+    /// Multiply the zoom by <paramref name="factor"/> (clamped to <see cref="MinZoom"/>-
     /// <see cref="MaxZoom"/>), keeping the view center fixed. The pan scales by the same
     /// factor so the centered world point stays centered. Returns true if the view changed.
     /// </summary>

@@ -7,8 +7,8 @@ namespace AirCombat.Core.Tests;
 /// <see cref="BattleFingerprint"/> (a culture-invariant, 1 m-rounded SHA-256 of the
 /// event-type sequence + durable final state + result) is asserted to equal a committed
 /// golden constant. The same constant must hold on every CI platform (Windows + Linux):
-/// if a platform ever diverges — a floating-point, culture, or enumeration-order
-/// difference — the hash differs and the canary fails.
+/// if a platform ever diverges - a floating-point, culture, or enumeration-order
+/// difference - the hash differs and the canary fails.
 ///
 /// <para>The golden was computed on Windows. It is deliberately coarse (1 m positions,
 /// event *types* not messages) so that harmless ulp-level / culture differences cannot
@@ -38,198 +38,198 @@ public class DeterminismTests
     /// <summary>
     /// The golden fingerprint of <see cref="RunCanonical"/>. Computed on Windows; CI runs
     /// the same battle on Linux and asserts the identical value. If this ever changes, a
-    /// behaviour change landed — investigate (and confirm it is intended and
+    /// behaviour change landed - investigate (and confirm it is intended and
     /// cross-platform-stable) before updating the constant.
     ///
     /// <para>Re-pinned 2026-12-03 for T4.1(a) (flyout fidelity): the propellant mass burn,
     /// the altitude-integrated drag, the real wave-drag shape, the L2 launch model, the
-    /// 0.25·max-range loft, and the Steer S2 guidance all change the battle's trajectory,
+    /// 0.25*max-range loft, and the Steer S2 guidance all change the battle's trajectory,
     /// so the fingerprint moved. The change is intended (a more faithful flyout) and
     /// deterministic, so the new golden is the correct pin.</para>
     ///
     /// <para>Re-pinned 2026-12-05 for T4.1(b): the two-body no-escape gate (and the SARH
     /// illumination gate, which requires a live radar return) change *which* missiles fire
     /// and how the battle resolves, so the fingerprint moved again. The change is intended
-    /// (an honest launch gate) and deterministic — the same-seed determinism canary
+    /// (an honest launch gate) and deterministic - the same-seed determinism canary
     /// (<see cref="Fingerprint_Is_Deterministic_For_A_Fixed_Seed_And_Differs_Across_Seeds"/>)
-    /// still passes — so the new golden is the correct pin.</para>
+    /// still passes - so the new golden is the correct pin.</para>
     ///
     /// <para>Re-pinned 2026-12-06 for T4.2(a): the propeller branch, the wave-drag rise
     /// past each airframe's critical Mach, and the deleted top-speed clamp change every
     /// airframe's speed and energy behaviour, so the fingerprint moved again. The change
-    /// is intended (physical top speeds instead of plateaus) and deterministic — the
-    /// same-seed determinism canary still passes — so the new golden is the correct pin.</para>
+    /// is intended (physical top speeds instead of plateaus) and deterministic - the
+    /// same-seed determinism canary still passes - so the new golden is the correct pin.</para>
     ///
     /// <para>Re-pinned 2026-12-07 for T4.2(b): the per-aircraft gun spec (fire rate,
     /// muzzle velocity, energy-scaled round damage, mounting dispersion) changes every
     /// gun burst in the battle, so the fingerprint moved again. The change is intended
-    /// (real gun physics instead of one hard-coded bullet) and deterministic — the
-    /// same-seed determinism canary still passes — so the new golden is the correct pin.</para>
+    /// (real gun physics instead of one hard-coded bullet) and deterministic - the
+    /// same-seed determinism canary still passes - so the new golden is the correct pin.</para>
     ///
     /// <para>Re-pinned 2026-12-07 for T4.2(c): the turn model (the altitude-dependent
     /// sustained turn, the AoA-limited instantaneous turn) changes every high-g turn in
-    /// the battle — the banks, the energy bleed, and the evades all move — so the
+    /// the battle - the banks, the energy bleed, and the evades all move - so the
     /// fingerprint moved again. The change is intended (era-appropriate turn authority)
-    /// and deterministic — the same-seed determinism canary still passes — so the new
+    /// and deterministic - the same-seed determinism canary still passes - so the new
     /// golden is the correct pin.</para>
     ///
     /// <para>Re-pinned 2026-12-08 for T4.3(a): the live `Steer` now flies proportional
     /// navigation (`GuidanceLaw.PnAcceleration`) instead of extrapolating a lead point, so
-    /// every missile fly-out in the battle re-aims — the event sequence and where the jets
-    /// end up both move — and the fingerprint moved again. The change is intended (the real
-    /// terminal-seeker law) and deterministic — the same-seed determinism canary still
-    /// passes — so the new golden is the correct pin.</para>
+    /// every missile fly-out in the battle re-aims - the event sequence and where the jets
+    /// end up both move - and the fingerprint moved again. The change is intended (the real
+    /// terminal-seeker law) and deterministic - the same-seed determinism canary still
+    /// passes - so the new golden is the correct pin.</para>
     ///
-    /// <para>Re-pinned 2026-12-08 for T4.3(b): the IR launch doctrine — the aspect-scaled
-    /// seeker lock gate (a head-on shot beyond 0.4× the lock range is not taken) and the
-    /// 500 m minimum launch range on the IR types — changes *which* IR missiles fire in
+    /// <para>Re-pinned 2026-12-08 for T4.3(b): the IR launch doctrine - the aspect-scaled
+    /// seeker lock gate (a head-on shot beyond 0.4x the lock range is not taken) and the
+    /// 500 m minimum launch range on the IR types - changes *which* IR missiles fire in
     /// the battle, so the event sequence and the fingerprint moved. The change is intended
     /// (the seeker can only acquire the aspects and ranges it can actually lock) and
-    /// deterministic — the same-seed determinism canary still passes — so the new golden
+    /// deterministic - the same-seed determinism canary still passes - so the new golden
     /// is the correct pin.</para>
     ///
-    /// <para>Re-pinned 2026-12-08 for T4.3(c): wipeout/attrition — damage now degrades the
+    /// <para>Re-pinned 2026-12-08 for T4.3(c): wipeout/attrition - damage now degrades the
     /// sensor suite's reach and the gun's rate (the `EffectiveMaxG` doctrine), a jet hit by
     /// a missile that survives loses its launch systems, and a badly damaged pilot aborts
-    /// the mission (RTB) and lands — so wounded jets leave the fight instead of fighting on
+    /// the mission (RTB) and lands - so wounded jets leave the fight instead of fighting on
     /// at full effectiveness, the event sequence and the end positions move, and the
     /// fingerprint moves. The change is intended (attrition, not just wipeout, decides a
-    /// battle) and deterministic — the same-seed determinism canary still passes — so the
+    /// battle) and deterministic - the same-seed determinism canary still passes - so the
     /// new golden is the correct pin.</para>
     ///
-    /// <para>Re-pinned 2026-12-08 for T4.3(d): the notch — a pilot evading a radar-guided
+    /// <para>Re-pinned 2026-12-08 for T4.3(d): the notch - a pilot evading a radar-guided
     /// missile now flies its line of sight perpendicular (the `Notch` BFM law) instead of
-    /// the energy/geometry picks, and the gate's defender mirrors the phase — so every BVR
+    /// the energy/geometry picks, and the gate's defender mirrors the phase - so every BVR
     /// evade in the battle (and every launch the no-escape gate blesses) changes, the event
     /// sequence moves, and the fingerprint moves. The change is intended (the classic
     /// counter to a Doppler/PN seeker: at the beam the radial velocity the seeker needs
-    /// collapses toward zero) and deterministic — the same-seed determinism canary still
-    /// passes — so the new golden is the correct pin.</para>
+    /// collapses toward zero) and deterministic - the same-seed determinism canary still
+    /// passes - so the new golden is the correct pin.</para>
     ///
     /// <para>Re-pinned 2026-12-09 for the Tier-4 exit load-factor fix: `StepMissiles`
     /// resets the missile's `LoadFactor` to 1.0 at the top of each tick, so a non-steering
     /// tick (a decoy coast, a dead target, post-burnout coast) relaxes to straight flight
-    /// instead of sustaining the previous turn's induced drag — every coasting missile's
+    /// instead of sustaining the previous turn's induced drag - every coasting missile's
     /// energy changes, the event sequence and the end state move, and the fingerprint
     /// moved. The change is intended (drag was charged for turns not being made) and
-    /// deterministic — the same-seed determinism canary still passes — so the new golden
+    /// deterministic - the same-seed determinism canary still passes - so the new golden
     /// is the correct pin.</para>
     ///
     /// <para>Re-pinned 2026-12-09 for W2.2a (the beam-authority floor):
     /// `GuidanceLaw.PnAcceleration` now floors the closing-speed clamp at
-    /// `BeamAuthorityFloor × |missile speed|` — a non-closing aspect gets a residual
+    /// `BeamAuthorityFloor x |missile speed|` - a non-closing aspect gets a residual
     /// command in the LOS-drift direction (overshoot recovery) instead of a starved
-    /// zero. Every missile that crosses the beam flies differently — the event sequence
+    /// zero. Every missile that crosses the beam flies differently - the event sequence
     /// and the terminal state move, and the fingerprint moved. The change is intended
     /// (a real seeker's authority degrades on a beam aspect, it does not vanish) and
-    /// deterministic — the same-seed determinism canary still passes — so the new
+    /// deterministic - the same-seed determinism canary still passes - so the new
     /// golden is the correct pin.</para>
     /// <para>Re-pinned 2026-12-09 for W2.1b (the fire-and-forget launch exemption): an
-    /// ARH (Fox 3) missile now launches on a fresh — even jamming-degraded — radar fix,
+    /// ARH (Fox 3) missile now launches on a fresh - even jamming-degraded - radar fix,
     /// below the skill-scaled quality bar; a SARH keeps the bar. *Which* missiles fire
     /// against a jamming defender changes (the BVR deadlock opens), so the event sequence
     /// and the fingerprint moved. The change is intended (the missile's own seeker does
-    /// the terminal acquisition — the launcher's track only cues it) and deterministic —
-    /// the same-seed determinism canary still passes — so the new golden is the correct
+    /// the terminal acquisition - the launcher's track only cues it) and deterministic -
+    /// the same-seed determinism canary still passes - so the new golden is the correct
     /// pin.</para>
     /// <para>Re-pinned 2026-12-09 for W3(b) (the lethal-radius kill): a warhead that
-    /// detonates inside its lethal radius is now a kill instead of a wound — the
+    /// detonates inside its lethal radius is now a kill instead of a wound - the
     /// canonical battle's hit outcomes, the Kill/Hit event sequence, and the jets that
     /// end the battle alive all change, and the fingerprint moved. The change is
     /// intended (fragmentation inside the lethal radius is an airframe kill; the old
     /// wound-everything semantics let a pristine jet survive any single missile) and
-    /// deterministic — the same-seed determinism canary still passes — so the new golden
+    /// deterministic - the same-seed determinism canary still passes - so the new golden
     /// is the correct pin.</para>
     /// <para>Re-pinned 2026-12-09 for W5 (the lead-error dispersion): the aim error now
-    /// carries a lead-error term (½·a·tGo²) on top of the fixed sight cone — the range
+    /// carries a lead-error term (1/2*a*tGo^2) on top of the fixed sight cone - the range
     /// degradation real gunnery has (the WWII gun-Pk suspect, docs/validation.md). The
     /// canonical battle's merge-phase gun fights scatter wider at range, so their hit
     /// outcomes, damage, and survivors change, and the fingerprint moved. The change is
-    /// intended and deterministic — the same-seed determinism canary still passes — so
+    /// intended and deterministic - the same-seed determinism canary still passes - so
     /// the new golden is the correct pin.</para>
     /// <para>Re-pinned 2026-12-10 for C2 (the marginal-hit gun damage): a round's damage
-    /// now scales with how close its path actually came — full inside the 8 m lethal
+    /// now scales with how close its path actually came - full inside the 8 m lethal
     /// radius, tapering linearly to zero at the 20 m sweep edge, instead of full damage
     /// for every path inside the sweep. The canonical battle's merge-phase gun fights deal
-    /// less damage per round (the WWII gun-Pk lever — the hit miss-distance p50 is 11–15
+    /// less damage per round (the WWII gun-Pk lever - the hit miss-distance p50 is 11-15
     /// m, outside the lethal radius), so their hit outcomes, damage, kills, and survivors
     /// change, and the fingerprint moved. The change is intended (the gun-side analogue of
-    /// the missile's T2.2 miss-distance lethality) and deterministic — the same-seed
-    /// determinism canary still passes — so the new golden is the correct pin.</para>
+    /// the missile's T2.2 miss-distance lethality) and deterministic - the same-seed
+    /// determinism canary still passes - so the new golden is the correct pin.</para>
     /// <para>Re-pinned 2026-12-10 for C5 (the named HARM content + bombs): the placeholder
     /// ARM is replaced by the AGM-88C/E (F-15EX) and the Kh-31P (Su-30SM), and the F-15EX
-    /// carries CBU-87/Mk-82 bombs — the canonical battle fields both airframes over ground
+    /// carries CBU-87/Mk-82 bombs - the canonical battle fields both airframes over ground
     /// targets, so the SEAD and bomb employment changes (the ARMs' 148 km seeker reach and
     /// Mach 2.5 fly-out replace the 40 km subsonic placeholder's; the bomb drop solution is
     /// new machinery), and the fingerprint moved. The sorted catalog load (the FindIr
-    /// determinism fix) is order-neutral here — the IR lock range it feeds is unchanged
-    /// (R-3 → AIM-9B, both 3000). The change is intended (the real weapons, not placeholders)
-    /// and deterministic — the same-seed determinism canary still passes — so the new golden
+    /// determinism fix) is order-neutral here - the IR lock range it feeds is unchanged
+    /// (R-3 -> AIM-9B, both 3000). The change is intended (the real weapons, not placeholders)
+    /// and deterministic - the same-seed determinism canary still passes - so the new golden
     /// is the correct pin.</para>
     /// <para>Re-pinned 2026-12-10 for C7 (radar track quality): the scan ripple and the
     /// held-track confirmation now modulate the <i>reported</i> fire-control quality of the
-    /// radar track (the per-target sensor selection still reads the base quality — which
-    /// sensor sees the target best is a stable physical fact — while the ripple and the
+    /// radar track (the per-target sensor selection still reads the base quality - which
+    /// sensor sees the target best is a stable physical fact - while the ripple and the
     /// confirmation ride the winner's quality, the freshness the launch gate and the
     /// data-link merge read). The canonical battle's launch timing and merge dynamics move
     /// with it, so the fingerprint moved. The change is intended (the first behavior-changing
-    /// unit since C5: track quality over time) and deterministic — the same-seed determinism
-    /// canary still passes — so the new golden is the correct pin.</para>
+    /// unit since C5: track quality over time) and deterministic - the same-seed determinism
+    /// canary still passes - so the new golden is the correct pin.</para>
     /// <para>Re-pinned 2026-12-12 for G1 (aspect RCS): nine of the canonical battle's twelve
-    /// types — the F-15EX, F-16, F/A-18F and the Su-35S, MiG-29, Su-30SM, Su-34, MiG-31,
-    /// MiG-35 (the F-22/F-35A/F-35C were already anchored) — now declare aspect anchors (the
-    /// conventional-jet model: front 0.5×, side 1.5×, rear 0.8× the scalar), so detection is
+    /// types - the F-15EX, F-16, F/A-18F and the Su-35S, MiG-29, Su-30SM, Su-34, MiG-31,
+    /// MiG-35 (the F-22/F-35A/F-35C were already anchored) - now declare aspect anchors (the
+    /// conventional-jet model: front 0.5x, side 1.5x, rear 0.8x the scalar), so detection is
     /// aspect-dependent: who sees whom, when, and from which aspect all shift, which moves the
     /// launch timing, the merge geometry, and the end state. The change is intended (detection
     /// is now a function of the target's attitude, not just its nominal scalar) and
-    /// deterministic — the same-seed determinism canary still passes — so the new golden is the
+    /// deterministic - the same-seed determinism canary still passes - so the new golden is the
     /// correct pin.</para>
-    /// <para>Re-pinned 2026-12-12 for G3 (mass as state): fuel stops being a timer — the burn
+    /// <para>Re-pinned 2026-12-12 for G3 (mass as state): fuel stops being a timer - the burn
     /// is thrust-driven (TSFC, calibrated so the reference condition burns the old flat
     /// fuelBurn rate), burnt fuel and spent stores take mass off the airframe, and stores on
     /// the rack add drag area. The turn limits read the live mass, so every jet grows lighter
     /// and turns better as its sortie burns down, which moves the launch timing, the merge
     /// geometry, and the end state, and the fingerprint moved. The change is intended (fuel is
-    /// weight, not a countdown) and deterministic — the same-seed determinism canary still
-    /// passes — so the new golden is the correct pin.</para>
+    /// weight, not a countdown) and deterministic - the same-seed determinism canary still
+    /// passes - so the new golden is the correct pin.</para>
     /// <para>Re-pinned 2026-12-12 for F1 (the seeker gimbal): every missile now has a field
-    /// of regard — a cone around its axis the seeker can only track within — so lock is lost
+    /// of regard - a cone around its axis the seeker can only track within - so lock is lost
     /// (and the guidance falls through to its midcourse/pitbull/coast fallbacks) on every
     /// fly-out whose target leaves the cone, overshoots included, and the gate's two-body
-    /// prediction reads the same cone. That reshapes the whole battle's missile exchanges —
-    /// the launch timing, the merge geometry, and the end state all move — and the fingerprint
+    /// prediction reads the same cone. That reshapes the whole battle's missile exchanges -
+    /// the launch timing, the merge geometry, and the end state all move - and the fingerprint
     /// moved with them. The change is intended (a seeker that cannot look behind itself) and
-    /// deterministic — the same-seed determinism canary still passes — so the new golden is
+    /// deterministic - the same-seed determinism canary still passes - so the new golden is
     /// the correct pin.</para>
     /// <para>Re-pinned 2026-12-12 for F2 (endgame guidance completion): the PN law now
-    /// adds a starved-weighted <b>lead bias</b> — zero on every closing aspect (the
+    /// adds a starved-weighted <b>lead bias</b> - zero on every closing aspect (the
     /// head-on/tail law stays bit-identical), ramping in as the closing starves toward the
-    /// beam — bounded by the missile's <b>energy-aware turn budget</b> (the thrust-drag
+    /// beam - bounded by the missile's <b>energy-aware turn budget</b> (the thrust-drag
     /// balance g, <c>MissileAero.SustainedLoadFactor</c>). Every missile that crosses the
-    /// beam — the overshoot recovery, the notch fall-through, the terminal lead-pursuit
-    /// blend — flies differently: the event sequence and the end state move, and the
+    /// beam - the overshoot recovery, the notch fall-through, the terminal lead-pursuit
+    /// blend - flies differently: the event sequence and the end state move, and the
     /// fingerprint moved. The change is intended (a real seeker closes the remaining gap
     /// with lead computation, and a commitment the energy state cannot pay for bleeds the
-    /// missile out before it reaches the intercept) and deterministic — the same-seed
-    /// determinism canary still passes — so the new golden is the correct pin.</para>
+    /// missile out before it reaches the intercept) and deterministic - the same-seed
+    /// determinism canary still passes - so the new golden is the correct pin.</para>
     /// <para>Re-pinned 2026-12-12 for F4 (countermeasure discrimination): the countermeasure
-    /// roll is no longer one flat burst probability — an IR seeker is now seduced by flares
-    /// (aspect × altitude × thrust × burst count) and a radar seeker faces the chaff-cloud
+    /// roll is no longer one flat burst probability - an IR seeker is now seduced by flares
+    /// (aspect x altitude x thrust x burst count) and a radar seeker faces the chaff-cloud
     /// centroid competition (the cloud's RCS share against the target's own aspect-aware RCS,
     /// with an active seeker's ECCM discriminating the decelerating cloud). Every IR/SARH/ARH
-    /// decoy outcome in the battle shifts — the event sequence and the end state move — and
+    /// decoy outcome in the battle shifts - the event sequence and the end state move - and
     /// the fingerprint moved. The change is intended (countermeasures as per-seeker-type
-    /// physics) and deterministic — the same-seed determinism canary still passes — so the
+    /// physics) and deterministic - the same-seed determinism canary still passes - so the
     /// new golden is the correct pin.</para>
     /// <para>Re-pinned 2026-12-12 for I1 (subsystem damage): every damaging aircraft hit now
-    /// rolls a <b>location</b> — the struck subsystem takes the damage on top of the
-    /// structural channel — and a subsystem that crosses zero fires its mission effect: the
+    /// rolls a <b>location</b> - the struck subsystem takes the damage on top of the
+    /// structural channel - and a subsystem that crosses zero fires its mission effect: the
     /// engine loss (thrust out, glide-home or eject), the radar loss (dark, no radar-guided
     /// shots), the controls/pilot loss (the crash). The location roll is an RNG draw per
     /// damaging hit inside the weapons step, so it reshapes the whole battle's damage
-    /// outcomes — the wound paths, the aborts, the end state all move — and the fingerprint
+    /// outcomes - the wound paths, the aborts, the end state all move - and the fingerprint
     /// moved. The change is intended (a hit now damages <i>something</i> specific, and the
-    /// log names it) and deterministic — the same-seed determinism canary still passes — so
+    /// log names it) and deterministic - the same-seed determinism canary still passes - so
     /// the new golden is the correct pin.</para>
     /// </summary>
     private const string ModernBattleGolden = "cb99fcb59fc28c53dc3559d6f43df01f8ab3b5e5799724018feb238e2c74e430";
@@ -256,8 +256,8 @@ public class DeterminismTests
         var b = BattleFingerprint.Of(RunSeeded(roster, 1234));
         var c = BattleFingerprint.Of(RunSeeded(roster, 4321));
 
-        Assert.Equal(a, b); // same seed ⇒ identical fingerprint
-        Assert.NotEqual(a, c); // different seed ⇒ a different battle
+        Assert.Equal(a, b); // same seed => identical fingerprint
+        Assert.NotEqual(a, c); // different seed => a different battle
     }
 
     private static BattleSimulation RunSeeded(IReadOnlyDictionary<string, AircraftModel> roster, int seed)

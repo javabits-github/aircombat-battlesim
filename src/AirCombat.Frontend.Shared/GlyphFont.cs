@@ -1,13 +1,13 @@
 namespace AirCombat.Frontend.Shared;
 
 /// <summary>
-/// The procedural HUD font (<c>frontend-shared-core.md</c> § Shared conventions — no asset
-/// pipeline: graphics are procedural). A 5×7 bitmap face — the classic dot-matrix shapes — as
+/// The procedural HUD font (<c>frontend-shared-core.md</c> section Shared conventions - no asset
+/// pipeline: graphics are procedural). A 5x7 bitmap face - the classic dot-matrix shapes - as
 /// plain data: each glyph is 7 rows of 5 cells (<c>#</c> = lit, <c>.</c> = dark). Both cockpit
 /// frontends rasterize it with their own primitives (MonoGame rectangles, iOS layers); the
 /// data and the layout math live here so the two faces never drift.
 ///
-/// <para>Text is rendered uppercase (the HUD convention — <see cref="HasGlyph"/> and
+/// <para>Text is rendered uppercase (the HUD convention - <see cref="HasGlyph"/> and
 /// <see cref="Rows"/> map case-insensitively); characters outside the table draw as spaces,
 /// so free-text event lines never break a layout.</para>
 /// </summary>
@@ -19,7 +19,7 @@ public static class GlyphFont
     /// <summary>The glyph cell height (rows).</summary>
     public const int GlyphHeight = 7;
 
-    /// <summary>The per-character advance at 1× scale: the glyph width plus a one-column gap.</summary>
+    /// <summary>The per-character advance at 1x scale: the glyph width plus a one-column gap.</summary>
     public const int Advance = GlyphWidth + 1;
 
     private static readonly Dictionary<char, string[]> Table = new()
@@ -92,7 +92,7 @@ public static class GlyphFont
     public static bool HasGlyph(char c) => Table.ContainsKey(char.ToUpperInvariant(c));
 
     /// <summary>
-    /// The glyph's 7 rows of 5 cells (<c>#</c> = lit) — the renderer rasterizes them; or null
+    /// The glyph's 7 rows of 5 cells (<c>#</c> = lit) - the renderer rasterizes them; or null
     /// when the character has no glyph (the renderer draws a space). Case-insensitive.
     /// </summary>
     public static string[]? Rows(char c) =>
@@ -100,7 +100,7 @@ public static class GlyphFont
 
     /// <summary>
     /// The width a string occupies at the given scale: the per-character advance (glyph +
-    /// gap) times the character count, times the scale. The trailing gap is included — a
+    /// gap) times the character count, times the scale. The trailing gap is included - a
     /// right-aligned renderer subtracts one gap.
     /// </summary>
     public static double TextWidth(string text, double scale = 1.0) =>

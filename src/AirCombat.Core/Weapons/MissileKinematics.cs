@@ -13,14 +13,14 @@ namespace AirCombat.Core.Weapons;
 /// are unchanged by the move.
 ///
 /// <list type="bullet">
-/// <item><see cref="MissileAero"/> — the pure energy/drag model: mass flow, thrust,
+/// <item><see cref="MissileAero"/> - the pure energy/drag model: mass flow, thrust,
 /// atmosphere, drag, the aero-g limit, the speed integration, and the exhaustion test. A
 /// <see cref="MissileType"/> without the energy fields falls back to the legacy
 /// constant-speed model.</item>
-/// <item><see cref="MissileEnvelope"/> — the launch gate: the integrated max range, the
+/// <item><see cref="MissileEnvelope"/> - the launch gate: the integrated max range, the
 /// memoized no-escape range, and the geometry-class keying that keeps it a pure function
 /// of its inputs.</item>
-/// <item><see cref="MissileIntercept"/> — the gate's two-body intercept check: the
+/// <item><see cref="MissileIntercept"/> - the gate's two-body intercept check: the
 /// representative defender (the live <see cref="DefenderProfile"/> card) against the
 /// coarse lead-point predictor and the swept proximity fuze.</item>
 /// </list>
@@ -30,7 +30,7 @@ public static class MissileKinematics
     // The pure energy/drag model now lives in MissileAero (J2). These forwarders keep the
     // public surface of MissileKinematics unchanged.
 
-    /// <summary>The speed floor (m/s) — see <see cref="MissileAero.SpeedFloor"/>.</summary>
+    /// <summary>The speed floor (m/s) - see <see cref="MissileAero.SpeedFloor"/>.</summary>
     public const double SpeedFloor = MissileAero.SpeedFloor;
 
     /// <summary>Forwarder to <see cref="MissileAero"/> (J2).</summary>

@@ -8,16 +8,16 @@ using Microsoft.Xna.Framework.Graphics;
 namespace AirCombat.Windows;
 
 /// <summary>
-/// Draws the HUD v1 (<c>frontend-shared-core.md</c> § HUD v1 spec — the canonical list:
+/// Draws the HUD v1 (<c>frontend-shared-core.md</c> section HUD v1 spec - the canonical list:
 /// artificial horizon + heading / speed / altitude tapes, radar scope, gunsight, weapon / fuel
 /// state, RWR + MAW warnings, event ticker) and the W1 menu. Everything it draws comes from
-/// the <see cref="HudFrame"/> the shared library assembled — the renderer is pure layout and
-/// pixels (the no-asset-pipeline convention: procedural graphics, a procedural 5×7 font, no
+/// the <see cref="HudFrame"/> the shared library assembled - the renderer is pure layout and
+/// pixels (the no-asset-pipeline convention: procedural graphics, a procedural 5x7 font, no
 /// content builds). All text is uppercase (the font's convention; free text is mapped
 /// case-insensitively).
 ///
 /// <para>Honest sensing holds at the pixel level: the scope draws only the frame's contacts
-/// (the player's own picture), the warnings only the player's EW state — nothing else reaches
+/// (the player's own picture), the warnings only the player's EW state - nothing else reaches
 /// the screen.</para>
 /// </summary>
 internal sealed class HudRenderer : IDisposable
@@ -31,7 +31,7 @@ internal sealed class HudRenderer : IDisposable
     private static readonly Color Friendly = new(90, 170, 255);
     private static readonly Color White = new(235, 235, 235);
 
-    // The layout constants (1600×900 window; the renderer is windowed 16:9 per the plan).
+    // The layout constants (1600x900 window; the renderer is windowed 16:9 per the plan).
     private const int ScreenCenterX = 800;
     private const int ScreenCenterY = 470;
     private const double HorizonPitchPxPerDeg = 3.0;
@@ -96,7 +96,7 @@ internal sealed class HudRenderer : IDisposable
 
     /// <summary>Draws the controls remap screen: one row per bound action (the action's name and
     /// its slot), the selected row boxed, the remap wait's banner, the status line, and the key
-    /// hints. The rows come from <see cref="RemapState"/> — the renderer is pure layout, like the
+    /// hints. The rows come from <see cref="RemapState"/> - the renderer is pure layout, like the
     /// rest of the picture.</summary>
     public void DrawRemap(RemapState remap)
     {
@@ -143,7 +143,7 @@ internal sealed class HudRenderer : IDisposable
 
     // --- The HUD --------------------------------------------------------------------------------
 
-    /// <summary>Draws one HUD frame — the canonical v1 list, in the plan's layout: tapes at the
+    /// <summary>Draws one HUD frame - the canonical v1 list, in the plan's layout: tapes at the
     /// edges, the horizon + gunsight at the center, the scope bottom-left, the stores bottom-right,
     /// the warning lamps top-left, the ticker bottom-center.</summary>
     public void DrawHud(HudFrame frame, float timeSeconds, bool paused, bool battleOver)
@@ -207,7 +207,7 @@ internal sealed class HudRenderer : IDisposable
     private void DrawHeadingTape(HudFrame frame)
     {
         const int centerY = 64;
-        const int halfWidth = 240; // ±30° at 8 px/deg
+        const int halfWidth = 240; // +/-30° at 8 px/deg
 
         Line(ScreenCenterX, centerY, halfWidth * 2, 2, 0.0, Dim);
 
@@ -242,7 +242,7 @@ internal sealed class HudRenderer : IDisposable
     {
         const int lineX = 230;
         const int centerY = 450;
-        const int halfHeight = 250; // ±1000 m at 0.25 px/m
+        const int halfHeight = 250; // +/-1000 m at 0.25 px/m
 
         Line(lineX, centerY, 2, halfHeight * 2, 0.0, Dim); // the tape's vertical line (width 2, the span tall)
 
@@ -272,7 +272,7 @@ internal sealed class HudRenderer : IDisposable
     {
         const int lineX = 1370;
         const int centerY = 450;
-        const int halfHeight = 250; // ±125 m/s at 2 px per m/s
+        const int halfHeight = 250; // +/-125 m/s at 2 px per m/s
 
         Line(lineX, centerY, 2, halfHeight * 2, 0.0, Dim); // the tape's vertical line (width 2, the span tall)
 
@@ -327,7 +327,7 @@ internal sealed class HudRenderer : IDisposable
         Line(ScreenCenterX + 30, ScreenCenterY, 8, 2, 0.0, Dim);
 
         // The selected track's pip: its bearing / elevation off the boresight, clamped to the
-        // gunsight's field (a clamped pip draws dim — the target is off the sight).
+        // gunsight's field (a clamped pip draws dim - the target is off the sight).
         foreach (var c in frame.Contacts)
         {
             if (!c.IsSelected)
@@ -358,7 +358,7 @@ internal sealed class HudRenderer : IDisposable
         Line(ScopeCenterX, ScopeCenterY, 1, ScopeRadius * 2, 0.0, Dim); // the vertical one
         Symbol(TriangleSym, ScopeCenterX, ScopeCenterY, Green, 2); // own ship, nose up
 
-        // The contacts — the honest picture only, heading-up (the frame's scope positions).
+        // The contacts - the honest picture only, heading-up (the frame's scope positions).
         foreach (var c in frame.Contacts)
         {
             var x = ScopeCenterX + (int)Math.Round(c.Scope.X * ScopeRadius);
@@ -432,7 +432,7 @@ internal sealed class HudRenderer : IDisposable
         Text($"INTG {(frame.Integrity * 100.0).ToString("F0", CultureInfo.InvariantCulture)}%", x, y, Scale, frame.Integrity > 0.5 ? Green : Amber);
         y += step;
 
-        // The carried racks (the frame's stores — spent racks are already dropped).
+        // The carried racks (the frame's stores - spent racks are already dropped).
         var shown = Math.Min(frame.Stores.Count, 4);
         for (var i = 0; i < shown; i++)
         {
@@ -450,7 +450,7 @@ internal sealed class HudRenderer : IDisposable
 
     private void DrawWarnings(HudFrame frame, float timeSeconds)
     {
-        // The lamps blink at 2 Hz while active (the render clock — display-only, the sim never
+        // The lamps blink at 2 Hz while active (the render clock - display-only, the sim never
         // sees it); dim green while quiet. The MAW lamp carries the inbound bearing when the
         // suite has an estimate (the warning points the way the threat is).
         var blink = (int)(timeSeconds * 2) % 2 == 0;
@@ -471,7 +471,7 @@ internal sealed class HudRenderer : IDisposable
     private void DrawTicker(HudFrame frame)
     {
         // The battle's most recent events, oldest first (the newest at the bottom), colored by
-        // kind — the same feed the audio / haptics cues trigger off, so what is read and what
+        // kind - the same feed the audio / haptics cues trigger off, so what is read and what
         // is heard stay in step.
         const int x = 430;
         const int bottom = 880;
@@ -536,7 +536,7 @@ internal sealed class HudRenderer : IDisposable
     }
 
     /// <summary>A line centered at (<paramref name="cx"/>, <paramref name="cy"/>) with the given
-    /// length, thickness, and rotation (radians, clockwise-positive — the screen convention).</summary>
+    /// length, thickness, and rotation (radians, clockwise-positive - the screen convention).</summary>
     private void Line(int cx, int cy, int length, int thickness, double rotationRad, Color color)
     {
         var rect = new Rectangle(0, 0, length, thickness);
@@ -563,7 +563,7 @@ internal sealed class HudRenderer : IDisposable
         }
     }
 
-    /// <summary>A 5×5 glyph symbol centered at (<paramref name="cx"/>, <paramref name="cy"/>).</summary>
+    /// <summary>A 5x5 glyph symbol centered at (<paramref name="cx"/>, <paramref name="cy"/>).</summary>
     private void Symbol(string[] pattern, int cx, int cy, Color color, int scale)
     {
         var size = pattern.Length * scale;

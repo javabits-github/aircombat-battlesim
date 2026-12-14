@@ -11,7 +11,7 @@ namespace AirCombat.Core;
 /// JSON-serializable scenario definition (K2): the declarative <see cref="Scenario"/> as
 /// data, in the same family as the aircraft / missile / map files (camelCase, string enums,
 /// positions as <c>[x, y, z]</c> arrays). A scenario file names its airframes and missile
-/// types — it does not carry them — so <see cref="ScenarioLoader.Resolve"/> binds those
+/// types - it does not carry them - so <see cref="ScenarioLoader.Resolve"/> binds those
 /// names against the caller's roster and catalog (the core library stays location-
 /// independent, exactly like the other loaders). Example:
 /// <code>
@@ -35,9 +35,9 @@ namespace AirCombat.Core;
 /// Coverage and limits: the format carries the full unit surface (squadrons with loadout
 /// overrides, orders and waypoints; ground units; ships; civilian traffic) and the battle
 /// options (era, seed, map, IFF, launch/sensor gates). Two things are deliberately not
-/// representable: <b>weather</b> (scenarios load and export as clear — every canonical
+/// representable: <b>weather</b> (scenarios load and export as clear - every canonical
 /// scenario is clear, and the weather presets have no stable identity to name them by) and
-/// <b>order target/escort ids</b> (those reference runtime entity ids, not scenario data —
+/// <b>order target/escort ids</b> (those reference runtime entity ids, not scenario data -
 /// an order carries its kind and waypoint only).
 /// </para>
 /// </summary>
@@ -52,7 +52,7 @@ public sealed class ScenarioFile
     /// caller's maps). Absent = the era-default flat map.
     /// </summary>
     public string? Map { get; set; }
-    /// <summary>The RNG seed (determinism — the same seed reproduces the same battle).</summary>
+    /// <summary>The RNG seed (determinism - the same seed reproduces the same battle).</summary>
     public int Seed { get; set; } = 20_261_116;
     /// <summary>Whether the battle runs the IFF / identification model (I3).</summary>
     public bool Iff { get; set; }
@@ -176,11 +176,11 @@ public sealed class ShipSpecFile
 /// </summary>
 public sealed class CivilianSpecFile
 {
-    /// <summary>Callsign prefix (the aircraft are "<c>Name 1</c>", "<c>Name 2</c>", …).</summary>
+    /// <summary>Callsign prefix (the aircraft are "<c>Name 1</c>", "<c>Name 2</c>", ...).</summary>
     public string Name { get; set; } = "";
     /// <summary>Which side the traffic belongs to (attribution only).</summary>
     public Faction Faction { get; set; } = Faction.Blue;
-    /// <summary>The airframe type's name (any model — a transport, a patrol, a private jet).</summary>
+    /// <summary>The airframe type's name (any model - a transport, a patrol, a private jet).</summary>
     public string Model { get; set; } = "";
     /// <summary>Where the traffic starts, <c>[x, y, z?]</c> (meters; Z = transit altitude).</summary>
     public double[] Start { get; set; } = Array.Empty<double>();
@@ -193,13 +193,13 @@ public sealed class CivilianSpecFile
 }
 
 /// <summary>
-/// Loads and saves <see cref="Scenario"/> definitions (K2 — the scenario editor's format).
+/// Loads and saves <see cref="Scenario"/> definitions (K2 - the scenario editor's format).
 /// The split mirrors the other loaders: <see cref="LoadJson"/>/<see cref="Load"/> parse and
 /// structurally validate the file shape (names are still unbound), and
 /// <see cref="Resolve"/> binds the airframe / missile / map names against the caller's
 /// roster, catalog and maps and returns a runnable <see cref="Scenario"/>.
 /// <see cref="ToJson"/> is the export side: it serializes a <see cref="Scenario"/> back to
-/// the same format (the editor's "export" is a true round-trip — the same scenario JSON
+/// the same format (the editor's "export" is a true round-trip - the same scenario JSON
 /// rebuilds the same battle, fingerprint and all).
 /// </summary>
 public static class ScenarioLoader
@@ -231,7 +231,7 @@ public static class ScenarioLoader
     /// <summary>
     /// Parse a scenario JSON string and structurally validate it (the file shape, the
     /// required names, the numeric ranges). Name binding (airframes, missile types, maps)
-    /// happens in <see cref="Resolve"/> — this step never touches the roster. Fails with
+    /// happens in <see cref="Resolve"/> - this step never touches the roster. Fails with
     /// a descriptive <see cref="InvalidDataException"/> (the loaders' exception type).
     /// </summary>
     public static ScenarioFile LoadJson(string json)
@@ -247,7 +247,7 @@ public static class ScenarioLoader
             throw new InvalidDataException($"Scenario JSON is malformed: {e.Message}", e);
         }
 
-        // A battle needs at least one squadron — a ground-only "scenario" is a mistake,
+        // A battle needs at least one squadron - a ground-only "scenario" is a mistake,
         // not a mode (X9: fail here with a descriptive error, not deep in Build).
         if (file.Squadrons.Count == 0)
             throw new InvalidDataException($"Scenario '{file.Name}': squadrons must list at least one squadron.");
@@ -324,10 +324,10 @@ public static class ScenarioLoader
     /// Bind a parsed scenario file against the caller's rosters and maps, and return the
     /// runnable <see cref="Scenario"/>. The airframe names resolve against <paramref name="aircraft"/>,
     /// the loadout missile types against <paramref name="missiles"/>, and the map name
-    /// (when the file names one) against <paramref name="maps"/> — each failure is a
+    /// (when the file names one) against <paramref name="maps"/> - each failure is a
     /// descriptive <see cref="InvalidDataException"/>. The resolved scenario carries the
     /// file's era, seed, IFF flag and launch/sensor gates; its weather is clear (the
-    /// format does not carry weather — see <see cref="ScenarioFile"/>).
+    /// format does not carry weather - see <see cref="ScenarioFile"/>).
     /// </summary>
     public static Scenario Resolve(ScenarioFile file,
         IReadOnlyDictionary<string, AircraftModel> aircraft,
@@ -426,11 +426,11 @@ public static class ScenarioLoader
 
     /// <summary>
     /// Serialize a <see cref="Scenario"/> to the scenario JSON format (the editor's export):
-    /// the same shape <see cref="LoadJson"/> parses, so an exported file round-trips —
+    /// the same shape <see cref="LoadJson"/> parses, so an exported file round-trips -
     /// re-resolving it rebuilds the same battle. The airframes export by name
     /// (<see cref="AircraftModel.Name"/>), the map (when the scenario carries an explicit
     /// area) by its name, and the orders by kind + waypoint. Weather is not representable
-    /// (the format loads and exports clear — see <see cref="ScenarioFile"/>); neither are
+    /// (the format loads and exports clear - see <see cref="ScenarioFile"/>); neither are
     /// the order target/escort ids (runtime entity ids, not scenario data).
     /// </summary>
     public static string ToJson(Scenario scenario)
@@ -522,9 +522,9 @@ public static class ScenarioLoader
 
     /// <summary>
     /// Resolve an airframe name against the roster (exact key first, then a
-    /// case-insensitive fallback — hand-written files are forgiving about case). A miss is
+    /// case-insensitive fallback - hand-written files are forgiving about case). A miss is
     /// a descriptive error naming the squadron/civilian and the unknown airframe.
-    /// Shared with <see cref="CampaignLoader"/> (internal — same assembly, same format).
+    /// Shared with <see cref="CampaignLoader"/> (internal - same assembly, same format).
     /// </summary>
     internal static AircraftModel FindAircraft(IReadOnlyDictionary<string, AircraftModel> roster, string name, string where)
     {

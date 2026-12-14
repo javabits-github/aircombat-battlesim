@@ -4,9 +4,9 @@ namespace AirCombat.Core.Tests;
 
 /// <summary>
 /// T3.2(c): SEAD actually happens in the modern canary battle. The F-15EX (the natural SEAD
-/// platform) detects the enemy's radiating ground emitters with its own radar — which works
+/// platform) detects the enemy's radiating ground emitters with its own radar - which works
 /// even while it jams, because its jamming blinds the <i>ground</i> radar to it, not the
-/// reverse — and fires anti-radiation missiles at them, suppressing the enemy's air defenses.
+/// reverse - and fires anti-radiation missiles at them, suppressing the enemy's air defenses.
 ///
 /// This is a Slow full-battle canary (it runs the whole 10k-tick battle) that pins the
 /// headline feature: at least one ARM is launched and at least one ground emitter is
@@ -14,17 +14,17 @@ namespace AirCombat.Core.Tests;
 /// air-to-air missiles and guns target aircraft), so a destroyed ground unit is an ARM kill.
 /// The seeker mechanism itself (emitter selection, home-on-radiation, re-selection) is
 /// pinned in isolation by <see cref="AntiRadiationTests"/>; this canary pins the
-/// battle-level end-to-end chain — detect → launch → seek → fuze → damage → destroy.
+/// battle-level end-to-end chain - detect -> launch -> seek -> fuze -> damage -> destroy.
 ///
 /// <para>The seed is intentionally pinned (like <c>WeaponCanaryTests</c> and the
 /// determinism golden), because a SEAD <i>kill</i> is a stochastic stack: a battle fields
 /// only the F-15EX/Su-30SM loadouts' ARMs (4 + 4 = 8), each ARM's terminal Pk roll is a
-/// draw, and destroying an emitter takes two hits on it (the fuze damage 0.5–0.9 against
+/// draw, and destroying an emitter takes two hits on it (the fuze damage 0.5-0.9 against
 /// integrity 1.0), so whether a given battle completes a kill rides on the seed's draws.
 /// Re-pinned 2026-12-08 for T4.3(d): the notch reshaped the canonical default-seed battle
-/// — the Su-30SMs die in the merged fight still carrying their ARMs (under T4.3(c) they
-/// fired at ~452–493 s and survived), and the F-15EXs' ARM hits on the default seed fell
-/// 2→1 — so the default seed no longer destroys an emitter (it still launches and hits:
+/// - the Su-30SMs die in the merged fight still carrying their ARMs (under T4.3(c) they
+/// fired at ~452-493 s and survived), and the F-15EXs' ARM hits on the default seed fell
+/// 2->1 - so the default seed no longer destroys an emitter (it still launches and hits:
 /// the Red SAM Battery is left at integrity 0.116). Seed 1002 is a battle where the full
 /// chain resolves on both sides (all 8 ARMs launch, 4 hit, both SAM batteries destroyed).
 /// The mechanism is unchanged; a model change that moves the RNG stream can re-pin this
@@ -34,7 +34,7 @@ public class SeadBattleTests
 {
     private const double Tick = 0.1;
 
-    /// <summary>The pinned battle seed — see the class remark for the T4.3(d) re-pin.</summary>
+    /// <summary>The pinned battle seed - see the class remark for the T4.3(d) re-pin.</summary>
     private const int Seed = 1002;
 
     [Fact, Trait("Category", "Slow")]

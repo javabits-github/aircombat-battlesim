@@ -14,7 +14,7 @@ namespace AirCombat.Core.Tests;
 /// data-driven contract: new aircraft, missiles, and maps are added as JSON, not code.
 /// The tests verify that (a) a JSON string round-trips into a well-formed model/area,
 /// and (b) every data file that ships with the repo actually loads and carries plausible
-/// values — so a malformed file or a schema drift (a renamed/added field) is caught here
+/// values - so a malformed file or a schema drift (a renamed/added field) is caught here
 /// rather than surfacing as a silent zero in a full battle.
 /// </summary>
 public class JsonLoadingTests
@@ -74,7 +74,7 @@ public class JsonLoadingTests
     public void LoadJson_Applies_Documented_Defaults_For_Omitted_Optional_Fields()
     {
         // rcs defaults to 1.0 (conventional) and jammerRange/hasDataLink to 0/false when
-        // omitted — the loader must not leave them at a misleading zero/stealth value.
+        // omitted - the loader must not leave them at a misleading zero/stealth value.
         const string json = """
         { "name": "Bare", "mass": 10000, "wingArea": 40, "cd0": 0.02, "kInduced": 0.1,
           "maxThrust": 100000, "militaryThrust": 60000, "maxG": 7, "maxSpeed": 500,
@@ -86,12 +86,12 @@ public class JsonLoadingTests
         var m = AircraftModelLoader.LoadJson(json);
         Assert.Equal(1.0, m.Rcs, 9);       // conventional, not stealth
         Assert.Equal(0, m.JammerRange, 9); // no jammer fitted
-        Assert.Equal(0, m.JammerPower, 9); // no jammer → no power, whatever the field says
+        Assert.Equal(0, m.JammerPower, 9); // no jammer -> no power, whatever the field says
         Assert.False(m.HasDataLink);
         Assert.Equal(0, m.IrstRange, 9);   // no IRST fitted (the pre-IRST default)
         Assert.False(m.Stealth);           // emission control is opt-in (the default is on-radar)
         // Omitted weapons default to a weaponless airframe (no missiles); countermeasures
-        // default to 200 each, matching Loadout — not a misleading "fully loaded".
+        // default to 200 each, matching Loadout - not a misleading "fully loaded".
         Assert.Equal(0, m.GunAmmo);
         Assert.Empty(m.Missiles);
         Assert.Equal(200, m.Flares);
@@ -204,7 +204,7 @@ public class JsonLoadingTests
     public void LoadJson_A_Spec_Less_File_Keeps_The_Generic_Gun()
     {
         // No gun fields at all (a pre-T4.2b file): the airframe keeps exactly the legacy
-        // gun — 20 rounds/s, 1000 m/s, 0.02 damage, the base dispersion.
+        // gun - 20 rounds/s, 1000 m/s, 0.02 damage, the base dispersion.
         var m = AircraftModelLoader.LoadJson(GunBaseJson);
 
         Assert.False(m.HasGunSpec);
@@ -296,7 +296,7 @@ public class JsonLoadingTests
             var m = AircraftModelLoader.Load(path);
             var label = Path.GetFileName(path);
             // K1: the support airframes (the E-3 AWACS, the KC-135 tanker) are a different
-            // class from the fighters the bands below were derived from — a 147-tonne E-3
+            // class from the fighters the bands below were derived from - a 147-tonne E-3
             // with 450 km of radar would be rejected as implausible by the fighter bands.
             // The support bands are re-derived from the two shipped types' published figures
             // (USAF fact sheets: ~147 t MTOW, ~90 t of fuel, ~450 km of radar, a ~2.5 g
@@ -309,7 +309,7 @@ public class JsonLoadingTests
             // The WWII props are the lightest airframes (the A6M5 Zero is ~2.4 t); the
             // lower bounds cover them while still catching a genuinely implausible value.
             // The support upper bounds cover the two K1 types (the E-3/KC-135 at ~147 t,
-            // ~226–283 m² of wing) with headroom.
+            // ~226-283 m^2 of wing) with headroom.
             CheckRange(m.Mass, 2_000, support ? 200_000 : 50_000, $"{label} mass (kg)");
             CheckRange(m.WingArea, 10, support ? 400 : 80, $"{label} wing area (m²)");
             // The lower bound covers the F4U-4's laminar-flow wing (cd0 0.0081, derived
@@ -324,7 +324,7 @@ public class JsonLoadingTests
             // The support types are transport-category airframes: a ~2.5 g published limit
             // (the 707/737-family structure), below the fighters' 4 g floor.
             CheckRange(m.MaxG, support ? 1.5 : 4, 12, $"{label} max G");
-            // The MiG-31 is the fastest air-breathing fighter (Mach 2.83 ≈ 950 m/s at the
+            // The MiG-31 is the fastest air-breathing fighter (Mach 2.83 ~ 950 m/s at the
             // sim's sea-level speed of sound); 1000 m/s (Mach ~2.9) leaves headroom for it.
             // The lower bound (100 m/s) sits below the slowest real fighter (the A6M5 Zero,
             // ~157 m/s) while still catching a genuinely implausible speed.
@@ -338,10 +338,10 @@ public class JsonLoadingTests
             // basis; 150 t leaves headroom for a larger tanker.
             CheckRange(m.FuelCapacity, 400, support ? 150_000 : 15_000, $"{label} fuel capacity (kg)");
             Assert.True(m.FuelReserve < m.FuelCapacity, $"{label}: fuel reserve must be below capacity");
-            // TSFC (G3): jets burn kg per kgf·h, props kg per kW·h — different unit
+            // TSFC (G3): jets burn kg per kgf*h, props kg per kW*h - different unit
             // bases, so the sanity band differs. The derived roster values sit at
-            // 0.37–1.94 (jets) and 2.10–4.60 (props); the bands leave headroom
-            // either side (published dry jet TSFC is ~0.75–1.2 1/h — the sim's
+            // 0.37-1.94 (jets) and 2.10-4.60 (props); the bands leave headroom
+            // either side (published dry jet TSFC is ~0.75-1.2 1/h - the sim's
             // derived figures run below it by design, the pacing-preserving
             // calibration documented on AircraftModel.Tsfc).
             if (m.Propeller)
@@ -349,20 +349,20 @@ public class JsonLoadingTests
             else
                 CheckRange(m.Tsfc, 0.1, 5.0, $"{label} tsfc (kg per kgf·h)");
             CheckRange(m.MaxAltitude, 8_000, 20_000, $"{label} ceiling (m)");
-            // Real-world fighter radars detect a 1 m² target from ~70–200 km (the sim's
+            // Real-world fighter radars detect a 1 m^2 target from ~70-200 km (the sim's
             // reference target); the fictional Fencer sits below that. 250 km leaves headroom.
-            // WWII props have no radar (0) — they fight by visual/IR only. The E-3's AN/APY-2
+            // WWII props have no radar (0) - they fight by visual/IR only. The E-3's AN/APY-2
             // (~450 km against a conventional target) sets the support ceiling; 500 km leaves
             // headroom.
             CheckRange(m.RadarRange, 0, support ? 500_000 : 250_000, $"{label} radar range (m)");
             CheckRange(m.VisualRange, 1_000, 10_000, $"{label} visual range (m)");
             // IRST: 0 = no IRST (the pre-IRST eras); the fitted modern sensors are
-            // 10–18 km, so 25 km leaves headroom while still catching a data error.
+            // 10-18 km, so 25 km leaves headroom while still catching a data error.
             CheckRange(m.IrstRange, 0, 25_000, $"{label} IRST range (m)");
 
             // RCS (T2.3): the loader fills unset aspect values with the nominal scalar,
             // so all three must be positive (a zero would mean a schema drift dropped
-            // the fields) and bounded (10× conventional is a data error).
+            // the fields) and bounded (10x conventional is a data error).
             Assert.True(m.RcsFront > 0 && m.RcsSide > 0 && m.RcsRear > 0,
                 $"{label}: aspect RCS values must be positive (the loader falls back to the nominal scalar)");
             CheckRange(m.Rcs, 0, 10, $"{label} nominal RCS");
@@ -372,13 +372,13 @@ public class JsonLoadingTests
 
             // Every shipped fighter must be able to fight: it carries gun rounds and/or
             // at least one air-to-air missile. The J-20 is the documented exception to
-            // the gun — it has no cannon (the only 5th-gen fighter without one) — but it
+            // the gun - it has no cannon (the only 5th-gen fighter without one) - but it
             // carries IR missiles, so it still fights. A silent zero in *both* (a schema
             // drift dropping the weapon fields) would field a weaponless airframe. (The
-            // WWII props are guns-only — no air-to-air missiles existed — so only the
+            // WWII props are guns-only - no air-to-air missiles existed - so only the
             // guns-OR-missiles rule applies, not a missiles-only one.) The K1 support
             // airframes are the documented exception the other way round: an AWACS or a
-            // tanker carries no weapons *by design* (the role model — their pilots take no
+            // tanker carries no weapons *by design* (the role model - their pilots take no
             // targets), so a weaponless support airframe is correct data, not a drift.
             Assert.True(m.GunAmmo >= 0, $"{label}: gun rounds must not be negative");
             Assert.True(support || m.GunAmmo > 0 || m.Missiles.Sum(s => s.Count) > 0,
@@ -468,7 +468,7 @@ public class JsonLoadingTests
     [Fact]
     public void MissileTypeLoader_GimbalLimit_Is_Optional_Zero_Is_Unlimited()
     {
-        // F1: the gimbal limit is optional — a file without it keeps the legacy unlimited
+        // F1: the gimbal limit is optional - a file without it keeps the legacy unlimited
         // behavior (0 = the documented sentinel, like the zero ranges). A negative value is
         // garbage and rejected (the T3.4(e) convention).
         const string json = """
@@ -489,7 +489,7 @@ public class JsonLoadingTests
     public void MissileTypeLoader_Reads_The_Legacy_TurnRate_Field_As_G()
     {
         // Pre-T1.2 files wrote "turnRate" and documented it as rad/s, but the values
-        // (8–28) were load factors in g. A legacy file must therefore load as that many g,
+        // (8-28) were load factors in g. A legacy file must therefore load as that many g,
         // not be reinterpreted as a (physically absurd) rad/s rate.
         const string json = """
         {
@@ -509,7 +509,7 @@ public class JsonLoadingTests
     public void MissileTypeLoader_Rejects_A_Missile_With_No_Guidance_Limit()
     {
         // A missing/zero limit would otherwise produce a missile that cannot turn at all
-        // (it would fly straight past every target) — fail loudly instead.
+        // (it would fly straight past every target) - fail loudly instead.
         const string json = """
         { "name": "NoGuidance", "speed": 850, "maxRange": 28000 }
         """;
@@ -561,7 +561,7 @@ public class JsonLoadingTests
     [Fact]
     public void MissileTypeLoader_Rejects_An_Unknown_Warhead_Class()
     {
-        // A silent default would hide a data typo — the class shapes the Pk falloff, so an
+        // A silent default would hide a data typo - the class shapes the Pk falloff, so an
         // unrecognised value is rejected with the loader's own error style.
         var ex = Assert.Throws<InvalidDataException>(() => MissileTypeLoader.LoadJson(
             WithMissileField("\"warheadClass\": \"plasma\"")));
@@ -572,7 +572,7 @@ public class JsonLoadingTests
     public void MissileTypeLoader_Warhead_Class_Defaults_To_Fragmentation_When_Omitted()
     {
         // Both F3 fields are optional: an omitted warheadClass defaults to fragmentation
-        // (the most common class), an omitted fuzeArmTime to 0 (armed at launch — the
+        // (the most common class), an omitted fuzeArmTime to 0 (armed at launch - the
         // legacy behaviour). Every shipped file declares the class explicitly (pinned by
         // Every_Shipped_Missile_File_Declares_Its_Warhead_Class_Explicitly).
         var m = MissileTypeLoader.LoadJson(MissileBaseJson);
@@ -591,7 +591,7 @@ public class JsonLoadingTests
     public void Every_Shipped_Missile_File_Declares_Its_Warhead_Class_Explicitly()
     {
         // F3: the class shapes the terminal-Pk falloff, so a shipped file must not lean on
-        // the loader default — the assignment is a deliberate per-type decision. The raw
+        // the loader default - the assignment is a deliberate per-type decision. The raw
         // JSON is read because the loader silently defaults an omitted field.
         var dir = TestData.MissilesDataDir();
         var undeclared = new List<string>();
@@ -614,9 +614,9 @@ public class JsonLoadingTests
             $"Missile file(s) declare no warheadClass: {string.Join(", ", undeclared)}. " +
             "F3 makes the class a per-type decision — declare it explicitly.");
 
-        // The F3 assignment: one continuous-rod (the AIM-120D — the closed anchor's class,
-        // keeping its Pk bit-identical), seven blast (the SAM/ARM/bomb family — the SEAD leg's
-        // classes — plus the I2 AGM-84D anti-ship missile, a blast warhead against a hull),
+        // The F3 assignment: one continuous-rod (the AIM-120D - the closed anchor's class,
+        // keeping its Pk bit-identical), seven blast (the SAM/ARM/bomb family - the SEAD leg's
+        // classes - plus the I2 AGM-84D anti-ship missile, a blast warhead against a hull),
         // the remaining 22 fragmentation (the AAM class whose cubic tail is the
         // F3 lever). Reclassifying a file is a model change: re-run the validation matrix
         // and re-pin (the Track-F rule).
@@ -663,7 +663,7 @@ public class JsonLoadingTests
             Assert.False(string.IsNullOrWhiteSpace(m.Name), "missile name is empty");
             if (m.IsBomb)
             {
-                // C5: a bomb is a gravity-delivered area weapon — the missile-only fields
+                // C5: a bomb is a gravity-delivered area weapon - the missile-only fields
                 // (speed, the range envelope, the proximity fuse, the guidance limit, the
                 // seeker) are absent (the loader exempts them), and what it must declare is
                 // its blast radius (lethalRadius) and its area lethality (pk).
@@ -677,7 +677,7 @@ public class JsonLoadingTests
             CheckRange(m.Speed, 100, 3_000, $"{m.Name} speed (m/s)");
             CheckRange(m.MaxRange, 1_000, 200_000, $"{m.Name} max range (m)");
             // The 160 km upper bound admits the named HARM family (AGM-88C/E, 148 km
-            // standoff — the C5 SEAD content); the old arm.json stand-in (150 km) is gone
+            // standoff - the C5 SEAD content); the old arm.json stand-in (150 km) is gone
             // and the named files sit just under this bound.
             CheckRange(m.LaunchRange, 1_000, 160_000, $"{m.Name} launch range (m)");
             Assert.True(m.LaunchRange <= m.MaxRange, $"{m.Name}: launch range must not exceed max range");
@@ -686,7 +686,7 @@ public class JsonLoadingTests
             CheckRange(m.MaxTurnG, 5, 60, $"{m.Name} max guidance load (g)");
             // T2.2(c): every shipped missile is calibrated to a near-certain kill at a
             // 0 m miss (pk = 0.95). The band catches a file that drifted from the
-            // calibration (the old flat 0.5–0.8 values are gone).
+            // calibration (the old flat 0.5-0.8 values are gone).
             CheckRange(m.Pk, 0.9, 1.0, $"{m.Name} pk");
             CheckRange(m.Proximity, 5, 100, $"{m.Name} proximity fuse (m)");
             // The lethal radius (T2.2) is optional in the loader (0 = a default derived
@@ -698,14 +698,14 @@ public class JsonLoadingTests
             Assert.True(m.LethalRadius <= m.Proximity,
                 $"{m.Name}: lethal radius ({m.LethalRadius} m) must not exceed the proximity fuse radius ({m.Proximity} m)");
             // The 160 km upper bound matches the launch-range bound: the C5 named ARMs
-            // (AGM-88C/E 148 km, Kh-31P 110 km) are emitter-limited passive seekers —
+            // (AGM-88C/E 148 km, Kh-31P 110 km) are emitter-limited passive seekers -
             // their acquisition range is their launch range (the C4 reachability fix).
             CheckRange(m.SeekerRange, 100, 160_000, $"{m.Name} seeker range (m)");
             CheckRange(m.SeekerError, 1, 100, $"{m.Name} seeker error (m)");
-            // F1: the seeker gimbal limit — every shipped missile declares one, and it
+            // F1: the seeker gimbal limit - every shipped missile declares one, and it
             // must cover the type's own launch lock aspect (the launch gate permits
             // launching at up to maxAspect, and a missile launched along the launcher's
-            // heading starts with the target that far off its axis — a narrower seeker
+            // heading starts with the target that far off its axis - a narrower seeker
             // would waste the legal launch). The band is the physical range of a seeker
             // field of regard: 0.5 rad (~29°, the narrowest plausible gimbal) to π.
             CheckRange(m.GimbalLimit, 0.5, Math.PI, $"{m.Name} seeker gimbal limit (rad)");
@@ -714,7 +714,7 @@ public class JsonLoadingTests
 
             // The energy fields (T2.1d): every shipped missile uses the energy model, so
             // validate the calibration. Gated on HasEnergyModel so a legacy file (no energy
-            // fields) still loads — the fields stay optional, but when present they must be
+            // fields) still loads - the fields stay optional, but when present they must be
             // physically plausible. A regression to a zero/placeholder value is caught here.
             if (MissileKinematics.HasEnergyModel(m))
             {
@@ -738,17 +738,17 @@ public class JsonLoadingTests
     {
         // The guidance limit is a load factor (g); the *turn rate* it implies at the
         // missile's design speed must be a physical control-surface rate. The old rad/s
-        // interpretation of the same numbers (8–28) implied ~700–4 000 g, which made
+        // interpretation of the same numbers (8-28) implied ~700-4 000 g, which made
         // guidance authority effectively infinite and kinematic evasion impossible.
         var catalog = MissileTypeLoader.LoadDirectory(TestData.MissilesDataDir());
 
         foreach (var m in catalog.Missiles)
         {
-            if (m.IsBomb) continue; // C5: a bomb does not steer — no guidance limit, no turn rate
+            if (m.IsBomb) continue; // C5: a bomb does not steer - no guidance limit, no turn rate
             var omega = m.MaxTurnRate(m.Speed);
             // The implied load factor at design speed is exactly MaxTurnG (the definition).
             Assert.Equal(m.MaxTurnG, omega * m.Speed / 9.81, 6);
-            // A real missile turns at a few tens of degrees per second: 0.05–1.2 rad/s
+            // A real missile turns at a few tens of degrees per second: 0.05-1.2 rad/s
             // covers a slow 11 g early seeker through a 60 g imaging-IR seeker at Mach 3.
             Assert.InRange(omega, 0.05, 1.2);
             Assert.True(m.MaxTurnG <= 60,

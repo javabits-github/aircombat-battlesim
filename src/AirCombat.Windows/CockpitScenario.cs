@@ -7,16 +7,16 @@ using AirCombat.Core.Weapons;
 namespace AirCombat.Windows;
 
 /// <summary>
-/// Builds the cockpit's battle: the modern roster scenario (the 400×400 km Blue/Red battle,
+/// Builds the cockpit's battle: the modern roster scenario (the 400x400 km Blue/Red battle,
 /// <c>frontend-shared-core.md</c> / W1: "Modern scenario, seed picker, aircraft picker over
 /// the roster, take controls on one jet") with the picker's airframe fielded as an extra Blue
-/// squadron — so the full roster is flyable, not just the twelve types the default split
+/// squadron - so the full roster is flyable, not just the twelve types the default split
 /// fields. The added squadron mirrors the era battle's own placement geometry (one slot behind
 /// the default Blue line, Engage order on the battle center), so the player's jet starts with
 /// its side and flies into the fight with the rest of Blue.
 ///
 /// <para>Data discovery is the terminal's <c>LocateDataSubDir</c> pattern (the shared
-/// conventions: the repo's <c>data/</c> tree ships beside the exe — no embedded resources, no
+/// conventions: the repo's <c>data/</c> tree ships beside the exe - no embedded resources, no
 /// asset pipeline): the walk looks above the exe directory and the working directory.</para>
 /// </summary>
 internal static class CockpitScenario
@@ -30,7 +30,7 @@ internal static class CockpitScenario
 
     /// <summary>
     /// The picker's list: every airframe name in <c>data/aircraft</c>, sorted (the deterministic
-    /// order the menu cycles). Loaded once at startup — the data ships beside the exe.
+    /// order the menu cycles). Loaded once at startup - the data ships beside the exe.
     /// </summary>
     public static IReadOnlyList<string> LoadRoster()
     {
@@ -43,7 +43,7 @@ internal static class CockpitScenario
     /// Builds the battle for the picked <paramref name="airframeName"/> at <paramref name="seed"/>:
     /// the modern roster battle plus the player's squadron (two jets of the picked type; the
     /// leader is the jet the cockpit takes controls of). Deterministic for a given (airframe,
-    /// seed) — the same pair always fields the same battle, the same way the terminal's
+    /// seed) - the same pair always fields the same battle, the same way the terminal's
     /// scenario selection does.
     /// </summary>
     public static Result Build(string airframeName, int seed)
@@ -69,7 +69,7 @@ internal static class CockpitScenario
             Name = squadronName,
             Faction = Faction.Blue,
             Model = model,
-            // No explicit loadout: the jet carries its airframe's default weapons — the same
+            // No explicit loadout: the jet carries its airframe's default weapons - the same
             // realistic load every other fielded type fields.
             Start = new Vec3((5_000 + slot * 1_500) * posScale, (5_000 + slot * 1_500) * posScale, 8_000 + (slot % 2) * 2_000),
             Order = new SquadronOrder { Kind = OrderKind.Engage, Point = center },
@@ -83,7 +83,7 @@ internal static class CockpitScenario
     }
 
     /// <summary>
-    /// The squadron's short name from the airframe name — the era battle's own derivation
+    /// The squadron's short name from the airframe name - the era battle's own derivation
     /// ("F-35C Lightning II" -> "F-35C"; a two-token maker prefix like "Bf 109" takes both).
     /// </summary>
     private static string ShortName(string airframeName)
@@ -96,7 +96,7 @@ internal static class CockpitScenario
 
     /// <summary>
     /// Locates a <c>data/&lt;subDir&gt;</c> directory by walking up from the exe directory and
-    /// the working directory (the terminal's discovery pattern — the data ships beside the exe).
+    /// the working directory (the terminal's discovery pattern - the data ships beside the exe).
     /// </summary>
     internal static string LocateDataSubDir(string subDir)
     {

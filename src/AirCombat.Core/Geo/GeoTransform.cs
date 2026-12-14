@@ -30,13 +30,13 @@ public sealed class GeoTransform
 
     /// <summary>
     /// Create a transform anchored at the given WGS84 origin (degrees lat/lon + meters
-    /// altitude). The origin must be within ±90° latitude (the poles are singular for the
+    /// altitude). The origin must be within +/-90° latitude (the poles are singular for the
     /// equirectangular projection).
     /// </summary>
     public GeoTransform(double originLat, double originLon, double originAlt = 0.0)
     {
-        // X8: at latitude ±90° the equirectangular projection divides by cos(lat) = 0 and
-        // produces ±Infinity/NaN. Validate in the ctor so a bad map origin fails fast at
+        // X8: at latitude +/-90° the equirectangular projection divides by cos(lat) = 0 and
+        // produces +/-Infinity/NaN. Validate in the ctor so a bad map origin fails fast at
         // load time instead of silently corrupting every ToGeo/ToLocal result.
         if (Math.Abs(originLat) >= 90.0)
             throw new ArgumentException($"originLat must be within ±90°, got {originLat}", nameof(originLat));
@@ -48,7 +48,7 @@ public sealed class GeoTransform
         _cosOriginLat = Math.Cos(_originLatRad);
     }
 
-    /// <summary>Local meters → WGS84 (degrees lat/lon + meters altitude).</summary>
+    /// <summary>Local meters -> WGS84 (degrees lat/lon + meters altitude).</summary>
     public (double Lat, double Lon, double Alt) ToGeo(Vec3 local)
     {
         var dLat = local.Y / EarthRadius;                       // radians, north
@@ -59,7 +59,7 @@ public sealed class GeoTransform
             local.Z + OriginAlt);
     }
 
-    /// <summary>WGS84 (degrees lat/lon + meters altitude) → local meters.</summary>
+    /// <summary>WGS84 (degrees lat/lon + meters altitude) -> local meters.</summary>
     public Vec3 ToLocal(double lat, double lon, double alt)
     {
         var dLat = (lat - OriginLat) * Math.PI / 180.0;

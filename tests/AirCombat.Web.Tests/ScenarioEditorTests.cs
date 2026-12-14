@@ -8,16 +8,16 @@ using AirCombat.Web;
 namespace AirCombat.Web.Tests;
 
 /// <summary>
-/// K2 — the scenario editor's logic: the inverse projection (<see cref="MapProjection.Unproject"/>),
-/// the editor state (<see cref="ScenarioEditor"/> — add/remove, hit test, drag clamp,
+/// K2 - the scenario editor's logic: the inverse projection (<see cref="MapProjection.Unproject"/>),
+/// the editor state (<see cref="ScenarioEditor"/> - add/remove, hit test, drag clamp,
 /// build), and the acceptance round-trip: an edited scenario exports to the scenario JSON
-/// format, re-resolves against the same rosters, and rebuilds the <i>same</i> battle —
+/// format, re-resolves against the same rosters, and rebuilds the <i>same</i> battle -
 /// the same fingerprint, not merely the same shape.
 ///
 /// <para>The drag chain is pinned end to end without a browser: hit-test the symbol
 /// where it is drawn (lifted by its altitude), convert the cursor back to the ground
 /// plane with the altitude compensation (<see cref="ScenarioEditor.WorldUnderCursor"/>),
-/// move — the symbol stays under the cursor. The whole editor is pure C# following the
+/// move - the symbol stays under the cursor. The whole editor is pure C# following the
 /// MapView/MapProjection pattern; the Razor component keeps only the mouse bookkeeping
 /// and the JS-interop calls.</para>
 /// </summary>
@@ -123,12 +123,12 @@ public class ScenarioEditorTests
 
         var proj = new MapProjection(40_000, 40_000);
 
-        // The squadron's symbol is drawn at its altitude: a click there hits it…
+        // The squadron's symbol is drawn at its altitude: a click there hits it...
         var (px, py) = proj.Project(20_000, 20_000, 8_000);
         var hit = editor.HitTest(proj, px, py, radiusView: 12);
         Assert.Equal(new EditorSelection(EditorUnitKind.Squadron, 0), hit);
 
-        // …while a click on its ground point (8 km below on screen) misses — the pick
+        // ...while a click on its ground point (8 km below on screen) misses - the pick
         // radius is far smaller than the lift.
         var (gx, gy) = proj.Project(20_000, 20_000, 0);
         Assert.Null(editor.HitTest(proj, gx, gy, radiusView: 12));
@@ -137,7 +137,7 @@ public class ScenarioEditorTests
         var (sx, sy) = proj.Project(30_000, 30_000, 0);
         Assert.Equal(new EditorSelection(EditorUnitKind.Ground, 0), editor.HitTest(proj, sx, sy, radiusView: 12));
 
-        // Empty space hits nothing — a viewBox corner, far from every symbol (the map
+        // Empty space hits nothing - a viewBox corner, far from every symbol (the map
         // centre would NOT be empty: the centre-placed squadron is drawn there, lifted).
         Assert.Null(editor.HitTest(proj, 5, 5, radiusView: 12));
     }
@@ -164,17 +164,17 @@ public class ScenarioEditorTests
         var s = editor.AddSquadron(Faction.Blue, f16, 20_000, 20_000, altitude: 8_000);
         var proj = new MapProjection(40_000, 40_000);
 
-        // Grab the symbol where it is drawn…
+        // Grab the symbol where it is drawn...
         var (px, py) = proj.Project(s.X, s.Y, s.Altitude);
         var sel = editor.HitTest(proj, px, py, radiusView: 12);
         Assert.Equal(new EditorSelection(EditorUnitKind.Squadron, 0), sel);
 
-        // …convert the cursor to the ground plane with the altitude compensation…
+        // ...convert the cursor to the ground plane with the altitude compensation...
         var (wx, wy) = ScenarioEditor.WorldUnderCursor(proj, px, py, s.Altitude);
         Assert.Equal(s.X, wx, 3); // the grab point is the unit's own position
         Assert.Equal(s.Y, wy, 3);
 
-        // …and move: the symbol follows the cursor exactly.
+        // ...and move: the symbol follows the cursor exactly.
         var (tx, ty) = proj.Project(15_000, 25_000, s.Altitude); // a new screen point
         var (mx, my) = ScenarioEditor.WorldUnderCursor(proj, tx, ty, s.Altitude);
         editor.MoveTo(sel!.Value, mx, my, proj.MapWidth, proj.MapDepth);
@@ -200,7 +200,7 @@ public class ScenarioEditorTests
         Assert.Equal(40_000, editor.GroundUnits[0].Y);
     }
 
-    // --- Build: the editor state → the scenario specs ------------------------------------
+    // --- Build: the editor state -> the scenario specs ------------------------------------
 
     [Fact]
     public void BuildScenario_Maps_The_Editor_State_To_The_Specs()
@@ -261,7 +261,7 @@ public class ScenarioEditorTests
         Assert.Equal(new Vec3(20_000, 200_000, 9_000), civilian.Start); // the default transit altitude
     }
 
-    // --- The acceptance round-trip: edit → export → re-resolve → the SAME battle ----------
+    // --- The acceptance round-trip: edit -> export -> re-resolve -> the SAME battle ----------
 
     [Fact]
     public void Edited_Scenario_RoundTrips_Through_Json_To_The_Same_Battle()
@@ -269,7 +269,7 @@ public class ScenarioEditorTests
         var data = new DataCatalog();
         var editor = new ScenarioEditor { ScenarioName = "Round Trip", Seed = 555_001 };
 
-        // A strike squadron with an explicit loadout override and a Move waypoint — the
+        // A strike squadron with an explicit loadout override and a Move waypoint - the
         // full surface the editor's property panel produces (not just airframe defaults).
         var strike = editor.AddSquadron(Faction.Blue, data.Aircraft["F-16 Fighting Falcon"], 40_000, 40_000);
         strike.Count = 2;
@@ -287,7 +287,7 @@ public class ScenarioEditorTests
         // The era-default map: the editor builds with a null area, the export carries no
         // map field, and the resolver leaves the area null (the era default on build).
         // Both sides field the same catalog (the editor's build carries it; the resolver
-        // receives it) — the round-trip compares like with like.
+        // receives it) - the round-trip compares like with like.
         var direct = editor.BuildScenario(area: null, data.Missiles);
         var json = ScenarioLoader.ToJson(direct);
         Assert.DoesNotContain("\"map\"", json);

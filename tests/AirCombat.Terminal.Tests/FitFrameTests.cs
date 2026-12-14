@@ -14,7 +14,7 @@ namespace AirCombat.Terminal.Tests;
 /// event lines + controls, i.e. <c>mapRows + eventLines + squadronCount + 4</c> lines.
 ///
 /// The invariant under test: the frame must never be taller than the window. A taller frame
-/// scrolls the console every frame and misaligns the full-screen redraw — this is what broke
+/// scrolls the console every frame and misaligns the full-screen redraw - this is what broke
 /// the 12-squadron modern scenario, whose chrome is 21 lines, not the ~15 the old constant
 /// assumed. The map absorbs the slack; the event log shrinks only if the window is too short
 /// for the map's floor.
@@ -31,7 +31,7 @@ public class FitFrameTests
 
     [Theory]
     [InlineData(24, 4)]    // skirmish in a small console
-    [InlineData(24, 12)]   // modern (12 squadrons) in a small console — the reported bug
+    [InlineData(24, 12)]   // modern (12 squadrons) in a small console - the reported bug
     [InlineData(30, 12)]   // modern in a typical console
     [InlineData(40, 12)]   // modern in a tall console
     [InlineData(50, 12)]   // modern in a very tall console

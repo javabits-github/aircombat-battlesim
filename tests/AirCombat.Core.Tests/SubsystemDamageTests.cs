@@ -12,9 +12,9 @@ namespace AirCombat.Core.Tests;
 /// I1 (subsystem damage): the location model and the mission effects. A damaging hit
 /// rolls a location (<see cref="Tuning.Subsystems"/>'s weights) and the struck subsystem
 /// takes the same damage the structural channel does, on its own scale: the airframe
-/// dies at <see cref="Aircraft.Integrity"/> ≤ 0, a subsystem at its own ≤ 0, where its
-/// mission effect fires and the log names it (engine → the jet glides, radar → dark and
-/// no radar-guided shots, controls/pilot → the jet crashes). The engine-loss response
+/// dies at <see cref="Aircraft.Integrity"/> &lt;= 0, a subsystem at its own &lt;= 0, where its
+/// mission effect fires and the log names it (engine -> the jet glides, radar -> dark and
+/// no radar-guided shots, controls/pilot -> the jet crashes). The engine-loss response
 /// (glide-home vs eject) is the pilot's; the pilot-injury penalties (G/SA) are the
 /// physiology layer's.
 ///
@@ -23,14 +23,14 @@ namespace AirCombat.Core.Tests;
 /// effects via <see cref="Pilot.Update"/>, the degradation ramps via the aircraft's
 /// effective factors. The in-flight SARH illumination coupling (a radar-dead launcher
 /// strands its in-flight SARH missiles) is <c>MissileGuidance</c>'s pre-existing
-/// <c>RadarOn</c> read — I1's part is making the flag dark, pinned below.</para>
+/// <c>RadarOn</c> read - I1's part is making the flag dark, pinned below.</para>
 /// </summary>
 public class SubsystemDamageTests
 {
     /// <summary>
     /// A test warhead with the shipped big radar missiles' shape (mirrors the private
     /// helper in <see cref="WeaponsLethalityTests"/>): a 15 m lethal radius inside a 25 m
-    /// proximity fuze, so a 20 m fuse distance is a wound (0.5–0.9 damage), not a kill.
+    /// proximity fuze, so a 20 m fuse distance is a wound (0.5-0.9 damage), not a kill.
     /// </summary>
     private static MissileType LethalWarhead() => new()
     {
@@ -62,8 +62,8 @@ public class SubsystemDamageTests
     {
         // The dual channel: a damaging hit (outside the lethal radius) drops the
         // airframe's Integrity by the wound amount AND drops the rolled subsystem by
-        // the same amount — one hit, two channels, each on its own scale. No crossing
-        // (the wound is ≤ 0.9 < 1.0), so no mission effect and no event: the jet is
+        // the same amount - one hit, two channels, each on its own scale. No crossing
+        // (the wound is <= 0.9 < 1.0), so no mission effect and no event: the jet is
         // wounded, not mission-killed.
         var sim = NewSim();
         var target = NewAircraft(sim, Faction.Red, new Vec3(0, 0, 8_000));
@@ -74,7 +74,7 @@ public class SubsystemDamageTests
         Assert.True(target.Alive, "one wound (0.5–0.9) does not kill a pristine jet");
         var loss = 1.0 - target.Integrity;
         Assert.InRange(loss, 0.5 - 1e-9, 0.9 + 1e-9);
-        // Exactly one subsystem takes the hit's location roll — the other three are intact.
+        // Exactly one subsystem takes the hit's location roll - the other three are intact.
         var damaged = new[] { target.Subsystems.Engine, target.Subsystems.Radar,
                               target.Subsystems.FlightControls, target.Subsystems.Pilot }
             .Where(h => h < 1.0).ToList();
@@ -88,7 +88,7 @@ public class SubsystemDamageTests
     public void The_Location_Roll_Reaches_All_Four_Subsystems_And_Keeps_The_Accounting()
     {
         // 400 wound hits on 400 fresh jets: every subsystem is struck at least once
-        // (the weights are 0.30/0.20/0.25/0.25 — no arm of the table is dead), and
+        // (the weights are 0.30/0.20/0.25/0.25 - no arm of the table is dead), and
         // every hit's damage is accounted on both channels identically.
         var sim = NewSim();
         var counts = new Dictionary<AircraftSubsystem, int>
@@ -122,7 +122,7 @@ public class SubsystemDamageTests
     {
         // The draw order is the contract: two same-seed battles running the same damage
         // sequence (wounds through the fuze path, then full-damage hits through the raw
-        // path — the latter crossing subsystems and raising the loss events) end with
+        // path - the latter crossing subsystems and raising the loss events) end with
         // identical state and identical event sequences.
         static List<(SimEventType Type, string Message)> RunSequence(BattleSimulation sim)
         {
@@ -157,7 +157,7 @@ public class SubsystemDamageTests
     /// <summary>
     /// Strike jets until one loses <paramref name="kind"/>: each jet is pre-wounded on
     /// the kind (0.3 left) and takes one 0.4 hit, so the roll fires the kind's loss
-    /// effect on ~w(kind) of them (the others take the 0.4 on a healthy subsystem —
+    /// effect on ~w(kind) of them (the others take the 0.4 on a healthy subsystem -
     /// no crossing). The draws are deterministic (fixed seed), so the effect fires
     /// within a handful of attempts.
     /// </summary>
@@ -179,8 +179,8 @@ public class SubsystemDamageTests
     public void Engine_Loss_Logs_The_Loss_And_Knocks_The_Thrust_Out()
     {
         // The engine loss: the jet keeps flying (the structural channel took only the
-        // 0.4 — Integrity 0.6), the log names the subsystem, and the engine factor is
-        // zero — the jet glides (the pilot's glide-vs-eject decision plays out below).
+        // 0.4 - Integrity 0.6), the log names the subsystem, and the engine factor is
+        // zero - the jet glides (the pilot's glide-vs-eject decision plays out below).
         var sim = NewSim();
         var jet = StrikeUntilLossFires(sim, AircraftSubsystem.Engine);
 
@@ -211,9 +211,9 @@ public class SubsystemDamageTests
     [Fact]
     public void Flight_Controls_Loss_Crashes_The_Jet_And_Logs_The_Cause()
     {
-        // The controls loss: unrecoverable (the sim has no spin dynamics) — the jet is
+        // The controls loss: unrecoverable (the sim has no spin dynamics) - the jet is
         // destroyed here and the loss is logged as a crash naming the cause (a mission
-        // kill: a Crash, not a Kill, because the weapon did not destroy the airframe —
+        // kill: a Crash, not a Kill, because the weapon did not destroy the airframe -
         // the loss did).
         var sim = NewSim();
         var jet = StrikeUntilLossFires(sim, AircraftSubsystem.FlightControls);
@@ -230,7 +230,7 @@ public class SubsystemDamageTests
     [Fact]
     public void Pilot_Loss_Crashes_The_Jet_And_Logs_The_Cause()
     {
-        // The pilot loss: the pilot is killed — the jet crashes, the log names the
+        // The pilot loss: the pilot is killed - the jet crashes, the log names the
         // subsystem and the cause.
         var sim = NewSim();
         var jet = StrikeUntilLossFires(sim, AircraftSubsystem.Pilot);
@@ -244,14 +244,14 @@ public class SubsystemDamageTests
         Assert.DoesNotContain(sim.Events, e => e.Type == SimEventType.Kill);
     }
 
-    // --- Radar kill → no shots (the gate and the pilot agree) --------------------------
+    // --- Radar kill -> no shots (the gate and the pilot agree) --------------------------
 
     [Fact]
     public void Radar_Kill_Refuses_Radar_Guided_Shots_At_The_Gate()
     {
-        // The spec's named effect: radar kill — no shots. A dark radar refuses every
+        // The spec's named effect: radar kill - no shots. A dark radar refuses every
         // radar-guided type (SARH rides the launcher's illumination, ARH is cued by the
-        // radar fix); the IR seeker is passive and unaffected — a radar-dead jet still
+        // radar fix); the IR seeker is passive and unaffected - a radar-dead jet still
         // fights at close range. The healthy launcher on the same geometry takes both
         // (the pair's control).
         var sim = NewSim();
@@ -280,7 +280,7 @@ public class SubsystemDamageTests
     {
         // The decision/gate agreement rule (as in T4.3(c)): the pilot's envelope
         // decision carries the same radar check, so a radar-dead jet does not plan a
-        // radar-guided shot the gate would refuse — it stays Engage with no missile
+        // radar-guided shot the gate would refuse - it stays Engage with no missile
         // and no Fox 1. The healthy pilot on the same geometry fires (the pair's
         // control).
         var (simW, pW, aW, bW) = RadarDeadPair(radarDead: true);
@@ -334,8 +334,8 @@ public class SubsystemDamageTests
     [Fact]
     public void An_Engine_Loss_Within_Glide_Reach_Heads_For_Base()
     {
-        // Base inside the glide reach (Tuning.Subsystems.GlideRatio × AGL): the pilot
-        // heads home — the same discrete RTB decision as the fuel/damage aborts (with
+        // Base inside the glide reach (Tuning.Subsystems.GlideRatio x AGL): the pilot
+        // heads home - the same discrete RTB decision as the fuel/damage aborts (with
         // ReactionTime 0 it applies at once), and the log names the cause (a dead
         // engine burns no fuel, so the fuel call cannot be it).
         var sim = NewSim();
@@ -358,7 +358,7 @@ public class SubsystemDamageTests
     public void An_Engine_Loss_Outside_Glide_Reach_Ejects()
     {
         // Base out of the glide reach: eject, now (an emergency is not held for the
-        // reaction time). The jet is lost — not flying, not landed safely — and the
+        // reaction time). The jet is lost - not flying, not landed safely - and the
         // Ejected event names the cause: a mission kill, measurable in the log, not a
         // shoot-down.
         var sim = NewSim();
@@ -385,7 +385,7 @@ public class SubsystemDamageTests
     public void A_Wounded_Engine_Makes_Only_Its_Share_Of_Thrust()
     {
         // The engine channel is pure proportional: a 50%-damaged engine makes half
-        // the thrust (the structural channel is untouched — Integrity 1.0 on both).
+        // the thrust (the structural channel is untouched - Integrity 1.0 on both).
         var sim = NewSim();
         var healthy = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000));
         var wounded = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000));
@@ -402,14 +402,14 @@ public class SubsystemDamageTests
     public void A_Wounded_Radar_Sees_Less_And_A_Lost_One_Nothing()
     {
         // The radar-only detection channel: the same 0.5-floor ramp as the sensor
-        // suite's structural term — a wounded radar sees less, a lost one is dark.
+        // suite's structural term - a wounded radar sees less, a lost one is dark.
         var sim = NewSim();
         var healthy = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000));
         var wounded = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000));
 
         Assert.Equal(1.0, healthy.EffectiveRadarFactor, 9);
         wounded.Subsystems.Damage(AircraftSubsystem.Radar, 0.5);
-        Assert.Equal(0.75, wounded.EffectiveRadarFactor, 9); // 0.5 + 0.5 × 0.5
+        Assert.Equal(0.75, wounded.EffectiveRadarFactor, 9); // 0.5 + 0.5 x 0.5
         wounded.Subsystems.Damage(AircraftSubsystem.Radar, 0.5);
         Assert.Equal(0.0, wounded.EffectiveRadarFactor, 9); // lost: dark
     }
@@ -419,15 +419,15 @@ public class SubsystemDamageTests
     {
         // The controls channel rides EffectiveMaxG on the same 0.5-floor ramp: a
         // 50%-damaged control run costs a quarter of the G authority (the structural
-        // term untouched — Integrity 1.0 on both). Lost controls crash the jet, so
+        // term untouched - Integrity 1.0 on both). Lost controls crash the jet, so
         // the floor is all a wounded-control jet ever sees.
         var sim = NewSim();
         var healthy = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000));
         var wounded = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000));
         wounded.Subsystems.Damage(AircraftSubsystem.FlightControls, 0.5);
 
-        Assert.Equal(healthy.Model.MaxG, healthy.EffectiveMaxG, 9); // 1.0 × 1.0: unchanged
-        Assert.Equal(healthy.EffectiveMaxG * 0.75, wounded.EffectiveMaxG, 6); // × (0.5 + 0.5 × 0.5)
+        Assert.Equal(healthy.Model.MaxG, healthy.EffectiveMaxG, 9); // 1.0 x 1.0: unchanged
+        Assert.Equal(healthy.EffectiveMaxG * 0.75, wounded.EffectiveMaxG, 6); // x (0.5 + 0.5 x 0.5)
     }
 
     // --- The pilot-injury penalties (G and SA) -----------------------------------------
@@ -436,7 +436,7 @@ public class SubsystemDamageTests
     public void An_Injured_Pilot_Blacks_Out_Earlier()
     {
         // The spec's G penalty: an injured pilot's G tolerance degrades on the
-        // 0.7 + 0.3 × health ramp — a 50%-injured top-skill pilot blacks out at
+        // 0.7 + 0.3 x health ramp - a 50%-injured top-skill pilot blacks out at
         // 7.65 g instead of 9 g. Held at 8 g (between the two thresholds), the
         // injured pilot goes out in the standard 5.5 s exposure; the healthy one
         // never accumulates.
@@ -457,7 +457,7 @@ public class SubsystemDamageTests
     public void An_Injured_Pilot_Loses_The_Picture_Faster_Under_Workload()
     {
         // The spec's SA penalty, decay half: an injured pilot's SA decay time
-        // stretches by 0.5 + 0.5 × health (× 0.75 at half health) — the same 10 s
+        // stretches by 0.5 + 0.5 x health (x 0.75 at half health) - the same 10 s
         // of evade workload costs the injured pilot more picture.
         var (simH, aH, pH) = SaBattle(skill: 1.0, pilotHealth: 1.0);
         var (simI, aI, pI) = SaBattle(skill: 1.0, pilotHealth: 0.5);
@@ -475,8 +475,8 @@ public class SubsystemDamageTests
     [Fact]
     public void An_Injured_Pilot_Regains_The_Picture_Slower()
     {
-        // The SA penalty, recovery half: the recovery time stretches by 1.5 − 0.5 ×
-        // health (× 1.25 at half health) — from the same degraded level, the healthy
+        // The SA penalty, recovery half: the recovery time stretches by 1.5 - 0.5 x
+        // health (x 1.25 at half health) - from the same degraded level, the healthy
         // pilot is whole in 12 s, the injured one needs 15 s.
         var (simH, aH, pH) = SaBattle(skill: 1.0, pilotHealth: 1.0);
         var (simI, aI, pI) = SaBattle(skill: 1.0, pilotHealth: 0.5);
@@ -484,7 +484,7 @@ public class SubsystemDamageTests
         pI.SituationalAwareness = 0.2;
 
         for (var i = 0; i < 120; i++) { pH.Update(simH, 0.1); pI.Update(simI, 0.1); } // 12 s
-        Assert.Equal(1.0, pH.SituationalAwareness, 3); // 0.8 × 15 s at full health
+        Assert.Equal(1.0, pH.SituationalAwareness, 3); // 0.8 x 15 s at full health
         Assert.True(pI.SituationalAwareness < 1.0, "the injured pilot needs 0.8 × 18.75 s = 15 s");
 
         for (var i = 0; i < 35; i++) { pH.Update(simH, 0.1); pI.Update(simI, 0.1); } // +3.5 s

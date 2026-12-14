@@ -4,9 +4,9 @@ using Microsoft.Xna.Framework.Input;
 namespace AirCombat.Windows;
 
 /// <summary>
-/// The keyboard mapping: raw keys → <see cref="ManualInput"/> flight commands + the
+/// The keyboard mapping: raw keys -> <see cref="ManualInput"/> flight commands + the
 /// M1 weapon/command intents. This is the out-of-the-box fallback the cockpit flies with when no
-/// gamepad is connected — W2's shared <see cref="AirCombat.Frontend.Shared.InputMapper"/> (gamepad first: dead zones,
+/// gamepad is connected - W2's shared <see cref="AirCombat.Frontend.Shared.InputMapper"/> (gamepad first: dead zones,
 /// smoothing, calibration, remapping) is the primary source, and the two ride the same M1 seam, so
 /// one <see cref="ManualInput"/> output serves both. The commands themselves ride the landed M1 seam:
 /// flight values are written to the jet's <see cref="ManualInput"/> every frame (the sim reads them at
@@ -14,13 +14,13 @@ namespace AirCombat.Windows;
 /// the same honest weapon gates the AI's shots use.
 ///
 /// <para>Mapping: W/S climb, A/D turn, Q/E roll, PageUp/PageDown throttle, B afterburner
-/// (held); G or Space gun (held — one command per tick the trigger is held, the M1 trigger
+/// (held); G or Space gun (held - one command per tick the trigger is held, the M1 trigger
 /// discipline); 1/2/3 Fox 1/2/3; C cycle target; X countermeasures.</para>
 /// </summary>
 internal sealed class CockpitInput
 {
     // Full-deflection command values for the digital keyboard. The flight model eases the bank and
-    // limits the turn itself (the same channels the AI's commands ride), so full deflection is safe —
+    // limits the turn itself (the same channels the AI's commands ride), so full deflection is safe -
     // the model's limits, not these constants, are what the jet can actually fly. The keyboard is
     // digital (a key is full or nothing), so these stay conservative; the gamepad is analog and the
     // shared mapper scales full deflection to the sim's own full-authority constants
@@ -31,7 +31,7 @@ internal sealed class CockpitInput
     public const double MaxRollRadPerSec = 2.0;
     public const double ThrottleRatePerSec = 0.5;
 
-    /// <summary>The jet's <see cref="ManualInput"/> — owned by the front-end, written every
+    /// <summary>The jet's <see cref="ManualInput"/> - owned by the front-end, written every
     /// frame, read by the sim at the tick boundary (the M1 seam's contract).</summary>
     public ManualInput Manual { get; } = new() { Throttle = 1.0 };
 
@@ -94,7 +94,7 @@ internal sealed class CockpitInput
     /// <summary>
     /// Queues this frame's press-edge discrete intents: Fox 1/2/3 (keys 1/2/3), target cycle (C),
     /// countermeasures (X). A press queues exactly one command (the edge, not the hold); the
-    /// gun is not here — it is a held trigger, metered one command per tick by the game loop
+    /// gun is not here - it is a held trigger, metered one command per tick by the game loop
     /// (see <see cref="GunTriggerHeld"/>).
     /// </summary>
     public void QueueDiscretes(KeyboardState keys, KeyboardState previous, Pilot pilot)
@@ -127,7 +127,7 @@ internal sealed class CockpitInput
 
     /// <summary>
     /// Whether the gun trigger is held (G or Space): the game loop queues one
-    /// <see cref="ManualCommandKind.FireGun"/> per tick the trigger stays held — the M1
+    /// <see cref="ManualCommandKind.FireGun"/> per tick the trigger stays held - the M1
     /// trigger discipline (a burst is a burst of ticks, metered by the gun's rate accumulator).
     /// </summary>
     public static bool GunTriggerHeld(KeyboardState keys) =>

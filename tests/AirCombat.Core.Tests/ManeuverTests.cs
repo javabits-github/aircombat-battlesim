@@ -7,8 +7,8 @@ namespace AirCombat.Core.Tests;
 /// (T2.5) computes each maneuver's commands from the live engagement geometry/energy, so
 /// the old fixed-duration profiles are retired (their shape is now pinned by the
 /// <see cref="BfmControllerTests"/> against the guidance laws). What survives in
-/// <see cref="Maneuvers"/> is the per-kind metadata — the duration (now a safety cap) and
-/// the scope × purpose classification the selection logic relies on — and these tests pin
+/// <see cref="Maneuvers"/> is the per-kind metadata - the duration (now a safety cap) and
+/// the scope x purpose classification the selection logic relies on - and these tests pin
 /// that metadata.
 /// </summary>
 public class ManeuverTests
@@ -29,8 +29,8 @@ public class ManeuverTests
         }
     }
 
-    // --- Classification (scope × purpose) ------------------------------------------
-    // Every tactic has an explicit (scope × purpose) class: element tactics (two or more
+    // --- Classification (scope x purpose) ------------------------------------------
+    // Every tactic has an explicit (scope x purpose) class: element tactics (two or more
     // aircraft, each taking a role) vs solo, and offensive / defensive / energy /
     // repositioning. The selection logic relies on this to offer an element tactic only
     // when a live mate is in the right context.

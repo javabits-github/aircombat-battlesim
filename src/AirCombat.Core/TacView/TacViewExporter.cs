@@ -21,15 +21,15 @@ namespace AirCombat.Core.TacView;
 /// and <see cref="Close"/> at the end.</para>
 ///
 /// <para><b>Format mapping.</b> The TODO's conceptual records map onto ACMI constructs:
-/// <c>frame</c> → a <c>#time</c> marker; <c>aircraft</c>/<c>missile</c>/<c>ground</c>/
-/// <c>ship</c> → object records (hex id + <c>T</c> + <c>Type</c> + properties; aircraft
+/// <c>frame</c> -> a <c>#time</c> marker; <c>aircraft</c>/<c>missile</c>/<c>ground</c>/
+/// <c>ship</c> -> object records (hex id + <c>T</c> + <c>Type</c> + properties; aircraft
 /// carry <c>Name</c> = airframe + <c>CallSign</c> = radio callsign, so both show in
 /// TacView's object list);
-/// <c>event</c> → <c>0,Event=…</c>; a dead projectile → a <c>-&lt;id&gt;</c> removal line;
-/// <c>weather</c> → a <c>Message</c> event; <c>map</c> → <c>0,Theater=…</c>. ACMI is the
+/// <c>event</c> -> <c>0,Event=...</c>; a dead projectile -> a <c>-&lt;id&gt;</c> removal line;
+/// <c>weather</c> -> a <c>Message</c> event; <c>map</c> -> <c>0,Theater=...</c>. ACMI is the
 /// only format TacView reads for replay, so this is what actually opens in the viewer.</para>
 ///
-/// <para><b>Conventions.</b> ACMI angles are in <b>degrees</b> (the sim uses radians) —
+/// <para><b>Conventions.</b> ACMI angles are in <b>degrees</b> (the sim uses radians) -
 /// converted here. The sign conventions match the sim exactly (roll + = right wing down,
 /// pitch + = nose up, yaw + = clockwise from true north), so only the unit changes.
 /// Reported velocity is the sim's air-relative <c>IEntity.Velocity</c>; Tacview derives
@@ -38,7 +38,7 @@ namespace AirCombat.Core.TacView;
 ///
 /// <para><b>Angle unwrapping.</b> The sim wraps all angles to (-180°, 180°], so a raw
 /// export would jump 360° whenever an object crosses true north (yaw) or inverts (roll).
-/// Tacview interpolates between samples, so it would animate each wrap as a full spin —
+/// Tacview interpolates between samples, so it would animate each wrap as a full spin -
 /// the source of the "wobble and sudden movement" in an un-unwrapped replay. The exporter
 /// therefore keeps, per object, both the last <i>raw</i> and last <i>unwrapped</i> angle:
 /// each new raw sample is compared to the last <i>raw</i> sample (both in (-180°, 180°]),
@@ -58,11 +58,11 @@ public sealed class TacViewExporter : IDisposable
     private readonly GeoTransform _geo;
     private readonly DateTime _referenceTime;
 
-    // id → kind of each object alive last frame. The kind is needed to pick the right
+    // id -> kind of each object alive last frame. The kind is needed to pick the right
     // end-of-life handling (LeftArea + removal line for projectiles, Destroyed for
-    // platforms — see Update).
+    // platforms - see Update).
     private Dictionary<int, EntityKind> _lastAlive = new();
-    // id → last exported attitude, for angle unwrapping (see WriteEntity). Holds both the
+    // id -> last exported attitude, for angle unwrapping (see WriteEntity). Holds both the
     // raw (wrapped to (-180°, 180°]) and the unwrapped (continuous) degrees for each axis.
     // The sim wraps angles, so an object crossing north (yaw) or inverting (roll) flips
     // sign by 360°; the unwrap keeps the exported series continuous so Tacview
@@ -113,10 +113,10 @@ public sealed class TacViewExporter : IDisposable
     /// <para>The end-of-life handling is chosen by object kind. Projectiles (missiles, bullets)
     /// get a <c>LeftArea</c> event <i>plus</i> a <c>-&lt;id&gt;</c> removal line: the event
     /// shows in the event log, and the line is the ACMI construct that actually makes Tacview
-    /// drop the object from the 3D view (the event alone leaves it frozen where it expired —
+    /// drop the object from the 3D view (the event alone leaves it frozen where it expired -
     /// a <c>Destroyed</c> missile would hang there as a "wreck", which Tacview has no model
     /// for). Platforms (aircraft, ground, ships) get <c>Destroyed</c>, which Tacview shows as
-    /// a wreck — the right visual for a killed or crashed platform.</para>
+    /// a wreck - the right visual for a killed or crashed platform.</para>
     /// </summary>
     public void Update()
     {
@@ -141,10 +141,10 @@ public sealed class TacViewExporter : IDisposable
 
         // End-of-life handling for objects that died this frame (alive last frame, gone now).
         // Projectiles (missiles, bullets): a LeftArea event (shown in the event log) plus a
-        // `-<id>` removal line — the line is the ACMI construct that actually makes Tacview
+        // `-<id>` removal line - the line is the ACMI construct that actually makes Tacview
         // drop the object from the 3D view; the event alone leaves it frozen where it ended.
         // Platforms (aircraft, ground, ships): a Destroyed event, which Tacview renders as
-        // a wreck — the right visual for a killed or crashed platform.
+        // a wreck - the right visual for a killed or crashed platform.
         foreach (var (id, kind) in _lastAlive)
             if (!aliveNow.ContainsKey(id))
             {
@@ -183,8 +183,8 @@ public sealed class TacViewExporter : IDisposable
     public void Close()
     {
         if (_closed) return;
-        Update();          // write the final frame while still open…
-        _closed = true;    // …then seal so any later Update() is a no-op.
+        Update();          // write the final frame while still open...
+        _closed = true;    // ...then seal so any later Update() is a no-op.
         _writer.Flush();
         if (_ownsWriter) _writer.Dispose();
     }
@@ -203,7 +203,7 @@ public sealed class TacViewExporter : IDisposable
         // whenever an object crosses north or inverts, and Tacview would animate that as a
         // full spin. The unwrap compares the new raw angle to the last raw angle (both in
         // (-180°, 180°]) and folds any >180° step back, then adds it to the accumulated
-        // unwrapped value — comparing raw-to-raw (not raw-to-unwrapped) keeps the step on
+        // unwrapped value - comparing raw-to-raw (not raw-to-unwrapped) keeps the step on
         // a single scale so the accumulation stays correct past 360°.
         double rawRoll = Deg(e.Roll), rawPitch = Deg(e.Pitch), rawYaw = Deg(e.Yaw);
         double roll, pitch, yaw;
@@ -331,8 +331,8 @@ public sealed class TacViewExporter : IDisposable
     /// (-180°, 180°], so an object crossing north (yaw) or inverting (roll) flips sign by
     /// 360° between consecutive samples. Tacview interpolates between samples, so a wrapped
     /// angle would animate as a full spin. The step between consecutive raw angles is folded
-    /// into (-180°, 180°] — every real per-tick turn in the sim is far below 180° (the
-    /// fastest is ~126°), so any larger step is a wrap — then added to the accumulated
+    /// into (-180°, 180°] - every real per-tick turn in the sim is far below 180° (the
+    /// fastest is ~126°), so any larger step is a wrap - then added to the accumulated
     /// unwrapped value.
     /// </summary>
     private static double Unwrap(double lastRaw, double lastUnwrapped, double newRaw)

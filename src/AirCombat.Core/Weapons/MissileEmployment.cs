@@ -29,8 +29,8 @@ internal sealed class MissileEmployment
         if (target is null) return false;
         if (!target.Alive) return false;
         // I3: with the IFF model on, the squadron's rules of engagement decide whether this shot
-        // is permitted, on the identification the launcher's own picture carries (honest — no truth
-        // read of the target). With it off (the default — every existing battle) the bare faction
+        // is permitted, on the identification the launcher's own picture carries (honest - no truth
+        // read of the target). With it off (the default - every existing battle) the bare faction
         // gate stands, byte-for-byte the pre-I3 check.
         if (_sim.IffEnabled)
         {
@@ -43,11 +43,11 @@ internal sealed class MissileEmployment
         if (!launcher.Alive) return false;
         if (launcher.Loadout.Count(type) <= 0) return false;
         // T4.3(c): a jet hit by a missile that survives takes its launch/arming systems
-        // with it — below half integrity the missiles cannot be fired at all (the gun
+        // with it - below half integrity the missiles cannot be fired at all (the gun
         // still does, at a degraded rate: Aircraft.EffectiveGunRate). The pilot's
         // InEnvelope carries the same check (the decision/gate agreement rule).
         if (!launcher.MissilesServiceable) return false;
-        // I1 (subsystem damage): radar kill — no shots. A radar-guided missile is the
+        // I1 (subsystem damage): radar kill - no shots. A radar-guided missile is the
         // launcher's fire-control product: SARH rides the launcher's illumination, ARH
         // is cued by the radar fix, and the midcourse update needs the radar alive. A
         // dark radar (Radar subsystem lost) refuses every radar-guided type; the IR
@@ -59,28 +59,28 @@ internal sealed class MissileEmployment
         var estPos = targetContact.EstimatedPosition;
         var dist = (estPos - launcher.Pos).Length;
         if (dist < 100) return false; // too close to launch
-        // Cheap hard-cap pre-check: the usable range is ≤ LaunchRange, so a contact beyond
-        // it fails the gate regardless of the no-escape range — skip the (expensive) energy
+        // Cheap hard-cap pre-check: the usable range is <= LaunchRange, so a contact beyond
+        // it fails the gate regardless of the no-escape range - skip the (expensive) energy
         // integration for it. This keeps the per-tick cost down at scale (the gate runs for
-        // every missile × contact every tick).
+        // every missile x contact every tick).
         if (dist > type.LaunchRange) return false;
         var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(estPos - launcher.Pos) - launcher.Heading));
         if (aspect > type.MaxAspect) return false;
-        // T4.3(b): IR launch doctrine — the seeker must see the target's hot side. The IR
+        // T4.3(b): IR launch doctrine - the seeker must see the target's hot side. The IR
         // signature aspect (the angle between the target's estimated heading and the bearing
         // from the estimated target to the launcher) scales the seeker's lock range: a tail
         // chase sees the exhaust plume (full lock range), a head-on aspect sees the cold nose
-        // (0.4×). A shot beyond the aspect-scaled lock range is not taken — the seeker could
+        // (0.4x). A shot beyond the aspect-scaled lock range is not taken - the seeker could
         // not acquire it at launch, so firing would spend the missile on a lock that never
         // forms. Honest: the estimated position + velocity, like every other gate term. This
         // is the same signature geometry the fuze's rear-hemisphere Pk boost rewards, read at
-        // the launch end — the gate and the Pk agree on which aspects are good IR shots, so
+        // the launch end - the gate and the Pk agree on which aspects are good IR shots, so
         // the gate's selectivity respects the boost instead of firing IR at any range/aspect.
         if (!type.IsRadarGuided)
         {
             var tv = targetContact.EstimatedVelocity;
-            // No heading estimate (a stationary target) → the expected signature over an
-            // unknown aspect: the mean of the linear front→rear ramp is the side anchor.
+            // No heading estimate (a stationary target) -> the expected signature over an
+            // unknown aspect: the mean of the linear front->rear ramp is the side anchor.
             var sigAspect = tv.Length < 1.0 ? Math.PI / 2
                 : IrPhysics.SignatureAspect(launcher.Pos, estPos, Vec3.HeadingOf(tv));
             var irLock = IrPhysics.SeekerLockRange(type.LockRange, sigAspect,
@@ -91,10 +91,10 @@ internal sealed class MissileEmployment
         // 0 = absent; the 100 m physical floor above already applies to every missile.
         if (dist < type.MinLaunchRange) return false;
         // Track-quality gate (defense in depth with the pilot's InEnvelope): a coasted
-        // (predicted) or low-quality track is not launch-worthy — firing on a stale or
+        // (predicted) or low-quality track is not launch-worthy - firing on a stale or
         // jammed track wastes the missile. Shot discipline scales with skill (T3.1c):
         // a poor pilot fires on a marginal track, a top-skill pilot holds fire until it
-        // is good. W2.1b: the fire-and-forget exemption mirrors the pilot's — an ARH
+        // is good. W2.1b: the fire-and-forget exemption mirrors the pilot's - an ARH
         // (Fox 3) homes on its own seeker, so a fresh jamming-degraded radar fix cues
         // it; a SARH keeps the full bar. Same predicate, same flag: decision and gate
         // agree (the T4.3(c) rule).
@@ -123,23 +123,23 @@ internal sealed class MissileEmployment
 
         launcher.Loadout.Consume(type);
         // T2.1c (threshold re-tuned in T4.1a): a shot beyond a quarter of the missile's max
-        // range from a loft-capable type (LoftAngle > 0) lofts — it climbs during boost to
+        // range from a loft-capable type (LoftAngle > 0) lofts - it climbs during boost to
         // trade speed for altitude, then dives down on the target. The high-altitude coast is
         // in thinner air (less drag), so a lofted shot out-ranges a direct one; real BVR
         // missiles loft well inside their max range (the 150 km AIM-120D lofts on a 40 km
         // shot), so the threshold is a quarter of max range, not half. A short shot or a
         // no-loft type flies direct. Honest: the decision uses the sensor-estimated range
-        // (dist), not the true one — so the gate passes it to the shared construction.
+        // (dist), not the true one - so the gate passes it to the shared construction.
         // The gate path builds directly (no re-checks): its own checks above are the whole
         // decision, so a gate-accepted shot always launches, exactly as before T4.1d.
-        // gatePredicted: true — the no-escape gate predicted this shot would reach the
+        // gatePredicted: true - the no-escape gate predicted this shot would reach the
         // target (T4.1c: the flag rides the missile to its Shot record for the
         // gate/flyout agreement diagnostic).
         var launched = BuildAndLaunch(launcher, target, type,
             lofting: type.LoftAngle > 0 && dist > 0.25 * type.MaxRange,
             gatePredicted: true);
         // I3: a shot released at a contact that is not a confirmed hostile is logged as an ROE
-        // violation — permitted under a weapons-free ROE, but worth auditing (the acceptance
+        // violation - permitted under a weapons-free ROE, but worth auditing (the acceptance
         // trail). Only when the IFF model is on; off, every contact is an enemy.
         if (launched && _sim.IffEnabled && targetContact.Identification != Identification.Hostile)
             _sim.RaiseEvent(SimEventType.RoeViolation,
@@ -161,7 +161,7 @@ internal sealed class MissileEmployment
         if (launcher is not { Alive: true } || target is not { Alive: true }) return false;
         if (launcher.Faction == target.Faction) return false;
         if ((target.Pos - launcher.Pos).Length < 100) return false; // the physical floor: too close to launch
-        // gatePredicted: false — the shot bypasses the no-escape gate (the canary tests
+        // gatePredicted: false - the shot bypasses the no-escape gate (the canary tests
         // the flyout, not the gate), so it is excluded from the agreement diagnostic.
         return BuildAndLaunch(launcher, target, type, lofting, gatePredicted: false);
     }
@@ -210,25 +210,25 @@ internal sealed class MissileEmployment
     /// model, the hard launch-range cap). The anti-ship specifics:
     /// <list type="bullet">
     /// <item>The sea-skimmer floor (<see cref="Tuning.Naval.SeaSkimLaunchFloor"/>): a
-    /// shot taken from below the floor's altitude-over-target is refused — the missile's
+    /// shot taken from below the floor's altitude-over-target is refused - the missile's
     /// dive to a sea-skimming target needs the geometry (the strike discipline's floor).</item>
     /// <item>The target must be an enemy ship, afloat.</item>
     /// <item>The gate is <i>fire-and-forget</i>-shaped: an AShM's seeker homes on the
     /// ship's surface return autonomously (the same exemption an ARH gets), so a fresh
     /// (non-coasted) radar fix cues it even below the quality bar.</item>
     /// </list>
-    /// The construction is the shared <see cref="BuildAndLaunchShip"/> — the gate and the
+    /// The construction is the shared <see cref="BuildAndLaunchShip"/> - the gate and the
     /// fly-out agree by construction, like every other launch path.
     /// </summary>
     public bool TryLaunchAntiShip(Aircraft launcher, Ship target, Contact targetContact, MissileType type, double launchPct = 1.0)
     {
         if (target is not { Alive: true } || target.Faction == launcher.Faction) return false;
         if (!launcher.Alive) return false;
-        if (!type.IsAntiShip) return false; // the gate is the anti-ship path's — an A2A missile is not it
+        if (!type.IsAntiShip) return false; // the gate is the anti-ship path's - an A2A missile is not it
         if (launcher.Loadout.Count(type) <= 0) return false;
         // T4.3(c): a wounded jet's launch systems are dead (the same check the air gate carries).
         if (!launcher.MissilesServiceable) return false;
-        // I1: a radar kill — no radar-guided shots. An AShM is radar-guided fire control:
+        // I1: a radar kill - no radar-guided shots. An AShM is radar-guided fire control:
         // a dark radar refuses it (the pilot's side action carries the same check).
         if (type.IsRadarGuided && !launcher.RadarServiceable) return false;
 
@@ -249,14 +249,14 @@ internal sealed class MissileEmployment
         if (!targetContact.IsLaunchWorthy(Contact.MinQualityForSkill(launcher.Skill), type.IsFireAndForget)) return false;
 
         // The launch envelope from the energy model (the same two-body no-escape model
-        // the air gate uses — the missile flies the same profile), with the design
+        // the air gate uses - the missile flies the same profile), with the design
         // launch range as the hard cap and the pilot's aggressiveness scaling it.
         // I2: the AShM's launch velocity is <b>target-directed</b> (the ARM/SAM
-        // convention — the missile is cued at the contact, not inherited along the
+        // convention - the missile is cued at the contact, not inherited along the
         // launcher's nose): its own seeker homes on the ship's surface return
         // autonomously, so the midcourse only needs a heading toward the estimated
         // target. The gate and the construction (<see cref="BuildAndLaunchShip"/>)
-        // both derive the velocity from the same sensor estimate — they agree by
+        // both derive the velocity from the same sensor estimate - they agree by
         // construction, like every other launch path.
         var targetVel = targetContact.EstimatedVelocity;
         var launchVel = (estPos - launcher.Pos).Normalized * type.Speed;
@@ -269,9 +269,9 @@ internal sealed class MissileEmployment
     }
 
     /// <summary>
-    /// The shared anti-ship construction (I2): the gate path builds the missile here —
+    /// The shared anti-ship construction (I2): the gate path builds the missile here -
     /// the same initial state the no-escape gate predicted from: a <b>target-directed</b>
-    /// launch velocity at the design speed (the ARM/SAM convention — the contact cue is
+    /// launch velocity at the design speed (the ARM/SAM convention - the contact cue is
     /// the ship's estimated position, the seeker homes autonomously, and the ground-
     /// launched SAM path uses the identical convention), so the gate and the fly-out
     /// agree by construction. <paramref name="gatePredicted"/> records on the missile
@@ -304,7 +304,7 @@ internal sealed class MissileEmployment
     /// <summary>
     /// Launch a SAM from a ground site at a target, if in envelope and ammo remains. The fire
     /// gate and the initial aim use the fire-control radar's *estimated* position (the contact),
-    /// not the target's true state — the honest-sensing rule (mirrors <see cref="TryLaunchMissile"/>).
+    /// not the target's true state - the honest-sensing rule (mirrors <see cref="TryLaunchMissile"/>).
     /// </summary>
     public bool TryLaunchSam(Ground.SamSite site, Contact targetContact)
     {
@@ -340,7 +340,7 @@ internal sealed class MissileEmployment
 
     /// <summary>
     /// Launch an area-defence SAM from a ship at a target (I2): the ship's own fire
-    /// control — the same construction as the ground site's (the honest fire gate on the
+    /// control - the same construction as the ground site's (the honest fire gate on the
     /// radar estimate, the ammo spend, the reaction cooldown is the ship's), with the
     /// ship's position as the launch point. The ship's area defence is an <i>area</i>
     /// weapon against aircraft, not a point-defence interception of inbound missiles

@@ -3,9 +3,9 @@ using AirCombat.Frontend.Shared;
 namespace AirCombat.Frontend.Shared.Tests;
 
 /// <summary>
-/// The canonical tick-loop contract (<c>frontend-shared-core.md</c> § Tick-loop contract):
+/// The canonical tick-loop contract (<c>frontend-shared-core.md</c> section Tick-loop contract):
 /// fixed 0.1 s steps driven by a display-link accumulator, the sub-tick interpolation factor,
-/// and the death-spiral guard. The sim's determinism does not depend on the render rate —
+/// and the death-spiral guard. The sim's determinism does not depend on the render rate -
 /// these tests pin the accumulator half of that contract.
 /// </summary>
 public class TickLoopTests

@@ -9,7 +9,7 @@ namespace AirCombat.Core.Tests;
 /// <summary>
 /// T3.4(e): fuzzes the three JSON loaders (<see cref="AircraftModelLoader"/>,
 /// <see cref="MissileTypeLoader"/>, <see cref="MapLoader"/>) with the adversarial
-/// categories the roadmap names — missing, negative, and huge fields — plus malformed
+/// categories the roadmap names - missing, negative, and huge fields - plus malformed
 /// JSON. The loaders are the gate between untrusted data files and the sim, so every
 /// input must be *handled*: a non-physical value is rejected with a descriptive
 /// <see cref="InvalidDataException"/> that names the field, a documented sentinel (0 =
@@ -168,7 +168,7 @@ public class LoaderFuzzTests
             try
             {
                 // stallSpeed at maxSpeed and a zero ceiling are data errors, but the airframe
-                // still flies — the loader reports them on the Warning hook and loads.
+                // still flies - the loader reports them on the Warning hook and loads.
                 var json = Mutate(Mutate(Base, "stallSpeed", 680), "maxAltitude", 0);
                 Assert.NotNull(AircraftModelLoader.LoadJson(json));
                 Assert.Contains(warnings, w => w.Contains("stall speed"));
@@ -283,7 +283,7 @@ public class LoaderFuzzTests
         [Fact]
         public void MinLaunchRange_Is_Optional_And_Defaults_To_Zero()
         {
-            // Absent (the Base file declares no minLaunchRange): 0 — the universal 100 m
+            // Absent (the Base file declares no minLaunchRange): 0 - the universal 100 m
             // physical floor applies (T4.3(b): the IR missiles declare a representative
             // arming + acquisition distance; radar types leave the field absent).
             Assert.Equal(0.0, MissileTypeLoader.LoadJson(Base).MinLaunchRange, 9);

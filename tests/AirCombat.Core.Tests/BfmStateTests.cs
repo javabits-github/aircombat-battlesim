@@ -11,13 +11,13 @@ namespace AirCombat.Core.Tests;
 /// triggers, guns tracking), so its geometry and energy quantities are pinned here
 /// directly: the angle-off anchors (head-on / beam / tail-chase), the aspect and
 /// elevation signs, the closing-rate sign convention, the specific-energy and corner-speed
-/// formulas, and the determinism contract (pure function of its inputs — no RNG).
+/// formulas, and the determinism contract (pure function of its inputs - no RNG).
 /// </summary>
 public class BfmStateTests
 {
     /// <summary>
     /// A conventional jet at <paramref name="pos"/> (300 m/s by default, level).
-    /// Constructed directly — <see cref="BfmState.Of"/> reads only the aircraft's own
+    /// Constructed directly - <see cref="BfmState.Of"/> reads only the aircraft's own
     /// state, so no sim is needed.
     /// </summary>
     private static Aircraft NewAircraft(Vec3 pos, double heading = 0,
@@ -58,20 +58,20 @@ public class BfmStateTests
     public void AngleOff_Is_The_3D_Angle_Between_Velocity_And_Line_To_Target()
     {
         // The target 5 km ahead and 5 km up: the line to it rises 45°, so the angle-off
-        // of a level-flying jet is 45° even though the target is due ahead (aspect 0) —
+        // of a level-flying jet is 45° even though the target is due ahead (aspect 0) -
         // the angle-off is the full 3D energy geometry, not just the plan-view bearing.
         var a = NewAircraft(new Vec3(0, 0, 8_000));
         var s = BfmState.Of(a, new Vec3(0, 5_000, 13_000), Vec3.Zero);
 
         Assert.Equal(Math.PI / 4, s.AngleOff, 9);
         Assert.Equal(0.0, s.Aspect, 9);   // still due ahead in plan view
-        Assert.Equal(Math.PI / 4, s.Elevation, 9); // …but 45° above
+        Assert.Equal(Math.PI / 4, s.Elevation, 9); // ...but 45° above
     }
 
     [Fact]
     public void AngleOff_Is_Bounded_And_Neutral_For_A_Stationary_Reference()
     {
-        // A (near-)zero velocity makes the angle undefined; the clamp yields π/2 (beam) —
+        // A (near-)zero velocity makes the angle undefined; the clamp yields π/2 (beam) -
         // a neutral value that neither turn nor climb logic can act on.
         var a = NewAircraft(new Vec3(0, 0, 8_000), speed: 0, climbRate: 0);
         var s = BfmState.Of(a, new Vec3(1_000, 1_000, 8_000), Vec3.Zero);
@@ -126,7 +126,7 @@ public class BfmStateTests
         // Classic crossing geometry: own jet flies north at 300 m/s, the reference is 3 km
         // to the east (on the right beam) flying south at 300 m/s. The total relative speed
         // is 600 m/s, but the relative velocity is perpendicular to the line of sight, so
-        // the range rate is exactly zero — pinning that the closing rate is the
+        // the range rate is exactly zero - pinning that the closing rate is the
         // line-of-sight component, not the total relative speed.
         var a = NewAircraft(new Vec3(0, 0, 8_000)); // facing north
         var s = BfmState.Of(a, new Vec3(3_000, 0, 8_000), new Vec3(0, -300, 0)); // right beam, flying south
@@ -174,7 +174,7 @@ public class BfmStateTests
         var a = NewAircraft(new Vec3(0, 0, 8_000)); // v = 300 (level), h = 8 km
         var s = BfmState.Of(a, new Vec3(1_000, 1_000, 8_000), Vec3.Zero);
 
-        // ½·300² + 9.81·8000 = 45,000 + 78,480.
+        // 1/2*300^2 + 9.81*8000 = 45,000 + 78,480.
         Assert.Equal(123_480.0, s.Ps, 3);
 
         var faster = NewAircraft(new Vec3(0, 0, 8_000), speed: 400);
@@ -189,11 +189,11 @@ public class BfmStateTests
     [Fact]
     public void CornerSpeed_Matches_The_Lift_Limit_Formula()
     {
-        // ConvModel: S = 42 m², clMax = ClAlpha·StallAoA = 6.0·0.35 = 2.1,
-        // nMax = 8 (intact). The mass is the live state (G3 — mass as state): the
+        // ConvModel: S = 42 m^2, clMax = ClAlpha*StallAoA = 6.0*0.35 = 2.1,
+        // nMax = 8 (intact). The mass is the live state (G3 - mass as state): the
         // fixture flies on 3 000 of the 3 200 kg capacity, so it weighs 9 300 kg,
         // not the 9 500 kg baseline. At sea level (ρ = 1.225):
-        //   v = √(2·m·g·nMax / (ρ·S·clMax)) = √(2·9300·9.81·8 / (1.225·42·2.1)) ≈ 116.2 m/s.
+        //   v = √(2*m*g*nMax / (ρ*S*clMax)) = √(2*9300*9.81*8 / (1.225*42*2.1)) ~ 116.2 m/s.
         var a = NewAircraft(new Vec3(0, 0, 0)); // sea level
         var expected = Math.Sqrt(2.0 * a.Mass * FlightModel.G * 8.0 / (1.225 * 42 * 2.1));
         Assert.Equal(expected, a.CornerSpeed, 6);
@@ -215,9 +215,9 @@ public class BfmStateTests
     [Fact]
     public void CornerSpeed_Scales_With_Mass_And_Inv_sqrt_Wing_Area()
     {
-        // Corner speed ∝ √(m/S): a heavier airframe (2× mass) needs 2× the lift for the
-        // same G → √2× the corner speed; a bigger wing (4× area) gives 4× the lift →
-        // ½ the corner speed (v ∝ 1/√S).
+        // Corner speed ∝ √(m/S): a heavier airframe (2x mass) needs 2x the lift for the
+        // same G -> √2x the corner speed; a bigger wing (4x area) gives 4x the lift ->
+        // 1/2 the corner speed (v ∝ 1/√S).
         var conv = ConvModel();
         var heavy = new AircraftModel
         {
@@ -238,8 +238,8 @@ public class BfmStateTests
             MaxAltitude = conv.MaxAltitude, RadarRange = conv.RadarRange, VisualRange = conv.VisualRange,
         };
 
-        // Full tanks on all three (G3: mass = baseline − burnt fuel, so a full tank keeps
-        // each airframe at its model's baseline mass — the √2 ratio stays exact).
+        // Full tanks on all three (G3: mass = baseline - burnt fuel, so a full tank keeps
+        // each airframe at its model's baseline mass - the √2 ratio stays exact).
         var a = new Aircraft(1) { Callsign = "T", Faction = Faction.Blue, Model = conv, Loadout = new Loadout(), Pos = new Vec3(0, 0, 0), Fuel = conv.FuelCapacity };
         var heavyJet = new Aircraft(2) { Callsign = "H", Faction = Faction.Blue, Model = heavy, Loadout = new Loadout(), Pos = new Vec3(0, 0, 0), Fuel = conv.FuelCapacity };
         var bigWingJet = new Aircraft(3) { Callsign = "W", Faction = Faction.Blue, Model = bigWing, Loadout = new Loadout(), Pos = new Vec3(0, 0, 0), Fuel = conv.FuelCapacity };
@@ -266,8 +266,8 @@ public class BfmStateTests
     [Fact]
     public void PsMargin_Is_Purely_Kinetic_With_No_Potential_Term()
     {
-        // The margin is ½·(v² − v_corner(h)²): altitude enters *only* through the corner
-        // speed (thinner air, higher v_corner) — never through the g·h potential term that
+        // The margin is 1/2*(v^2 - v_corner(h)^2): altitude enters *only* through the corner
+        // speed (thinner air, higher v_corner) - never through the g*h potential term that
         // Ps itself contains. Two jets at 300 m/s, one at sea level and one at 8 km, each
         // match their own kinetic formula exactly; the margins differ only because the
         // densities (and thus the corner speeds) differ.
@@ -287,7 +287,7 @@ public class BfmStateTests
     {
         // Honest sensing: the state is computed from whatever reference it is handed. An
         // estimate offset 500 m from the true position yields a range 500 m off (the
-        // caller — the pilot — is responsible for passing its contact/MAW estimates).
+        // caller - the pilot - is responsible for passing its contact/MAW estimates).
         var a = NewAircraft(new Vec3(0, 0, 8_000));
         var truePos = new Vec3(0, 5_000, 8_000);
         var estimate = truePos + new Vec3(500, 0, 0);

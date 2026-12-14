@@ -63,7 +63,7 @@ public class CultureRobustnessTests
             Faction = Faction.Blue,
             Model = ConvModel(),
             Loadout = new Loadout(),
-            Pos = new Vec3(12_345, 20_000, 12_345), // altitude ≥ 1000 m forces digit grouping in de-DE
+            Pos = new Vec3(12_345, 20_000, 12_345), // altitude >= 1000 m forces digit grouping in de-DE
             Heading = 0,
             Speed = 300,
             Fuel = 2_000,

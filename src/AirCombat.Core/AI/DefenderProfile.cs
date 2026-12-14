@@ -4,7 +4,7 @@ namespace AirCombat.Core.AI;
 
 /// <summary>
 /// The defender's evasion policy card (B1): the defensive-evasion parameters that both
-/// consumers fly — the live closed-loop BFM (<see cref="BfmController"/>, full flight
+/// consumers fly - the live closed-loop BFM (<see cref="BfmController"/>, full flight
 /// model) and the no-escape gate's two-body defender model
 /// (<c>MissileKinematics.Intercept</c>, the launch-filter approximation). Before B1 the
 /// two sides carried their own copies of these numbers and the sync was enforced by
@@ -13,26 +13,26 @@ namespace AirCombat.Core.AI;
 /// pinned summary is the regression net for this card.
 ///
 /// <para><b>What is policy and what is fidelity.</b> Everything here is <i>policy</i>:
-/// what the defender does — the phase schedule (the notch/break safety caps), the climb
+/// what the defender does - the phase schedule (the notch/break safety caps), the climb
 /// rules, the altitude floor, the F-pole turn-capability rule. Each side's <i>integration
 /// fidelity</i> stays separate and deliberate: the live pilot resolves this card through
 /// the full flight model with its own airframe, sensors, and a skill-scaled reaction
-/// (1–3 s); the gate instantiates it in a two-body approximation with a representative
+/// (1-3 s); the gate instantiates it in a two-body approximation with a representative
 /// airframe (<c>MissileKinematics.DefenderMaxG</c> / <c>DefenderAccel</c> /
 /// <c>DefenderMaxSpeed</c>) and a fixed 0.5 s reflex. The gate's stand-ins are
-/// conservative where they matter — 0.5 s reacts <i>faster</i> than any live pilot, so
+/// conservative where they matter - 0.5 s reacts <i>faster</i> than any live pilot, so
 /// the gate's defender escapes sooner and the no-escape range shrinks, the safe direction
-/// for a launch filter — and that split is documented, not a drift to close.</para>
+/// for a launch filter - and that split is documented, not a drift to close.</para>
 ///
 /// <para><b>Known residual gaps (measured, deliberately not closed here).</b> The live
 /// <c>Aircraft.InstantaneousTurnRate</c> caps its hard bank at the wing's lift capacity
-/// (the AoA limit, T4.2c); the gate's <c>MissileKinematics.DefenderTurnRate</c> — now the
-/// same skeleton via <see cref="HardBankTurnRate"/> with no lift cap — does not, so the
+/// (the AoA limit, T4.2c); the gate's <c>MissileKinematics.DefenderTurnRate</c> - now the
+/// same skeleton via <see cref="HardBankTurnRate"/> with no lift cap - does not, so the
 /// gate's defender turn is slightly optimistic at low dynamic pressure. Closing that gap
 /// would change the gate's verdicts (a deliberate model change: re-pin the cross-check,
 /// re-run the validation matrix), so it waits for a decision. And
 /// <see cref="FlightModel"/>'s own hard-G bank inside <c>Step</c> is the <i>realization</i>
-/// side of the same skeleton (the physics both sides sit on), not a policy consumer — it
+/// side of the same skeleton (the physics both sides sit on), not a policy consumer - it
 /// stays in the flight model.</para>
 /// </summary>
 public static class DefenderProfile
@@ -50,7 +50,7 @@ public static class DefenderProfile
 
     /// <summary>
     /// The defensive notch's safety cap (s): <see cref="Maneuvers.Duration"/> of
-    /// <see cref="ManeuverKind.Notch"/> (6 s — the notch is a <i>hold</i>, not a discrete
+    /// <see cref="ManeuverKind.Notch"/> (6 s - the notch is a <i>hold</i>, not a discrete
     /// action, so its cap runs longer than the break's). The gate's defender holds the
     /// beam against a radar-guided missile for exactly this long (T4.3(d)) before the same
     /// cold-away escape phase. Single source: the gate no longer carries its own copy.
@@ -75,7 +75,7 @@ public static class DefenderProfile
 
     /// <summary>
     /// The pilot's full climb/dive command authority (m/s): the F-pole extension's dive
-    /// (the live <see cref="BfmController"/> YoYo law, <c>±MaxClimb</c>) and the clamp on
+    /// (the live <see cref="BfmController"/> YoYo law, <c>+/-MaxClimb</c>) and the clamp on
     /// every maneuver's climb command. When the defender cannot out-turn the missile a
     /// turning maneuver is futile; it trades altitude for the speed to out-run it.
     /// </summary>
@@ -87,7 +87,7 @@ public static class DefenderProfile
     /// The combat-altitude floor (m): <see cref="Squadron.DefaultCombatAltitude"/> (5 km).
     /// The live <c>ApplyCombatAltitudeHold</c> forces a climbing command on any evading jet
     /// below its squadron's combat altitude, so a low defender cannot sustain a dive; the
-    /// gate mirrors it with a flat floor — below it the defender's vertical command is
+    /// gate mirrors it with a flat floor - below it the defender's vertical command is
     /// suppressed to level flight. A scenario's per-squadron override moves the live floor;
     /// the gate keeps the default (it does not know the target's squadron).
     /// </summary>
@@ -95,27 +95,27 @@ public static class DefenderProfile
 
     // --- The F-pole turn-capability rule --------------------------------------------------------
 
-    /// <summary>The transient-bank factor over the sustained G limit (1.8×).</summary>
+    /// <summary>The transient-bank factor over the sustained G limit (1.8x).</summary>
     public const double HardGFactor = 1.8;
 
-    /// <summary>The structural G ceiling (13 g) — the hard bank never exceeds it.</summary>
+    /// <summary>The structural G ceiling (13 g) - the hard bank never exceeds it.</summary>
     public const double StructuralGCap = 13.0;
 
     /// <summary>
     /// The hard bank (rad) for a load factor <paramref name="loadFactor"/>: the shared
-    /// <c>acos(1/n)</c> skeleton, floored at 1.01 g (a 1 g load is level flight — the
+    /// <c>acos(1/n)</c> skeleton, floored at 1.01 g (a 1 g load is level flight - the
     /// formula's singularity guard). Used by the gate's defender turn rate, the airframe's
-    /// instantaneous turn estimate/radius, and — in realization — the flight model's bank
+    /// instantaneous turn estimate/radius, and - in realization - the flight model's bank
     /// resolution.
     /// </summary>
     public static double HardBank(double loadFactor) => Math.Acos(1.0 / Math.Max(1.01, loadFactor));
 
     /// <summary>
     /// The instantaneous (hard-G) load factor for an airframe at a G limit and a lift
-    /// capacity: <c>min(min(maxG × <see cref="HardGFactor"/>, <see cref="StructuralGCap"/>),
-    /// liftCap)</c> — the transient bank beyond the sustained limit, capped at the
+    /// capacity: <c>min(min(maxG x <see cref="HardGFactor"/>, <see cref="StructuralGCap"/>),
+    /// liftCap)</c> - the transient bank beyond the sustained limit, capped at the
     /// structural ceiling and at what the wing can actually lift (the AoA limit, T4.2c;
-    /// pass <see cref="double.MaxValue"/> for no cap — the gate's representative case).
+    /// pass <see cref="double.MaxValue"/> for no cap - the gate's representative case).
     /// </summary>
     public static double HardLoadFactor(double maxG, double liftCap) =>
         Math.Min(Math.Min(maxG * HardGFactor, StructuralGCap), liftCap);
@@ -127,7 +127,7 @@ public static class DefenderProfile
     /// no lift cap; <c>Aircraft.InstantaneousTurnRate</c> calls it with the airframe's
     /// effective max G capped at the wing's lift capacity (<paramref name="liftCap"/>).
     /// The F-pole rule: the defender can out-turn the missile when its rate exceeds the
-    /// missile's — then it turns (notch/break); when it cannot, it escapes with energy
+    /// missile's - then it turns (notch/break); when it cannot, it escapes with energy
     /// instead (the extension dive).
     /// </summary>
     public static double HardBankTurnRate(double speed, double maxG, double liftCap = double.MaxValue)

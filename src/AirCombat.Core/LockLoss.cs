@@ -29,7 +29,7 @@ public sealed record LockLoss(
     double DistToLauncher,
     // The launcher's weather-adjusted radar range (m).
     double LauncherRadarRange,
-    // The target's radar cross-section (m²).
+    // The target's radar cross-section (m^2).
     double TargetRcs,
     // The launcher's effective radar range after stealth + jamming (m).
     double EffectiveRadarRange,
@@ -51,7 +51,7 @@ public sealed record LockLoss(
     // This is the real staleness: the last estimate is a coasted prediction (predicted
     // forward on the last velocity for up to the coast window), so if the target maneuvered
     // the estimate points the wrong way. The pitbull turns toward this (stale) direction, so
-    // a larger error means a more wrong intercept — the direct driver of the regression.
+    // a larger error means a more wrong intercept - the direct driver of the regression.
     double EstimateError,
     // True distance from the missile to the target (m).
     double MissileDistToTarget,

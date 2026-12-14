@@ -4,7 +4,7 @@ using AirCombat.Core.Vectors;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// End-to-end integration tests over a full battle: determinism (same seed ⇒ identical
+/// End-to-end integration tests over a full battle: determinism (same seed => identical
 /// outcome) and a smoke test that a Skirmish actually produces kills.
 /// </summary>
 public class BattleSmokeTests
@@ -41,7 +41,7 @@ public class BattleSmokeTests
             Assert.Equal(a.Aircraft[i].Alive, b.Aircraft[i].Alive);
         }
 
-        // Missiles: position, state, target and decoy — so non-determinism in the
+        // Missiles: position, state, target and decoy - so non-determinism in the
         // weapon/seeker path is caught, not just in the aircraft.
         Assert.Equal(a.Missiles.Count, b.Missiles.Count);
         for (var i = 0; i < a.Missiles.Count; i++)
@@ -111,7 +111,7 @@ public class BattleSmokeTests
         Assert.True(differs, "Expected different seeds to diverge");
     }
 
-    // A full battle runs to a winner in ~15–36 min of sim time (≈9k–22k ticks at 0.1 s).
+    // A full battle runs to a winner in ~15-36 min of sim time (~9k-22k ticks at 0.1 s).
     // The bank-easing lag (see FlightModel) slows turn response, so a battle can take
     // longer to resolve than the no-lag baseline; the cap is a comfortable margin above
     // the slowest observed full battle. The loop stops early once the battle is over, so
@@ -130,7 +130,7 @@ public class BattleSmokeTests
         // A decisive outcome means aircraft were removed from the fight. A kill is a
         // weapon kill (Integrity <= 0); a crash is a terrain/fuel death. Either counts
         // as a casualty. We assert on the total (not kills alone) because the exact split
-        // between weapon kills and crashes is RNG-sensitive — the single seeded stream
+        // between weapon kills and crashes is RNG-sensitive - the single seeded stream
         // reshuffles whenever any behaviour changes, so a kills-only assertion is brittle.
         var kills = sim.Events.Count(e => e.Type == SimEventType.Kill);
         var crashes = sim.Events.Count(e => e.Type == SimEventType.Crash);
@@ -162,36 +162,36 @@ public class BattleSmokeTests
     public void Full_ModernBattle_Makes_All_Three_Fox_Calls()
     {
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
-        // Seeded (18) ⇒ stable. The seed matters: the pilot fires the longest-range weapon
+        // Seeded (18) => stable. The seed matters: the pilot fires the longest-range weapon
         // in envelope, so whether the ARH/SARH ever fall out of envelope far enough for the
         // short-range IR to become the choice is trajectory-sensitive. G1 (aspect RCS,
         // 2026-12-12) strengthened the radar picture and the BVR exchange, so the then-
-        // canonical seed's battle fought through to a guns merge without an IR shot — a
+        // canonical seed's battle fought through to a guns merge without an IR shot - a
         // valid outcome, not a bug. F1 (the seeker gimbal, 2026-12-12) re-shuffled the
-        // trajectories again: seed 1 — G1's re-pin — now closes at ~1866 s without an IR
+        // trajectories again: seed 1 - G1's re-pin - now closes at ~1866 s without an IR
         // shot either (53 Fox 1 / 0 Fox 2 / 57 Fox 3, Blue wins), while 23 of the 24 seeds
         // scanned produce the full progression (IR still fires in the ColdWar and Skirmish
-        // legs and in the other modern seeds — the mechanism is healthy, seed 1's trajectory
+        // legs and in the other modern seeds - the mechanism is healthy, seed 1's trajectory
         // is just no longer a pinner). Seed 6 then pinned the headline feature with margin.
         // I1 (subsystem damage, 2026-12-12) re-shuffled the trajectories once more: seed 6's
-        // battle now fights through with zero SARH (23 Fox 1 / 0 Fox 2 / 53 Fox 3 — and zero
+        // battle now fights through with zero SARH (23 Fox 1 / 0 Fox 2 / 53 Fox 3 - and zero
         // subsystem-damage events, so I1's radar-loss gate never fired; the location roll's
-        // RNG draw moved the SARH window out of envelope — a valid outcome, not a bug: the
-        // SARH mechanism is healthy, the F16vMig29 matrix leg alone fires its R-27 785×, and
+        // RNG draw moved the SARH window out of envelope - a valid outcome, not a bug: the
+        // SARH mechanism is healthy, the F16vMig29 matrix leg alone fires its R-27 785x, and
         // 20 of the 24 seeds scanned still produce the full progression). Seed 18 pins the
         // feature with the most SARH margin of any seed (47 Fox 1 / 8 Fox 2 / 64 Fox 3,
         // decisive at ~2368 s of the 80k-tick cap, no damage events) without resting on one
-        // trajectory — the same reasoning as the guns canary below.
+        // trajectory - the same reasoning as the guns canary below.
         var sim = Run(Scenarios.ModernBattle(roster, seed: 18).WithMissileCatalog(TestData.MissileCatalog()), FullBattleTicks);
 
         Assert.True(sim.BattleOver, "Battle should have ended within the tick cap");
 
         // The roster collectively fields all three guidance types (each airframe carries
-        // its own mix — e.g. the F-35 has IR + ARH but no SARH, the MiG-29 has IR + SARH
-        // but no ARH), and the pilot prefers the longest-range weapon in envelope (ARH →
-        // SARH → IR as it closes), so a full battle exercises all three. The battle is
+        // its own mix - e.g. the F-35 has IR + ARH but no SARH, the MiG-29 has IR + SARH
+        // but no ARH), and the pilot prefers the longest-range weapon in envelope (ARH ->
+        // SARH -> IR as it closes), so a full battle exercises all three. The battle is
         // seeded (deterministic), so if each Fox number is called here it is called every
-        // run — pinning the headline feature.
+        // run - pinning the headline feature.
         var foxCalls = sim.Events
             .Where(e => e.Type == SimEventType.Radio && e.Message.Contains("Fox"))
             .Select(e => e.Message)
@@ -242,7 +242,7 @@ public class BattleSmokeTests
     [Trait("Category", "Slow")]
     public void Full_Skirmish_Makes_Guns_Calls()
     {
-        // Seeded (0) ⇒ stable. The seed matters: the Skirmish is a mixed-loadout dogfight
+        // Seeded (0) => stable. The seed matters: the Skirmish is a mixed-loadout dogfight
         // (guns + IR/SARH/ARH), so whether the fight is decided at missile range *before*
         // pilots close in for guns is RNG-sensitive. A seed whose missiles happen to kill
         // everyone first makes zero gun calls (a valid outcome, not a bug). Seed 0 reliably

@@ -3,7 +3,7 @@ namespace AirCombat.Terminal;
 /// <summary>
 /// Fits a rendered frame to the terminal window: sizes the map/event sections to the window
 /// (<see cref="FitFrame"/>) and pads/truncates the frame's lines to the window's width and
-/// height (<see cref="FormatFrame"/>). Pure string/geometry math with no console I/O —
+/// height (<see cref="FormatFrame"/>). Pure string/geometry math with no console I/O -
 /// extracted from <see cref="Program"/> so the width/height invariants are unit-testable in
 /// isolation and the game loop stays focused on the loop.
 /// </summary>
@@ -14,7 +14,7 @@ internal static class FrameFitter
     /// one line per squadron + "Events:" + event lines + controls. The map gets whatever
     /// rows are left after the chrome (which grows with the squadron count) and a 2-line
     /// margin; the event log shrinks if the window is too short for the map's floor. This
-    /// must keep the frame within the window — a taller frame scrolls the console every
+    /// must keep the frame within the window - a taller frame scrolls the console every
     /// frame and misaligns the full-screen redraw (this is what broke the 12-squadron
     /// modern scenario, whose chrome is 21 lines, not the ~15 the old constant assumed).
     /// </summary>
@@ -34,11 +34,11 @@ internal static class FrameFitter
     /// <summary>
     /// Pad/truncate each line to the frame width and cap the line count to the frame height,
     /// so a full redraw overwrites every cell of the window and no line wraps. Width is
-    /// measured in *visible* columns (ANSI escape sequences occupy no cells — see
+    /// measured in *visible* columns (ANSI escape sequences occupy no cells - see
     /// <see cref="FitLine"/>), so a colored map row is never clipped at its right edge. The
     /// result has NO trailing newline: the cursor ends on the last row without a newline, so
     /// the terminal never scrolls. (A trailing newline that lands the cursor on the window's
-    /// bottom row makes Windows Terminal nudge its viewport down one row per frame — the
+    /// bottom row makes Windows Terminal nudge its viewport down one row per frame - the
     /// accumulating drift that ghosted the squadron block. Writing the last row's cells, with
     /// no newline after it, does not scroll.) Exposed (internal) so the width/height
     /// invariants are unit-testable.
@@ -72,7 +72,7 @@ internal static class FrameFitter
     /// <remarks>
     /// This is what makes the full-screen redraw overwrite every cell: without it,
     /// <see cref="FormatFrame"/> would measure the line's *string* length (which counts every
-    /// escape byte) and clip the rightmost *visible* cells — ghosting the map's right edge,
+    /// escape byte) and clip the rightmost *visible* cells - ghosting the map's right edge,
     /// since a colored map row is `cols + (escape count)` string chars long.
     /// </remarks>
     internal static string FitLine(string line, int width)
@@ -128,7 +128,7 @@ internal static class FrameFitter
         {
             var c = s[k];
             if (c >= '1' && c <= '9')
-                return false; // any non-zero digit → a non-default attribute is set
+                return false; // any non-zero digit -> a non-default attribute is set
         }
         return true;
     }

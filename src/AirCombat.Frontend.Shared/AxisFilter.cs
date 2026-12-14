@@ -1,10 +1,10 @@
 namespace AirCombat.Frontend.Shared;
 
 /// <summary>
-/// Shapes one analog axis over time (W2): center trim → gain → clamp to the slot's range →
-/// dead zone (with rescale so full deflection still saturates) → exponential smoothing. This is
-/// the pure "calibration" half of the input mapping — the part the docs list as shared v1
-/// content ("dead zones, smoothing, calibration") — kept as a small stateful class so the
+/// Shapes one analog axis over time (W2): center trim -> gain -> clamp to the slot's range ->
+/// dead zone (with rescale so full deflection still saturates) -> exponential smoothing. This is
+/// the pure "calibration" half of the input mapping - the part the docs list as shared v1
+/// content ("dead zones, smoothing, calibration") - kept as a small stateful class so the
 /// <see cref="InputMapper"/> can own one per axis and unit tests can drive it with fixed steps.
 ///
 /// <para><b>Dead zone:</b> a bipolar stick trims around its center (drift lives there); a
@@ -37,7 +37,7 @@ public sealed class AxisFilter
     /// <summary>The smoothing time constant in seconds (0 = instant).</summary>
     public double SmoothTau { get; }
 
-    /// <summary>Whether the source is unipolar (0..1 — a trigger) rather than bipolar (-1..1 — a stick).</summary>
+    /// <summary>Whether the source is unipolar (0..1 - a trigger) rather than bipolar (-1..1 - a stick).</summary>
     public bool Unipolar { get; }
 
     /// <summary>Creates a filter for one axis. <paramref name="deadZone"/> is clamped to [0, 1). </summary>
@@ -57,7 +57,7 @@ public sealed class AxisFilter
     /// <summary>
     /// Shapes one raw sample and advances the smoothing state by <paramref name="dtSeconds"/>.
     /// A non-positive or NaN <paramref name="dtSeconds"/> holds the smoothed value (no advance)
-    /// but still returns the shaped target — a paused frame must not teleport the axis.
+    /// but still returns the shaped target - a paused frame must not teleport the axis.
     /// </summary>
     public double Next(double raw, double dtSeconds)
     {

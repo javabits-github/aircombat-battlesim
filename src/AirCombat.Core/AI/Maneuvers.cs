@@ -2,8 +2,8 @@ namespace AirCombat.Core.AI;
 
 /// <summary>
 /// The combat flight maneuvers (CFMs) a pilot can perform: the classic air-combat tactics
-/// — offensive (attack), defensive (evasion), energy-management, and repositioning. Each
-/// is a named CFM — the label for events and TacView — plus metadata in
+/// - offensive (attack), defensive (evasion), energy-management, and repositioning. Each
+/// is a named CFM - the label for events and TacView - plus metadata in
 /// <see cref="Maneuvers"/>; the closed-loop BFM (<see cref="BfmController"/>) computes its
 /// commands from the live engagement geometry/energy. They are data (an enum value), not
 /// per-type classes, so the set is easy to extend.
@@ -131,8 +131,8 @@ public readonly struct ControlCommands
 }
 
 /// <summary>
-/// The combat-maneuver metadata. Each <see cref="ManeuverKind"/> is a named CFM — the
-/// label for events and TacView — with a <see cref="Scope"/> (solo vs element tactic), a
+/// The combat-maneuver metadata. Each <see cref="ManeuverKind"/> is a named CFM - the
+/// label for events and TacView - with a <see cref="Scope"/> (solo vs element tactic), a
 /// <see cref="Purpose"/> (offensive / defensive / energy / repositioning), and a
 /// <see cref="Duration"/>. The closed-loop BFM (<see cref="BfmController"/>) computes each
 /// maneuver's actual commands from the live engagement geometry/energy and ends it on its
@@ -170,7 +170,7 @@ public static class Maneuvers
         // The notch is a *hold* (the beam is flown until the missile's seeker goes cold),
         // not a discrete evasive action like the break: the classic anti-radar-missile
         // maneuver runs for as long as the threat lives, so its safety cap is longer than
-        // the break's — but bounded (the MAW band and the missile's own energy end it).
+        // the break's - but bounded (the MAW band and the missile's own energy end it).
         // A representative value between the break (3 s) and the defensive spiral (8 s);
         // the live loop re-selects it after the cap while the missile lives, so the total
         // hold can exceed it.

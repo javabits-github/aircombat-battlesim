@@ -8,14 +8,14 @@ using AirCombat.Core.Weapons;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// I3 — IFF / ROE / civilian traffic. Three layers are pinned here:
+/// I3 - IFF / ROE / civilian traffic. Three layers are pinned here:
 /// <list type="bullet">
-/// <item><description>the release predicate (<see cref="RoeRules.Permits"/>) — the single
+/// <item><description>the release predicate (<see cref="RoeRules.Permits"/>) - the single
 /// source of truth the pilot's targeting gates and the weapons gates both read;</description></item>
 /// <item><description>the identification the sensors stamp on same-coalition and civilian
 /// traffic, and the enemies-only invariant when the IFF model is off;</description></item>
 /// <item><description>the acceptance fixture: a <see cref="Roe.WeaponsFree"/> squadron over an
-/// IFF-silent friendly and a civilian transit — the scenario can produce a blue-on-blue
+/// IFF-silent friendly and a civilian transit - the scenario can produce a blue-on-blue
 /// (<see cref="SimEventType.Fratricide"/>) with the rules-of-engagement violation
 /// (<see cref="SimEventType.RoeViolation"/>) logged.</description></item>
 /// </list>
@@ -24,8 +24,8 @@ namespace AirCombat.Core.Tests;
 /// every aircraft is pinned to a straight line each tick (a non-maneuvering target does not
 /// evade and does not deploy countermeasures), and the shot is taken through the live fire
 /// gate (<see cref="WeaponsSystem.TryLaunchMissile"/>) on a contact that carries the
-/// identification the launcher's own sensors stamped — so the honest chain runs (detect →
-/// identify → gate → fly-out → fuze → fratricide), not a fabricated hit. The squadron flies a
+/// identification the launcher's own sensors stamped - so the honest chain runs (detect ->
+/// identify -> gate -> fly-out -> fuze -> fratricide), not a fabricated hit. The squadron flies a
 /// <see cref="OrderKind.Hold"/> order, so its pilot loiters without engaging: the only release
 /// is the scripted gate shot, and the squadron's <see cref="Roe"/> is still what the gate reads.</para>
 /// </summary>
@@ -36,7 +36,7 @@ public class IffRoeTests
     // The fixture geometry (meters): the launcher at the south, the IFF-silent friendly dead
     // ahead, the civilian a little further along the same line. All three fly level north at
     // 250 m/s, pinned every tick. The targets are a pure tail-chase (dead ahead, radial aspect
-    // 0) at ~1 km — inside the launch gate's no-escape envelope, which the reviewed model caps
+    // 0) at ~1 km - inside the launch gate's no-escape envelope, which the reviewed model caps
     // at ~1.5 km against a fleeing target (the must-hit canaries' 4 km geometry is for the
     // scripted path, which skips that envelope; the gate path must respect it). The range is
     // parameterized so a future re-pin can probe it.
@@ -47,14 +47,14 @@ public class IffRoeTests
     private const double CivilianGap = 400; // the civilian flies this much further along the line
 
     // ---------------------------------------------------------------------
-    // The release predicate (pure — no sim, no RNG).
+    // The release predicate (pure - no sim, no RNG).
     // ---------------------------------------------------------------------
 
     [Theory]
     [InlineData(Roe.HostilesOnly, Identification.Hostile, true)]   // the other coalition is always legal
     [InlineData(Roe.HostilesOnly, Identification.Friendly, false)] // you do not shoot your own
-    [InlineData(Roe.HostilesOnly, Identification.Unknown, false)]  // hold — no positive ID
-    [InlineData(Roe.HostilesOnly, Identification.Neutral, false)]  // hold — civilian traffic
+    [InlineData(Roe.HostilesOnly, Identification.Unknown, false)]  // hold - no positive ID
+    [InlineData(Roe.HostilesOnly, Identification.Neutral, false)]  // hold - civilian traffic
     [InlineData(Roe.WeaponsFree, Identification.Hostile, true)]
     [InlineData(Roe.WeaponsFree, Identification.Friendly, false)]  // even weapons-free holds a known friendly
     [InlineData(Roe.WeaponsFree, Identification.Unknown, true)]    // the fratricide path
@@ -76,8 +76,8 @@ public class IffRoeTests
         var civilianContact = ContactOn(fx.Shooter, fx.Civilian);
         Assert.NotNull(friendlyContact);
         Assert.NotNull(civilianContact);
-        // The IFF-silent friendly is the same coalition but cannot be confirmed → unknown;
-        // the civilian is non-combatant traffic → neutral (sensor-independent of coalition).
+        // The IFF-silent friendly is the same coalition but cannot be confirmed -> unknown;
+        // the civilian is non-combatant traffic -> neutral (sensor-independent of coalition).
         Assert.Equal(Identification.Unknown, friendlyContact!.Identification);
         Assert.Equal(Identification.Neutral, civilianContact!.Identification);
     }
@@ -85,9 +85,9 @@ public class IffRoeTests
     [Fact]
     public void IffOff_Keeps_The_EnemiesOnly_Picture_And_Raises_No_Roe_Events()
     {
-        // IFF off (the default — every existing battle): the same-coalition friendly and the
+        // IFF off (the default - every existing battle): the same-coalition friendly and the
         // civilian are never detected (the enemies-only invariant), and neither a RoeViolation
-        // nor a Fratricide is ever raised — the golden's by-construction guarantee.
+        // nor a Fratricide is ever raised - the golden's by-construction guarantee.
         var fx = BuildFixture(Seed, iff: false);
         for (var i = 0; i < 20 && !fx.Sim.BattleOver; i++)
         {
@@ -95,8 +95,8 @@ public class IffRoeTests
             Pin(fx);
         }
 
-        Assert.Null(ContactOn(fx.Shooter, fx.Friendly)); // not detected — same coalition, IFF off
-        Assert.Null(ContactOn(fx.Shooter, fx.Civilian)); // not detected — same coalition, IFF off
+        Assert.Null(ContactOn(fx.Shooter, fx.Friendly)); // not detected - same coalition, IFF off
+        Assert.Null(ContactOn(fx.Shooter, fx.Civilian)); // not detected - same coalition, IFF off
         Assert.DoesNotContain(fx.Sim.Events, e => e.Type is SimEventType.RoeViolation or SimEventType.Fratricide);
     }
 
@@ -140,7 +140,7 @@ public class IffRoeTests
     public void WeaponsFree_Engaging_An_Unknown_Friendly_Logs_A_RoeViolation()
     {
         // The release itself: the gate permits the shot (weapons-free, unknown contact) and the
-        // release at a non-hostile is logged — deterministic at launch, independent of the hit.
+        // release at a non-hostile is logged - deterministic at launch, independent of the hit.
         var fx = BuildFixture(Seed);
         RunDetection(fx);
 
@@ -168,11 +168,11 @@ public class IffRoeTests
     public void A_WeaponsFree_Squadron_Can_Produce_A_Fratricide()
     {
         // The acceptance: a weapons-free squadron engaging an IFF-silent friendly can score a
-        // blue-on-blue. The shot is released through the live gate — logged as an ROE violation
-        // (the release was at a non-hostile) — flies the tail-chase envelope, and the terminal
+        // blue-on-blue. The shot is released through the live gate - logged as an ROE violation
+        // (the release was at a non-hostile) - flies the tail-chase envelope, and the terminal
         // fuze raises the fratricide on the same-coalition hit. Seed 1003 at the 1 km range is
         // measured to hit (the fixture's RNG stream is deterministic per seed; re-pin if the
-        // model shifts — exactly as the must-hit canaries pin one).
+        // model shifts - exactly as the must-hit canaries pin one).
         var fx = BuildFixture(Seed);
         RunDetection(fx);
 
@@ -198,7 +198,7 @@ public class IffRoeTests
 
     /// <summary>
     /// The fixture battle: a <paramref name="roe"/> Blue squadron (a <see cref="OrderKind.Hold"/>
-    /// order — the pilot loiters without engaging, so the only release is the scripted gate
+    /// order - the pilot loiters without engaging, so the only release is the scripted gate
     /// shot), an IFF-<paramref name="friendlyIffSilent"/> friendly <paramref name="range"/> meters
     /// dead ahead, and a civilian transit <see cref="CivilianGap"/> meters further along the same
     /// line. <paramref name="iff"/> toggles the IFF model (off keeps the enemies-only picture).
@@ -229,7 +229,7 @@ public class IffRoeTests
                 {
                     Name = "Wolfpack", Faction = Faction.Blue, Model = f16,
                     Start = ShooterStart,
-                    Order = new SquadronOrder { Kind = OrderKind.Hold }, // loiter — the AI holds fire
+                    Order = new SquadronOrder { Kind = OrderKind.Hold }, // loiter - the AI holds fire
                     Skill = 0.55, Count = 1,
                     Roe = roe,
                     // AIM-9X only, no guns: the scripted gate shot is the only release the
@@ -252,7 +252,7 @@ public class IffRoeTests
         var civilian = sim.Aircraft.Single(a => a.Classification == Classification.Civilian);
 
         // The IFF-silent (or -answering) friendly: same coalition, added directly (a target, not
-        // a combatant — no pilot, no weapons). IffOn false → the sensors cannot confirm it → unknown.
+        // a combatant - no pilot, no weapons). IffOn false -> the sensors cannot confirm it -> unknown.
         var friendly = new Aircraft(sim.NextId())
         {
             Callsign = "Silent",
@@ -302,16 +302,16 @@ public class IffRoeTests
 
     /// <summary>
     /// The launch contact for the gate: the identification the sensor stamped on the honest
-    /// picture (asserted here — it must be the expected value), on the target's true kinematics.
+    /// picture (asserted here - it must be the expected value), on the target's true kinematics.
     ///
     /// <para>Why the clean kinematics: the launch gate's no-escape envelope quantizes the
     /// target's <i>estimated</i> velocity into a speed band, and a raw sensor track re-noises
-    /// its position every tick — its velocity estimate random-walks hundreds of m/s tick to
+    /// its position every tick - its velocity estimate random-walks hundreds of m/s tick to
     /// tick, so the band it lands in is seed luck, not fixture geometry (measured: a 4 km
     /// tail-chase launches on ~1 of 14 detection ticks). The suite's gate tests use a clean
     /// synthetic track for exactly this reason (<see cref="SimFixture.ContactFlying"/> /
-    /// <see cref="SimFixture.ContactOn"/>). Here the launch contact keeps the honest part — the
-    /// <see cref="Identification"/> the sensor actually stamped — on the target's true
+    /// <see cref="SimFixture.ContactOn"/>). Here the launch contact keeps the honest part - the
+    /// <see cref="Identification"/> the sensor actually stamped - on the target's true
     /// position / velocity: the converged-track idealization. The detection test above pins the
     /// honest identification chain end-to-end; this pins what the gate does with it.</para>
     /// </summary>

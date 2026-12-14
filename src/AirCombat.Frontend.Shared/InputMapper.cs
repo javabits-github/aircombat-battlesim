@@ -3,8 +3,8 @@ using AirCombat.Core.AI;
 namespace AirCombat.Frontend.Shared;
 
 /// <summary>
-/// The source-agnostic input mapper (W2 — <c>frontend-shared-core.md</c> § the two-consumer
-/// rule): reads an <see cref="InputSample"/> each frame and produces the M1 seam's outputs — a
+/// The source-agnostic input mapper (W2 - <c>frontend-shared-core.md</c> section the two-consumer
+/// rule): reads an <see cref="InputSample"/> each frame and produces the M1 seam's outputs - a
 /// <see cref="ManualInput"/> (turn / climb / roll / throttle / afterburner), the gun's held
 /// state, the discrete <see cref="ManualCommandKind"/> press edges, and the app edges (pause /
 /// take / release). The same mapper serves an XInput gamepad today and a CoreMotion tilt rig
@@ -13,7 +13,7 @@ namespace AirCombat.Frontend.Shared;
 ///
 /// <para>The mapper owns the per-axis <see cref="AxisFilter"/> state (smoothing carries across
 /// frames), the throttle integrator, and the press-edge memory; it is driven once per render
-/// frame with the frame's elapsed time. It never touches the sim or a <see cref="Pilot"/> — it
+/// frame with the frame's elapsed time. It never touches the sim or a <see cref="Pilot"/> - it
 /// produces values and edges, and the front-end applies them (attach <see cref="Manual"/> on
 /// take, queue <see cref="CommandEdges"/> + the gun per tick). That keeps the mapper pure and
 /// unit-testable without a battle.</para>
@@ -21,18 +21,18 @@ namespace AirCombat.Frontend.Shared;
 /// <para><b>Unit scale:</b> full axis deflection maps to the sim's own full-authority constants
 /// (<see cref="BfmController.MaxTurn"/> / <see cref="BfmController.MaxClimb"/> /
 /// <see cref="BfmController.MaxRoll"/>), so the stick commands the same rates the AI's control
-/// laws saturate at — one source of truth, no forked numbers. Calibration (the binding's
+/// laws saturate at - one source of truth, no forked numbers. Calibration (the binding's
 /// center / gain / dead zone) scales the *command*, not these ceilings.</para>
 /// </summary>
 public sealed class InputMapper
 {
-    /// <summary>Full-deflection turn command (rad/s) — the sim's own ceiling (<see cref="BfmController.MaxTurn"/>).</summary>
+    /// <summary>Full-deflection turn command (rad/s) - the sim's own ceiling (<see cref="BfmController.MaxTurn"/>).</summary>
     public const double TurnFullScale = BfmController.MaxTurn;
 
-    /// <summary>Full-deflection climb command (m/s) — the sim's own ceiling (<see cref="BfmController.MaxClimb"/>).</summary>
+    /// <summary>Full-deflection climb command (m/s) - the sim's own ceiling (<see cref="BfmController.MaxClimb"/>).</summary>
     public const double ClimbFullScale = BfmController.MaxClimb;
 
-    /// <summary>Full-deflection roll command (rad/s) — the sim's own ceiling (<see cref="BfmController.MaxRoll"/>).</summary>
+    /// <summary>Full-deflection roll command (rad/s) - the sim's own ceiling (<see cref="BfmController.MaxRoll"/>).</summary>
     public const double RollFullScale = BfmController.MaxRoll;
 
     /// <summary>A slot reads as "held" at or above this value (buttons are 0/1; analog sources threshold here).</summary>
@@ -48,13 +48,13 @@ public sealed class InputMapper
     private double _throttle = 1.0;
 
     /// <summary>
-    /// The jet's <see cref="ManualInput"/> — owned here, updated in place every
+    /// The jet's <see cref="ManualInput"/> - owned here, updated in place every
     /// <see cref="Update"/>. The front-end attaches this same instance to a
     /// <see cref="Pilot.Manual"/> on take; the sim reads it at the tick boundary.
     /// </summary>
     public ManualInput Manual { get; } = new() { Throttle = 1.0 };
 
-    /// <summary>The binding profile in force (swap it to re-map live — the settings screen does).</summary>
+    /// <summary>The binding profile in force (swap it to re-map live - the settings screen does).</summary>
     public BindingProfile Profile { get; private set; }
 
     /// <summary>Whether the gun trigger is held this frame (the front-end queues one FireGun per tick while true).</summary>
@@ -95,7 +95,7 @@ public sealed class InputMapper
     /// Shapes one frame: updates <see cref="Manual"/>, <see cref="GunHeld"/>, the command edges,
     /// and the app edges from <paramref name="sample"/>. <paramref name="dtSeconds"/> is the
     /// frame's elapsed time (drives smoothing + throttle integration); a negative or NaN value is
-    /// treated as zero (no time advance — a paused frame must not move the throttle or glide an
+    /// treated as zero (no time advance - a paused frame must not move the throttle or glide an
     /// axis). Press edges are computed against the previous frame's held states, which are
     /// refreshed at the end of the call.
     /// </summary>

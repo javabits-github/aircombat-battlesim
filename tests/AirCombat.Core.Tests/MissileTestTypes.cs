@@ -5,7 +5,7 @@ using AirCombat.Core.Weapons;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// The missile types the kinematics tests build on (J2 — extracted from
+/// The missile types the kinematics tests build on (J2 - extracted from
 /// <c>MissileKinematicsTests</c>): a realistic AIM-9-like energy-model IR missile, the same
 /// missile without the energy fields (the legacy constant-speed model), and the radar-guided
 /// sibling that isolates the gate's notch phase.
@@ -62,7 +62,7 @@ internal static class MissileTestTypes
 
     /// <summary>
     /// The same missile as <see cref="EnergyType"/> but <b>radar-guided</b> (T4.3(d)):
-    /// every energy-model field verbatim, only the seeker differs — so a no-escape-range
+    /// every energy-model field verbatim, only the seeker differs - so a no-escape-range
     /// comparison between the two isolates the gate's defender notch phase (the live
     /// pilot notches a radar missile, not an IR one) from any motor/turn difference.
     /// </summary>

@@ -7,7 +7,7 @@ namespace AirCombat.Core.Weapons;
 
 /// <summary>
 /// Lethality and damage (J1): the terminal-Pk model (T2.2), the warhead consequence
-/// (W3(b) — inside the lethal radius is a kill), and the attrition damage a hit applies.
+/// (W3(b) - inside the lethal radius is a kill), and the attrition damage a hit applies.
 /// Split out of <see cref="WeaponsSystem"/>, which keeps the public surface as forwarders.
 /// </summary>
 internal sealed class Lethality
@@ -19,14 +19,14 @@ internal sealed class Lethality
     internal void ApplyDamage(Aircraft target, double amount, string sourceName)
     {
         if (!target.Alive) return;
-        // I1 (subsystem damage): the hit rolls a <b>location</b> — the subsystem it
+        // I1 (subsystem damage): the hit rolls a <b>location</b> - the subsystem it
         // strikes takes the same damage the structural channel does, on its own scale.
         // Structure and function fail together; each on its own threshold (the airframe
-        // at Integrity ≤ 0, a subsystem at its own ≤ 0, where the mission effect fires).
+        // at Integrity <= 0, a subsystem at its own <= 0, where the mission effect fires).
         var kind = RollLocation();
         var lost = target.Subsystems.Damage(kind, amount);
         if (lost && OnSubsystemLost(target, kind, sourceName))
-            return; // the loss ended the jet (controls / pilot) — no structural damage on a dead airframe
+            return; // the loss ended the jet (controls / pilot) - no structural damage on a dead airframe
         target.Integrity -= amount;
         if (target.Integrity <= 0)
         {
@@ -38,9 +38,9 @@ internal sealed class Lethality
     /// <summary>
     /// The location roll (I1): which subsystem a damaging hit strikes, drawn against
     /// <see cref="Tuning.Subsystems"/>'s weights (engine 0.30 / radar 0.20 / flight
-    /// controls 0.25 / pilot 0.25 — the weights sum to 1.0). One <see cref="BattleSimulation.Rng"/>
+    /// controls 0.25 / pilot 0.25 - the weights sum to 1.0). One <see cref="BattleSimulation.Rng"/>
     /// draw per damaging aircraft hit, taken inside the weapons step (the tick's last),
-    /// so the sequence stays deterministic — like every other roll in the sim, the draw
+    /// so the sequence stays deterministic - like every other roll in the sim, the draw
     /// order is the contract.
     /// </summary>
     private AircraftSubsystem RollLocation()
@@ -58,17 +58,17 @@ internal sealed class Lethality
     }
 
     /// <summary>
-    /// The mission effect of a subsystem loss (I1) — raised once, on the crossing
+    /// The mission effect of a subsystem loss (I1) - raised once, on the crossing
     /// (<see cref="AircraftSubsystems.Damage"/> reports it), and it names the subsystem
-    /// in the log (the acceptance criterion). Engine: the jet glides — the pilot's
+    /// in the log (the acceptance criterion). Engine: the jet glides - the pilot's
     /// engine-loss response (glide-home vs eject) plays out on its next tick. Radar:
-    /// the radar goes dark now (the pilot's discipline keeps it dark) — radar-guided
+    /// the radar goes dark now (the pilot's discipline keeps it dark) - radar-guided
     /// shots are refused from here on and a SARH missile in flight loses its
     /// illumination (<c>MissileGuidance</c> reads <see cref="Aircraft.RadarOn"/>).
-    /// Flight controls / pilot: unrecoverable — the sim has no spin dynamics and an
+    /// Flight controls / pilot: unrecoverable - the sim has no spin dynamics and an
     /// unconscious pilot is already out of control, so the loss <b>is</b> the crash:
     /// the jet is destroyed here and the loss is logged as a crash naming the cause
-    /// (a mission kill — measurable in the log, not credited to the weapon's Pk as a
+    /// (a mission kill - measurable in the log, not credited to the weapon's Pk as a
     /// shoot-down; the shot record still counts the hit that caused it).
     /// </summary>
     /// <returns>True if the loss destroyed the aircraft (controls / pilot).</returns>
@@ -81,7 +81,7 @@ internal sealed class Lethality
                 return false; // the jet glides; the pilot decides glide-home vs eject
             case AircraftSubsystem.Radar:
                 _sim.RaiseEvent(SimEventType.Damage, $"{target.Callsign} lost its radar");
-                target.RadarOn = false; // dark now, not next tick — the illumination coupling is immediate
+                target.RadarOn = false; // dark now, not next tick - the illumination coupling is immediate
                 return false;
             case AircraftSubsystem.FlightControls:
                 _sim.RaiseEvent(SimEventType.Damage, $"{target.Callsign} lost its flight controls");
@@ -107,9 +107,9 @@ internal sealed class Lethality
     }
 
     /// <summary>
-    /// Apply attrition damage to a ship (I2): the structural channel only — a ship has
+    /// Apply attrition damage to a ship (I2): the structural channel only - a ship has
     /// no subsystem split (one hull, one damage state). The wound semantics match the
-    /// ground unit's (0.5–0.9 of integrity per hit); crossing zero sinks the ship (the
+    /// ground unit's (0.5-0.9 of integrity per hit); crossing zero sinks the ship (the
     /// <see cref="SinkShip"/> path raises the Sunk event).
     /// </summary>
     internal void ApplyDamageToShip(Ship target, double amount, string sourceName)
@@ -121,7 +121,7 @@ internal sealed class Lethality
     }
 
     /// <summary>
-    /// Sink a ship (I2): the hull is gone — integrity pinned at 0, radars dark, the
+    /// Sink a ship (I2): the hull is gone - integrity pinned at 0, radars dark, the
     /// area-defence magazine spent, and the <see cref="SimEventType.Sunk"/> event raised
     /// naming the ship and its killer (the acceptance criterion: the event log names the
     /// loss). Shared by the attrition path (<see cref="ApplyDamageToShip"/>) and the
@@ -155,12 +155,12 @@ internal sealed class Lethality
     /// warhead that detonates **inside its lethal radius** is a kill, not a wound: the
     /// fragmentation energy density at that range is catastrophic for an airframe (the
     /// geometry term in <see cref="TerminalPk"/> already treats the lethal radius as
-    /// "the Pk halves here" — inside it, a successful roll destroys the target; the
+    /// "the Pk halves here" - inside it, a successful roll destroys the target; the
     /// probability of the roll itself is unchanged). Outside the lethal radius the old
-    /// wound semantics apply (0.5–0.9 integrity damage — a hit that survives wounds and
+    /// wound semantics apply (0.5-0.9 integrity damage - a hit that survives wounds and
     /// degrades the jet per the T4.3(c) attrition model; a wounded target can still be
     /// finished off). Before W3(b) every successful roll was a wound, so a single
-    /// missile hit could never kill a pristine jet — kills came only from second hits,
+    /// missile hit could never kill a pristine jet - kills came only from second hits,
     /// which the external Pk anchors (and the physics) do not support.
     /// </summary>
     /// <returns>True if the target was destroyed by this hit.</returns>
@@ -178,7 +178,7 @@ internal sealed class Lethality
     }
 
     /// <summary>
-    /// W3(b): the missile fuze consequence against a ground unit — the same lethal-radius
+    /// W3(b): the missile fuze consequence against a ground unit - the same lethal-radius
     /// kill semantics as <see cref="ApplyMissileHitOnAircraft"/> (a SAM site hit inside
     /// the warhead's lethal radius is destroyed; outside it, the wound semantics apply).
     /// </summary>
@@ -196,12 +196,12 @@ internal sealed class Lethality
     }
 
     /// <summary>
-    /// W3(b)/I2: the missile fuze consequence against a ship — the same lethal-radius
+    /// W3(b)/I2: the missile fuze consequence against a ship - the same lethal-radius
     /// semantics as the ground unit, with the anti-ship effect the warhead class implies:
     /// a hit <b>inside</b> the warhead's lethal radius sinks the ship outright (the
-    /// fragmentation/blast energy against a hull at contact range is catastrophic — the
+    /// fragmentation/blast energy against a hull at contact range is catastrophic - the
     /// anti-ship warhead's whole purpose), and outside it the wound semantics apply
-    /// (0.5–0.9 integrity — a ship that survives the first hit is wounded and can be
+    /// (0.5-0.9 integrity - a ship that survives the first hit is wounded and can be
     /// finished off, the same honest two-hit economics as a ground unit).
     /// </summary>
     /// <returns>True if the ship was sunk by this hit.</returns>
@@ -220,17 +220,17 @@ internal sealed class Lethality
 
     /// <summary>
     /// The terminal hit probability (T2.2, F3): a function of the <b>miss distance</b>, the
-    /// warhead's lethal radius <i>and class</i>, and the target's defensive effort — not a
+    /// warhead's lethal radius <i>and class</i>, and the target's defensive effort - not a
     /// flat coin flip. The geometry term is <c>L^n/(L^n + d^n)</c> (1.0 at a 0 m miss, 0.5 at
-    /// one lethal radius, and — for the fragmentation class — a cubic collapse beyond it; see
-    /// <see cref="GeometryTerm"/> and <see cref="Tuning.Warhead"/>) — monotonic in the miss
-    /// distance — scaled by the type's base Pk (the max Pk at a 0 m miss, encoding warhead
-    /// power × target fragility) and the weather. For IR, a rear-aspect (tail-chase) shot is a
+    /// one lethal radius, and - for the fragmentation class - a cubic collapse beyond it; see
+    /// <see cref="GeometryTerm"/> and <see cref="Tuning.Warhead"/>) - monotonic in the miss
+    /// distance - scaled by the type's base Pk (the max Pk at a 0 m miss, encoding warhead
+    /// power x target fragility) and the weather. For IR, a rear-aspect (tail-chase) shot is a
     /// good kill and gets a boost.
     ///
     /// <para>T2.2(c): the target's defensive effort acts through its <b>peak load factor</b>
-    /// since launch (<see cref="Missile.TargetG"/>): <c>exp(−0.14 · max(0, g − 2))</c> —
-    /// 1.0 at ≤ 2 g (a gentle turn is not a defensive maneuver), 0.57 at 6 g, 0.38 at 9 g.
+    /// since launch (<see cref="Missile.TargetG"/>): <c>exp(-0.14 * max(0, g - 2))</c> -
+    /// 1.0 at &lt;= 2 g (a gentle turn is not a defensive maneuver), 0.57 at 6 g, 0.38 at 9 g.
     /// This is the demoted <c>EvasionFactor</c> (deleted in T2.2(a), which had returned 1.0
     /// for every radar missile): a hard-maneuvering target is a harder kill even when the
     /// miss distance barely widens, because the seeker's CA track follows a smooth turn
@@ -250,8 +250,8 @@ internal sealed class Lethality
 
     /// <summary>
     /// The terminal hit probability against a (non-maneuvering) ground target (T3.2(c):
-    /// an ARM hitting a SAM site). The same class-aware geometry × base-Pk × weather model as
-    /// <see cref="TerminalPk"/>, without the defensive-g term (a SAM site does not pull G —
+    /// an ARM hitting a SAM site). The same class-aware geometry x base-Pk x weather model as
+    /// <see cref="TerminalPk"/>, without the defensive-g term (a SAM site does not pull G -
     /// <c>TargetG</c> stays 1.0, so the factor would be a no-op anyway) and without the IR
     /// rear-hemisphere boost (the ARM is radar-guided; aspect does not matter to its seeker).
     /// </summary>
@@ -266,10 +266,10 @@ internal sealed class Lethality
     /// The warhead's miss-distance geometry term (T2.2, F3): <c>L^n/(L^n + d^n)</c>, which
     /// keeps the lethal radius <c>L</c> the half-Pk distance for every class, with the
     /// exponent <c>n</c> set by the <see cref="WarheadClass"/> (see <see cref="Tuning.Warhead"/>).
-    /// The fragmentation class uses the cubic tail — a finite frag cloud whose effective density
+    /// The fragmentation class uses the cubic tail - a finite frag cloud whose effective density
     /// collapses beyond <c>L</c> faster than inverse-square. The continuous-rod and blast classes
-    /// keep the historical inverse-square term, computed as the original <c>L²/(L²+d²)</c> product
-    /// (not <c>Math.Pow</c>) so their Pk — and the closed AIM-120D anchor and the SEAD leg — are
+    /// keep the historical inverse-square term, computed as the original <c>L^2/(L^2+d^2)</c> product
+    /// (not <c>Math.Pow</c>) so their Pk - and the closed AIM-120D anchor and the SEAD leg - are
     /// <b>bit-identical</b> to pre-F3: F3 changes the fragmentation falloff only, leaving the
     /// classes whose lethality range the lethal radius already carries untouched.
     /// </summary>
@@ -285,7 +285,7 @@ internal sealed class Lethality
         return ln / (ln + Math.Pow(missDistance, n));
     }
 
-    /// <summary>The geometry-term exponent for a warhead class (F3 — <see cref="Tuning.Warhead"/>).</summary>
+    /// <summary>The geometry-term exponent for a warhead class (F3 - <see cref="Tuning.Warhead"/>).</summary>
     private static double WarheadExponent(WarheadClass warheadClass) => warheadClass switch
     {
         WarheadClass.Fragmentation => Tuning.Warhead.FragmentationExponent,

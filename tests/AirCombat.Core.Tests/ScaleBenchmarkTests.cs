@@ -9,8 +9,8 @@ namespace AirCombat.Core.Tests;
 /// <summary>
 /// Scale guard for the 100-aircraft battle (Phase 5): a per-tick time budget and a
 /// determinism check at scale. The scenario is 25 Fencer squadrons of four (13 Blue /
-/// 12 Red) spread along a diagonal on the 40 km modern map, all engaging the center —
-/// no ground units or ships, so the cost is purely the air-to-air O(N²) sensor pass
+/// 12 Red) spread along a diagonal on the 40 km modern map, all engaging the center -
+/// no ground units or ships, so the cost is purely the air-to-air O(N^2) sensor pass
 /// that the scale pass targeted.
 /// </summary>
 public class ScaleBenchmarkTests
@@ -18,7 +18,7 @@ public class ScaleBenchmarkTests
     private const double Tick = 0.1; // sim seconds per tick, matches the terminal
 
     /// <summary>
-    /// 100 Fencers (25 squadrons × 4, 13 Blue / 12 Red) on a diagonal, all engaging the
+    /// 100 Fencers (25 squadrons x 4, 13 Blue / 12 Red) on a diagonal, all engaging the
     /// center. No ground/ship deployment: the benchmark isolates the air-to-air scale.
     /// </summary>
     private static Scenario Hundred(int seed)
@@ -70,7 +70,7 @@ public class ScaleBenchmarkTests
         // class, so a single wall-clock sample can be inflated by contention (a clean
         // ~8 ms/tick reading became 15.6 ms/tick under a busy scheduler). Retry up to
         // three times and use the *best* sample: wall-clock only overestimates, so the
-        // minimum is the honest cost — a genuine regression (16.5 ms/tick) fails every
+        // minimum is the honest cost - a genuine regression (16.5 ms/tick) fails every
         // run, while a transient spike does not. Uncontended, the first run passes and
         // the loop exits.
         const int maxRuns = 3;
@@ -87,9 +87,9 @@ public class ScaleBenchmarkTests
 
         // Budget: 15 ms/tick. The optimized tick measures ~8 ms/tick on the dev machine
         // (the T2/T3 sensor and EW depth grew the Phase-5 baseline of 3.6, and the T4.1(b)
-        // gate's memoized two-body integration adds ~0.5 ms/tick — the search runs on a
-        // coarse step and only on a cache miss, ~5% of calls). This is a ~1.8× margin
-        // against the current implementation — enough to absorb a slower box, tight enough
+        // gate's memoized two-body integration adds ~0.5 ms/tick - the search runs on a
+        // coarse step and only on a cache miss, ~5% of calls). This is a ~1.8x margin
+        // against the current implementation - enough to absorb a slower box, tight enough
         // to catch a regression to the pre-Phase-5 cost (16.5 ms/tick, which would fail).
         var perTick = best;
         Assert.True(perTick < 15.0,
@@ -98,10 +98,10 @@ public class ScaleBenchmarkTests
     }
 
     /// <summary>
-    /// The roadmap's sustained scale run (T3.4(c)): 100 aircraft × 10k ticks under a
+    /// The roadmap's sustained scale run (T3.4(c)): 100 aircraft x 10k ticks under a
     /// per-tick budget. Longer than the 2000-tick benchmark above, so it is a Slow test
     /// (full suite / CI only). It catches what the short run can't: a *sustained*
-    /// slowdown over 1000 s of sim time — e.g. memory growth or GC pressure that creeps
+    /// slowdown over 1000 s of sim time - e.g. memory growth or GC pressure that creeps
     /// the per-tick cost up as tracks and projectiles accumulate. The scenario is a
     /// dense stalemate (98 of 100 still flying at the cap), so all 10k ticks are real
     /// work, not post-battle no-ops.
@@ -137,8 +137,8 @@ public class ScaleBenchmarkTests
 
         // Budget: 15 ms/tick average (consistent with the per-tick benchmark above). The
         // sustained 10k-tick run measures ~8.5 ms/tick on the dev machine (a little above
-        // the short run's ~8 — more missiles in flight and longer track history), so this
-        // is a ~1.7× margin: enough to absorb a slow CI box, tight enough to catch a
+        // the short run's ~8 - more missiles in flight and longer track history), so this
+        // is a ~1.7x margin: enough to absorb a slow CI box, tight enough to catch a
         // regression to the pre-Phase-5 cost (16.5 ms/tick) or a long-run slowdown.
         var perTick = best;
         Assert.True(perTick < 15.0,

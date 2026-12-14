@@ -7,14 +7,14 @@ using AirCombat.Core.Weapons;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// Tests for K3 — campaign/attrition persistence. The model is <b>hard attrition</b>:
+/// Tests for K3 - campaign/attrition persistence. The model is <b>hard attrition</b>:
 /// squadron state (composition, fuel, stores, wounds, skill), losses (destroyed airframes
 /// are lost for good), and fuel burn all carry from mission to mission; squadrons with no
 /// state field fresh (reinforcements); ground units / ships / civilians are base
 /// deployments and field fresh every mission. These tests pin the mechanism (the
 /// <see cref="Scenario.Build"/> overlay, the capture round-trip), the campaign file format
 /// (the K2 loader family's shape: parse / resolve / write), and the runner's deterministic
-/// replay — the campaign's replay record and decision 8's shareable artifact.
+/// replay - the campaign's replay record and decision 8's shareable artifact.
 /// </summary>
 public class CampaignTests
 {
@@ -65,7 +65,7 @@ public class CampaignTests
         var sim = scenario.Build(campaign);
         var persisted = SquadronOf(sim, "Viper");
 
-        // Exactly the survivors — the spec's Count yields to the record.
+        // Exactly the survivors - the spec's Count yields to the record.
         Assert.Equal(2, persisted.Members.Count);
         Assert.Equal(new[] { "Viper 1", "Viper 2" }, persisted.Members.Select(m => m.Callsign));
 
@@ -114,7 +114,7 @@ public class CampaignTests
         Assert.Equal(3, record.Aircraft.Count);
         Assert.DoesNotContain(record.Aircraft, a => a.Callsign == "Viper 3");
 
-        // The next mission fields the three survivors — the destroyed jet never returns.
+        // The next mission fields the three survivors - the destroyed jet never returns.
         var sim2 = scenario.Build(campaign);
         var viper2 = SquadronOf(sim2, "Viper");
         Assert.Equal(3, viper2.Members.Count);
@@ -168,7 +168,7 @@ public class CampaignTests
     public void Capture_Records_Fuel_And_Stores_As_They_Stood()
     {
         var sim = Skirmish().Build();
-        for (var i = 0; i < 200; i++) // 20 s — the flights converge, everyone burns fuel
+        for (var i = 0; i < 200; i++) // 20 s - the flights converge, everyone burns fuel
             sim.Tick(0.1);
 
         var campaign = new Campaign { Name = "Capture test" };
@@ -214,7 +214,7 @@ public class CampaignTests
         FlightModel.Destroy(viper.Members[3], "test");
         campaign.Capture(fresh);
 
-        // Write → parse → resolve.
+        // Write -> parse -> resolve.
         var json = CampaignLoader.ToJson(campaign);
         var file = CampaignLoader.LoadJson(json);
         var reloaded = CampaignLoader.Resolve(file, roster, catalog, maps);
@@ -320,7 +320,7 @@ public class CampaignTests
         Assert.Throws<InvalidDataException>(() =>
             CampaignLoader.LoadJson("""{"name":"X","missions":[{"scenario":"skirmish"}],"squadrons":[{"name":"V","faction":"Blue","aircraft":[{"callsign":"V 1","model":"Fencer","skill":-0.1}]}]}"""));
 
-        // Name binding (Resolve) — needs the rosters.
+        // Name binding (Resolve) - needs the rosters.
         var roster = Roster();
         var catalog = TestData.MissileCatalog();
         Assert.Throws<InvalidDataException>(() =>
@@ -351,7 +351,7 @@ public class CampaignTests
         }
         """;
 
-        // Resolve the same file twice and run both — the campaign's replay record.
+        // Resolve the same file twice and run both - the campaign's replay record.
         var run1 = CampaignRunner.Run(CampaignLoader.Resolve(CampaignLoader.LoadJson(json), roster, catalog), maxTicksPerMission: 1500);
         var run2 = CampaignRunner.Run(CampaignLoader.Resolve(CampaignLoader.LoadJson(json), roster, catalog), maxTicksPerMission: 1500);
 
@@ -365,7 +365,7 @@ public class CampaignTests
             Assert.Equal(run1.Missions[i].Survivors, run2.Missions[i].Survivors);
         }
 
-        // The final state is identical too — the file + rosters rebuild the whole campaign.
+        // The final state is identical too - the file + rosters rebuild the whole campaign.
         Assert.Equal(CampaignLoader.ToJson(run1.Campaign), CampaignLoader.ToJson(run2.Campaign));
     }
 
@@ -382,7 +382,7 @@ public class CampaignTests
 
         Assert.Equal(2, run.Missions.Count);
         // Every mission leaves a record per squadron, and the air conservation holds:
-        // survivors + losses = the fielded complement (16 = 4 squadrons × Count 4).
+        // survivors + losses = the fielded complement (16 = 4 squadrons x Count 4).
         foreach (var m in run.Missions)
             Assert.Equal(4, m.Survivors.Count); // one tally row per captured squadron
 

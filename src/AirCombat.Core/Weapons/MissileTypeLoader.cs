@@ -4,7 +4,7 @@ namespace AirCombat.Core.Weapons;
 
 /// <summary>
 /// JSON-serializable missile definition. Lets new missile types be added as data files
-/// without recompiling — the same data-driven approach as aircraft and maps. Example:
+/// without recompiling - the same data-driven approach as aircraft and maps. Example:
 /// <code>
 /// {
 ///   "name": "IR", "foxNumber": 1, "isRadarGuided": false, "isAntiRadiation": false,
@@ -16,10 +16,10 @@ namespace AirCombat.Core.Weapons;
 ///   "clMax": 3.0, "loftAngle": 0.0
 /// }
 /// </code>
-/// The energy fields (launchMass … loftAngle) are optional; a file without them uses the
+/// The energy fields (launchMass ... loftAngle) are optional; a file without them uses the
 /// legacy constant-speed model.
 ///
-/// <para>C5: an unguided <b>bomb</b> is the minimal file — <c>name</c>, <c>isBomb: true</c>,
+/// <para>C5: an unguided <b>bomb</b> is the minimal file - <c>name</c>, <c>isBomb: true</c>,
 /// <c>pk</c> (the area lethality), and <c>lethalRadius</c> (the blast radius); the
 /// missile-only fields are exempt (see <see cref="MissileType.IsBomb"/> and
 /// <see cref="ToType"/>). Example: <c>{ "name": "Mk-82", "isBomb": true, "pk": 0.85,
@@ -36,25 +36,25 @@ public sealed class MissileTypeFile
     /// <summary>
     /// Whether the seeker is anti-radiation (T3.2(c)): it can home on a radiating emitter.
     /// A ground-launched one homes on its target's jammer (home-on-jam); an air-launched
-    /// one (an ARM) selects and homes on the best radiating emitter (SEAD). Optional —
+    /// one (an ARM) selects and homes on the best radiating emitter (SEAD). Optional -
     /// defaults to false (a normal radar-guided seeker tracks the RCS return).
     /// </summary>
     public bool IsAntiRadiation { get; set; }
     /// <summary>
     /// Whether this type is an unguided bomb (C5): a gravity-delivered munition with no
-    /// motor, guidance, or seeker, detonating on impact over an area. Optional — defaults
+    /// motor, guidance, or seeker, detonating on impact over an area. Optional - defaults
     /// to false (a guided missile). A bomb file declares <c>pk</c> (the area lethality)
     /// and <c>lethalRadius</c> (the blast radius); the missile-only fields (speed, ranges,
-    /// proximity fuse, guidance limit, seeker) are exempt — the loader requires the blast
+    /// proximity fuse, guidance limit, seeker) are exempt - the loader requires the blast
     /// radius instead (see <see cref="ToType"/>).
     /// </summary>
     public bool IsBomb { get; set; }
     /// <summary>
     /// Whether this type is an <b>anti-ship</b> weapon (I2): its designated targets are
-    /// surface ships. Optional — defaults to false (an air-to-air / ground-attack weapon).
+    /// surface ships. Optional - defaults to false (an air-to-air / ground-attack weapon).
     /// An AShM is an ordinary radar-guided file with this flag set; the flag drives the
     /// employment side (the pilot's anti-ship side action), not the missile's physics.
-    /// (Anti-ship bombs are not modelled — the bomb path resolves against ground units.)
+    /// (Anti-ship bombs are not modelled - the bomb path resolves against ground units.)
     /// </summary>
     public bool IsAntiShip { get; set; }
     /// <summary>Flight speed (m/s).</summary>
@@ -71,7 +71,7 @@ public sealed class MissileTypeFile
     public double MaxTurnG { get; set; }
     /// <summary>
     /// Legacy guidance-authority field (pre-T1.2). It was documented as rad/s but its
-    /// values (8–28) were load factors in g; it is now read as <see cref="MaxTurnG"/> so
+    /// values (8-28) were load factors in g; it is now read as <see cref="MaxTurnG"/> so
     /// old data files keep working. Prefer <c>maxTurnG</c> in new files.
     /// </summary>
     public double? TurnRate { get; set; }
@@ -80,7 +80,7 @@ public sealed class MissileTypeFile
     /// <summary>Proximity fuse radius (m).</summary>
     public double Proximity { get; set; }
     /// <summary>
-    /// The warhead's lethal radius (m): the miss distance at which the Pk is halved. Optional —
+    /// The warhead's lethal radius (m): the miss distance at which the Pk is halved. Optional -
     /// if 0, a default is derived from the proximity fuse radius (T2.2).
     /// </summary>
     public double LethalRadius { get; set; }
@@ -90,18 +90,18 @@ public sealed class MissileTypeFile
     public double SeekerError { get; set; }
     /// <summary>
     /// The seeker's gimbal limit / look angle (rad, half-angle): the cone around the
-    /// missile's axis the seeker can track within (F1). Optional — defaults to 0, the
+    /// missile's axis the seeker can track within (F1). Optional - defaults to 0, the
     /// documented unlimited sentinel (like the zero ranges); the shipped files declare it.
     /// </summary>
     public double GimbalLimit { get; set; }
     /// <summary>
     /// Seconds after a decoy before the seeker re-acquires the true target; 0 = cannot
-    /// re-acquire (a decoy is permanent). Optional — defaults to 0.
+    /// re-acquire (a decoy is permanent). Optional - defaults to 0.
     /// </summary>
     public double ReacquireDelay { get; set; }
     /// <summary>
-    /// Minimum launch range (m) (T4.3(b)): closer than this, no launch — the warhead has
-    /// not armed and the seeker has not acquired. Optional — defaults to 0 (the universal
+    /// Minimum launch range (m) (T4.3(b)): closer than this, no launch - the warhead has
+    /// not armed and the seeker has not acquired. Optional - defaults to 0 (the universal
     /// 100 m physical floor applies). The IR missiles declare a representative arming +
     /// acquisition distance.
     /// </summary>
@@ -109,7 +109,7 @@ public sealed class MissileTypeFile
 
     /// <summary>
     /// The warhead class (F3): "fragmentation" | "blast" | "continuousRod" (case-insensitive;
-    /// "rod" is accepted as an alias). Optional — it defaults to <c>fragmentation</c> (the
+    /// "rod" is accepted as an alias). Optional - it defaults to <c>fragmentation</c> (the
     /// most common class); every shipped file declares it explicitly. The class shapes the
     /// miss-distance falloff of the terminal Pk (see <see cref="WarheadClass"/>).
     /// </summary>
@@ -117,7 +117,7 @@ public sealed class MissileTypeFile
 
     /// <summary>
     /// Proximity-fuze arming time (s) (F3): the fuze is inert for this long after launch.
-    /// Optional — defaults to 0 (armed at launch, the legacy behaviour).
+    /// Optional - defaults to 0 (armed at launch, the legacy behaviour).
     /// </summary>
     public double FuzeArmTime { get; set; }
 
@@ -138,7 +138,7 @@ public sealed class MissileTypeFile
     public double SustainThrust { get; set; }
     /// <summary>Sustain-phase duration (s).</summary>
     public double SustainTime { get; set; }
-    /// <summary>Reference area for the drag calculation (m²).</summary>
+    /// <summary>Reference area for the drag calculation (m^2).</summary>
     public double ReferenceArea { get; set; }
     /// <summary>Zero-lift drag coefficient (dimensionless).</summary>
     public double Cd0 { get; set; }
@@ -149,16 +149,16 @@ public sealed class MissileTypeFile
 
     /// <summary>
     /// Convert this JSON file into a runtime <see cref="MissileType"/>. The guidance limit
-    /// (maxTurnG, or the legacy turnRate read as g) must be set — a missile that cannot
+    /// (maxTurnG, or the legacy turnRate read as g) must be set - a missile that cannot
     /// turn cannot intercept, so a missing limit is rejected. T3.4(e): the remaining
-    /// magnitudes are checked too — a zero keeps its documented meaning where it has one
+    /// magnitudes are checked too - a zero keeps its documented meaning where it has one
     /// (a zero range = no limit, a zero reacquire delay = a decoy is permanent), but
     /// negative values and a zero speed / range / fuse are rejected: they would make the
     /// missile non-functional (a zero-speed missile never flies, a zero range cap ends it
     /// at launch, a zero proximity fuse never detonates).
     ///
     /// <para>C5: a <b>bomb</b> (<see cref="IsBomb"/>) is exempt from the missile-only
-    /// requirements — it has no guidance limit (it does not steer), no motor speed (it
+    /// requirements - it has no guidance limit (it does not steer), no motor speed (it
     /// inherits the release aircraft's velocity), no range envelope (its reach is the
     /// ballistic throw the release solution computes), and no proximity fuse (it
     /// detonates on impact). What a bomb must declare instead is its <b>blast radius</b>
@@ -195,7 +195,7 @@ public sealed class MissileTypeFile
         if (MaxAspect < 0)
             throw new InvalidDataException($"Missile '{Name}': maxAspect must be non-negative (got {MaxAspect}).");
         // A bomb's zero proximity is its documented impact-fuze sentinel (C5): it has no
-        // proximity fuse — the terrain impact is the fuze. A missile's must be positive.
+        // proximity fuse - the terrain impact is the fuze. A missile's must be positive.
         if (!IsBomb && Proximity <= 0)
             throw new InvalidDataException($"Missile '{Name}': proximity must be positive (got {Proximity}).");
         if (LethalRadius < 0)
@@ -288,11 +288,11 @@ public static class MissileTypeLoader
     {
         var missiles = new List<MissileType>();
         // Sorted, not filesystem order (C5): the catalog's enumeration order is
-        // content-deterministic — `FindIr` (the sensors' IR lock range) reads the first
+        // content-deterministic - `FindIr` (the sensors' IR lock range) reads the first
         // non-radar-guided entry, and a plain Directory.GetFiles order varies by machine
         // and shifts when files are added (the C5 bomb files jumped the queue to the top
         // of the raw order). Ordinal comparison is culture-invariant, so the same files
-        // give the same catalog — and the same battle — on every platform.
+        // give the same catalog - and the same battle - on every platform.
         foreach (var path in Directory.GetFiles(directory, "*.json").OrderBy(p => p, StringComparer.Ordinal))
             missiles.Add(Load(path));
         return new MissileCatalog(missiles);
@@ -301,7 +301,7 @@ public static class MissileTypeLoader
     /// <summary>
     /// Parse the warhead-class string (F3): case-insensitive, underscores/spaces tolerated,
     /// with <c>rod</c> accepted as an alias for <c>continuousRod</c>. Absent (null/empty)
-    /// defaults to <see cref="WarheadClass.Fragmentation"/> (the documented default — the
+    /// defaults to <see cref="WarheadClass.Fragmentation"/> (the documented default - the
     /// most common class). An unrecognised value is rejected with the loader's own error
     /// style (a silent default would hide a data typo). It lives on the loader, not on
     /// <see cref="MissileTypeFile"/>: the DTO's own <c>WarheadClass</c> string property

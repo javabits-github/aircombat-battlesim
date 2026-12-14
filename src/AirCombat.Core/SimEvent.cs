@@ -33,34 +33,34 @@ public enum SimEventType
     /// <summary>A pilot began a combat flight maneuver (e.g. a break, scissors, yo-yo).</summary>
     Maneuver,
     /// <summary>
-    /// An aircraft's subsystem was lost to damage (I1) — the message names the
+    /// An aircraft's subsystem was lost to damage (I1) - the message names the
     /// subsystem (engine / radar / flight controls / pilot). Raised once, on the
     /// crossing: a wounded subsystem does not re-raise, and a lost one's mission
     /// effect (glide/eject, dark radar, crash) follows.
     /// </summary>
     Damage,
     /// <summary>
-    /// A pilot ejected (I1 — engine failure the jet cannot glide home from): the jet
+    /// A pilot ejected (I1 - engine failure the jet cannot glide home from): the jet
     /// is lost (<see cref="BattleSimulation.FlyingCount"/> drops it) but the pilot
-    /// bailed out — a mission kill, not a shoot-down.
+    /// bailed out - a mission kill, not a shoot-down.
     /// </summary>
     Ejected,
     /// <summary>
-    /// A ship was sunk (I2): its integrity crossed zero under weapon fire — the
+    /// A ship was sunk (I2): its integrity crossed zero under weapon fire - the
     /// message names the ship and its killer. The ship is removed from the battle's
     /// living picture (<see cref="BattleSimulation.Ships"/> keeps the wreck for the
     /// record, <see cref="Ship.Alive"/> is false).
     /// </summary>
     Sunk,
     /// <summary>
-    /// A weapon was released at a contact that is not a confirmed hostile (I3) — an unknown
+    /// A weapon was released at a contact that is not a confirmed hostile (I3) - an unknown
     /// or civilian identification engaged under a weapons-free ROE. The squadron's doctrine
     /// permits the shot, but the event logs the engagement: the audit trail for ROE discipline
     /// (and the terminal log's record of a non-hostile engagement).
     /// </summary>
     RoeViolation,
     /// <summary>
-    /// A weapon hit an aircraft of the same coalition (I3) — blue-on-blue / fratricide, the
+    /// A weapon hit an aircraft of the same coalition (I3) - blue-on-blue / fratricide, the
     /// consequence of engaging an unknown or civilian contact under a weapons-free ROE. The
     /// message names the victim and the weapon that hit it.
     /// </summary>

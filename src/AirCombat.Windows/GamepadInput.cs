@@ -7,18 +7,18 @@ namespace AirCombat.Windows;
 /// <summary>
 /// The XInput gamepad glue (W2): polls MonoGame's <see cref="GamePad"/> and fills a shared
 /// <see cref="InputSample"/> the <see cref="InputMapper"/> reads. This is the platform half of the
-/// two-consumer rule — the only place a MonoGame input type is touched; the mapper and the binding
+/// two-consumer rule - the only place a MonoGame input type is touched; the mapper and the binding
 /// model stay framework-agnostic, so the iOS front-end feeds the same mapper from CoreMotion.
 ///
 /// <para><b>Orientation:</b> MonoGame reports the thumbsticks with <c>+1 = up / right</c> and the
 /// triggers <c>0..1</c> (0 = released), which is exactly the <see cref="ControlSlot"/> convention
-/// (+1 = the action's positive direction), so the raw values pass through with no inversion — the
+/// (+1 = the action's positive direction), so the raw values pass through with no inversion - the
 /// mapper's bindings (and the <see cref="InputBinding.Invert"/> flag) own any sign flip a layout
 /// wants.</para>
 ///
 /// <para>The first connected controller wins (scanned each frame, so plugging / unplugging mid-session
-/// is handled). Vibration drives the same controller's motors (the haptics bridge — the cue logic that
-/// feeds it is provisional platform-side until W3 canonicalizes the event→cue mapping).</para>
+/// is handled). Vibration drives the same controller's motors (the haptics bridge - the cue logic that
+/// feeds it is provisional platform-side until W3 canonicalizes the event->cue mapping).</para>
 /// </summary>
 internal sealed class GamepadInput
 {
@@ -79,7 +79,7 @@ internal sealed class GamepadInput
     }
 
     /// <summary>
-    /// Whether a slot went from released to held this frame — a raw press edge for the menu and the
+    /// Whether a slot went from released to held this frame - a raw press edge for the menu and the
     /// battle-over screen (the mapper tracks edges for the <i>mapped</i> actions; these are the few
     /// raw buttons outside the binding model).
     /// </summary>
@@ -87,7 +87,7 @@ internal sealed class GamepadInput
         _sample[slot] >= InputMapper.HoldThreshold && !_prevButtons[(int)slot];
 
     /// <summary>
-    /// Consumes the first slot that went from released to held this frame, in slot order — the
+    /// Consumes the first slot that went from released to held this frame, in slot order - the
     /// remap screen's "press any control to bind" capture (the settings screen binds whatever the
     /// player presses next, axis or button; an analog axis counts once it crosses the hold
     /// threshold). Returns false when nothing new was pressed.
@@ -120,7 +120,7 @@ internal sealed class GamepadInput
 
     private void Fill(GamePadState state)
     {
-        // Sticks: MonoGame's +1 = up / right matches the slot convention — pass through.
+        // Sticks: MonoGame's +1 = up / right matches the slot convention - pass through.
         _sample[ControlSlot.LeftStickX] = state.ThumbSticks.Left.X;
         _sample[ControlSlot.LeftStickY] = state.ThumbSticks.Left.Y;
         _sample[ControlSlot.RightStickX] = state.ThumbSticks.Right.X;

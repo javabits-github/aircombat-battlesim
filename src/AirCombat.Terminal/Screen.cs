@@ -5,7 +5,7 @@ namespace AirCombat.Terminal;
 /// alternate-screen buffer. The terminal implements this with the console
 /// (<see cref="ConsoleScreen"/>); a future front-end (web/3D) implements it with its own
 /// surface. This is the seam that lets the game loop run against any surface, not just the
-/// console — the prerequisite for a second front-end.
+/// console - the prerequisite for a second front-end.
 /// </summary>
 public interface IScreen
 {
@@ -68,7 +68,7 @@ internal sealed class ConsoleScreen : IScreen
 
     // Console.WindowWidth/Height are unreliable off a real terminal, and they fail
     // differently per platform: on Windows they throw (no console), while on Linux they
-    // return 0 (no terminal to query, and no terminfo data to fall back on — e.g. in CI).
+    // return 0 (no terminal to query, and no terminfo data to fall back on - e.g. in CI).
     // Treat both as "unreadable" and fall back to a sensible size (the width matches
     // Program.FrameWidth). In practice these are only read on a real terminal, so the
     // fallback is purely defensive.

@@ -8,8 +8,8 @@ namespace AirCombat.Core.Tests;
 /// <see cref="JsonLoadingTests"/> only prove a value is *somewhere* in a sane band; this
 /// checks it is close to the *real* airframe. Each non-fictional airframe is compared
 /// against a table of reference values (top speed, engine figure, wing loading) with
-/// tolerance bands (±15% speed, ±20% engine figure, ±25% wing loading). A data file that
-/// drifts outside a band — e.g. a MiG-15 with a 2× thrust or a Zero at 55% too fast —
+/// tolerance bands (+/-15% speed, +/-20% engine figure, +/-25% wing loading). A data file that
+/// drifts outside a band - e.g. a MiG-15 with a 2x thrust or a Zero at 55% too fast -
 /// fails here instead of silently inverting an era's balance.
 ///
 /// <para>The engine figure is thrust-to-weight for jets and power-to-weight (W/kg) for
@@ -24,9 +24,9 @@ public class AircraftDataTests
 {
     /// <summary>
     /// A real airframe's reference values: <see cref="TopSpeed"/> (m/s),
-    /// <see cref="Tw"/> (thrust-to-weight — jets only; 0 for props),
-    /// <see cref="PowW"/> (power-to-weight, W/kg — props only; 0 for jets), and
-    /// <see cref="WingLoading"/> (kg/m²). These are the published figures for the type,
+    /// <see cref="Tw"/> (thrust-to-weight - jets only; 0 for props),
+    /// <see cref="PowW"/> (power-to-weight, W/kg - props only; 0 for jets), and
+    /// <see cref="WingLoading"/> (kg/m^2). These are the published figures for the type,
     /// independent of the sim data.
     /// </summary>
     private sealed record Ref(double TopSpeed, double Tw, double WingLoading, double PowW = 0);
@@ -78,12 +78,12 @@ public class AircraftDataTests
         ["Bf 110 C-4"]         = new(156.4, 0, 111, 296),
         // --- K1 support airframes (two) ---
         // E-3 Sentry (USAF fact sheet): 461 kt (854 km/h = 237 m/s); 4x TF33-PW-100A at
-        // 20,500 lbf (91.2 kN) = 364.6 kN over the 325,000 lb (147,418 kg) MTOW → T/W 0.25;
-        // 3,050 sqft (283 m²) of wing → 521 kg/m².
+        // 20,500 lbf (91.2 kN) = 364.6 kN over the 325,000 lb (147,418 kg) MTOW -> T/W 0.25;
+        // 3,050 sqft (283 m^2) of wing -> 521 kg/m^2.
         ["E-3 Sentry"]         = new(237, 0.25, 521),
         // KC-135R Stratotanker (USAF fact sheet): 504 kt (933 km/h = 259 m/s); 4x F108-CF-100
-        // at 21,634 lbf (96.2 kN) = 384.8 kN over the 322,500 lb (146,285 kg) MTOW → T/W 0.27;
-        // 2,433 sqft (226 m²) of wing → 647 kg/m².
+        // at 21,634 lbf (96.2 kN) = 384.8 kN over the 322,500 lb (146,285 kg) MTOW -> T/W 0.27;
+        // 2,433 sqft (226 m^2) of wing -> 647 kg/m^2.
         ["KC-135R Stratotanker"] = new(259, 0.27, 647),
     };
 
@@ -126,7 +126,7 @@ public class AircraftDataTests
             var r = References[name];
 
             // Top speed (published maximum). T4.2a: the flight model no longer clamps to
-            // it — the top speed emerges from thrust = drag. T4.2(d): the prop data is
+            // it - the top speed emerges from thrust = drag. T4.2(d): the prop data is
             // calibrated so the sea-level equilibrium equals this published figure.
             Within(m.MaxSpeed, r.TopSpeed, SpeedTol, $"{name} top speed");
 
@@ -155,14 +155,14 @@ public class AircraftDataTests
         // The point of correcting the data: a cold-war jet must not out-accelerate a modern
         // one, and a WWII prop must not out-accelerate a cold-war jet. (Before the fix, the
         // MiG-15's 480 m/s beat the F-16's 680 m/s only because the MiG-15 was 55% too fast
-        // and the F-86F's 500 m/s was 55% too fast — both now corrected.)
+        // and the F-86F's 500 m/s was 55% too fast - both now corrected.)
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
 
         var mig15 = roster["MiG-15bis"].MaxSpeed;
         var f16 = roster["F-16 Fighting Falcon"].MaxSpeed;
         Assert.True(mig15 < f16, $"MiG-15 ({mig15} m/s) must not out-accelerate the F-16 ({f16} m/s)");
 
-        // The fastest WWII prop (the Corsair) must not out-accelerate the slowest jet —
+        // The fastest WWII prop (the Corsair) must not out-accelerate the slowest jet -
         // since K1 the E-3 (237 m/s, the slowest airframe in the roster but for the props);
         // before K1 it was the MiG-15.
         var fastestProp = roster.Values.Where(m => m.Propeller).Max(m => m.MaxSpeed);
@@ -191,7 +191,7 @@ public class AircraftDataTests
 
     /// <summary>
     /// The aspect values the seven shipped stealth / semi-stealth types declare (front,
-    /// side, rear — relative, 1.0 = conventional). Pinned here so a data edit that breaks
+    /// side, rear - relative, 1.0 = conventional). Pinned here so a data edit that breaks
     /// the aspect set (or drops a field to the scalar fallback) fails the gate.
     /// </summary>
     private static readonly Dictionary<string, (double Front, double Side, double Rear)> AspectData = new()
@@ -225,8 +225,8 @@ public class AircraftDataTests
             // The defining signature of stealth shaping: the nose-on lobe is the smallest.
             Assert.True(m.RcsFront < m.RcsSide,
                 $"{name}: the front aspect ({m.RcsFront}) must be smaller than the side aspect ({m.RcsSide})");
-            // And for the true-stealth quartet it is *much* smaller (≥ 5×): the roadmap's
-            // "stealth front aspect ≪ side aspect".
+            // And for the true-stealth quartet it is *much* smaller (>= 5x): the roadmap's
+            // "stealth front aspect << side aspect".
             if (m.Rcs < 0.1)
                 Assert.True(m.RcsFront <= m.RcsSide / 5,
                     $"{name}: a true-stealth front aspect ({m.RcsFront}) should be at least 5× smaller than its side aspect ({m.RcsSide})");
@@ -234,8 +234,8 @@ public class AircraftDataTests
     }
 
     /// <summary>
-    /// The eighteen conventional jets — the non-stealth, non-semi-stealth types — carry the
-    /// documented conventional-jet aspect model (G1): front = 0.5×, side = 1.5×, rear = 0.8×
+    /// The eighteen conventional jets - the non-stealth, non-semi-stealth types - carry the
+    /// documented conventional-jet aspect model (G1): front = 0.5x, side = 1.5x, rear = 0.8x
     /// the nominal scalar. These are standard planform ratios for a conventional fighter (the
     /// nose-on lobe is the smallest, the broadside the largest), recorded as an engineering
     /// estimate: no published aspect-resolved RCS exists for conventional fighters, so the
@@ -259,7 +259,7 @@ public class AircraftDataTests
         foreach (var name in ConventionalJets)
         {
             var m = roster[name];
-            // The model: front 0.5×, side 1.5×, rear 0.8× the nominal scalar.
+            // The model: front 0.5x, side 1.5x, rear 0.8x the nominal scalar.
             Assert.Equal(0.5 * m.Rcs, m.RcsFront, 9);
             Assert.Equal(1.5 * m.Rcs, m.RcsSide, 9);
             Assert.Equal(0.8 * m.Rcs, m.RcsRear, 9);
@@ -270,8 +270,8 @@ public class AircraftDataTests
     }
 
     /// <summary>
-    /// The eleven generic airframes — the eight WWII props, the fictional Fencer, and the
-    /// two K1 support types (the E-3, the KC-135R) — keep the scalar from every aspect
+    /// The eleven generic airframes - the eight WWII props, the fictional Fencer, and the
+    /// two K1 support types (the E-3, the KC-135R) - keep the scalar from every aspect
     /// (G1's <c>generic: true</c> outcome): no published aspect-resolved RCS exists for them
     /// (and the props' signature is a different physics again), so the scalar is the
     /// documented honest approximation and detection stays aspect-independent.
@@ -299,7 +299,7 @@ public class AircraftDataTests
         }
 
         // The three aspect sets partition the roster (7 stealth/semi-stealth + 18 conventional
-        // jets + 11 generic = 36) — a typo'd or missing name fails here, not silently.
+        // jets + 11 generic = 36) - a typo'd or missing name fails here, not silently.
         var partitioned = new HashSet<string>(AspectData.Keys);
         partitioned.UnionWith(ConventionalJets);
         partitioned.UnionWith(GenericAirframes);
@@ -347,7 +347,7 @@ public class AircraftDataTests
             var m = roster[name];
             // Pin the declared value (a data drift fails here, not in a battle).
             Assert.Equal(range, m.IrstRange, 6);
-            // Real IRSTs detect fighter-sized targets at roughly 10–20 km (depending on
+            // Real IRSTs detect fighter-sized targets at roughly 10-20 km (depending on
             // the IR band, the target, and conditions); the shipped values sit in that band.
             Assert.True(m.IrstRange >= 10_000 && m.IrstRange <= 18_000,
                 $"{name}: IRST range {m.IrstRange} m is outside the plausible 10–18 km band");
@@ -358,7 +358,7 @@ public class AircraftDataTests
     public void Pre_IRST_Eras_Have_No_IRST()
     {
         // Every type *without* an IRST entry (the eight WWII props, the eight early
-        // cold-war jets, and the fictional Fencer) declares 0 — no IRST fitted, so the
+        // cold-war jets, and the fictional Fencer) declares 0 - no IRST fitted, so the
         // sensor is exactly off rather than silently degraded.
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
 
@@ -381,9 +381,9 @@ public class AircraftDataTests
     public void Only_The_True_Stealth_Quartet_Flies_Under_Emission_Control()
     {
         // Exactly the four true-stealth airframes (the T2.3c low-RCS set: F-22, F-35C,
-        // F-35A, J-20) declare the emission-control flag; every other type — including
+        // F-35A, J-20) declare the emission-control flag; every other type - including
         // the semi-stealth Rafale / Gripen / J-10, which are shaped but not
-        // low-observable — does not, so their radar behaviour is exactly the pre-T2.4b
+        // low-observable - does not, so their radar behaviour is exactly the pre-T2.4b
         // one. Pinned here so a data edit that adds (or drops) the flag fails the gate.
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
 
@@ -401,7 +401,7 @@ public class AircraftDataTests
     /// The gun spec each of the thirty-one real gun-bearing airframes declares:
     /// (caliber mm, rounds/min, muzzle velocity m/s, representative-round mass kg,
     /// mounting). For a mixed installation the round is a single <i>representative</i>
-    /// round — one whose energy reproduces the installation's published per-pass energy —
+    /// round - one whose energy reproduces the installation's published per-pass energy -
     /// fired at the installation's total cyclic rate (the loader and
     /// <see cref="AircraftModel"/> document the convention). Pinned here so a data edit
     /// that breaks a published figure fails the gate instead of reshaping an era's balance.
@@ -477,7 +477,7 @@ public class AircraftDataTests
     public void Gunless_Airframes_And_The_Fencer_Declare_No_Gun_Spec()
     {
         // The F-4C and the J-20 carry no cannon (gunAmmo 0); the fictional Fencer keeps
-        // the generic gun (no spec) — it is a development airframe, not a real type.
+        // the generic gun (no spec) - it is a development airframe, not a real type.
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
 
         var specless = 0;
@@ -491,7 +491,7 @@ public class AircraftDataTests
             specless++;
         }
         // Roster - pinned = spec-less (F-4C, J-20, the Fencer, and the two K1 support
-        // airframes — re-derived from the roster, so a new gunless type is covered
+        // airframes - re-derived from the roster, so a new gunless type is covered
         // automatically).
         Assert.Equal(roster.Count - GunData.Count, specless);
     }
@@ -501,7 +501,7 @@ public class AircraftDataTests
     {
         // The T4.2(b) acceptance (re-derived in T4.2(d)): the WWII airframes differ
         // both in magazine size (the Spitfire's 1640 vs the Bf 109's 750) and in
-        // per-round firepower (burst mass, and the damage it implies) — the Bf 109's
+        // per-round firepower (burst mass, and the damage it implies) - the Bf 109's
         // rep. round (2xMG131 13 mm + MG151/20, the 13 mm barrels pulling the
         // rate-weighted average down) is ~1.5x more energetic than the Spitfire's
         // rate-weighted average round (2xHispano + 4x.303).
@@ -523,9 +523,9 @@ public class AircraftDataTests
     public void A_Modern_20mm_Round_Is_Far_More_Lethal_Than_A_Wwii_Round()
     {
         // The energy scaling across eras: the F-16's M61 20 mm round (~68 kJ) carries
-        // ~4.7x the energy of the Spitfire's rate-weighted average round (~14 kJ — its
+        // ~4.7x the energy of the Spitfire's rate-weighted average round (~14 kJ - its
         // slow-firing Hispanos are outweighed by the fast-firing .303s), so it does
-        // ~4.7x the damage per hit — a modern cannon kills in a few hits where the
+        // ~4.7x the damage per hit - a modern cannon kills in a few hits where the
         // Spitfire's average round needs many more.
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         var f16 = roster["F-16 Fighting Falcon"];
@@ -561,7 +561,7 @@ public class AircraftDataTests
     [InlineData("maxSpeed", "500")]
     public void The_Loader_Rejects_Non_Positive_Mass_Area_Thrust_Or_Speed(string field, string originalValue)
     {
-        // Zero the field (using its exact original value so the replace is unambiguous —
+        // Zero the field (using its exact original value so the replace is unambiguous -
         // e.g. 10000 is a prefix of 100000, so a loose pattern would corrupt the JSON).
         var json = ValidJson.Replace($"\"{field}\": {originalValue}", $"\"{field}\": 0");
         Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson(json));
@@ -628,7 +628,7 @@ public class AircraftDataTests
     [Fact]
     public void The_Loader_Rejects_A_Propeller_Without_A_Power_Figure()
     {
-        // A propeller without propPower would get a zero-thrust flight model (T = P·η/v
+        // A propeller without propPower would get a zero-thrust flight model (T = P*η/v
         // with P = 0): an airframe that can never fly. Reject, like a zero mass.
         var json = ValidJson.Replace("\"maxSpeed\": 500", "\"maxSpeed\": 500, \"propeller\": true");
         Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson(json));
@@ -667,7 +667,7 @@ public class AircraftDataTests
         AircraftModelLoader.Warning = warnings.Add;
         try
         {
-            // P·η/design speed = 1,000,000 W · 0.85 / 500 m/s = 1,700 N, but the file
+            // P*η/design speed = 1,000,000 W * 0.85 / 500 m/s = 1,700 N, but the file
             // declares 100,000 N: the cap and the power figure disagree by a wide margin,
             // which silently reshapes the whole speed envelope.
             var json = ValidJson.Replace("\"maxSpeed\": 500",
@@ -689,7 +689,7 @@ public class AircraftDataTests
         AircraftModelLoader.Warning = warnings.Add;
         try
         {
-            // maxThrust = P·η/design speed exactly (1,000,000 · 0.85 / 500 = 1,700 N),
+            // maxThrust = P*η/design speed exactly (1,000,000 * 0.85 / 500 = 1,700 N),
             // so the constant-power cap and the power figure agree.
             var json = ValidJson
                 .Replace("\"maxThrust\": 100000, \"militaryThrust\": 60000",

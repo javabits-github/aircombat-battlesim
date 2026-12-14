@@ -3,7 +3,7 @@ namespace AirCombat.Web;
 /// <summary>
 /// Bilinearly samples a terrain elevation grid (<see cref="FrameData.TerrainGrid"/>) at an
 /// arbitrary world position. The grid is <c>[y][x]</c> (row 0 = south) and tiles the map
-/// <c>[0, width] × [0, depth]</c>, with each cell's value at its center — the same
+/// <c>[0, width] x [0, depth]</c>, with each cell's value at its center - the same
 /// convention the core's <c>HeightmapTerrain</c> uses. Used to place ground-level symbols
 /// (bases, altitude drop lines) on the terrain surface rather than the flat plane.
 /// </summary>

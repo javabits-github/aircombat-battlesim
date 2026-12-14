@@ -36,22 +36,22 @@ internal sealed class PilotRadio
     private MissileType? _launchedThisTick;
     // Whether the cannon fired this tick (set in DoAttack from FireGuns, cleared each tick
     // in BeginTick) and whether it fired last tick. The "Guns guns guns" call is made on the
-    // transition into gun fire (firing this tick but not last) — the cannon fires
+    // transition into gun fire (firing this tick but not last) - the cannon fires
     // continuously, so it must not be repeated every tick. Not squadron-deduped.
     private bool _firingGuns;
     private bool _firingGunsLastTick;
     // Whether the jet has called "Bingo fuel" (latched: once it reaches its bingo level it
-    // announces it once, never again — a pilot does not re-call bingo as its fuel estimate
+    // announces it once, never again - a pilot does not re-call bingo as its fuel estimate
     // fluctuates). No RNG, so it never shifts the sim's RNG sequence.
     private bool _hasCalledBingo;
     // Whether the jet has called its tanker diversion (K1): latched while it is in the
     // Refuel state, so the call is made once per diversion, not every tick of it. Unlike
-    // the bingo latch (bingo → RTB is terminal) the latch re-arms when the jet leaves the
-    // Refuel state — a jet that tops off, resumes its mission, and diverts again calls
+    // the bingo latch (bingo -> RTB is terminal) the latch re-arms when the jet leaves the
+    // Refuel state - a jet that tops off, resumes its mission, and diverts again calls
     // again. No RNG.
     private bool _hasCalledRefuel;
     // Whether the jet had air-to-air weapons last tick (null until the first tick, so a jet
-    // that starts unarmed never calls it). The "Winchester" call fires on the armed → unarmed
+    // that starts unarmed never calls it). The "Winchester" call fires on the armed -> unarmed
     // edge (had weapons last tick, none now), mirroring the Guns-call _firingGuns /
     // _firingGunsLastTick pattern. No RNG.
     private bool? _hadWeaponsLastTick;
@@ -143,7 +143,7 @@ internal sealed class PilotRadio
 
         // Tanker diversion (K1): the jet is diverting to a friendly tanker to top off. A
         // status call made in addition to the tactical call; latched so it is called once
-        // per diversion, not every tick of it (re-arms when the jet leaves the state — a
+        // per diversion, not every tick of it (re-arms when the jet leaves the state - a
         // jet that diverts twice calls twice).
         if (_pilot.State == PilotState.Refuel)
         {
@@ -158,7 +158,7 @@ internal sealed class PilotRadio
             _hasCalledRefuel = false;
         }
 
-        // Winchester: the jet just spent its last air-to-air weapon (armed → unarmed edge).
+        // Winchester: the jet just spent its last air-to-air weapon (armed -> unarmed edge).
         // Made in addition to the tactical call; called once, not every tick it is unarmed.
         var hasWeapons = a.Loadout.HasAirToAirWeapons;
         if (_hadWeaponsLastTick == true && !hasWeapons)
@@ -170,7 +170,7 @@ internal sealed class PilotRadio
     /// return the first enemy contact worth calling out (or null). Honest: iterates the
     /// pilot's own <see cref="Aircraft.Contacts"/> (sensors + data link), not truth. A
     /// contact is worth calling out only if it is new to this pilot *and* not already in
-    /// <see cref="Squadron.ReportedContacts"/> — i.e. no one in the squadron has called it
+    /// <see cref="Squadron.ReportedContacts"/> - i.e. no one in the squadron has called it
     /// out yet (squadron dedup: one pilot per contact, no repeats).
     /// </summary>
     private Contact? UpdateReportedContacts(BattleSimulation sim)

@@ -10,13 +10,13 @@ namespace AirCombat.Terminal.Tests;
 
 /// <summary>
 /// Tests for the isometric renderer's projection (<see cref="IsoRenderer.Project"/>) and
-/// frame structure. The projection is a 2:1 diamond (ix = x−y, iy = (x+y)/2) with altitude
+/// frame structure. The projection is a 2:1 diamond (ix = x-y, iy = (x+y)/2) with altitude
 /// lifting the symbol up the screen, auto-fitted to the map size.
 ///
 /// The assertions lean on the projection's *symmetry and ordering* rather than exact cell
 /// values: for a square map the top/center/bottom share ix = 0 (so the same column exactly)
 /// and the left/center/right share iy = d/2 (so the same row exactly). Those equalities hold
-/// regardless of float truncation, and the row/column orderings are robust to ±1 cell.
+/// regardless of float truncation, and the row/column orderings are robust to +/-1 cell.
 /// </summary>
 public class IsoRendererTests
 {
@@ -104,7 +104,7 @@ public class IsoRendererTests
 
         // A higher aircraft is drawn higher on the screen (a smaller row index).
         Assert.True(highRow < groundRow, $"high row {highRow} should be above ground row {groundRow}");
-        // The lift is proportional to altitude (10 km ≈ a few cells at this scale).
+        // The lift is proportional to altitude (10 km ~ a few cells at this scale).
         Assert.InRange(groundRow - highRow, 1, 5);
     }
 
@@ -114,7 +114,7 @@ public class IsoRendererTests
         var sim = NewSim(40_000, 40_000);
         var r = new IsoRenderer(sim, Cols, MapRows, useColor: false);
 
-        // At zoom 1× the whole map fits the frame: all four corners are in view.
+        // At zoom 1x the whole map fits the frame: all four corners are in view.
         r.SetView(1.0, 20_000, 20_000);
         foreach (var corner in new[]
         {
@@ -127,8 +127,8 @@ public class IsoRendererTests
             Assert.InRange(row, 0, MapRows - 1);
         }
 
-        // At zoom 2× the map is magnified: the top and bottom corners fall off the frame
-        // (only the center of the map is visible) — this is what makes a 40 km battle
+        // At zoom 2x the map is magnified: the top and bottom corners fall off the frame
+        // (only the center of the map is visible) - this is what makes a 40 km battle
         // inspectable instead of a handful of glyphs.
         r.SetView(2.0, 20_000, 20_000);
         var (_, topRow) = r.Project(new Vec3(0, 0, 0));
@@ -155,7 +155,7 @@ public class IsoRendererTests
         var (_, bottomRow) = r.Project(new Vec3(40_000, 40_000, 0));
 
         // The top and bottom corners of the diamond must land on different rows (top above
-        // bottom) even for a degenerate 4-row map — they must not collapse onto one row.
+        // bottom) even for a degenerate 4-row map - they must not collapse onto one row.
         Assert.True(topRow < bottomRow,
             $"top row {topRow} should be above bottom row {bottomRow} (the diamond collapsed to one row)");
     }

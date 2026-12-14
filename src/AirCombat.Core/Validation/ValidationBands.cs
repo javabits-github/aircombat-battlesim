@@ -21,7 +21,7 @@ public sealed record Band
 /// <summary>
 /// The regression-guard bands of one canonical engagement (T3.5, relabelled and
 /// narrowed T4.1e): the ranges the measured aggregate (100 seeds) must stay inside.
-/// These are the *secondary* reference of the validation harness — regression headroom
+/// These are the *secondary* reference of the validation harness - regression headroom
 /// around the measured baseline, not a statement about reality. The *primary* reference
 /// is the external anchor catalog (<see cref="ExternalAnchorCatalog"/>): published/
 /// historical ranges (combat Pk, exchange ratios, time-to-first-kill) that define where
@@ -29,273 +29,273 @@ public sealed record Band
 /// to close (the Tier 4 exit criterion), while a value outside *these* guard bands is a
 /// regression against the current baseline. The per-seed outcome is deterministic, so
 /// the aggregate is a *fixed* number: the guard bands are not statistical tolerances but
-/// regression headroom. T4.1e narrowed the headroom to ~20% each way (a 1.2× ceiling,
-/// and a 0.8× floor where the band already had one; 0-floor bands keep their floor —
+/// regression headroom. T4.1e narrowed the headroom to ~20% each way (a 1.2x ceiling,
+/// and a 0.8x floor where the band already had one; 0-floor bands keep their floor -
 /// the zero-damage side of a missile is the dead-weapon guard's duty, and a more
 /// lopsided win for the banded side is not a regression; a 0-baseline Pk keeps its fixed
 /// ceiling): wide enough to absorb small model evolution, tight enough that a 50%
 /// missile-motor cut (the T4.1f sensitivity reference) fails at least one check in each
 /// BVR engagement. The single source of truth shared by the Slow tests and the terminal's
 /// <c>--validate</c> mode (which prints both groups, anchors first). T4.2(a), T4.2(b),
-/// T4.2(c), and T4.2(d) each re-derived the bands on their new baselines (the same ±20%
+/// T4.2(c), and T4.2(d) each re-derived the bands on their new baselines (the same +/-20%
 /// rule, character-preserving). T4.2(c) (the turn model) moved the BVR baselines most
 /// where the new altitude-dependent sustained turn and the AoA-limited instantaneous turn
-/// bite: the F-16's BVR edge shrank to just under the old 2× threshold (2.23 → 1.91) as
-/// the gun's turn-dependent opening narrowed, and the F-22 edge held (3.12 → 3.18).
-/// T4.2(d) (the WWII re-calibration) moved only the SpitfirevBf109 baseline — the
+/// bite: the F-16's BVR edge shrank to just under the old 2x threshold (2.23 -> 1.91) as
+/// the gun's turn-dependent opening narrowed, and the F-22 edge held (3.12 -> 3.18).
+/// T4.2(d) (the WWII re-calibration) moved only the SpitfirevBf109 baseline - the
 /// re-derivation touches only the eight prop files, so the two jet engagements stand:
-/// the dogfight's edge settled at a slight Spitfire edge (1.16 → 1.22 — inside the
-/// historical near-parity band) with both sides killing more (334/288 → 430/353) and
-/// the gun Pk rising 0.00113 → 0.00218 (the rate-weighted representative round is more
-/// lethal per round; it now sits above the best published WWII rounds-per-kill figure —
+/// the dogfight's edge settled at a slight Spitfire edge (1.16 -> 1.22 - inside the
+/// historical near-parity band) with both sides killing more (334/288 -> 430/353) and
+/// the gun Pk rising 0.00113 -> 0.00218 (the rate-weighted representative round is more
+/// lethal per round; it now sits above the best published WWII rounds-per-kill figure -
 /// a documented model gap, not an anchor edit).
 /// T4.3(a) (proportional navigation in the live <c>Steer</c>) is the fifth re-derivation:
 /// PN re-aims every missile fly-out, so the two jet engagements' baselines moved (the
 /// WWII dogfight is guns-only and stands byte-identical). The F-16's edge held (ratio
-/// 1.91, but the kills rose 314→400 / 164→209 and the battles now end decisively 1 of
-/// 100), the F-22's edge *grew* (3.18→3.81: its fire-and-forget active closes on a
+/// 1.91, but the kills rose 314->400 / 164->209 and the battles now end decisively 1 of
+/// 100), the F-22's edge *grew* (3.18->3.81: its fire-and-forget active closes on a
 /// maneuvering target better under PN), and the missile Pk fell on the AIM-120D
-/// (0.02277→0.01424) while the gun Pk rose (0.00572→0.00606) — the eight modern-missile
-/// Pk anchors still fail in kind (the Tier-4 exit work owns the gap). The same ±20% rule,
+/// (0.02277->0.01424) while the gun Pk rose (0.00572->0.00606) - the eight modern-missile
+/// Pk anchors still fail in kind (the Tier-4 exit work owns the gap). The same +/-20% rule,
 /// character-preserving, on the new baseline.
 /// T4.3(b) (the IR launch doctrine: the aspect-scaled seeker lock gate + the minimum
-/// launch range) is the sixth: IR employment re-shaped — the refused shots are the
+/// launch range) is the sixth: IR employment re-shaped - the refused shots are the
 /// long-range head-on ones the seeker could not have locked and the point-blank ones
-/// before arming — so IR launches fell and the *remaining* IR shots are the better
+/// before arming - so IR launches fell and the *remaining* IR shots are the better
 /// aspects (the IR Pk rose on both sides of both engagements), while the radar-missile
-/// Pk moved with the re-shaped battle dynamics. The F-16's edge held (ratio 1.91→1.86)
-/// and the F-22's shrank (3.81→3.28: the Su-35's own IR shots got better while its
+/// Pk moved with the re-shaped battle dynamics. The F-16's edge held (ratio 1.91->1.86)
+/// and the F-22's shrank (3.81->3.28: the Su-35's own IR shots got better while its
 /// radar Pk fell with the dynamics); the WWII dogfight stands byte-identical (guns-only).
 /// The eight modern-missile Pk anchors still fail in kind (the Tier-4 exit work owns the
 /// gap).
-/// The same ±20% rule, character-preserving, on the new baseline.
-/// T4.3(c) (damage and attrition — sensors and weapons degrade with integrity, wounded
+/// The same +/-20% rule, character-preserving, on the new baseline.
+/// T4.3(c) (damage and attrition - sensors and weapons degrade with integrity, wounded
 /// missiles go inoperable, badly damaged pilots abort for home) is the seventh: the
 /// attrition pulled wounded jets out of the fight, so every baseline moved and the two
 /// BVR engagements' *decisive* ends fell to zero (the wounded bleed speed and altitude
-/// and the battle times out instead of resolving — the Tier-4 decisive-end gap,
+/// and the battle times out instead of resolving - the Tier-4 decisive-end gap,
 /// documented, not tuned away). Total kills fell on both sides of both jets (F-16
-/// 359→327 / MiG-29 193→167; F-22 390→342 / Su-35 119→71 — the Su-35's killed nearly
-/// in half), the F-16's edge grew (1.86→1.96) and the F-22's grew more (3.28→4.82),
+/// 359->327 / MiG-29 193->167; F-22 390->342 / Su-35 119->71 - the Su-35's killed nearly
+/// in half), the F-16's edge grew (1.86->1.96) and the F-22's grew more (3.28->4.82),
 /// the radar-missile Pk rose on both sides (the wounded defenders are harder to shake
-/// and the merge dynamics shifted — F-16 AIM-120D 0.00999→0.01864, F-22
-/// 0.02146→0.04307), the IR Pk fell on both (the wounded launchers lose lock aspect
-/// and the serviceability gate grounds the worst-wounded — F-16 AIM-9X
-/// 0.00784→0.00376, F-22 0.02092→0.00706), and the close-range weapons fire less (the
-/// aborts pull jets out of the merge: F-16 gun shots 93 718→80 872). The WWII
+/// and the merge dynamics shifted - F-16 AIM-120D 0.00999->0.01864, F-22
+/// 0.02146->0.04307), the IR Pk fell on both (the wounded launchers lose lock aspect
+/// and the serviceability gate grounds the worst-wounded - F-16 AIM-9X
+/// 0.00784->0.00376, F-22 0.02092->0.00706), and the close-range weapons fire less (the
+/// aborts pull jets out of the merge: F-16 gun shots 93 718->80 872). The WWII
 /// dogfight's baseline moved for the first time since T4.2(d): the gun rate now degrades
 /// with integrity, so even the guns-only era is no longer frozen across combat-model
-/// units (it stays byte-identical under the missile-motor mutation — no missiles fly
-/// there) — 430/353 → 420/314 (ratio 1.22→1.34, still inside the near-parity anchor)
-/// and the gun Pk 0.00218→0.00214. The eight modern-missile Pk anchors still fail in kind
-/// (T4.3(d) narrowed the radar Pks but did not close them — the terminal Pk roll is the
-/// limiter; the Tier-4 exit work owns the gap). The same ±20% rule, character-preserving, on the new baseline.
-/// T4.3(d) (beam/notch evasion — a pilot evading a radar-guided missile flies its line of
+/// units (it stays byte-identical under the missile-motor mutation - no missiles fly
+/// there) - 430/353 -> 420/314 (ratio 1.22->1.34, still inside the near-parity anchor)
+/// and the gun Pk 0.00218->0.00214. The eight modern-missile Pk anchors still fail in kind
+/// (T4.3(d) narrowed the radar Pks but did not close them - the terminal Pk roll is the
+/// limiter; the Tier-4 exit work owns the gap). The same +/-20% rule, character-preserving, on the new baseline.
+/// T4.3(d) (beam/notch evasion - a pilot evading a radar-guided missile flies its line of
 /// sight perpendicular and holds it) is the eighth: the notch is the classic counter to a
-/// Doppler/PN seeker — at the beam the radial velocity the seeker needs collapses toward
-/// zero and the PN command dies with it — so the radar-missile Pk fell on both sides of
-/// both jets and the battles lean on the guns (F-16 327/167 → 256/125, ratio 1.96→2.05 —
-/// the F-16's edge crosses the documented ≥2× anchor floor for the first time since
-/// T4.2(c) opened the gap; F-22 342/71 → 286/52, ratio 4.82→5.5 — the F-22's edge grew
+/// Doppler/PN seeker - at the beam the radial velocity the seeker needs collapses toward
+/// zero and the PN command dies with it - so the radar-missile Pk fell on both sides of
+/// both jets and the battles lean on the guns (F-16 327/167 -> 256/125, ratio 1.96->2.05 -
+/// the F-16's edge crosses the documented >=2x anchor floor for the first time since
+/// T4.2(c) opened the gap; F-22 342/71 -> 286/52, ratio 4.82->5.5 - the F-22's edge grew
 /// too: the Su-35's radar missiles are notched just as hard). The IR Pk is untouched by
 /// the mechanism (a defender does not notch a heat seeker) and moves only with the
-/// re-shaped dynamics — in opposite directions on the two jets (the F-16's AIM-9X rose
-/// 0.00376→0.00598; the F-22's AIM-9X fell 0.00706→0.00343 and its R-73
-/// 0.01086→0.00558). The WWII dogfight stands byte-identical (guns-only; no missiles).
-/// The eight modern-missile Pk anchors still fail in kind (0–0.026 against the 0.1 floor —
+/// re-shaped dynamics - in opposite directions on the two jets (the F-16's AIM-9X rose
+/// 0.00376->0.00598; the F-22's AIM-9X fell 0.00706->0.00343 and its R-73
+/// 0.01086->0.00558). The WWII dogfight stands byte-identical (guns-only; no missiles).
+/// The eight modern-missile Pk anchors still fail in kind (0-0.026 against the 0.1 floor -
 /// the terminal Pk roll, not the guidance law, is the limiter; the Tier-4 exit work owns
 /// it), but
-/// the F-16's kill-ratio anchor — the last non-Pk anchor gap of the BVR legs — now passes
-/// (2.05 ≥ 2.0). The same ±20% rule, character-preserving, on the new baseline.
+/// the F-16's kill-ratio anchor - the last non-Pk anchor gap of the BVR legs - now passes
+/// (2.05 >= 2.0). The same +/-20% rule, character-preserving, on the new baseline.
 /// C1 (the weapons-expended RTB + the extended modern cap) is the tenth re-derivation
-/// (the ninth was the Tier-4 exit, W2.0–W6 — its chronicle is in validation-history.md) —
+/// (the ninth was the Tier-4 exit, W2.0-W6 - its chronicle is in validation-history.md) -
 /// and the first that changes *how the battle ends*, not just how it is fought. The
 /// decisive-end counts had been carried forward as "0" through T4.3(d) and the Tier-4
 /// exit without re-measurement; the C1 investigation re-measured the Tier-4 exit baseline
 /// and found the truth: 4 of 100 F16vMig29 and 2 of 100 F22vSu35 battles end decisively
-/// (true wipeouts — e.g. F16 seed 1003, a Red wipeout at 661.8 s), not 0. The gap was real
+/// (true wipeouts - e.g. F16 seed 1003, a Red wipeout at 661.8 s), not 0. The gap was real
 /// but small, and its binding constraint was timing: the 400 km box puts the home leg at
 /// ~226 km, which the 1000 s cap never allows, and a jet that has expended its last
 /// air-to-air weapon keeps ghosting (no weapons-expended exit). C1 gives the battle a
-/// reason to end — a dry jet (no missiles and no gun rounds; anti-radiation rounds are SEAD
+/// reason to end - a dry jet (no missiles and no gun rounds; anti-radiation rounds are SEAD
 /// ground weapons and do not count) RTBs and flies home, deferring while its last shot is
-/// still in the air — and the two modern caps rise to 25 000 ticks (2500 s) so the home leg
+/// still in the air - and the two modern caps rise to 25 000 ticks (2500 s) so the home leg
 /// completes. The decisive ends jump to 88/100 (F16vMig29) and 46/100 (F22vSu35); the WWII
 /// dogfight stays at 100/100 (its props already land on fuel exhaustion; gun-dry RTB
 /// reinforces it). The extended cap also lengthens the unresolved fights, so the kills rise
-/// on both modern legs (F-16 368/159 → 383/156, ratio 2.31 → 2.46; F-22 401/87 → 499/125,
-/// ratio 4.61 → 3.99 — the Su-35's kills rise 44% as its battles run longer) and the WWII
-/// kills move (420/314 → 436/295 — gun-dry RTB pulls the spent wing home). The median
-/// time-to-first-kill is unchanged on all three legs (the opening exchanges are identical —
+/// on both modern legs (F-16 368/159 -> 383/156, ratio 2.31 -> 2.46; F-22 401/87 -> 499/125,
+/// ratio 4.61 -> 3.99 - the Su-35's kills rise 44% as its battles run longer) and the WWII
+/// kills move (420/314 -> 436/295 - gun-dry RTB pulls the spent wing home). The median
+/// time-to-first-kill is unchanged on all three legs (the opening exchanges are identical -
 /// the RTB policy only bites after the weapons are spent, which is after the first kill).
-/// The same ±20% rule, character-preserving, on the new baseline.
-/// C2 (the marginal-hit gun damage — a round's damage scales with how close its path
+/// The same +/-20% rule, character-preserving, on the new baseline.
+/// C2 (the marginal-hit gun damage - a round's damage scales with how close its path
 /// actually came: full inside the 8 m lethal radius, tapering linearly to zero at the
 /// 20 m sweep edge; the gun-side analogue of the missile's T2.2 miss-distance lethality)
 /// is the eleventh re-derivation. Every gun burst now deals less damage on average (the
 /// old model dealt full round damage for every path inside the 20 m sweep; the measured
-/// hit miss-distance p50 is 11–15 m), so gun Pk fell 38–44% on all three legs — and the
-/// two gun anchors close: the WWII dogfight's 0.00201 → 0.00125 (inside the 1/600
-/// ceiling) and the F-16's 0.00518 → 0.00317 (inside the 1/200 ceiling); the F-22's
-/// 0.00409 → 0.0023 stays inside. The re-shaped dynamics move everything else: the WWII
-/// kills fall (436/295 → 349/207 — the ratio 1.48 → 1.69 stays inside the near-parity
-/// anchor; the decisive ends stay 100/100) and its TTFK moves 56.2 → 57.7 s — still under
-/// the 60 s floor, a documented residual (the design-space sweep — 5 m lethal radius,
-/// quadratic taper, hard cutoff — moves the median ~2 s at most before the exchange
+/// hit miss-distance p50 is 11-15 m), so gun Pk fell 38-44% on all three legs - and the
+/// two gun anchors close: the WWII dogfight's 0.00201 -> 0.00125 (inside the 1/600
+/// ceiling) and the F-16's 0.00518 -> 0.00317 (inside the 1/200 ceiling); the F-22's
+/// 0.00409 -> 0.0023 stays inside. The re-shaped dynamics move everything else: the WWII
+/// kills fall (436/295 -> 349/207 - the ratio 1.48 -> 1.69 stays inside the near-parity
+/// anchor; the decisive ends stay 100/100) and its TTFK moves 56.2 -> 57.7 s - still under
+/// the 60 s floor, a documented residual (the design-space sweep - 5 m lethal radius,
+/// quadratic taper, hard cutoff - moves the median ~2 s at most before the exchange
 /// balance breaks: the first kill is pass-geometry limited, not damage limited); the
-/// F-16's edge grows (2.46 → 3.12) and its R-27 is a dead weapon again (641 shots, 0
-/// damaging hits — the C1 "live" state was dynamics-dependent); the F-22's decisive ends
-/// fall 46 → 27 (fewer gun kills, fewer wipeouts) and its AIM-120D slips 0.10009 →
-/// 0.09109 — the ≥0.1 anchor re-opens 9% below the floor (dynamics coupling, documented).
-/// The same ±20% rule, character-preserving, on the new baseline.
-/// C4 (the combined-arms validation — the F-15EX strike package vs SAM network) is the
+/// F-16's edge grows (2.46 -> 3.12) and its R-27 is a dead weapon again (641 shots, 0
+/// damaging hits - the C1 "live" state was dynamics-dependent); the F-22's decisive ends
+/// fall 46 -> 27 (fewer gun kills, fewer wipeouts) and its AIM-120D slips 0.10009 ->
+/// 0.09109 - the >=0.1 anchor re-opens 9% below the floor (dynamics coupling, documented).
+/// The same +/-20% rule, character-preserving, on the new baseline.
+/// C4 (the combined-arms validation - the F-15EX strike package vs SAM network) is the
 /// twelfth re-derivation and the first *combined-arms* leg: the one-sided engagement
-/// (Red fields ground units only) brings two new banded quantities — the ground-kill
+/// (Red fields ground units only) brings two new banded quantities - the ground-kill
 /// rate (the SEAD mission metric, sites destroyed per battle) and the one-sided kill
 /// tallies. Its baseline is structurally lopsided on the air side (Blue kills 0 aircraft
-/// — there are no Red aircraft to kill — so the Blue kill-rate band is the structural
+/// - there are no Red aircraft to kill - so the Blue kill-rate band is the structural
 /// [0, 0] pin of the one-sidedness), and the measured exchange is thin on both sides:
-/// the package destroys exactly one site per battle (the fixed SAM battery — the only
+/// the package destroys exactly one site per battle (the fixed SAM battery - the only
 /// emitter reliably inside the placeholder ARM's 40 km seeker acquisition along the
 /// route; the EW radar and the roaming mobile SAM stay out of reach) at a cost of
 /// 0.14 aircraft per battle. The ARM Pk (0.0625) is reachability-limited, not Pk-
 /// limited (87% of ARM shots terrain-impact: the 150 km launch envelope vs the 40 km
-/// seeker acquisition, no midcourse update for ground emitters) — the C5 gap, banded
+/// seeker acquisition, no midcourse update for ground emitters) - the C5 gap, banded
 /// here as measured and anchored against the published Desert Storm HARM record.
-/// The same ±20% rule, character-preserving, on the new baseline.
-/// C5 (the named HARM content — AGM-88C/E + Kh-31P replacing the placeholder ARM, plus
+/// The same +/-20% rule, character-preserving, on the new baseline.
+/// C5 (the named HARM content - AGM-88C/E + Kh-31P replacing the placeholder ARM, plus
 /// the CBU-87/Mk-82 bombs) is the thirteenth re-derivation and the first that rewrites
 /// an engagement's *character*: the C4 reachability fix (seeker range = launch range)
-/// at Mach 2.5 turns the F15ExvSamNetwork leg into stand-off suppression — the salvo
-/// goes out at 110–148 km, the first AGM-88C kills the fixed battery while the package
+/// at Mach 2.5 turns the F15ExvSamNetwork leg into stand-off suppression - the salvo
+/// goes out at 110-148 km, the first AGM-88C kills the fixed battery while the package
 /// is still ~40 km away, and the battery never fires (0 of 8 missiles). The Red kill
-/// rate goes 0.14 → 0 (the [0, 0] pin — the 0-baseline precedent: it pins, it does not
+/// rate goes 0.14 -> 0 (the [0, 0] pin - the 0-baseline precedent: it pins, it does not
 /// widen), the SAM band drops (the SAM never fires), and the TTFK band drops (no
-/// aircraft kill in any battle). The AGM-88C Pk (0.0625 — 100/1600) lands exactly in
+/// aircraft kill in any battle). The AGM-88C Pk (0.0625 - 100/1600) lands exactly in
 /// the C4 ARM band: the same effectiveness under its real name, so the band survives
-/// the re-key. The AGM-88E fires 1600× with 0 damaging hits — salvo overkill (the
+/// the re-key. The AGM-88E fires 1600x with 0 damaging hits - salvo overkill (the
 /// battery died to the C's first, so every E re-targets a distant emitter and attrites)
-/// — exempted by the dead-weapon guard's new <c>TargetLost</c> evidence (a shot whose
+/// - exempted by the dead-weapon guard's new <c>TargetLost</c> evidence (a shot whose
 /// launch designation was destroyed by a sibling kill is overkill, not a dead flyout;
 /// any shot that faced a surviving target still trips the guard, so the zeroed-motor
-/// mutation canary stays detectable — non-ARM missiles never diverge from their launch
-/// designation). The ground-kill rate is unchanged (1.0 sites/battle — the EW radar and
+/// mutation canary stays detectable - non-ARM missiles never diverge from their launch
+/// designation). The ground-kill rate is unchanged (1.0 sites/battle - the EW radar and
 /// the mobile SAM survive). All 100 battles are identical: 100/100 decisive ("Blue
 /// stands down", the C1 dry-wing exit), 8/8 jets land, 0/0/100 W/L/T. The three
 /// pure-air legs are untouched: no leg fields an F-15EX/Su-30SM, and the sorted catalog
-/// order (the FindIr determinism fix) picks the same IR lock range it always did (R-3 →
-/// AIM-9B, both 3000 — the sensors read only the lock range). The same ±20% rule,
-/// character-preserving, on the new baseline — except the two 0-baseline pins.
-/// C7 (the radar track quality — the scan ripple and the track confirmation riding the
+/// order (the FindIr determinism fix) picks the same IR lock range it always did (R-3 ->
+/// AIM-9B, both 3000 - the sensors read only the lock range). The same +/-20% rule,
+/// character-preserving, on the new baseline - except the two 0-baseline pins.
+/// C7 (the radar track quality - the scan ripple and the track confirmation riding the
 /// reported fire-control quality) is the fourteenth re-derivation and the first
 /// behavior-changing sensor unit since C5. The confirmation boost (+30% on a held track,
-/// 6 s time constant) and the scan ripple (×0.75–1.0 over the 4 s rotation) move the
+/// 6 s time constant) and the scan ripple (x0.75-1.0 over the 4 s rotation) move the
 /// moments the launch gate fires, so the two BVR legs reshape: the F-16's edge grows
-/// (318/102 → 338/80, ratio 3.12 → 4.23) and the F-22's too (379/94 → 394/84, ratio
-/// 4.03 → 4.69) — both legs' Red kill counts fall as the better-confirmed pictures land
-/// their missiles — while the WWII dogfight stands byte-identical (the props carry no
+/// (318/102 -> 338/80, ratio 3.12 -> 4.23) and the F-22's too (379/94 -> 394/84, ratio
+/// 4.03 -> 4.69) - both legs' Red kill counts fall as the better-confirmed pictures land
+/// their missiles - while the WWII dogfight stands byte-identical (the props carry no
 /// radar) and so does the SEAD leg (the ground-radar quality fold moves values but not
 /// decisions: the salvo economics and the battery's silence are membership-driven). The
-/// guard set moved once: the F-16's R-27 lands its one damaging hit of 584 shots — the
+/// guard set moved once: the F-16's R-27 lands its one damaging hit of 584 shots - the
 /// dead-weapon guard stops firing (the C1/C2 dynamics-dependence again: the confirmation
 /// boost is what moved it). The anchor sets are unchanged (the four modern Pk anchors on
-/// each BVR leg still fail in kind — the terminal Pk roll, decision point 4). The same
-/// ±20% rule, character-preserving, on the new baseline.
+/// each BVR leg still fail in kind - the terminal Pk roll, decision point 4). The same
+/// +/-20% rule, character-preserving, on the new baseline.
 /// The Phase 4 epoch (G1 aspect RCS + G3 mass as state + H1 the air-to-air radar
-/// horizon — the epoch's three behavior-changing units) is the fifteenth
+/// horizon - the epoch's three behavior-changing units) is the fifteenth
 /// re-derivation, and the first an *epoch boundary*: the cadence decision groups the
 /// behavior-changing units into epochs and re-derives the bands once per epoch, so this
 /// one carries three units' worth of model change at once. G1 (the aspect-aware RCS)
-/// re-shaped the detection picture — the aspect-aware radar ranges moved the launch
-/// geometry (and closed the AIM-120D ≥ 0.1 anchor on both BVR legs at 20 seeds); G3
-/// (mass as state) re-shaped the flight model — derived mass, TSFC burn, store weight
-/// and drag — and moved every baseline (the deterministic-battle chaos any physics
-/// re-model moves); H1 (the horizon) is latent fidelity — pinned by unit test, measured
+/// re-shaped the detection picture - the aspect-aware radar ranges moved the launch
+/// geometry (and closed the AIM-120D >= 0.1 anchor on both BVR legs at 20 seeds); G3
+/// (mass as state) re-shaped the flight model - derived mass, TSFC burn, store weight
+/// and drag - and moved every baseline (the deterministic-battle chaos any physics
+/// re-model moves); H1 (the horizon) is latent fidelity - pinned by unit test, measured
 /// to move nothing (the AI's 500 m floor keeps the mutual horizon above every current
-/// radar range). The measured moves (100 seeds): the F-16's edge shrinks (338/80 →
-/// 311/95, ratio 4.23 → 3.27) and its decisive ends fall (92 → 54); the F-22's edge
-/// *grows* (394/84 → 408/68, ratio 4.69 → 6.0 — the Su-35's kills fall 84 → 68 as the
-/// lighter, re-fuelled F-22 fights longer) but its decisive ends fall too (29 → 19);
-/// the WWII dogfight moves for the first time since C2 (349/207 → 363/208, ratio 1.69
-/// → 1.75 — inside the near-parity anchor) with its attrition split re-shaped by G3's
-/// prop burn (164/17 crashes → 346/130, 213/395 landings → 98/233 — fuel exhaustion
+/// radar range). The measured moves (100 seeds): the F-16's edge shrinks (338/80 ->
+/// 311/95, ratio 4.23 -> 3.27) and its decisive ends fall (92 -> 54); the F-22's edge
+/// *grows* (394/84 -> 408/68, ratio 4.69 -> 6.0 - the Su-35's kills fall 84 -> 68 as the
+/// lighter, re-fuelled F-22 fights longer) but its decisive ends fall too (29 -> 19);
+/// the WWII dogfight moves for the first time since C2 (349/207 -> 363/208, ratio 1.69
+/// -> 1.75 - inside the near-parity anchor) with its attrition split re-shaped by G3's
+/// prop burn (164/17 crashes -> 346/130, 213/395 landings -> 98/233 - fuel exhaustion
 /// now crashes more, lands fewer); and the SEAD leg keeps its character (0/0 kills,
-/// 1.0 site/battle, loss-free, the battery never fires) but its *ending* moves — the
-/// decisive ends fall 100 → 0 (every battle runs to the cap with jets still flying)
-/// and the landings fall 800 → 287 (G3's burn/bingo re-shape pulls the dry-wing RTB
-/// off the ~4174 s stand-down), and the AGM-88E's salvo overkill shifts one shot (0 →
+/// 1.0 site/battle, loss-free, the battery never fires) but its *ending* moves - the
+/// decisive ends fall 100 -> 0 (every battle runs to the cap with jets still flying)
+/// and the landings fall 800 -> 287 (G3's burn/bingo re-shape pulls the dry-wing RTB
+/// off the ~4174 s stand-down), and the AGM-88E's salvo overkill shifts one shot (0 ->
 /// 1 kill of 1600). The anchor sets are unchanged on all four legs (the eight modern
-/// Pk anchors still fail in kind — the terminal Pk roll; G1's AIM-120D closure did not
+/// Pk anchors still fail in kind - the terminal Pk roll; G1's AIM-120D closure did not
 /// survive G3's re-shuffle; the WWII TTFK still sits under the 1-minute floor; the
 /// SEAD gaps stand). The guard state moves twice, both absorbed by the re-derivation
-/// (the ±20% rule's job — absorb small model evolution): the F-16's AIM-9X falls 1%
+/// (the +/-20% rule's job - absorb small model evolution): the F-16's AIM-9X falls 1%
 /// under its stale C7 floor (0.04421 in [0.044672, 0.067008]) and the F-22's R-73
 /// falls 12% under its (0.00962 in [0.010912, 0.016368]); the dead-weapon guard stays
-/// silent everywhere (the R-27's two damaging hits persist at 100 seeds — 0 kills / 695
-/// shots, though it is dead again at the 20-seed subset — the dynamics-dependence as
-/// C1/C2/C7 documented; the AGM-88E's one kill is a kill). The same ±20% rule,
+/// silent everywhere (the R-27's two damaging hits persist at 100 seeds - 0 kills / 695
+/// shots, though it is dead again at the 20-seed subset - the dynamics-dependence as
+/// C1/C2/C7 documented; the AGM-88E's one kill is a kill). The same +/-20% rule,
 /// character-preserving, on the new baseline.
-/// The Phase 5 epoch (the review's Track F — F1 the seeker gimbal field-of-regard limit,
+/// The Phase 5 epoch (the review's Track F - F1 the seeker gimbal field-of-regard limit,
 /// F2 the endgame guidance completion (the lead-biased augmented PN + the energy-aware turn
 /// budget), F3 the warhead-class lethal radius, F4 the per-seeker countermeasure
 /// discrimination) is the sixteenth re-derivation and the second <i>epoch boundary</i>: it
-/// carries the whole F-track's model change at once. F1 is a fidelity layer — the gimbal
+/// carries the whole F-track's model change at once. F1 is a fidelity layer - the gimbal
 /// re-organizes the loss classes (the expired-short medians move on every weapon the cone
 /// binds) but leaves expired-short dominant. F2 completes the beam geometry (the lead bias
 /// converts the hard beam the PN law could not; the energy-aware turn budget keeps the
 /// commit from bleeding speed). F3 refines the fuze (the fragmentation cubic packs denser
 /// inside one lethal radius; the rod/blast geometry stays bit-identical). F4 replaces the
-/// flat burst roll with per-seeker physics — flare seduction (aspect × altitude × thrust ×
+/// flat burst roll with per-seeker physics - flare seduction (aspect x altitude x thrust x
 /// burst count) for the IR types, the chaff-cloud centroid competition (with the ARH ECCM)
-/// for the radar types. The measured moves (100 seeds): the F-16's edge grows (311/95 →
-/// 363/100, ratio 3.27 → 3.63 — both sides kill more as the re-shaped fight runs longer)
-/// and its decisive ends rise (54 → 56); the F-22's edge shrinks (408/68 → 440/104, ratio
-/// 6.0 → 4.23 — the Su-35's kills rise 68 → 104) while its decisive ends rise (19 → 27);
-/// the WWII dogfight stands byte-identical (363/208, ratio 1.75 — guns-only, no missile
+/// for the radar types. The measured moves (100 seeds): the F-16's edge grows (311/95 ->
+/// 363/100, ratio 3.27 -> 3.63 - both sides kill more as the re-shaped fight runs longer)
+/// and its decisive ends rise (54 -> 56); the F-22's edge shrinks (408/68 -> 440/104, ratio
+/// 6.0 -> 4.23 - the Su-35's kills rise 68 -> 104) while its decisive ends rise (19 -> 27);
+/// the WWII dogfight stands byte-identical (363/208, ratio 1.75 - guns-only, no missile
 /// model for the F-track to move); and the SEAD leg keeps its stand-off-suppression
 /// character (0/0 kills, 1.0 site/battle, loss-free, the battery never fires) with one
-/// landing shifting (287 → 286 — an F1/F2 flyout-timing cascade; the lethality is
-/// identical). The anchor set shrinks 11 → 9: <b>both AIM-120D ≥0.1 anchors close</b>
-/// (F-16 0.0897 → 0.12897, F-22 0.09652 → 0.15633 — F3's F-16 carry-over, 0.10089 →
+/// landing shifting (287 -> 286 - an F1/F2 flyout-timing cascade; the lethality is
+/// identical). The anchor set shrinks 11 -> 9: <b>both AIM-120D >=0.1 anchors close</b>
+/// (F-16 0.0897 -> 0.12897, F-22 0.09652 -> 0.15633 - F3's F-16 carry-over, 0.10089 ->
 /// 0.09645, is resolved by the F1/F2/F4 cumulative endgame work), and the nine remaining
 /// gaps are the low-Pk missiles (AIM-9X / R-27 / R-73 / R-77) + the WWII TTFK + the SEAD
-/// ARM/SAM — limited by the expired-short energy budget (the finite motor running out
-/// chasing a defending target, median closest approach 430–970 m) and the terminal Pk roll,
+/// ARM/SAM - limited by the expired-short energy budget (the finite motor running out
+/// chasing a defending target, median closest approach 430-970 m) and the terminal Pk roll,
 /// the kinematic limiter F0 named that Track F did not own (a motor/energy unit would).
-/// <b>Decision point 2 (F5): all nine stay as documented known-gap canaries</b> — no anchor
+/// <b>Decision point 2 (F5): all nine stay as documented known-gap canaries</b> - no anchor
 /// range moves; re-anchoring the low-Pk missiles / the AGM-88C to a lower sourced range
 /// would bless the honest energy/semantics gap, which the DoD forbids ("no anchor edit that
 /// merely blesses a failure"). The guard state is fully absorbed by the re-derivation (the
 /// F-16's AIM-120D/R-73 and the F-22's Red kill rate / AIM-120D / R-77 / R-73 sit over
-/// their stale ceilings — all <i>improvements</i> — and the ±20% rule re-centers every band
+/// their stale ceilings - all <i>improvements</i> - and the +/-20% rule re-centers every band
 /// on the new baseline: green at both cadences, the dead-weapon guard silent everywhere).
-/// The same ±20% rule, character-preserving, on the new baseline.
-/// The Track I epoch (the review's damage and combined-arms track — <b>I1 the subsystem
+/// The same +/-20% rule, character-preserving, on the new baseline.
+/// The Track I epoch (the review's damage and combined-arms track - <b>I1 the subsystem
 /// damage</b>, its first unit) is the seventeenth re-derivation and the third <i>epoch
 /// boundary</i>. I1 puts a <b>location model</b> on every damaging aircraft hit: the struck
-/// subsystem (engine 0.30 / radar 0.20 / controls 0.25 / pilot 0.25 — the
+/// subsystem (engine 0.30 / radar 0.20 / controls 0.25 / pilot 0.25 - the
 /// <see cref="Tuning.Subsystems"/> weights) takes the damage on top of the structural channel,
-/// and a subsystem that crosses zero fires its mission effect — the engine loss (thrust out,
+/// and a subsystem that crosses zero fires its mission effect - the engine loss (thrust out,
 /// glide-home vs eject), the radar loss (dark, no radar-guided shots, a SARH missile in
 /// flight loses its illumination), the controls/pilot loss (the crash), the pilot injury (the
 /// G/SA penalty). The location roll is an RNG draw per damaging hit inside the weapons step,
 /// so it reshapes the whole battle's damage outcomes. The measured moves (100 seeds): the
-/// F-16's edge grows (363/100 → 364/86, ratio 3.63 → 4.23 — the MiG-29's kills fall as its
-/// wounded jets lose thrust/radar) and its mission kills appear (crashes 0/2 → 6/8); the
-/// F-22's edge holds (440/104 → 464/115, ratio 4.23 → 4.03 — both sides kill more, the
-/// decisive ends ease 27 → 19); the WWII dogfight's kills move by one (363/208 →
-/// 362/208 — the props carry no missiles, so the only I1 coupling is the gun, and a round
+/// F-16's edge grows (363/100 -> 364/86, ratio 3.63 -> 4.23 - the MiG-29's kills fall as its
+/// wounded jets lose thrust/radar) and its mission kills appear (crashes 0/2 -> 6/8); the
+/// F-22's edge holds (440/104 -> 464/115, ratio 4.23 -> 4.03 - both sides kill more, the
+/// decisive ends ease 27 -> 19); the WWII dogfight's kills move by one (363/208 ->
+/// 362/208 - the props carry no missiles, so the only I1 coupling is the gun, and a round
 /// now rolls a subsystem location too) but its <b>attrition split shifts systematically</b>
-/// (crashes 346/130 → 320/115, landings 98/233 → 117/268 — the fuel burn rides the live
+/// (crashes 346/130 -> 320/115, landings 98/233 -> 117/268 - the fuel burn rides the live
 /// thrust, so a gun-wounded engine sips less and more aircraft reach base to land); the
-/// SEAD leg stands byte-identical (the ARMs target ground emitters — I1 damages aircraft, the naval/ground damage model is I2's). The anchor
-/// set is <b>unchanged</b> (the nine known-gap canaries stand — decision point 2; the AIM-120D
-/// ≥0.1 anchors both still close, the F-16's now marginally at 0.10359). The guard state
+/// SEAD leg stands byte-identical (the ARMs target ground emitters - I1 damages aircraft, the naval/ground damage model is I2's). The anchor
+/// set is <b>unchanged</b> (the nine known-gap canaries stand - decision point 2; the AIM-120D
+/// >=0.1 anchors both still close, the F-16's now marginally at 0.10359). The guard state
 /// moves twice: the F-16's AIM-9X (over its stale ceiling) and R-73 (under its stale floor)
-/// are the I1 reshuffle's legitimate moves — the ±20% rule re-centers them — and <b>the
-/// R-27 is a dead weapon at 100 seeds again</b> (0 kills / 785 shots — its one F5 damaging
+/// are the I1 reshuffle's legitimate moves - the +/-20% rule re-centers them - and <b>the
+/// R-27 is a dead weapon at 100 seeds again</b> (0 kills / 785 shots - its one F5 damaging
 /// hit of 711 did not survive the I1 RNG reshuffle; the C1/C2/C7 dynamics-dependence now
-/// trips the dead-weapon guard at this cadence, pinned as a known failure). The same ±20%
+/// trips the dead-weapon guard at this cadence, pinned as a known failure). The same +/-20%
 /// rule, character-preserving, on the new baseline.
 /// </summary>
 public sealed record EngagementBands
@@ -310,7 +310,7 @@ public sealed record EngagementBands
     public required Band RedKillRate { get; init; }
 
     /// <summary>
-    /// The minimum aggregate kill ratio (Blue kills / Red kills) — the "decisive"
+    /// The minimum aggregate kill ratio (Blue kills / Red kills) - the "decisive"
     /// threshold. No upper bound: a more lopsided win for the banded side is not a
     /// regression. 1.0 (the default) means "no decisiveness requirement".
     /// </summary>
@@ -327,14 +327,14 @@ public sealed record EngagementBands
 
     /// <summary>
     /// The ground-kill rate band (C4 combined-arms: Red ground units destroyed by Blue
-    /// weapons per battle — the SEAD mission metric), or null if this engagement is not
+    /// weapons per battle - the SEAD mission metric), or null if this engagement is not
     /// banded on it (the pure-air matchups field no ground units).
     /// </summary>
     public Band? GroundKillRate { get; init; }
 
     /// <summary>
     /// The ship-kill rate band (I2 naval strike: Red ships sunk by Blue weapons per
-    /// battle — the naval mission metric), or null if this engagement is not banded on it
+    /// battle - the naval mission metric), or null if this engagement is not banded on it
     /// (every other leg fields no ships).
     /// </summary>
     public Band? ShipKillRate { get; init; }
@@ -350,260 +350,260 @@ public sealed record EngagementBands
 /// <c>docs/validation.md</c>).
 ///
 /// <para>T4.1(d) banding convention: every weapon that fires in the baseline gets a Pk
-/// band — the old "skip weapons with fewer than 3 kills" rule is retired, so a low-kill
+/// band - the old "skip weapons with fewer than 3 kills" rule is retired, so a low-kill
 /// weapon (the F-16's AIM-9X: 2 kills in 464 shots) is pinned as well. The zero-kill
 /// side of a 0-floor band is covered by the dead-weapon guard in
 /// <see cref="ValidationMatrix.Check"/> (a banded-or-not missile that fired but never
-/// *damaged* a target — no <c>Kill</c> or <c>Hit</c> — fails the check); the band itself
+/// *damaged* a target - no <c>Kill</c> or <c>Hit</c> - fails the check); the band itself
 /// pins the Pk's upper side.</para>
 ///
 /// <para>T4.2(c) re-derivation: the turn model (the altitude-dependent sustained turn,
 /// the AoA-limited instantaneous turn) moved the baselines most where the new limits
-/// bite: the WWII dogfight's ratio flipped back to a slight Spitfire edge (0.92 → 1.16 —
+/// bite: the WWII dogfight's ratio flipped back to a slight Spitfire edge (0.92 -> 1.16 -
 /// the better-turning Spitfire in denser air outweighs the Bf 109's speed/altitude
 /// advantage, which the thin-air turn penalty erodes), the F-16's BVR edge shrank to just
-/// under the old 2× threshold (2.23 → 1.91) as the gun's turn-dependent opening
-/// narrowed, and the F-22's edge held (3.12 → 3.18). One guard-state change: the R-27,
+/// under the old 2x threshold (2.23 -> 1.91) as the gun's turn-dependent opening
+/// narrowed, and the F-22's edge held (3.12 -> 3.18). One guard-state change: the R-27,
 /// a dead weapon on the T4.2(b) baseline (828 shots, zero damaging hits), is live again
-/// on the T4.2(c) baseline — 0 kills, but its gate-reach shots wound at least one target
-/// (the MiG-29's turn authority is weaker at altitude, so the R-27 actually catches up) —
+/// on the T4.2(c) baseline - 0 kills, but its gate-reach shots wound at least one target
+/// (the MiG-29's turn authority is weaker at altitude, so the R-27 actually catches up) -
 /// so the dead-weapon guard no longer fires on the unmutated model and the canary's
 /// expected-guard-failure set is empty again.</para>
 /// </summary>
 public static class ValidationBands
 {
     /// <summary>
-    /// F-16 vs MiG-29 (BVR) — the Track I epoch baseline (I1, subsystem damage): the
+    /// F-16 vs MiG-29 (BVR) - the Track I epoch baseline (I1, subsystem damage): the
     /// F-16 destroys 364, the MiG-29 86 (kill ratio 4.23, 100 seeds). I1 puts a
-    /// <b>location model</b> on every damaging hit — the struck subsystem (engine / radar
+    /// <b>location model</b> on every damaging hit - the struck subsystem (engine / radar
     /// / controls / pilot) takes the damage on top of the structural channel, and a
-    /// subsystem that crosses zero fires its mission effect (engine loss → glide/eject,
-    /// radar loss → dark + no radar-guided shots, controls/pilot loss → the crash). The
+    /// subsystem that crosses zero fires its mission effect (engine loss -> glide/eject,
+    /// radar loss -> dark + no radar-guided shots, controls/pilot loss -> the crash). The
     /// location roll is an RNG draw per damaging hit, so it reshapes the whole battle's
-    /// damage outcomes: the F-16's edge grows (363/100 → 364/86, ratio 3.63 → 4.23 — the
+    /// damage outcomes: the F-16's edge grows (363/100 -> 364/86, ratio 3.63 -> 4.23 - the
     /// MiG-29's kills fall as its wounded jets lose thrust/radar), the mission kills appear
-    /// (crashes 0/2 → 6/8 — the engine-loss glide/eject and the controls/pilot crashes I1
-    /// adds), and the decisive ends hold (56). <b>The AIM-120D ≥0.1 anchor still closes,
-    /// marginally</b>: 0.12897 → 0.10359 (98/946 — the I1 reshuffle costs it ~20%, but it
-    /// stays over the floor). The AIM-9X 0.05114 → 0.06530 (51/781) and the R-73 0.01665 →
+    /// (crashes 0/2 -> 6/8 - the engine-loss glide/eject and the controls/pilot crashes I1
+    /// adds), and the decisive ends hold (56). <b>The AIM-120D >=0.1 anchor still closes,
+    /// marginally</b>: 0.12897 -> 0.10359 (98/946 - the I1 reshuffle costs it ~20%, but it
+    /// stays over the floor). The AIM-9X 0.05114 -> 0.06530 (51/781) and the R-73 0.01665 ->
     /// 0.01005 (10/995) move with the re-shaped dynamics but stay under the 0.1 floor
-    /// (known gaps: the expired-short energy budget dominates — median closest approach
+    /// (known gaps: the expired-short energy budget dominates - median closest approach
     /// 495 m / 963 m). <b>The R-27 is a dead weapon at 100 seeds again</b> (0 kills / 785
-    /// shots — its one F5 damaging hit of 711 did not survive the I1 RNG reshuffle; the
+    /// shots - its one F5 damaging hit of 711 did not survive the I1 RNG reshuffle; the
     /// C1/C2/C7 dynamics-dependence, now tripping the dead-weapon guard at this cadence).
-    /// The gun Pk holds (0.00302 → 0.00301, 291/96 769, inside the 1/200 anchor ceiling).
+    /// The gun Pk holds (0.00302 -> 0.00301, 291/96 769, inside the 1/200 anchor ceiling).
     /// Three modern Pk anchors still fail in kind (the terminal Pk roll + the expired-short
-    /// energy budget — decision point 2 keeps them as known-gap canaries). 94W / 4L / 2T by
-    /// kills. The same ±20% rule, character-preserving, on the new baseline.
+    /// energy budget - decision point 2 keeps them as known-gap canaries). 94W / 4L / 2T by
+    /// kills. The same +/-20% rule, character-preserving, on the new baseline.
     /// </summary>
     public static readonly EngagementBands F16vMig29 = new()
     {
         Engagement = "F16vMig29",
-        BlueKillRate = new Band { Min = 2.912, Max = 4.368 },    // baseline 3.64 (±20%)
-        RedKillRate = new Band { Min = 0, Max = 1.032 },          // baseline 0.86 (0 floor: a more lopsided F-16 win is not a regression; 1.2× ceiling)
-        MinKillRatio = 1.5,                                      // baseline 4.23 (a decisive F-16 edge; the documented ≥2× anchor passes; no upper bound)
+        BlueKillRate = new Band { Min = 2.912, Max = 4.368 },    // baseline 3.64 (+/-20%)
+        RedKillRate = new Band { Min = 0, Max = 1.032 },          // baseline 0.86 (0 floor: a more lopsided F-16 win is not a regression; 1.2x ceiling)
+        MinKillRatio = 1.5,                                      // baseline 4.23 (a decisive F-16 edge; the documented >=2x anchor passes; no upper bound)
         BlueMustNotLose = true,
-        TimeToFirstKill = new Band { Min = 325.36, Max = 488.04 }, // baseline 406.7 s (±20%)
+        TimeToFirstKill = new Band { Min = 325.36, Max = 488.04 }, // baseline 406.7 s (+/-20%)
         WeaponPk = new Dictionary<string, Band>
         {
-            ["AIM-120D"] = new Band { Min = 0.082875, Max = 0.124313 }, // baseline 0.103594 (98/946; ±20%) — the I1 location roll + subsystem damage reshape the endgame; the measured Pk still clears the ≥0.1 anchor (0.1036 ≥ 0.1), though now marginally (the band floor sits below the anchor floor)
-            ["R-27"] = new Band { Min = 0, Max = 0.02 },               // baseline 0 kills (0/785) — 0 baseline, so the ceiling stays fixed; the dead-weapon guard fires at 100 seeds now (its one F5 damaging hit of 711 did not survive the I1 RNG reshuffle — the C1/C2/C7 dynamics-dependence)
-            ["R-73"] = new Band { Min = 0.00804, Max = 0.01206 },     // baseline 0.01005 (10/995; ±20%)
-            ["AIM-9X"] = new Band { Min = 0.052241, Max = 0.078361 }, // baseline 0.065301 (51/781; ±20%)
-            ["gun"] = new Band { Min = 0.002406, Max = 0.003609 },    // baseline 0.003007 (291/96769; ±20%)
+            ["AIM-120D"] = new Band { Min = 0.082875, Max = 0.124313 }, // baseline 0.103594 (98/946; +/-20%) - the I1 location roll + subsystem damage reshape the endgame; the measured Pk still clears the >=0.1 anchor (0.1036 >= 0.1), though now marginally (the band floor sits below the anchor floor)
+            ["R-27"] = new Band { Min = 0, Max = 0.02 },               // baseline 0 kills (0/785) - 0 baseline, so the ceiling stays fixed; the dead-weapon guard fires at 100 seeds now (its one F5 damaging hit of 711 did not survive the I1 RNG reshuffle - the C1/C2/C7 dynamics-dependence)
+            ["R-73"] = new Band { Min = 0.00804, Max = 0.01206 },     // baseline 0.01005 (10/995; +/-20%)
+            ["AIM-9X"] = new Band { Min = 0.052241, Max = 0.078361 }, // baseline 0.065301 (51/781; +/-20%)
+            ["gun"] = new Band { Min = 0.002406, Max = 0.003609 },    // baseline 0.003007 (291/96769; +/-20%)
         },
     };
 
     /// <summary>
-    /// Spitfire vs Bf 109 (WWII dogfight) — the gun-only engagement, baseline <b>near-identical
+    /// Spitfire vs Bf 109 (WWII dogfight) - the gun-only engagement, baseline <b>near-identical
     /// across the I1 epoch boundary</b> (100 seeds): the Spitfire destroys 362, the Bf 109 208
-    /// (kill ratio 1.74 — still inside the near-parity anchor). I1 couples to this leg only
-    /// through the <b>gun</b> — the props carry no missiles — but the coupling is not
+    /// (kill ratio 1.74 - still inside the near-parity anchor). I1 couples to this leg only
+    /// through the <b>gun</b> - the props carry no missiles - but the coupling is not
     /// trivial: a gun hit now rolls a subsystem location too (Guns route through the same
     /// <c>Lethality.ApplyDamage</c>), so a round can wound the engine (less thrust), the
-    /// controls or the pilot (loss → the crash; injury → the G/SA penalty). The kill tallies
-    /// move by a kill (363/208 → 362/208, ratio 1.75 → 1.74), the gun Pk by a hair
-    /// (0.00117 → 0.00116), and the TTFK by a second (58.5 → 57.8 s — still under the 60 s
+    /// controls or the pilot (loss -> the crash; injury -> the G/SA penalty). The kill tallies
+    /// move by a kill (363/208 -> 362/208, ratio 1.75 -> 1.74), the gun Pk by a hair
+    /// (0.00117 -> 0.00116), and the TTFK by a second (58.5 -> 57.8 s - still under the 60 s
     /// anchor floor: the pass-geometry limit the C2 design-space sweep measured, the leg's
     /// last failing anchor and its only known-gap canary under decision point 2). The
-    /// <b>attrition split shifts systematically</b>, though — crashes 346/130 → 320/115 and
-    /// landings 98/233 → 117/268: the fuel burn rides the live thrust (the G3 TSFC model,
+    /// <b>attrition split shifts systematically</b>, though - crashes 346/130 -> 320/115 and
+    /// landings 98/233 -> 117/268: the fuel burn rides the live thrust (the G3 TSFC model,
     /// unchanged), so a wounded engine sips less fuel and more aircraft reach base to land
-    /// instead of fuel-exhaustion crashing — I1's first measured second-order effect, and
+    /// instead of fuel-exhaustion crashing - I1's first measured second-order effect, and
     /// the model's own design producing it with no new tuning. The leg's character is
-    /// unchanged — near-parity, guns-only, decisive 100/100. The baseline last <i>moved</i>
-    /// at Phase 4 (G3) — the first
+    /// unchanged - near-parity, guns-only, decisive 100/100. The baseline last <i>moved</i>
+    /// at Phase 4 (G3) - the first
     /// time since C2's marginal-hit gun damage (a round's damage scales with how close its
-    /// path came, so the gun Pk fell 0.00201 → 0.00125 and the 1/600 anchor closed). G3's
-    /// props' new burn (shaft power × throttle, no altitude
-    /// factor — a supercharged engine holds rated power) re-shapes the fuel story, and the
-    /// attrition split re-shapes with it — 164/17 crashes → 346/130 and 213/395 landings
-    /// → 98/233 (fuel exhaustion now crashes more, lands fewer: the old blanket 0.55+0.45ρ
-    /// factor kept the props wetter at altitude than the rated-power burn does) — while the
-    /// kills rise slightly (349/207 → 363/208, ratio 1.69 → 1.75) and every battle still
-    /// ends decisively (100/100). The gun Pk moves with the re-shaped dynamics (0.00125 →
-    /// 0.00117 — 571 kills on 489 496 rounds, ~857 rounds/kill, inside the 1/600 ceiling
+    /// path came, so the gun Pk fell 0.00201 -> 0.00125 and the 1/600 anchor closed). G3's
+    /// props' new burn (shaft power x throttle, no altitude
+    /// factor - a supercharged engine holds rated power) re-shapes the fuel story, and the
+    /// attrition split re-shapes with it - 164/17 crashes -> 346/130 and 213/395 landings
+    /// -> 98/233 (fuel exhaustion now crashes more, lands fewer: the old blanket 0.55+0.45ρ
+    /// factor kept the props wetter at altitude than the rated-power burn does) - while the
+    /// kills rise slightly (349/207 -> 363/208, ratio 1.69 -> 1.75) and every battle still
+    /// ends decisively (100/100). The gun Pk moves with the re-shaped dynamics (0.00125 ->
+    /// 0.00117 - 571 kills on 489 496 rounds, ~857 rounds/kill, inside the 1/600 ceiling
     /// and the published spread: 7.7 mm ~608 best case, 30 cal ~4500). The TTFK holds near
-    /// the floor (57.7 → 58.5 s). The
-    /// direction pin stays retired (the near-parity engagement has no banded side — the
-    /// edge has flipped on both sides across the baselines: 1.71 → 0.92 → 1.16 → 1.22 →
-    /// 1.34 → 1.48 → 1.69 → 1.75 → 1.74); the kill-rate bands (±20% each) and the gun Pk band
-    /// carry the regression detection. The same ±20% rule, character-preserving, on the
+    /// the floor (57.7 -> 58.5 s). The
+    /// direction pin stays retired (the near-parity engagement has no banded side - the
+    /// edge has flipped on both sides across the baselines: 1.71 -> 0.92 -> 1.16 -> 1.22 ->
+    /// 1.34 -> 1.48 -> 1.69 -> 1.75 -> 1.74); the kill-rate bands (+/-20% each) and the gun Pk band
+    /// carry the regression detection. The same +/-20% rule, character-preserving, on the
     /// new baseline.
     /// </summary>
     public static readonly EngagementBands SpitfirevBf109 = new()
     {
         Engagement = "SpitfirevBf109",
-        BlueKillRate = new Band { Min = 2.896, Max = 4.344 },     // baseline 3.62 (±20%)
-        RedKillRate = new Band { Min = 1.664, Max = 2.496 },      // baseline 2.08 (±20% — unchanged from F5: 208/100 both)
+        BlueKillRate = new Band { Min = 2.896, Max = 4.344 },     // baseline 3.62 (+/-20%)
+        RedKillRate = new Band { Min = 1.664, Max = 2.496 },      // baseline 2.08 (+/-20% - unchanged from F5: 208/100 both)
         MinKillRatio = 1.0,                                     // baseline 1.74 (a slight Spitfire edge inside the near-parity band: no decisiveness requirement; the kill-rate bands bound the ratio)
         BlueMustNotLose = false,                                // the edge is a slight Spitfire parity (362 vs 208 kills; 74 of 100 battles Spitfire-won, 12 Bf 109-won), but the pin stays retired: the near-parity engagement has no banded side, and the edge has flipped on both sides across the baselines
-        TimeToFirstKill = new Band { Min = 46.24, Max = 69.36 },  // baseline 57.8 s (±20%)
+        TimeToFirstKill = new Band { Min = 46.24, Max = 69.36 },  // baseline 57.8 s (+/-20%)
         WeaponPk = new Dictionary<string, Band>
         {
-            ["gun"] = new Band { Min = 0.000926, Max = 0.001389 }, // baseline 0.00116 (570/492416; ±20% — six decimals so the band does not round away)
+            ["gun"] = new Band { Min = 0.000926, Max = 0.001389 }, // baseline 0.00116 (570/492416; +/-20% - six decimals so the band does not round away)
         },
     };
 
     /// <summary>
-    /// F-22 vs Su-35S (stealth BVR) — the Track I epoch baseline (I1, subsystem damage): the
+    /// F-22 vs Su-35S (stealth BVR) - the Track I epoch baseline (I1, subsystem damage): the
     /// F-22 destroys 464, the Su-35 115 (kill ratio 4.03, 100 seeds). I1's location model
-    /// reshapes this leg too — the F-22's edge holds (440/104 → 464/115, ratio 4.23 → 4.03 —
+    /// reshapes this leg too - the F-22's edge holds (440/104 -> 464/115, ratio 4.23 -> 4.03 -
     /// both sides kill more as the re-shaped fight runs longer, the Su-35's wounded jets
-    /// losing thrust/radar but still landing their own), the decisive ends ease (27 → 19), and
-    /// the mission kills appear (crashes 12/9 — the engine-loss glide/eject and the
-    /// controls/pilot crashes I1 adds). <b>The AIM-120D ≥0.1 anchor holds</b>: 0.15633 →
-    /// 0.15324 (175/1142 — the I1 reshuffle barely touches it; still well over the floor).
-    /// The other missiles hold under the 0.1 floor: the AIM-9X 0.05802 → 0.05798 (65/1121),
-    /// the R-73 0.01586 → 0.01677 (21/1252), the R-77 0.03815 → 0.03725 (53/1423) — known
+    /// losing thrust/radar but still landing their own), the decisive ends ease (27 -> 19), and
+    /// the mission kills appear (crashes 12/9 - the engine-loss glide/eject and the
+    /// controls/pilot crashes I1 adds). <b>The AIM-120D >=0.1 anchor holds</b>: 0.15633 ->
+    /// 0.15324 (175/1142 - the I1 reshuffle barely touches it; still well over the floor).
+    /// The other missiles hold under the 0.1 floor: the AIM-9X 0.05802 -> 0.05798 (65/1121),
+    /// the R-73 0.01586 -> 0.01677 (21/1252), the R-77 0.03815 -> 0.03725 (53/1423) - known
     /// gaps (decision point 2): the expired-short energy budget (median closest approach
-    /// 477–948 m) and the terminal Pk roll are the limiters. The gun Pk holds (0.00223 →
-    /// 0.00246, 265/107 657 — inside the ≤1/200 anchor). Three missile Pk anchors still fail
+    /// 477-948 m) and the terminal Pk roll are the limiters. The gun Pk holds (0.00223 ->
+    /// 0.00246, 265/107 657 - inside the &lt;=1/200 anchor). Three missile Pk anchors still fail
     /// in kind (decision point 2 keeps them as known-gap canaries). 94W / 3L / 3T by kills.
-    /// The same ±20% rule, character-preserving, on the new baseline; every weapon kills in
-    /// the baseline, so all five get ±20% bands.
+    /// The same +/-20% rule, character-preserving, on the new baseline; every weapon kills in
+    /// the baseline, so all five get +/-20% bands.
     /// </summary>
     public static readonly EngagementBands F22vSu35 = new()
     {
         Engagement = "F22vSu35",
-        BlueKillRate = new Band { Min = 3.712, Max = 5.568 },       // baseline 4.64 (±20%)
-        RedKillRate = new Band { Min = 0, Max = 1.38 },             // baseline 1.15 (0 floor: a more lopsided F-22 win is not a regression; 1.2× ceiling)
+        BlueKillRate = new Band { Min = 3.712, Max = 5.568 },       // baseline 4.64 (+/-20%)
+        RedKillRate = new Band { Min = 0, Max = 1.38 },             // baseline 1.15 (0 floor: a more lopsided F-22 win is not a regression; 1.2x ceiling)
         MinKillRatio = 1.5,                                      // baseline 4.03 (a clear F-22 edge; no upper bound)
         BlueMustNotLose = true,
-        TimeToFirstKill = new Band { Min = 348.4, Max = 522.6 },   // baseline 435.5 s (±20%)
+        TimeToFirstKill = new Band { Min = 348.4, Max = 522.6 },   // baseline 435.5 s (+/-20%)
         WeaponPk = new Dictionary<string, Band>
         {
-            ["AIM-120D"] = new Band { Min = 0.122592, Max = 0.183888 }, // baseline 0.15324 (175/1142; ±20%) — the I1 reshuffle holds it well over the ≥0.1 anchor (closed)
-            ["R-77"] = new Band { Min = 0.029796, Max = 0.044694 },       // baseline 0.037245 (53/1423; ±20%)
-            ["R-73"] = new Band { Min = 0.013419, Max = 0.020128 },     // baseline 0.016773 (21/1252; ±20%)
-            ["AIM-9X"] = new Band { Min = 0.046387, Max = 0.069581 },   // baseline 0.057984 (65/1121; ±20%)
-            ["gun"] = new Band { Min = 0.001969, Max = 0.002954 },      // baseline 0.002462 (265/107657; ±20%) — inside the ≤1/200 anchor
+            ["AIM-120D"] = new Band { Min = 0.122592, Max = 0.183888 }, // baseline 0.15324 (175/1142; +/-20%) - the I1 reshuffle holds it well over the >=0.1 anchor (closed)
+            ["R-77"] = new Band { Min = 0.029796, Max = 0.044694 },       // baseline 0.037245 (53/1423; +/-20%)
+            ["R-73"] = new Band { Min = 0.013419, Max = 0.020128 },     // baseline 0.016773 (21/1252; +/-20%)
+            ["AIM-9X"] = new Band { Min = 0.046387, Max = 0.069581 },   // baseline 0.057984 (65/1121; +/-20%)
+            ["gun"] = new Band { Min = 0.001969, Max = 0.002954 },      // baseline 0.002462 (265/107657; +/-20%) - inside the <=1/200 anchor
         },
     };
 
     /// <summary>
-    /// F-15EX strike package vs SAM network (SEAD, C5) — the C4 engagement with the named
+    /// F-15EX strike package vs SAM network (SEAD, C5) - the C4 engagement with the named
     /// HARM content (AGM-88C/E, Kh-31P) instead of the placeholder ARM, re-measured at the
-    /// Phase 5 epoch boundary (the character is unchanged from Phase 4 — the F-track does not
+    /// Phase 5 epoch boundary (the character is unchanged from Phase 4 - the F-track does not
     /// move it: the ARMs target ground emitters, no aircraft-decoy path). The character is
     /// still <b>stand-off suppression</b>: the
-    /// salvo (8 jets × 4 ARMs, the 20 s per-emitter cooldown) goes out at stand-off range
-    /// — the AGM-88's seeker range equals its launch range (the C4 reachability fix) at
-    /// Mach 2.5 — the first AGM-88C kills the fixed battery while the package is still
+    /// salvo (8 jets x 4 ARMs, the 20 s per-emitter cooldown) goes out at stand-off range
+    /// - the AGM-88's seeker range equals its launch range (the C4 reachability fix) at
+    /// Mach 2.5 - the first AGM-88C kills the fixed battery while the package is still
     /// outside its envelope, and the battery never fires (0 of 8 missiles across the 100
-    /// seeds), so the Red kill rate is 0 — the [0, 0] pin of the one-sidedness (the
+    /// seeds), so the Red kill rate is 0 - the [0, 0] pin of the one-sidedness (the
     /// structural Blue [0, 0] analogue: a 0 baseline pins, it does not widen). No aircraft
-    /// kill in any battle → no time-to-first-kill to band (dropped, not zeroed). The
-    /// ground-kill rate is unchanged (1.0 sites/battle — the EW radar and the roaming
+    /// kill in any battle -> no time-to-first-kill to band (dropped, not zeroed). The
+    /// ground-kill rate is unchanged (1.0 sites/battle - the EW radar and the roaming
     /// mobile SAM survive; the fixed battery is the one emitter the route kills) and the
     /// loss exchange stays loss-free (the loss-exchange anchor passes). But the *ending*
     /// moved: G3's burn/bingo re-shape (TSFC-driven burn, the derived mass, the bingo-fuel
     /// reading the new military fuel flow) pulls the dry-wing RTB off the C5 ~4174 s
-    /// stand-down — the decisive ends fall 100 → 0 (every battle now runs to the 45 000
-    /// tick cap with jets still flying) and the landings fall 800 → 287 (~2.9 per battle;
-    /// ~5.1 jets still flying at the cap). Phase 5 shifts the landings by one jet (287 → 286
-    /// — an F1/F2 flyout-timing cascade, not a lethality change: the AGM-88C 99/1600 and the
+    /// stand-down - the decisive ends fall 100 -> 0 (every battle now runs to the 45 000
+    /// tick cap with jets still flying) and the landings fall 800 -> 287 (~2.9 per battle;
+    /// ~5.1 jets still flying at the cap). Phase 5 shifts the landings by one jet (287 -> 286
+    /// - an F1/F2 flyout-timing cascade, not a lethality change: the AGM-88C 99/1600 and the
     /// AGM-88E 1/1600 tallies are identical), and landings are not banded, so it touches no
     /// check. The kills are still a 0-0 tie (0W/0L/100T) and
-    /// the suppression still works — what G3 moved is the *endgame timing*, the one C5
-    /// quantity that was never banded (the decisive-end counts are documented, not banded —
+    /// the suppression still works - what G3 moved is the *endgame timing*, the one C5
+    /// quantity that was never banded (the decisive-end counts are documented, not banded -
     /// this is the measurement, recorded not chased; a candidate follow-up observation).
-    /// The AGM-88C Pk (0.06188 — 99 kills / 1600 shots) holds the C4 band's effectiveness
+    /// The AGM-88C Pk (0.06188 - 99 kills / 1600 shots) holds the C4 band's effectiveness
     /// (the C5 0.0625 under the re-shaped dynamics; one battery's worth of salvo shifted
-    /// — see the E below). The AGM-88E fires 1600× with <b>1 kill</b> (1/1600 = 0.000625;
-    /// C5: 0 kills) — the salvo overkill shifted one shot: in one battle the battery did
+    /// - see the E below). The AGM-88E fires 1600x with <b>1 kill</b> (1/1600 = 0.000625;
+    /// C5: 0 kills) - the salvo overkill shifted one shot: in one battle the battery did
     /// not die to a C's first, and a re-targeted E found the still-live emitter and killed
-    /// it (that battle's C shots killed nothing — the 99 + 1 = 100 ground kills, one site
+    /// it (that battle's C shots killed nothing - the 99 + 1 = 100 ground kills, one site
     /// per battle either way). Still unbanded: the one kill is the same salvo-economics
     /// knife-edge C5 declined to pin (a 1-kill band would trip on any dynamics move), and
     /// the dead-weapon guard is silent via the kill itself now (not the TargetLost
-    /// exemption — which still covers the other 1599 shots' overkill). The Kh-31P never
+    /// exemption - which still covers the other 1599 shots' overkill). The Kh-31P never
     /// appears (Red fields no aircraft). The SAM band is dropped: the SAM never fires (the
-    /// Vietnam anchor becomes unmeasurable — a documented gap, not an anchor edit). All
-    /// 100 battles are 0-0 ties; the losses stay zero. The same ±20% rule on the new
+    /// Vietnam anchor becomes unmeasurable - a documented gap, not an anchor edit). All
+    /// 100 battles are 0-0 ties; the losses stay zero. The same +/-20% rule on the new
     /// baseline; the [0, 0] Red kill-rate band is the character pin (suppression must
-    /// work, losses must stay zero). Bombs: 0 released — the battle-level geometry is the
+    /// work, losses must stay zero). Bombs: 0 released - the battle-level geometry is the
     /// binding constraint (the 9 km-altitude ballistic solution drifts ~13 km downrange;
-    /// the route passes 4.5–46.6 km from the targets), the accepted caveat — the mechanism
+    /// the route passes 4.5-46.6 km from the targets), the accepted caveat - the mechanism
     /// is pinned by the unit canaries (BombTests).
     /// </summary>
     public static readonly EngagementBands F15ExvSamNetwork = new()
     {
         Engagement = "F15ExvSamNetwork",
-        BlueKillRate = new Band { Min = 0, Max = 0 },              // baseline 0.0 — structural: Red fields no aircraft, so Blue can never kill one (the one-sidedness pin)
-        RedKillRate = new Band { Min = 0, Max = 0 },               // baseline 0.0 (0 SAM kills / 100 battles) — stand-off suppression: the battery dies before the package enters its envelope (the C5 character pin; holds at the epoch boundary)
-        MinKillRatio = 1.0,                                        // no decisiveness requirement — the one-sided engagement has no kill-ratio to band (Blue 0 / Red 0)
-        BlueMustNotLose = false,                                   // the strike mission is not a dominance pin — the loss-exchange anchor (aircraft lost per site destroyed) carries the realism check
-        TimeToFirstKill = null,                                    // no aircraft kill in any battle (stand-off suppression) — unmeasurable, dropped (C5)
-        GroundKillRate = new Band { Min = 0.8, Max = 1.2 },        // baseline 1.0 sites/battle (the SEAD mission metric; unchanged from C4 — the EW radar + mobile SAM survive)
+        BlueKillRate = new Band { Min = 0, Max = 0 },              // baseline 0.0 - structural: Red fields no aircraft, so Blue can never kill one (the one-sidedness pin)
+        RedKillRate = new Band { Min = 0, Max = 0 },               // baseline 0.0 (0 SAM kills / 100 battles) - stand-off suppression: the battery dies before the package enters its envelope (the C5 character pin; holds at the epoch boundary)
+        MinKillRatio = 1.0,                                        // no decisiveness requirement - the one-sided engagement has no kill-ratio to band (Blue 0 / Red 0)
+        BlueMustNotLose = false,                                   // the strike mission is not a dominance pin - the loss-exchange anchor (aircraft lost per site destroyed) carries the realism check
+        TimeToFirstKill = null,                                    // no aircraft kill in any battle (stand-off suppression) - unmeasurable, dropped (C5)
+        GroundKillRate = new Band { Min = 0.8, Max = 1.2 },        // baseline 1.0 sites/battle (the SEAD mission metric; unchanged from C4 - the EW radar + mobile SAM survive)
         WeaponPk = new Dictionary<string, Band>
         {
-            ["AGM-88C"] = new Band { Min = 0.0495, Max = 0.07425 }, // baseline 0.061875 (99/1600; ±20%) — the C4 ARM band survives the re-key and the epoch (the same effectiveness under its real name)
+            ["AGM-88C"] = new Band { Min = 0.0495, Max = 0.07425 }, // baseline 0.061875 (99/1600; +/-20%) - the C4 ARM band survives the re-key and the epoch (the same effectiveness under its real name)
         },
     };
 
     /// <summary>
-    /// F/A-18F strike package vs surface group (naval strike, I2) — the naval-strike half
+    /// F/A-18F strike package vs surface group (naval strike, I2) - the naval-strike half
     /// of C4, measured at the Track I epoch (the second I unit, after I1). The character:
-    /// <b>a stand-off salvo that buys one hull — at the price of the package's edge</b>.
+    /// <b>a stand-off salvo that buys one hull - at the price of the package's edge</b>.
     /// The package launches its AShMs from stand-off (the 120 km envelope) and the whole
     /// 16-round salvo commits on the <i>nearest</i> hull (the side action's best-contact
-    /// scan does not re-target while a ship lives): the corvette sinks — <b>exactly one
-    /// ship per battle at both cadences</b> (100/100, 20/20) — while the rest of the
+    /// scan does not re-target while a ship lives): the corvette sinks - <b>exactly one
+    /// ship per battle at both cadences</b> (100/100, 20/20) - while the rest of the
     /// defended group survives (the overkill tail dies on the corpse: 1 467 of the 1 600
     /// shots the gate predicted to hit expire short of the fuze gate; the 133 that close on
-    /// it yield 100 damaging hits — all inside the lethal radius, which equals the 30 m
+    /// it yield 100 damaging hits - all inside the lethal radius, which equals the 30 m
     /// proximity fuze, so every fuze success is a sink and no AShM wound class exists,
     /// Damaging = Kills = 100).
     /// The cost side is the defended sea area's teeth: the ships' area-defence SAMs (the
-    /// generic "SAM", 20 rounds — 8/4/8 — + the 60 s reload) shoot <b>3.34 jets per battle</b> — the
+    /// generic "SAM", 20 rounds - 8/4/8 - + the 60 s reload) shoot <b>3.34 jets per battle</b> - the
     /// package pays ~42% of its strength for the mission kill (the leg's RedKillRate is
     /// attrition, not an air fight). The Blue kill rate is the structural [0, 0] pin of
     /// the one-sidedness (Red fields no aircraft); the ship-kill rate is the mission
     /// metric. The ship SAM's Pk (0.0545, 334/6125) lands <b>inside</b> the published
-    /// Vietnam SA-2/SA-3 spread [0.009, 0.057] — the anchor closes at the nightly
-    /// cadence (it opens by 0.8% on the 20-seed slice — sampling scatter, the nightly
+    /// Vietnam SA-2/SA-3 spread [0.009, 0.057] - the anchor closes at the nightly
+    /// cadence (it opens by 0.8% on the 20-seed slice - sampling scatter, the nightly
     /// run is the authority). The AGM-84D is banded, not anchored: the Falklands 1982
     /// air-launched Exocet record (5 fired / 3 hit / 2 sunk) is a hit record at n=5 whose
-    /// quantity mapping is ambiguous — cited qualitatively (docs/validation.md), the
+    /// quantity mapping is ambiguous - cited qualitatively (docs/validation.md), the
     /// dropped-SAM-band precedent governs. 0W / 96L / 4T by kills (the Red "wins" are the
-    /// attrition side's), 2 decisive ends, 12 crashes / 87 landings. The same ±20% rule,
+    /// attrition side's), 2 decisive ends, 12 crashes / 87 landings. The same +/-20% rule,
     /// character-preserving, on the measured baseline.
     /// </summary>
     public static readonly EngagementBands Fa18FvSurfaceGroup = new()
     {
         Engagement = "Fa18FvSurfaceGroup",
-        BlueKillRate = new Band { Min = 0, Max = 0 },              // baseline 0.0 — structural: Red fields no aircraft (the one-sidedness pin; holds at both cadences)
-        RedKillRate = new Band { Min = 2.672, Max = 4.008 },       // baseline 3.34 (±20%) — the ship-SAM attrition on the package (334/100 battles; the leg's cost side — a fifth of the sample lands at 3.55, in band)
-        MinKillRatio = 1.0,                                        // no decisiveness requirement — the one-sided engagement has no kill-ratio to band (Blue 0; the mission metric carries the check)
-        BlueMustNotLose = false,                                   // the strike mission is not a dominance pin — the ship-kill rate carries the mission check
-        TimeToFirstKill = new Band { Min = 329.44, Max = 494.16 }, // baseline 411.8 s (±20%) — the first kill is an aircraft kill: the ship SAMs' attrition (the salvo's sinks are not aircraft kills)
+        BlueKillRate = new Band { Min = 0, Max = 0 },              // baseline 0.0 - structural: Red fields no aircraft (the one-sidedness pin; holds at both cadences)
+        RedKillRate = new Band { Min = 2.672, Max = 4.008 },       // baseline 3.34 (+/-20%) - the ship-SAM attrition on the package (334/100 battles; the leg's cost side - a fifth of the sample lands at 3.55, in band)
+        MinKillRatio = 1.0,                                        // no decisiveness requirement - the one-sided engagement has no kill-ratio to band (Blue 0; the mission metric carries the check)
+        BlueMustNotLose = false,                                   // the strike mission is not a dominance pin - the ship-kill rate carries the mission check
+        TimeToFirstKill = new Band { Min = 329.44, Max = 494.16 }, // baseline 411.8 s (+/-20%) - the first kill is an aircraft kill: the ship SAMs' attrition (the salvo's sinks are not aircraft kills)
         GroundKillRate = null,                                     // no ground units (the naval leg)
-        ShipKillRate = new Band { Min = 0.8, Max = 1.2 },          // baseline 1.0 ships/battle (±20%) — the mission metric: the salvo buys exactly one hull per battle (deterministic at both cadences: 100/100, 20/20)
+        ShipKillRate = new Band { Min = 0.8, Max = 1.2 },          // baseline 1.0 ships/battle (+/-20%) - the mission metric: the salvo buys exactly one hull per battle (deterministic at both cadences: 100/100, 20/20)
         WeaponPk = new Dictionary<string, Band>
         {
-            ["AGM-84D"] = new Band { Min = 0.05, Max = 0.075 },     // baseline 0.0625 (100/1600; ±20%) — every damaging hit sinks (Damaging = Kills = 100: lethal radius = the 30 m proximity fuze, no wound class); the dilution is the short-expiry tail (1 467/1 600). Identical at both cadences (the salvo's geometry is fixed)
-            ["SAM"] = new Band { Min = 0.043624, Max = 0.065437 },  // baseline 0.054531 (334/6125; ±20%, rounded outward) — the ship SAM's area-defence Pk; inside the Vietnam anchor at the nightly cadence (the subset's 0.0575 opens it by 0.8% — sampling scatter)
+            ["AGM-84D"] = new Band { Min = 0.05, Max = 0.075 },     // baseline 0.0625 (100/1600; +/-20%) - every damaging hit sinks (Damaging = Kills = 100: lethal radius = the 30 m proximity fuze, no wound class); the dilution is the short-expiry tail (1 467/1 600). Identical at both cadences (the salvo's geometry is fixed)
+            ["SAM"] = new Band { Min = 0.043624, Max = 0.065437 },  // baseline 0.054531 (334/6125; +/-20%, rounded outward) - the ship SAM's area-defence Pk; inside the Vietnam anchor at the nightly cadence (the subset's 0.0575 opens it by 0.8% - sampling scatter)
         },
     };
 

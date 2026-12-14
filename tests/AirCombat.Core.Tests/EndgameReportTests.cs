@@ -11,7 +11,7 @@ namespace AirCombat.Core.Tests;
 /// rounds carry none; the fuze outcomes carry the Pk the roll was tested against; the
 /// aspect is in [0, π]) and the aggregate's job on synthetic records: classify every loss
 /// reason, summarise the fuze-class geometry (median miss / Pk / peak G, aspect split) and
-/// the expired-class closest approach — the evidence F1–F4's abort clauses are keyed to
+/// the expired-class closest approach - the evidence F1-F4's abort clauses are keyed to
 /// (the review's claim is kinematics, not guidance; this is what proves or disproves it).
 /// The report is a pure function of the shot records: deterministic, never in the sim loop.
 /// </summary>
@@ -57,7 +57,7 @@ public class EndgameReportTests
             s => Assert.NotNull(s.Endgame!.MinDistance));
 
         // The geometry is honest: the aspect is an angle in [0, π], and the geometry
-        // fields are null together (no target resolved at resolution ⇒ none of them).
+        // fields are null together (no target resolved at resolution => none of them).
         Assert.All(missiles, s =>
         {
             if (s.Endgame!.Aspect is { } a)
@@ -73,8 +73,8 @@ public class EndgameReportTests
     [Fact]
     public void The_Endgame_Aggregate_Is_A_Pure_Function_Of_The_Battle()
     {
-        // The report is a deterministic function of the shot records (same seed ⇒ same
-        // records ⇒ same aggregate ⇒ same rendered lines).
+        // The report is a deterministic function of the shot records (same seed => same
+        // records => same aggregate => same rendered lines).
         var a = EndgameReport.From(Run(CanonicalEngagements.F16vMig29, seed: 77, ticks: CanonicalEngagements.F16vMig29.MaxTicks).ShotRecords);
         var b = EndgameReport.From(Run(CanonicalEngagements.F16vMig29, seed: 77, ticks: CanonicalEngagements.F16vMig29.MaxTicks).ShotRecords);
 
@@ -98,17 +98,17 @@ public class EndgameReportTests
         Assert.Equal(0, aggregate.ShotRecords.Count(s => s.WeaponName != "gun" && s.Endgame is null));
     }
 
-    // --- the classification (synthetic records — the report needs no sim) -----
+    // --- the classification (synthetic records - the report needs no sim) -----
 
     [Fact]
     public void Synthetic_Shots_Classify_Every_Loss_Reason_And_Summarise_The_Geometry()
     {
         // One record per loss mode, hand-built (the report is a pure function of the
-        // records — no battle needed). The geometry is chosen so every median / mean /
+        // records - no battle needed). The geometry is chosen so every median / mean /
         // aspect bin below is exactly derivable by hand.
         var shots = new List<Shot>
         {
-            // AIM-120D: the fuze class (a kill, a wound, two Pk failures — one pitbull).
+            // AIM-120D: the fuze class (a kill, a wound, two Pk failures - one pitbull).
             new(10, "AIM-120D", 1, Faction.Blue, 50, Faction.Red, ShotOutcome.Kill, false, true, 12, null,
                 new Endgame(30, 4.0, 0.5, 600, 0.02, 0.55, false)),
             new(20, "AIM-120D", 1, Faction.Blue, 50, Faction.Red, ShotOutcome.Hit, false, true, 8, null,
@@ -129,13 +129,13 @@ public class EndgameReportTests
             // AIM-9X: a decoyed Pk failure.
             new(90, "AIM-9X", 2, Faction.Blue, 51, Faction.Red, ShotOutcome.Miss, true, true, 18, null,
                 new Endgame(20, 7.0, 0.3, 500, 0.01, 0.30, false)),
-            // A gun round: no endgame model — out of the report's scope.
+            // A gun round: no endgame model - out of the report's scope.
             new(100, "gun", 1, Faction.Blue, 50, Faction.Red, ShotOutcome.Hit, false, false, 5, null),
         };
 
         var report = EndgameReport.From(shots);
 
-        // AIM-120D: 8 shots — 1 kill, 1 wound, 2 Pk failures, 2 expired (Expired +
+        // AIM-120D: 8 shots - 1 kill, 1 wound, 2 Pk failures, 2 expired (Expired +
         // OutOfEnergy), 1 left-area, 1 terrain; 2 pitbull (the two flags are orthogonal
         // to the loss classes).
         var d = report.Weapons.Single(w => w.Weapon == "AIM-120D");
@@ -149,8 +149,8 @@ public class EndgameReportTests
         Assert.Equal(0, d.Decoyed);
         Assert.Equal(2, d.Pitbull);
 
-        // The fuze class (the 4 shots that closed to the gate): miss 12/8/25/35 →
-        // median 18.5; Pk 0.55/0.70/0.15/0.25 → median 0.40; G 4.0/3.0/6.0/5.0 →
+        // The fuze class (the 4 shots that closed to the gate): miss 12/8/25/35 ->
+        // median 18.5; Pk 0.55/0.70/0.15/0.25 -> median 0.40; G 4.0/3.0/6.0/5.0 ->
         // mean 4.5; aspect 0.5 head-on, 1.0 beam, 2.8 + 3.0 tail.
         Assert.Equal(18.5, d.MedianMissAtFuze!.Value, 9);
         Assert.Equal(0.40, d.MedianPkAtFuze!.Value, 9);
@@ -159,10 +159,10 @@ public class EndgameReportTests
         Assert.Equal(1, d.BeamAspect);
         Assert.Equal(2, d.TailAspect);
 
-        // The expired class: closest approaches 1200/800 → median 1000.
+        // The expired class: closest approaches 1200/800 -> median 1000.
         Assert.Equal(1000.0, d.MedianClosestApproach!.Value, 9);
 
-        // AIM-9X: the decoyed failure — decoy counted, head-on fuze geometry.
+        // AIM-9X: the decoyed failure - decoy counted, head-on fuze geometry.
         var x = report.Weapons.Single(w => w.Weapon == "AIM-9X");
         Assert.Equal(1, x.Shots);
         Assert.Equal(1, x.PkFailures);
@@ -194,7 +194,7 @@ public class EndgameReportTests
     public void An_Aggregate_With_No_Missile_Shots_Says_So()
     {
         // The WWII leg is guns only: there is no endgame model to report, and the honest
-        // output is the explanatory line — not a table of zeros.
+        // output is the explanatory line - not a table of zeros.
         var report = EndgameReport.From([]);
         Assert.Equal(0, report.TotalShots);
         var lines = EndgameReport.Render(report);

@@ -11,7 +11,7 @@ namespace AirCombat.Core.AI;
 /// when its geometry/energy condition actually holds.
 ///
 /// <para><b>Honest sensing.</b> The target reference (the <c>targetPos</c>/<c>targetVel</c>
-/// passed to <see cref="Of"/>) is the caller's *estimate* — a sensor contact's or a MAW's —
+/// passed to <see cref="Of"/>) is the caller's *estimate* - a sensor contact's or a MAW's -
 /// never the target's true state. The state is a pure function of its inputs (no RNG, no
 /// sim access), so it is deterministic and unit-testable in isolation.</para>
 /// </summary>
@@ -24,7 +24,7 @@ public readonly struct BfmState
     /// Signed horizontal angle from own *heading* (the nose) to the line to the reference
     /// (rad, + = to the right, wrapped to (-π, π]). This is the turn-geometry angle: it
     /// tells the pilot which way to turn. (In this flight model the horizontal velocity
-    /// always follows the heading — a coordinated turn — so it equals the horizontal part
+    /// always follows the heading - a coordinated turn - so it equals the horizontal part
     /// of <see cref="AngleOff"/>; the two differ only through the climb component.)
     /// </summary>
     public double Aspect { get; init; }
@@ -32,7 +32,7 @@ public readonly struct BfmState
     /// <summary>
     /// The angle between own *velocity vector* (the energy vector, 3D) and the line to
     /// the reference (rad, 0..π): 0 = head-on, π/2 = beam, π = tail-chase. This is the
-    /// classic BFM angle-off — the geometry that decides whether the pilot is gaining or
+    /// classic BFM angle-off - the geometry that decides whether the pilot is gaining or
     /// losing the fight. It is unsigned: the turn direction comes from <see cref="Aspect"/>
     /// and the vertical from <see cref="Elevation"/>.
     /// </summary>
@@ -56,22 +56,22 @@ public readonly struct BfmState
     /// Cross-track rate, m/s: the component of the relative velocity perpendicular to the
     /// line of sight (in the horizontal plane), positive when the reference moves to the
     /// *right* of the line. Together with <see cref="ClosingRate"/> it sets the intercept
-    /// lead angle (Atan2(cross-track, closing)) — how far ahead of the reference's current
+    /// lead angle (Atan2(cross-track, closing)) - how far ahead of the reference's current
     /// position the pilot must aim.
     /// </summary>
     public double CrossTrackRate { get; init; }
 
-    /// <summary>Specific energy Ps = v²/2 + g·h, J/kg (altitude above the origin).</summary>
+    /// <summary>Specific energy Ps = v^2/2 + g*h, J/kg (altitude above the origin).</summary>
     public double Ps { get; init; }
 
     /// <summary>The aircraft's corner speed at its current altitude, m/s (see <see cref="Aircraft.CornerSpeed"/>).</summary>
     public double CornerSpeed { get; init; }
 
     /// <summary>
-    /// Specific energy above the corner state, J/kg: ½·(v² − v_corner²) (at equal altitude
-    /// the g·h terms cancel, so only the kinetic part matters). Positive = excess energy
+    /// Specific energy above the corner state, J/kg: 1/2*(v^2 - v_corner^2) (at equal altitude
+    /// the g*h terms cancel, so only the kinetic part matters). Positive = excess energy
     /// to spend on turns and energy maneuvers; negative = at or below the corner, where a
-    /// hard turn would stall — the pilot must extend before it can turn hard.
+    /// hard turn would stall - the pilot must extend before it can turn hard.
     /// </summary>
     public double PsMargin { get; init; }
 
@@ -82,8 +82,8 @@ public readonly struct BfmState
     /// <summary>
     /// Compute the BFM state of <paramref name="self"/> relative to a target reference.
     /// <paramref name="targetPos"/> / <paramref name="targetVel"/> are the caller's
-    /// *estimates* of the target (a sensor contact's or a MAW's position/velocity) —
-    /// honest sensing, never truth. Pure function of its inputs (no RNG) → deterministic.
+    /// *estimates* of the target (a sensor contact's or a MAW's position/velocity) -
+    /// honest sensing, never truth. Pure function of its inputs (no RNG) -> deterministic.
     /// </summary>
     public static BfmState Of(Aircraft self, Vec3 targetPos, Vec3 targetVel)
     {
@@ -99,7 +99,7 @@ public readonly struct BfmState
 
         // Angle-off: the full 3D angle between the velocity vector (the energy vector) and
         // the line to the reference. A (near-)zero velocity or range makes the angle
-        // undefined; Acos of a clamped 0 dot product then yields π/2 (beam) — a neutral
+        // undefined; Acos of a clamped 0 dot product then yields π/2 (beam) - a neutral
         // value that neither turn nor climb logic can act on.
         var velDir = self.Velocity;
         var angleOff = Math.Acos(MathUtil.Clamp(
@@ -116,7 +116,7 @@ public readonly struct BfmState
         // Cross-track rate: the horizontal component of the relative velocity perpendicular
         // to the line of sight, + = the reference moving to the right of the line. The
         // line's right vector is the horizontal line direction rotated 90° clockwise
-        // ((x, y) → (y, -x): a northward line has east on its right). A (near-)vertical
+        // ((x, y) -> (y, -x): a northward line has east on its right). A (near-)vertical
         // line has no horizontal direction; fall back to the aircraft's own right vector
         // so the quantity stays well-defined directly above/below.
         var right = hDist > 1e-6
@@ -128,8 +128,8 @@ public readonly struct BfmState
         var v = self.Airspeed;
         var ps = 0.5 * v * v + FlightModel.G * self.Altitude;
 
-        // The energy margin above the corner state. At equal altitude the g·h terms
-        // cancel, so the margin is purely kinetic: ½·(v² − v_corner²).
+        // The energy margin above the corner state. At equal altitude the g*h terms
+        // cancel, so the margin is purely kinetic: 1/2*(v^2 - v_corner^2).
         var corner = self.CornerSpeed;
         var psMargin = 0.5 * (v * v - corner * corner);
 

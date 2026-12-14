@@ -35,7 +35,7 @@ public sealed class Bullet : IEntity
 
     /// <summary>
     /// The round's full damage. At resolution the damage is scaled by the marginal-hit
-    /// factor (C2 — <see cref="GunPhysics.MarginalHitFactor"/>): full inside the lethal
+    /// factor (C2 - <see cref="GunPhysics.MarginalHitFactor"/>): full inside the lethal
     /// radius, tapering linearly to zero at the sweep edge.
     /// </summary>
     public double Damage { get; set; } = 0.01;
@@ -57,7 +57,7 @@ public sealed class Bullet : IEntity
     /// <summary>Velocity vector (m/s).</summary>
     public Vec3 Velocity => Vel;
 
-    /// <summary>Always 0 — a bullet does not roll.</summary>
+    /// <summary>Always 0 - a bullet does not roll.</summary>
     public double Roll => 0.0;
 
     /// <summary>Pitch (rad, + = nose up), derived from the velocity vector.</summary>
@@ -79,15 +79,15 @@ public sealed class Bullet : IEntity
     /// <summary>Speed (m/s).</summary>
     public double Airspeed => Vel.Length;
 
-    /// <summary>Always 1 g — a bullet does not pull G.</summary>
+    /// <summary>Always 1 g - a bullet does not pull G.</summary>
     public double LoadFactor => 1.0;
 
-    /// <summary>Always 0 — a bullet has no angle of attack.</summary>
+    /// <summary>Always 0 - a bullet has no angle of attack.</summary>
     public double AngleOfAttack => 0.0;
 
     /// <summary>A gun round has no propellant after leaving the barrel.</summary>
     public double Fuel => 0.0;
 
-    /// <summary>Always <see cref="RadarState.Off"/> — a gun round has no radar.</summary>
+    /// <summary>Always <see cref="RadarState.Off"/> - a gun round has no radar.</summary>
     public RadarState RadarState => RadarState.Off;
 }

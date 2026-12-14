@@ -1,23 +1,23 @@
 namespace AirCombat.Frontend.Shared;
 
 /// <summary>
-/// The canonical tick loop (<c>frontend-shared-core.md</c> § Tick-loop contract): fixed
+/// The canonical tick loop (<c>frontend-shared-core.md</c> section Tick-loop contract): fixed
 /// 0.1 s <see cref="AirCombat.Core.BattleSimulation.Tick"/> steps driven by a display-link
-/// accumulator — rendering never drives the sim. The front-end calls <see cref="Advance"/>
+/// accumulator - rendering never drives the sim. The front-end calls <see cref="Advance"/>
 /// once per render frame with the frame's elapsed time; the loop returns how many sim ticks
 /// to run this frame, and <see cref="Alpha"/> exposes the sub-tick remainder for the renderer
 /// to interpolate positions between ticks (60 fps rendering, the sim stays at 10 Hz
 /// regardless of the render rate).
 ///
 /// <para>Death-spiral guard: if the renderer falls behind, the backlog is capped at
-/// <see cref="MaxStepsPerFrame"/> ticks per frame and the excess carry is dropped — the
+/// <see cref="MaxStepsPerFrame"/> ticks per frame and the excess carry is dropped - the
 /// battle loses time rather than freezing the frame loop trying to catch up. The sim itself
 /// stays deterministic: the sim's own 0.1 s steps are unaffected by the render rate, and the
 /// M1 input log records what the sim actually read at each tick.</para>
 /// </summary>
 public sealed class TickLoop
 {
-    /// <summary>The fixed sim step (seconds) — the <see cref="AirCombat.Core.BattleSimulation.Tick"/> cadence.</summary>
+    /// <summary>The fixed sim step (seconds) - the <see cref="AirCombat.Core.BattleSimulation.Tick"/> cadence.</summary>
     public const double StepSeconds = 0.1;
 
     /// <summary>
@@ -28,7 +28,7 @@ public sealed class TickLoop
 
     private double _carrySeconds;
 
-    /// <summary>The total sim steps run so far (diagnostic — the battle's own tick count is the authoritative one).</summary>
+    /// <summary>The total sim steps run so far (diagnostic - the battle's own tick count is the authoritative one).</summary>
     public long StepsRun { get; private set; }
 
     /// <summary>
@@ -60,7 +60,7 @@ public sealed class TickLoop
         if (steps == maxStepsPerFrame && _carrySeconds >= StepSeconds)
         {
             // The renderer fell behind: drop the excess backlog (keep a sub-step carry) so a
-            // stall does not cascade into a freeze — the battle loses time, the frame loop
+            // stall does not cascade into a freeze - the battle loses time, the frame loop
             // keeps rendering.
             _carrySeconds = StepSeconds * 0.5;
         }

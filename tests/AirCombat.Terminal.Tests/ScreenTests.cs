@@ -5,9 +5,9 @@ namespace AirCombat.Terminal.Tests;
 /// <summary>
 /// Tests for the console implementations of the front-end seam (<see cref="ConsoleScreen"/> /
 /// <see cref="ConsoleInput"/>). Only the safe, non-blocking members are exercised: the window
-/// size (always positive — the 110/24 fallback on redirected output, or the real size on a
+/// size (always positive - the 110/24 fallback on redirected output, or the real size on a
 /// terminal), the alternate-screen escape sequences, and the output passthrough.
-/// <see cref="ConsoleInput.ReadKeyChar"/> is deliberately untested — it blocks waiting for a
+/// <see cref="ConsoleInput.ReadKeyChar"/> is deliberately untested - it blocks waiting for a
 /// key, which would hang the test host.
 /// </summary>
 public class ScreenTests

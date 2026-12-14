@@ -11,17 +11,17 @@ namespace AirCombat.Core.Sensors;
 /// becomes everyone's.
 ///
 /// The link is not ideal (T3.2(e)): the faction picture a receiver merges is the one
-/// from <see cref="DatalinkPhysics.Latency"/> seconds ago (the link's one-way latency —
+/// from <see cref="DatalinkPhysics.Latency"/> seconds ago (the link's one-way latency -
 /// a shared track's position is stale by that much), each shared contact's quality is
-/// degraded by the range from the receiver to the target (the link's quality falloff —
+/// degraded by the range from the receiver to the target (the link's quality falloff -
 /// a far track is a faint one), and enemy jamming near the receiver loads the link so
 /// the whole shared picture arrives fainter (the degraded picture under jamming). The
 /// engagement picture (who has a live long-range missile on whom) is shared without
 /// delay: it is a coarse coordination signal, and a missile's flight time dwarfs the
 /// link latency.
 ///
-/// <para><b>Ordering is explicit (T3.4).</b> Every contact list this link produces — the
-/// per-aircraft picture and the faction-shared picture — is sorted by <see cref="Contact.TargetId"/>
+/// <para><b>Ordering is explicit (T3.4).</b> Every contact list this link produces - the
+/// per-aircraft picture and the faction-shared picture - is sorted by <see cref="Contact.TargetId"/>
 /// before it is handed to a consumer. The merge itself is an order-independent "best
 /// quality" reduction (so the *contact per target* is the same regardless of merge order),
 /// but the *order of the list* used to be whatever the backing <c>Dictionary</c> happened
@@ -36,7 +36,7 @@ public sealed class DataLink
 
     /// <summary>
     /// Per-faction ring buffer of the shared picture: one (time, picture) snapshot per
-    /// tick. A receiver merges the oldest snapshot still buffered — the faction's picture
+    /// tick. A receiver merges the oldest snapshot still buffered - the faction's picture
     /// as it was <see cref="DatalinkPhysics.Latency"/> seconds ago. Contacts are fresh
     /// objects every tick (the sensor systems rebuild them and never mutate an old
     /// one), so holding references to a past picture is safe: a buffered snapshot is
@@ -70,11 +70,11 @@ public sealed class DataLink
         _lastTime = time;
 
         // Precompute each faction's shared picture once per tick instead of re-merging it
-        // for every data-linked airframe: that turns the O(N²·C) per-airframe ally scan
-        // into O(N·C) (D3/D4 scale pass). The merge is an associative "best quality, first
+        // for every data-linked airframe: that turns the O(N^2*C) per-airframe ally scan
+        // into O(N*C) (D3/D4 scale pass). The merge is an associative "best quality, first
         // wins ties" reduction, and the contact key order (own, then allied, then ground)
         // is preserved, so each airframe's resulting Contacts list is identical to the
-        // old inline merge — same contacts, same order, same determinism.
+        // old inline merge - same contacts, same order, same determinism.
         var blueShared = BuildFactionPicture(Faction.Blue);
         var redShared = BuildFactionPicture(Faction.Red);
 
@@ -86,7 +86,7 @@ public sealed class DataLink
         // Rebuild the engagement picture from the live missile list (robust against
         // launch/resolve drift): a target is "engaged" by an airframe while that airframe
         // has a live long-range (radar-guided, air-launched) missile on it. Ground-launched
-        // SAMs and short-range IR shots don't count — the coordination is between airframes.
+        // SAMs and short-range IR shots don't count - the coordination is between airframes.
         // Keyed on OriginalTargetId (fixed at launch; a missile never retargets a different
         // airframe), so the picture is stable for the missile's whole flight.
         var engagedByLauncher = new Dictionary<int, HashSet<int>>();
@@ -132,13 +132,13 @@ public sealed class DataLink
             if (a.Model.HasDataLink)
             {
                 // The picture as it was when the link's oldest buffered snapshot was
-                // taken — Latency seconds ago (the one-way latency). Cold start: while
+                // taken - Latency seconds ago (the one-way latency). Cold start: while
                 // the battle is younger than the latency, the oldest snapshot is the
                 // freshest available, so the delay ramps up over the first second.
                 var shared = (a.Faction == Faction.Blue ? _blue : _red).Peek().Picture;
                 // Enemy jamming near the receiver loads the link (T3.2(e)): every shared
                 // contact it delivers arrives fainter by the same factor (the jamming is
-                // local to the receiver — two receivers at different positions get
+                // local to the receiver - two receivers at different positions get
                 // different factors).
                 var jamFactor = JammingFactor(a);
                 foreach (var c in shared)
@@ -148,7 +148,7 @@ public sealed class DataLink
                     // link only adds staleness and degradation, so a relay of a track the
                     // receiver already holds live is strictly worse than the live fix
                     // (in particular, the faction picture contains the receiver's own
-                    // contacts — relayed to themselves, delayed and degraded — and a
+                    // contacts - relayed to themselves, delayed and degraded - and a
                     // momentary quality dip must not let the stale self-copy win the
                     // merge). A *coasted* own track (the receiver has lost sight of the
                     // target) is different: it is a pure prediction, and a fresher shared
@@ -161,7 +161,7 @@ public sealed class DataLink
 
             // Sort by target id: an explicit, total order (T3.4). The merge above is
             // order-independent (best quality per target), so this does not change *which*
-            // contact each target has — only the list order consumers see, which used to
+            // contact each target has - only the list order consumers see, which used to
             // rest on Dictionary enumeration.
             a.Contacts = merged.Values.OrderBy(c => c.TargetId).ToList();
 
@@ -214,11 +214,11 @@ public sealed class DataLink
     /// How hard enemy jamming loads this receiver's data link (T3.2(e)): the sum of the
     /// loads of every enemy jammer transmitting inside its own envelope, mapped to a
     /// quality factor. The read mirrors the sensor model exactly (X12: the previous
-    /// tick's <c>ew.Jamming</c> — two ticks behind the pilot's scheduling decision, the
+    /// tick's <c>ew.Jamming</c> - two ticks behind the pilot's scheduling decision, the
     /// same lag the radar uses), so the link and the radar degrade in lockstep. The
     /// loads are power ratios, so the jammers' contributions add incoherently (power
     /// adds; the factor falls with the square root of the total). No jammer in the
-    /// picture ⇒ factor 1.0 (no degradation).
+    /// picture => factor 1.0 (no degradation).
     /// </summary>
     private double JammingFactor(Aircraft a)
     {

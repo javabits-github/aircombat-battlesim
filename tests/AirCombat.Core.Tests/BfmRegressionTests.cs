@@ -12,14 +12,14 @@ namespace AirCombat.Core.Tests;
 
 /// <summary>
 /// Battle-level regression tests for the closed-loop BFM (T2.5). These run a controlled
-/// two-aircraft engagement through the full sim pipeline (sensors → pilots → BFM → physics
-/// → weapons) and pin the acceptance criteria from the roadmap: a faster fighter with the
+/// two-aircraft engagement through the full sim pipeline (sensors -> pilots -> BFM -> physics
+/// -> weapons) and pin the acceptance criteria from the roadmap: a faster fighter with the
 /// angles converts to a gun solution, a slower fighter with the energy extends and
 /// re-engages, and scissors emerge from the geometry rather than a fixed-duration script.
 ///
 /// <para>The assertions are on the BFM <i>decisions</i> (enter the guns envelope and fire,
-/// extend and re-engage, run a scissors that ends on its exit condition) — the criteria
-/// the roadmap pins — not on kills: the projectile gun model predates T2.5 and is not
+/// extend and re-engage, run a scissors that ends on its exit condition) - the criteria
+/// the roadmap pins - not on kills: the projectile gun model predates T2.5 and is not
 /// lethal enough at orbit ranges to end these guns-only fights, so a battle that never
 /// resolves is not a BFM failure. Each engagement is seeded and deterministic, so the
 /// assertions pin behaviour that holds for the geometry, robust to the exact
@@ -32,7 +32,7 @@ public class BfmRegressionTests
 
     /// <summary>
     /// Add a single-aircraft fighter to the battle: the aircraft, its (one-member)
-    /// squadron, a pilot on an Engage order, and an EW suite — then record the starting
+    /// squadron, a pilot on an Engage order, and an EW suite - then record the starting
     /// strength so <see cref="BattleSimulation.BattleOver"/> resolves. <paramref name="vel"/>
     /// sets the initial heading (from its direction) and horizontal speed (from its length).
     /// </summary>
@@ -56,7 +56,7 @@ public class BfmRegressionTests
         var sq = new Squadron { Name = faction.ToString(), Faction = faction };
         sq.Members.Add(a);
         sim.Squadrons.Add(sq);
-        // A realistic skill-scaled reaction time (1–3 s), matching Scenario.Build.
+        // A realistic skill-scaled reaction time (1-3 s), matching Scenario.Build.
         var pilot = new Pilot { Aircraft = a, Squadron = sq, ReactionTime = Math.Clamp(3.0 - skill * 2.0, 1.0, 3.0) };
         sim.AddPilot(pilot);
         sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = a });
@@ -109,7 +109,7 @@ public class BfmRegressionTests
             {
                 sawEnvelope = true;
                 // The gun model only fires inside the envelope, so a decremented magazine on
-                // an in-envelope tick is the record of the conversion: solution → fire.
+                // an in-envelope tick is the record of the conversion: solution -> fire.
                 if (blue.Loadout.GunAmmo < prevAmmo) firedInEnvelope = true;
             }
             prevAmmo = blue.Loadout.GunAmmo;
@@ -128,7 +128,7 @@ public class BfmRegressionTests
         // Blue is slower (250 vs 400 m/s) but higher (8 km vs 3 km): it has the energy
         // (altitude) even though it lacks the speed. In the merge the closed-loop BFM
         // should have Blue *extend* (dive to convert altitude into speed) and then
-        // *re-engage* — the energy advantage pays off.
+        // *re-engage* - the energy advantage pays off.
         // 8 km, not 10 km: since T4.2c the sustained turn limit is altitude-dependent
         // (thin air raises the induced cost while thrust falls off), so a fighter starting
         // very high turns too weakly to out-turn its opponent and re-engage; at 8 km the
@@ -169,15 +169,15 @@ public class BfmRegressionTests
     {
         var sim = NewBattle();
         // Blue is mid-speed (300 m/s) and Red (fast, 450 m/s) attacks it from the side with
-        // IR missiles. Red opens 2.6 km out — inside the IR's aspect-scaled seeker lock
-        // (T4.3(b): the crossing aspect reads ≈0.7–0.85× the 4 km lock as Red swings around)
-        // — so its missile's seeker stays live through the
+        // IR missiles. Red opens 2.6 km out - inside the IR's aspect-scaled seeker lock
+        // (T4.3(b): the crossing aspect reads ~0.7-0.85x the 4 km lock as Red swings around)
+        // - so its missile's seeker stays live through the
         // merge (an active pursuit, not a lost round coasting off): the missile turns hard on
         // Blue and the aspect sweeps around quickly. As Red swings around, Blue is the one
         // being chased: in its rear hemisphere at guns/missile range, energy-rich and not yet
-        // at break range, the defensive selection runs a scissors — the classic guns defense
+        // at break range, the defensive selection runs a scissors - the classic guns defense
         // that trades energy for angle. The closed loop ends the scissors when the reference
-        // has swung around (its exit condition) — not after a fixed-duration script.
+        // has swung around (its exit condition) - not after a fixed-duration script.
         var blue = AddFighter(sim, Faction.Blue,
             new Vec3(20_000, 20_000, 8_000), new Vec3(0, 300, 0), Guns());
         var red = AddFighter(sim, Faction.Red,

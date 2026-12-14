@@ -41,9 +41,9 @@ public class WeaponsTerminalPkTests
     [Fact]
     public void The_Fuze_Stays_Inert_Until_Its_Arming_Delay_Elapses()
     {
-        // F3: the proximity fuze is armed by the setback delay — a missile that reaches the
+        // F3: the proximity fuze is armed by the setback delay - a missile that reaches the
         // fuze radius before the fuze has armed flies past it undetonated. Every shipped type
-        // arms at launch (FuzeArmTime 0 — the gates already carry the arming, T4.3(b)), so
+        // arms at launch (FuzeArmTime 0 - the gates already carry the arming, T4.3(b)), so
         // this pins the mechanism a sourced delay would engage: inert inside the fuze radius
         // before the delay, armed after it.
         var sim = NewSim();
@@ -64,12 +64,12 @@ public class WeaponsTerminalPkTests
             LauncherId = launcher.Id,
             Faction = Faction.Blue,
             TargetId = target.Id,
-            Pos = target.Pos + new Vec3(0, -10, 0), // 10 m south — inside the 18 m fuze
+            Pos = target.Pos + new Vec3(0, -10, 0), // 10 m south - inside the 18 m fuze
             Vel = new Vec3(0, 850, 0),              // flying north, straight past it
         };
         sim.Missiles.Add(m);
 
-        // Unarmed: the first ticks cross the fuze radius (Age 0.1–0.3 s < 5.0 s) and the
+        // Unarmed: the first ticks cross the fuze radius (Age 0.1-0.3 s < 5.0 s) and the
         // missile flies past undetonated.
         for (var i = 0; i < 3 && m.State != MissileState.Dead; i++)
             sim.Weapons.StepMissiles(0.1);
@@ -86,13 +86,13 @@ public class WeaponsTerminalPkTests
 
     // --- Terminal Pk (T2.2: miss-distance lethality) ------------------------------
     // The terminal Pk is a function of the miss distance and the warhead's lethal radius
-    // (Pk = L²/(L² + d²) × base Pk × weather, plus an IR rear-hemisphere factor), not a
+    // (Pk = L^2/(L^2 + d^2) x base Pk x weather, plus an IR rear-hemisphere factor), not a
     // flat coin flip. These tests pin the shape of that function: monotonic in the miss
     // distance, 1.0 at a 0 m miss, 0.5 at one lethal radius.
 
     /// <summary>
     /// A missile of <paramref name="type"/> placed exactly <paramref name="missDistance"/>
-    /// from a target, with the target→missile direction at <paramref name="aspectAngle"/>
+    /// from a target, with the target->missile direction at <paramref name="aspectAngle"/>
     /// relative to the target's nose (0 = dead ahead, π = directly behind). The placement
     /// is what <see cref="WeaponsSystem.IrRearHemisphereFactor"/> sees.
     /// </summary>
@@ -117,8 +117,8 @@ public class WeaponsTerminalPkTests
     [Fact]
     public void TerminalPk_Is_Monotonic_In_Miss_Distance()
     {
-        var sim = NewSim(); // clear weather → MissileFactor 1.0
-        var type = MissileTypes.Sarh; // radar-guided → no aspect factor
+        var sim = NewSim(); // clear weather -> MissileFactor 1.0
+        var type = MissileTypes.Sarh; // radar-guided -> no aspect factor
         var prev = double.MaxValue;
         // Distinct: the declared lethal radius (T2.2(c)) may coincide with a fixed value.
         foreach (var d in new[] { 0.0, 2.0, 5.0, 10.0, type.EffectiveLethalRadius, 20.0, 30.0, 50.0 }
@@ -135,7 +135,7 @@ public class WeaponsTerminalPkTests
     [Fact]
     public void A_Zero_Miss_Yields_The_Base_Pk()
     {
-        var sim = NewSim(); // clear weather → MissileFactor 1.0
+        var sim = NewSim(); // clear weather -> MissileFactor 1.0
         foreach (var type in new[] { MissileTypes.Sarh, MissileTypes.Ir })
         {
             var (m, t) = TerminalPair(sim, type, 0.0); // the missile on top of the target
@@ -170,9 +170,9 @@ public class WeaponsTerminalPkTests
         };
         var (m, t) = TerminalPair(sim, type, 25);
         var pk = sim.Weapons.TerminalPk(m, t, 25);
-        // F3: a fragmentation warhead's cubic tail — 15³/(15³+25³) = 3375/19000 ≈ 0.178
-        // → well below the base Pk: a miss, not a kill. (Pre-F3 this was the inverse-square
-        // 225/850 ≈ 0.265; the frag class collapses faster beyond L — the F3 model change,
+        // F3: a fragmentation warhead's cubic tail - 15^3/(15^3+25^3) = 3375/19000 ~ 0.178
+        // -> well below the base Pk: a miss, not a kill. (Pre-F3 this was the inverse-square
+        // 225/850 ~ 0.265; the frag class collapses faster beyond L - the F3 model change,
         // re-derived from the class-aware geometry term.)
         Assert.Equal(0.8 * 3375.0 / 19000.0, pk, 3);
         Assert.True(pk < 0.35 * type.Pk, $"Expected a 25 m miss to be a miss (Pk {pk:F3})");
@@ -186,7 +186,7 @@ public class WeaponsTerminalPkTests
         // differing only in class: the fragmentation cubic collapses faster beyond L than
         // the rod/blast inverse-square (a finite frag cloud disperses; a rod ring / blast
         // impulse carries further).
-        var sim = NewSim(); // clear weather → MissileFactor 1.0
+        var sim = NewSim(); // clear weather -> MissileFactor 1.0
         const double L = 10, basePk = 0.8;
         MissileType Classy(WarheadClass warheadClass) => new()
         {
@@ -199,8 +199,8 @@ public class WeaponsTerminalPkTests
         var rod = Classy(WarheadClass.ContinuousRod);
         var blast = Classy(WarheadClass.Blast);
 
-        // At one lethal radius every class is at half Pk — L keeps its meaning as the
-        // half-Pk distance whatever the exponent (L^n/(L^n+d^n) = ½ at d = L).
+        // At one lethal radius every class is at half Pk - L keeps its meaning as the
+        // half-Pk distance whatever the exponent (L^n/(L^n+d^n) = 1/2 at d = L).
         foreach (var type in new[] { frag, rod, blast })
         {
             var (m, t) = TerminalPair(sim, type, L);
@@ -208,7 +208,7 @@ public class WeaponsTerminalPkTests
         }
 
         // Far field (d = 3L): the frag cubic collapses; rod and blast share the historical
-        // inverse-square geometry — the expected direction, with the exact model values.
+        // inverse-square geometry - the expected direction, with the exact model values.
         var dFar = 3 * L;
         var (mf, tf) = TerminalPair(sim, frag, dFar);
         var (mr, tr) = TerminalPair(sim, rod, dFar);
@@ -219,11 +219,11 @@ public class WeaponsTerminalPkTests
         Assert.True(fragPk < rodPk,
             $"Expected the fragmentation Pk to fall faster than the rod's at d = 3L (frag {fragPk:F4} ≥ rod {rodPk:F4})");
         Assert.Equal(rodPk, blastPk, 9); // rod and blast are the same inverse-square geometry
-        Assert.Equal(basePk / 28.0, fragPk, 9);  // L³/(L³+(3L)³) = 1/28
-        Assert.Equal(basePk / 10.0, rodPk, 9);   // L²/(L²+(3L)²) = 1/10
+        Assert.Equal(basePk / 28.0, fragPk, 9);  // L^3/(L^3+(3L)^3) = 1/28
+        Assert.Equal(basePk / 10.0, rodPk, 9);   // L^2/(L^2+(3L)^2) = 1/10
 
         // Near field (d = L/2): the frag cloud is denser than inverse-square just inside
-        // the radius — the cubic term sits marginally *above* L²/(L²+d²) there (the
+        // the radius - the cubic term sits marginally *above* L^2/(L^2+d^2) there (the
         // documented near-field effect; it reverses past L).
         var dNear = L / 2;
         var (mn, tn) = TerminalPair(sim, frag, dNear);
@@ -231,7 +231,7 @@ public class WeaponsTerminalPkTests
         Assert.True(sim.Weapons.TerminalPk(mn, tn, dNear) > sim.Weapons.TerminalPk(mn2, tn2, dNear),
             "Expected the frag cloud to be denser than inverse-square just inside L");
 
-        // The rod/blast classes keep the historical product form L²/(L²+d²) exactly (the
+        // The rod/blast classes keep the historical product form L^2/(L^2+d^2) exactly (the
         // pre-F3 geometry, bit-identical for the closed AIM-120D anchor and the SEAD leg).
         var (mh, th) = TerminalPair(sim, rod, 17);
         Assert.Equal(basePk * 100.0 / 389.0, sim.Weapons.TerminalPk(mh, th, 17), 9);
@@ -241,7 +241,7 @@ public class WeaponsTerminalPkTests
     public void Built_In_Types_Mirror_Their_Data_Files_Warhead_Classes()
     {
         // The built-ins are the code-side mirrors of the generic data files: the F3 class
-        // assignment — the three AAM generics are fragmentation (the small HE warheads),
+        // assignment - the three AAM generics are fragmentation (the small HE warheads),
         // the SAM is blast (the large HE class).
         Assert.Equal(WarheadClass.Fragmentation, MissileTypes.Ir.WarheadClass);
         Assert.Equal(WarheadClass.Fragmentation, MissileTypes.Sarh.WarheadClass);
@@ -253,7 +253,7 @@ public class WeaponsTerminalPkTests
     public void Ir_Rear_Aspect_Boosts_The_Terminal_Pk()
     {
         // An IR missile approaching from behind the target has a clear view of the
-        // high-IR-signature tail/engines — a rear-aspect shot is a good kill.
+        // high-IR-signature tail/engines - a rear-aspect shot is a good kill.
         var sim = NewSim();
         var type = MissileTypes.Ir;
         const double d = 10;
@@ -282,7 +282,7 @@ public class WeaponsTerminalPkTests
     public void Bad_Weather_Degrades_The_Terminal_Pk()
     {
         var sim = NewSim(weather: new Weather { Precipitation = 1.0, CloudCover = 1.0 });
-        // MissileFactor = 1 − 0.4·precip − 0.2·cloud = 0.4 in a full storm.
+        // MissileFactor = 1 - 0.4*precip - 0.2*cloud = 0.4 in a full storm.
         var type = MissileTypes.Sarh;
         var (m, t) = TerminalPair(sim, type, 0.0);
         Assert.Equal(0.4 * type.Pk, sim.Weapons.TerminalPk(m, t, 0.0), 9);

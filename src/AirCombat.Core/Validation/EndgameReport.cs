@@ -4,32 +4,32 @@ namespace AirCombat.Core.Validation;
 
 /// <summary>
 /// One weapon's endgame aggregate (F0, Track F): how its guided-missile shots ended and
-/// the geometry behind the endings — the evidence for <i>why</i> shots miss. The review's
+/// the geometry behind the endings - the evidence for <i>why</i> shots miss. The review's
 /// claim about the missile-Pk residual is that it is <b>kinematics, not guidance</b>; this
 /// aggregate is the measurement that proves or disproves it, per weapon:
 ///
 /// <list type="bullet">
-/// <item><b>The loss classes</b> — a shot that closed to the proximity fuze gate
+/// <item><b>The loss classes</b> - a shot that closed to the proximity fuze gate
 /// (<see cref="Kills"/> + <see cref="Wounds"/> + <see cref="PkFailures"/>) versus one that
 /// never got there (<see cref="Expired"/>, <see cref="LeftArea"/>, <see cref="TerrainImpacts"/>),
 /// with the cross-cutting <see cref="Decoyed"/> / <see cref="Pitbull"/> flags. A weapon whose
 /// misses are mostly "expired short" is losing on energy/range (kinematics); a weapon whose
 /// misses are mostly "fuze fired, Pk roll failed" is losing at the gate (the Pk model's
 /// geometry / defensive terms, or the guidance that put it there).</item>
-/// <item><b>The fuze-class geometry</b> — the median miss distance and Pk of the shots that
+/// <item><b>The fuze-class geometry</b> - the median miss distance and Pk of the shots that
 /// closed to the gate, the mean target peak G, and the aspect split (head-on / beam /
 /// tail): <i>where</i> the rolls failed. A failure at a tight miss with a healthy Pk is the
 /// roll's own probability (the terminal-Pk residual); a failure at a wide miss with a low Pk
 /// is the geometry the guidance could not close.</item>
-/// <item><b>The expired-class geometry</b> — the median closest approach of the shots that
+/// <item><b>The expired-class geometry</b> - the median closest approach of the shots that
 /// expired short: how close the missile ever got before it died.</item>
 /// </list>
 ///
 /// <para><b>Scope.</b> Guided missiles only: gun rounds and bombs carry no endgame model
 /// (their <see cref="Shot"/> records have no <see cref="Endgame"/>), so they are out of this
-/// report's scope — the Pk table and the gate agreement line remain their reading surface.
+/// report's scope - the Pk table and the gate agreement line remain their reading surface.
 /// <b>Purity.</b> A pure function of the shot records: deterministic, never inside the sim
-/// loop, never touching the RNG — the same contract as the shot records themselves.</para>
+/// loop, never touching the RNG - the same contract as the shot records themselves.</para>
 /// </summary>
 public sealed record WeaponEndgame
 {
@@ -50,7 +50,7 @@ public sealed record WeaponEndgame
     /// <summary>Shots that closed to the gate but the terminal Pk roll failed (the <see cref="ShotOutcome.Miss"/>).</summary>
     public int PkFailures { get; init; }
 
-    /// <summary>Shots that never reached the gate — the range budget expired or the energy ran out.</summary>
+    /// <summary>Shots that never reached the gate - the range budget expired or the energy ran out.</summary>
     public int Expired { get; init; }
 
     /// <summary>Shots that left the battle area.</summary>
@@ -81,7 +81,7 @@ public sealed record WeaponEndgame
     /// <summary>Fuze-class shots in the head-on aspect band (&lt; 45°).</summary>
     public int HeadOnAspect { get; init; }
 
-    /// <summary>Fuze-class shots in the beam aspect band (45°–135°).</summary>
+    /// <summary>Fuze-class shots in the beam aspect band (45°-135°).</summary>
     public int BeamAspect { get; init; }
 
     /// <summary>Fuze-class shots in the tail-chase aspect band (&gt; 135°).</summary>
@@ -126,24 +126,24 @@ public sealed record EndgameAggregate
 /// The endgame report (F0, Track F): the deterministic aggregate of the per-shot
 /// <see cref="Endgame"/> instrumentation and its rendering for the <c>--validate</c> report.
 /// The acceptance artifact of F0: a report that explains, per weapon, <i>why</i> shots miss
-/// — the measurement F1–F4's abort/escalate clauses are keyed to (the plan's Track F rule:
+/// - the measurement F1-F4's abort/escalate clauses are keyed to (the plan's Track F rule:
 /// measurement-first). Pure: a function of the shot records, never inside the sim loop.
 /// </summary>
 public static class EndgameReport
 {
     /// <summary>
     /// Build the endgame aggregate from shot records. Records without endgame data (gun
-    /// rounds, bombs — no seeker, no endgame model) are out of scope; every guided-missile
+    /// rounds, bombs - no seeker, no endgame model) are out of scope; every guided-missile
     /// record contributes its loss class and, when measurable, its geometry.
     /// </summary>
     public static EndgameAggregate From(IEnumerable<Shot> shots)
     {
-        // Per-weapon running tallies (value-type tuples: read, mutate the copy, write back —
+        // Per-weapon running tallies (value-type tuples: read, mutate the copy, write back -
         // the same pattern the engagement outcome uses).
         var counts = new Dictionary<string, (int Shots, int Kills, int Wounds, int PkFailures, int Expired,
             int LeftArea, int Terrain, int Decoyed, int Pitbull, int HeadOn, int Beam, int Tail)>();
         // The fuze-class geometry samples (the shots that closed to the gate) and the
-        // expired-class closest approaches — pooled per weapon for the medians.
+        // expired-class closest approaches - pooled per weapon for the medians.
         var fuzeMiss = new Dictionary<string, List<double>>();
         var fuzePk = new Dictionary<string, List<double>>();
         var fuzeG = new Dictionary<string, List<double>>();
@@ -185,7 +185,7 @@ public static class EndgameReport
             }
             else if ((s.Outcome is ShotOutcome.Expired or ShotOutcome.OutOfEnergy) && e.MinDistance is { } md)
             {
-                // How close the missile ever got before it died — the kinematics evidence.
+                // How close the missile ever got before it died - the kinematics evidence.
                 Add(expiredClosest, s.WeaponName, md);
             }
 
@@ -234,7 +234,7 @@ public static class EndgameReport
     /// Render the aggregate as invariant-culture report lines: one loss-class line per
     /// weapon, the fuze-class geometry detail (when the weapon closed to the gate), the
     /// expired-class detail (when it expired short), and the battle-wide total. An aggregate
-    /// with no missile shots renders a single explanatory line (the WWII leg is guns only —
+    /// with no missile shots renders a single explanatory line (the WWII leg is guns only -
     /// there is nothing to report there, and saying so is the honest output).
     /// </summary>
     public static IReadOnlyList<string> Render(EndgameAggregate a)

@@ -82,7 +82,7 @@ public class DataLinkTests
         // A wide box so one receiver sits ~199 km from the target: far enough that the
         // link degrades the track strongly, while a second receiver sits 10 km out (nearly
         // full quality). The sharer's contact is fabricated at full quality, so the
-        // received quality is exactly the link factor — no sensor noise to argue about.
+        // received quality is exactly the link factor - no sensor noise to argue about.
         var sim = NewSim(width: 500_000, depth: 400_000);
         var ally = NewAircraft(sim, Faction.Blue, new Vec3(195_000, 200_000, 8_000));
         var near = NewAircraft(sim, Faction.Blue, new Vec3(190_000, 200_000, 8_000), model: ConvModel(radarRange: 5_000));
@@ -101,11 +101,11 @@ public class DataLinkTests
         var farQuality = far.Contacts.Single(c => c.TargetId == target.Id).Quality;
 
         // The received quality is exactly the sharer's quality (1.0) times the link factor
-        // at the receiver→target range…
+        // at the receiver->target range...
         Assert.Equal(DatalinkPhysics.QualityFactor((near.Pos - target.Pos).Length), nearQuality, 9);
         Assert.Equal(DatalinkPhysics.QualityFactor((far.Pos - target.Pos).Length), farQuality, 9);
 
-        // …so the near receiver gets (nearly) the sharer's full quality, and the far one a
+        // ...so the near receiver gets (nearly) the sharer's full quality, and the far one a
         // strongly degraded track (below the default-skill pilot's 0.45 launch bar).
         Assert.True(nearQuality > 0.98, $"near: {nearQuality}");
         Assert.True(farQuality < 0.6, $"far: {farQuality}");
@@ -124,16 +124,16 @@ public class DataLinkTests
         var own = ally.OwnContacts.Single(c => c.TargetId == target.Id);
         var shared = observer.Contacts.Single(c => c.TargetId == target.Id);
 
-        // The sharer's fresh track is close to the truth (sensor error + smoothing lag)…
+        // The sharer's fresh track is close to the truth (sensor error + smoothing lag)...
         var ownError = (own.EstimatedPosition - target.Pos).Length;
         Assert.True(ownError < 450, $"the sharer's own track is {ownError} m from the truth");
 
-        // …while the receiver's shared track is the picture from Latency seconds ago: the
-        // target has moved on by v·Latency since, so the shared estimate sits ~that far
-        // behind the truth (± the sensor error). A current-quality track would sit within
+        // ...while the receiver's shared track is the picture from Latency seconds ago: the
+        // target has moved on by v*Latency since, so the shared estimate sits ~that far
+        // behind the truth (+/- the sensor error). A current-quality track would sit within
         // the ownError bound above, so this window is unambiguously "stale".
         var staleness = (shared.EstimatedPosition - target.Pos).Length;
-        var expected = target.Speed * DatalinkPhysics.Latency; // ≈ 500 m
+        var expected = target.Speed * DatalinkPhysics.Latency; // ~ 500 m
         Assert.InRange(staleness, expected * 0.3, expected * 1.7);
     }
 
@@ -146,7 +146,7 @@ public class DataLinkTests
     /// places the target along the x axis (the observer sits at x=0, the ally at x=20 km);
     /// <paramref name="targetJams"/> toggles the jammer. Returns the quality of the
     /// target's contact in the observer's picture. The subsystems are driven in the tick
-    /// order (sensors → EW → datalink) rather than with a full tick, so the geometry is
+    /// order (sensors -> EW -> datalink) rather than with a full tick, so the geometry is
     /// exactly as placed (no flight) and the jammer state has propagated (X12).
     /// </summary>
     private static double ObserverSharedQuality(bool targetJams, double targetX)
@@ -162,7 +162,7 @@ public class DataLinkTests
         sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = target });
 
         sim.Sensors.UpdateContacts();          // the ally detects the target; the observer does not
-        sim.GetEwSuite(target.Id)!.Update(sim); // the pilot's intent → the jammer transmits
+        sim.GetEwSuite(target.Id)!.Update(sim); // the pilot's intent -> the jammer transmits
         sim.DataLink.Update();                 // the observer merges the shared picture
         return observer.Contacts.Single(c => c.TargetId == target.Id).Quality;
     }
@@ -173,8 +173,8 @@ public class DataLinkTests
         // Target 8 km from the observer: inside the observer's 10 km jammer envelope (so
         // its jamming loads the observer's link) but outside the ally's 10 km envelope
         // (12 km), so the ally's own track quality is unaffected. The range factor and the
-        // sharer's quality are identical in both cases, so the only difference — and the
-        // ratio of the two received qualities — is the link's jamming factor.
+        // sharer's quality are identical in both cases, so the only difference - and the
+        // ratio of the two received qualities - is the link's jamming factor.
         var control = ObserverSharedQuality(targetJams: false, targetX: 8_000);
         var jammed = ObserverSharedQuality(targetJams: true, targetX: 8_000);
 
@@ -182,14 +182,14 @@ public class DataLinkTests
 
         var expected = JammingPhysics.QualityFactor(
             JammingPhysics.Load(8_000, JammingPhysics.StandardPower, JammingPhysics.AirSensitivity));
-        Assert.Equal(expected, jammed / control, 2); // ≈ 15% of the unjammed quality
+        Assert.Equal(expected, jammed / control, 2); // ~ 15% of the unjammed quality
     }
 
     [Fact]
     public void Jammer_Out_Of_The_Receiver_Envelope_Does_Not_Degrade_The_Link()
     {
         // Target 15 km from the observer: outside the 10 km jammer envelope, so its
-        // jamming does not reach the observer's link — the shared picture is undegraded.
+        // jamming does not reach the observer's link - the shared picture is undegraded.
         var control = ObserverSharedQuality(targetJams: false, targetX: 15_000);
         var jammed = ObserverSharedQuality(targetJams: true, targetX: 15_000);
         Assert.Equal(control, jammed, 2); // no degradation: the jammer is out of range
@@ -201,7 +201,7 @@ public class DataLinkTests
     public void Contact_Pictures_Are_Sorted_By_Target_Id()
     {
         // The merge is a "best quality per target" reduction, so the *contact a target
-        // has* is order-independent; but the *order of the list* is a contract — consumers
+        // has* is order-independent; but the *order of the list* is a contract - consumers
         // break ties by list position (a pilot's first head-on threat, a SAM's nearest-
         // target tie). T3.4 makes that order explicit: sorted by target id, not whatever
         // the backing Dictionary happened to enumerate. Fabricate the sharer's contacts in

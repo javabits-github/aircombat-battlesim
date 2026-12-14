@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace AirCombat.Frontend.Shared;
 
 /// <summary>
-/// A named set of <see cref="InputBinding"/>s — one per <see cref="ManualAction"/> — plus the
+/// A named set of <see cref="InputBinding"/>s - one per <see cref="ManualAction"/> - plus the
 /// presets and the JSON round-trip the remap UI persists (W2). The shared library owns the
 /// binding model (the canonical Tier A entry in <c>frontend-shared-core.md</c>); a front-end
 /// loads a profile (a preset, or the user's saved file), hands it to an <see cref="InputMapper"/>,
@@ -138,7 +138,7 @@ public sealed class BindingProfile
 
     /// <summary>
     /// Parses a profile from JSON (the remap UI's load path). Throws
-    /// <see cref="InvalidDataException"/> on malformed JSON or an unknown action / slot name —
+    /// <see cref="InvalidDataException"/> on malformed JSON or an unknown action / slot name -
     /// a broken file fails loudly rather than silently dropping bindings.
     /// </summary>
     public static BindingProfile FromJson(string json)
@@ -192,7 +192,7 @@ public sealed class BindingProfile
         return value;
     }
 
-    // --- The JSON shape (explicit fields, enums as names — hand-editable) ----------------------
+    // --- The JSON shape (explicit fields, enums as names - hand-editable) ----------------------
 
     private sealed class BindingProfileFile
     {

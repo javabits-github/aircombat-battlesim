@@ -31,7 +31,7 @@ public class ShotRecordTests
     public void Every_Missile_Resolution_Is_Recorded_With_A_Valid_Shape()
     {
         // The full cap: the sides converge on the center from opposite corners (~280 km
-        // apart at 300 m/s each), so BVR missiles first resolve only after ~400 s — a
+        // apart at 300 m/s each), so BVR missiles first resolve only after ~400 s - a
         // shorter window sees no shots at all.
         var sim = Run(CanonicalEngagements.F16vMig29, seed: 11, ticks: CanonicalEngagements.F16vMig29.MaxTicks);
 
@@ -71,7 +71,7 @@ public class ShotRecordTests
     public void Gun_Shots_Are_Recorded_With_Their_Outcomes()
     {
         // WWII: guns only. Bullet hits raise no events (a silent ApplyDamage), so the
-        // shot records are the *only* observation of gun Pk — the reason unit (b) exists.
+        // shot records are the *only* observation of gun Pk - the reason unit (b) exists.
         var sim = Run(CanonicalEngagements.SpitfirevBf109, seed: 5, ticks: 2000);
 
         var guns = sim.ShotRecords.Where(s => s.WeaponName == "gun").ToList();
@@ -122,7 +122,7 @@ public class ShotRecordTests
     [Fact]
     public void The_Same_Seed_Gives_The_Same_Shot_Records()
     {
-        // The records are a pure function of the battle: same seed ⇒ same records.
+        // The records are a pure function of the battle: same seed => same records.
         var a = Run(CanonicalEngagements.F16vMig29, seed: 77, ticks: CanonicalEngagements.F16vMig29.MaxTicks);
         var b = Run(CanonicalEngagements.F16vMig29, seed: 77, ticks: CanonicalEngagements.F16vMig29.MaxTicks);
 
@@ -163,11 +163,11 @@ public class ShotRecordTests
         // TargetLost when (1) it no longer pursues its *launch* designation (an ARM
         // re-selected away or went dark when the designated emitter died) and (2) a
         // different shot destroyed that designation at or before its own resolution. A
-        // shot still locked on its launch target never counts — a non-ARM missile (the
+        // shot still locked on its launch target never counts - a non-ARM missile (the
         // mutated-R-27 case) cannot diverge from its designation, so a genuinely dead
         // weapon stays detectable. A same-weapon sibling counts as evidence (salvo
         // overkill is overkill), and a kill at the very tick of resolution counts (the
-        // boundary is inclusive). The battle is built but never ticked — the records are
+        // boundary is inclusive). The battle is built but never ticked - the records are
         // synthetic (ids 50/77 name no entity; the kill tallies ignore them).
         var sim = CanonicalEngagements.F16vMig29.CreateScenario(Roster, Catalog, 1005).Build();
 
@@ -182,14 +182,14 @@ public class ShotRecordTests
 
         var o = EngagementOutcome.FromSimulation("F16vMig29", 1005, sim);
 
-        // E: 4 shots — re-selected (120), dark (140), and same-tick-as-the-kill (100) are
+        // E: 4 shots - re-selected (120), dark (140), and same-tick-as-the-kill (100) are
         // overkill; the one still locked on 50 (130) is not.
         var e = o.Weapons["AGM-88E"];
         Assert.Equal(4, e.Shots);
         Assert.Equal(3, e.TargetLost);
 
         // C: the killing shot (100) is damaging; the later sibling (150) lost its
-        // designation to a same-weapon sibling kill — evidence is "a different shot",
+        // designation to a same-weapon sibling kill - evidence is "a different shot",
         // not "a different weapon".
         var c = o.Weapons["AGM-88C"];
         Assert.Equal(2, c.Shots);
@@ -236,7 +236,7 @@ public class ShotRecordTests
         // the same tail-chase geometry as the must-hit canary, force-launched. The
         // launcher carries an empty loadout (its pilot cannot fire), so the force-launched
         // shot is the only one it makes; the target keeps its weapons but, in tail-chase
-        // aspect, cannot fire back — the battle cannot end before the shot resolves.
+        // aspect, cannot fire back - the battle cannot end before the shot resolves.
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         var catalog = TestData.MissileCatalog();
         var f16 = roster["F-16 Fighting Falcon"];

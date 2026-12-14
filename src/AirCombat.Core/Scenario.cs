@@ -40,7 +40,7 @@ public sealed class SquadronSpec
     public double? CombatAltitude { get; init; }
     /// <summary>
     /// The squadron's rules of engagement (I3). Defaults to
-    /// <see cref="Roe.HostilesOnly"/> (fire only on confirmed hostiles — the discipline
+    /// <see cref="Roe.HostilesOnly"/> (fire only on confirmed hostiles - the discipline
     /// every existing scenario flies under); set <see cref="Roe.WeaponsFree"/> to model a
     /// permissive ROE. Only meaningful when the scenario runs the IFF model
     /// (<see cref="Scenario.Iff"/>).
@@ -108,7 +108,7 @@ public sealed class ShipSpec
     public double FuelCapacity { get; init; } = 100_000;
 
     /// <summary>
-    /// Area-defence SAMs loaded at deployment (I2). 0 (the default) = <b>unarmed</b> —
+    /// Area-defence SAMs loaded at deployment (I2). 0 (the default) = <b>unarmed</b> -
     /// the M9-era ship: dark, no picture, no RNG draws (the golden's invariant). A
     /// positive value arms the ship with the generic "SAM" catalog type and switches its
     /// fire-control radar on (the build loop owns the wiring).
@@ -123,21 +123,21 @@ public sealed class ShipSpec
 /// Declarative description of a piece of civilian (non-combatant) traffic to deploy (I3).
 /// A civilian airframe carries <see cref="Air.Classification.Civilian"/>: the sensors stamp
 /// it <see cref="Sensors.Identification.Neutral"/> regardless of coalition (the identification
-/// is sensor-independent), it carries no weapons, and it flies a fixed transit (no pilot — the
+/// is sensor-independent), it carries no weapons, and it flies a fixed transit (no pilot - the
 /// pilot-less flight model holds its heading and altitude). It is the traffic the rules of
 /// engagement are meant to protect: a permissive ROE that engages it commits a violation.
 /// </summary>
 public sealed class CivilianSpec
 {
-    /// <summary>Callsign prefix (the aircraft are "<c>Name 1</c>", "<c>Name 2</c>", …).</summary>
+    /// <summary>Callsign prefix (the aircraft are "<c>Name 1</c>", "<c>Name 2</c>", ...).</summary>
     public required string Name { get; init; }
     /// <summary>
-    /// Which side the traffic belongs to (attribution only — a civilian's identification is
+    /// Which side the traffic belongs to (attribution only - a civilian's identification is
     /// <see cref="Sensors.Identification.Neutral"/> whichever coalition it flies for). Defaults
     /// to <see cref="Faction.Blue"/>.
     /// </summary>
     public Faction Faction { get; init; } = Faction.Blue;
-    /// <summary>The airframe type (any model — a transport, a patrol, a private jet).</summary>
+    /// <summary>The airframe type (any model - a transport, a patrol, a private jet).</summary>
     public required AircraftModel Model { get; init; }
     /// <summary>Where the traffic starts (meters; Z = the transit altitude).</summary>
     public required Vec3 Start { get; init; }
@@ -158,7 +158,7 @@ public sealed class Scenario
     /// <summary>Display name of the scenario.</summary>
     public required string Name { get; init; }
 
-    /// <summary>Combat era — sets the default map size if no explicit area is given.</summary>
+    /// <summary>Combat era - sets the default map size if no explicit area is given.</summary>
     public Era Era { get; init; } = Era.Modern;
 
     /// <summary>Optional explicit map (overrides the era default). Load one with MapLoader.</summary>
@@ -198,12 +198,12 @@ public sealed class Scenario
 
     /// <summary>
     /// Whether this battle runs the IFF / identification model (I3). When <b>false</b> (the
-    /// default — every existing scenario), the sensors detect only the opposing faction (the
+    /// default - every existing scenario), the sensors detect only the opposing faction (the
     /// enemies-only invariant), contacts carry no identification, and the weapons gates are
     /// the bare faction checks: the battle is bit-for-bit the pre-I3 simulation, so the golden
     /// and every canonical leg are unchanged <i>by construction</i>. When <b>true</b>,
     /// same-coalition and civilian traffic are detected and stamped with an
-    /// <see cref="Sensors.Identification"/>, and the ROE gates read it — enabling friendly /
+    /// <see cref="Sensors.Identification"/>, and the ROE gates read it - enabling friendly /
     /// unknown / neutral contacts, the ROE-violation log, and (under a permissive ROE)
     /// blue-on-blue. A capability, not a per-entity flag: it is the scenario that decides
     /// whether identification is modelled at all.
@@ -215,8 +215,8 @@ public sealed class Scenario
     /// map). The scenario's unit placements are scaled proportionally to the map's size
     /// relative to the size they were designed for (the current area if one is set, else
     /// the era default), so a battle keeps the same relative geometry on a larger or
-    /// smaller map — e.g. the Skirmish's 40×40 placements spread to the corners of a
-    /// 400×400 map instead of clustering in one corner. Altitude (Z) is left unchanged.
+    /// smaller map - e.g. the Skirmish's 40x40 placements spread to the corners of a
+    /// 400x400 map instead of clustering in one corner. Altitude (Z) is left unchanged.
     /// </summary>
     public Scenario WithArea(BattleArea area)
     {
@@ -383,13 +383,13 @@ public sealed class Scenario
     /// <summary>
     /// The civilian (non-combatant) traffic to deploy (I3; defaults to none). Civilian
     /// airframes carry <see cref="Air.Classification.Civilian"/>, fly a fixed transit (no
-    /// pilot), and are stamped <see cref="Sensors.Identification.Neutral"/> by the sensors —
+    /// pilot), and are stamped <see cref="Sensors.Identification.Neutral"/> by the sensors -
     /// the traffic a permissive ROE must not engage. Only meaningful when the scenario runs
     /// the IFF model (<see cref="Iff"/>); with it off the traffic is still spawned, but the
     /// enemies-only sensors never see it (the pre-I3 invariant).
     /// </summary>
     public List<CivilianSpec> Civilians { get; init; } = new();
-    /// <summary>The RNG seed (determinism — the same seed reproduces the same battle).</summary>
+    /// <summary>The RNG seed (determinism - the same seed reproduces the same battle).</summary>
     public int Seed { get; init; } = 20_261_116;
 
     /// <summary>
@@ -397,7 +397,7 @@ public sealed class Scenario
     /// <paramref name="campaign"/> is supplied (K3), any squadron whose faction + name the
     /// campaign carries state for fields its <b>survivors</b> instead of a fresh formation:
     /// the persisted aircraft spawn at the spec's start with the state they carry as-is
-    /// (callsigns, fuel, stores, wounds, skill — hard attrition), and the spec's
+    /// (callsigns, fuel, stores, wounds, skill - hard attrition), and the spec's
     /// <see cref="SquadronSpec.Count"/> / <see cref="SquadronSpec.Loadout"/> /
     /// <see cref="SquadronSpec.Skill"/> yield to the record. A record with no survivors
     /// means the squadron was wiped and stays wiped; a squadron the campaign has no state
@@ -421,11 +421,11 @@ public sealed class Scenario
             var enemyBase = area.BasePosition(spec.Faction == Faction.Blue ? Faction.Red : Faction.Blue);
             var towardEnemy = Vec3.HeadingOf(enemyBase - spec.Start);
 
-            // K3 — the campaign overlay: persisted survivors replace the fresh spawn when
+            // K3 - the campaign overlay: persisted survivors replace the fresh spawn when
             // the campaign carries state for this squadron (faction + name). The record's
             // presence is the switch (an empty survivor list = wiped, stays wiped); the
             // spawn convention (start + formation offset, heading at the enemy, cruise
-            // speed) is the scenario's — what carries is the airframe's state.
+            // speed) is the scenario's - what carries is the airframe's state.
             var persisted = campaign?.GetSquadron(spec.Faction, spec.Name);
             if (persisted is not null)
             {
@@ -492,7 +492,7 @@ public sealed class Scenario
                 var role = squadron.RoleOf(m);
                 var launchPct = Math.Clamp(LaunchRangePct - 0.05 * role, 0.5, 1.0);
                 var sensorPct = Math.Clamp(SensorRangePct - 0.05 * role, 0.5, 1.0);
-                // Skill-scaled reaction time (1–3 s): a top-skill pilot reacts in ~1 s, a
+                // Skill-scaled reaction time (1-3 s): a top-skill pilot reacts in ~1 s, a
                 // poor one in ~3 s. Pure function of skill, no RNG, so the battle stays
                 // deterministic. (See AI.Pilot.ReactionTime.)
                 var reaction = Math.Clamp(3.0 - m.Skill * 2.0, 1.0, 3.0);
@@ -531,9 +531,9 @@ public sealed class Scenario
         foreach (var spec in Ships)
         {
             // I2: an armed ship carries the generic "SAM" catalog type for its area defence
-            // and runs its fire-control radar (the scenario switches it on — the same
+            // and runs its fire-control radar (the scenario switches it on - the same
             // resolution the SAM sites use); an unarmed ship stays dark, exactly as the
-            // M9-era ship was (no picture, no RNG draws — the golden's invariant).
+            // M9-era ship was (no picture, no RNG draws - the golden's invariant).
             var sam = spec.Missiles > 0 ? MissileCatalog.Find("SAM") ?? MissileTypes.Sam : null;
             sim.Ships.Add(new Ship(sim.NextId(), spec.Missiles)
             {
@@ -542,7 +542,7 @@ public sealed class Scenario
                 FuelCapacity = spec.FuelCapacity, Fuel = spec.FuelCapacity,
                 Sam = sam,
                 // The deployment magazine is the full load (I2): the area defence fires it
-                // and reloads back up to it (ReloadTime per round — the SAM site's pattern).
+                // and reloads back up to it (ReloadTime per round - the SAM site's pattern).
                 MaxMissiles = spec.Missiles,
                 RadarRange = spec.RadarRange,
                 RadarState = sam is not null ? RadarState.Search : RadarState.Off,
@@ -551,12 +551,12 @@ public sealed class Scenario
 
         foreach (var spec in Civilians)
         {
-            // I3: civilian traffic — non-combatant aircraft (Classification.Civilian) with no
+            // I3: civilian traffic - non-combatant aircraft (Classification.Civilian) with no
             // pilot. The pilot-less flight model holds their heading and altitude (a fixed
             // transit), they carry no weapons, and the sensors stamp them Neutral regardless of
             // coalition (the identification is sensor-independent). They are the traffic a
             // permissive ROE must not engage; a faction that deploys no military aircraft can
-            // still field them, and they count toward its strength (a documented simplification —
+            // still field them, and they count toward its strength (a documented simplification -
             // no current scenario fields civilians alongside an all-civilian faction).
             for (var i = 0; i < spec.Count; i++)
             {
@@ -566,7 +566,7 @@ public sealed class Scenario
                     Faction = spec.Faction,
                     Classification = Classification.Civilian,
                     Model = spec.Model,
-                    Loadout = new Loadout(0, 0, 0), // no weapons — traffic, not a combatant
+                    Loadout = new Loadout(0, 0, 0), // no weapons - traffic, not a combatant
                     Pos = spec.Start + new Vec3(i * 150, 0, 0),
                     Heading = spec.Heading,
                     Speed = spec.Speed,
@@ -588,21 +588,21 @@ public sealed class Scenario
 public static class Scenarios
 {
     /// <summary>
-    /// Default prototype battle: two Fencer squadrons per faction in a 40×40 km WVR box.
+    /// Default prototype battle: two Fencer squadrons per faction in a 40x40 km WVR box.
     /// Blue advances on the center; Red meets them. One aircraft type, as per the prototype scope.
     /// The Fencer model is passed in (the core library is location-agnostic and does not
     /// resolve <c>data/aircraft</c> itself); callers load it from
     /// <c>data/aircraft/fencer.json</c>.
     ///
-    /// The box is an explicit 40×40 (not the 400×400 modern era default): the Fencer's
-    /// short-range weapons (8–18 km launch) and the watchable default terminal view fit the
+    /// The box is an explicit 40x40 (not the 400x400 modern era default): the Fencer's
+    /// short-range weapons (8-18 km launch) and the watchable default terminal view fit the
     /// smaller box, and the prototype's 2000-tick tests expect the merge to happen within
     /// them. The multi-type <see cref="ModernBattle"/> and the real-world maps use the full
-    /// 400×400 modern box, where the long-range BVR weapons need the space.
+    /// 400x400 modern box, where the long-range BVR weapons need the space.
     /// </summary>
     public static Scenario Skirmish(AircraftModel fencer, int seed = 20_261_116)
     {
-        var c = new Vec3(20_000, 20_000, 0); // center of the 40×40 WVR box
+        var c = new Vec3(20_000, 20_000, 0); // center of the 40x40 WVR box
         // No explicit loadout: each Fencer carries its airframe's default weapons
         // (from fencer.json), so the prototype battle uses the data-driven load.
 
@@ -610,7 +610,7 @@ public static class Scenarios
         {
             Name = "Skirmish",
             Era = Era.Modern,
-            // An explicit 40×40 box (not the 400×400 modern era default) — see the summary.
+            // An explicit 40x40 box (not the 400x400 modern era default) - see the summary.
             Area = BattleArea.ForEra(Era.Modern, 40_000),
             Weather = Weather.Clear(),
             Seed = seed,
@@ -653,7 +653,7 @@ public static class Scenarios
     /// <summary>
     /// A modern, multi-type air battle: fields twelve of the data-driven aircraft in the
     /// JSON roster in a balanced Blue/Red split (the Fencer is the skirmish default and is
-    /// not fielded here). Era-appropriate (Modern) — the twelve airframes are all modern
+    /// not fielded here). Era-appropriate (Modern) - the twelve airframes are all modern
     /// jets. Demonstrates the data-driven breadth: new types are added as JSON and fielded
     /// here without any per-type code.
     /// </summary>
@@ -670,8 +670,8 @@ public static class Scenarios
 
     /// <summary>
     /// A World War II multi-type air battle: eight propeller fighters in a balanced
-    /// Blue/Red split (Allied on Blue, Axis on Red) in the small (10×10 km) WWII area.
-    /// Pure air combat — no ground defenses or ships (the era predates them in this sim):
+    /// Blue/Red split (Allied on Blue, Axis on Red) in the small (10x10 km) WWII area.
+    /// Pure air combat - no ground defenses or ships (the era predates them in this sim):
     /// guns-only props with no radar, no data link, and no countermeasures.
     /// </summary>
     public static Scenario WWII(IReadOnlyDictionary<string, AircraftModel> roster, int seed = 20_261_116, double scale = 1.0)
@@ -684,7 +684,7 @@ public static class Scenarios
 
     /// <summary>
     /// A cold-war multi-type air battle: eight early jets in a balanced Blue/Red split
-    /// (US on Blue, Soviet on Red) in the 20×20 km cold-war area, with the standard
+    /// (US on Blue, Soviet on Red) in the 20x20 km cold-war area, with the standard
     /// ground defenses and ships. The jets carry the era's early missiles (AIM-9B,
     /// AIM-7B, AIM-4C, R-3, R-5) and have radar but no data link.
     /// </summary>
@@ -698,8 +698,8 @@ public static class Scenarios
 
     /// <summary>
     /// The shared multi-type era battle: fields the named types from the JSON roster in a
-    /// balanced Blue/Red split in an era-sized area. The 40×40 modern placement geometry
-    /// is scaled to the era box (<c>posScale = eraSize/40000·scale</c>), so the same
+    /// balanced Blue/Red split in an era-sized area. The 40x40 modern placement geometry
+    /// is scaled to the era box (<c>posScale = eraSize/40000*scale</c>), so the same
     /// relative layout works at every era size; a non-unit scale gets an explicit
     /// (proportionally scaled) area, while scale 1 uses the era default. Each type carries
     /// its own airframe's default weapons (from its JSON), so the airframes fight with
@@ -710,8 +710,8 @@ public static class Scenarios
         double baseAltitude, double centerAltitude, bool withGround)
     {
         var (size, _) = BattleArea.SizeForEra(era);
-        var posScale = (size / 40_000) * scale; // map the 40×40 placement geometry to the era box
-        var c = new Vec3(size / 2 * scale, size / 2 * scale, centerAltitude); // center of the (size·scale)² area, at altitude
+        var posScale = (size / 40_000) * scale; // map the 40x40 placement geometry to the era box
+        var c = new Vec3(size / 2 * scale, size / 2 * scale, centerAltitude); // center of the (size*scale)^2 area, at altitude
 
         var squadrons = new List<SquadronSpec>();
         AddTypeSquadrons(squadrons, roster, blue, Faction.Blue, c, posScale, baseAltitude);
@@ -735,8 +735,8 @@ public static class Scenarios
     }
 
     /// <summary>
-    /// An era-default area scaled by <paramref name="scale"/> in each dimension — e.g. a
-    /// ×0.1 modern battle is a 40×40 km WVR box (the default, ×1, is the 400×400 km BVR
+    /// An era-default area scaled by <paramref name="scale"/> in each dimension - e.g. a
+    /// x0.1 modern battle is a 40x40 km WVR box (the default, x1, is the 400x400 km BVR
     /// box). The airfields keep the era default's fractional corner placement (10% / 90%).
     /// </summary>
     private static BattleArea ScaledEraArea(Era era, double scale)
@@ -760,7 +760,7 @@ public static class Scenarios
     /// <summary>
     /// Add a squadron for each named type (skipping any missing from the roster), spread
     /// along a diagonal from the faction's corner toward the center. The horizontal
-    /// positions are the 40×40 modern geometry scaled by <paramref name="scale"/>; the
+    /// positions are the 40x40 modern geometry scaled by <paramref name="scale"/>; the
     /// starting altitude is <paramref name="baseAltitude"/> (alternating +2 km per slot),
     /// so an era with lower ceilings (WWII props) can start lower than the modern jets.
     /// </summary>

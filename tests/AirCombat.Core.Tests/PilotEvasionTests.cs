@@ -14,9 +14,9 @@ namespace AirCombat.Core.Tests;
 
 /// <summary>
 /// Tests for the pilot's evasion layer (<see cref="PilotEvasion"/>): the inbound-missile
-/// response — the maneuver selection table for the situation (behind / very close /
+/// response - the maneuver selection table for the situation (behind / very close /
 /// radar-guided notch / energy bands), the pitbull hard break, and the F-pole energy
-/// escape — plus the head-on defense (the Thach weave and the coordinated defensive
+/// escape - plus the head-on defense (the Thach weave and the coordinated defensive
 /// split). The reaction gate that delays the evade decision is the physiology layer's;
 /// its gate-behaviour tests live in <see cref="PilotPhysiologyTests"/>. Every test
 /// drives the pilot through its public surface (no collaborator internals).
@@ -70,7 +70,7 @@ public class PilotEvasionTests
         sim.AddPilot(pilot);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        // A live enemy missile inbound from behind (due south) → aspect ≈ π.
+        // A live enemy missile inbound from behind (due south) -> aspect ~ π.
         var m = new Missile(sim.NextId())
         {
             Type = MissileTypes.Ir,
@@ -85,7 +85,7 @@ public class PilotEvasionTests
         pilot.Update(sim, 0.1);
 
         Assert.Equal(PilotState.Evade, pilot.State);
-        // The missile is behind → a lag-displacement roll: a hard roll, no turn, afterburners.
+        // The missile is behind -> a lag-displacement roll: a hard roll, no turn, afterburners.
         Assert.True(Math.Abs(pilot.RollCommand) > 1.0,
             $"Expected a lag-displacement roll, got RollCommand {pilot.RollCommand:F2}");
         Assert.Equal(0.0, pilot.TurnCommand, 9);
@@ -152,7 +152,7 @@ public class PilotEvasionTests
 
     /// <summary>
     /// The same selection table for a <b>radar-guided</b> missile (T4.3(d)): the notch is
-    /// the radar-seeker countermeasure — fly the missile's line of sight perpendicular and
+    /// the radar-seeker countermeasure - fly the missile's line of sight perpendicular and
     /// hold it (the PN command dies with the closing speed). It wins over the energy bands
     /// (a radar missile in the terminal band is notched whatever the speed/altitude), but
     /// the committed-missile branches still come first: one behind has already been notched
@@ -178,9 +178,9 @@ public class PilotEvasionTests
     public void The_Same_Geometry_Notches_A_Radar_Missile_But_Not_An_IR_One()
     {
         // The seeker type is the whole difference (T4.3(d)): a heat seeker is not a Doppler
-        // seeker — flying its line of sight perpendicular does not blind it, so the IR
+        // seeker - flying its line of sight perpendicular does not blind it, so the IR
         // missile keeps the energy/geometry picks (the table above), while the radar one is
-        // notched. The honest basis is the RWR threat library's seeker-type read — the same
+        // notched. The honest basis is the RWR threat library's seeker-type read - the same
         // one the pitbull state and the radio call use (no god view).
         var radar = EvadeSetup(300, 5_000, 0, 3_000, MissileTypes.Arh);
         var ir = EvadeSetup(300, 5_000, 0, 3_000);
@@ -239,7 +239,7 @@ public class PilotEvasionTests
         sim.AddPilot(lpilot); sim.AddPilot(wpilot);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        // Both have an inbound missile ahead at moderate range → both evade. The wingman
+        // Both have an inbound missile ahead at moderate range -> both evade. The wingman
         // (updated second) sees the leader in Evade and runs a coordinated defensive split.
         foreach (var a in new[] { leader, wingman })
         {
@@ -277,7 +277,7 @@ public class PilotEvasionTests
         sim.AddPilot(pilot);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        // A live enemy missile inbound, in pitbull mode (datalink lost — committed to a
+        // A live enemy missile inbound, in pitbull mode (datalink lost - committed to a
         // fixed intercept point, cannot re-aim), within the 7 km missile-approach band.
         var m = new Missile(sim.NextId())
         {
@@ -291,7 +291,7 @@ public class PilotEvasionTests
         };
         sim.Missiles.Add(m);
 
-        pilot.Update(sim, 0.1); // MAW → evade (immediate) → DoEvade
+        pilot.Update(sim, 0.1); // MAW -> evade (immediate) -> DoEvade
 
         Assert.Equal(PilotState.Evade, pilot.State);
         // A pitbull missile is committed to a fixed point and cannot re-aim, so the pilot
@@ -316,7 +316,7 @@ public class PilotEvasionTests
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
         // A live enemy missile inbound from 6 km ahead (inside the 7 km MAW band): a very
-        // agile type (high ClMax·S/m) whose available aero g exceeds the pilot's turn
+        // agile type (high ClMax*S/m) whose available aero g exceeds the pilot's turn
         // authority even in the thin air at 8000 m.
         var m = new Missile(sim.NextId())
         {
@@ -346,10 +346,10 @@ public class PilotEvasionTests
         // futile; the pilot must escape with energy instead.
         ew.InboundMissileVelocity = new Vec3(0, -850, 0);
 
-        pilot.Update(sim, 0.1); // MAW → evade (immediate) → DoEvade → F-pole
+        pilot.Update(sim, 0.1); // MAW -> evade (immediate) -> DoEvade -> F-pole
 
         Assert.Equal(PilotState.Evade, pilot.State);
-        // The F-pole: the pilot cannot out-turn the missile, so it escapes with energy — a
+        // The F-pole: the pilot cannot out-turn the missile, so it escapes with energy - a
         // dive to gain the speed to out-run it. At 8000 m it has the altitude for a low
         // yo-yo (a dive, then a pull-up); below 3000 m it would be an unloaded extension.
         Assert.Equal(ManeuverKind.LowYoYo, pilot.ActiveManeuver);

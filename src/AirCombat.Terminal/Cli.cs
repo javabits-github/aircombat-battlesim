@@ -7,7 +7,7 @@ namespace AirCombat.Terminal;
 public sealed record CliOptions
 {
     /// <summary>
-    /// Print the version and exit (<c>--version</c>, E4): a pure-information flag —
+    /// Print the version and exit (<c>--version</c>, E4): a pure-information flag -
     /// <c>Program.Main</c> short-circuits on it before any battle logic, so it combines
     /// with any other flag without changing the run.
     /// </summary>
@@ -44,7 +44,7 @@ public sealed record CliOptions
 
     /// <summary>
     /// Optional event-log CSV path; null = no export. When set, the battle's full event
-    /// stream (launches, hits, expiries, kills, radio calls, …) is written to this file
+    /// stream (launches, hits, expiries, kills, radio calls, ...) is written to this file
     /// after the battle, for outcome analysis.
     /// </summary>
     public string? EventsFile { get; init; }
@@ -53,7 +53,7 @@ public sealed record CliOptions
     /// Optional endgame-instrumentation CSV path (F0); null = no export. When set, the
     /// battle's per-shot endgame records (closest approach, target peak G, aspect, closing
     /// speed, LOS rate, the Pk the fuze roll was tested against, pitbull) are written to
-    /// this file after the battle — the per-shot evidence the endgame report aggregates.
+    /// this file after the battle - the per-shot evidence the endgame report aggregates.
     /// </summary>
     public string? EndgameFile { get; init; }
 
@@ -68,7 +68,7 @@ public sealed record CliOptions
 
     /// <summary>
     /// Area scale factor for the multi-type era scenarios (<c>modern</c>, <c>wwii</c>,
-    /// <c>coldwar</c>; ×1 = the era's default box, ×10 = ten times that). Unit placements
+    /// <c>coldwar</c>; x1 = the era's default box, x10 = ten times that). Unit placements
     /// scale with it. Ignored by <c>skirmish</c>.
     /// </summary>
     public double Scale { get; init; } = 1.0;
@@ -113,7 +113,7 @@ public sealed record CliOptions
     /// Optional replay file (C6) to replay: rebuild the battle from the file's recorded
     /// inputs, re-run it, and verify the battle reproduced byte-for-byte (the
     /// recomputed fingerprint equals the recorded one). Always runs headless; the
-    /// battle-shaping flags are ignored — the file's inputs govern; null = no replay.
+    /// battle-shaping flags are ignored - the file's inputs govern; null = no replay.
     /// </summary>
     public string? ReplayFile { get; init; }
 }
@@ -216,7 +216,7 @@ public static class Cli
                 case "--scale":
                     if (i + 1 >= args.Length) return (null, "--scale expects a value");
                     var scaleArg = args[++i];
-                    // T3.4(f): invariant culture — "--scale 0.5" must parse on a comma-decimal machine too.
+                    // T3.4(f): invariant culture - "--scale 0.5" must parse on a comma-decimal machine too.
                     if (!double.TryParse(scaleArg, NumberStyles.Float, CultureInfo.InvariantCulture, out var scaleValue) || scaleValue <= 0)
                         return (null, $"--scale expects a positive number, got '{scaleArg}'");
                     scale = scaleValue;

@@ -2,12 +2,12 @@ namespace AirCombat.Windows;
 
 /// <summary>
 /// The W1 menu's state: the seed picker, the airframe picker over the roster, and the
-/// startup error (the data directory missing). Pure state — the key handling lives with the
+/// startup error (the data directory missing). Pure state - the key handling lives with the
 /// game loop; the renderer draws whatever this holds.
 /// </summary>
 internal sealed class MenuState
 {
-    /// <summary>The battle seed (the terminal's default — the same starting point).</summary>
+    /// <summary>The battle seed (the terminal's default - the same starting point).</summary>
     public int Seed = 20_261_116;
 
     /// <summary>The picker's cursor into <see cref="Airframes"/>.</summary>
@@ -16,7 +16,7 @@ internal sealed class MenuState
     /// <summary>Every airframe in <c>data/aircraft</c>, sorted (the deterministic cycle order).</summary>
     public IReadOnlyList<string> Airframes = Array.Empty<string>();
 
-    /// <summary>The startup error (a missing / broken <c>data/</c> tree) — null when clean.</summary>
+    /// <summary>The startup error (a missing / broken <c>data/</c> tree) - null when clean.</summary>
     public string? Error;
 
     /// <summary>The picked airframe ("(none)" before the roster loads).</summary>
@@ -38,9 +38,9 @@ internal sealed class MenuState
         AirframeIndex = ((AirframeIndex + delta) % n + n) % n;
     }
 
-    /// <summary>Adjusts the seed (clamped to a sane positive range — the sim's seed is an int).</summary>
+    /// <summary>Adjusts the seed (clamped to a sane positive range - the sim's seed is an int).</summary>
     public void AdjustSeed(int delta) => Seed = Math.Clamp(Seed + delta, 1, int.MaxValue - 1);
 
-    /// <summary>Randomizes the seed (the battle's own RNG is seeded from it — any seed is a valid battle).</summary>
+    /// <summary>Randomizes the seed (the battle's own RNG is seeded from it - any seed is a valid battle).</summary>
     public void RandomizeSeed() => Seed = Random.Shared.Next(1, int.MaxValue - 1);
 }

@@ -3,8 +3,8 @@ using AirCombat.Frontend.Shared;
 namespace AirCombat.Frontend.Shared.Tests;
 
 /// <summary>
-/// The procedural HUD font (<c>frontend-shared-core.md</c> § Shared conventions — no asset
-/// pipeline): the glyph table's shape (7 rows × 5 cells, the classic dot-matrix grid), the
+/// The procedural HUD font (<c>frontend-shared-core.md</c> section Shared conventions - no asset
+/// pipeline): the glyph table's shape (7 rows x 5 cells, the classic dot-matrix grid), the
 /// case-insensitive lookup, and the layout math both frontends' rasterizers share.
 /// </summary>
 public class GlyphFontTests
@@ -35,7 +35,7 @@ public class GlyphFontTests
         Assert.True(GlyphFont.HasGlyph('A'));
         Assert.True(GlyphFont.HasGlyph('7'));
 
-        // The same glyph either way — the HUD renders uppercase; free text is safe.
+        // The same glyph either way - the HUD renders uppercase; free text is safe.
         Assert.Equal(GlyphFont.Rows('A'), GlyphFont.Rows('a'));
     }
 
@@ -50,7 +50,7 @@ public class GlyphFontTests
     [Fact]
     public void Space_IsAGlyph()
     {
-        // Space carries a glyph (all-dark cells) so text with spaces rasterizes uniformly —
+        // Space carries a glyph (all-dark cells) so text with spaces rasterizes uniformly -
         // an unknown character would render as a space too, but space itself must be known.
         Assert.True(GlyphFont.HasGlyph(' '));
         var rows = GlyphFont.Rows(' ');

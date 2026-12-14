@@ -14,7 +14,7 @@ namespace AirCombat.Core.Tests;
 /// (via <c>using static SimFixture;</c>) instead of keeping its own copy, so the helpers
 /// can't drift apart file by file.
 ///
-/// The defaults match the historical per-file copies: a 40×40 km modern battle with the
+/// The defaults match the historical per-file copies: a 40x40 km modern battle with the
 /// bases at the 10% / 90% corners, clear weather, and a 300 m/s aircraft on 2 000 kg of
 /// fuel. <see cref="Aircraft.Skill"/> defaults to 0.5 (the <c>Aircraft</c> default), so
 /// setting it here is a no-op for tests that never tuned it.
@@ -47,7 +47,7 @@ public static class SimFixture
     };
 
     /// <summary>
-    /// A standard test battle: <paramref name="width"/>× <paramref name="depth"/> meters,
+    /// A standard test battle: <paramref name="width"/>x <paramref name="depth"/> meters,
     /// bases at the 10% / 90% corners, flat terrain, clear weather. Pass
     /// <paramref name="weather"/> / <paramref name="terrain"/> to vary them.
     /// </summary>
@@ -67,7 +67,7 @@ public static class SimFixture
 
     /// <summary>
     /// An aircraft at <paramref name="pos"/> in <paramref name="faction"/>, 300 m/s, level,
-    /// on a full tank (<paramref name="fuel"/> defaults to the model's capacity — the real
+    /// on a full tank (<paramref name="fuel"/> defaults to the model's capacity - the real
     /// scenarios start full, and since G3 mass is derived from fuel, a full tank keeps the
     /// fixture's mass equal to the model's baseline mass). <paramref name="model"/> defaults
     /// to <see cref="ConvModel"/>; <paramref name="loadout"/> defaults to empty.

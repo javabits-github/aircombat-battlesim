@@ -5,9 +5,9 @@ namespace AirCombat.Core.Tests;
 
 /// <summary>
 /// Behaviour tests for the energy-based flight model (<see cref="FlightModel"/>). These
-/// pin the *intended* physics — turns bleed energy, stall forces a dive, fuel burns,
+/// pin the *intended* physics - turns bleed energy, stall forces a dive, fuel burns,
 /// climb is excess-power-limited, the service ceiling is a hard cap, terrain contact
-/// crashes, and wind drifts the airframe — so a regression in any of them is caught
+/// crashes, and wind drifts the airframe - so a regression in any of them is caught
 /// directly rather than only as a weak signal in the full-battle smoke test.
 ///
 /// Assertions are directional (or bounded), not exact-value, so they are robust to the
@@ -73,7 +73,7 @@ public class FlightModelTests
         var a = NewPropAircraft();
         var m = a.Model;
         var peak = m.MaxThrust;
-        var power = m.PropPower * 1000.0; // kW → W
+        var power = m.PropPower * 1000.0; // kW -> W
 
         // Below the design speed the 1/v curve would diverge, so the peak (static)
         // thrust cap binds: constant thrust.
@@ -83,7 +83,7 @@ public class FlightModelTests
         // At the design speed the curve meets the cap (the data keeps them equal).
         Assert.Equal(peak, a.PropThrust(1.0, m.MaxSpeed), 2);
 
-        // Above it the constant-power branch takes over: T = P·η/v, falling as 1/v.
+        // Above it the constant-power branch takes over: T = P*η/v, falling as 1/v.
         var t = a.PropThrust(1.0, m.MaxSpeed * 2);
         Assert.Equal(power * FlightModel.PropellerEfficiency / (m.MaxSpeed * 2), t, 3);
         Assert.True(t < peak, $"Expected thrust to fall past the design speed, got {t:F0} vs peak {peak:F0}");
@@ -93,7 +93,7 @@ public class FlightModelTests
     public void PropThrust_Holds_Power_With_Altitude_While_Jet_Thrust_Falls()
     {
         // A supercharged piston engine holds its shaft power with altitude (no density
-        // falloff); a turbine loses √(ρ/ρ₀). Same speed, very different altitude.
+        // falloff); a turbine loses √(ρ/ρ_0). Same speed, very different altitude.
         var propLow = NewPropAircraft(alt: 100, speed: 150);
         var propHigh = NewPropAircraft(alt: 8_000, speed: 150);
         Assert.Equal(propLow.PropThrust(1.0, 150), propHigh.PropThrust(1.0, 150), 3);
@@ -115,7 +115,7 @@ public class FlightModelTests
 
         a.Throttle = 0.5;
         Assert.Equal(full * 0.5, a.PropThrust(1.0, 150), 3);
-        a.Integrity = 0.5; // EffectiveThrust derives damageFactor = 0.35 + 0.65·0.5 = 0.675
+        a.Integrity = 0.5; // EffectiveThrust derives damageFactor = 0.35 + 0.65*0.5 = 0.675
         Assert.Equal(full * 0.5 * 0.675, a.EffectiveThrust(false, 1.0, 150), 2);
     }
 
@@ -123,8 +123,8 @@ public class FlightModelTests
     public void Full_Throttle_Prop_At_Sea_Level_Settles_At_The_Published_Max()
     {
         // T4.2(d) calibration: the data is derived so the sea-level full-throttle
-        // thrust = drag equilibrium equals the published max speed (maxThrust = P·η/v*,
-        // cd0 = P·η/(v*·qS) − k·cl²). The equilibrium is stable from both sides.
+        // thrust = drag equilibrium equals the published max speed (maxThrust = P*η/v*,
+        // cd0 = P*η/(v**qS) - k*cl^2). The equilibrium is stable from both sides.
         var a = NewPropAircraft(alt: 100, speed: 150);
         Step(a, 2_500); // 250 s of full throttle, wings level
         var v = a.Airspeed;
@@ -142,7 +142,7 @@ public class FlightModelTests
     public void Full_Throttle_Prop_At_Altitude_Settles_Above_The_Published_Max()
     {
         // T4.2(d) accepted model gap: the sim's supercharged engine holds shaft power
-        // with altitude (no density falloff), while drag falls with density — so the
+        // with altitude (no density falloff), while drag falls with density - so the
         // equilibrium climbs above the sea-level-calibrated published max (the
         // Spitfire settles ~28% above its published figure at 7.6 km). The test pins
         // that it is above, not below.
@@ -159,7 +159,7 @@ public class FlightModelTests
     public void Full_Throttle_Jet_Settles_Below_Its_Published_Max()
     {
         // The jet-side twin of the clamp deletion: with afterburner the Fencer settles
-        // where the wave-drag rise meets its thrust — below its published max, so the
+        // where the wave-drag rise meets its thrust - below its published max, so the
         // top speed is a physical equilibrium, not a plateau.
         var a = NewAircraft(alt: 100, speed: 300, ab: true);
         Step(a, 1_500); // 150 s of afterburner
@@ -179,10 +179,10 @@ public class FlightModelTests
         // Zero at and below the critical Mach.
         Assert.Equal(0.0, FlightModel.WaveDragFraction(cm - 0.1, cm), 9);
         Assert.Equal(0.0, FlightModel.WaveDragFraction(cm, cm), 9);
-        // A linear rise through the drag-divergence region to a peak of +1.0×Cd0.
+        // A linear rise through the drag-divergence region to a peak of +1.0xCd0.
         Assert.Equal(0.5, FlightModel.WaveDragFraction(cm + 0.15, cm), 2);
         Assert.Equal(1.0, FlightModel.WaveDragFraction(cm + 0.3, cm), 2);
-        // A decay to the supersonic plateau (+0.5×Cd0) and then flat.
+        // A decay to the supersonic plateau (+0.5xCd0) and then flat.
         Assert.InRange(FlightModel.WaveDragFraction(cm + 1.7, cm), 0.49, 0.51);
         Assert.InRange(FlightModel.WaveDragFraction(cm + 3.0, cm), 0.49, 0.51);
         Assert.Equal(FlightModel.WaveDragFraction(cm + 3.0, cm), FlightModel.WaveDragFraction(cm + 5.0, cm), 9);
@@ -222,8 +222,8 @@ public class FlightModelTests
     public void Sustained_Turn_Bleeds_More_Speed_Than_Wings_Level()
     {
         // Two identical aircraft: one wings-level, one in a hard (sustained) turn. The
-        // induced-drag term (∝ n²) makes the turning one lose more speed — the energy
-        // cost of a turn. (Speed 300 < 0.6·MaxSpeed so the turn is sustained, not an
+        // induced-drag term (∝ n^2) makes the turning one lose more speed - the energy
+        // cost of a turn. (Speed 300 < 0.6*MaxSpeed so the turn is sustained, not an
         // instantaneous energy burn.)
         var level = NewAircraft(speed: 300);
         var turning = NewAircraft(speed: 300);
@@ -237,7 +237,7 @@ public class FlightModelTests
     public void Turn_Without_Excess_Energy_Is_Capped_At_Sustained_Bank()
     {
         var sustainedMaxBank = Math.Acos(1.0 / Math.Max(1.01, TestData.Fencer().MaxG));
-        var a = NewAircraft(speed: 300); // no AB, climb 0, v < 0.6·MaxSpeed → no excess energy
+        var a = NewAircraft(speed: 300); // no AB, climb 0, v < 0.6*MaxSpeed -> no excess energy
         Step(a, 5, turn: 2.0);
         Assert.True(Math.Abs(a.Bank) <= sustainedMaxBank + 1e-6,
             $"Expected bank {a.Bank:F3} capped at the sustained limit {sustainedMaxBank:F3}");
@@ -271,7 +271,7 @@ public class FlightModelTests
         // T4.2c acceptance: the sustained turn rate falls with altitude. The sustained
         // bank is the largest load level flight can hold (thrust = drag at that load);
         // in thin air the induced cost of a given bank rises (∝ 1/ρ) while the jet's
-        // thrust falls off (√ρ), so the rate falls. Same speed at two altitudes — 200 m/s
+        // thrust falls off (√ρ), so the rate falls. Same speed at two altitudes - 200 m/s
         // stays below the Fencer's critical Mach at both, so no wave drag confounds it.
         var low = NewAircraft(speed: 200, alt: 1_000);
         var high = NewAircraft(speed: 200, alt: 10_000);
@@ -283,7 +283,7 @@ public class FlightModelTests
     public void Instantaneous_Turn_Is_AoA_Limited_Below_Corner_Speed()
     {
         // T4.2c acceptance: the instantaneous turn is AoA-limited. It is capped by the
-        // wing's lift capacity (ClMax·qS/(mg)), not just the G-limit — below the corner
+        // wing's lift capacity (ClMax*qS/(mg)), not just the G-limit - below the corner
         // speed for a load the wing cannot produce it, so the turn stalls out. At 150 m/s
         // (below the ~193 m/s corner speed for the 13 g hard limit at 5 km, above the
         // 130 m/s stall) the lift limit binds: the rate is lower than a pure G-limit
@@ -301,9 +301,9 @@ public class FlightModelTests
     {
         // T4.2c, at the physics level: the same hard-turn command produces a shallower
         // sustained bank in thin air. Both aircraft request the same yaw rate (2 rad/s at
-        // 200 m/s → ~89° of bank, beyond any limit) with no excess energy, so each is
-        // capped at its sustained bank — which the altitude-dependent load limit makes
-        // shallower at 10 km than at 1 km. (30 ticks ≫ the 0.15 s bank-easing lag, so
+        // 200 m/s -> ~89° of bank, beyond any limit) with no excess energy, so each is
+        // capped at its sustained bank - which the altitude-dependent load limit makes
+        // shallower at 10 km than at 1 km. (30 ticks >> the 0.15 s bank-easing lag, so
         // both have converged to their caps.)
         var low = NewAircraft(speed: 200, alt: 1_000);
         var high = NewAircraft(speed: 200, alt: 10_000);
@@ -361,7 +361,7 @@ public class FlightModelTests
     public void Climb_Is_Limited_By_Excess_Power()
     {
         // At a speed with positive excess power, commanding max climb is capped below
-        // the commanded rate by the excess-power limit — you cannot climb faster than
+        // the commanded rate by the excess-power limit - you cannot climb faster than
         // your surplus power allows.
         var a = NewAircraft(speed: 300);
         Step(a, 30, climb: 200);
@@ -426,7 +426,7 @@ public class FlightModelTests
         }
 
         // Identical own motion; the only difference is the wind, so the eastward
-        // separation should be ≈ wind speed × time = 10 m/s × 10 s = 100 m.
+        // separation should be ~ wind speed x time = 10 m/s x 10 s = 100 m.
         var dx = windy.Pos.X - clear.Pos.X;
         Assert.InRange(dx, 80, 120);
     }

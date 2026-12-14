@@ -9,8 +9,8 @@ namespace AirCombat.Core.Tests;
 /// constraint is the missiles' launch range: missiles that leave the box are deleted, so
 /// the longest missile an era can field must fit the box with margin (a launch from near
 /// an edge must not exit the box). The modern box is additionally checked against the
-/// longest radar picture (a radar bubble larger than the box is harmless — there are no
-/// targets outside — but far larger signals a box sized for the wrong era; the cold-war
+/// longest radar picture (a radar bubble larger than the box is harmless - there are no
+/// targets outside - but far larger signals a box sized for the wrong era; the cold-war
 /// data's 80 km radars legitimately exceed its 60 km box, so the radar check is modern-only).
 ///
 /// The airframes come from the era's built-in scenario (the same roster the battle fields)

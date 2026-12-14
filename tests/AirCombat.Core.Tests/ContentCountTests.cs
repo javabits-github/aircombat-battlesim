@@ -4,10 +4,10 @@ namespace AirCombat.Core.Tests;
 
 /// <summary>
 /// Guards the current-state docs (<c>AGENTS.md</c>, <c>README.md</c>) against data
-/// drift: every numeric content claim — "N aircraft model JSON files", "N missile type
-/// JSON files", "N map JSON files" — must match what <c>data/</c> actually holds. A
+/// drift: every numeric content claim - "N aircraft model JSON files", "N missile type
+/// JSON files", "N map JSON files" - must match what <c>data/</c> actually holds. A
 /// content addition that forgets the docs fails here instead of drifting silently (the
-/// 24-vs-25 missile drift, 2026-12-09 — <c>arm.json</c> made five generics + twenty
+/// 24-vs-25 missile drift, 2026-12-09 - <c>arm.json</c> made five generics + twenty
 /// named and the docs kept saying four + twenty). Prose word-numerals ("twenty-five
 /// missile types") are deliberately not parsed; the numeric claims in the layout
 /// sections are the contract. Historical documents (<c>docs/review-*.md</c>, the

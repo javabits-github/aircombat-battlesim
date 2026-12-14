@@ -57,7 +57,7 @@ public readonly struct Vec3
     public static double HeadingOf(Vec3 v) => Math.Atan2(v.X, v.Y);
 
     /// <summary>Fixed-point "(x,y,z)" string for logs and the HUD (invariant culture, so a
-    /// comma-decimal machine renders the same string — T3.4(f)).</summary>
+    /// comma-decimal machine renders the same string - T3.4(f)).</summary>
     public override string ToString() =>
         $"({X.ToString("F0", Inv)},{Y.ToString("F0", Inv)},{Z.ToString("F0", Inv)})";
 }

@@ -10,16 +10,16 @@ using static AirCombat.Core.Tests.SimFixture;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// M1 — the manual-flight seam (frontend-shared-core § M1): a jet under player control
+/// M1 - the manual-flight seam (frontend-shared-core section M1): a jet under player control
 /// flies on the player's commands through the same flight model and the same honest
 /// weapon gates as an AI jet, while the AI state machine and its collaborators stay
 /// silent on it. These tests pin the seam's contract:
 ///  - the flight commands (turn / climb / roll / throttle / afterburner) ride the
-///    channels the AI's commands ride — the jet flies the identical physics path;
+///    channels the AI's commands ride - the jet flies the identical physics path;
 ///  - the AI never touches a manual jet (no auto-launches, no evasion stealing the
 ///    stick, no state-machine transitions, no radio) and takes over / releases cleanly;
 ///  - the weapon / countermeasure / selection commands fire through the same gates the
-///    AI's shots use — outside the envelope or off the jet's own picture, nothing fires;
+///    AI's shots use - outside the envelope or off the jet's own picture, nothing fires;
 ///  - every player-intent channel (flight, weapons, countermeasures, wingman orders)
 ///    lands in the battle's input log, and a session with a player jet replays from
 ///    that log byte-for-byte (the determinism contract, extended to manual play).
@@ -40,7 +40,7 @@ public class ManualFlightTests
         var a = NewAircraft(sim, faction, pos ?? new Vec3(0, 0, 8_000), loadout ?? new Loadout());
         sim.Aircraft.Add(a);
         // Record the starting strength now (the fixture's own jet): a one-sided battle
-        // must not end on tick one — the faction that never fielded a jet can never be
+        // must not end on tick one - the faction that never fielded a jet can never be
         // "wiped out". Foes a test adds later still fly; the battle simply never ends
         // on their account (each test's assertions are per-tick, not outcome-based).
         sim.RecordStartingAircraft();
@@ -67,7 +67,7 @@ public class ManualFlightTests
         pilot.Manual = new ManualInput { Turn = 0.5, Climb = 10, Throttle = 1.0, Afterburner = true };
         for (var i = 0; i < 50; i++) sim.Tick(Tick); // 5 s of player flying
 
-        // The commands ride the AI's channels — the flight model (weather, terrain,
+        // The commands ride the AI's channels - the flight model (weather, terrain,
         // stall, fuel) flies the jet exactly as it flies an AI jet.
         Assert.True(a.Heading > 0.1, "the right-turn command should yaw the jet right");
         Assert.True(a.Pos.Z > 8_000, "the climb command should raise the jet");
@@ -79,7 +79,7 @@ public class ManualFlightTests
     public void A_Manual_Jet_Never_Fires_On_Its_Own()
     {
         var (sim, pilot, a, _) = ManualPair(loadout: new Loadout().WithMissile(MissileTypes.Ir, 4));
-        // 2.5 km dead ahead — inside the IR envelope; an AI jet here engages on its own.
+        // 2.5 km dead ahead - inside the IR envelope; an AI jet here engages on its own.
         var foe = NewAircraft(sim, Faction.Red, new Vec3(0, 2_500, 8_000));
         sim.Aircraft.Add(foe);
         pilot.Manual = new ManualInput { Throttle = 1.0 }; // hands off, level flight
@@ -96,7 +96,7 @@ public class ManualFlightTests
     public void Takeover_Supersedes_The_AIs_Commands()
     {
         var (sim, pilot, _, sq) = ManualPair();
-        // 45° off the nose: the AI turns toward it — an observable AI command on the channel.
+        // 45° off the nose: the AI turns toward it - an observable AI command on the channel.
         var foe = NewAircraft(sim, Faction.Red, new Vec3(2_000, 2_000, 8_000));
         sim.Aircraft.Add(foe);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage, TargetId = foe.Id });
@@ -109,7 +109,7 @@ public class ManualFlightTests
         pilot.Manual = new ManualInput { Turn = 0.0 }; // take the stick, wings level
         sim.Tick(Tick);
 
-        // The manual value — not the AI's — rides the control channel, and the manual
+        // The manual value - not the AI's - rides the control channel, and the manual
         // path never transitions the state (the takeover supersedes the AI's work).
         Assert.Equal(0.0, pilot.TurnCommand);
         Assert.Equal(stateAtTakeover, pilot.State);
@@ -144,8 +144,8 @@ public class ManualFlightTests
         var foe = NewAircraft(sim, Faction.Red, new Vec3(0, 1_000, 8_000)); // 1 km, dead ahead
         sim.Aircraft.Add(foe);
         pilot.Manual = new ManualInput();
-        pilot.QueueCommand(ManualCommandKind.CycleTarget); // select the contact …
-        pilot.QueueCommand(ManualCommandKind.FireGun);     // … then fire at it
+        pilot.QueueCommand(ManualCommandKind.CycleTarget); // select the contact ...
+        pilot.QueueCommand(ManualCommandKind.FireGun);     // ... then fire at it
         sim.Tick(Tick);
 
         Assert.Equal(foe.Id, pilot.SelectedTargetId);
@@ -164,16 +164,16 @@ public class ManualFlightTests
         pilot.Manual = new ManualInput();
 
         pilot.QueueCommand(ManualCommandKind.CycleTarget);
-        pilot.QueueCommand(ManualCommandKind.LaunchIr); // Fox 1 — the IR rack
+        pilot.QueueCommand(ManualCommandKind.LaunchIr); // Fox 1 - the IR rack
         sim.Tick(Tick);
         Assert.Equal(1, a.Loadout.Count(MissileTypes.Ir));
         Assert.Equal(2, a.Loadout.Count(MissileTypes.Sarh)); // the Fox 1 command spent no SARH
 
-        pilot.QueueCommand(ManualCommandKind.LaunchSarh); // Fox 2 — the SARH rack
+        pilot.QueueCommand(ManualCommandKind.LaunchSarh); // Fox 2 - the SARH rack
         sim.Tick(Tick);
         Assert.Equal(1, a.Loadout.Count(MissileTypes.Sarh));
 
-        pilot.QueueCommand(ManualCommandKind.LaunchArh); // Fox 3 — the ARH rack
+        pilot.QueueCommand(ManualCommandKind.LaunchArh); // Fox 3 - the ARH rack
         sim.Tick(Tick);
         Assert.Equal(1, a.Loadout.Count(MissileTypes.Arh));
 
@@ -186,7 +186,7 @@ public class ManualFlightTests
     public void Cycle_Target_Advances_Through_The_Picture_In_A_Deterministic_Order()
     {
         var (sim, pilot, _, _) = ManualPair();
-        var foe1 = NewAircraft(sim, Faction.Red, new Vec3(0, 2_000, 8_000)); // added first → lower id
+        var foe1 = NewAircraft(sim, Faction.Red, new Vec3(0, 2_000, 8_000)); // added first -> lower id
         var foe2 = NewAircraft(sim, Faction.Red, new Vec3(3_000, 0, 8_000));
         sim.Aircraft.Add(foe1);
         sim.Aircraft.Add(foe2);
@@ -194,22 +194,22 @@ public class ManualFlightTests
 
         pilot.QueueCommand(ManualCommandKind.CycleTarget);
         sim.Tick(Tick);
-        Assert.Equal(foe1.Id, pilot.SelectedTargetId); // nothing selected → the first contact
+        Assert.Equal(foe1.Id, pilot.SelectedTargetId); // nothing selected -> the first contact
 
         pilot.QueueCommand(ManualCommandKind.CycleTarget);
         sim.Tick(Tick);
-        Assert.Equal(foe2.Id, pilot.SelectedTargetId); // ascending target id …
+        Assert.Equal(foe2.Id, pilot.SelectedTargetId); // ascending target id ...
 
         pilot.QueueCommand(ManualCommandKind.CycleTarget);
         sim.Tick(Tick);
-        Assert.Equal(foe1.Id, pilot.SelectedTargetId); // … and it wraps
+        Assert.Equal(foe1.Id, pilot.SelectedTargetId); // ... and it wraps
     }
 
     [Fact]
     public void Countermeasure_Command_Bursts_The_Nearest_Inbound_Missile()
     {
         // The jet at 5 km, the shooter 2.5 km behind it (south, heading north): the
-        // missile fires down the jet's tail — inside the IR's aspect gate.
+        // missile fires down the jet's tail - inside the IR's aspect gate.
         var (sim, pilot, a, _) = ManualPair(pos: new Vec3(0, 5_000, 8_000),
             loadout: new Loadout { Flares = 6 });
         var shooter = NewAircraft(sim, Faction.Red, new Vec3(0, 2_500, 8_000),
@@ -246,7 +246,7 @@ public class ManualFlightTests
     public void Commands_Fire_Only_On_The_Jets_Own_Picture()
     {
         // A 200 km battle: the foe at 100 km is beyond every sensor the jet carries
-        // (radar 45 km, visual 6 km) — no contact, so no selection and no shot. The
+        // (radar 45 km, visual 6 km) - no contact, so no selection and no shot. The
         // seam adds no vision: the honest picture is the limit.
         var sim = NewSim(width: 200_000, depth: 200_000);
         var loadout = new Loadout { GunAmmo = 50 };
@@ -268,7 +268,7 @@ public class ManualFlightTests
         pilot.QueueCommand(ManualCommandKind.FireGun);
         sim.Tick(Tick);
 
-        Assert.Null(pilot.SelectedTargetId);              // no contact → nothing to select
+        Assert.Null(pilot.SelectedTargetId);              // no contact -> nothing to select
         Assert.Equal(2, a.Loadout.Count(MissileTypes.Ir)); // no shot
         Assert.Equal(50, a.Loadout.GunAmmo);
         Assert.Empty(sim.Missiles);
@@ -286,7 +286,7 @@ public class ManualFlightTests
         foeSq.Members.Add(foe);
         sim.Squadrons.Add(foeSq);
 
-        // Tick 1: takeover — the flight snapshot records the jet under manual control.
+        // Tick 1: takeover - the flight snapshot records the jet under manual control.
         pilot.Manual = new ManualInput { Turn = 0.1 };
         sim.Tick(Tick);
         Assert.Single(sim.InputLog);
@@ -297,13 +297,13 @@ public class ManualFlightTests
         Assert.Equal(0.1, flight.Turn);
 
         // Tick 2: a queued weapon command lands in the log (the intent is recorded even
-        // when the gate declines the shot — the replay re-issues it either way).
+        // when the gate declines the shot - the replay re-issues it either way).
         pilot.QueueCommand(ManualCommandKind.LaunchIr);
         sim.Tick(Tick);
         Assert.Equal(2, sim.InputLog.Count);
         Assert.Equal(ManualCommandKind.LaunchIr, Assert.Single(sim.InputLog[1].Commands).Kind);
 
-        // Tick 3: a squadron order — the wingman-orders channel — lands in the log.
+        // Tick 3: a squadron order - the wingman-orders channel - lands in the log.
         foeSq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
         sim.Tick(Tick);
         Assert.Equal(3, sim.InputLog.Count);
@@ -312,13 +312,13 @@ public class ManualFlightTests
         Assert.Equal(Faction.Red, order.Faction);
         Assert.Equal(OrderKind.Engage, order.Kind);
 
-        // Tick 4: release — an explicit off-record hands the jet back in a replay.
+        // Tick 4: release - an explicit off-record hands the jet back in a replay.
         pilot.Manual = null;
         sim.Tick(Tick);
         Assert.Equal(4, sim.InputLog.Count);
         Assert.False(Assert.Single(sim.InputLog[3].Flight).Manual);
 
-        // Tick 5: nothing manual, nothing released → the log stays quiet.
+        // Tick 5: nothing manual, nothing released -> the log stays quiet.
         sim.Tick(Tick);
         Assert.Equal(4, sim.InputLog.Count);
         Assert.Equal(5, sim.TickCount);
@@ -334,13 +334,13 @@ public class ManualFlightTests
         foeSq.Members.Add(foe);
         sim.Squadrons.Add(foeSq);
         sim.AddPilot(new Pilot { Aircraft = foe, Squadron = foeSq });
-        // Before the first tick: a scenario-style initial order — part of the scenario,
+        // Before the first tick: a scenario-style initial order - part of the scenario,
         // not session input (a replay rebuilds it).
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
         for (var i = 0; i < 20; i++) sim.Tick(Tick);
 
-        Assert.Empty(sim.InputLog); // every AI decision is the sim's own — no player intent
+        Assert.Empty(sim.InputLog); // every AI decision is the sim's own - no player intent
         Assert.Equal(20, sim.TickCount);
     }
 
@@ -350,7 +350,7 @@ public class ManualFlightTests
     public void A_Manual_Session_Replays_From_Its_Input_Log()
     {
         // Record: a skirmish battle where one Blue jet is flown by hand for part of the
-        // session — taken over, flown, shot at, given a wingman order, and released —
+        // session - taken over, flown, shot at, given a wingman order, and released -
         // while the rest of the fight is AI-driven.
         var recorded = SkirmishBattle(1234);
         var jet = recorded.Aircraft.First(x => x.Faction == Faction.Blue);
@@ -391,12 +391,12 @@ public class ManualFlightTests
             replay.Tick(Tick);
         }
 
-        // The recorded inputs rebuild the recorded battle, byte-for-byte — the
+        // The recorded inputs rebuild the recorded battle, byte-for-byte - the
         // determinism contract extended to manual play.
         Assert.Equal(fingerprint, BattleFingerprint.Of(replay));
 
         // The replayed session re-records the same flight and command inputs (orders are
-        // suppressed while re-applying — they are already in the file's log).
+        // suppressed while re-applying - they are already in the file's log).
         Assert.Equal(log.Count, replay.InputLog.Count);
         for (var i = 0; i < log.Count; i++)
         {

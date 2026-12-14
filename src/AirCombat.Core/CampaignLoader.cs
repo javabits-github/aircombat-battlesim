@@ -9,7 +9,7 @@ namespace AirCombat.Core;
 /// <summary>
 /// A campaign mission as written in the file: the scenario factory + seed + optional map.
 /// The resolved <see cref="Scenario"/> is bound at resolve time (the K2 parse/resolve
-/// split — the parse is name-free).
+/// split - the parse is name-free).
 /// </summary>
 public sealed class CampaignMissionFile
 {
@@ -79,13 +79,13 @@ public sealed class CampaignSquadronFile
 }
 
 /// <summary>
-/// The campaign JSON file format (K3): the mission list (the campaign's plan — factories,
+/// The campaign JSON file format (K3): the mission list (the campaign's plan - factories,
 /// seeds, maps) and the accumulated squadron state (the campaign's save). Plain data, the
 /// K2 loader family's shape: the parse (<see cref="CampaignLoader.LoadJson"/>) is
 /// name-free and structurally validating; the binding (<see cref="CampaignLoader.Resolve"/>)
 /// reads the names against the caller's roster/catalog/maps; the write
 /// (<see cref="CampaignLoader.ToJson"/>) omits nulls and spells enums as strings. The file
-/// is the full shareable record — decision 8's "a campaign is the thing worth sharing".
+/// is the full shareable record - decision 8's "a campaign is the thing worth sharing".
 /// </summary>
 public sealed class CampaignFile
 {
@@ -95,14 +95,14 @@ public sealed class CampaignFile
     /// <summary>The missions, in order (at least one).</summary>
     public List<CampaignMissionFile> Missions { get; set; } = new();
 
-    /// <summary>The persistent squadron state (empty for a fresh campaign — the state accumulates as it is played).</summary>
+    /// <summary>The persistent squadron state (empty for a fresh campaign - the state accumulates as it is played).</summary>
     public List<CampaignSquadronFile> Squadrons { get; set; } = new();
 }
 
 /// <summary>
 /// Load / parse / resolve / write the campaign JSON format (K3), in the
 /// <see cref="ScenarioLoader"/> family's style: <see cref="LoadJson"/> parses and
-/// structurally validates (name-free — a malformed file fails with a descriptive
+/// structurally validates (name-free - a malformed file fails with a descriptive
 /// <see cref="InvalidDataException"/>), <see cref="Resolve"/> binds the mission factories
 /// and the airframe/missile/map names against the caller's rosters, and <see cref="ToJson"/>
 /// writes a campaign (or a mid-campaign state) back to the same shape, so a campaign file
@@ -137,7 +137,7 @@ public static class CampaignLoader
     /// <summary>
     /// Parse a campaign JSON string and structurally validate it (the file shape, the
     /// required names, the numeric ranges). Name binding (scenario factories, airframes,
-    /// missile types, maps) happens in <see cref="Resolve"/> — this step never touches the
+    /// missile types, maps) happens in <see cref="Resolve"/> - this step never touches the
     /// rosters. Fails with a descriptive <see cref="InvalidDataException"/> (the loaders'
     /// exception type).
     /// </summary>
@@ -207,7 +207,7 @@ public static class CampaignLoader
     /// factories take the whole roster) and, when the mission names one, the map against
     /// <paramref name="maps"/> (placements rescale as in <see cref="Scenario.WithArea"/>);
     /// each persistent aircraft's model resolves against <paramref name="aircraft"/> and
-    /// its loadout's missile types against <paramref name="missiles"/> — each failure a
+    /// its loadout's missile types against <paramref name="missiles"/> - each failure a
     /// descriptive <see cref="InvalidDataException"/>. A null loadout materializes as the
     /// airframe default (the K2 semantics).
     /// </summary>
@@ -296,7 +296,7 @@ public static class CampaignLoader
 
     /// <summary>
     /// Serialize a <see cref="Campaign"/> to the campaign JSON format: the same shape
-    /// <see cref="LoadJson"/> parses, so a campaign file round-trips — re-resolving it and
+    /// <see cref="LoadJson"/> parses, so a campaign file round-trips - re-resolving it and
     /// replaying the missions rebuilds the same trajectory. The missions export by their
     /// factory identity (name + seed + map), the airframes by name, the loadouts by the
     /// K2 loadout shape (missile name references), and the state explicitly (a campaign

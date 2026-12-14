@@ -27,11 +27,11 @@ public class WeaponsMissileGuidanceTests
         // Launch from the map *center* (not a corner): the seeker's small position error
         // makes the missile drift a metre or two, and a corner launch would push it
         // outside the battle area, where X13's bounds check destroys it before it can
-        // turn. The target starts *off-axis* — 1.4 km east, 2.3 km north of the launcher
-        // (≈2.7 km, inside the IR's aspect-scaled seeker lock, T4.3(b)) — a crossing shot
+        // turn. The target starts *off-axis* - 1.4 km east, 2.3 km north of the launcher
+        // (~2.7 km, inside the IR's aspect-scaled seeker lock, T4.3(b)) - a crossing shot
         // the missile must turn onto. (T4.3(a): the old geometry moved
         // the target to the side mid-flight; PN's command scales with the closing speed,
-        // so a pure beam aspect — the target due abeam, V_c = 0 — gets no command at all
+        // so a pure beam aspect - the target due abeam, V_c = 0 - gets no command at all
         // (the honest PN beam weakness T4.3(d) exploits), and a teleported target kicks
         // the seeker's velocity estimate into making the aspect look non-closing. An
         // off-axis closing target from the start is the geometry PN must turn on.)
@@ -58,8 +58,8 @@ public class WeaponsMissileGuidanceTests
     // tracks the turn, so the closest approach is small.
     //
     // This test isolates *seeker quality* from the missile's turn authority. It uses an
-    // agile (high ClMax·S/m) missile whose available aero g exceeds its 45 g design cap at
-    // this altitude (T2.1), so its turn authority is design-limited — the same ~0.5 rad/s
+    // agile (high ClMax*S/m) missile whose available aero g exceeds its 45 g design cap at
+    // this altitude (T2.1), so its turn authority is design-limited - the same ~0.5 rad/s
     // the pre-T2.1 constant-45 g missile had. A built-in IR would be aero-limited here and
     // could not out-turn a fast evader, which is a (correct) T2.1 result but would
     // confound the seeker assertion this test exists to make.
@@ -68,8 +68,8 @@ public class WeaponsMissileGuidanceTests
     public void An_Agile_Missile_Closes_On_A_Turning_Target()
     {
         var sim = NewSim();
-        // An agile short-range missile: its high ClMax·S/m keeps the available aero g (T2.1)
-        // above the 45 g design cap, so it turns at the (design) limit — enough authority to
+        // An agile short-range missile: its high ClMax*S/m keeps the available aero g (T2.1)
+        // above the 45 g design cap, so it turns at the (design) limit - enough authority to
         // track the evading turn and let the seeker, not the airframe, decide the hit.
         var agile = new MissileType
         {
@@ -83,8 +83,8 @@ public class WeaponsMissileGuidanceTests
         };
 
         // Low altitude (dense air): for a given load factor the induced drag scales as
-        // 1/(q·S), so in dense air the agile missile bleeds less speed while pulling its
-        // 45 g design limit — it sustains the turn long enough to close in. (Also more
+        // 1/(q*S), so in dense air the agile missile bleeds less speed while pulling its
+        // 45 g design limit - it sustains the turn long enough to close in. (Also more
         // realistic: IR missiles are short-range weapons that engage low.)
         var center = new Vec3(20_000, 20_000, 1_000);
         // A sustained evading turn (~2 g): a clear turn a constant-velocity seeker lags and
@@ -95,7 +95,7 @@ public class WeaponsMissileGuidanceTests
 
         // Target flying a circle (continuously turning).
         var target = NewAircraft(sim, Faction.Red, center + new Vec3(R, 0, 0));
-        target.Bank = 1.0; // hard turn → counts as evading
+        target.Bank = 1.0; // hard turn -> counts as evading
         sim.Aircraft.Add(target);
 
         // Launcher `gap` west of the target, facing east toward it.
@@ -121,15 +121,15 @@ public class WeaponsMissileGuidanceTests
 
         // T4.1a: the missile inherits the launcher's airspeed (300 m/s) and boosts to its
         // design max, so it starts slower than the pre-T4.1a model (which launched at design
-        // + launcher airspeed). It still closes on the turning target via the Kalman seeker —
-        // well inside the ~300 m a constant-velocity seeker would miss by — but the slower
+        // + launcher airspeed). It still closes on the turning target via the Kalman seeker -
+        // well inside the ~300 m a constant-velocity seeker would miss by - but the slower
         // start widens the closest approach, so the threshold is relaxed to match.
         Assert.True(minDist < 200,
             $"The agile missile should close on the turning target (closest approach {minDist:F0} m)");
     }
 
     // --- T1.2: guidance authority is a load-factor limit, not an angular rate ----
-    // A missile's turn rate follows from its g limit and its speed (ω = n·g/V), so a
+    // A missile's turn rate follows from its g limit and its speed (ω = n*g/V), so a
     // low-g missile cannot follow a hard-turning target through the endgame while a
     // high-g one can. This is the kinematic-evasion mechanism the old rad/s field
     // (~1 900 g) had erased.
@@ -194,7 +194,7 @@ public class WeaponsMissileGuidanceTests
             $"A 50 g missile should track a 7 g target closely (high {highG:F0} m, low {lowG:F0} m)");
         // T4.1a: a legacy constant-speed missile flies at its design max (850 m/s), not the
         // old design + launcher airspeed (1150). The higher speed raises the 15 g missile's
-        // turn rate (ω = n·g/V), so the clean Kalman seeker compensates for more of the
+        // turn rate (ω = n*g/V), so the clean Kalman seeker compensates for more of the
         // target's turn and the low-g missile closes in tighter than the pre-T4.1a baseline.
         // The point this test makes is the relative comparison (the low-g missile still
         // misses more than the high-g one), so the absolute floor is relaxed to match.
@@ -226,11 +226,11 @@ public class WeaponsMissileGuidanceTests
         // 6 s total burn) so it is decaying under drag rather than accelerating under
         // thrust. The off-axis placement matters (T4.3(a)): the coasting missile closes
         // north, and the target re-enters the seeker ring near the end of the coast at a
-        // ~50° bearing — so the missile must turn hard to chase it, with no teleport and
-        // no transient. (A dead-north far target would re-acquire on a collision course —
-        // no turn, no bleed — and a teleported target kicks the seeker's velocity estimate
+        // ~50° bearing - so the missile must turn hard to chase it, with no teleport and
+        // no transient. (A dead-north far target would re-acquire on a collision course -
+        // no turn, no bleed - and a teleported target kicks the seeker's velocity estimate
         // into making the aspect look non-closing: PN's command scales with the closing
-        // speed, and V_c ≤ 0 gets no command at all — the honest PN beam weakness
+        // speed, and V_c <= 0 gets no command at all - the honest PN beam weakness
         // T4.3(d) exploits.)
         target.Pos = new Vec3(23_000, 29_000, 8_000); // ~9.5 km out, north-east: beyond the seeker range
         for (var i = 0; i < 80; i++) sim.Weapons.StepMissiles(0.1);
@@ -243,7 +243,7 @@ public class WeaponsMissileGuidanceTests
 
         // The missile is demand-limited at its available aero g (the thin air at 8000 m
         // supports only a few g at this coasting speed), so the "hard" turn is a turn at
-        // that limit — well above the ~1 g of straight flight, which is what makes the
+        // that limit - well above the ~1 g of straight flight, which is what makes the
         // induced-drag comparison below meaningful.
         Assert.True(m.LoadFactor > 2,
             $"Expected a turn at the available aero g during the turn, got {m.LoadFactor:F1} g");
@@ -320,7 +320,7 @@ public class WeaponsMissileGuidanceTests
 
     // --- Midcourse: the no-escape zone -------------------------------------------
     // A radar-guided missile steered by midcourse guidance can only close on a target
-    // that is fleeing slower than it. Beyond the no-escape zone (MaxRange·(1−Vt/Speed))
+    // that is fleeing slower than it. Beyond the no-escape zone (MaxRange*(1-Vt/Speed))
     // it expires before reaching the target. This test pins the energy limit: a missile
     // launched at a fleeing target beyond the no-escape zone expires; one launched inside
     // it closes to the seeker range.
@@ -354,7 +354,7 @@ public class WeaponsMissileGuidanceTests
         var launcher = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 100_000, 8_000), new Loadout().WithMissile(type, 4));
         launcher.Heading = 0; // north
         // Target 80 km north, fleeing north at 300 m/s (NewAircraft sets Speed 300, Heading
-        // 0 = north) — beyond the ~70 km no-escape zone.
+        // 0 = north) - beyond the ~70 km no-escape zone.
         var target = NewAircraft(sim, Faction.Red, new Vec3(100_000, 180_000, 8_000));
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
@@ -394,7 +394,7 @@ public class WeaponsMissileGuidanceTests
 
         // The missile expires (it can't catch a target fleeing beyond the no-escape zone).
         // It gets within seeker range (the seeker activates) but runs out of energy before
-        // closing to the proximity fuse — so it never hits.
+        // closing to the proximity fuse - so it never hits.
         Assert.Equal(MissileState.Dead, m.State);
         Assert.True(minDist < type.SeekerRange,
             $"Expected the missile to reach seeker range (closest {minDist:F0} m)");
@@ -409,7 +409,7 @@ public class WeaponsMissileGuidanceTests
         var type = BvrMissile();
         var launcher = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 100_000, 8_000), new Loadout().WithMissile(type, 4));
         launcher.Heading = 0; // north
-        // Target 80 km north, fleeing north at 300 m/s — beyond the ~70 km no-escape zone.
+        // Target 80 km north, fleeing north at 300 m/s - beyond the ~70 km no-escape zone.
         var target = NewAircraft(sim, Faction.Red, new Vec3(100_000, 180_000, 8_000));
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
@@ -506,7 +506,7 @@ public class WeaponsMissileGuidanceTests
     // estimate (the target on a steady trajectory) lets the missile close on the target;
     // a *stale* estimate (the target has maneuvered since the estimate was made) makes the
     // missile diverge. The point is fixed (not re-aimed every tick), so a shot already on
-    // a clean closing path stays on it — no over-correction.
+    // a clean closing path stays on it - no over-correction.
 
     [Fact]
     public void Radar_Missile_Pitbulls_When_Midcourse_Is_Lost()
@@ -537,7 +537,7 @@ public class WeaponsMissileGuidanceTests
 
         // Coast out, then midcourse guidance for a while (the contact is fresh, so the
         // missile's last estimate is accurate). The target keeps fleeing north (steady), so
-        // the estimate stays valid. Then the contact drops (the datalink picture is lost) —
+        // the estimate stays valid. Then the contact drops (the datalink picture is lost) -
         // the missile goes pitbull to the fixed intercept point.
         for (var i = 0; i < 30; i++)
         {
@@ -567,7 +567,7 @@ public class WeaponsMissileGuidanceTests
     {
         // The control: the missile is launched on a *stale* contact estimate (60 km east of
         // the target's true position), so it aims off the target. The target then turns west
-        // and the contact drops — the missile's last estimate is stale, so the pitbull flies
+        // and the contact drops - the missile's last estimate is stale, so the pitbull flies
         // to a diverging intercept point and the missile never comes within the seeker range.
         var sim = NewBigSim();
         var type = BvrMissile();
@@ -581,7 +581,7 @@ public class WeaponsMissileGuidanceTests
         // The launcher's contact is a *stale* estimate: 60 km north but 60 km east of the
         // target's true position (the target moved since the estimate was made). The fire
         // gate passes (84.9 km < 90 km launch range, 45° aspect < 1.5 rad), so the missile
-        // launches — but it is aimed off the target.
+        // launches - but it is aimed off the target.
         var contact = new Contact
         {
             TargetId = target.Id,
@@ -596,7 +596,7 @@ public class WeaponsMissileGuidanceTests
 
         // Coast out, then midcourse guidance for a while (the contact is stale, so the
         // missile aims off the target). Then the target turns west and the contact drops
-        // (the datalink picture is lost) — the missile goes pitbull on the stale estimate.
+        // (the datalink picture is lost) - the missile goes pitbull on the stale estimate.
         for (var i = 0; i < 30; i++) sim.Weapons.StepMissiles(0.1);
         target.Heading = 3 * Math.PI / 2; target.Speed = 300; // the target turns west
         launcher.Contacts.Clear(); // the datalink picture is lost
@@ -644,7 +644,7 @@ public class WeaponsMissileGuidanceTests
         };
         var launcher = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 100_000, 8_000), new Loadout().WithMissile(type, 4));
         launcher.Heading = 0; // north
-        // The target: 50 km north — outside the 40 km seeker range, so the shot opens on
+        // The target: 50 km north - outside the 40 km seeker range, so the shot opens on
         // midcourse guidance (a fresh contact estimate every tick while the picture holds).
         var target = NewAircraft(sim, Faction.Red, new Vec3(100_000, 150_000, 8_000));
         target.Heading = 0; target.Speed = 300; // fleeing north
@@ -667,7 +667,7 @@ public class WeaponsMissileGuidanceTests
         Assert.True(sim.Weapons.TryLaunchMissile(launcher, contact, type));
         var m = Assert.Single(sim.Missiles);
 
-        // Phase 1: the picture holds — midcourse guidance on a fresh estimate. The missile
+        // Phase 1: the picture holds - midcourse guidance on a fresh estimate. The missile
         // closes from 50 km to inside the seeker range (~14 s at the closing rate).
         for (var i = 0; i < 140 && m.State != MissileState.Dead; i++)
         {
@@ -718,7 +718,7 @@ public class WeaponsMissileGuidanceTests
         var activeMiss = OffBoresightMiss(semiActive: false);
 
         // The launcher keeps its radar on and its own track (OwnContacts) but turns 180°
-        // cold, putting the target outside the ±60° illumination gimbal. A semi-active
+        // cold, putting the target outside the +/-60° illumination gimbal. A semi-active
         // missile is guided by the *reflection* of that radar, so it goes blind and flies
         // to its stale intercept point; an active (fire-and-forget) missile keeps the
         // data-linked midcourse picture and still homing. This is the physical cost of
@@ -736,7 +736,7 @@ public class WeaponsMissileGuidanceTests
         var activeMiss = PassiveOnlyTrackMiss(semiActive: false);
 
         // The launcher's radar is on and the data-linked picture (Contacts) still holds the
-        // target, but its *own* radar picture has only a passive (IRST) track — it is not
+        // target, but its *own* radar picture has only a passive (IRST) track - it is not
         // illuminating the target. A semi-active missile homes on the reflection of the
         // radar, so it goes blind; a fire-and-forget active missile keeps the data-linked
         // midcourse picture and still homes.
@@ -748,11 +748,11 @@ public class WeaponsMissileGuidanceTests
 
     // --- W2.1b: the fire-and-forget launch-quality exemption -------------------------
     // The jamming quality cliff (T3.2(a)) collapses a radar track's quality inside the
-    // jammer's envelope, below the skill-scaled launch bar — so a BVR engagement against
+    // jammer's envelope, below the skill-scaled launch bar - so a BVR engagement against
     // a jamming defender degenerates to visual-range shots. An ARH missile homes on its
     // *own* seeker after launch: the launcher's track only cues it and feeds midcourse
     // updates, so a jamming-degraded but fresh (non-coasted) radar fix is enough to
-    // launch one. A SARH keeps the full bar — its terminal homing rides the launcher's
+    // launch one. A SARH keeps the full bar - its terminal homing rides the launcher's
     // illumination, and a poor track predicts a poor shot.
 
     [Fact]
@@ -774,10 +774,10 @@ public class WeaponsMissileGuidanceTests
     public void The_Gate_Launches_An_Arh_On_A_Fresh_Jammed_Track_But_Holds_A_Sarh()
     {
         // The gate half of the exemption (the pilot's InEnvelope mirrors the same
-        // predicate and flag — decision/gate agreement, the T4.3(c) rule): the same
+        // predicate and flag - decision/gate agreement, the T4.3(c) rule): the same
         // jamming-degraded but fresh radar fix (quality 0.40, below the 0.45 bar for a
         // default-skill launcher) launches the ARH and holds the SARH. Geometry is the
-        // illumination test's proven-flying 50 km shot — only the Fox number and the
+        // illumination test's proven-flying 50 km shot - only the Fox number and the
         // track quality differ.
         var sim = NewBigSim();
         static MissileType Bvr(string name, int fox) => new()
@@ -934,7 +934,7 @@ public class WeaponsMissileGuidanceTests
         }
 
         // Phase 2: turn cold. The radar still holds the track (OwnContacts) and the
-        // data-linked picture (Contacts) — only the antenna pointing has changed — so a
+        // data-linked picture (Contacts) - only the antenna pointing has changed - so a
         // divergence can only come from the illumination gimbal. The target hard-turns
         // east so a pitbull shot to the stale intercept point misses.
         launcher.Heading = Math.PI;
@@ -953,7 +953,7 @@ public class WeaponsMissileGuidanceTests
     }
 
 
-    // --- Decoy → re-acquire (R7) ---------------------------------------------------
+    // --- Decoy -> re-acquire (R7) ---------------------------------------------------
 
     [Fact]
     public void Decoyed_Arh_Reacquires_Its_Target_After_The_Delay()
@@ -979,12 +979,12 @@ public class WeaponsMissileGuidanceTests
             Pos = new Vec3(21_000, 20_000, 8_000),
             // T2.1: a real (non-zero) velocity so the missile is not "out of energy"
             // (the energy model destroys a missile whose speed has fallen below the floor
-            // once its propellant is exhausted — this one is past burnout at Age = 10).
+            // once its propellant is exhausted - this one is past burnout at Age = 10).
             Vel = new Vec3(-200, 0, 0),
         };
         sim.Missiles.Add(m);
 
-        // Step until Age − DecoyAge exceeds the 3.0 s ReacquireDelay. (31 ticks to absorb
+        // Step until Age - DecoyAge exceeds the 3.0 s ReacquireDelay. (31 ticks to absorb
         // floating-point accumulation in the Age += dt loop; the condition is >= 3.0.)
         for (var i = 0; i < 31; i++)
             sim.Weapons.StepMissiles(0.1);
@@ -1002,7 +1002,7 @@ public class WeaponsMissileGuidanceTests
         a.PrevPos = a.Pos;
         sim.Aircraft.Add(a);
 
-        // An IR missile (ReacquireDelay = 0): a decoy is permanent — the seeker locks onto
+        // An IR missile (ReacquireDelay = 0): a decoy is permanent - the seeker locks onto
         // the flare and is lost. It coasts straight until its range budget runs out.
         var m = new Missile(sim.NextId())
         {
@@ -1032,18 +1032,18 @@ public class WeaponsMissileGuidanceTests
     // The seeker is fixed on the missile's axis and can only track while the target stays
     // inside its field of regard (the cone around that axis, the type's GimbalLimit). A
     // hard break at close range or an overshoot swings the LOS outside the cone: the
-    // seeker loses lock and the missile falls through to the guidance fallbacks — for an
-    // IR missile (no midcourse datalink) a straight coast — and re-acquires when the
+    // seeker loses lock and the missile falls through to the guidance fallbacks - for an
+    // IR missile (no midcourse datalink) a straight coast - and re-acquires when the
     // target re-enters the cone (the re-acquire window rides on the existing stale-track
     // machinery). The same cone test gates the gate's two-body prediction
-    // (MissileIntercept) — one policy source (the B1 lesson); the gate side is pinned in
+    // (MissileIntercept) - one policy source (the B1 lesson); the gate side is pinned in
     // MissileEnvelopeTests.
 
     [Fact]
     public void AGimbalLimited_Seeker_Loses_Lock_Outside_The_Cone_And_Reacquires_Inside_It()
     {
         var sim = NewSim();
-        // A narrow-gimbal IR missile (~20° field-of-regard half-angle — a gimbal-limited
+        // A narrow-gimbal IR missile (~20° field-of-regard half-angle - a gimbal-limited
         // seeker, far tighter than any shipped HOBS type) and its unlimited-gimbal twin,
         // flown together so the cone is the only difference between them.
         var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
@@ -1051,7 +1051,7 @@ public class WeaponsMissileGuidanceTests
         target.PrevPos = target.Pos;
         sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
 
-        // Two missiles 100 m apart, both homing on the same target 2 km dead north —
+        // Two missiles 100 m apart, both homing on the same target 2 km dead north -
         // inside the 4 km seeker range and (for the narrow one) inside the cone. Added
         // directly in the Seek state to pin the guidance behaviour without the launch gate.
         var mNarrow = new Missile(sim.NextId())
@@ -1078,7 +1078,7 @@ public class WeaponsMissileGuidanceTests
         };
         sim.Missiles.Add(mNarrow); sim.Missiles.Add(mUnlimited);
 
-        // Phase A — acquisition: the target is dead ahead, inside both cones. Both
+        // Phase A - acquisition: the target is dead ahead, inside both cones. Both
         // seekers hold a fresh track (the track's last fix is the missile's own age).
         sim.Weapons.StepMissiles(0.1);
         sim.Weapons.StepMissiles(0.1);
@@ -1089,10 +1089,10 @@ public class WeaponsMissileGuidanceTests
         var narrowVel = mNarrow.Vel;
         var narrowTrackTime = mNarrow.SeekerTrack!.LastTime;
 
-        // Phase B — the target swings outside the cone: a hard break to 2.4 km abeam and
-        // 800 m ahead (~71° off the missile's axis, still inside the 4 km seeker range —
+        // Phase B - the target swings outside the cone: a hard break to 2.4 km abeam and
+        // 800 m ahead (~71° off the missile's axis, still inside the 4 km seeker range -
         // the range gate passes, the cone blocks). The narrow seeker is blind (the cone
-        // is taken on the *true* direction — a mechanical field-of-regard limit, not a
+        // is taken on the *true* direction - a mechanical field-of-regard limit, not a
         // sensor measurement): its track takes no fix this tick and the missile coasts
         // straight (an IR missile has no midcourse datalink to fall back on). The
         // unlimited seeker keeps tracking through the swing.
@@ -1106,10 +1106,10 @@ public class WeaponsMissileGuidanceTests
         Assert.Equal(narrowVel.Z, mNarrow.Vel.Z, 9);
         Assert.Equal(mUnlimited.Age, mUnlimited.SeekerTrack!.LastTime, 9); // still tracking
 
-        // Phase C — the target re-enters the cone (back to dead ahead, 1.5 km): the
-        // narrow seeker re-acquires — the track takes a fresh fix this tick. (The blind
+        // Phase C - the target re-enters the cone (back to dead ahead, 1.5 km): the
+        // narrow seeker re-acquires - the track takes a fresh fix this tick. (The blind
         // window is under the 1 s stale-track gap, so the track is updated rather than
-        // reset — the existing re-acquire machinery, L15, doing its job.)
+        // reset - the existing re-acquire machinery, L15, doing its job.)
         target.Pos = new Vec3(20_000, 21_500, 8_000);
         target.PrevPos = target.Pos;
         sim.Weapons.StepMissiles(0.1);

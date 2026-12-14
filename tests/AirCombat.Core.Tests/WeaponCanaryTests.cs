@@ -7,7 +7,7 @@ using AirCombat.Core.Vectors;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// T4.1(d): the scripted must-hit canaries — the T4.1 acceptance shots, pinned as
+/// T4.1(d): the scripted must-hit canaries - the T4.1 acceptance shots, pinned as
 /// fixed-seed battles. A tail-chase AIM-9X at 4 km, and a head-on AIM-120D at 40 km,
 /// each against a non-maneuvering target: the shot is force-launched (the fire gate is
 /// unit (b)'s domain; the canary tests the flyout) and it must reach its target inside
@@ -16,22 +16,22 @@ namespace AirCombat.Core.Tests;
 /// <para><b>Setup (mirrors the T4.1 probe).</b> The canary target is pinned to its
 /// straight line every tick (a non-maneuvering target does not evade) and carries no
 /// countermeasures (a non-maneuvering target does not deploy flares/chaff, so the seeker
-/// is never decoyed — the shot tests the raw flyout against a non-defending target). The
+/// is never decoyed - the shot tests the raw flyout against a non-defending target). The
 /// launcher carries an empty loadout (its pilot cannot fire; the canary shot is scripted
 /// directly) but is pinned to its own straight line. The target keeps its weapons: in the
 /// head-on geometry it fires back, and the battle can end when its missiles kill the
-/// pinned launcher — at the fixed seed the whole sequence is deterministic, and the
+/// pinned launcher - at the fixed seed the whole sequence is deterministic, and the
 /// canary shot resolves first; if a model change ever ends the battle first, the canary
 /// fails and is re-pinned, like the determinism golden.</para>
 ///
 /// <para><b>The assertion is a hit</b> (the proximity fuse fired and the terminal Pk roll
-/// succeeded — <see cref="ShotOutcome.Kill"/> or <see cref="ShotOutcome.Hit"/>), matching
-/// the roadmap's acceptance wording ("…hits"). W3(b): a detonation inside the warhead's
-/// lethal radius is now a kill (outside it, a wound) — the canary still pins the flyout
+/// succeeded - <see cref="ShotOutcome.Kill"/> or <see cref="ShotOutcome.Hit"/>), matching
+/// the roadmap's acceptance wording ("...hits"). W3(b): a detonation inside the warhead's
+/// lethal radius is now a kill (outside it, a wound) - the canary still pins the flyout
 /// (the shot reaches the target), not which side of the lethal radius the fuze lands on.</para>
 ///
 /// <para><b>The T4.3(a) high-crossing canary is different.</b> It asserts the <b>miss
-/// distance</b> falls (a 20-seed sweep under PN, bound 17 m), not a hit — the terminal Pk
+/// distance</b> falls (a 20-seed sweep under PN, bound 17 m), not a hit - the terminal Pk
 /// roll's draw ramps across consecutive seeds, so a hit-based crossing canary would pin an
 /// RNG artifact rather than the guidance. See <see cref="HighCrossing_Aim120d_MissDistance_Falls_With_Pn"/>.</para>
 /// </summary>
@@ -42,12 +42,12 @@ public class WeaponCanaryTests
     /// <summary>
     /// The seed where both canary shots hit. The pin is intentionally stochastic: the
     /// terminal Pk roll is part of the flyout, so a model change (the T4.1(b) R-27 motor
-    /// fix and SARH illumination gate shifted the RNG stream) can move the seed — and the
+    /// fix and SARH illumination gate shifted the RNG stream) can move the seed - and the
     /// T4.3(a) proportional-navigation guidance did again, re-aiming every missile fly-out
     /// and moving the Pk roll's draw. A 20-seed sweep under PN re-pinned it to 1002, and
     /// the T4.3(d) notch gate moved the stream again (the target's return-fire decisions
     /// read the no-escape gate, whose defender model gained the notch phase): a 100-seed
-    /// sweep re-pinned it to 1003 — the fly-out never moved (the 40 km shot still fuzes
+    /// sweep re-pinned it to 1003 - the fly-out never moved (the 40 km shot still fuzes
     /// inside 7 m); only the Pk roll's draw did (re-pin on a failure, like the
     /// determinism golden).
     /// </summary>
@@ -82,16 +82,16 @@ public class WeaponCanaryTests
     {
         // T4.3(a) acceptance: "A high-crossing shot's miss distance falls with PN versus the
         // current steer." Geometry: 12 km initial range, both jets level at 9 km, Blue north,
-        // Red crossing east — the high-crossing aspect the old lead-point steer handled worst
+        // Red crossing east - the high-crossing aspect the old lead-point steer handled worst
         // (it extrapolated the CA estimate into a lead point and overshot); PN nulls the LOS.
         //
         // The assertion is the miss distance, not a hit. The terminal Pk roll is a stochastic
         // draw, and at the fuze's stream position it ramps almost linearly across consecutive
-        // seeds (.NET's Random correlates consecutive seeds at a fixed position) — so a
+        // seeds (.NET's Random correlates consecutive seeds at a fixed position) - so a
         // "must-hit" crossing canary would be pinned to an RNG artifact, not to the guidance.
         // The miss distance is recorded regardless of the Pk roll, is the robust and honest
         // signal, and is exactly the roadmap's acceptance wording. Measured across seeds
-        // 1000–1019: PN 9.3–15.6 m vs the old lead-point steer's 17.9–24.9 m — a clean
+        // 1000-1019: PN 9.3-15.6 m vs the old lead-point steer's 17.9-24.9 m - a clean
         // separation, so the bound is 17 m (margin on both sides). A future guidance regression
         // that re-inflates the miss distance fails here; the hit/miss outcome is left to the
         // Pk roll.
@@ -186,7 +186,7 @@ public class WeaponCanaryTests
 
     /// <summary>
     /// The must-hit assertion: the canary's one shot reached the target inside the
-    /// proximity fuse gate and the terminal Pk roll succeeded (a hit — or a kill, if a
+    /// proximity fuse gate and the terminal Pk roll succeeded (a hit - or a kill, if a
     /// future damage model makes one shot lethal).
     /// </summary>
     private static void AssertHit(BattleSimulation sim, Aircraft blue, Aircraft red, MissileType type)

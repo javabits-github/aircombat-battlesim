@@ -8,7 +8,7 @@ namespace AirCombat.Core.Validation;
 /// The aggregate outcome of one canonical engagement over N seeds (T3.5): the outcome
 /// distribution (kill rates, exchange ratio, time-to-kill, per-weapon Pk, final states)
 /// that the validation bands compare against. Each seed's battle is deterministic, so for
-/// a fixed seed set the aggregate is a *fixed* number — the bands are regression headroom
+/// a fixed seed set the aggregate is a *fixed* number - the bands are regression headroom
 /// around it, not statistical tolerances.
 /// </summary>
 public sealed record EngagementAggregate
@@ -99,13 +99,13 @@ public sealed record EngagementAggregate
     /// <summary>Blue ships sunk by Red weapons, across all seeds.</summary>
     public int RedShipsSunk { get; init; }
 
-    /// <summary>Ships (sunk) per battle — the naval-strike mission metric (I2).</summary>
+    /// <summary>Ships (sunk) per battle - the naval-strike mission metric (I2).</summary>
     public double BlueShipKillRate => BlueShipsSunk / (double)Seeds;
 
     /// <summary>
     /// The combined-arms loss-exchange (C4): attacker aircraft lost per defender ground
-    /// unit destroyed (<c>RedKills / BlueGroundKills</c>) — the SEAD anchor quantity.
-    /// +∞ when no ground unit was destroyed (every loss bought nothing — the worst
+    /// unit destroyed (<c>RedKills / BlueGroundKills</c>) - the SEAD anchor quantity.
+    /// +∞ when no ground unit was destroyed (every loss bought nothing - the worst
     /// exchange, which a positive-ceiling anchor fails).
     /// </summary>
     public double LossPerGroundKill =>
@@ -116,7 +116,7 @@ public sealed record EngagementAggregate
 
     /// <summary>
     /// The battles' shot records, pooled across all seeds (F0): the raw evidence the
-    /// endgame report (<see cref="EndgameReport"/>) is computed from — the per-shot
+    /// endgame report (<see cref="EndgameReport"/>) is computed from - the per-shot
     /// endgame instrumentation lives on the records, and the medians need the pooled
     /// samples. Empty for the hand-built aggregates that predate the field.
     /// </summary>
@@ -134,8 +134,8 @@ public sealed record BandCheck(string Check, bool Pass, string Detail)
 /// <summary>
 /// The validation matrix runner (T3.5): runs a canonical engagement over N seeds,
 /// aggregates the outcomes, and compares them against the engagement's documented bands
-/// (<see cref="ValidationBands"/>). The Core runner is data-agnostic — the roster and
-/// missile catalog are parameters (Core does not resolve <c>data/</c> directories) — so
+/// (<see cref="ValidationBands"/>). The Core runner is data-agnostic - the roster and
+/// missile catalog are parameters (Core does not resolve <c>data/</c> directories) - so
 /// the same code drives the Slow tests and the terminal's <c>--validate</c> mode.
 /// </summary>
 public static class ValidationMatrix
@@ -143,15 +143,15 @@ public static class ValidationMatrix
     /// <summary>The default seed count (the documented 100-seed baseline).</summary>
     public const int DefaultSeeds = 100;
 
-    /// <summary>The sim's fixed timestep (s) — the battle clock advances by this per tick.</summary>
+    /// <summary>The sim's fixed timestep (s) - the battle clock advances by this per tick.</summary>
     public const double Tick = 0.1;
 
     /// <summary>
-    /// Run <paramref name="engagement"/> over the seeds <c>seedBase</c> …
+    /// Run <paramref name="engagement"/> over the seeds <c>seedBase</c> ...
     /// <c>seedBase + seeds - 1</c> (each capped at the engagement's <see cref="CanonicalEngagement.MaxTicks"/>)
     /// and aggregate the outcomes. <paramref name="mapLoader"/> resolves the engagement's
     /// <see cref="CanonicalEngagement.Map"/> when it names one (I2: the naval leg runs on
-    /// the english-channel map; the caller supplies the resolver — Core is location-agnostic);
+    /// the english-channel map; the caller supplies the resolver - Core is location-agnostic);
     /// null for the era-default legs.
     /// </summary>
     public static EngagementAggregate Run(
@@ -173,7 +173,7 @@ public static class ValidationMatrix
         int blueLanded = 0, redLanded = 0;
         var firstKills = new List<double>(seeds);
         var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging, int GatePredicted, int GateReached, int TargetLost)>();
-        // F0: the shot records, pooled across seeds — the endgame report's raw evidence.
+        // F0: the shot records, pooled across seeds - the endgame report's raw evidence.
         var allShots = new List<Shot>();
 
         for (var seed = 0; seed < seeds; seed++)
@@ -205,7 +205,7 @@ public static class ValidationMatrix
 
             foreach (var (name, w) in o.Weapons)
             {
-                // Tuples are value types: read the running tally, add, write it back —
+                // Tuples are value types: read the running tally, add, write it back -
                 // otherwise the dictionary entry would keep the stale value.
                 var acc = weapons.TryGetValue(name, out var existing)
                     ? existing
@@ -305,7 +305,7 @@ public static class ValidationMatrix
                     : "no kills in any battle (unmeasurable)"));
         }
 
-        // C4 combined-arms: the ground-kill rate (SAM sites destroyed per battle) — the
+        // C4 combined-arms: the ground-kill rate (SAM sites destroyed per battle) - the
         // SEAD mission metric. Optional: the pure-air engagements leave it unbanded (no
         // check), the one-sided ground-defense engagement bands it.
         if (bands.GroundKillRate is { } gk)
@@ -315,7 +315,7 @@ public static class ValidationMatrix
                 $"(Blue destroyed {a.BlueGroundKills} ground units)"));
         }
 
-        // I2 naval strike: the ship-kill rate (ships sunk per battle) — the naval mission
+        // I2 naval strike: the ship-kill rate (ships sunk per battle) - the naval mission
         // metric. Optional: the non-naval engagements leave it unbanded (no check), the
         // naval-strike engagement bands it.
         if (bands.ShipKillRate is { } sk)
@@ -336,7 +336,7 @@ public static class ValidationMatrix
             {
                 // A banded weapon that never fired is a regression even when the band's
                 // floor is 0: the band says "if it fires, its Pk is in range", and the
-                // baseline says it does fire — a weapon that stops firing altogether
+                // baseline says it does fire - a weapon that stops firing altogether
                 // (e.g. its radar range goes to zero) must fail the check.
                 checks.Add(new($"Pk ({weapon})", false,
                     $"never fired (band {range.Describe()})"));
@@ -346,21 +346,21 @@ public static class ValidationMatrix
         // T4.1(d): the dead-weapon guard. A catalog weapon (a missile) that fired but
         // never *damaged* anything is a regression even when it is unbanded, or banded
         // with a 0 floor (Pk = 0 would pass [0, X]): its flyout cannot reach its targets.
-        // "Damaged" (Kill or Hit), not "killed": one hit deals 0.5–0.9 of a target's 1.0
+        // "Damaged" (Kill or Hit), not "killed": one hit deals 0.5-0.9 of a target's 1.0
         // integrity, so a weapon that repeatedly wounds but never lands the finishing blow
-        // is live, not dead — the kill attribution would otherwise mislabel it (T4.1b).
+        // is live, not dead - the kill attribution would otherwise mislabel it (T4.1b).
         // This is the aggregate-side half of the unit; the scripted must-hit canaries
         // (WeaponCanaryTests) pin the positive side. "gun" is exempt: it is a fallback,
         // not a catalog entry, and a gun that fires without killing is a balance issue
         // (the kill-rate bands catch it), not a dead weapon.
         //
-        // C5 exemption — overkill is not a dead flyout: a shot whose *launch* designation
+        // C5 exemption - overkill is not a dead flyout: a shot whose *launch* designation
         // was destroyed by a different shot before it resolved (WeaponOutcome.TargetLost)
         // never faced its target; the salvo killed it first. A weapon with zero damaging
         // hits is exempted only when *every* shot lost its designation this way (C5:
-        // AGM-88E — the battery died to an AGM-88C first, so the E's zero damage is salvo
+        // AGM-88E - the battery died to an AGM-88C first, so the E's zero damage is salvo
         // economics). Any shot that faced a surviving target still trips the guard, and a
-        // genuinely dead weapon (its flyout cannot reach a live target — the T4.1d
+        // genuinely dead weapon (its flyout cannot reach a live target - the T4.1d
         // premise, e.g. a zeroed motor) stays detectable: its shots never diverge from
         // their launch designation, so TargetLost stays 0.
         foreach (var (weapon, w) in a.Weapons)
@@ -369,7 +369,7 @@ public static class ValidationMatrix
             // explicit Kills check keeps hand-built aggregates that predate the field
             // honest without forcing every caller to populate it.
             if (weapon == "gun" || w.Shots == 0 || w.Kills > 0 || w.DamagingHits > 0) continue;
-            if (w.TargetLost >= w.Shots) continue; // every shot was overkill — not a dead flyout (C5)
+            if (w.TargetLost >= w.Shots) continue; // every shot was overkill - not a dead flyout (C5)
             checks.Add(new($"Dead weapon ({weapon})", false,
                 $"{w.Shots} shots, 0 damaging hits — the weapon fired but never damaged a target"));
         }
@@ -384,14 +384,14 @@ public static class ValidationMatrix
     /// <summary>
     /// Compare the aggregate against its external anchors (T4.1e; the engagement's
     /// documented anchors by default, an explicit <paramref name="anchors"/> for tests):
-    /// one check per anchored quantity — each anchored weapon's Pk (a weapon that never
+    /// one check per anchored quantity - each anchored weapon's Pk (a weapon that never
     /// fired fails a positive-floor anchor and passes a 0-floor one), the historical
     /// exchange ratio, the C4 combined-arms loss-exchange (aircraft lost per ground unit
     /// destroyed), and the expected time-to-first-kill. The anchors are the
     /// *primary* reference (published/historical, <see cref="ExternalAnchorCatalog"/>);
     /// <see cref="Check"/> is the secondary regression guard (measured baseline). A
     /// failing anchor names a model gap to close (the Tier 4 exit criterion), not a
-    /// regression — the guard is what gates a merge.
+    /// regression - the guard is what gates a merge.
     /// </summary>
     public static IReadOnlyList<BandCheck> CheckAnchors(EngagementAggregate a, ExternalAnchors? anchors = null)
     {
@@ -422,7 +422,7 @@ public static class ValidationMatrix
                 $"{a.KillRatio.ToString("0.##", inv)} (Blue {a.BlueKills} / Red {a.RedKills}) in {ratio.Range.Describe()} — {ratio.Source}"));
         }
 
-        // C4 combined-arms: the loss-exchange anchor — attacker aircraft lost per defender
+        // C4 combined-arms: the loss-exchange anchor - attacker aircraft lost per defender
         // ground unit destroyed (the SEAD published-reference quantity). Optional: only
         // the one-sided ground-defense engagement anchors it.
         if (anchors.LossPerGroundKill is { } lex)

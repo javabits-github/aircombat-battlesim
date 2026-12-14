@@ -5,7 +5,7 @@ namespace AirCombat.Frontend.Shared.Tests;
 
 /// <summary>
 /// The input mapper: the source-agnostic <see cref="ManualInput"/> producer at the heart of W2.
-/// These pin the contract both front-ends build on — axis shaping scaled to the sim's own
+/// These pin the contract both front-ends build on - axis shaping scaled to the sim's own
 /// full-authority constants, the absolute-vs-rate throttle, the hold gun / afterburner, the
 /// press-edge discrete commands and app edges, inversion, smoothing, reset, and live profile
 /// swaps. A gamepad and a tilt rig produce the identical <see cref="ManualInput"/> through here.

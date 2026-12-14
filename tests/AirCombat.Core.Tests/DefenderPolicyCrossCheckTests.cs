@@ -11,18 +11,18 @@ namespace AirCombat.Core.Tests;
 /// <summary>
 /// B1 measurement-first: the gate-vs-live defender cross-check. The no-escape gate
 /// (<see cref="MissileKinematics"/>'s two-body model) re-implements the defender evasion
-/// *policy* the live <see cref="BfmController"/> flies — the phase schedule (notch or break
+/// *policy* the live <see cref="BfmController"/> flies - the phase schedule (notch or break
 /// to the beam, then the cold turn away; the F-pole extension when the defender cannot
 /// out-turn), the phase timing (the Break/Notch safety caps), the climb rules (level notch,
-/// ±80 break around 3 km, −150 extension, the combat-altitude floor), and the direction
-/// rules (beam vs cold-away) — and the sync is enforced by comments only (T4.3(d) had to
+/// +/-80 break around 3 km, -150 extension, the combat-altitude floor), and the direction
+/// rules (beam vs cold-away) - and the sync is enforced by comments only (T4.3(d) had to
 /// update both sides by hand). Drift is silent and invalidates the gate, and with it the
 /// validation harness.
 ///
-/// <para><b>The measurement.</b> A geometry sweep (missile × aspect × range) runs both
-/// sides on the same launch state: the live side is a real battle — the launcher pinned
+/// <para><b>The measurement.</b> A geometry sweep (missile x aspect x range) runs both
+/// sides on the same launch state: the live side is a real battle - the launcher pinned
 /// straight, the defender free to run its own DoEvade policy (no countermeasures, so the
-/// shot is not decoyed; no weapons on either side, so nothing else flies) — and the gate
+/// shot is not decoyed; no weapons on either side, so nothing else flies) - and the gate
 /// side is the traced two-body <see cref="MissileIntercept.Intercept"/> on the same
 /// geometry. The test pins the measured agreement: the verdict pattern (does the gate's
 /// intercept prediction match how the live shot actually resolved), the defender's
@@ -30,12 +30,12 @@ namespace AirCombat.Core.Tests;
 /// (the two defender models' positions/speeds over time).</para>
 ///
 /// <para><b>The divergences are the documented coarseness, measured.</b> The gate assumes
-/// the defender evades from launch (the live MAW only warns inside 7 km —
+/// the defender evades from launch (the live MAW only warns inside 7 km -
 /// <see cref="BattleSimulation.IncomingMissileOn"/>), flies the true-state defender (the
 /// live pilot has noisy estimates), uses a representative airframe (the launcher does not
 /// know the target's), and integrates two-body against the full flight model. This test
 /// baselines all of it: the B1 policy extraction must leave every pinned number unchanged
-/// (and the golden byte-identical), or the policy drifted — re-pin like the golden, with
+/// (and the golden byte-identical), or the policy drifted - re-pin like the golden, with
 /// the rationale, only on a deliberate model change.</para>
 /// </summary>
 public class DefenderPolicyCrossCheckTests
@@ -50,7 +50,7 @@ public class DefenderPolicyCrossCheckTests
 
     /// <summary>
     /// The formation origin: 50 km inside the battle-area corner. The corner itself (0,0)
-    /// is a trap — a missile that drifts a hair west/south of it trips the left-area check
+    /// is a trap - a missile that drifts a hair west/south of it trips the left-area check
     /// (<c>X &lt; 0 || Y &lt; 0</c>) before its fly-out means anything (the beam geometries
     /// died that way in the first measurement: the launcher sat on the corner, the missile
     /// flew ballistically along the X=0 edge, and a -0.0 transient ended the shot at 1.4 s).
@@ -61,7 +61,7 @@ public class DefenderPolicyCrossCheckTests
     /// The tick cap (360 s): the live fly-out gets at least the gate model's own time
     /// budget (<see cref="MissileKinematics"/>'s <c>MaxTimeOfFlight</c> is 300 s), so a
     /// shot that is still flying at the cap is a model divergence, not a measurement
-    /// artifact. Measured: the longest is the AIM-120D beam 25 km chase (282 s — the PN
+    /// artifact. Measured: the longest is the AIM-120D beam 25 km chase (282 s - the PN
     /// law cannot convert a 90° beam aspect, the missile overshoots, spirals, and ends
     /// <see cref="ShotOutcome.OutOfEnergy"/>). A shot that does not resolve inside the cap
     /// is a finding, not a pass.
@@ -73,19 +73,19 @@ public class DefenderPolicyCrossCheckTests
     public DefenderPolicyCrossCheckTests(ITestOutputHelper output) => _output = output;
 
     /// <summary>
-    /// The pinned baseline — the measured summary lines (re-pin only deliberately, like
+    /// The pinned baseline - the measured summary lines (re-pin only deliberately, like
     /// the golden: the B1 policy extraction must leave every line identical; a change here
     /// is a behavior change in the gate or the live policy and needs the rationale).
     /// Re-pinned 2026-12-09 for C1 (the weapons-expended RTB): the unarmed defender now
-    /// flies home while evading, which moves the live fly-out details — the AIM-120D
+    /// flies home while evading, which moves the live fly-out details - the AIM-120D
     /// head-on Kill/Hit resolves become Misses (the RTB-bound defender's evasion geometry),
     /// the AIM-120D tail 25 km ends <see cref="ShotOutcome.TerrainImpact"/> instead of
     /// OutOfEnergy, and the beam rows lose their evasions (the RTB home leg keeps the
     /// missile outside the 7 km MAW band, so the live pilot never breaks and the missile
     /// ends OutOfEnergy on its own energy budget). The verdict the test exists to guard is
     /// unchanged: agreement 8/12, the same three conservative head-on shots (AIM-120D
-    /// head-on 25 km, AIM-9X head-on 10/25 km — the gate would refuse shots the fly-out
-    /// reaches; the AIM-9X head-on 10 km Miss is a *reached* shot whose Pk roll failed —
+    /// head-on 25 km, AIM-9X head-on 10/25 km - the gate would refuse shots the fly-out
+    /// reaches; the AIM-9X head-on 10 km Miss is a *reached* shot whose Pk roll failed -
     /// safe for the fire gate) and the same one optimistic beam chase (the AIM-120D beam
     /// 10 km, where the PN law cannot convert a 90° aspect and the missile ends
     /// OutOfEnergy). The divergence maxima are the two defender models' coarseness: the
@@ -96,46 +96,46 @@ public class DefenderPolicyCrossCheckTests
     /// Re-pinned again 2026-12-10 for C7 (radar track quality): the scan ripple rides the
     /// reported fire-control quality, and under the jamming-coasted tracks of the two beam
     /// 25 km geometries the data link's best-quality merge flips between the relayed
-    /// (rippled-history) self-copy and the own coasted estimate — moving just those two
-    /// divergence maxima ~5% (AIM-120D 51 231 → 48 203 m, AIM-9X 18 681 → 17 887 m).
+    /// (rippled-history) self-copy and the own coasted estimate - moving just those two
+    /// divergence maxima ~5% (AIM-120D 51 231 -> 48 203 m, AIM-9X 18 681 -> 17 887 m).
     /// Every gate verdict, live outcome, reached flag, and maneuver count is unchanged:
     /// the agreement above (8/12) holds.
-    /// Re-pinned 2026-12-12 for G1 (aspect RCS): the two fielded airframes — the F-16
-    /// launcher and the MiG-29 defender — now declare aspect anchors (the conventional-jet
-    /// model: front 0.5×, side 1.5×, rear 0.8× the scalar), so the battle's detection/track
+    /// Re-pinned 2026-12-12 for G1 (aspect RCS): the two fielded airframes - the F-16
+    /// launcher and the MiG-29 defender - now declare aspect anchors (the conventional-jet
+    /// model: front 0.5x, side 1.5x, rear 0.8x the scalar), so the battle's detection/track
     /// picture is aspect-dependent. The beam geometry presents the defender's largest lobe
     /// (its side), and the beam 25 km rows are the known-sensitive case (C7 above: the
-    /// jamming-coasted tracks whose data-link merge flips) — so just those two divergence
-    /// maxima drift ~0.5% (AIM-120D 48 203 → 47 980 m, AIM-9X 17 887 → 17 970 m). Every
+    /// jamming-coasted tracks whose data-link merge flips) - so just those two divergence
+    /// maxima drift ~0.5% (AIM-120D 48 203 -> 47 980 m, AIM-9X 17 887 -> 17 970 m). Every
     /// gate verdict, live outcome, reached flag, and maneuver count is unchanged: the
     /// agreement (8/12) holds.
     /// Re-pinned 2026-12-12 for G3 (mass as state): the burn now sheds mass as fuel goes
     /// and TSFC re-times it, so the live fly-out details move. One row changes shape: the
-    /// AIM-120D tail 25 km defender runs one maneuver fewer (n 7 → 6) with a wider traced
-    /// divergence (23 201 → 32 842 m) — the lighter, re-fuelled defender's evasion sequence
+    /// AIM-120D tail 25 km defender runs one maneuver fewer (n 7 -> 6) with a wider traced
+    /// divergence (23 201 -> 32 842 m) - the lighter, re-fuelled defender's evasion sequence
     /// drifts off the gate's traced profile. The remaining rows' divergence maxima drift
-    /// ≤ ~1% (AIM-120D beam 25 km 47 980 → 47 917 m; the AIM-9X rows ±tens of metres).
+    /// &lt;= ~1% (AIM-120D beam 25 km 47 980 -> 47 917 m; the AIM-9X rows +/-tens of metres).
     /// Every gate verdict, live outcome, reached flag, and the agreement count are
     /// unchanged: 8/12, the same three conservative head-on shots and the same one
     /// optimistic beam chase.
     /// Re-pinned 2026-12-12 for F1 (the seeker gimbal): the seeker now has a field of
-    /// regard — a cone around the missile's axis it can only track within — and an
+    /// regard - a cone around the missile's axis it can only track within - and an
     /// <b>overshooting</b> missile (one that has flown past the target at close range,
     /// the target now behind its axis) loses lock and falls through to the guidance
     /// fallbacks. The AIM-120D tail 25 km row is the geometry that moves: the missile
-    /// passes behind the hard-turning defender at t≈28 s (the first gimbal-blind tick
-    /// logs 55 m at 180°; the 25 m fuze radius never fires — a miss on both models, as
+    /// passes behind the hard-turning defender at t~28 s (the first gimbal-blind tick
+    /// logs 55 m at 180°; the 25 m fuze radius never fires - a miss on both models, as
     /// the gate's no-escape call says). The old fly-out re-homed on the target from
     /// behind and eventually struck the terrain (the C1-era outcome); the gimbal-blind
     /// seeker instead falls back on the launcher's midcourse datalink picture (the
     /// pinned F-16 still holds the target), flies that solution, and decays before it
-    /// re-acquires — <see cref="ShotOutcome.OutOfEnergy"/>, the pre-C1 outcome via a
+    /// re-acquires - <see cref="ShotOutcome.OutOfEnergy"/>, the pre-C1 outcome via a
     /// different mechanism. The defender's MAW reaction timing moves with the changed
-    /// approach (n 6 → 7) and the traced divergence widens (32 842 → 45 623 m). Every
-    /// gate verdict, reached flag, and the agreement count are unchanged: 8/12 — both
+    /// approach (n 6 -> 7) and the traced divergence widens (32 842 -> 45 623 m). Every
+    /// gate verdict, reached flag, and the agreement count are unchanged: 8/12 - both
     /// outcomes are misses, so the gate's conservatism on this geometry stands.
-    /// The two AIM-120D beam rows also drift ≤ ~1% (35 445 → 35 749 m; 47 917 → 47 889 m):
-    /// a beam shot starts ~90° off the launch axis — outside the 60° cone — so the fly-out
+    /// The two AIM-120D beam rows also drift &lt;= ~1% (35 445 -> 35 749 m; 47 917 -> 47 889 m):
+    /// a beam shot starts ~90° off the launch axis - outside the 60° cone - so the fly-out
     /// now begins on the midcourse datalink solution (the real ARH seeker cannot see
     /// 90° abeam either) and turns into the cone before the seeker takes over. The gate
     /// trace is unchanged for a radar-guided type, so the drift is entirely the live
@@ -143,22 +143,22 @@ public class DefenderPolicyCrossCheckTests
     /// Re-pinned 2026-12-12 for F2 (endgame guidance completion): the PN law's starved-weighted
     /// lead bias + energy-aware turn budget reshapes every fly-out that crosses the beam (the
     /// overshoot recovery, the notch fall-through, the terminal lead-pursuit blend). The
-    /// closing-aspect law stays bit-identical, so the four head-on rows are untouched — but
+    /// closing-aspect law stays bit-identical, so the four head-on rows are untouched - but
     /// every fly-out that crosses the beam flies differently (the lead bias activates exactly
     /// where the closing starves: the beam and tail rows' starved phases). The two AIM-9X tail
     /// rows change outcome <i>label</i>: the energy-budgeted missile now ends
     /// <see cref="ShotOutcome.OutOfEnergy"/> (it holds speed through the commitment and decays
     /// on the coast) instead of <see cref="ShotOutcome.Expired"/> (the old starved grind bled it
-    /// out on the timer) — one fewer maneuver each (n 39→38, 8→7), the traced divergence moving
-    /// both ways (AIM-9X tail 10 km 19 349 → 34 197 m; tail 25 km 26 740 → 14 813 m) as the live
+    /// out on the timer) - one fewer maneuver each (n 39->38, 8->7), the traced divergence moving
+    /// both ways (AIM-9X tail 10 km 19 349 -> 34 197 m; tail 25 km 26 740 -> 14 813 m) as the live
     /// defender's evasion drifts off the gate's traced profile. Both stay non-<c>reached</c>
     /// (gate=no-escape). The AIM-120D tail 25 km and beam 25 km divergence maxima move the same
-    /// way (45 623 → 20 956 m; 47 889 → 23 354 m). Every gate verdict, reached flag, and the
-    /// agreement count are unchanged: 8/12 — the same three conservative head-on shots and the
-    /// same one optimistic beam chase. The AIM-120D beam 10 km row — the optimistic chase the
-    /// abort clause names — keeps its PIN line byte-identical (the defender never evades on that
+    /// way (45 623 -> 20 956 m; 47 889 -> 23 354 m). Every gate verdict, reached flag, and the
+    /// agreement count are unchanged: 8/12 - the same three conservative head-on shots and the
+    /// same one optimistic beam chase. The AIM-120D beam 10 km row - the optimistic chase the
+    /// abort clause names - keeps its PIN line byte-identical (the defender never evades on that
     /// geometry, so the divergence is defender-vs-defender and the budget does not touch it); only
-    /// its resolve time moves (41 → 142 s: the missile survives the motor phase at full speed and
+    /// its resolve time moves (41 -> 142 s: the missile survives the motor phase at full speed and
     /// decays on the coast instead of bleeding out mid-commitment), and the gate's "intercept"
     /// call on it stays the model's honest optimism against a fly-out that now flies longer.
     /// </summary>
@@ -222,11 +222,11 @@ public class DefenderPolicyCrossCheckTests
             _output.WriteLine("");
         }
 
-        // Every shot resolves inside the cap — an unresolved shot is a finding.
+        // Every shot resolves inside the cap - an unresolved shot is a finding.
         Assert.All(results, r => Assert.True(r.ResolveTime > 0,
             $"{r.Weapon} {r.Aspect} {r.RangeM / 1000} km: the shot did not resolve inside {MaxTicks * Tick:0} s"));
 
-        // --- the pinned baseline (measured 2026-12-09 — re-pin only on a deliberate model
+        // --- the pinned baseline (measured 2026-12-09 - re-pin only on a deliberate model
         // change, like the golden: the B1 policy extraction must leave every line identical) ---
         var agreeCount = results.Count(r => r.GateSaysIntercept == r.Reached);
         var gateSaysCount = results.Count(r => r.GateSaysIntercept);
@@ -253,7 +253,7 @@ public class DefenderPolicyCrossCheckTests
         // The launcher: 50 km inside the area corner, flying north (heading 0).
         var blueStart = Origin;
         const double blueHeading = 0.0;
-        // The defender's placement sets the aspect (its heading relative to the launcher→
+        // The defender's placement sets the aspect (its heading relative to the launcher->
         // defender line of sight): head-on faces the launcher, tail flees it, beam crosses
         // perpendicular to the line of sight.
         var (redStart, redHeading) = aspect switch
@@ -292,9 +292,9 @@ public class DefenderPolicyCrossCheckTests
                     Skill = 0.55, Count = 1,
                     // The defender carries nothing (C1): a weapons-dry jet now RTBs home,
                     // so the comparison baseline is a defender that evades while bound for
-                    // base — the live policy as it stands. No return fire (nothing else
+                    // base - the live policy as it stands. No return fire (nothing else
                     // flies to perturb the comparison) and no countermeasures (the gate's
-                    // defender model has no decoy phase — a decoyed shot would not be a
+                    // defender model has no decoy phase - a decoyed shot would not be a
                     // policy comparison). It is *free* to run its own evasion policy.
                     Loadout = new Loadout(0, 0, 0),
                 },
@@ -340,7 +340,7 @@ public class DefenderPolicyCrossCheckTests
         var resolveTime = shot?.Time ?? 0.0;
 
         // The divergence at the probe ages (clamped to the resolve time): the gate's
-        // traced defender vs the live defender — position gap, speed delta, altitude delta.
+        // traced defender vs the live defender - position gap, speed delta, altitude delta.
         var divergence = new List<(double Age, double PosGap, double SpeedDelta, double AltDelta)>();
         var maxPos = 0.0;
         var maxSpd = 0.0;

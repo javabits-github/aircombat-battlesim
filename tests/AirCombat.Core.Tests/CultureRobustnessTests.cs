@@ -9,7 +9,7 @@ namespace AirCombat.Core.Tests;
 /// invariant culture, and these tests pin it by re-running every culture-sensitive string
 /// under a comma-decimal culture (de-DE) and asserting the output is byte-identical to the
 /// invariant-culture output. If a culture ever leaks back into a format, one of these fails
-/// on any non-invariant machine — the mask stays removed for good.
+/// on any non-invariant machine - the mask stays removed for good.
 /// </summary>
 public class CultureRobustnessTests
 {
@@ -17,7 +17,7 @@ public class CultureRobustnessTests
 
     /// <summary>
     /// A comma-decimal culture, or null when the runtime is in invariant mode (no cultures
-    /// to test against — the suite then passes trivially).
+    /// to test against - the suite then passes trivially).
     /// </summary>
     private static CultureInfo? TryCommaDecimal()
     {

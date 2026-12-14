@@ -17,9 +17,9 @@ public class FormatFrameTests
     public void Every_Line_Becomes_Exactly_The_Width()
     {
         var frame = "short line\n"
-            + new string('x', 200) + "\n"   // longer than the width → truncated
-            + new string('y', 50) + "\n"    // shorter than the width → padded
-            + new string('z', 110);         // exactly the width → unchanged
+            + new string('x', 200) + "\n"   // longer than the width -> truncated
+            + new string('y', 50) + "\n"    // shorter than the width -> padded
+            + new string('z', 110);         // exactly the width -> unchanged
         var width = 110;
 
         var result = FrameFitter.FormatFrame(frame, width, height: 10);
@@ -73,7 +73,7 @@ public class FormatFrameTests
         // it must be dropped so the frame is its content rows, not content + 1.
         var result = FrameFitter.FormatFrame("a\nb\n", 110, height: 10);
         var lines = result.Split('\n');
-        Assert.Equal(2, lines.Length); // "a", "b" — not "a", "b", ""
+        Assert.Equal(2, lines.Length); // "a", "b" - not "a", "b", ""
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public class FormatFrameTests
     {
         // A row that is exactly `width` *visible* cells but far longer in string length
         // because of a color escape before every cell (as a colored map row is). The old code
-        // measured string length and truncated, clipping the rightmost visible cells — the
+        // measured string length and truncated, clipping the rightmost visible cells - the
         // right-edge ghost. The fix must preserve every visible cell.
         const int width = 20;
         var sb = new System.Text.StringBuilder();

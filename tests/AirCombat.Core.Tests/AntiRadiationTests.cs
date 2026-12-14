@@ -11,13 +11,13 @@ using static AirCombat.Core.Tests.SimFixture;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// T3.2(c): anti-radiation seeking — the two roles that share <c>MissileType.IsAntiRadiation</c>:
+/// T3.2(c): anti-radiation seeking - the two roles that share <c>MissileType.IsAntiRadiation</c>:
 /// <list type="bullet">
 /// <item><b>ARM/SEAD</b>: an air-launched anti-radiation missile selects and homes on the best
-/// radiating emitter (a ground SAM site, or a radiating aircraft) — SAM-priority, then nearest —
+/// radiating emitter (a ground SAM site, or a radiating aircraft) - SAM-priority, then nearest -
 /// and re-selects if its target stops radiating.</item>
 /// <item><b>Home-on-jam</b>: a ground-launched anti-radiation missile (a SAM) locks onto its
-/// target's <i>jammer</i> while it transmits — a bright beacon that gives the seeker a tighter
+/// target's <i>jammer</i> while it transmits - a bright beacon that gives the seeker a tighter
 /// lock than the RCS return alone. Jamming is a double-edged sword: it blinds the enemy's
 /// sensors (T3.2(a)) but beacons its missiles.</item>
 /// </list>
@@ -25,7 +25,7 @@ namespace AirCombat.Core.Tests;
 /// <c>UpdateArmTarget</c>); these tests drive it through the public <c>StepMissiles</c> and
 /// entity state. The tests construct missiles directly (bypassing the launch gate) so they
 /// pin the seeker behaviour in isolation; the pilot's SEAD trigger is pinned separately.
-/// Also (T3.4): the semi-active/active split — a SARH seeker is a passive receiver that
+/// Also (T3.4): the semi-active/active split - a SARH seeker is a passive receiver that
 /// only tracks while the launcher's radar illuminates the target, so a target that jams
 /// its illuminator blinds it; an active (ARH) seeker is unaffected.
 /// </summary>
@@ -35,7 +35,7 @@ public class AntiRadiationTests
     private static MissileType ArmType() =>
         MissileTypeLoader.Load(Path.Combine(TestData.MissilesDataDir(), "agm88c.json"));
 
-    /// <summary>A SAM site (radiating — a live ground radar is always transmitting) at <paramref name="pos"/>.</summary>
+    /// <summary>A SAM site (radiating - a live ground radar is always transmitting) at <paramref name="pos"/>.</summary>
     private static SamSite NewSamSite(BattleSimulation sim, Faction faction, Vec3 pos)
     {
         var site = new SamSite(sim.NextId(), MissileTypes.Sam, 8)
@@ -73,7 +73,7 @@ public class AntiRadiationTests
     private static Aircraft NewTarget(BattleSimulation sim, Faction faction, Vec3 pos, bool jamming)
     {
         var a = NewAircraft(sim, faction, pos, model: ConvModel(jammerRange: 30_000));
-        a.Speed = 0; // stationary target — the seeker converges on a fixed point
+        a.Speed = 0; // stationary target - the seeker converges on a fixed point
         sim.Aircraft.Add(a);
         var ew = sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = a });
         a.JammerOn = jamming;
@@ -94,7 +94,7 @@ public class AntiRadiationTests
             OriginalTargetId = targetId,
             Pos = launcher.Pos,
             Vel = (aimAt - launcher.Pos).Normalized * type.Speed,
-            // Skip the post-boost coast so the seeker is live from the first tick — these
+            // Skip the post-boost coast so the seeker is live from the first tick - these
             // tests pin the seeker behaviour in isolation, not the boost phase.
             State = MissileState.Seek,
             CoastTime = 0,
@@ -133,12 +133,12 @@ public class AntiRadiationTests
         //
         // The site sits on a 30 m rise, not at z=0: at Mach 2.5 the missile covers 85 m per
         // tick, and StepMissiles checks terrain impact before the swept fuse (the Phase 7
-        // ordering — a missile whose next point is below ground is a TerrainImpact). A
+        // ordering - a missile whose next point is below ground is a TerrainImpact). A
         // convergence on a ground-level point target always ends with its endpoint below
         // ground inside the 35 m fuse sphere, so the fuse never runs and the ARM is a
         // TerrainImpact even at a 4 m closest approach. Raised a rise (a radar site on a
         // hill is the honest emplacement anyway), the approach fuses above the ground and
-        // the site takes the hit. The ordering itself is pre-C5 semantics — see the C5
+        // the site takes the hit. The ordering itself is pre-C5 semantics - see the C5
         // chronicle in docs/validation-history.md for the battle-scale discussion.
         var sim = NewSim();
         var launcher = NewAircraft(sim, Faction.Blue, new Vec3(10_000, 10_000, 8_000));
@@ -156,10 +156,10 @@ public class AntiRadiationTests
         }
 
         Assert.Equal(MissileState.Dead, m.State);
-        // It got inside the proximity fuse (a clean beacon lock converges on the site)…
+        // It got inside the proximity fuse (a clean beacon lock converges on the site)...
         Assert.True(minDist < ArmType().Proximity,
             $"The ARM should have closed to the fuse ({ArmType().Proximity} m); closest {minDist:F0} m");
-        // …and the site took damage (the PK roll is deterministic under the fixed seed).
+        // ...and the site took damage (the PK roll is deterministic under the fixed seed).
         Assert.True(site.Integrity < 1.0, $"The ARM should have damaged the SAM site (integrity {site.Integrity:F2})");
     }
 
@@ -171,7 +171,7 @@ public class AntiRadiationTests
         var sim = NewSim();
         var launcher = NewAircraft(sim, Faction.Blue, new Vec3(10_000, 10_000, 8_000));
         sim.Aircraft.Add(launcher);
-        var site = NewSamSite(sim, Faction.Red, new Vec3(30_000, 30_000, 0));   // ~28 km — the farthest
+        var site = NewSamSite(sim, Faction.Red, new Vec3(30_000, 30_000, 0));   // ~28 km - the farthest
         var radar = NewGroundRadar(sim, Faction.Red, new Vec3(20_000, 20_000, 0)); // ~15 km
         var air = NewTarget(sim, Faction.Red, new Vec3(16_000, 16_000, 8_000), jamming: false); // ~9 km
 
@@ -186,7 +186,7 @@ public class AntiRadiationTests
     public void An_Arm_Homes_On_A_Radiating_Aircraft_When_No_Sam_Is_In_Range()
     {
         // The ARM's fallback: with no ground emitter in range, it homes on a radiating
-        // (radar-on) aircraft — the user-confirmed "any radiating emitter" scope.
+        // (radar-on) aircraft - the user-confirmed "any radiating emitter" scope.
         var sim = NewSim();
         var launcher = NewAircraft(sim, Faction.Blue, new Vec3(10_000, 10_000, 8_000));
         sim.Aircraft.Add(launcher);
@@ -204,7 +204,7 @@ public class AntiRadiationTests
     public void An_Arm_Ignores_A_Silent_Aircraft()
     {
         // Emission discipline (T2.4b): a stealth aircraft flying silent (radar off) and not
-        // jamming is not an emitter — the ARM must not select it.
+        // jamming is not an emitter - the ARM must not select it.
         var sim = NewSim();
         var launcher = NewAircraft(sim, Faction.Blue, new Vec3(10_000, 10_000, 8_000));
         sim.Aircraft.Add(launcher);
@@ -215,7 +215,7 @@ public class AntiRadiationTests
 
         sim.Weapons.StepMissiles(0.1);
 
-        Assert.Null(m.TargetId); // no emitter in range — the ARM goes dark
+        Assert.Null(m.TargetId); // no emitter in range - the ARM goes dark
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public class AntiRadiationTests
         sim.Weapons.StepMissiles(0.1);
 
         Assert.Null(m.TargetId);
-        Assert.Equal(velBefore, m.Vel); // coasting straight — no guidance without an emitter
+        Assert.Equal(velBefore, m.Vel); // coasting straight - no guidance without an emitter
     }
 
     // --- Home-on-jam: the SAM's missile locks onto the target's jammer ----------------
@@ -277,8 +277,8 @@ public class AntiRadiationTests
     public void HomeOnJam_A_Jamming_Target_Gives_The_Sam_A_Tighter_Seeker_Lock()
     {
         // Two identical battles (same seed): the only difference is that in one the target
-        // is jamming. The SAM's anti-radiation seeker locks onto the jammer — a bright
-        // beacon — so its measurement noise (and its converged track error) is tighter than
+        // is jamming. The SAM's anti-radiation seeker locks onto the jammer - a bright
+        // beacon - so its measurement noise (and its converged track error) is tighter than
         // the RCS-return lock in the non-jamming battle.
         var (beaconSigma, beaconErr) = RunSamAtTarget(jamming: true);
         var (plainSigma, plainErr) = RunSamAtTarget(jamming: false);
@@ -297,7 +297,7 @@ public class AntiRadiationTests
     public void HomeOnJam_A_NonJamming_Target_Gets_No_Beacon()
     {
         // The double-edged sword cuts both ways: a target that is NOT jamming gives the SAM's
-        // seeker no beacon — it falls back to the normal RCS-return lock (base + range term).
+        // seeker no beacon - it falls back to the normal RCS-return lock (base + range term).
         // This is what makes the quiet window (T3.2(b)) worth it: go silent and the enemy's
         // missiles lose their bright beacon.
         var (sigma, _) = RunSamAtTarget(jamming: false);
@@ -309,7 +309,7 @@ public class AntiRadiationTests
     [Fact]
     public void A_SemiActive_Missile_Tracks_While_Its_Illuminator_Holds()
     {
-        // T3.4: a semi-active (SARH) seeker is a passive receiver — it can only track while
+        // T3.4: a semi-active (SARH) seeker is a passive receiver - it can only track while
         // the launcher's radar keeps illuminating the target. With the illuminator (the
         // site's fire-control radar) holding a contact, the seeker activates and tracks.
         var track = RunSarhAtTarget(jamming: false);
@@ -320,7 +320,7 @@ public class AntiRadiationTests
     [Fact]
     public void A_SemiActive_Missile_Is_Blinded_When_The_Target_Jams_Its_Illuminator()
     {
-        // T3.4: the target's jammer blinds the illuminator — the site's fire-control radar
+        // T3.4: the target's jammer blinds the illuminator - the site's fire-control radar
         // fails burn-through (T3.2(a)) and holds no contact. The semi-active seeker depends
         // on that illumination, so it never acquires: no track, and the missile coasts
         // straight on its launch solution. This is the core SARH vulnerability that a
@@ -332,8 +332,8 @@ public class AntiRadiationTests
     public void An_Active_Missile_Is_Not_Affected_By_The_Targets_Jammer()
     {
         // Control: an active (ARH) seeker homes on the RCS return autonomously and is not
-        // affected by the target's own emissions — jamming does not change its lock quality
-        // either way. (It is the launcher's *sensors* that jamming degrades — T3.2(a) —
+        // affected by the target's own emissions - jamming does not change its lock quality
+        // either way. (It is the launcher's *sensors* that jamming degrades - T3.2(a) -
         // not the missile's active seeker.)
         var jammingSigma = RunArhAtTarget(jamming: true);
         var plainSigma = RunArhAtTarget(jamming: false);
@@ -343,7 +343,7 @@ public class AntiRadiationTests
 
     /// <summary>
     /// Runs a SAM at a stationary target (jamming or not) for 10 s and returns the seeker
-    /// track's final measurement noise and position error. Same seed ⇒ same RNG stream, so
+    /// track's final measurement noise and position error. Same seed => same RNG stream, so
     /// the two runs differ only in the beacon term.
     /// </summary>
     private static (double MeasSigma, double TrackError) RunSamAtTarget(bool jamming)
@@ -366,7 +366,7 @@ public class AntiRadiationTests
     /// and returns its seeker track (null if the seeker never acquired). The illuminator's
     /// picture on the target is driven by hand (the isolated loop never runs the sensor
     /// step): a fresh contact while the target is not jamming, and none once it jams
-    /// (T3.2(a) — the return fails burn-through, so the fire-control radar loses the track).
+    /// (T3.2(a) - the return fails burn-through, so the fire-control radar loses the track).
     /// </summary>
     private static KalmanTrack? RunSarhAtTarget(bool jamming)
     {
@@ -388,7 +388,7 @@ public class AntiRadiationTests
 
         // The fire-control radar's picture on the target. A jamming target fails
         // burn-through (T3.2(a)): the illuminator holds no contact, and a semi-active
-        // seeker — which depends on that illumination — cannot track.
+        // seeker - which depends on that illumination - cannot track.
         if (!jamming)
         {
             site.Contacts.Add(new Contact

@@ -6,21 +6,21 @@ namespace AirCombat.Core;
 
 /// <summary>
 /// One persistent aircraft record in a campaign (K3): an airframe's state as it stood at
-/// the end of the last mission it flew. The model is <b>hard attrition</b> — everything
+/// the end of the last mission it flew. The model is <b>hard attrition</b> - everything
 /// carries as-is: fuel, guns, remaining missiles, flares/chaff, structural and subsystem
 /// damage, and the pilot's skill. An airframe destroyed (<c>Alive</c> false) is lost for
-/// good; an aircraft that landed (still <c>Alive</c> — the flight model's own "made it
+/// good; an aircraft that landed (still <c>Alive</c> - the flight model's own "made it
 /// home, not a loss") returns exactly as it landed, fuel and stores and wounds included.
 /// </summary>
 public sealed class CampaignAircraft
 {
-    /// <summary>The radio callsign (identity survives the campaign — "Viper 3" is the same jet).</summary>
+    /// <summary>The radio callsign (identity survives the campaign - "Viper 3" is the same jet).</summary>
     public required string Callsign { get; init; }
 
     /// <summary>The airframe (bound against the roster at resolve time; read off the live aircraft at capture).</summary>
     public required AircraftModel Model { get; init; }
 
-    /// <summary>Fuel remaining (kg) — the burn persists across missions.</summary>
+    /// <summary>Fuel remaining (kg) - the burn persists across missions.</summary>
     public double Fuel { get; set; }
 
     /// <summary>Gun rounds remaining.</summary>
@@ -32,13 +32,13 @@ public sealed class CampaignAircraft
     /// <summary>Chaff rounds remaining.</summary>
     public int Chaff { get; set; }
 
-    /// <summary>Missiles remaining, by type (the spent racks stay in the list at zero — the shape survives).</summary>
+    /// <summary>Missiles remaining, by type (the spent racks stay in the list at zero - the shape survives).</summary>
     public List<MissileLoad> Missiles { get; } = new();
 
-    /// <summary>Structural integrity (0..1) — the damage channel the guns and hits leave behind.</summary>
+    /// <summary>Structural integrity (0..1) - the damage channel the guns and hits leave behind.</summary>
     public double Integrity { get; set; } = 1.0;
 
-    /// <summary>Engine health (0..1) — a mission-killed engine stays killed until repaired.</summary>
+    /// <summary>Engine health (0..1) - a mission-killed engine stays killed until repaired.</summary>
     public double Engine { get; set; } = 1.0;
 
     /// <summary>Radar health (0..1).</summary>
@@ -50,11 +50,11 @@ public sealed class CampaignAircraft
     /// <summary>Pilot health (0..1).</summary>
     public double Pilot { get; set; } = 1.0;
 
-    /// <summary>The pilot's skill (0..1) — experience rides with the airframe.</summary>
+    /// <summary>The pilot's skill (0..1) - experience rides with the airframe.</summary>
     public double Skill { get; set; } = 0.5;
 
     /// <summary>
-    /// Record a live aircraft's state — the capture side of the round-trip. Read straight
+    /// Record a live aircraft's state - the capture side of the round-trip. Read straight
     /// off the entity: fuel, loadout counts, integrity, subsystems, skill, callsign. The
     /// model reference rides along (the record is the airframe's, whatever roster bound it).
     /// </summary>
@@ -81,7 +81,7 @@ public sealed class CampaignAircraft
     }
 
     /// <summary>
-    /// Materialize the carried loadout — the apply side: gun/flares/chaff counts + the
+    /// Materialize the carried loadout - the apply side: gun/flares/chaff counts + the
     /// missiles the jet still has (their types were bound at resolve time or read off the
     /// live loadout at capture, so no catalog is needed here).
     /// </summary>
@@ -117,7 +117,7 @@ public sealed class CampaignSquadron
 }
 
 /// <summary>
-/// One campaign mission: a named scenario factory, its seed, and an optional map — plus
+/// One campaign mission: a named scenario factory, its seed, and an optional map - plus
 /// the bound <see cref="Scenario"/> (the factory + roster + catalog + maps resolved at
 /// load time, the K2 parse/resolve split). The mission's identity for export is the
 /// factory name + seed + map, so a campaign file round-trips exactly.
@@ -127,7 +127,7 @@ public sealed class CampaignMission
     /// <summary>The scenario factory: <c>skirmish</c> / <c>modern</c> / <c>wwii</c> / <c>coldwar</c>.</summary>
     public required string Scenario { get; init; }
 
-    /// <summary>The mission's RNG seed (determinism — the campaign's replay record).</summary>
+    /// <summary>The mission's RNG seed (determinism - the campaign's replay record).</summary>
     public int Seed { get; init; } = 20_261_116;
 
     /// <summary>Optional map name (resolved against the caller's map roster; placements rescale as in <see cref="Scenario.WithArea"/>).</summary>
@@ -139,14 +139,14 @@ public sealed class CampaignMission
 
 /// <summary>
 /// A campaign (K3): an ordered list of missions and the squadron state that persists
-/// across them. The model is <b>hard attrition</b> — squadron state (composition, fuel,
+/// across them. The model is <b>hard attrition</b> - squadron state (composition, fuel,
 /// weapons, damage, skill), losses (airframes destroyed are lost for good), and fuel burn
 /// all carry from mission to mission; squadrons with no state spawn fresh (reinforcements),
 /// ground units / ships / civilian traffic are base deployments and field fresh every
 /// mission. <see cref="Capture"/> records a battle's outcome into the state; the scenario
 /// build reads the state back (the overlay in <see cref="Scenario.Build"/>);
 /// <see cref="CampaignRunner"/> runs a campaign headlessly, mission after mission. The
-/// campaign file (see <see cref="CampaignLoader"/>) is the full shareable record — the
+/// campaign file (see <see cref="CampaignLoader"/>) is the full shareable record - the
 /// thing decision 8 says a multiplayer campaign is worth sharing.
 /// </summary>
 public sealed class Campaign
@@ -165,13 +165,13 @@ public sealed class Campaign
         Squadrons.FirstOrDefault(s => s.Faction == faction && s.Name == name);
 
     /// <summary>
-    /// Record a battle's outcome into the campaign state — the capture side of the
+    /// Record a battle's outcome into the campaign state - the capture side of the
     /// round-trip. Every squadron in the sim is replaced by its surviving aircraft, with
-    /// the state they carry as-is (fuel, stores, wounds, skill — hard attrition); the
+    /// the state they carry as-is (fuel, stores, wounds, skill - hard attrition); the
     /// airframes destroyed this mission add to the squadron's cumulative loss counter.
     /// Squadrons absent from this battle keep their previous state untouched (they did
     /// not fly; nothing changed for them). Ground units, ships, and civilian traffic are
-    /// not campaign assets — they field fresh every mission and are not captured.
+    /// not campaign assets - they field fresh every mission and are not captured.
     /// </summary>
     public void Capture(BattleSimulation sim)
     {

@@ -3,7 +3,7 @@ using AirCombat.Core.Vectors;
 
 namespace AirCombat.Core.Tests;
 
-/// <summary>Tests <see cref="GeoTransform"/>: local meters ↔ WGS84 conversion.</summary>
+/// <summary>Tests <see cref="GeoTransform"/>: local meters &lt;-> WGS84 conversion.</summary>
 public class GeoTransformTests
 {
     [Fact]
@@ -57,8 +57,8 @@ public class GeoTransformTests
     [Fact]
     public void A_Km_North_Is_About_9E3_Degrees_Lat()
     {
-        // 1 km / Earth radius (6371 km) ≈ 1.57e-4 rad ≈ 8.99e-3 degrees
-        // (1° of latitude ≈ 111 km, so 1 km ≈ 1/111° ≈ 9e-3°).
+        // 1 km / Earth radius (6371 km) ~ 1.57e-4 rad ~ 8.99e-3 degrees
+        // (1° of latitude ~ 111 km, so 1 km ~ 1/111° ~ 9e-3°).
         var geo = new GeoTransform(52.0, 4.0, 0);
         var (lat, _, _) = geo.ToGeo(new Vec3(0, 1_000, 0));
         var dLat = lat - 52.0;

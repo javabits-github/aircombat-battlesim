@@ -12,8 +12,8 @@ using AirCombat.Frontend.Shared;
 namespace AirCombat.Frontend.Shared.Tests;
 
 /// <summary>
-/// The HUD frame builder (<c>frontend-shared-core.md</c> § HUD v1 spec): the frame the
-/// cockpit renderers draw is assembled from the battle by a pure observer — honest sensing
+/// The HUD frame builder (<c>frontend-shared-core.md</c> section HUD v1 spec): the frame the
+/// cockpit renderers draw is assembled from the battle by a pure observer - honest sensing
 /// (the player's own picture only), display units, the deterministic contact order. These
 /// tests pin the builder's contract; the geometry itself is pinned by <see cref="HudMathTests"/>.
 /// </summary>
@@ -80,7 +80,7 @@ public class HudModelTests
         Source = SensorType.Radar,
     };
 
-    /// <summary>A one-jet battle: the player's jet, its squadron, its pilot, its EW suite —
+    /// <summary>A one-jet battle: the player's jet, its squadron, its pilot, its EW suite -
     /// the shape <see cref="HudModel.Build"/> reads (nothing else is required to build a frame).</summary>
     private static (BattleSimulation sim, Aircraft jet, Pilot pilot) JetFight(Loadout? loadout = null)
     {
@@ -175,7 +175,7 @@ public class HudModelTests
         var (sim, jet, _) = JetFight();
 
         // Two tracks the jet's own sensors hold: one ahead-right (NE), one due astern (S).
-        // The higher id is added first — the frame must still come out ascending (the log's order).
+        // The higher id is added first - the frame must still come out ascending (the log's order).
         var ahead = NewAircraft(sim, Faction.Red, new Vec3(2_000, 2_000, 8_000));
         var astern = NewAircraft(sim, Faction.Red, new Vec3(0, -5_000, 8_000));
         sim.Aircraft.Add(astern); // added first -> lower id
@@ -242,7 +242,7 @@ public class HudModelTests
         var frame = HudModel.Build(jet, sim);
 
         Assert.Empty(frame.Contacts);
-        Assert.Equal(HudMath.ScopeRangeLadderKm[0] * 1_000, frame.ScopeRangeM, 9); // the base rung — never dark
+        Assert.Equal(HudMath.ScopeRangeLadderKm[0] * 1_000, frame.ScopeRangeM, 9); // the base rung - never dark
         Assert.False(frame.Warnings.Rwr);
         Assert.False(frame.Warnings.GroundRwr);
         Assert.False(frame.Warnings.InboundMissile);
@@ -257,8 +257,8 @@ public class HudModelTests
     {
         var (sim, jet, pilot) = JetFight();
 
-        // A foe 3 km dead north — inside the jet's picture within a few ticks (the same
-        // geometry the M1 weapon tests use). The foe flies straight (no pilot of its own —
+        // A foe 3 km dead north - inside the jet's picture within a few ticks (the same
+        // geometry the M1 weapon tests use). The foe flies straight (no pilot of its own -
         // the test is about the HUD's read of the seam, not the foe's AI).
         var foe = NewAircraft(sim, Faction.Red, new Vec3(0, 3_000, 8_000));
         sim.Aircraft.Add(foe);

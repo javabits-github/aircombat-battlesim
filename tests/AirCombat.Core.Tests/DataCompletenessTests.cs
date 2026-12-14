@@ -3,15 +3,15 @@ using System.Text.Json;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// G5 — data-completeness tests: the review's "lock the gaps before filling them"
-/// (<c>docs/review-2026-12-10-plan.md</c>, unit G5). The G1–G3 calibration units fill known
+/// G5 - data-completeness tests: the review's "lock the gaps before filling them"
+/// (<c>docs/review-2026-12-10-plan.md</c>, unit G5). The G1-G3 calibration units fill known
 /// data gaps; this pins the invariants they will establish, so each unit lands against a
 /// pre-written contract instead of redefining "complete" as it goes. A test whose invariant
 /// the current data does not yet satisfy is <c>Skip</c>-ped with a dated reason naming the
-/// unit that fills the gap — un-skip it in the commit that fills it, and it goes green.
+/// unit that fills the gap - un-skip it in the commit that fills it, and it goes green.
 ///
 /// <para>The invariants read the raw <c>data/aircraft/*.json</c> (not the loaded
-/// <see cref="Air.AircraftModel"/>), so they also see fields the loader does not parse yet —
+/// <see cref="Air.AircraftModel"/>), so they also see fields the loader does not parse yet -
 /// e.g. G1's <c>generic</c> and G3's <c>tsfc</c> before those units add them to
 /// <c>AircraftModelFile</c>. That is deliberate: the contract is written before the schema
 /// grows the field, which is the whole point of pinning first.</para>
@@ -32,7 +32,7 @@ public class DataCompletenessTests
     /// <summary>
     /// G1's invariant: every airframe declares a complete front/side/rear RCS anchor set, or
     /// an explicit <c>generic: true</c> rationale for its single-scalar RCS (the documented
-    /// outcome when a sourced aspect number is not honestly available — plan G1, risk note).
+    /// outcome when a sourced aspect number is not honestly available - plan G1, risk note).
     /// Green since G1 landed: the 7 stealth/semi-stealth types keep their sourced anchors, the
     /// 18 conventional jets carry the 0.5/1.5/0.8 aspect model, and the 8 WWII props + the
     /// fictional Fencer are <c>generic: true</c>.
@@ -53,12 +53,12 @@ public class DataCompletenessTests
     // --- G2: IRST -------------------------------------------------------------------
 
     /// <summary>
-    /// The airframes the sim documents as pre-IRST era — the WWII props and the early
+    /// The airframes the sim documents as pre-IRST era - the WWII props and the early
     /// cold-war jets, none of which carried an infrared search set (see the
     /// <see cref="Air.AircraftModel.IrstRange"/> doc: "0 = no IRST fitted (the pre-IRST eras:
     /// WWII props and early cold-war jets)"). These are the only airframes allowed to lack
     /// <c>irstRange</c>; every other airframe must carry one. The roster is the G2 contract:
-    /// adding an airframe means deciding its IRST status explicitly — fit one, or add it here
+    /// adding an airframe means deciding its IRST status explicitly - fit one, or add it here
     /// with a rationale. Keyed by file stem (the stable identity of a model file).
     /// </summary>
     private static readonly string[] PreIrstEra =
@@ -68,14 +68,14 @@ public class DataCompletenessTests
         // Early cold-war jets (none fitted an IRST).
         "f104s", "f4c", "f5e", "f86f", "fencer", "mig15", "mig21", "mig23", "su15",
         // K1 support airframes (a class exemption, not an era one: the E-3 and the KC-135R
-        // fitted no IRST — and take no targets at all, the role model — so the missing
+        // fitted no IRST - and take no targets at all, the role model - so the missing
         // field is the correct data, made explicit here per the contract).
         "e3", "kc135",
     ];
 
     /// <summary>
     /// G2's invariant: the IRST-fitted set is exactly the complement of the pre-IRST-era
-    /// roster. This is what turns "no IRST" from a forgotten field into an explicit decision —
+    /// roster. This is what turns "no IRST" from a forgotten field into an explicit decision -
     /// an airframe outside the roster that omits <c>irstRange</c> fails here instead of
     /// silently defaulting to 0. Green today (the IRST data is already historically correct);
     /// it pins that state so a future airframe cannot drift.
@@ -114,8 +114,8 @@ public class DataCompletenessTests
     /// replaced the flat <c>fuelBurn</c> rate, so fuel burn follows the thrust the engine
     /// actually produces and mass falls with the burn (plan G3: "TSFC in place of a flat
     /// fuelBurn"). Green since G3 landed: every airframe carries a <c>tsfc</c> derived from
-    /// the established fuelBurn calibration (the reference condition — full throttle at
-    /// military power, sea level; props: full shaft power — burns exactly the old rate).
+    /// the established fuelBurn calibration (the reference condition - full throttle at
+    /// military power, sea level; props: full shaft power - burns exactly the old rate).
     /// </summary>
     [Fact]
     public void Every_Airframe_Declares_The_Tsfc_That_Mass_As_State_Needs()

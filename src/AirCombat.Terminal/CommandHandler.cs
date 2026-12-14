@@ -15,7 +15,7 @@ namespace AirCombat.Terminal;
 /// squadron 1, "10" selects squadron 10, and so on. Because a single digit is
 /// ambiguous (is "1" squadron 1, or the start of "10"?), digits are buffered and the
 /// number is committed either when the next (non-digit) key arrives or after a short
-/// pause — so "10" then "e" selects squadron 10 and immediately engages.
+/// pause - so "10" then "e" selects squadron 10 and immediately engages.
 /// </summary>
 public sealed class CommandHandler
 {
@@ -35,16 +35,16 @@ public sealed class CommandHandler
     public int EventScroll { get; private set; }
     /// <summary>The view zoom factor (1 = the whole map fits the frame; &gt;1 magnifies).</summary>
     public double Zoom { get; private set; } = 1.0;
-    /// <summary>The view's world center X (meters, east) — the point the frame is centered on.</summary>
+    /// <summary>The view's world center X (meters, east) - the point the frame is centered on.</summary>
     public double PanX { get; private set; }
-    /// <summary>The view's world center Y (meters, north) — the point the frame is centered on.</summary>
+    /// <summary>The view's world center Y (meters, north) - the point the frame is centered on.</summary>
     public double PanY { get; private set; }
-    /// <summary>The view's world center Z (meters, up) — the altitude the frame is centered on.</summary>
+    /// <summary>The view's world center Z (meters, up) - the altitude the frame is centered on.</summary>
     public double PanZ { get; private set; }
     /// <summary>
     /// When true (the default), the view auto-fits the live action each frame: it centers on
     /// the bounding box of the live aircraft and missiles and zooms so that box fills the
-    /// frame — so a 400 km battle is watchable without manual zooming. Any manual view key
+    /// frame - so a 400 km battle is watchable without manual zooming. Any manual view key
     /// (z/x zoom, w/a/s/d pan) switches this off; <c>f</c> switches it back on.
     /// </summary>
     public bool AutoFit { get; private set; } = true;
@@ -91,7 +91,7 @@ public sealed class CommandHandler
     internal void HandleKey(BattleSimulation sim, char key)
     {
         // Case-insensitive: Console.ReadKey().KeyChar is uppercase when Shift is held or
-        // Caps Lock is on, so lowercase first — otherwise a player with Caps Lock on cannot
+        // Caps Lock is on, so lowercase first - otherwise a player with Caps Lock on cannot
         // quit, pause, or issue any order (the switch below matches only lowercase).
         key = char.ToLowerInvariant(key);
 
@@ -137,11 +137,11 @@ public sealed class CommandHandler
                 break;
             case 'z':
                 AutoFit = false; // a manual view key takes over from the auto-fit
-                Zoom = Math.Min(Zoom * 2, 16); // zoom in (capped at 16×)
+                Zoom = Math.Min(Zoom * 2, 16); // zoom in (capped at 16x)
                 break;
             case 'x':
                 AutoFit = false;
-                Zoom = Math.Max(Zoom / 2, 1); // zoom out (floored at 1× = the whole map)
+                Zoom = Math.Max(Zoom / 2, 1); // zoom out (floored at 1x = the whole map)
                 break;
             case 'w':
                 AutoFit = false;
@@ -167,11 +167,11 @@ public sealed class CommandHandler
 
     /// <summary>
     /// Fit the view to the live action: center on the bounding box of the live aircraft and
-    /// missiles and zoom so the box fills the frame — the same region the whole map fills at
-    /// 1×, so a 400 km battle is watchable without manual zooming. The isometric projection
+    /// missiles and zoom so the box fills the frame - the same region the whole map fills at
+    /// 1x, so a 400 km battle is watchable without manual zooming. The isometric projection
     /// spans (bw+bd) columns and (bw+bd+alt)/2 rows per meter of box, and the base scale
-    /// fits (w+d) columns and (w+d)/2 rows, so the fitting zoom is (w+d)/(bw+bd+alt) —
-    /// independent of the frame size. Clamped to the manual zoom range (1–16×). With no
+    /// fits (w+d) columns and (w+d)/2 rows, so the fitting zoom is (w+d)/(bw+bd+alt) -
+    /// independent of the frame size. Clamped to the manual zoom range (1-16x). With no
     /// live aircraft or missiles (the battle is over) the view falls back to the whole map.
     /// </summary>
     private void FitToAction(BattleSimulation sim)
@@ -210,7 +210,7 @@ public sealed class CommandHandler
 
     /// <summary>
     /// The pan step in world meters: 5% of the visible area per key press. The visible area
-    /// shrinks as the zoom grows, so the step scales down with the zoom — a consistent
+    /// shrinks as the zoom grows, so the step scales down with the zoom - a consistent
     /// on-screen pan at every zoom level.
     /// </summary>
     private double PanStep(BattleSimulation sim)
@@ -246,7 +246,7 @@ public sealed class CommandHandler
     private void CommitBuffer(BattleSimulation sim)
     {
         if (_squadronBuffer < 0) return;
-        var idx = _squadronBuffer - 1; // 1-based input → 0-based index
+        var idx = _squadronBuffer - 1; // 1-based input -> 0-based index
         if (idx >= 0 && idx < sim.Squadrons.Count)
             SelectedSquadron = idx;
         _squadronBuffer = -1;
@@ -271,7 +271,7 @@ public sealed class CommandHandler
                 Kind = kind,
                 // Move to the nearest detected contact (reposition toward the action) if the
                 // leader sees one, else fall back to the area center. (Always going to the
-                // center was not useful — a squadron ordered to "move" just drifted to a fixed
+                // center was not useful - a squadron ordered to "move" just drifted to a fixed
                 // point regardless of where the fight was.)
                 Point = s.NearestContactPoint() ?? sim.Area.Center,
             },

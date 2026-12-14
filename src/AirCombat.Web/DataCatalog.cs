@@ -26,7 +26,7 @@ public sealed class DataCatalog
     /// <summary>
     /// The loadable maps, keyed by display name (e.g. "Hills", "Samos Strait"). Each carries
     /// its own terrain (a heightmap) and geographic origin, so a battle can run over real
-    /// ground. The era-default flat map is not listed here — it is the "default" choice.
+    /// ground. The era-default flat map is not listed here - it is the "default" choice.
     /// </summary>
     public IReadOnlyDictionary<string, BattleArea> Maps { get; }
 

@@ -81,7 +81,7 @@ public class ProgramTests
     {
         // With only 2 seeds the F-16vMiG-29 blue kill-rate band [2.048, 3.072] (the
         // T4.3(d) re-derivation) is unachievable (a 2-seed rate can only be 0, 0.5,
-        // 1.0, 1.5, or 2.0 — all below the floor), so the exit code is 1 no matter how
+        // 1.0, 1.5, or 2.0 - all below the floor), so the exit code is 1 no matter how
         // the battles play out: this pins the report structure and the fail path, not
         // the balance. The full 100-seed matrix is the Slow canary in Core (unit e).
         var options = new CliOptions { Validate = true, Seeds = 2 };
@@ -100,9 +100,9 @@ public class ProgramTests
             Assert.Contains("F-22 vs Su-35S (stealth BVR)", output);
             Assert.Contains("FAIL", output);
             Assert.Contains("Out of band", output);
-            // F0 (Track F): the endgame report section — the BVR legs have guided-missile
+            // F0 (Track F): the endgame report section - the BVR legs have guided-missile
             // shots, so the section renders (the guns-only dogfight leg has no endgame
-            // model and the section guard skips it — the honest output).
+            // model and the section guard skips it - the honest output).
             Assert.Contains("Endgame (guided missiles", output);
         }
         finally { Console.SetOut(oldOut); }
@@ -123,7 +123,7 @@ public class ProgramTests
             Assert.Equal(0, code);
             Assert.Contains("AirCombat.Terminal", output);
             // The version is the repo-wide BuildInfo value (Directory.Build.props),
-            // not a hard-coded string — the CLI can't drift from the build.
+            // not a hard-coded string - the CLI can't drift from the build.
             Assert.Contains(BuildInfo.Version, output);
         }
         finally { Console.SetOut(oldOut); }
@@ -145,7 +145,7 @@ public class ProgramTests
     [Fact]
     public void GateAgreementLine_Formats_Fractions_With_Decimals()
     {
-        // 1 of 7 predictions expired short: 14.29% — the "0.##" format keeps two
+        // 1 of 7 predictions expired short: 14.29% - the "0.##" format keeps two
         // significant decimals, invariant culture (a comma-decimal culture would not).
         var w = new WeaponOutcome(Shots: 7, Kills: 1, GatePredicted: 7, GateReached: 6);
         Assert.Equal(
@@ -330,7 +330,7 @@ public class ProgramTests
     {
         var sim = NewSim();
         // A guided-missile resolution (the full instrumentation) and a gun round (no
-        // endgame model — every endgame cell is empty).
+        // endgame model - every endgame cell is empty).
         sim.ShotRecords.Add(new Shot(
             Time: 12.3, WeaponName: "AIM-120D", LauncherId: 7, LauncherFaction: Faction.Blue,
             TargetId: 5, TargetFaction: Faction.Red, Outcome: ShotOutcome.Kill,
@@ -353,7 +353,7 @@ public class ProgramTests
                 lines[0]);
 
             // The missile row: the angles in degrees (the record carries radians), the
-            // Pk the roll was tested against, the pitbull flag — invariant culture.
+            // Pk the roll was tested against, the pitbull flag - invariant culture.
             var missile = lines[1].Split(',');
             Assert.Equal(18, missile.Length);
             Assert.Equal("AIM-120D", missile[1]);
@@ -361,13 +361,13 @@ public class ProgramTests
             Assert.Equal("12.5", missile[9]);
             Assert.Equal("30.0", missile[11]);  // closest approach over the flight (m)
             Assert.Equal("4", missile[12]);     // the target's peak G since launch
-            Assert.Equal("90", missile[13]);    // aspect: π/2 rad → 90°
+            Assert.Equal("90", missile[13]);    // aspect: π/2 rad -> 90°
             Assert.Equal("600", missile[14]);   // closing speed (m/s)
-            Assert.Equal("1.1459", missile[15]); // LOS rate: 0.02 rad/s → deg/s
+            Assert.Equal("1.1459", missile[15]); // LOS rate: 0.02 rad/s -> deg/s
             Assert.Equal("0.55", missile[16]);  // the Pk the fuze roll was tested against
             Assert.Equal("0", missile[17]);     // pitbull
 
-            // The gun row: no endgame model — every endgame cell is empty.
+            // The gun row: no endgame model - every endgame cell is empty.
             var gun = lines[2].Split(',');
             Assert.Equal(18, gun.Length);
             Assert.Equal("gun", gun[1]);
@@ -435,7 +435,7 @@ public class ProgramTests
     public void RunReplay_Verifies_A_Recorded_Battle()
     {
         // The C6 acceptance: record a headless session, then replay it from the file
-        // alone — the rebuilt battle must reproduce the recorded fingerprint.
+        // alone - the rebuilt battle must reproduce the recorded fingerprint.
         var seed = 4242;
         var sim = Program.CreateSim("skirmish", seed, null, 1.0, 1.0, null, null, out var error);
         Assert.Null(error);
@@ -467,8 +467,8 @@ public class ProgramTests
     [Fact]
     public void RunReplay_Verifies_A_Recorded_Manual_Session()
     {
-        // M1: a session with a player jet — manual flight values, a weapon command, and
-        // a release — records its input log into the replay file (format 2), and the
+        // M1: a session with a player jet - manual flight values, a weapon command, and
+        // a release - records its input log into the replay file (format 2), and the
         // replay re-applies it tick for tick, reproducing the recorded fingerprint.
         var seed = 4242;
         var sim = Program.CreateSim("skirmish", seed, null, 1.0, 1.0, null, null, out var error);

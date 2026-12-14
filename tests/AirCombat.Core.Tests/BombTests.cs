@@ -12,28 +12,28 @@ using static AirCombat.Core.Tests.SimFixture;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// C5 (DEAD): unguided bombs — the gravity-delivered area weapons (the CBU-87 cluster and
+/// C5 (DEAD): unguided bombs - the gravity-delivered area weapons (the CBU-87 cluster and
 /// the Mk-82 general-purpose bomb on the F-15EX) that complete the named-weapon content
 /// alongside the AGM-88 family / Kh-31P. The mechanism has three layers, each pinned here
 /// in isolation:
 /// <list type="bullet">
-/// <item><b>The data</b>: a bomb file is minimal — name, <c>isBomb</c>, <c>pk</c> (the area
+/// <item><b>The data</b>: a bomb file is minimal - name, <c>isBomb</c>, <c>pk</c> (the area
 /// lethality), <c>lethalRadius</c> (the blast radius). The loader exempts the missile-only
 /// fields (speed, ranges, proximity fuse, guidance limit, seeker) and requires the blast
 /// radius instead.</item>
 /// <item><b>The fly-out</b>: <c>WeaponsSystem.StepBomb</c> flies a gravity-only parabola
-/// (the trapezoidal update — exact for constant acceleration, so it matches the pilot's
+/// (the trapezoidal update - exact for constant acceleration, so it matches the pilot's
 /// closed-form release solution to the metre) and detonates on terrain impact; the
 /// detonation sprays the blast over the enemy ground units within the radius, on the same
 /// miss-distance lethality model as a direct hit.</item>
 /// <item><b>The release</b>: <c>PilotWeaponEmployment.TryBomb</c> is a side action (like
 /// SEAD): it computes the ballistic release solution from the aircraft's current state and
-/// releases only when the predicted impact lands within a carried bomb's blast radius — a
+/// releases only when the predicted impact lands within a carried bomb's blast radius - a
 /// CCIP-style gate with a per-target cooldown. A target that drives out of the solution
 /// between release and impact is a real-world miss, not a model bug.</item>
 /// </list>
 /// The tests share one release geometry: 500 m above flat ground at 100 m/s north, the
-/// fall takes √(2·500/9.81) ≈ 10.1 s and lands ≈1010 m downrange — at tick alignment
+/// fall takes √(2*500/9.81) ~ 10.1 s and lands ~1010 m downrange - at tick alignment
 /// (dt = 0.1 s) the impact point is (20_000, 11_010), so a target placed there sits on
 /// the impact point.
 /// </summary>
@@ -53,7 +53,7 @@ public class BombTests
 
     /// <summary>
     /// A Blue strike jet at the shared release geometry: (20_000, 10_000, 500 m), heading
-    /// north at 100 m/s level — <see cref="Aircraft.Velocity"/> is (0, 100, 0), the velocity
+    /// north at 100 m/s level - <see cref="Aircraft.Velocity"/> is (0, 100, 0), the velocity
     /// a released bomb inherits.
     /// </summary>
     private static Aircraft BomberJet(BattleSimulation sim, Loadout loadout)
@@ -64,7 +64,7 @@ public class BombTests
         return a;
     }
 
-    /// <summary>A radiating Red SAM site (a fixed ground station — the bomb's real target).</summary>
+    /// <summary>A radiating Red SAM site (a fixed ground station - the bomb's real target).</summary>
     private static SamSite NewSamSite(BattleSimulation sim, Faction faction, Vec3 pos)
     {
         var site = new SamSite(sim.NextId(), MissileTypes.Sam, 8)
@@ -140,11 +140,11 @@ public class BombTests
     [Fact]
     public void ABomb_Without_A_BlastRadius_Is_Rejected()
     {
-        // An area weapon without an area is inert — the loader requires the blast radius.
+        // An area weapon without an area is inert - the loader requires the blast radius.
         Assert.Throws<InvalidDataException>(() => MissileTypeLoader.LoadJson(
             """{ "name": "TestBomb", "isBomb": true, "pk": 0.5 }"""));
 
-        // With the blast radius it loads — and the missile-only fields stay exempt (no
+        // With the blast radius it loads - and the missile-only fields stay exempt (no
         // guidance limit, no speed, no fuse: a bomb file is the minimal file).
         var t = MissileTypeLoader.LoadJson(
             """{ "name": "TestBomb", "isBomb": true, "pk": 0.5, "lethalRadius": 10 }""");
@@ -166,7 +166,7 @@ public class BombTests
         Assert.Equal(1, jet.Loadout.Count(bomb)); // the store is consumed
         var m = Assert.Single(sim.Missiles);
         Assert.Equal(jet.Velocity, m.Vel); // a gravity-delivered store: no motor of its own
-        Assert.Equal(site.Id, m.TargetId); // bookkeeping only — the bomb does not home on it
+        Assert.Equal(site.Id, m.TargetId); // bookkeeping only - the bomb does not home on it
         Assert.Equal(Faction.Blue, m.Faction);
 
         // The second drop spends the last bomb; an empty loadout drops nothing.
@@ -208,12 +208,12 @@ public class BombTests
         var p0 = m.Pos;
         var v0 = m.Vel;
         for (var i = 0; i < 50; i++)
-            sim.Weapons.StepMissiles(0.1); // 5 s — well short of the ~10 s fall
+            sim.Weapons.StepMissiles(0.1); // 5 s - well short of the ~10 s fall
 
         // The trapezoidal update is exact for constant acceleration: after t the bomb is
         // exactly on the closed-form parabola (the same one the release solution solves).
         const double t = 5.0;
-        Assert.Equal(p0.X, m.Pos.X, 6); // nothing steers it — the downrange axis is untouched
+        Assert.Equal(p0.X, m.Pos.X, 6); // nothing steers it - the downrange axis is untouched
         Assert.Equal(p0.Y + v0.Y * t, m.Pos.Y, 6);
         Assert.Equal(p0.Z + v0.Z * t - 0.5 * FlightModel.G * t * t, m.Pos.Z, 6);
         Assert.Equal(v0.Z - FlightModel.G * t, m.Vel.Z, 6);
@@ -244,7 +244,7 @@ public class BombTests
         Assert.Equal("Mk-82", shot.WeaponName);
         Assert.Equal(ShotOutcome.Kill, shot.Outcome); // the seed-1234 roll landed (pk 0.85 at point-blank)
         Assert.False(site.Alive);
-        // The closest-approach field carries the release's delivery error — the impact-to-
+        // The closest-approach field carries the release's delivery error - the impact-to-
         // target distance (here ~0: the site sits on the impact point).
         Assert.NotNull(shot.ClosestApproach);
         Assert.True(shot.ClosestApproach < 1, $"delivery error was {shot.ClosestApproach}");
@@ -262,7 +262,7 @@ public class BombTests
 
         StepUntilResolved(sim, m);
 
-        Assert.True(dummy.Alive); // nothing was in the blast — untouched
+        Assert.True(dummy.Alive); // nothing was in the blast - untouched
         var shot = Assert.Single(sim.ShotRecords);
         Assert.Equal(ShotOutcome.Miss, shot.Outcome); // the honest outcome: it detonated where nothing could be hurt
         Assert.Contains(sim.Events, e =>
@@ -280,9 +280,9 @@ public class BombTests
         var jet = BomberJet(sim, new Loadout().WithMissile(cbu, 1));
         // The shared geometry's impact point: (20_000, 11_010).
         var onTarget = NewSamSite(sim, Faction.Red, new Vec3(20_000, 11_010, 0));   // on the impact point
-        var neighbour = NewSamSite(sim, Faction.Red, new Vec3(20_050, 11_010, 0));  // 50 m east — inside the 60 m blast
-        var friendly = NewSamSite(sim, Faction.Blue, new Vec3(20_000, 11_005, 0));  // ~5 m south — inside, but Blue
-        var far = NewSamSite(sim, Faction.Red, new Vec3(20_000, 11_120, 0));        // 110 m north — outside the blast
+        var neighbour = NewSamSite(sim, Faction.Red, new Vec3(20_050, 11_010, 0));  // 50 m east - inside the 60 m blast
+        var friendly = NewSamSite(sim, Faction.Blue, new Vec3(20_000, 11_005, 0));  // ~5 m south - inside, but Blue
+        var far = NewSamSite(sim, Faction.Red, new Vec3(20_000, 11_120, 0));        // 110 m north - outside the blast
         sim.Weapons.TryDropBomb(jet, onTarget.Id, cbu);
         var m = Assert.Single(sim.Missiles);
 
@@ -320,7 +320,7 @@ public class BombTests
         var sim = NewSim();
         var bomb = Mk82();
         var jet = BomberJet(sim, new Loadout().WithMissile(bomb, 2));
-        // The target sits on the shared geometry's impact point — the solution lands on it.
+        // The target sits on the shared geometry's impact point - the solution lands on it.
         var site = NewSamSite(sim, Faction.Red, new Vec3(20_000, 11_010, 0));
         RadarSight(jet, site);
         var pilot = RegisterPilot(sim, jet);
@@ -346,7 +346,7 @@ public class BombTests
         var bomb = Mk82();
         var jet = BomberJet(sim, new Loadout().WithMissile(bomb, 2));
         // ~990 m past the impact point: a Mk-82 (15 m blast) released here would fall
-        // long — the honest unguided-bombing discipline holds fire.
+        // long - the honest unguided-bombing discipline holds fire.
         var site = NewSamSite(sim, Faction.Red, new Vec3(20_000, 12_000, 0));
         RadarSight(jet, site);
         var pilot = RegisterPilot(sim, jet);
@@ -372,7 +372,7 @@ public class BombTests
         var pilot = RegisterPilot(sim, jet);
 
         pilot.Update(sim, 0.1); // releases at s1 (the first contact with a valid solution)
-        pilot.Update(sim, 0.1); // s1 is cooling down → releases at s2
+        pilot.Update(sim, 0.1); // s1 is cooling down -> releases at s2
 
         Assert.Equal(0, jet.Loadout.Count(bomb));
         Assert.Equal(2, sim.Missiles.Count);
@@ -386,7 +386,7 @@ public class BombTests
         var loadout = new Loadout().WithMissile(arm, 2).WithMissile(bomb, 2);
 
         // SEAD + area weapons: a jet carrying only these has no air fight left (C1's
-        // weapons-expended RTB trigger reads this) — the same filter the envelope applies.
+        // weapons-expended RTB trigger reads this) - the same filter the envelope applies.
         Assert.False(loadout.HasAirToAirWeapons);
         Assert.Same(arm, loadout.GetAntiRadiation());
 
@@ -394,7 +394,7 @@ public class BombTests
         Assert.Single(bombs);
         Assert.Same(bomb, bombs[0]);
 
-        // A real air-to-air missile makes the jet an air fighter again — alongside the bombs.
+        // A real air-to-air missile makes the jet an air fighter again - alongside the bombs.
         Assert.True(new Loadout().WithMissile(MissileTypes.Arh, 2).WithMissile(bomb, 2)
             .HasAirToAirWeapons);
 

@@ -5,15 +5,15 @@ using AirCombat.Core.Vectors;
 namespace AirCombat.Frontend.Shared;
 
 /// <summary>
-/// Builds the HUD v1 frame from the battle — a pure observer in the TacView-exporter
-/// pattern (<c>frontend-shared-core.md</c> § Shared conventions): it reads sim state and
+/// Builds the HUD v1 frame from the battle - a pure observer in the TacView-exporter
+/// pattern (<c>frontend-shared-core.md</c> section Shared conventions): it reads sim state and
 /// events, never mutates, never touches the sim RNG, so determinism is intact. Both cockpit
 /// frontends build their frame the same way, and both draw the same canonical list.
 ///
 /// <para><b>Honest sensing holds:</b> contacts come from the player's own picture (own
-/// sensors + data-link shares — <see cref="Aircraft.Contacts"/>), warnings from the player's
+/// sensors + data-link shares - <see cref="Aircraft.Contacts"/>), warnings from the player's
 /// own EW suite, the ticker from the battle's event feed. The frame leaks nothing the
-/// cockpit does not already show — no god-view tracks, no off-board truth.</para>
+/// cockpit does not already show - no god-view tracks, no off-board truth.</para>
 /// </summary>
 public static class HudModel
 {
@@ -44,7 +44,7 @@ public static class HudModel
 
         // --- The honest contact picture ----------------------------------------------------
         // Scope geometry uses the distance to each contact's *estimated* position (what the
-        // sensor says is there), not the sensor's separate range field — the picture stays
+        // sensor says is there), not the sensor's separate range field - the picture stays
         // geometrically consistent with where the tracks are drawn.
         var furthestM = 0.0;
         foreach (var c in player.Contacts)
@@ -133,7 +133,7 @@ public static class HudModel
 
     /// <summary>
     /// What the HUD calls a track: the target's callsign when the jet's picture carries a
-    /// known entity, else <c>TRACK n</c> — the honest stand-in for a contact the jet has no
+    /// known entity, else <c>TRACK n</c> - the honest stand-in for a contact the jet has no
     /// name for (the picture, not the battle's full registry, is what the pilot knows).
     /// </summary>
     private static string LabelFor(BattleSimulation sim, int targetId)

@@ -25,7 +25,7 @@ public enum Faction
 /// </summary>
 public enum Classification
 {
-    /// <summary>A combatant (a military airframe — the default).</summary>
+    /// <summary>A combatant (a military airframe - the default).</summary>
     Military,
     /// <summary>Non-combatant traffic (a civilian airframe).</summary>
     Civilian,
@@ -40,7 +40,7 @@ public sealed class Aircraft : IEntity
 {
     /// <summary>Unique entity id (assigned by the simulation).</summary>
     public int Id { get; }
-    /// <summary>Radio callsign — the aircraft's display name.</summary>
+    /// <summary>Radio callsign - the aircraft's display name.</summary>
     public required string Callsign { get; init; }
     /// <summary>Which side this aircraft fights for.</summary>
     public required Faction Faction { get; init; }
@@ -55,7 +55,7 @@ public sealed class Aircraft : IEntity
     /// observer identifies a same-coalition aircraft as <see cref="Sensors.Identification.Friendly"/>
     /// rather than unknown; when off (silent running, a failure, or no transponder) the
     /// observer cannot confirm it is friendly and the contact stays unidentified. Runtime
-    /// state — a pilot (or a scenario) can switch it off. Defaults on; the equipment side
+    /// state - a pilot (or a scenario) can switch it off. Defaults on; the equipment side
     /// (whether the airframe <i>has</i> IFF) is <see cref="AircraftModel.HasIff"/>.
     /// </summary>
     public bool IffOn { get; set; } = true;
@@ -77,7 +77,7 @@ public sealed class Aircraft : IEntity
     /// <summary>Coordinated-turn bank (rad, + = right wing down); drives the yaw.</summary>
     public double Bank { get; set; }
     /// <summary>
-    /// The maneuver roll attitude (rad, 0 = wings level, ±π = inverted), integrated by the
+    /// The maneuver roll attitude (rad, 0 = wings level, +/-π = inverted), integrated by the
     /// flight model from the pilot's <c>RollCommand</c>. This is the rotation around the
     /// longitudinal axis used by roll-based combat maneuvers (barrel rolls, splits,
     /// immelmanns); it is distinct from <see cref="Bank"/> (the sustained coordinated-turn
@@ -92,24 +92,24 @@ public sealed class Aircraft : IEntity
     public double Fuel { get; set; }
 
     /// <summary>
-    /// Current mass (kg) — <b>state, not a constant</b> (G3 — mass as state): the model's
+    /// Current mass (kg) - <b>state, not a constant</b> (G3 - mass as state): the model's
     /// baseline mass (full fuel, default loadout) minus the fuel burned and the stores
     /// spent since takeoff. At t = 0 it equals <see cref="AircraftModel.Mass"/> exactly
     /// (the physics calibration is anchored there); as fuel burns the airframe gets
-    /// lighter and turns measurably better — the acceptance effect of G3 (a bingo-fuel
+    /// lighter and turns measurably better - the acceptance effect of G3 (a bingo-fuel
     /// jet out-turns the same jet at full fuel). The sim never refuels and fuel never
     /// exceeds capacity, so mass only ever falls. Stores that leave the rails shed their
     /// weight the moment they are spent (<see cref="Loadout.SpentStoreMass"/>); gun ammo
     /// and countermeasures stay in the baseline (rounds are a few kg, and countermeasures
     /// are not spent at runtime). A squadron loadout heavier than the airframe default is
-    /// the one way spent mass could exceed the stores baked into the baseline — no
+    /// the one way spent mass could exceed the stores baked into the baseline - no
     /// scenario fields one today, and the baseline keeps it honest.
     /// </summary>
     public double Mass => Model.Mass - (Model.FuelCapacity - Fuel) - Loadout.SpentStoreMass;
 
     /// <summary>
     /// Fuel flow (kg/s) at the reference condition the airframe's <see cref="AircraftModel.Tsfc"/>
-    /// is calibrated on — full throttle at military power, sea level (props: full shaft
+    /// is calibrated on - full throttle at military power, sea level (props: full shaft
     /// power). The pilot's time-to-home estimate (<c>Pilot.BingoFuel</c>) uses it in place
     /// of the old flat <c>fuelBurn</c> rate: the same conservative reference (the live burn
     /// is lower at cruise throttle and altitude), now expressed through the thrust the
@@ -121,10 +121,10 @@ public sealed class Aircraft : IEntity
     /// <summary>Structural integrity 1..0 (1 = pristine, 0 = destroyed).</summary>
     public double Integrity { get; set; } = 1.0;
     /// <summary>
-    /// The subsystems' health (I1 — subsystem damage): engine, radar, flight controls,
+    /// The subsystems' health (I1 - subsystem damage): engine, radar, flight controls,
     /// pilot, each 0..1. A damaging hit rolls a location and the struck subsystem takes
-    /// the damage on top of the structural channel — the two fail on their own scales
-    /// (the airframe at <see cref="Integrity"/> ≤ 0, a subsystem at its own ≤ 0, where
+    /// the damage on top of the structural channel - the two fail on their own scales
+    /// (the airframe at <see cref="Integrity"/> &lt;= 0, a subsystem at its own &lt;= 0, where
     /// its mission effect fires). Zeroed with the airframe on destruction.
     /// </summary>
     public AircraftSubsystems Subsystems { get; set; } = new();
@@ -141,7 +141,7 @@ public sealed class Aircraft : IEntity
     /// Whether the aircraft has landed (returned to base and retired). A landed jet is
     /// still <see cref="Alive"/> (it is not a loss) but is no longer flying: the flight
     /// model skips it and the pilot no longer issues orders. This is the safe outcome of
-    /// a successful <c>Rtb</c> — the jet made it home instead of crashing into the
+    /// a successful <c>Rtb</c> - the jet made it home instead of crashing into the
     /// sea-level base (the dominant cause of death in large battles).
     /// </summary>
     public bool Landed { get; set; }
@@ -167,18 +167,18 @@ public sealed class Aircraft : IEntity
     /// feed the air-to-air logic (target acquisition, weapon selection, data-link sharing),
     /// which must not see ground units. Only the SEAD trigger reads this list. A detected
     /// ground unit is stationary and fixed, so its contact holds the true position (no
-    /// sensor-noise draw — the detection is a pure function of geometry, keeping the battle
+    /// sensor-noise draw - the detection is a pure function of geometry, keeping the battle
     /// deterministic).
     /// </summary>
     public List<Sensors.Contact> GroundContacts { get; set; } = new();
 
     /// <summary>
-    /// Surface ships the aircraft's own radar detects (I2 — the naval-strike picture).
+    /// Surface ships the aircraft's own radar detects (I2 - the naval-strike picture).
     /// Kept <i>separate</i> from <see cref="OwnContacts"/>/<see cref="Contacts"/> on the
     /// same principle as <see cref="GroundContacts"/>: ships are not aircraft, so they
-    /// never feed the air-to-air logic or the data link — only the anti-ship side action
+    /// never feed the air-to-air logic or the data link - only the anti-ship side action
     /// reads this list. The detection is a pure function of geometry (range + LOS; no
-    /// sensor-noise draw), so it keeps the battle deterministic — the SEAD loop's
+    /// sensor-noise draw), so it keeps the battle deterministic - the SEAD loop's
     /// template. Unlike a ground emitter, a ship needs no radar of its own to be seen:
     /// the return is off the <i>hull</i> (its radar cross-section, clutter-scaled by
     /// <see cref="Tuning.Naval.SurfaceRcsFactor"/>), so a dark ship is still detectable.
@@ -190,7 +190,7 @@ public sealed class Aircraft : IEntity
     /// The ids of enemy aircraft that have a live long-range (radar-guided, air-launched)
     /// missile this aircraft launched at. Rebuilt every tick by the data link from the live
     /// missile list, so it can never drift out of sync with the world. A target leaves the
-    /// set the moment its missile resolves (hit, miss, or expired) — which is what lets a
+    /// set the moment its missile resolves (hit, miss, or expired) - which is what lets a
     /// pilot re-engage a target it failed to kill.
     /// </summary>
     public HashSet<int> EngagedTargets { get; set; } = new();
@@ -198,14 +198,14 @@ public sealed class Aircraft : IEntity
     /// <summary>
     /// The faction-wide set of engaged targets shared over the data link: the union of
     /// every allied data-linked airframe's <see cref="EngagedTargets"/>. This is the
-    /// "networked fire control" effect — one plane's long-range shot is known to the whole
+    /// "networked fire control" effect - one plane's long-range shot is known to the whole
     /// squadron, so they don't pile redundant missiles onto a target that is already
     /// engaged. An airframe without a data link gets its own <see cref="EngagedTargets"/>
     /// here (it only knows its own shots, so it is never blocked by a mate).
     /// </summary>
     public HashSet<int> AlliedEngagedTargets { get; set; } = new();
 
-    /// <summary>Altitude above the origin (meters) — the Z component of <see cref="Pos"/>.</summary>
+    /// <summary>Altitude above the origin (meters) - the Z component of <see cref="Pos"/>.</summary>
     public double Altitude => Pos.Z;
 
     /// <summary>Total airspeed (horizontal + vertical), m/s.</summary>
@@ -231,7 +231,7 @@ public sealed class Aircraft : IEntity
     public Vec3 Velocity => Vec3.FromHeading(Heading) * Speed + new Vec3(0, 0, ClimbRate);
 
     /// <summary>
-    /// Roll — the total roll attitude (rad, + = right wing down): the coordinated-turn
+    /// Roll - the total roll attitude (rad, + = right wing down): the coordinated-turn
     /// <see cref="Bank"/> plus the maneuver <see cref="RollAttitude"/>, wrapped to (-π, π].
     /// With no maneuver roll (the common case) this is just the bank, as before.
     /// </summary>
@@ -240,7 +240,7 @@ public sealed class Aircraft : IEntity
     /// <summary>Pitch (rad, + = nose up), derived from the flight-path angle.</summary>
     public double Pitch => Math.Atan2(ClimbRate, Math.Max(1.0, Speed));
 
-    /// <summary>Yaw — the aircraft's heading (rad, 0 = north, clockwise).</summary>
+    /// <summary>Yaw - the aircraft's heading (rad, 0 = north, clockwise).</summary>
     public double Yaw => Heading;
 
     /// <summary>Angle of attack (rad); updated by the flight model each step.</summary>
@@ -252,7 +252,7 @@ public sealed class Aircraft : IEntity
     /// <summary>
     /// Whether the aircraft's radar is transmitting (T2.4b emission control). The pilot
     /// sets it each tick: a stealth airframe (<see cref="AircraftModel.Stealth"/>) flies
-    /// silent — radar off — except while in <c>Attack</c>, when it turns the radar on to
+    /// silent - radar off - except while in <c>Attack</c>, when it turns the radar on to
     /// get a fire-control fix and launch; a non-stealth airframe keeps it on at all
     /// times. The sensor system, the RWR picture, and the jammer gate read it with a
     /// one-tick lag (the pilots run after them in the tick), the same deliberate-lag
@@ -281,16 +281,16 @@ public sealed class Aircraft : IEntity
     /// <summary>
     /// Effective max G after damage: the structural channel (<see cref="Integrity"/>,
     /// the 0.45-floor ramp it has always carried) times the flight-controls channel
-    /// (I1 — damaged control runs / hydraulics cost authority on the same 0.5-floor
+    /// (I1 - damaged control runs / hydraulics cost authority on the same 0.5-floor
     /// ramp as the sensor suite; lost controls crash the jet outright, so the floor is
-    /// all a wounded-control jet ever sees). 1.0 × 1.0 = unchanged for an undamaged one.
+    /// all a wounded-control jet ever sees). 1.0 x 1.0 = unchanged for an undamaged one.
     /// </summary>
     public double EffectiveMaxG =>
         Model.MaxG * (0.45 + 0.55 * Integrity) * (0.5 + 0.5 * Math.Max(0.0, Subsystems.FlightControls));
 
     /// <summary>
     /// Effective sensor-suite reach after damage (T4.3c): a wounded airframe's radar,
-    /// IRST, and IR seeker lose reach — the suite keeps at least half of it (a linear
+    /// IRST, and IR seeker lose reach - the suite keeps at least half of it (a linear
     /// damage ramp with a 0.5 floor, the same doctrine as <see cref="EffectiveMaxG"/>:
     /// systems degrade with integrity, never below a floor while the jet flies). Visual
     /// range is the pilot's eyes and is not damageable. The fire gate's sensor-range term
@@ -301,17 +301,17 @@ public sealed class Aircraft : IEntity
     public double EffectiveSensorFactor => 0.5 + 0.5 * Integrity;
 
     /// <summary>
-    /// Effective gun rate of fire after damage (T4.3c): a damaged gun mount jams — the
+    /// Effective gun rate of fire after damage (T4.3c): a damaged gun mount jams - the
     /// cyclic rate falls with integrity on the same 0.5-floor ramp as the sensor suite.
     /// The gun never stops firing entirely short of death (the jet is destroyed at
-    /// Integrity ≤ 0), so the floor only ever binds wounded jets.
+    /// Integrity &lt;= 0), so the floor only ever binds wounded jets.
     /// </summary>
     public double EffectiveGunRate => Model.GunRatePerSecond * (0.5 + 0.5 * Integrity);
 
     /// <summary>
     /// Whether the missile launch/arming systems still work (T4.3c): a jet hit by a
-    /// missile (fuze damage 0.5–0.9) that survives takes the launch bar and arming wiring
-    /// with it — below half integrity the air-to-air missiles cannot be fired at all (the
+    /// missile (fuze damage 0.5-0.9) that survives takes the launch bar and arming wiring
+    /// with it - below half integrity the air-to-air missiles cannot be fired at all (the
     /// gun still does, at a degraded rate). A jet hit that hard also aborts its mission
     /// (the pilot's abort threshold, <c>Pilot.AbortIntegrity</c>, sits below this one, so
     /// the two lines agree: a glancing missile hit strips the missiles but leaves the jet
@@ -322,8 +322,8 @@ public sealed class Aircraft : IEntity
     public bool MissilesServiceable => Integrity >= 0.5;
 
     /// <summary>
-    /// Whether the radar still works (I1 — subsystem damage): binary, like the real
-    /// systems — a wounded radar degrades its reach (<see cref="EffectiveRadarFactor"/>)
+    /// Whether the radar still works (I1 - subsystem damage): binary, like the real
+    /// systems - a wounded radar degrades its reach (<see cref="EffectiveRadarFactor"/>)
     /// but a <b>lost</b> one is dark: the jet transmits nothing, fires no radar-guided
     /// weapon, and a SARH missile already in flight loses its illumination. The fire
     /// gate (<c>MissileEmployment</c>) and the pilot's envelope carry the same check
@@ -334,7 +334,7 @@ public sealed class Aircraft : IEntity
     /// <summary>
     /// Effective radar detection reach after subsystem damage (I1): the same 0.5-floor
     /// ramp as <see cref="EffectiveSensorFactor"/> (which carries the structural channel
-    /// over the whole suite), times this radar-only term — a wounded radar sees less, a
+    /// over the whole suite), times this radar-only term - a wounded radar sees less, a
     /// lost one is dark (0). The air sensors' radar range and the SEAD ground picture
     /// read it; the IR seeker and IRST do not (they are not radars).
     /// </summary>
@@ -345,7 +345,7 @@ public sealed class Aircraft : IEntity
     /// The turn-limit inputs at the current state (T4.2c): dynamic pressure, available
     /// thrust, and parasitic drag at the standard-atmosphere density (the weather's
     /// sea-level variation is a second-order effect, as in <see cref="CornerSpeed"/>).
-    /// Shared by the pilot-facing turn rates below — and by <see cref="FlightModel.Step"/>'s
+    /// Shared by the pilot-facing turn rates below - and by <see cref="FlightModel.Step"/>'s
     /// bank law, which uses the weather-adjusted density of the live state.
     /// </summary>
     private (double q, double thrust, double drag0) TurnInputs()
@@ -361,7 +361,7 @@ public sealed class Aircraft : IEntity
 
     /// <summary>
     /// Maximum <b>sustained</b> turn rate (rad/s) at the current airspeed and altitude:
-    /// the yaw rate while holding the sustained bank — the G-limited bank further limited
+    /// the yaw rate while holding the sustained bank - the G-limited bank further limited
     /// by what level flight can hold here (T4.2c): thin air raises the induced cost of a
     /// given bank while thrust falls off, so the rate falls with altitude. Free except
     /// for the induced-drag energy bleed of holding the turn.
@@ -377,7 +377,7 @@ public sealed class Aircraft : IEntity
         }
     }
 
-    /// <summary>Sustained turn radius (m) at the current airspeed and altitude: v² / (g·tan(bank)).</summary>
+    /// <summary>Sustained turn radius (m) at the current airspeed and altitude: v^2 / (g*tan(bank)).</summary>
     public double SustainedTurnRadius
     {
         get
@@ -391,11 +391,11 @@ public sealed class Aircraft : IEntity
 
     /// <summary>
     /// Maximum <b>instantaneous</b> turn rate (rad/s): a transient bank beyond the
-    /// sustained limit, bought with excess energy — capped at the hard G-limit and the
+    /// sustained limit, bought with excess energy - capped at the hard G-limit and the
     /// wing's lift capacity (the AoA limit, T4.2c): below the corner speed for that
     /// load the wing cannot hold it. Faster than the sustained rate but bleeds speed and
     /// altitude hard (see <see cref="FlightModel.Step"/>). The shared hard-bank skeleton
-    /// (<see cref="DefenderProfile.HardBankTurnRate"/>, B1) — the same formula the
+    /// (<see cref="DefenderProfile.HardBankTurnRate"/>, B1) - the same formula the
     /// no-escape gate's defender model uses for its F-pole check.
     /// </summary>
     public double InstantaneousTurnRate
@@ -423,7 +423,7 @@ public sealed class Aircraft : IEntity
 
     /// <summary>
     /// Corner speed (m/s) at the current altitude: the airspeed at which the aircraft can
-    /// pull its full (damage-adjusted) max G without stalling — the speed at which the
+    /// pull its full (damage-adjusted) max G without stalling - the speed at which the
     /// lift required for a max-G turn equals the wing's maximum lift coefficient. Above
     /// this speed a max-G turn is limited by energy (induced drag bleeds it); below it,
     /// the wing cannot hold the load factor and the turn stalls out. This is the energy
@@ -439,11 +439,11 @@ public sealed class Aircraft : IEntity
         {
             var m = Model;
             // The saturated lift curve (as in FlightModel.Step: the induced-drag term is
-            // capped at ClAlpha·StallAoA) is the wing's maximum lift coefficient.
+            // capped at ClAlpha*StallAoA) is the wing's maximum lift coefficient.
             var clMax = FlightModel.ClMax(m);
             var rho = FlightModel.AirDensity(Altitude);
-            // Lift for a max-G turn: q·S·clMax = m·g·nMax → solve for q, then v. The mass
-            // is the live state (G3): a jet that has burned fuel has a lower corner speed —
+            // Lift for a max-G turn: q*S*clMax = m*g*nMax -> solve for q, then v. The mass
+            // is the live state (G3): a jet that has burned fuel has a lower corner speed -
             // the wing holds the same G at a slower speed.
             var qCorner = Mass * FlightModel.G * EffectiveMaxG / (clMax * m.WingArea);
             return Math.Sqrt(Math.Max(0.0, 2.0 * qCorner / rho));
@@ -456,28 +456,28 @@ public sealed class Aircraft : IEntity
     /// <paramref name="speed"/> the current airspeed (m/s).
     ///
     /// <para>Jets: constant-N thrust (afterburner swaps to the max figure) with the
-    /// √(ρ/ρ₀) turbine falloff. Propeller aircraft (T4.2a): the constant-power branch —
-    /// <see cref="PropThrust"/> — the afterburner flag is inert for them (a supercharged
+    /// √(ρ/ρ_0) turbine falloff. Propeller aircraft (T4.2a): the constant-power branch -
+    /// <see cref="PropThrust"/> - the afterburner flag is inert for them (a supercharged
     /// engine has no afterburner; the data keeps maxThrust = militaryThrust).</para>
     ///
     /// <para>Two damage channels multiply in (I1 keeps them separate on purpose): the
-    /// <b>structural</b> one — <c>0.35 + 0.65 × Integrity</c>, the airframe's damage ramp
-    /// (an intact jet is unaffected) — and the <b>engine</b> one — the engine subsystem's
+    /// <b>structural</b> one - <c>0.35 + 0.65 x Integrity</c>, the airframe's damage ramp
+    /// (an intact jet is unaffected) - and the <b>engine</b> one - the engine subsystem's
     /// health, <i>pure proportionally</i> (an engine is the most damage-sensitive system
     /// on the jet: a 50%-damaged engine makes half the thrust, and a lost one makes
-    /// none — the jet glides, and the pilot's engine-loss response decides glide-home
+    /// none - the jet glides, and the pilot's engine-loss response decides glide-home
     /// vs eject). The fuel burn rides the live thrust, so a wounded engine also sips
-    /// less — the G3 TSFC model needs no change.</para>
+    /// less - the G3 TSFC model needs no change.</para>
     /// </summary>
     public double EffectiveThrust(bool afterburner, double densityRatio, double speed)
         => FullPowerThrust(afterburner, densityRatio, speed) * Throttle;
 
     /// <summary>
-    /// Thrust at full power — the military (or afterburner) rating at this density,
-    /// with the structural-damage and engine-health factors — with the live throttle
+    /// Thrust at full power - the military (or afterburner) rating at this density,
+    /// with the structural-damage and engine-health factors - with the live throttle
     /// excluded. This is the <i>available</i> side of the sustained-turn inverse
     /// (<see cref="FlightModel.ThrottleForSustainedTurn"/>): dividing the required
-    /// thrust by a throttle-scaled available is self-referential — the returned floor
+    /// thrust by a throttle-scaled available is self-referential - the returned floor
     /// ratchets (a low current throttle inflates the floor, the floor pins the
     /// throttle, and the aircraft never decelerates). <see cref="EffectiveThrust"/>
     /// is this times the live throttle.
@@ -494,7 +494,7 @@ public sealed class Aircraft : IEntity
     }
 
     /// <summary>
-    /// Propeller thrust (T4.2a): constant power — T = P·η/v — capped at the peak
+    /// Propeller thrust (T4.2a): constant power - T = P*η/v - capped at the peak
     /// (static) thrust. A supercharged piston engine holds its shaft power with altitude
     /// (no density falloff, unlike the turbine's √ρ), and the P/v relation is
     /// density-independent: a propeller trades thrust for speed. The cap binds below the
@@ -504,12 +504,12 @@ public sealed class Aircraft : IEntity
     public double PropThrust(double damageFactor, double speed)
         => PropThrustFullPower(damageFactor, speed) * Throttle;
 
-    /// <summary>The constant-power prop curve at full throttle — the same cap and
+    /// <summary>The constant-power prop curve at full throttle - the same cap and
     /// 1/v trade as <see cref="PropThrust"/>, without the live-throttle factor.</summary>
     private double PropThrustFullPower(double damageFactor, double speed)
     {
         var v = Math.Max(1.0, speed);
-        var power = Model.PropPower * 1000.0; // kW → W
+        var power = Model.PropPower * 1000.0; // kW -> W
         var curve = power * FlightModel.PropellerEfficiency / v;
         return Math.Min(Model.MaxThrust, curve) * damageFactor;
     }
@@ -522,13 +522,13 @@ public sealed class Aircraft : IEntity
 
     /// <summary>
     /// Angle (rad, -π..π) between our nose and the target as seen from us.
-    /// 0 = dead ahead, ±π = dead behind.
+    /// 0 = dead ahead, +/-π = dead behind.
     /// </summary>
     public double AspectTo(Aircraft target) => AspectToPosition(target.Pos);
 
     /// <summary>
     /// Angle (rad, -π..π) between our nose and a *position* as seen from us.
-    /// 0 = dead ahead, ±π = dead behind. Used to gate aspect-limited sensors (the IR lock)
+    /// 0 = dead ahead, +/-π = dead behind. Used to gate aspect-limited sensors (the IR lock)
     /// on an *estimated* position rather than a target's true one (Q4).
     /// </summary>
     public double AspectToPosition(Vec3 pos)

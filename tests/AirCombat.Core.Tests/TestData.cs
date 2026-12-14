@@ -7,7 +7,7 @@ namespace AirCombat.Core.Tests;
 /// Shared test data: locates the repo's <c>data/aircraft</c> directory and loads the
 /// Fencer model (the skirmish default and the physics-test fixture) from
 /// <c>fencer.json</c>. The core library is location-agnostic and never resolves
-/// <c>data/</c> paths itself, so the tests do — this is the one place they do it,
+/// <c>data/</c> paths itself, so the tests do - this is the one place they do it,
 /// instead of each test file duplicating the directory walk.
 /// </summary>
 public static class TestData
@@ -35,7 +35,7 @@ public static class TestData
         _fencer ??= AircraftModelLoader.Load(Path.Combine(AircraftDataDir(), "fencer.json"));
 
     /// <summary>
-    /// The Spitfire Mk IX from <c>data/aircraft/spitfire.json</c> (loaded once, cached) —
+    /// The Spitfire Mk IX from <c>data/aircraft/spitfire.json</c> (loaded once, cached) -
     /// the shipped WWII-prop fixture for the propeller-branch physics tests (T4.2a).
     /// </summary>
     public static AircraftModel Spitfire() =>
@@ -60,7 +60,7 @@ public static class TestData
     /// <summary>
     /// The full missile catalog from <c>data/missiles</c> (loaded once, cached). This is
     /// the catalog the terminal app uses, so battles built with it fight with the
-    /// airframes' real named missiles (AIM-120D, Meteor, …) instead of the four built-in
+    /// airframes' real named missiles (AIM-120D, Meteor, ...) instead of the four built-in
     /// generics. The cache matters: <see cref="Loadout.Count"/> compares missile types by
     /// reference, so a test must assert against the same instance the sim was built with.
     /// </summary>
@@ -84,7 +84,7 @@ public static class TestData
     private static readonly Dictionary<string, BattleArea> Maps = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Load the named map from <c>data/maps</c> (cached) — the resolver for an
+    /// Load the named map from <c>data/maps</c> (cached) - the resolver for an
     /// engagement's <see cref="AirCombat.Core.Validation.CanonicalEngagement.Map"/> field
     /// (I2: the naval leg runs on the english-channel map). The cache keeps repeated
     /// matrix seeds from re-reading the same file (and the same <see cref="BattleArea"/>
@@ -99,7 +99,7 @@ public static class TestData
     /// <summary>
     /// The map-loader function the validation harness threads to the engagements
     /// (<see cref="AirCombat.Core.Validation.ValidationMatrix.Run"/>'s <c>mapLoader</c>):
-    /// a bare map name → the loaded <see cref="BattleArea"/>. Core is location-agnostic —
+    /// a bare map name -> the loaded <see cref="BattleArea"/>. Core is location-agnostic -
     /// the engagement names its map, the caller resolves it.
     /// </summary>
     public static Func<string, BattleArea> MapLoader() => Map;

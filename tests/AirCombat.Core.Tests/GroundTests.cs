@@ -11,7 +11,7 @@ namespace AirCombat.Core.Tests;
 
 /// <summary>
 /// Tests for the ground layer: the radar horizon (the key low-altitude-penetration
-/// constraint — a ground radar cannot see a low target beyond ~4.124·(√h₁+√h₂) km),
+/// constraint - a ground radar cannot see a low target beyond ~4.124*(√h_1+√h_2) km),
 /// honest ground detection (range, faction, horizon), and the SAM site's fire-control
 /// loop (select a target from the shared picture, launch in envelope, respect ammo and
 /// reload over time).
@@ -46,7 +46,7 @@ public class GroundTests
         };
         sim.AddGroundUnit(radar);
 
-        // Horizon for a 100 m radar and a 100 m target ≈ 4124·(10+10) ≈ 82 km.
+        // Horizon for a 100 m radar and a 100 m target ~ 4124*(10+10) ~ 82 km.
         var near = NewAircraft(sim, Faction.Blue, new Vec3(50_000, 0, 100));  // 50 km, within horizon
         var far = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 0, 100)); // 100 km, beyond horizon
         sim.Aircraft.Add(near); sim.Aircraft.Add(far);
@@ -119,7 +119,7 @@ public class GroundTests
 
         // An aircraft 20 km east and 8 km up, flying due north (Heading 0). Its true
         // velocity is 300 m/s, but the line of sight from the radar (20000, 0, 8000) has
-        // no north component, so the motion is purely *tangential* — the radial (closing)
+        // no north component, so the motion is purely *tangential* - the radial (closing)
         // component is zero. A Doppler radar measures only the radial component, so the
         // reported velocity must be ~0, not the full 300 m/s (R5: the last true-state read
         // in the contact pipeline).
@@ -132,8 +132,8 @@ public class GroundTests
         sim.GroundSensors.Update();
 
         var contact = radar.Contacts.Single(c => c.TargetId == a.Id);
-        // Q3: the Doppler now carries ±3 m/s of measurement noise, so the reported (radial)
-        // velocity for purely tangential motion is 0 ± 3 m/s — small, but not exactly zero.
+        // Q3: the Doppler now carries +/-3 m/s of measurement noise, so the reported (radial)
+        // velocity for purely tangential motion is 0 +/- 3 m/s - small, but not exactly zero.
         // The key R5 check is unchanged: it is a tiny fraction of the full 300 m/s speed (the
         // radial component, not the full velocity vector), so the bound sits just above the
         // noise floor and far below the true speed.
@@ -148,8 +148,8 @@ public class GroundTests
     {
         // The radar sits due west of the target, so a target flying west (toward the
         // radar) presents its nose, and one flying north presents its side. At 20 km the
-        // broadside range (80 km × 0.075^0.25 ≈ 41.9 km) detects it, but the nose-on
-        // range (80 km × 0.0025^0.25 ≈ 17.9 km) does not.
+        // broadside range (80 km x 0.075^0.25 ~ 41.9 km) detects it, but the nose-on
+        // range (80 km x 0.0025^0.25 ~ 17.9 km) does not.
         var (simFront, radarFront, tgtFront) = GroundAspectPair(targetHeading: -Math.PI / 2); // nose-on
         simFront.GroundSensors.Update();
         Assert.DoesNotContain(radarFront.Contacts, c => c.TargetId == tgtFront.Id);
@@ -211,9 +211,9 @@ public class GroundTests
     public void A_Notched_Low_Target_Escapes_A_Ground_Radar()
     {
         // The target flies 100 m above the ground, due north: its motion is purely
-        // tangential to the line of sight (radial 0, inside the ±30 m/s notch), and at
+        // tangential to the line of sight (radial 0, inside the +/-30 m/s notch), and at
         // 100 m AGL the beam is full of ground clutter. The AGL-scaled notch cuts the
-        // 80 km range to 80 km × 0.575 ≈ 46 km, and the target at 60 km is outside that.
+        // 80 km range to 80 km x 0.575 ~ 46 km, and the target at 60 km is outside that.
         var (sim, radar, tgt) = GroundNotchPair(60_000, 100, targetHeading: 0); // crossing
         sim.GroundSensors.Update();
         Assert.DoesNotContain(radar.Contacts, c => c.TargetId == tgt.Id);
@@ -222,7 +222,7 @@ public class GroundTests
     [Fact]
     public void A_Hot_Target_Is_Seen_By_The_Same_Ground_Radar()
     {
-        // Same geometry, but the target flies east — directly away from the radar — so its
+        // Same geometry, but the target flies east - directly away from the radar - so its
         // radial velocity is ~300 m/s, outside the notch. The full 80 km range applies
         // and the target at 60 km is seen: same RCS, same range, opposite fate.
         var (sim, radar, tgt) = GroundNotchPair(60_000, 100, targetHeading: Math.PI / 2); // opening
@@ -235,8 +235,8 @@ public class GroundTests
     {
         // The ground radar's notch is AGL-scaled, not a flat cut: this target crosses the
         // beam (radial 0) but at 8 km AGL the beam is clutter-free, so the notch factor
-        // is ≈ 1 and the target at 20 km is still seen. (A flat × 0.25 notch would have
-        // shrunk the range to 20 km and dropped it — the contrast that makes the ground
+        // is ~ 1 and the target at 20 km is still seen. (A flat x 0.25 notch would have
+        // shrunk the range to 20 km and dropped it - the contrast that makes the ground
         // notch AGL-scaled.)
         var (sim, radar, tgt) = GroundNotchPair(20_000, 8_000, targetHeading: 0); // crossing, high
         sim.GroundSensors.Update();
@@ -265,7 +265,7 @@ public class GroundTests
         var t2 = NewAircraft(sim, Faction.Blue, new Vec3(50_000, 0, 8_000));
         var t3 = NewAircraft(sim, Faction.Blue, new Vec3(60_000, 0, 8_000));
         // Add them in a non-id order so the track dictionary's insertion (and, without the
-        // fix, enumeration) order differs from the sorted order — this is what makes the
+        // fix, enumeration) order differs from the sorted order - this is what makes the
         // assertion below a real regression guard rather than a tautology.
         sim.Aircraft.Add(t3); sim.Aircraft.Add(t1); sim.Aircraft.Add(t2);
         // Record the starting strength so the L5 rule applies: Red started with zero
@@ -377,11 +377,11 @@ public class GroundTests
         };
         sim.AddGroundUnit(site);
 
-        // The *true* target is ~31 km away — outside the 25 km SAM launch range.
+        // The *true* target is ~31 km away - outside the 25 km SAM launch range.
         var a = NewAircraft(sim, Faction.Blue, new Vec3(30_000, 0, 8_000));
         sim.Aircraft.Add(a);
 
-        // But the fire-control radar *estimate* is ~13 km away — inside the envelope. An
+        // But the fire-control radar *estimate* is ~13 km away - inside the envelope. An
         // honest fire gate acts on the estimate (so it launches); a god-view gate would
         // read the true 31 km and refuse.
         var contact = new Contact
@@ -420,7 +420,7 @@ public class GroundTests
             site.Update(sim, 0.1);
         Assert.Equal(0, site.Missiles);
 
-        // The target is now gone, so the site has nothing to fire at — it just reloads.
+        // The target is now gone, so the site has nothing to fire at - it just reloads.
         a.Alive = false;
         for (var i = 0; i < 150; i++) // 15 s
             site.Update(sim, 0.1);

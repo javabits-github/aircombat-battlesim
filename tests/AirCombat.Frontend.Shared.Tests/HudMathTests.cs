@@ -4,7 +4,7 @@ using AirCombat.Frontend.Shared;
 namespace AirCombat.Frontend.Shared.Tests;
 
 /// <summary>
-/// The HUD v1's pure geometry (<c>frontend-shared-core.md</c> § HUD v1 spec): the heading
+/// The HUD v1's pure geometry (<c>frontend-shared-core.md</c> section HUD v1 spec): the heading
 /// convention (0 = north, clockwise), the scope projection (heading-up, nose up), the
 /// auto-range ladder, the tape ticks, and the horizon / gunsight angles. Both frontends'
 /// HUDs tick, range, and place identically because of these functions.

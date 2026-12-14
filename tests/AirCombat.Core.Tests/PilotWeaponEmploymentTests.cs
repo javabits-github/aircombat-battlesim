@@ -14,7 +14,7 @@ namespace AirCombat.Core.Tests;
 
 /// <summary>
 /// Tests for the pilot's weapon-employment layer (<see cref="PilotWeaponEmployment"/>):
-/// honest target acquisition and aim (the pilot acts only on its own sensor picture —
+/// honest target acquisition and aim (the pilot acts only on its own sensor picture -
 /// no god view), the launch-envelope gates (the sensor-range gate, the aspect-scaled
 /// IR seeker lock, the stealth emission-control relaxation), the data-link fire-control
 /// coordination, and the post-launch crank (T2.1c). Every test drives the pilot through
@@ -34,7 +34,7 @@ public class PilotWeaponEmploymentTests
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 1));
         sim.Aircraft.Add(a);
         // 2.5 km ahead: inside the IR's aspect-scaled seeker lock (T4.3(b)) and inside
-        // visual range (6 km) — WVR.
+        // visual range (6 km) - WVR.
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 22_500, 8_000));
         sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -45,12 +45,12 @@ public class PilotWeaponEmploymentTests
         a.Contacts.Add(ContactOn(b, a.Pos));
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        pilot.Update(sim, 0.1); // in envelope → Attack → launch (Fox 1) → combat spread
+        pilot.Update(sim, 0.1); // in envelope -> Attack -> launch (Fox 1) -> combat spread
         Assert.Equal(PilotState.Attack, pilot.State);
         Assert.Equal(ManeuverKind.CombatSpread, pilot.ActiveManeuver);
 
         // Run the 5 s combat spread to completion, then a few more ticks: the maneuver is
-        // over, so the pilot navigates to the intercept point (2.5 km away — close enough
+        // over, so the pilot navigates to the intercept point (2.5 km away - close enough
         // that NavigateTo drops the afterburner).
         for (var i = 0; i < 55; i++)
             pilot.Update(sim, 0.1);
@@ -112,7 +112,7 @@ public class PilotWeaponEmploymentTests
         var pilot = new Pilot { Aircraft = a, Squadron = sq };
         sim.AddPilot(pilot);
 
-        // The sensor *estimate* is due north (straight ahead) — 2.5 km, in the IR envelope
+        // The sensor *estimate* is due north (straight ahead) - 2.5 km, in the IR envelope
         // (T4.3(b): the aspect-scaled seeker lock).
         a.Contacts.Add(new Contact
         {
@@ -138,7 +138,7 @@ public class PilotWeaponEmploymentTests
 
     /// <summary>
     /// A leader with one missile type, an enemy contact <paramref name="targetDist"/> m
-    /// dead ahead, and an Engage order — the shape of the Fox-call tests, with a
+    /// dead ahead, and an Engage order - the shape of the Fox-call tests, with a
     /// configurable radar range and sensor-range gate.
     /// </summary>
     private static (BattleSimulation sim, Pilot pilot, Aircraft a, Aircraft b) GateSetup(
@@ -162,7 +162,7 @@ public class PilotWeaponEmploymentTests
     [Fact]
     public void A_RadarGuided_Missile_Waits_Until_The_Contact_Is_Inside_The_Sensor_Gate()
     {
-        // Radar range 15 km, gate 0.9 → 13.5 km. The ARH's own launch range is 18 km, so
+        // Radar range 15 km, gate 0.9 -> 13.5 km. The ARH's own launch range is 18 km, so
         // the contact at 15 km is in the missile's envelope but outside the gate: the
         // pilot must wait, not fire.
         var (sim, pilot, a, b) = GateSetup(15_000, 0.9, MissileTypes.Arh, 15_000);
@@ -177,7 +177,7 @@ public class PilotWeaponEmploymentTests
     [Fact]
     public void A_RadarGuided_Missile_Launches_Once_The_Contact_Is_Inside_The_Sensor_Gate()
     {
-        // Same setup, but the contact at 13 km is inside the 13.5 km gate → launch.
+        // Same setup, but the contact at 13 km is inside the 13.5 km gate -> launch.
         var (sim, pilot, a, b) = GateSetup(15_000, 0.9, MissileTypes.Arh, 13_000);
 
         pilot.Update(sim, 0.1);
@@ -203,7 +203,7 @@ public class PilotWeaponEmploymentTests
     [Fact]
     public void The_Sensor_Gate_Does_Not_Affect_Ir_Missiles()
     {
-        // Radar range 2.5 km, gate 0.9 → 2.25 km. The contact at 2.5 km is outside the gate
+        // Radar range 2.5 km, gate 0.9 -> 2.25 km. The contact at 2.5 km is outside the gate
         // but inside the IR's aspect-scaled seeker lock (T4.3(b): 2.8 km at the
         // unknown-aspect anchor): the IR is not radar-guided, so it launches regardless of
         // the gate.
@@ -221,8 +221,8 @@ public class PilotWeaponEmploymentTests
     {
         // T4.3(b): the pilot's envelope decision agrees with the fire gate (the codebase's
         // explicit agreement rule). A head-on contact at 5 km is beyond the IR's
-        // front-aspect seeker lock (0.4× the 4 km lock = 1.6 km): the pilot does not plan
-        // the shot — it stays Engage with no missile and no Fox 1 — because the gate would
+        // front-aspect seeker lock (0.4x the 4 km lock = 1.6 km): the pilot does not plan
+        // the shot - it stays Engage with no missile and no Fox 1 - because the gate would
         // refuse it anyway. (The tail-chase side of the pair is the gate test
         // Ir_Rear_Aspect_Inside_The_Full_Lock_Is_Taken; the canary pins the fly-out.)
         var sim = NewSim();
@@ -249,7 +249,7 @@ public class PilotWeaponEmploymentTests
 
     /// <summary>
     /// A leader with one ARH, an enemy <paramref name="targetDist"/> m dead ahead with a
-    /// fabricated <paramref name="source"/> contact, and an Engage order — the shape of
+    /// fabricated <paramref name="source"/> contact, and an Engage order - the shape of
     /// the gate tests, with a stealth-flagged airframe and a configurable contact.
     /// </summary>
     private static (BattleSimulation sim, Pilot pilot, Aircraft a, Aircraft b) StealthSetup(
@@ -283,7 +283,7 @@ public class PilotWeaponEmploymentTests
     public void A_Stealth_Pilot_Enters_Attack_On_A_Fresh_Passive_Irst_Contact()
     {
         // The deadlock breaker: a stealth jet flying silent (radar off) may hold only a
-        // passive (IRST) picture, which is never launch-worthy — yet it must still be able
+        // passive (IRST) picture, which is never launch-worthy - yet it must still be able
         // to enter Attack on a fresh in-envelope contact. The launch itself stays strict:
         // the passive picture is not fire-control, so no missile fires on it.
         var (sim, pilot, a, b) = StealthSetup(stealth: true, SensorType.InfraredSearch, 15_000);
@@ -293,7 +293,7 @@ public class PilotWeaponEmploymentTests
 
         Assert.Equal(PilotState.Attack, pilot.State);
         Assert.True(a.RadarOn, "entering Attack turns the radar on");
-        Assert.Empty(sim.Missiles); // the passive picture is not launch-worthy — no missile fires on it
+        Assert.Empty(sim.Missiles); // the passive picture is not launch-worthy - no missile fires on it
     }
 
     [Fact]
@@ -313,7 +313,7 @@ public class PilotWeaponEmploymentTests
     public void A_Stealth_Pilot_Does_Not_Attack_On_A_Coasted_Contact()
     {
         // Even for a stealth airframe, a coasted (purely predicted) contact never counts
-        // as in-envelope — the relaxation is for fresh passive fixes only.
+        // as in-envelope - the relaxation is for fresh passive fixes only.
         var (sim, pilot, a, b) = StealthSetup(stealth: true, SensorType.InfraredSearch, 15_000, coasted: true);
 
         pilot.Update(sim, 0.1);
@@ -328,7 +328,7 @@ public class PilotWeaponEmploymentTests
         // The roadmap's end-to-end acceptance: a stealth jet flying silent is absent from
         // the enemy's RWR (its IRST picture emits nothing) but still detects the target;
         // it enters Attack on the passive picture, turns its radar on, and fires on the
-        // live radar fix that appears the next tick — silent until launch.
+        // live radar fix that appears the next tick - silent until launch.
         var sim = NewSim();
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
             new Loadout().WithMissile(MissileTypes.Arh, 4), heading: 0,
@@ -344,18 +344,18 @@ public class PilotWeaponEmploymentTests
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
         // The jet is already flying silent (the pilot's discipline keeps it so: stealth +
-        // Engage). The target sits 10 km dead ahead — inside the 18 km IRST (side aspect,
+        // Engage). The target sits 10 km dead ahead - inside the 18 km IRST (side aspect,
         // high altitude) but outside the visual/IR-lock ranges.
         a.RadarOn = false;
 
         sim.Tick(0.1); // the IRST sees the target; the radar is off
 
         Assert.Equal(PilotState.Attack, pilot.State); // entered Attack on the passive picture
-        Assert.True(a.RadarOn);                      // …and turned the radar on to get a fix
-        Assert.Empty(sim.Missiles);                  // …but did not fire on the passive picture
+        Assert.True(a.RadarOn);                      // ...and turned the radar on to get a fix
+        Assert.Empty(sim.Missiles);                  // ...but did not fire on the passive picture
         Assert.False(ew.RwrAlert, "while silent, the stealth jet must be absent from the target's RWR");
 
-        sim.Tick(0.1); // the live radar fix appears → launch
+        sim.Tick(0.1); // the live radar fix appears -> launch
 
         var m = Assert.Single(sim.Missiles);
         Assert.Equal(a.Id, m.LauncherId);
@@ -368,7 +368,7 @@ public class PilotWeaponEmploymentTests
     public void A_Silent_Stealth_Intercept_Still_Receives_Datalink_Tracks()
     {
         // The roadmap's third criterion: a silent stealth jet (radar off) still receives
-        // its allies' tracks over the data link — the datalink is independent of its own
+        // its allies' tracks over the data link - the datalink is independent of its own
         // radar, so networked fire control works even while flying silent. And it stays
         // absent from the target's RWR: the alert comes from the mate's radar, not from
         // the silent jet.
@@ -445,11 +445,11 @@ public class PilotWeaponEmploymentTests
         AddLiveArh(sim, a, target); // a has a live ARH on the target
         sim.DataLink.Update();
 
-        // a's own shot is in its engaged set…
+        // a's own shot is in its engaged set...
         Assert.Contains(target.Id, a.EngagedTargets);
-        // …and the data link shares it with the data-link mate…
+        // ...and the data link shares it with the data-link mate...
         Assert.Contains(target.Id, b.AlliedEngagedTargets);
-        // …but the non-data-link airframe only knows its own (empty) set, so it is never
+        // ...but the non-data-link airframe only knows its own (empty) set, so it is never
         // blocked by a mate's shot.
         Assert.DoesNotContain(target.Id, c.AlliedEngagedTargets);
         Assert.Empty(c.EngagedTargets);
@@ -508,14 +508,14 @@ public class PilotWeaponEmploymentTests
 
         a.OwnContacts.Add(ContactOn(target, a.Pos));
 
-        // First: a live ARH is on the target → the gate holds fire (no double-tap).
+        // First: a live ARH is on the target -> the gate holds fire (no double-tap).
         AddLiveArh(sim, a, target);
         sim.DataLink.Update();
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
         pilot.Update(sim, 0.1);
         Assert.Equal(4, a.Loadout.Count(MissileTypes.Arh)); // held fire
 
-        // The missile resolves (expires) → the target leaves the engaged set → a may fire.
+        // The missile resolves (expires) -> the target leaves the engaged set -> a may fire.
         sim.Missiles.Single().State = MissileState.Dead;
         sim.Missiles.Clear();
         sim.DataLink.Update();

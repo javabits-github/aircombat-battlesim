@@ -7,27 +7,27 @@ namespace AirCombat.Core.Validation;
 /// and the implied Pk (kills per shot). <see cref="DamagingHits"/> counts the shots that
 /// damaged a target (a <see cref="ShotOutcome.Kill"/> or <see cref="ShotOutcome.Hit"/>),
 /// which is the honest "is this weapon effective at all" signal: one hit deals only
-/// 0.5–0.9 of a target's 1.0 integrity, so a weapon that wounds repeatedly can finish
+/// 0.5-0.9 of a target's 1.0 integrity, so a weapon that wounds repeatedly can finish
 /// nothing and still be perfectly live (the dead-weapon guard must not call it dead).
 ///
 /// <para><b>Gate agreement (T4.1c).</b> <see cref="GatePredicted"/> counts the shots
 /// launched through the no-escape fire gate (the gate's two-body intercept predicted they
 /// would reach the target); <see cref="GateReached"/> counts those that did (a
 /// <see cref="ShotOutcome.Hit"/>, <see cref="ShotOutcome.Kill"/>, or
-/// <see cref="ShotOutcome.Miss"/> — the missile closed to the proximity fuze gate, whether
+/// <see cref="ShotOutcome.Miss"/> - the missile closed to the proximity fuze gate, whether
 /// or not the terminal Pk roll succeeded). The difference is the gate/flyout
 /// disagreement: shots the gate blessed that expired short. Force-launched (canary)
 /// shots, SAMs, ARMs, and gun rounds are not gate predictions and count in none of
 /// these. <see cref="GateDisagreement"/> is the expired-short fraction of the gate's
-/// predictions (null when the weapon made no gate prediction) — the number that drives
+/// predictions (null when the weapon made no gate prediction) - the number that drives
 /// the gate's calibration.</para>
 ///
 /// <para><b>Overkill (C5).</b> <c>TargetLost</c> counts shots whose <i>launch</i>
 /// designation was destroyed by a different shot (a sibling kill) before this one
-/// resolved — the shot was overkill, not a dead flyout. The dead-weapon guard (T4.1d)
+/// resolved - the shot was overkill, not a dead flyout. The dead-weapon guard (T4.1d)
 /// reads it as its exemption: a weapon with zero damaging hits fails <i>unless</i> every
-/// one of its shots lost its designation this way — the salvo killed the designated
-/// target before the follow-ons could reach it (C5: AGM-88E — the battery died to an
+/// one of its shots lost its designation this way - the salvo killed the designated
+/// target before the follow-ons could reach it (C5: AGM-88E - the battery died to an
 /// AGM-88C first, so the E's zero damage is salvo economics, not an unreachable flyout).
 /// Any shot that faced a surviving target still trips the guard, so a genuinely dead
 /// weapon stays detectable.</para>
@@ -40,7 +40,7 @@ public sealed record WeaponOutcome(int Shots, int Kills, int DamagingHits = 0, i
     /// <summary>
     /// Gate-predicted shots that expired short (never reached the target): the
     /// gate/flyout disagreement. Every gate-predicted shot either reached the target or
-    /// expired short, so this is <c>GatePredicted − GateReached</c>.
+    /// expired short, so this is <c>GatePredicted - GateReached</c>.
     /// </summary>
     public int GateExpiredShort => GatePredicted - GateReached;
 
@@ -54,7 +54,7 @@ public sealed record WeaponOutcome(int Shots, int Kills, int DamagingHits = 0, i
 /// <summary>
 /// The outcome of one engagement battle (a single seed of a canonical engagement): who
 /// destroyed whom, how each weapon performed, and where every aircraft ended up. The
-/// single seed's result is deterministic (the determinism canaries pin same-seed ⇒ same
+/// single seed's result is deterministic (the determinism canaries pin same-seed => same
 /// battle), so the aggregate over seeds is a fixed number the validation bands compare
 /// against.
 ///
@@ -63,7 +63,7 @@ public sealed record WeaponOutcome(int Shots, int Kills, int DamagingHits = 0, i
 /// hits raise no events at all (a silent <c>ApplyDamage</c>), so gun Pk would be
 /// unobservable from the event stream. The final state (flying / landed / crashed) comes
 /// from the aircraft list: a dead jet that no kill shot names is a crash (terrain impact
-/// — <c>FlightModel.Destroy</c> records no cause on the entity, so the shot records are
+/// - <c>FlightModel.Destroy</c> records no cause on the entity, so the shot records are
 /// the only kill attribution), and a landed jet is safe (not a loss).</para>
 /// </summary>
 public sealed record EngagementOutcome
@@ -106,7 +106,7 @@ public sealed record EngagementOutcome
 
     /// <summary>
     /// Red ground units destroyed by Blue weapons (C4 combined-arms: the SEAD mission
-    /// metric — a SAM-site kill, not an aircraft loss). Optional (default 0) so the
+    /// metric - a SAM-site kill, not an aircraft loss). Optional (default 0) so the
     /// hand-built aggregates that predate the field stay source-compatible.
     /// </summary>
     public int BlueGroundKills { get; init; }
@@ -116,14 +116,14 @@ public sealed record EngagementOutcome
     public int RedGroundKills { get; init; }
 
     /// <summary>
-    /// Red ships sunk by Blue weapons (I2 naval strike: the mission metric — a ship sink,
+    /// Red ships sunk by Blue weapons (I2 naval strike: the mission metric - a ship sink,
     /// not an aircraft loss). Optional (default 0) so the hand-built aggregates that
     /// predate the field stay source-compatible.
     /// </summary>
     public int BlueShipsSunk { get; init; }
 
     /// <summary>Blue ships sunk by Red weapons (always 0 for the naval-strike engagement,
-    /// whose defending side fields ships only — ships do not shoot at ships).</summary>
+    /// whose defending side fields ships only - ships do not shoot at ships).</summary>
     public int RedShipsSunk { get; init; }
 
     /// <summary>The first kill's battle time (seconds), or null if no kills were scored.</summary>
@@ -146,18 +146,18 @@ public sealed record EngagementOutcome
     /// Compute the outcome of a finished battle. A kill shot's target is the <i>victim</i>,
     /// so the victims are tallied by faction and the outcome's BlueKills/RedKills are the
     /// <i>killer's</i> tallies (the d2 convention: BlueKills = Red aircraft destroyed by
-    /// Blue). Aircraft kills tally here; ground-unit kills (C4 combined-arms — a SAM-site
+    /// Blue). Aircraft kills tally here; ground-unit kills (C4 combined-arms - a SAM-site
     /// kill, not an aircraft loss) tally separately in <see cref="BlueGroundKills"/>/
     /// <see cref="RedGroundKills"/>, and ship sinks (I2 naval strike) in
     /// <see cref="BlueShipsSunk"/>/<see cref="RedShipsSunk"/>; a dead jet no kill shot
-    /// names is a crash (terrain impact — <c>FlightModel.Destroy</c> records no cause on
+    /// names is a crash (terrain impact - <c>FlightModel.Destroy</c> records no cause on
     /// the entity); a landed jet is safe.
     /// </summary>
     public static EngagementOutcome FromSimulation(string engagement, int seed, BattleSimulation sim)
     {
         // The victims, by faction: a kill shot's target is the aircraft that died, so
         // blueVictims are Blue aircraft (killed by Red) and redVictims are Red aircraft
-        // (killed by Blue). The outcome's BlueKills/RedKills are the *killer's* tallies —
+        // (killed by Blue). The outcome's BlueKills/RedKills are the *killer's* tallies -
         // the d2 convention: BlueKills = Red aircraft destroyed by Blue.
         var blueVictims = new HashSet<int>();
         var redVictims = new HashSet<int>();
@@ -168,7 +168,7 @@ public sealed record EngagementOutcome
         double? firstKill = null;
         var weapons = new Dictionary<string, (int Shots, int Kills, int Damaging, int GatePredicted, int GateReached, int TargetLost)>();
 
-        // C5: overkill evidence for the dead-weapon guard's exemption — the shot indices
+        // C5: overkill evidence for the dead-weapon guard's exemption - the shot indices
         // (into ShotRecords) that killed each target. A shot whose *launch* designation
         // was destroyed by a different shot before this one resolved was overkill, not a
         // dead flyout (the guard exempts a weapon only when every one of its shots lost
@@ -189,7 +189,7 @@ public sealed record EngagementOutcome
         {
             var s = sim.ShotRecords[i];
             // Tuples are value types: read the running tally, mutate the copy, write it
-            // back — otherwise the dictionary entry would keep the stale value. (Per-weapon
+            // back - otherwise the dictionary entry would keep the stale value. (Per-weapon
             // kills count every kill shot; the aircraft tallies below dedupe victims, so in
             // an overkill case the per-weapon total can exceed TotalKills.)
             var w = weapons.TryGetValue(s.WeaponName, out var existing)
@@ -200,7 +200,7 @@ public sealed record EngagementOutcome
                 w.Kills++;
             if (s.Outcome is ShotOutcome.Kill or ShotOutcome.Hit)
                 w.Damaging++;
-            // C5: overkill evidence — the missile is no longer pursuing its launch
+            // C5: overkill evidence - the missile is no longer pursuing its launch
             // designation (an ARM re-selected away or went dark when the designated
             // emitter died), and a *different* shot destroyed that designation at or
             // before this shot resolved. A non-ARM missile never diverges from its
@@ -219,7 +219,7 @@ public sealed record EngagementOutcome
                     }
             }
             // T4.1c: the gate/flyout agreement diagnostic. A gate-predicted shot either
-            // reached the target (Hit / Kill / Miss — it closed to the proximity fuze gate,
+            // reached the target (Hit / Kill / Miss - it closed to the proximity fuze gate,
             // whether or not the terminal Pk roll succeeded) or expired short; the split
             // is the disagreement that drives the gate's calibration.
             if (s.GatePredictedHit)
@@ -235,7 +235,7 @@ public sealed record EngagementOutcome
             var victim = sim.GetAircraft(victimId);
             if (victim is null)
             {
-                // C4 combined-arms: not an aircraft — a ground-unit kill (a SAM-site kill).
+                // C4 combined-arms: not an aircraft - a ground-unit kill (a SAM-site kill).
                 // Entity ids are battle-wide unique (H1), so the null aircraft lookup is
                 // unambiguous; a ground unit dies on its first kill shot, so the set is a
                 // cheap overkill guard mirroring the aircraft tallies.
@@ -246,8 +246,8 @@ public sealed record EngagementOutcome
                 }
                 else if (sim.GetShip(victimId) is { } shipVictim)
                 {
-                    // I2 naval strike: not a ground unit either — a ship sink (the AShM's
-                    // mission kill). A ship sinks on its first kill shot (Alive → false),
+                    // I2 naval strike: not a ground unit either - a ship sink (the AShM's
+                    // mission kill). A ship sinks on its first kill shot (Alive -> false),
                     // so the set is the cheap overkill guard the other tallies carry.
                     if (shipVictim.Faction == Faction.Red) blueShipVictims.Add(victimId);
                     else redShipVictims.Add(victimId);

@@ -7,9 +7,9 @@ using AirCombat.Core.Squadrons;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// C6: the replay file — the seed + input log of a headless battle plus its recorded
-/// <see cref="BattleFingerprint"/>. These tests pin the round trip (capture → save →
-/// load → verify), the loader's validation (the same ranges the command line enforces),
+/// C6: the replay file - the seed + input log of a headless battle plus its recorded
+/// <see cref="BattleFingerprint"/>. These tests pin the round trip (capture -> save ->
+/// load -> verify), the loader's validation (the same ranges the command line enforces),
 /// and the byte-identity check itself: the same inputs rebuild the same battle
 /// (fingerprint matches), while a different seed, a tampered hash, or a corrupt file
 /// does not.
@@ -160,7 +160,7 @@ public class ReplayFileTests
     public void Load_Rejects_An_Unsupported_Format()
     {
         // Format 1 is the pre-M1 headless record: it fails loudly (the format message),
-        // not silently misread — the format-bump convention the docstring documents.
+        // not silently misread - the format-bump convention the docstring documents.
         var json = ValidJson.Replace("\"format\":2", "\"format\":1");
         var ex = Assert.Throws<InvalidDataException>(() => ReplayFile.LoadJson(json));
         Assert.Contains("format", ex.Message);

@@ -26,21 +26,21 @@ internal static class Program
         // Render the console in UTF-8 so the renderer's glyphs (·, °, —) show correctly on
         // a legacy cp437 console, where they would otherwise print as '?'. Guarded: on some
         // consoles (a redirected pipe with a fixed code page, certain terminal emulators)
-        // setting the encoding throws — in that case keep the console's default encoding.
+        // setting the encoding throws - in that case keep the console's default encoding.
         try { Console.OutputEncoding = Encoding.UTF8; } catch { /* keep the console default */ }
 
         var (options, parseError) = Cli.Parse(args);
         if (options is null) return Fail(parseError ?? "invalid arguments");
 
-        // E4: --version short-circuits — a pure-information flag (print the build
+        // E4: --version short-circuits - a pure-information flag (print the build
         // version, exit 0) that combines with anything without changing the run.
         if (options.ShowVersion) return PrintVersion();
 
         // C6 replay/record guards: a replay file is a headless battle session, so it
         // cannot combine with the validation harness or with recording, and recording
         // needs a headless run. (M1 updated the rationale, not the guard: the input log
-        // now records every player-intent channel the seam exposes — including the orders
-        // the interactive keyboard issues via SetOrder — but the terminal's controls are
+        // now records every player-intent channel the seam exposes - including the orders
+        // the interactive keyboard issues via SetOrder - but the terminal's controls are
         // not wired to the seam's flight/weapon channels, so an interactive session is
         // not a seam-driven session; the front-end tracks land that wiring.)
         if (options.Validate && (options.RecordFile is not null || options.ReplayFile is not null))
@@ -108,8 +108,8 @@ internal static class Program
 
     /// <summary>
     /// Format a number with the invariant culture (a "." decimal separator) so the CSV
-    /// analysis files are parseable regardless of the host's locale — a comma-decimal
-    /// culture (de, fr, …) would otherwise write "1234,5", which a CSV reader splits into
+    /// analysis files are parseable regardless of the host's locale - a comma-decimal
+    /// culture (de, fr, ...) would otherwise write "1234,5", which a CSV reader splits into
     /// two fields and corrupts the file.
     /// </summary>
     private static string Inv(double v, string fmt) => v.ToString(fmt, CultureInfo.InvariantCulture);
@@ -155,11 +155,11 @@ internal static class Program
     }
 
     /// <summary>
-    /// Writes the battle's endgame instrumentation (F0) to a CSV file — one row per weapon
+    /// Writes the battle's endgame instrumentation (F0) to a CSV file - one row per weapon
     /// shot: the shot's outcome and the endgame geometry behind it (closest approach, target
     /// peak G, aspect, closing speed, LOS rate, the Pk the fuze roll was tested against,
     /// pitbull). The per-shot evidence the endgame report (<see cref="EndgameReport"/>)
-    /// aggregates — the drill-down behind its medians. No-op if no path was given. Angles
+    /// aggregates - the drill-down behind its medians. No-op if no path was given. Angles
     /// are degrees (the <see cref="Endgame"/> record carries radians); numbers use the
     /// invariant culture. An empty cell is "not measurable": a gun round or a bomb carries
     /// no endgame model, and a geometry field is null when no target survived to resolution.
@@ -193,7 +193,7 @@ internal static class Program
     /// Records a replay file (C6) for the battle that just ran: the seed + input log
     /// that rebuilds it (scenario, seed, map, weather, the tuning knobs) plus the
     /// recorded outcome fingerprint. Replaying it (<c>--replay</c>) re-runs the battle
-    /// from those inputs and verifies the fingerprint — the battle reproduced
+    /// from those inputs and verifies the fingerprint - the battle reproduced
     /// byte-for-byte. Returns 0 on success, 1 (via <see cref="Fail"/>) if the file
     /// cannot be written.
     /// </summary>
@@ -218,10 +218,10 @@ internal static class Program
     /// Replays a recorded battle session (C6): loads the replay file, rebuilds the
     /// battle from its recorded inputs (the same <see cref="CreateSim"/> path a normal
     /// run uses), re-runs it for the recorded number of ticks, and verifies the battle
-    /// reproduced byte-for-byte — the recomputed <see cref="BattleFingerprint"/> equals
+    /// reproduced byte-for-byte - the recomputed <see cref="BattleFingerprint"/> equals
     /// the recorded one. Returns 0 when verified, 1 otherwise (so CI can gate on it).
     /// The replay always runs headless and prints the standard summary; the
-    /// battle-shaping CLI flags are ignored — the file's inputs govern.
+    /// battle-shaping CLI flags are ignored - the file's inputs govern.
     /// </summary>
     internal static int RunReplay(string path)
     {
@@ -250,7 +250,7 @@ internal static class Program
             return Fail(error ?? $"could not rebuild the '{replay.Scenario}' battle for the replay");
 
         // M1: re-apply the recorded player inputs (format 2) at the tick boundaries they
-        // were issued — the replayed session feeds the sim the same intent the session
+        // were issued - the replayed session feeds the sim the same intent the session
         // carried (manual flight, weapon commands, orders), then runs the tick. An
         // AI-driven replay has no entries and the loop is untouched.
         var ticks = 0;
@@ -288,8 +288,8 @@ internal static class Program
     /// two-squadron dogfight (the Fencer, loaded from <c>data/aircraft</c>); the multi-type
     /// era battles (<c>modern</c>, <c>wwii</c>, <c>coldwar</c>) load the data-driven roster
     /// from <c>data/aircraft</c> and field the era's airframes in a balanced Blue/Red split.
-    /// An optional <c>mapPath</c> (a <c>--map</c> file) overrides the scenario's map — e.g.
-    /// a heightmap from <c>data/maps</c> — so the battle runs over real terrain.
+    /// An optional <c>mapPath</c> (a <c>--map</c> file) overrides the scenario's map - e.g.
+    /// a heightmap from <c>data/maps</c> - so the battle runs over real terrain.
     /// </summary>
     internal static BattleSimulation CreateSim(string scenarioName, int seed, string? mapPath, double scale, double launchPct, double? sensorPct, string? weatherName, out string? error)
     {
@@ -337,7 +337,7 @@ internal static class Program
 
         // Optional map override: load a map file and use it as the battle area. The
         // scenario's unit placements scale proportionally to the map's size (see
-        // Scenario.WithArea), so a 400×400 map spreads the battle out instead of
+        // Scenario.WithArea), so a 400x400 map spreads the battle out instead of
         // clustering both teams in one corner. This runs before the weather override so a
         // spatial preset (a front) scales its band to the map that will actually be used.
         if (mapPath != null)
@@ -448,10 +448,10 @@ internal static class Program
                     Console.WriteLine($"  {line}");
             }
 
-            // F0 (Track F): the endgame report — why the shots missed, per weapon. The
-            // measurement F1–F4's abort/escalate clauses are keyed to. Guided missiles
-            // only: guns and bombs carry no endgame model (a guns-only engagement — the
-            // WWII leg — reports nothing here, which is the honest output).
+            // F0 (Track F): the endgame report - why the shots missed, per weapon. The
+            // measurement F1-F4's abort/escalate clauses are keyed to. Guided missiles
+            // only: guns and bombs carry no endgame model (a guns-only engagement - the
+            // WWII leg - reports nothing here, which is the honest output).
             var endgame = EndgameReport.From(aggregate.ShotRecords);
             if (endgame.TotalShots > 0)
             {
@@ -496,8 +496,8 @@ internal static class Program
     /// <summary>
     /// The per-weapon gate/flyout agreement line (T4.1c): how many shots the no-escape
     /// fire gate predicted would hit, how many actually reached the target (the proximity
-    /// fuze gate — a <c>Miss</c> counts as reached: the gate predicts an intercept, not a
-    /// Pk roll), and how many expired short — the disagreement that drives the gate's
+    /// fuze gate - a <c>Miss</c> counts as reached: the gate predicts an intercept, not a
+    /// Pk roll), and how many expired short - the disagreement that drives the gate's
     /// calibration. Null for a weapon that made no gate prediction (the gun fallback and
     /// force-launched canary shots): with nothing predicted there is nothing to agree or
     /// disagree with. Invariant culture, like the rest of the report.
@@ -570,10 +570,10 @@ internal static class Program
 
     /// <summary>
     /// The map loader the validation harness and the canonical-scenario builder thread to
-    /// the engagements (I2): a bare map name (an engagement's <c>Map</c> field — e.g.
+    /// the engagements (I2): a bare map name (an engagement's <c>Map</c> field - e.g.
     /// "english-channel") resolves to <c>data/maps/&lt;name&gt;.json</c> via
     /// <see cref="ResolveMapPath"/> and loads with <see cref="MapLoader"/>. Core is
-    /// location-agnostic — the engagement names its map, the caller resolves it (the same
+    /// location-agnostic - the engagement names its map, the caller resolves it (the same
     /// split the roster and missile catalog carry).
     /// </summary>
     private static BattleArea LoadMap(string name) => MapLoader.Load(ResolveMapPath(name));
@@ -683,8 +683,8 @@ internal static class Program
     }
 
     /// <summary>
-    /// Locate the repo's <c>data/&lt;subDir&gt;</c> directory. Searches from two roots — the
-    /// executable's directory and the current working directory — walking up the tree from
+    /// Locate the repo's <c>data/&lt;subDir&gt;</c> directory. Searches from two roots - the
+    /// executable's directory and the current working directory - walking up the tree from
     /// each. The executable root covers a development build (the repo root is an ancestor
     /// of the build output) and a published build that ships <c>data/</c> beside the exe;
     /// the working-directory root covers a published / single-file build launched from a
@@ -717,8 +717,8 @@ internal static class Program
 
     /// <summary>
     /// Print the version line (<c>AirCombat.Terminal &lt;version&gt;</c>) and return 0
-    /// (E4). The version comes from <see cref="BuildInfo"/> — the single repo-wide
-    /// source (<c>Directory.Build.props</c>'s <c>&lt;Version&gt;</c>) — so the CLI can
+    /// (E4). The version comes from <see cref="BuildInfo"/> - the single repo-wide
+    /// source (<c>Directory.Build.props</c>'s <c>&lt;Version&gt;</c>) - so the CLI can
     /// never drift from the build. Extracted so the <c>--version</c> path is
     /// unit-testable without launching the app.
     /// </summary>
@@ -781,9 +781,9 @@ internal static class Program
         var redirected = screen.IsOutputRedirected;
         var useColor = !redirected;
         // Fit the frame to the terminal. Width: capped at FrameWidth (so a wide window keeps
-        // the usual 110-col look) but never wider than the window — a wider frame wraps every
+        // the usual 110-col look) but never wider than the window - a wider frame wraps every
         // line and misaligns the full-screen redraw. Height: the map gets whatever rows are
-        // left after the chrome (which grows with the squadron count — 12 in the modern
+        // left after the chrome (which grows with the squadron count - 12 in the modern
         // scenario), and the event log shrinks if the window is too short; the rendered frame
         // is additionally capped to the window height (see FormatFrame) so it never scrolls.
         var windowWidth = redirected ? FrameWidth : screen.WindowWidth;
@@ -806,8 +806,8 @@ internal static class Program
 
         // Enter the alternate screen buffer: a clean, window-sized screen with no scrollback,
         // so SetCursorPosition(0,0) is always the visible top of the screen. Console.Clear()
-        // alone does NOT remove pre-existing scrollback — per the .NET docs it only resizes
-        // the buffer to the window if the window size changed since app start — so with a
+        // alone does NOT remove pre-existing scrollback - per the .NET docs it only resizes
+        // the buffer to the window if the window size changed since app start - so with a
         // buffer taller than the visible window (shell history, a previous run) the (0,0)
         // redraw landed above the visible area and the frame drifted: the "rows update near
         // the top, mid sim" symptom. The alternate screen is the standard TUI mechanism
@@ -856,9 +856,9 @@ internal static class Program
                     // which would make elapsed negative and briefly "rewind" the sim. Clamp it
                     // to zero so a backwards tick is treated as a no-op frame, not a rewind.
                     var elapsed = Math.Max(0.0, (now - lastFrame) / 1000.0);
-                    // Fractional tick accumulator: a 50 ms frame at 1× speed is only half a
+                    // Fractional tick accumulator: a 50 ms frame at 1x speed is only half a
                     // tick, so the remainder carries over to the next frame instead of being
-                    // truncated (truncation made 1× speed run at roughly half rate). The
+                    // truncated (truncation made 1x speed run at roughly half rate). The
                     // backlog is capped to avoid a spiral of death at high speeds.
                     tickAccumulator += elapsed * speed;
                     tickAccumulator = Math.Min(tickAccumulator, 2000 * Tick);
@@ -950,7 +950,7 @@ internal static class Program
         var kills = sim.Events.Count(e => e.Type == SimEventType.Kill);
         var crashes = sim.Events.Count(e => e.Type == SimEventType.Crash);
         // I1 (subsystem damage): an ejected pilot's jet is lost too (the battle-end check
-        // reads it out of FlyingCount) — it gets its own counter, because it is a mission
+        // reads it out of FlyingCount) - it gets its own counter, because it is a mission
         // kill (the pilot bailed out), not a shoot-down.
         var ejected = sim.Events.Count(e => e.Type == SimEventType.Ejected);
         var landed = sim.Events.Count(e => e.Type == SimEventType.Landed);

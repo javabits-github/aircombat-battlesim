@@ -6,28 +6,28 @@ using System.Text.RegularExpressions;
 namespace AirCombat.Web.Tests;
 
 /// <summary>
-/// C8 — smoke tests for the *published* web bundle. The rest of this project pins the
-/// front-end's C# logic (data loading, projection, rendering rules, the sim→frame bridge)
+/// C8 - smoke tests for the *published* web bundle. The rest of this project pins the
+/// front-end's C# logic (data loading, projection, rendering rules, the sim->frame bridge)
 /// against the build output; these two pin the deployed artifact itself: that
 /// <c>dotnet publish</c> produces a complete, correctly wired bundle (the .NET 10 WASM
-/// layout — fingerprinted <c>.wasm</c> assemblies, the JS host, pre-compressed siblings,
+/// layout - fingerprinted <c>.wasm</c> assemblies, the JS host, pre-compressed siblings,
 /// the embedded data inside the app assembly), and that the real dev server serves it
 /// (the app shell, the bootstrap script, the runtime wasm, the SPA deep-link fallback).
 ///
 /// <para>Residual gap (documented in the CHANGELOG + plan): nothing here <i>executes</i>
-/// the WASM in a browser — this environment and CI carry no browser tooling, and the plan
+/// the WASM in a browser - this environment and CI carry no browser tooling, and the plan
 /// sized C8 as low-risk. A Playwright headless-browser test is the documented follow-up
 /// if in-browser execution ever needs pinning.</para>
 ///
-/// <para>Both tests are Slow: one publish run (~10–30 s) and one dev-server boot
-/// (~10–20 s). The dev-server test runs <c>dotnet run --no-build</c>, so it needs the
-/// project already built in the test host's own configuration — which <c>dotnet test</c>
+/// <para>Both tests are Slow: one publish run (~10-30 s) and one dev-server boot
+/// (~10-20 s). The dev-server test runs <c>dotnet run --no-build</c>, so it needs the
+/// project already built in the test host's own configuration - which <c>dotnet test</c>
 /// and CI both guarantee.</para>
 /// </summary>
 public class WebBundleSmokeTests
 {
-    // The "App url: http://…" line WasmAppHost prints once it is listening. --no-launch-profile
-    // also binds https with the (untrusted) dev certificate — take the http line.
+    // The "App url: http://..." line WasmAppHost prints once it is listening. --no-launch-profile
+    // also binds https with the (untrusted) dev certificate - take the http line.
     private static readonly Regex AppUrlRegex = new(@"App url:\s+(http://\S+)", RegexOptions.Compiled);
 
     private static readonly Regex BootstrapScriptRegex =
@@ -94,7 +94,7 @@ public class WebBundleSmokeTests
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
-                // Already gone (or not ours to kill) — the timeout below is the real signal.
+                // Already gone (or not ours to kill) - the timeout below is the real signal.
             }
 
             await process.WaitForExitAsync(); // the kill closes the pipes; the readers drain
@@ -149,7 +149,7 @@ public class WebBundleSmokeTests
             Assert.Contains("js/view.js", html);
             Assert.Contains("css/app.css", html);
             Assert.Contains("integrity=\"sha256-", html); // SRI on the host script
-            // E2: the shell's base is relative — the same bundle resolves from the dev
+            // E2: the shell's base is relative - the same bundle resolves from the dev
             // server's root and from a static host's subpath (the GitHub Pages project
             // site). An absolute base would 404 every asset there.
             Assert.Contains("<base href=\"./\" />", html);
@@ -191,7 +191,7 @@ public class WebBundleSmokeTests
 
             // --- the embedded data ships inside the app assembly. The published assemblies
             // are true wasm binaries (not loadable PEs), so the check is a byte scan: the
-            // resource names are plain UTF-8 in the binary — the lowercase data/ file names
+            // resource names are plain UTF-8 in the binary - the lowercase data/ file names
             // per the csproj's LogicalName convention (DataCatalog finds them by prefix). ---
             var appWasm = File.ReadAllBytes(Assert.Single(Directory.GetFiles(frameworkDir, "AirCombat.Web.*.wasm")));
             foreach (var resource in new[]
@@ -228,13 +228,13 @@ public class WebBundleSmokeTests
         var config = CurrentConfiguration();
 
         // The runtime wasm's fingerprinted name, read from the build output the dev server
-        // serves from (the fingerprint is content-derived — the same name publish ships).
+        // serves from (the fingerprint is content-derived - the same name publish ships).
         var buildFrameworkDir = Path.Combine(root, "src", "AirCombat.Web", "bin", config, "net10.0", "wwwroot", "_framework");
         var runtimeWasmName = Path.GetFileName(
             Assert.Single(Directory.GetFiles(buildFrameworkDir, "dotnet.native.*.wasm")));
 
         // No launch profile: launchSettings pins port 5164, which a developer's own dev
-        // server may hold — the test takes the random port WasmAppHost announces instead.
+        // server may hold - the test takes the random port WasmAppHost announces instead.
         using var process = new Process();
         process.StartInfo.FileName = "dotnet";
         foreach (var arg in new[]
@@ -314,7 +314,7 @@ public class WebBundleSmokeTests
                 http.BaseAddress = new Uri(baseUrl);
 
                 // A failed request against a served app is a *server-side* fault, and the
-                // cause is only in the dev server's own log — so attach that log to the
+                // cause is only in the dev server's own log - so attach that log to the
                 // failure. (Found on the GitHub runner: GET / returned 500 there while the
                 // same build served 200 locally and on the Gitea runner; without the
                 // server output the 500 was untraceable from CI.)
@@ -341,12 +341,12 @@ public class WebBundleSmokeTests
                         Assert.True(resp.IsSuccessStatusCode, $"{asset} -> {(int)resp.StatusCode}");
                     }
 
-                    // The runtime wasm — the big file the browser fetches at boot. HEAD only.
+                    // The runtime wasm - the big file the browser fetches at boot. HEAD only.
                     using var headRequest = new HttpRequestMessage(HttpMethod.Head, "_framework/" + runtimeWasmName);
                     using var wasmResponse = await http.SendAsync(headRequest);
                     Assert.True(wasmResponse.IsSuccessStatusCode, $"runtime wasm -> {(int)wasmResponse.StatusCode}");
 
-                    // SPA deep-link fallback: the viewer is a single-page app — an unknown route must
+                    // SPA deep-link fallback: the viewer is a single-page app - an unknown route must
                     // serve the shell, not 404 (the csproj's StaticWebAssetSpaFallbackEnabled).
                     var deep = await http.GetStringAsync("/viewer/some/deep/route");
                     Assert.Contains("<div id=\"app\">", deep);
@@ -375,7 +375,7 @@ public class WebBundleSmokeTests
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
                 {
-                    // Already gone — nothing to tear down.
+                    // Already gone - nothing to tear down.
                 }
             }
 

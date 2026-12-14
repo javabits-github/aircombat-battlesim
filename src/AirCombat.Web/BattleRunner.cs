@@ -13,7 +13,7 @@ namespace AirCombat.Web;
 /// the embedded <see cref="DataCatalog"/>), advances it one fixed step at a time
 /// (<see cref="Step"/>), and snapshots it into a <see cref="FrameData"/> (<see cref="BuildFrame"/>)
 /// for the view. The sim is deterministic for a given seed, so the same scenario + seed always
-/// plays out identically — the web viewer shows the exact same battle the terminal would.
+/// plays out identically - the web viewer shows the exact same battle the terminal would.
 /// </summary>
 public sealed class BattleRunner
 {
@@ -29,7 +29,7 @@ public sealed class BattleRunner
     /// <summary>The number of cells per side when sampling the terrain for rendering.</summary>
     private const int TerrainGrid = 40;
 
-    // T3.4(f): the HUD event log renders in the user's browser — invariant culture.
+    // T3.4(f): the HUD event log renders in the user's browser - invariant culture.
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     /// <summary>The battle being run.</summary>
@@ -59,7 +59,7 @@ public sealed class BattleRunner
     }
 
     /// <summary>
-    /// Build a runner from an already-constructed <see cref="Scenario"/> (K2 — the
+    /// Build a runner from an already-constructed <see cref="Scenario"/> (K2 - the
     /// scenario editor's Run path): the battle is the scenario's own, with no named-scenario
     /// factory and no scale knob (the editor's placements are already in the map's
     /// coordinates). The map name records what the scenario carries (the era default when
@@ -75,12 +75,12 @@ public sealed class BattleRunner
     /// non-default <paramref name="mapName"/> runs the battle over that map's terrain.
     /// </summary>
     /// <param name="scale">
-    /// Battle-area scale factor for the <c>modern</c> scenario (×1 = the 400×400 km default;
-    /// ×0.1 = a 40×40 km box) — unit placements and the area scale with it. It only applies
+    /// Battle-area scale factor for the <c>modern</c> scenario (x1 = the 400x400 km default;
+    /// x0.1 = a 40x40 km box) - unit placements and the area scale with it. It only applies
     /// on the <see cref="DefaultMap"/> (flat) map: real maps are fixed-size (a real coastline
-    /// can't be stretched) and <c>skirmish</c> is a fixed 40×40 dogfight, so any other
-    /// scenario/map combination runs at ×1. On a real map the unit placements are instead
-    /// auto-scaled to that map's own size by <see cref="Scenario.WithArea"/>, so a 400×400
+    /// can't be stretched) and <c>skirmish</c> is a fixed 40x40 dogfight, so any other
+    /// scenario/map combination runs at x1. On a real map the unit placements are instead
+    /// auto-scaled to that map's own size by <see cref="Scenario.WithArea"/>, so a 400x400
     /// map spreads the battle out rather than clustering both teams in one corner.
     /// </param>
     public static BattleSimulation BuildScenario(DataCatalog data, string scenarioName, int seed, string mapName = DefaultMap, double scale = 1.0)
@@ -145,7 +145,7 @@ public sealed class BattleRunner
     /// Issue a general order to a squadron (the player is a general; the AI pilots execute
     /// it). Mirrors the terminal's command handler: <see cref="OrderKind.Engage"/> and
     /// <see cref="OrderKind.Move"/> take the squadron leader's nearest detected contact as
-    /// the task point (falling back to the area center when the leader sees nothing — honest
+    /// the task point (falling back to the area center when the leader sees nothing - honest
     /// sensing, no god view); <see cref="OrderKind.Hold"/> and <see cref="OrderKind.Rtb"/>
     /// take no point. Returns false (a no-op) for an out-of-range or wiped-out squadron.
     /// </summary>
@@ -243,7 +243,7 @@ public sealed class BattleRunner
     }
 
     /// <summary>
-    /// Format one battle event as a log line — the battle time, the event type, and the
+    /// Format one battle event as a log line - the battle time, the event type, and the
     /// message (the HUD's recent-events list and the after-action review's timeline share
     /// this line). Invariant culture: the log renders in the user's browser (T3.4(f)).
     /// </summary>
@@ -251,11 +251,11 @@ public sealed class BattleRunner
         $"{e.Time.ToString("F0", Inv),6}s  {e.Type,-9} {e.Message}";
 
     /// <summary>
-    /// Build the after-action report (K4) of this battle — the structured review the
+    /// Build the after-action report (K4) of this battle - the structured review the
     /// viewer's AAR panel presents: the headline result, the loss tally, the per-weapon
     /// performance, the kill timeline with its participants resolved to names, and the
     /// event stream as recorded. A pure read of the sim's state and diagnostic records
-    /// (the same contract as <see cref="BuildFrame"/> — it never mutates, never draws):
+    /// (the same contract as <see cref="BuildFrame"/> - it never mutates, never draws):
     /// safe to call any time; mid-battle it reviews the partial picture, at
     /// <see cref="BattleSimulation.BattleOver"/> it is the full report. The label is the
     /// battle's scenario name.

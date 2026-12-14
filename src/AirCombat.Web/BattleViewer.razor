@@ -151,7 +151,7 @@
                         <circle cx="@wpx" cy="@wpy" r="5" class="editor-wp-dot" />
                         @* The <text> label rides in a <g>: a bare <text> that is a direct
                            child of a code block parses as Razor's literal-text keyword
-                           (which takes no attributes) — the same reason LabelFor wraps its
+                           (which takes no attributes) - the same reason LabelFor wraps its
                            output in a MarkupString. *@
                         <g>
                             <text x="@wpx" y="@(wpy - 8)" class="editor-wp-label">WP</text>
@@ -513,7 +513,7 @@
 
     @* --- K4: the after-action review overlay --------------------------------------
        A review of a finished battle, opened from the result banner. The report is the
-       runner's (BattleRunner.BuildAar — the same sim→view seam as the frame): the
+       runner's (BattleRunner.BuildAar - the same sim->view seam as the frame): the
        headline, the losses, the per-weapon performance, the kill timeline, and the
        event stream with a type filter. Built once when opened; the battle is over, so
        its state and records are frozen. *@

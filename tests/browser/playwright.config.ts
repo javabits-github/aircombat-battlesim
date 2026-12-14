@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 // E5/J4: the in-browser smoke leg. `npm test` serves the *published* bundle with
 // serve.mjs (BUNDLE_DIR, default ../../bundle/wwwroot); CI publishes it first.
-// Opt-in locally — the .NET build and the xunit suite never depend on Node.
+// Opt-in locally - the .NET build and the xunit suite never depend on Node.
 export default defineConfig({
   testDir: '.',
   // One browser and one test at a time: the assertions are about the live WASM frame,
@@ -21,7 +21,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  // The static host — the same shell, MIME types, and SPA fallback a real deployment has.
+  // The static host - the same shell, MIME types, and SPA fallback a real deployment has.
   webServer: {
     command: 'node serve.mjs',
     url: 'http://127.0.0.1:4173/',

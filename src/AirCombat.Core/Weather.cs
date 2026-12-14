@@ -4,28 +4,28 @@ using AirCombat.Core.Vectors;
 namespace AirCombat.Core;
 
 /// <summary>
-/// A single cloud volume (H2): a cylinder — a horizontal extent (a center and a radius) and
+/// A single cloud volume (H2): a cylinder - a horizontal extent (a center and a radius) and
 /// a vertical band (a <see cref="Base"/> and a <see cref="Top"/>, meters MSL). A discrete
-/// occluder for the optical/IR sensors: a line of sight whose segment pierces the cell — or
-/// ends inside it — is blocked for visual/IR; radar is all-weather and passes through. Cells
+/// occluder for the optical/IR sensors: a line of sight whose segment pierces the cell - or
+/// ends inside it - is blocked for visual/IR; radar is all-weather and passes through. Cells
 /// are static scenario data (they do not move; moving clouds are a documented follow-up).
 /// </summary>
 /// <param name="CenterX">The cell center's east coordinate (meters).</param>
 /// <param name="CenterY">The cell center's north coordinate (meters).</param>
 /// <param name="Radius">The cell's horizontal radius (meters, &gt; 0).</param>
-/// <param name="Base">The cloud base — the bottom of the vertical band (meters MSL).</param>
-/// <param name="Top">The cloud top — the top of the vertical band (meters MSL; &gt; <see cref="Base"/>).</param>
+/// <param name="Base">The cloud base - the bottom of the vertical band (meters MSL).</param>
+/// <param name="Top">The cloud top - the top of the vertical band (meters MSL; &gt; <see cref="Base"/>).</param>
 public sealed record CloudCell(double CenterX, double CenterY, double Radius, double Base, double Top);
 
 /// <summary>
 /// Atmospheric conditions for a battle. Data-driven and settable per scenario.
 /// Weather affects air density (performance), wind drift, sensor ranges and missile
-/// reliability — so the same engagement plays out differently in a storm vs clear air.
+/// reliability - so the same engagement plays out differently in a storm vs clear air.
 ///
 /// <para><b>Time variation.</b> Each parameter is a <i>base</i> value (set via the property
 /// setters) that can optionally oscillate over the battle clock: the current value is
-/// <c>base + amplitude·sin(2π·Time/period + phase)</c>. With a zero amplitude (the default)
-/// the parameter is static — the historical behaviour, so existing battles are unchanged.
+/// <c>base + amplitude*sin(2π*Time/period + phase)</c>. With a zero amplitude (the default)
+/// the parameter is static - the historical behaviour, so existing battles are unchanged.
 /// The oscillation is a pure function of the sim clock (no RNG, no wall clock), so it is
 /// <b>deterministic</b>: the same seed + scenario always yields the same weather trajectory.
 /// <see cref="Advance"/> is called by the simulation once per tick; every consumer that reads
@@ -34,10 +34,10 @@ public sealed record CloudCell(double CenterX, double CenterY, double Radius, do
 ///
 /// <para><b>Spatial variation (T3.3).</b> The weather is a <i>field</i>: conditions can also
 /// vary by <see cref="At">location and altitude</see>. Two mechanisms, both pure functions of
-/// (position, time) — no RNG, so the determinism contract holds: a <b>wind shear</b> (the
+/// (position, time) - no RNG, so the determinism contract holds: a <b>wind shear</b> (the
 /// wind veers and strengthens with altitude, building over the <see cref="ShearHeight"/>
-/// scale) and a <b>moving front</b> (a line of bad weather — extra cloud, rain, a wind shift
-/// — that sweeps across the map at <see cref="FrontSpeed"/>). With every spatial parameter at
+/// scale) and a <b>moving front</b> (a line of bad weather - extra cloud, rain, a wind shift
+/// - that sweeps across the map at <see cref="FrontSpeed"/>). With every spatial parameter at
 /// zero (the default) the field is constant: <see cref="At"/> returns the weather itself, so
 /// existing battles are bit-for-bit unchanged. Consumers that need local conditions (the
 /// flight model, sensors, missiles) sample the field at the entity's position via
@@ -45,23 +45,23 @@ public sealed record CloudCell(double CenterX, double CenterY, double Radius, do
 /// properties (the HUD summary, the TacView line) keep reporting the reference conditions.</para>
 ///
 /// <para><b>Cloud volumes, turbulence, icing (H2).</b> Clouds are no longer only a scalar:
-/// <see cref="CloudCells"/> are discrete cloud volumes (cylinders — center, radius, base,
-/// top) that <b>occlude</b> the optical/IR sensors (<see cref="OpticallyBlocked"/> — a visual/IR
+/// <see cref="CloudCells"/> are discrete cloud volumes (cylinders - center, radius, base,
+/// top) that <b>occlude</b> the optical/IR sensors (<see cref="OpticallyBlocked"/> - a visual/IR
 /// ray through a cell yields no contact; radar is all-weather and passes through). The wind
 /// also drives <b>turbulence</b>: <see cref="TurbulenceIntensity"/> scales with the local wind
 /// speed, and the <see cref="At">sampled snapshot</see> carries the deterministic gust vector
-/// (<see cref="TurbulenceGust"/>) the flight model adds to the air-mass drift — a pure function
+/// (<see cref="TurbulenceGust"/>) the flight model adds to the air-mass drift - a pure function
 /// of (position, time), no RNG, in the same house style as the shear and the front. Cold, moist
 /// air <b>icings</b> the airframe: <see cref="IcingFactor"/> scales the thrust down (a minimal
 /// continuous model; an accumulating ice state is a documented follow-up). Every mechanism is
-/// inert under clear weather (no cells, zero wind, warm and dry), so the canonical battles —
-/// all <see cref="Clear"/> — are bit-for-bit the pre-H2 simulation.</para>
+/// inert under clear weather (no cells, zero wind, warm and dry), so the canonical battles -
+/// all <see cref="Clear"/> - are bit-for-bit the pre-H2 simulation.</para>
 /// </summary>
 public sealed class Weather
 {
     private const double TwoPi = 2.0 * Math.PI;
 
-    // T3.4(f): the summary is product output (the HUD, the TacView log) — format it in the
+    // T3.4(f): the summary is product output (the HUD, the TacView log) - format it in the
     // invariant culture so a comma-decimal machine renders the same string.
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -82,7 +82,7 @@ public sealed class Weather
     private double _temperatureAmp;
 
     // Fixed oscillation periods (seconds) and phases (radians). The phases are deliberately
-    // different so the parameters do not all peak and trough in lockstep — the weather feels
+    // different so the parameters do not all peak and trough in lockstep - the weather feels
     // less synthetic. Both are constants, so the trajectory is a fixed function of Time.
     private const double WindSpeedPeriod = 60;
     private const double WindHeadingPeriod = 120;
@@ -100,7 +100,7 @@ public sealed class Weather
     /// <summary>The battle clock (seconds) the weather has advanced to.</summary>
     public double Time { get; private set; }
 
-    /// <summary>Wind speed in m/s (current: base + gust oscillation, clamped to ≥ 0).</summary>
+    /// <summary>Wind speed in m/s (current: base + gust oscillation, clamped to >= 0).</summary>
     public double WindSpeed
     {
         get => MathUtil.Clamp(Osc(_windSpeed, _windSpeedAmp, WindSpeedPeriod, WindSpeedPhase), 0, 60);
@@ -159,7 +159,7 @@ public sealed class Weather
 
     // --- Spatial variation (T3.3): how the conditions vary across the map and with
     //     altitude. Every parameter defaults to "no effect" (zero), so a weather without
-    //     spatial parameters is sampled identically at every point — the historical
+    //     spatial parameters is sampled identically at every point - the historical
     //     single-condition behaviour, bit-for-bit. ---
 
     /// <summary>Wind shear magnitude (m/s) at full altitude: the extra wind the profile adds; 0 = no shear.</summary>
@@ -195,10 +195,10 @@ public sealed class Weather
     /// <summary>Visibility delta the front adds (fraction, usually negative); 0 = no effect.</summary>
     public double FrontVisibilityDelta { get; set; }
 
-    /// <summary>Temperature delta the front adds (°C, usually negative — a cold front); 0 = no effect.</summary>
+    /// <summary>Temperature delta the front adds (°C, usually negative - a cold front); 0 = no effect.</summary>
     public double FrontTemperatureDelta { get; set; }
 
-    /// <summary>Wind delta (m/s) the front adds — the thermal wind across the front; 0 = no effect.</summary>
+    /// <summary>Wind delta (m/s) the front adds - the thermal wind across the front; 0 = no effect.</summary>
     public double FrontWindDelta { get; set; }
 
     /// <summary>Heading (rad, 0 = north) the front's wind blows toward.</summary>
@@ -217,22 +217,22 @@ public sealed class Weather
 
     /// <summary>
     /// The cloud cells (H2): discrete cloud volumes that occlude the optical/IR sensors.
-    /// Empty (the default — every existing scenario) means nothing is occluded, so the battle
+    /// Empty (the default - every existing scenario) means nothing is occluded, so the battle
     /// is bit-for-bit the pre-H2 simulation. Cells are static scenario data and are read from
     /// the reference weather, not folded into the <see cref="At">snapshot</see>: occlusion is
     /// a property of a ray between two points, not of one point. They are orthogonal to the
-    /// scalar <see cref="CloudCover"/> (the statistical range scaling) — a cell is a solid
+    /// scalar <see cref="CloudCover"/> (the statistical range scaling) - a cell is a solid
     /// volume you cannot see through, whatever the cover says.
     /// </summary>
     public List<CloudCell> CloudCells { get; } = new();
 
     /// <summary>
-    /// Whether the segment from→to is blocked by a cloud cell (H2): the optical/IR sensors
-    /// (visual, IR lock, IRST) cannot see through cloud — a line of sight whose segment
+    /// Whether the segment from->to is blocked by a cloud cell (H2): the optical/IR sensors
+    /// (visual, IR lock, IRST) cannot see through cloud - a line of sight whose segment
     /// pierces a cell, or ends inside one, yields no contact. Radar is all-weather and passes
     /// through (its range already rides <see cref="SensorFactor"/>). The cell is a solid
-    /// cylinder — a grazing ray counts as blocked (binary occlusion; a density-weighted
-    /// attenuation is a documented follow-up). Pure geometry — no RNG, deterministic.
+    /// cylinder - a grazing ray counts as blocked (binary occlusion; a density-weighted
+    /// attenuation is a documented follow-up). Pure geometry - no RNG, deterministic.
     /// </summary>
     public bool OpticallyBlocked(Vec3 from, Vec3 to)
     {
@@ -252,7 +252,7 @@ public sealed class Weather
     /// </summary>
     private static bool SegmentPiercesCell(Vec3 from, Vec3 to, CloudCell cell)
     {
-        // The XY projection: |f + t·d|² = r².
+        // The XY projection: |f + t*d|^2 = r^2.
         var dx = to.X - from.X;
         var dy = to.Y - from.Y;
         var fx = from.X - cell.CenterX;
@@ -298,7 +298,7 @@ public sealed class Weather
         return Math.Max(t0, z0) <= Math.Min(t1, z1);
     }
 
-    // Turbulence constants (H2) — physical defaults, the same house style as the oscillation
+    // Turbulence constants (H2) - physical defaults, the same house style as the oscillation
     // periods above (fixed, documented, not scenario-tunable): a 40 m/s wind is fully
     // turbulent; the gust amplitude is a fraction of the local wind speed scaled by the
     // intensity; the pseudo-noise runs at a ~42 s temporal and ~5 km spatial base scale.
@@ -308,17 +308,17 @@ public sealed class Weather
     private const double TurbulenceSpaceFreq = 0.0013;
 
     /// <summary>
-    /// The turbulent gust velocity (m/s) at a sampled point (H2) — the fluctuating air-mass
+    /// The turbulent gust velocity (m/s) at a sampled point (H2) - the fluctuating air-mass
     /// motion the flight model adds to the wind drift. Zero on the reference (global) weather:
     /// a gust is a field property and needs a position, so only the snapshot <see cref="At">
-    /// At</see> returns carries one. A pure function of (position, time) — no RNG, so the
+    /// At</see> returns carries one. A pure function of (position, time) - no RNG, so the
     /// determinism contract holds.
     /// </summary>
     public Vec3 TurbulenceGust { get; init; }
 
     /// <summary>
     /// Turbulence intensity 0..1 from the current wind (H2): mechanical turbulence scales
-    /// with the wind — <c>TurbulenceFullSpeed</c> (40 m/s) and above is fully turbulent. A
+    /// with the wind - <c>TurbulenceFullSpeed</c> (40 m/s) and above is fully turbulent. A
     /// pure function (no RNG); calm air is exactly 0, so Clear weather carries no gust and is
     /// bit-for-bit the pre-H2 flight model.
     /// </summary>
@@ -326,8 +326,8 @@ public sealed class Weather
 
     /// <summary>
     /// The gust pseudo-noise (H2): each axis a sum of two sines with golden-ratio-scaled
-    /// frequencies — the C7 scan-ripple trick (irrational frequency ratios, so no two components
-    /// lock into a short repeat) — and position/phase offsets, so the gust varies smoothly over
+    /// frequencies - the C7 scan-ripple trick (irrational frequency ratios, so no two components
+    /// lock into a short repeat) - and position/phase offsets, so the gust varies smoothly over
     /// kilometres and tens of seconds. Deterministic, continuous, RNG-free.
     /// </summary>
     private static Vec3 GustVector(Vec3 pos, double time, double amplitude)
@@ -343,18 +343,18 @@ public sealed class Weather
         return new Vec3(gx, gy, gz) * amplitude;
     }
 
-    // Icing constants (H2) — physical defaults: icing forms below +5 °C in moist air, worst
-    // near −15 °C, and costs at most a quarter of the thrust (a minimal continuous model —
+    // Icing constants (H2) - physical defaults: icing forms below +5 °C in moist air, worst
+    // near -15 °C, and costs at most a quarter of the thrust (a minimal continuous model -
     // an accumulating ice state is a documented follow-up).
     private const double IcingOnsetTempC = 5.0;
     private const double IcingSevereTempC = -15.0;
     private const double IcingMaxThrustLoss = 0.25;
 
     /// <summary>
-    /// Icing factor 0..1 (H2): 1 = no icing. Airframe icing forms in cold, moist air — below
-    /// the onset temperature with cloud or precipitation — and costs thrust (the flight model
+    /// Icing factor 0..1 (H2): 1 = no icing. Airframe icing forms in cold, moist air - below
+    /// the onset temperature with cloud or precipitation - and costs thrust (the flight model
     /// scales it). A pure function of the local conditions, so a cold front feels it (its
-    /// temperature delta rides the snapshot); Clear air (warm and dry) is exactly 1 — the
+    /// temperature delta rides the snapshot); Clear air (warm and dry) is exactly 1 - the
     /// thrust is bit-for-bit the pre-H2 one.
     /// </summary>
     public double IcingFactor
@@ -380,17 +380,17 @@ public sealed class Weather
 
     /// <summary>
     /// Sample the weather field at <paramref name="pos"/>: the conditions an entity at that
-    /// point experiences. The result is a <see cref="Weather"/> snapshot — the current
+    /// point experiences. The result is a <see cref="Weather"/> snapshot - the current
     /// (time-varying) values plus the spatial terms (the wind shear at the position's
     /// altitude and the front's effect at its location) folded into the base values, with
     /// zero amplitudes (a frozen instant). All derived quantities (<see cref="WindVector"/>,
-    /// <see cref="SeaLevelDensity"/>, <see cref="SensorFactor"/>, …) then follow from the
+    /// <see cref="SeaLevelDensity"/>, <see cref="SensorFactor"/>, ...) then follow from the
     /// local conditions, so a consumer that reads the snapshot sees exactly what the entity
     /// feels.
     ///
     /// <para><b>Backward compatible:</b> when the weather has no spatial variation (every
-    /// spatial parameter at zero) the field is constant, and this returns <c>this</c> —
-    /// the same object, the same values, no allocation — so existing battles are
+    /// spatial parameter at zero) the field is constant, and this returns <c>this</c> -
+    /// the same object, the same values, no allocation - so existing battles are
     /// bit-for-bit unchanged.</para>
     ///
     /// <para><paramref name="mapWidth"/>/<paramref name="mapDepth"/> (meters) resolve the
@@ -401,7 +401,7 @@ public sealed class Weather
     /// </summary>
     public Weather At(Vec3 pos, double? mapWidth = null, double? mapDepth = null)
     {
-        // H2: turbulence is a field property too — calm air (zero wind) has none, so the
+        // H2: turbulence is a field property too - calm air (zero wind) has none, so the
         // same-object fast path survives for Clear weather (the bit-for-bit invariant).
         if (!HasSpatialVariation && TurbulenceIntensity == 0)
             return this; // a spatially constant, calm field: the same conditions everywhere
@@ -417,9 +417,9 @@ public sealed class Weather
             wind = wind + Vec3.FromHeading(FrontWindHeading) * FrontWindDelta * blend;
 
         var speed = wind.Length;
-        // H2: the turbulent gust at this point — the fluctuating air-mass motion the flight
+        // H2: the turbulent gust at this point - the fluctuating air-mass motion the flight
         // model adds to the drift. It scales with the local wind (gusty weather is turbulent
-        // weather); zero in calm air. A pure function of (position, time) — no RNG.
+        // weather); zero in calm air. A pure function of (position, time) - no RNG.
         var intensity = MathUtil.Clamp(speed / TurbulenceFullSpeed, 0, 1);
         var gust = intensity == 0
             ? Vec3.Zero
@@ -430,7 +430,7 @@ public sealed class Weather
             // The snapshot stores the (clamped) values it will report: a zero-amplitude
             // weather's getters return the stored values exactly, so the snapshot is a
             // frozen instant of the field at (pos, Time). (The wind is decomposed from the
-            // vector — a ~1e-16 round-trip, deterministic; a dead-calm wind keeps the base
+            // vector - a ~1e-16 round-trip, deterministic; a dead-calm wind keeps the base
             // heading, since a zero vector has none.)
             WindSpeed = MathUtil.Clamp(speed, 0, 60),
             WindHeading = speed > 1e-9 ? Vec3.HeadingOf(wind) : WindHeading,
@@ -448,8 +448,8 @@ public sealed class Weather
     /// its weather), 0 fully ahead, and a linear ramp across the transition zone
     /// (<see cref="FrontWidth"/>). The front line is its t = 0 anchor (a map fraction,
     /// resolved against <paramref name="mapWidth"/>/<paramref name="mapDepth"/>) advanced
-    /// along its travel direction by <c>FrontSpeed · Time</c>; the signed distance along
-    /// that direction is negative behind the line. A pure function of (position, time) —
+    /// along its travel direction by <c>FrontSpeed * Time</c>; the signed distance along
+    /// that direction is negative behind the line. A pure function of (position, time) -
     /// deterministic. Returns 0 when no front is present.
     /// </summary>
     public double FrontBlend(Vec3 pos, double? mapWidth = null, double? mapDepth = null)
@@ -470,7 +470,7 @@ public sealed class Weather
     }
 
     /// <summary>
-    /// The shear profile at an altitude: <c>1 − e^(−z/H)</c> — 0 at the surface, rising
+    /// The shear profile at an altitude: <c>1 - e^(-z/H)</c> - 0 at the surface, rising
     /// smoothly toward 1 with altitude (63% at one scale height, 86% at two). The wind
     /// shear is added in proportion to this, so the surface keeps the base wind and the
     /// full shear is felt only at altitude. A non-positive scale height means "fully built
@@ -479,7 +479,7 @@ public sealed class Weather
     private static double ShearProfile(double z, double height) =>
         height <= 0 ? 1.0 : 1.0 - Math.Exp(-Math.Max(0, z) / height);
 
-    // mean + amplitude·sin(2π·Time/period + phase). A zero amplitude returns the mean exactly
+    // mean + amplitude*sin(2π*Time/period + phase). A zero amplitude returns the mean exactly
     // (and skips the trig), so static weather is bit-for-bit the historical behaviour.
     private double Osc(double mean, double amp, double period, double phase)
         => mean + (amp == 0 ? 0 : amp * Math.Sin(TwoPi * Time / period + phase));
@@ -488,7 +488,7 @@ public sealed class Weather
     private double OscDelta(double amp, double period, double phase)
         => amp == 0 ? 0 : amp * Math.Sin(TwoPi * Time / period + phase);
 
-    // --- Presets (static — zero amplitudes, the historical behaviour) ---
+    // --- Presets (static - zero amplitudes, the historical behaviour) ---
 
     /// <summary>Clear skies: no wind, full visibility, no cloud or precipitation.</summary>
     public static Weather Clear() => new();
@@ -513,7 +513,7 @@ public sealed class Weather
         Temperature = 8,
     };
 
-    // --- Varying presets (time-varying — the parameters oscillate around the base above) ---
+    // --- Varying presets (time-varying - the parameters oscillate around the base above) ---
 
     /// <summary>Mostly clear, but gusty: light wind that gusts and veers, minor cloud/vis swings.</summary>
     public static Weather ClearVarying() => new Weather
@@ -548,11 +548,11 @@ public sealed class Weather
         Temperature = 8, TemperatureAmplitude = 4,
     };
 
-    // --- Spatial presets (T3.3 — conditions that vary by location and/or altitude) ---
+    // --- Spatial presets (T3.3 - conditions that vary by location and/or altitude) ---
 
     /// <summary>
     /// A cold front sweeping across the map: mostly clear air with a band of heavy cloud,
-    /// rain, cooler air and a wind shift moving across the theater (10 m/s ≈ 36 km/h, a
+    /// rain, cooler air and a wind shift moving across the theater (10 m/s ~ 36 km/h, a
     /// brisk frontal passage), plus low-level wind shear. The front starts at the west edge
     /// and moves east; <paramref name="mapWidth"/> (meters) scales the band's width to the
     /// theater (10% of the map, minimum 10 km), so the same preset reads plausibly on a
@@ -570,10 +570,10 @@ public sealed class Weather
             FrontSpeed = 10, FrontHeading = Math.PI / 2, // eastward, from the west edge
             FrontWidth = width,
             FrontOriginX = 0.0, FrontOriginY = 0.5,
-            FrontCloudDelta = 0.7,         // 0.1 → 0.8 inside the front
-            FrontPrecipitationDelta = 0.5, // 0 → 0.5
-            FrontVisibilityDelta = -0.4,   // 1.0 → 0.6
-            FrontTemperatureDelta = -8,    // 15 → 7 °C
+            FrontCloudDelta = 0.7,         // 0.1 -> 0.8 inside the front
+            FrontPrecipitationDelta = 0.5, // 0 -> 0.5
+            FrontVisibilityDelta = -0.4,   // 1.0 -> 0.6
+            FrontTemperatureDelta = -8,    // 15 -> 7 °C
             FrontWindDelta = 12, FrontWindHeading = Math.PI / 4, // a veer inside the front
             ShearSpeed = 8, ShearHeading = Math.PI / 3, ShearHeight = 4_000,
         };
@@ -581,7 +581,7 @@ public sealed class Weather
 
     /// <summary>
     /// Wind shear: calm, mostly clear air whose wind veers and strengthens with altitude
-    /// (a 15 m/s shear building over 3 km — a low-level jet). No front, no cloud: this
+    /// (a 15 m/s shear building over 3 km - a low-level jet). No front, no cloud: this
     /// isolates the altitude-shear mechanism (the flight model feels it through wind drift
     /// and air density; pilots at different altitudes fly in different winds).
     /// </summary>
@@ -599,14 +599,14 @@ public sealed class Weather
     public Vec3 WindVector => Vec3.FromHeading(WindHeading) * WindSpeed;
 
     /// <summary>
-    /// Temperature-scaled sea-level air density (kg/m³). Colder air is denser and
+    /// Temperature-scaled sea-level air density (kg/m^3). Colder air is denser and
     /// gives better thrust/lift; hotter air the opposite.
     /// </summary>
     public double SeaLevelDensity
     {
         get
         {
-            // X5: at −273.15 °C (absolute zero) the ideal-gas denominator is zero and the
+            // X5: at -273.15 °C (absolute zero) the ideal-gas denominator is zero and the
             // ratio would be Infinity. Clamp it to a tiny positive kelvin so a degenerate
             // temperature yields a large but finite density instead of NaN/Infinity.
             var kelvin = Math.Max(1e-6, 273.15 + Temperature);
@@ -624,7 +624,7 @@ public sealed class Weather
 
     /// <summary>
     /// Infrared attenuation 0..1 for the IRST: cloud droplets and rain absorb mid-wave
-    /// infrared, so a fully overcast, heavily precipitating sky cuts the range to 0.1×
+    /// infrared, so a fully overcast, heavily precipitating sky cuts the range to 0.1x
     /// (clear sky = 1).
     /// </summary>
     public double IrFactor =>

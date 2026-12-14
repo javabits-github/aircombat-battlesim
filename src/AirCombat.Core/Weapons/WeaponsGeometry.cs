@@ -21,7 +21,7 @@ internal static class WeaponsGeometry
         Math.Acos(MathUtil.Clamp(Vec3.Dot(a, b), -1, 1));
 
     /// <summary>
-    /// F1: the seeker gimbal test — can the seeker track the target? The seeker is fixed
+    /// F1: the seeker gimbal test - can the seeker track the target? The seeker is fixed
     /// on the missile's axis (boresight); it can only track while the target stays within
     /// the gimbal limit (look angle, <see cref="MissileType.GimbalLimit"/>) of that axis.
     /// A zero limit means no gimbal (the documented unlimited sentinel); a degenerate
@@ -32,12 +32,12 @@ internal static class WeaponsGeometry
     /// (<see cref="MissileIntercept"/>) both ask this one test, so the two can never
     /// disagree on the geometry that decides lock. The <i>consequence</i> of a lost lock
     /// differs by design (the live fly-out falls through to its midcourse/pitbull/coast
-    /// machinery; the gate's IR missile flies straight — it models no datalink — while a
+    /// machinery; the gate's IR missile flies straight - it models no datalink - while a
     /// radar-guided one keeps the predictor steer, the coarse stand-in for the launcher's
     /// midcourse picture), but the cone itself is one policy, one card.</para>
     /// </summary>
-    /// <param name="missileAxis">The missile's axis (raw; normalized here) — the seeker boresight.</param>
-    /// <param name="toTarget">The missile → target direction (raw; normalized here).</param>
+    /// <param name="missileAxis">The missile's axis (raw; normalized here) - the seeker boresight.</param>
+    /// <param name="toTarget">The missile -> target direction (raw; normalized here).</param>
     /// <param name="gimbalLimit">The seeker's gimbal limit (rad, half-angle); 0 = unlimited.</param>
     /// <returns>true when the seeker can track the target (inside the cone, or no limit).</returns>
     internal static bool SeekerInGimbal(Vec3 missileAxis, Vec3 toTarget, double gimbalLimit)

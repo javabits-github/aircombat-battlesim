@@ -16,14 +16,14 @@ namespace AirCombat.Core;
 /// input sequence.
 ///
 /// Tick order (matters):
-///   1. air sensors      → own contact pictures (stealth, jamming, weather, terrain)
-///   2. ground sensors   → radar contacts (horizon, terrain, stealth, jamming)
-///   3. data link        → merge own + allied air + allied ground into each picture
-///   4. EW suites        → RWR, MAW, countermeasures, jammer
-///   5. ground AI        → SAM target selection + launch + reload
-///   6. pilots           → tactics (use the merged picture + MAW)
-///   7. physics          → flight model (weather, terrain)
-///   8. weapons          → missile guidance + proximity fuse
+///   1. air sensors      -> own contact pictures (stealth, jamming, weather, terrain)
+///   2. ground sensors   -> radar contacts (horizon, terrain, stealth, jamming)
+///   3. data link        -> merge own + allied air + allied ground into each picture
+///   4. EW suites        -> RWR, MAW, countermeasures, jammer
+///   5. ground AI        -> SAM target selection + launch + reload
+///   6. pilots           -> tactics (use the merged picture + MAW)
+///   7. physics          -> flight model (weather, terrain)
+///   8. weapons          -> missile guidance + proximity fuse
 ///   9. wipeouts / end
 ///
 /// Jamming lag (X12, two ticks since T3.2(b)): the sensors (steps 1-2) read each target's
@@ -34,7 +34,7 @@ namespace AirCombat.Core;
 /// acceptable for a fixed-step sim (a jammer's state changes over seconds, not ticks).
 /// Do NOT "fix" it by reordering the EW suites to run before the sensors: the RWR depends
 /// on the sensor picture (step 3b), which depends on the jamming, which depends on the
-/// RWR — reordering would close a feedback loop.
+/// RWR - reordering would close a feedback loop.
 /// </summary>
 public sealed class BattleSimulation
 {
@@ -63,7 +63,7 @@ public sealed class BattleSimulation
     /// <summary>
     /// Diagnostic records of midcourse datalink lock losses (see <see cref="LockLoss"/>).
     /// Populated by the weapons system when a radar-guided missile's datalink picture is
-    /// lost and it goes pitbull. Never consumed by the simulation logic — for analysis only.
+    /// lost and it goes pitbull. Never consumed by the simulation logic - for analysis only.
     /// </summary>
     public List<LockLoss> LockLosses { get; } = new();
 
@@ -71,7 +71,7 @@ public sealed class BattleSimulation
     /// Diagnostic records of every weapon shot's terminal resolution (see <see cref="Shot"/>):
     /// each missile and gun round, with its launcher/target factions, outcome, and closest
     /// approach. Populated by the weapons system as shots resolve. Never consumed by the
-    /// simulation logic — for analysis only (the T3.5 validation harness).
+    /// simulation logic - for analysis only (the T3.5 validation harness).
     /// </summary>
     public List<Shot> ShotRecords { get; } = new();
 
@@ -99,27 +99,27 @@ public sealed class BattleSimulation
         }
     }
 
-    /// <summary>The seeded RNG — the single source of all randomness (determinism).</summary>
+    /// <summary>The seeded RNG - the single source of all randomness (determinism).</summary>
     public Random Rng { get; }
     /// <summary>
-    /// The battle's RNG seed (K4) — battle metadata, stored inert: it seeds <see cref="Rng"/>
+    /// The battle's RNG seed (K4) - battle metadata, stored inert: it seeds <see cref="Rng"/>
     /// and nothing else reads it, so no tick path, no RNG draw, and no outcome depends on
     /// exposing it. Consumers that label a battle (the after-action report, a replay header,
     /// a campaign mission record) read it off the sim instead of threading it separately.
     /// </summary>
     public int Seed { get; }
     /// <summary>
-    /// The number of ticks the battle has run (M1 — the input log's tick index, 1-based:
+    /// The number of ticks the battle has run (M1 - the input log's tick index, 1-based:
     /// during a tick it is the index of the tick being run). Inert battle metadata, stored
-    /// like <see cref="Seed"/>: no tick path, no RNG draw, and no outcome depends on it —
+    /// like <see cref="Seed"/>: no tick path, no RNG draw, and no outcome depends on it -
     /// the input-log snapshot and the replay driver read it to place player intent on the
     /// tick timeline.
     /// </summary>
     public int TickCount { get; private set; }
     /// <summary>
-    /// The player-input log (M1 — the manual-flight seam): every player-intent channel —
+    /// The player-input log (M1 - the manual-flight seam): every player-intent channel -
     /// the manual flight values of the player's jets, their weapon / countermeasure /
-    /// selection commands, and any squadron orders — recorded per tick (a sparse log: a tick
+    /// selection commands, and any squadron orders - recorded per tick (a sparse log: a tick
     /// with no player intent carries no entry). A replay file (format 2) captures it and a
     /// replay re-applies it (<see cref="ApplyInputs"/>), so a battle with a player jet is
     /// fully replayable from scenario + seed + the log. AI-driven battles never write to it.
@@ -134,7 +134,7 @@ public sealed class BattleSimulation
     public MissileCatalog MissileCatalog { get; init; } = MissileCatalog.Default;
     /// <summary>
     /// Whether this battle runs the IFF / identification model (I3). <b>False</b> (the
-    /// default — every existing scenario) keeps the enemies-only detection invariant and the
+    /// default - every existing scenario) keeps the enemies-only detection invariant and the
     /// bare faction weapons gates, so the battle is bit-for-bit the pre-I3 simulation.
     /// <b>True</b> turns on same-coalition / civilian detection, the contact identification,
     /// and the ROE gates (friendly / unknown / neutral contacts, the ROE-violation log, and
@@ -166,7 +166,7 @@ public sealed class BattleSimulation
     /// Call once after all aircraft are added (<see cref="Scenario.Build"/> does this).
     /// A faction that started with zero aircraft can never be "wiped out", so a
     /// one-sided battle (e.g. air vs. ground defenses) ends only when the side that
-    /// actually had aircraft is destroyed — instead of ending on tick one.
+    /// actually had aircraft is destroyed - instead of ending on tick one.
     /// </summary>
     public void RecordStartingAircraft()
     {
@@ -190,13 +190,13 @@ public sealed class BattleSimulation
     // runtimes; the tick iterates these lists so determinism doesn't rest on it (L7).
     private readonly List<Pilot> _pilotOrder = new();
     private readonly List<ElectronicWarfareSuite> _ewOrder = new();
-    // M1: the aircraft under manual control at the last input snapshot — the release
+    // M1: the aircraft under manual control at the last input snapshot - the release
     // detector. A jet that left manual control (released, destroyed, or landed) gets an
     // explicit off-record, so a replay knows to hand it back to the AI. No RNG.
     private readonly HashSet<int> _manualPrev = new();
     // M1: suppresses order recording while a replay re-applies recorded entries (the
     // replayed session must not double-record the orders it re-issues; the flight and
-    // command channels are logged by the tick snapshot regardless — the replayed session's
+    // command channels are logged by the tick snapshot regardless - the replayed session's
     // log mirrors the inputs it was fed).
     private bool _replayingInputs;
 
@@ -225,7 +225,7 @@ public sealed class BattleSimulation
 
     /// <summary>
     /// I3: whether the squadron <paramref name="shooter"/> belongs to is permitted, by its rules
-    /// of engagement, to release weapons at <paramref name="contact"/> — the identification the
+    /// of engagement, to release weapons at <paramref name="contact"/> - the identification the
     /// shooter's own picture carries decides (honest sensing: no truth read of the target). A
     /// pilot-less airframe defaults to <see cref="Roe.HostilesOnly"/>, the restrictive doctrine.
     /// The weapons release gates consult this (only when <see cref="IffEnabled"/>); the pilot's
@@ -252,8 +252,8 @@ public sealed class BattleSimulation
     // --- RWR tracking pictures (D3) ---------------------------------------------
     //
     // The RWR asks "is any enemy radar tracking me?" The naive answer scans every
-    // enemy's contact list for my id — O(N²·C) per tick. Instead we invert it once per
-    // tick into two maps (tracked-aircraft-id → the first tracker), so each suite's RWR
+    // enemy's contact list for my id - O(N^2*C) per tick. Instead we invert it once per
+    // tick into two maps (tracked-aircraft-id -> the first tracker), so each suite's RWR
     // is an O(1) lookup. "First tracker" = earliest in the aircraft / ground-unit list,
     // which is exactly what the old per-aircraft scan (break on first match) reported.
     // A sensor only ever contacts enemies, so a recorded tracker is always hostile.
@@ -339,10 +339,10 @@ public sealed class BattleSimulation
 
     // --- id indexes (D4) ---------------------------------------------------------
     //
-    // GetAircraft/GetGroundUnit/GetShip are called O(N)× per tick (pilot target lookups,
-    // weapons target/launcher lookups, EW), so a linear FirstOrDefault scan is O(N²).
+    // GetAircraft/GetGroundUnit/GetShip are called O(N)x per tick (pilot target lookups,
+    // weapons target/launcher lookups, EW), so a linear FirstOrDefault scan is O(N^2).
     // These indexes make each lookup O(1). Aircraft/ground/ships are added once (in
-    // Scenario.Build) and never removed — they die (Alive=false) but stay in the lists —
+    // Scenario.Build) and never removed - they die (Alive=false) but stay in the lists -
     // so the lists only grow during setup and are stable during the battle. The indexes
     // are rebuilt lazily when the list count changes, which covers setup additions and any
     // test that mutates the lists directly, at O(N) cost only when the population changes.
@@ -390,7 +390,7 @@ public sealed class BattleSimulation
 
     /// <summary>
     /// A live, non-decoyed missile currently inbound on an aircraft, if any. The detection
-    /// threshold is the MAW band (<see cref="Tuning.Ew.MawDetectionRange"/>) — a deliberate
+    /// threshold is the MAW band (<see cref="Tuning.Ew.MawDetectionRange"/>) - a deliberate
     /// sensor model (TODO N4: the band does not vary by missile type, weather, or the
     /// airframe's sensors; the realism upgrade is deferred, the constant is central).
     /// </summary>
@@ -409,7 +409,7 @@ public sealed class BattleSimulation
     /// <summary>
     /// The faction's combined ground radar picture (best contact per target), used by
     /// SAM sites for target selection and shared with friendly aircraft via data link.
-    /// Sorted by target id: an explicit, total order (T3.4) — the picture feeds order-
+    /// Sorted by target id: an explicit, total order (T3.4) - the picture feeds order-
     /// sensitive consumers (a SAM's nearest-target tie-break, the data link's merge), so
     /// its order is part of the determinism contract, not a Dictionary implementation
     /// detail.
@@ -448,7 +448,7 @@ public sealed class BattleSimulation
 
     /// <summary>
     /// Sample the weather field (T3.3) at a position: the conditions an entity at that point
-    /// experiences — the wind shear at its altitude and the front's effect at its location,
+    /// experiences - the wind shear at its altitude and the front's effect at its location,
     /// folded into the current (time-varying) values. This is the position-aware lookup that
     /// replaces reading the single global <see cref="Weather"/> for per-entity consumers
     /// (the flight model, the sensors, the missiles, the pilots). With no spatial variation
@@ -462,7 +462,7 @@ public sealed class BattleSimulation
         if (BattleOver) return;
         Time += dt;
         TickCount++;
-        // M1: the input snapshot — the player's intent for this tick (manual flight values,
+        // M1: the input snapshot - the player's intent for this tick (manual flight values,
         // queued weapon commands, any release), recorded before anything reads it: the
         // pilots step below executes the same queue the log just captured. Every
         // player-intent channel lands here; omitting one would make a manual battle
@@ -482,7 +482,7 @@ public sealed class BattleSimulation
         // 3. Data link.
         DataLink.Update();
 
-        // 3b. RWR tracking pictures (inverted sensor scan, D3) — built after the sensors
+        // 3b. RWR tracking pictures (inverted sensor scan, D3) - built after the sensors
         //     so the EW suites below can read "who is tracking me" in O(1).
         BuildRwrPictures();
 
@@ -510,12 +510,12 @@ public sealed class BattleSimulation
             // no roll.
             var pilot = _pilots.TryGetValue(a.Id, out var p) ? p : null;
             // T3.3: the weather the jet feels is the field at its own position/altitude
-            // (wind shear with height, the front at its location) — not the single global
+            // (wind shear with height, the front at its location) - not the single global
             // conditions. With no spatial variation this is the global weather itself.
             FlightModel.Step(a, pilot?.TurnCommand ?? 0.0, pilot?.ClimbCommand ?? 0.0,
                 pilot?.RollCommand ?? 0.0, dt, WeatherAt(a.Pos), ground);
             // The only way physics kills an aircraft is a terrain impact (weapon kills
-            // — and I1's subsystem-loss crashes — happen in the weapons step below), so
+            // - and I1's subsystem-loss crashes - happen in the weapons step below), so
             // a death here is a crash. The aircraft was alive at the top of the loop
             // (the continue above), so any death during the step is a crash.
             if (!a.Alive)
@@ -528,7 +528,7 @@ public sealed class BattleSimulation
         // 7b. Aerial refueling (K1): a tanker offloads to the friendly receivers
         // holding station inside its envelope. After the physics (the positions are
         // the ones just flown) and before the weapons (a jet that tops off does not
-        // flame out mid-engagement on the same tick). Pure state — no RNG, no events.
+        // flame out mid-engagement on the same tick). Pure state - no RNG, no events.
         Refueling.Step(this, dt);
 
         // 8. Weapons.
@@ -567,14 +567,14 @@ public sealed class BattleSimulation
             else
             {
                 // One side is done, the other still flies. The old rule labelled the
-                // *other* side the winner whenever the done side's jets had all landed —
+                // *other* side the winner whenever the done side's jets had all landed -
                 // a stand-down mislabel: the landed side survived, and the exchange may
                 // well have gone its way (measured: a 3-2 Blue kill win labelled "Red
                 // wins" when every Blue jet had landed safely). Label by the d2 kill
-                // convention (the one the W/L/T bands use, from the same source of truth —
+                // convention (the one the W/L/T bands use, from the same source of truth -
                 // the shot records): the side with more aircraft kills wins; a done side
                 // whose wing was destroyed loses outright; on a kill tie the done side
-                // "stands down" — nobody destroyed more than the other, the battle ended
+                // "stands down" - nobody destroyed more than the other, the battle ended
                 // because one wing withdrew.
                 Result = blueWiped
                     ? LabelOneSidedEnd(AliveCount(Faction.Blue), doneIsBlue: true)
@@ -587,9 +587,9 @@ public sealed class BattleSimulation
     /// <summary>
     /// The result label of a one-sided battle end (C1): <paramref name="doneAlive"/> is
     /// the done side's alive count (0 = its wing was destroyed; > 0 = every survivor
-    /// landed — a stand-down, not a loss). A destroyed wing loses outright; a standing-
+    /// landed - a stand-down, not a loss). A destroyed wing loses outright; a standing-
     /// down wing's outcome follows the kill exchange (the d2 convention, from the shot
-    /// records — aircraft victims only, overkill deduped per victim), and a kill tie is
+    /// records - aircraft victims only, overkill deduped per victim), and a kill tie is
     /// a stand-down, not a win for either side.
     /// </summary>
     /// <param name="doneAlive">The done side's alive (landed-or-flying) aircraft count.</param>
@@ -611,7 +611,7 @@ public sealed class BattleSimulation
     }
 
     /// <summary>
-    /// The per-faction aircraft-kill tally from the shot records — the same source of
+    /// The per-faction aircraft-kill tally from the shot records - the same source of
     /// truth as the validation harness (<c>Validation/EngagementOutcome</c>): a kill
     /// shot's target is the victim, a ground-unit kill is not an aircraft loss, and
     /// overkill dedupes per victim (several kill shots can name one dying jet). Returns
@@ -621,8 +621,8 @@ public sealed class BattleSimulation
     /// </summary>
     private (int BlueKills, int RedKills) AircraftKillTally()
     {
-        var blueVictims = new HashSet<int>(); // Blue aircraft lost — Red's score
-        var redVictims = new HashSet<int>();   // Red aircraft lost — Blue's score
+        var blueVictims = new HashSet<int>(); // Blue aircraft lost - Red's score
+        var redVictims = new HashSet<int>();   // Red aircraft lost - Blue's score
         foreach (var s in ShotRecords)
         {
             if (s.Outcome != ShotOutcome.Kill || s.TargetId is not { } victimId) continue;
@@ -634,11 +634,11 @@ public sealed class BattleSimulation
         return (redVictims.Count, blueVictims.Count);
     }
 
-    // --- M1: the player-input log (frontend-shared-core § M1) ------------------------------------
+    // --- M1: the player-input log (frontend-shared-core section M1) ------------------------------------
     // The seam that makes a battle with a player jet replayable: the tick snapshot records
     // every player-intent channel (manual flight, weapon / countermeasure / selection
     // commands, squadron orders), the replay file captures the log, and ApplyInputs feeds it
-    // back tick for tick. Inert for AI-driven battles — no manual jet, no entries, nothing
+    // back tick for tick. Inert for AI-driven battles - no manual jet, no entries, nothing
     // on the tick path reads the log.
 
     /// <summary>
@@ -655,7 +655,7 @@ public sealed class BattleSimulation
         // Fast path: an AI-driven battle (nothing manual, nothing released) records nothing.
         if (_manualPrev.Count == 0 && !AnyPilotManual()) return;
 
-        // Collect first, create the entry only when something was actually recorded — a
+        // Collect first, create the entry only when something was actually recorded - a
         // tick whose only "manual" pilot is a destroyed jet records nothing, not an empty
         // entry (the log stays sparse: one entry per tick that carries player intent).
         List<ManualFlightRecord>? flight = null;
@@ -681,7 +681,7 @@ public sealed class BattleSimulation
             }
             else if (_manualPrev.Remove(a.Id))
             {
-                // Left manual control this tick — the explicit release record.
+                // Left manual control this tick - the explicit release record.
                 flight ??= new List<ManualFlightRecord>(2);
                 flight.Add(new ManualFlightRecord { Aircraft = a.Id, Manual = false });
             }
@@ -707,7 +707,7 @@ public sealed class BattleSimulation
 
     /// <summary>
     /// The log entry for <paramref name="tick"/>, creating it in place if needed (the log is
-    /// kept in ascending tick order — binary-searched; orders can open an entry a tick early,
+    /// kept in ascending tick order - binary-searched; orders can open an entry a tick early,
     /// before the tick's own snapshot runs).
     /// </summary>
     private InputLogEntry GetOrCreateInputEntry(int tick)
@@ -728,10 +728,10 @@ public sealed class BattleSimulation
     }
 
     /// <summary>
-    /// Record a player-issued squadron order in the input log (M1 — the wingman-orders
+    /// Record a player-issued squadron order in the input log (M1 - the wingman-orders
     /// channel; every player-intent channel lands in the log so a manual battle replays).
     /// Called by <see cref="Squadrons.Squadron.SetOrder"/>; skipped before the first tick
-    /// (the scenario's initial orders are part of the scenario, not session input — a replay
+    /// (the scenario's initial orders are part of the scenario, not session input - a replay
     /// rebuilds them) and while a replay re-applies recorded entries.
     /// </summary>
     internal void RecordOrderInput(Squadrons.Squadron squadron, Squadrons.SquadronOrder order)
@@ -750,8 +750,8 @@ public sealed class BattleSimulation
     }
 
     /// <summary>
-    /// Re-apply one input-log entry (M1 — the replay driver): the recorded player intent for
-    /// one tick — the manual flight values, the queued weapon / countermeasure / selection
+    /// Re-apply one input-log entry (M1 - the replay driver): the recorded player intent for
+    /// one tick - the manual flight values, the queued weapon / countermeasure / selection
     /// commands, and the squadron orders. Applied at the same tick boundary the session
     /// issued them, the same intent rebuilds the same battle (the replay verifies with
     /// <see cref="BattleFingerprint"/>). Order recording is suppressed while applying (the

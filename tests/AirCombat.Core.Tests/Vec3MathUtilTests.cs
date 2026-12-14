@@ -4,8 +4,8 @@ namespace AirCombat.Core.Tests;
 
 /// <summary>
 /// Unit tests for the vector math (<see cref="Vec3"/>) and scalar helpers
-/// (<see cref="MathUtil"/>). These are the leaves of the dependency graph — every other
-/// subsystem (flight, sensors, weapons, AI) builds on them — so a sign or convention
+/// (<see cref="MathUtil"/>). These are the leaves of the dependency graph - every other
+/// subsystem (flight, sensors, weapons, AI) builds on them - so a sign or convention
 /// error here silently corrupts the whole sim. The tests pin the heading convention
 /// (0 = north/+Y, increasing clockwise) and the basic vector algebra.
 /// </summary>

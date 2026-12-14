@@ -7,8 +7,8 @@ namespace AirCombat.Core.Tests;
 
 /// <summary>
 /// Tests for the closed-loop BFM controller (<see cref="BfmController"/>, T2.5b). The
-/// controller computes its commands from the live <see cref="BfmState"/> — the geometry
-/// and energy of the engagement — instead of a fixed-duration profile, so these tests
+/// controller computes its commands from the live <see cref="BfmState"/> - the geometry
+/// and energy of the engagement - instead of a fixed-duration profile, so these tests
 /// pin the guidance laws: pursuit/lead/lag aim (the proportional turn and the intercept
 /// lead angle), the climb law, the energy-managed afterburner policy, and the per-maneuver
 /// mapping. The controller is a pure function of its inputs (no RNG, no sim access), so
@@ -60,13 +60,13 @@ public class BfmControllerTests
     public void A_Small_Angle_Off_Turns_Proportionally_Not_At_Max()
     {
         // The reference 10° off the nose, moving with own (no closing, no cross-track):
-        // the turn is TurnGain × the error — well below the max, so a small error turns
+        // the turn is TurnGain x the error - well below the max, so a small error turns
         // gently instead of at full G (the closed loop the open-loop profiles lacked).
         var a = NewAircraft(new Vec3(0, 0, 8_000));
         var pos = new Vec3(Math.Sin(10 * Math.PI / 180), Math.Cos(10 * Math.PI / 180), 0) * 5_000;
         var s = BfmState.Of(a, a.Pos + pos, a.Velocity);
 
-        var expected = BfmController.TurnGain * 10 * Math.PI / 180; // ≈ 0.349 rad/s
+        var expected = BfmController.TurnGain * 10 * Math.PI / 180; // ~ 0.349 rad/s
         var cmds = BfmController.Aim(a, s, leadFactor: 0);
         Assert.Equal(expected, cmds.Turn, 3);
         Assert.True(Math.Abs(cmds.Turn) < BfmController.MaxTurn);
@@ -76,10 +76,10 @@ public class BfmControllerTests
     public void Lead_Aims_Ahead_Of_A_Crossing_Reference()
     {
         // The reference 45° off the nose, crossing the line of sight (zero closing) at
-        // 300 m/s: the intercept lead is Atan2(424, 1) ≈ 90° — aim at its future
+        // 300 m/s: the intercept lead is Atan2(424, 1) ~ 90° - aim at its future
         // position. The three guidance laws must differ: pursuit aims at the current
-        // position (45° error → 1.57 rad/s), lead aims 90° further (saturates at the
-        // max), and lag aims behind (−45° error → −1.57 rad/s).
+        // position (45° error -> 1.57 rad/s), lead aims 90° further (saturates at the
+        // max), and lag aims behind (-45° error -> -1.57 rad/s).
         var a = NewAircraft(new Vec3(0, 0, 8_000)); // facing north
         var s = BfmState.Of(a, new Vec3(3_535.5, 3_535.5, 8_000), new Vec3(300, 0, 0));
 
@@ -88,7 +88,7 @@ public class BfmControllerTests
         Assert.Equal(424.26, s.CrossTrackRate, 1);      // sweeping to the right
 
         var lead = BfmController.LeadAngle(s);
-        Assert.Equal(Math.PI / 2 - Math.Atan(1.0 / 424.26), lead, 6); // ≈ 89.9°
+        Assert.Equal(Math.PI / 2 - Math.Atan(1.0 / 424.26), lead, 6); // ~ 89.9°
 
         var pursuit = BfmController.Aim(a, s, leadFactor: 0);
         var leadCmds = BfmController.Aim(a, s, leadFactor: +1);
@@ -96,14 +96,14 @@ public class BfmControllerTests
 
         Assert.Equal(2.0 * Math.PI / 4, pursuit.Turn, 3);   // 1.57 rad/s
         Assert.Equal(BfmController.MaxTurn, leadCmds.Turn, 6); // saturated
-        Assert.Equal(2.0 * (Math.PI / 4 - lead), lag.Turn, 3); // ≈ −1.57 rad/s
+        Assert.Equal(2.0 * (Math.PI / 4 - lead), lag.Turn, 3); // ~ -1.57 rad/s
     }
 
     [Fact]
     public void A_Fleeing_Reference_Gets_Pure_Pursuit_No_Lead()
     {
         // The reference 45° off the nose, fleeing (negative closing): no intercept
-        // exists, so the lead angle is zero and "lead" degrades to pure pursuit —
+        // exists, so the lead angle is zero and "lead" degrades to pure pursuit -
         // aiming behind a fleeing target would be wrong.
         var a = NewAircraft(new Vec3(0, 0, 8_000));
         var s = BfmState.Of(a, new Vec3(3_535.5, 3_535.5, 8_000), new Vec3(0, 500, 0)); // fleeing north
@@ -123,8 +123,8 @@ public class BfmControllerTests
     {
         var a = NewAircraft(new Vec3(0, 0, 8_000)); // 300 m/s level
 
-        // 45° above: the climb component of a velocity aimed at it is 300·sin(45°) ≈
-        // 212 m/s — clamped to the max.
+        // 45° above: the climb component of a velocity aimed at it is 300*sin(45°) ~
+        // 212 m/s - clamped to the max.
         var above = BfmState.Of(a, new Vec3(0, 5_000, 13_000), a.Velocity);
         Assert.Equal(BfmController.MaxClimb, BfmController.Aim(a, above, 0).Climb, 3);
 
@@ -152,7 +152,7 @@ public class BfmControllerTests
     [Fact]
     public void An_Energy_Poor_Jet_Lights_The_Afterburner_An_Energy_Rich_One_Does_Not()
     {
-        // At 8 km the conventional test airframe's corner speed is ≈ 188 m/s: at 150 m/s
+        // At 8 km the conventional test airframe's corner speed is ~ 188 m/s: at 150 m/s
         // the jet is below it (PsMargin < 0) and at 300 m/s above it (PsMargin > 0).
         var poor = NewAircraft(new Vec3(0, 0, 8_000), speed: 150);
         var rich = NewAircraft(new Vec3(0, 0, 8_000), speed: 300);
@@ -207,12 +207,12 @@ public class BfmControllerTests
     [Fact]
     public void The_Notch_Flies_Perpendicular_And_Holds_The_Beam()
     {
-        // T4.3(d): the notch law — turn toward the away-side beam proportional to how
+        // T4.3(d): the notch law - turn toward the away-side beam proportional to how
         // far the aspect still is from it, then hold it (the radial velocity the radar
         // seeker sees collapses toward zero; the PN command dies with the closing speed).
         var a = NewAircraft(new Vec3(0, 0, 8_000)); // facing north
 
-        // Head-on: π/2 short of the beam — the notch starts as hard as a break (the away
+        // Head-on: π/2 short of the beam - the notch starts as hard as a break (the away
         // side), level, full power (the hold is flown hot, like the break).
         var headOn = BfmState.Of(a, new Vec3(0, 5_000, 8_000), new Vec3(0, -300, 0));
         var c = BfmController.Commands(a, headOn, ManeuverKind.Notch);
@@ -221,17 +221,17 @@ public class BfmControllerTests
         Assert.Equal(1.0, c.Throttle, 6);
         Assert.True(c.Afterburner);
 
-        // Quartering (45° off the nose): proportional — TurnGain·(π/4), not saturated.
+        // Quartering (45° off the nose): proportional - TurnGain*(π/4), not saturated.
         var quarter = BfmState.Of(a, new Vec3(3_535.5, 3_535.5, 8_000), new Vec3(0, -300, 0));
         var cq = BfmController.Commands(a, quarter, ManeuverKind.Notch);
         Assert.Equal(-BfmController.TurnGain * (Math.PI / 4), cq.Turn, 6);
         Assert.True(Math.Abs(cq.Turn) < BfmController.MaxTurn, "a quartering aspect must not saturate");
 
-        // On the beam: hold — wings straight through the notch.
+        // On the beam: hold - wings straight through the notch.
         var beam = BfmState.Of(a, new Vec3(5_000, 0, 8_000), new Vec3(0, -300, 0));
         Assert.Equal(0.0, BfmController.Commands(a, beam, ManeuverKind.Notch).Turn, 6);
 
-        // Past the beam (the missile swinging behind): still hold — never turn back
+        // Past the beam (the missile swinging behind): still hold - never turn back
         // toward the missile.
         var past = BfmState.Of(a, new Vec3(4_045, -2_939, 8_000), new Vec3(0, -300, 0)); // aspect ~126°
         Assert.Equal(0.0, BfmController.Commands(a, past, ManeuverKind.Notch).Turn, 6);
@@ -295,8 +295,8 @@ public class BfmControllerTests
     public void Energy_Maneuvers_Exit_When_The_Speed_Goal_Is_Met()
     {
         // ConvModel: MaxSpeed 590, stall 130. The DoEngage merge yo-yo fires at
-        // > 0.8·MaxSpeed (= 472); the DoEvade shed at > 0.7·MaxSpeed (= 413); the gain
-        // (low yo-yo / extension) at < 1.5·stall (= 195). Each exit is the complement of
+        // > 0.8*MaxSpeed (= 472); the DoEvade shed at > 0.7*MaxSpeed (= 413); the gain
+        // (low yo-yo / extension) at < 1.5*stall (= 195). Each exit is the complement of
         // its trigger, so a finished maneuver is not re-started on the next tick.
         var fast = NewAircraft(new Vec3(0, 0, 8_000), speed: 500);
         var moderate = NewAircraft(new Vec3(0, 0, 8_000), speed: 470);
@@ -326,7 +326,7 @@ public class BfmControllerTests
     {
         var a = NewAircraft(new Vec3(0, 0, 8_000)); // facing north
         // The threat started on the right beam (+90°). After a 90° left turn it is due
-        // behind (+180°): the aspect has rotated 90° — the turn has paid off.
+        // behind (+180°): the aspect has rotated 90° - the turn has paid off.
         var start = State(2_000, Math.PI / 2);
         var onBeam = State(2_500, Math.PI / 2 + 0.3);  // 17° of rotation: not yet
         var behind = State(3_000, Math.PI);            // 90° of rotation: exit
@@ -355,7 +355,7 @@ public class BfmControllerTests
         // The notch (T4.3(d)) does *not* exit on a range opening: its job is to hold the
         // beam while the missile lives (the safety cap bounds a single hold, and the pilot
         // re-selects it while the threat persists), so a transient range opening while the
-        // missile is still inbound must not end it — the missile behind (the swing-around,
+        // missile is still inbound must not end it - the missile behind (the swing-around,
         // pinned above) is the honest resolution.
         Assert.False(BfmController.ShouldExit(a, opened, ManeuverKind.Notch, 0, start));
     }
@@ -364,7 +364,7 @@ public class BfmControllerTests
     public void Attack_Maneuvers_Exit_When_The_Pass_Is_Flown_Through_Or_The_Target_Leaves()
     {
         var a = NewAircraft(new Vec3(0, 0, 8_000));
-        // On solution (aim error 0: the reference ahead, no cross-track) at 800 m — the
+        // On solution (aim error 0: the reference ahead, no cross-track) at 800 m - the
         // pass is developing: no exit.
         var onSolution = State(800, 0.0, closing: 300);
         foreach (var kind in new[] { ManeuverKind.HighSideGunsPass, ManeuverKind.BarrelRollAttack,
@@ -375,7 +375,7 @@ public class BfmControllerTests
         var through = State(400, 0.0, closing: 300);
         Assert.True(BfmController.ShouldExit(a, through, ManeuverKind.HighSideGunsPass, 0, onSolution));
 
-        // The target has left the solution (aim error > 28°): exit — pursuit re-converges.
+        // The target has left the solution (aim error > 28°): exit - pursuit re-converges.
         var left = State(800, 0.6, closing: 300);
         Assert.True(BfmController.ShouldExit(a, left, ManeuverKind.BarrelRollAttack, 0, onSolution));
     }

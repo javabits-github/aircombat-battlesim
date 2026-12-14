@@ -50,7 +50,7 @@ public sealed class MapFile
         public string Type { get; set; } = "flat";
 
         /// <summary>
-        /// For heightmap: the elevation grid in meters, <c>[y][x]</c> — each outer array
+        /// For heightmap: the elevation grid in meters, <c>[y][x]</c> - each outer array
         /// is a row (a y-slice) and each inner array runs along x. All rows must have the
         /// same length. (X1: <see cref="HeightmapTerrain"/> samples this as [y][x].)
         /// </summary>
@@ -67,7 +67,7 @@ public sealed class MapFile
     /// <summary>
     /// Convert this JSON file into a runtime <see cref="BattleArea"/>. The base coordinates
     /// must have at least 2 elements (a short array fails with a descriptive error instead
-    /// of an IndexOutOfRangeException deep in ToBattleArea — X9). T3.4(e): the map's size
+    /// of an IndexOutOfRangeException deep in ToBattleArea - X9). T3.4(e): the map's size
     /// must be positive (a zero/negative box would put every unit out of bounds), and a
     /// heightmap's cell size must be positive (a zero cell size would divide by zero in the
     /// bilinear sampler).

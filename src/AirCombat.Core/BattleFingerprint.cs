@@ -12,7 +12,7 @@ namespace AirCombat.Core;
 /// Linux regardless of the machine's culture or ulp-level floating-point drift.
 ///
 /// <para>The fingerprint captures two things: the <b>shape</b> of the battle (the sequence
-/// of event types — exact enums, so culture- and float-independent) and the <b>durable
+/// of event types - exact enums, so culture- and float-independent) and the <b>durable
 /// outcome</b> (every aircraft / ground / ship, sorted by id, with its alive status and
 /// 1 m-rounded position) plus the headline result. Transient projectiles (missiles,
 /// bullets) are excluded from the state part: their activity is already in the event
@@ -36,7 +36,7 @@ public static class BattleFingerprint
         var sb = new StringBuilder(4096);
 
         // 1. The shape of the battle: the sequence of event types as their ordinal values.
-        //    Exact enums — no culture, no floating point — so this part is bit-stable
+        //    Exact enums - no culture, no floating point - so this part is bit-stable
         //    across platforms. Any added / removed / reordered event changes the hash.
         sb.Append('E');
         foreach (var e in sim.Events)

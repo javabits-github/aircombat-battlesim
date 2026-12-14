@@ -35,7 +35,7 @@ public readonly record struct EditorSelection(EditorUnitKind Kind, int Index);
 /// </summary>
 public sealed class EditorSquadron
 {
-    /// <summary>Squadron name (the aircraft callsigns derive from it: "<c>Name 1</c>", …).</summary>
+    /// <summary>Squadron name (the aircraft callsigns derive from it: "<c>Name 1</c>", ...).</summary>
     public string Name { get; set; } = "Flight";
     /// <summary>Which side the squadron fights for.</summary>
     public Faction Faction { get; set; } = Faction.Blue;
@@ -45,9 +45,9 @@ public sealed class EditorSquadron
     public int Count { get; set; } = 4;
     /// <summary>Pilot skill 0..1.</summary>
     public double Skill { get; set; } = 0.55;
-    /// <summary>Ground-plane X (east, meters) — the drag target.</summary>
+    /// <summary>Ground-plane X (east, meters) - the drag target.</summary>
     public double X { get; set; }
-    /// <summary>Ground-plane Y (north, meters) — the drag target.</summary>
+    /// <summary>Ground-plane Y (north, meters) - the drag target.</summary>
     public double Y { get; set; }
     /// <summary>The start altitude (meters, Z).</summary>
     public double Altitude { get; set; } = 8_000;
@@ -70,9 +70,9 @@ public sealed class EditorGroundUnit
     public string Name { get; set; } = "Unit";
     /// <summary>Which side the unit belongs to.</summary>
     public Faction Faction { get; set; } = Faction.Blue;
-    /// <summary>Ground-plane X (east, meters) — the drag target.</summary>
+    /// <summary>Ground-plane X (east, meters) - the drag target.</summary>
     public double X { get; set; }
-    /// <summary>Ground-plane Y (north, meters) — the drag target.</summary>
+    /// <summary>Ground-plane Y (north, meters) - the drag target.</summary>
     public double Y { get; set; }
     /// <summary>Radar or SAM site.</summary>
     public GroundUnitKind Kind { get; set; } = GroundUnitKind.SamSite;
@@ -95,9 +95,9 @@ public sealed class EditorShip
     public string Name { get; set; } = "Ship";
     /// <summary>Which side the ship belongs to.</summary>
     public Faction Faction { get; set; } = Faction.Blue;
-    /// <summary>Ground-plane X (east, meters) — the drag target.</summary>
+    /// <summary>Ground-plane X (east, meters) - the drag target.</summary>
     public double X { get; set; }
-    /// <summary>Ground-plane Y (north, meters) — the drag target.</summary>
+    /// <summary>Ground-plane Y (north, meters) - the drag target.</summary>
     public double Y { get; set; }
     /// <summary>Heading in degrees (0 = north, clockwise; the UI edits degrees,
     /// <see cref="ScenarioEditor.BuildScenario"/> converts to the spec's radians).</summary>
@@ -118,7 +118,7 @@ public sealed class EditorShip
 /// </summary>
 public sealed class EditorCivilian
 {
-    /// <summary>Callsign prefix (the aircraft are "<c>Name 1</c>", "<c>Name 2</c>", …).</summary>
+    /// <summary>Callsign prefix (the aircraft are "<c>Name 1</c>", "<c>Name 2</c>", ...).</summary>
     public string Name { get; set; } = "Traffic";
     /// <summary>Which side the traffic belongs to (attribution only).</summary>
     public Faction Faction { get; set; } = Faction.Blue;
@@ -126,9 +126,9 @@ public sealed class EditorCivilian
     public AircraftModel Model { get; set; } = null!;
     /// <summary>How many aircraft to field.</summary>
     public int Count { get; set; } = 1;
-    /// <summary>Ground-plane X (east, meters) — the drag target.</summary>
+    /// <summary>Ground-plane X (east, meters) - the drag target.</summary>
     public double X { get; set; }
-    /// <summary>Ground-plane Y (north, meters) — the drag target.</summary>
+    /// <summary>Ground-plane Y (north, meters) - the drag target.</summary>
     public double Y { get; set; }
     /// <summary>The transit altitude (meters, Z).</summary>
     public double Altitude { get; set; } = 9_000;
@@ -139,7 +139,7 @@ public sealed class EditorCivilian
 }
 
 /// <summary>
-/// K2 — the scenario editor's state and logic: the placements and options a user builds
+/// K2 - the scenario editor's state and logic: the placements and options a user builds
 /// in the web viewer, as pure data and pure functions (no Razor, no browser) so the whole
 /// editor is unit-testable, following the repo's MapView/MapProjection pattern (the state
 /// and math here; the component keeps only the mouse bookkeeping and the JS-interop calls).
@@ -148,13 +148,13 @@ public sealed class EditorCivilian
 /// (with loadout overrides and Move waypoints), ground units, ships, and civilian traffic,
 /// plus the battle options (era, seed, IFF, launch/sensor gates). <see cref="BuildScenario"/>
 /// assembles those into the real spec types the simulation consumes, and the export is
-/// <c>ScenarioLoader.ToJson</c> — the same scenario JSON format the core loader reads, so
+/// <c>ScenarioLoader.ToJson</c> - the same scenario JSON format the core loader reads, so
 /// an exported file round-trips to the same battle. Weather is not editor-settable (the
-/// format carries clear only — every canonical scenario is clear).</para>
+/// format carries clear only - every canonical scenario is clear).</para>
 ///
 /// <para>Dragging works in two spaces: the component converts a mouse position to view
 /// (SVG user-space) coordinates via the DOM, <see cref="HitTest"/> finds the unit under
-/// the cursor in that space (screen-constant pick radius, correct at every zoom — the
+/// the cursor in that space (screen-constant pick radius, correct at every zoom - the
 /// aircraft symbols are drawn lifted by their altitude, and the hit test projects them
 /// where they are drawn), and <see cref="MoveTo"/> takes the world position back (with
 /// the altitude compensation the component computes) and clamps it to the map bounds.</para>
@@ -296,7 +296,7 @@ public sealed class ScenarioEditor
     };
 
     /// <summary>
-    /// The altitude (meters) the unit's symbol is drawn at — the squadron's/civilian's
+    /// The altitude (meters) the unit's symbol is drawn at - the squadron's/civilian's
     /// flight altitude, 0 for ground units and ships. The drag uses it to keep the symbol
     /// under the cursor (the isometric projection lifts it straight up by this amount).
     /// </summary>
@@ -313,7 +313,7 @@ public sealed class ScenarioEditor
     /// The unit under a view (SVG user-space) point, or null: the nearest symbol whose
     /// projected position is within <paramref name="radiusView"/> view units of
     /// (<paramref name="viewX"/>, <paramref name="viewY"/>). Aircraft are hit-tested
-    /// where they are drawn (lifted by their altitude), ahead of the ground/ship layer —
+    /// where they are drawn (lifted by their altitude), ahead of the ground/ship layer -
     /// the same draw order the renderer uses, so the topmost symbol wins. The radius is
     /// in view units (screen-constant): the pick feels the same at every zoom.
     /// </summary>
@@ -366,9 +366,9 @@ public sealed class ScenarioEditor
     /// <summary>
     /// The world (ground-plane) position under a view-space cursor point, for a symbol
     /// drawn at <paramref name="altitude"/>: the isometric projection lifts the symbol
-    /// straight up by <c>altitude × view-units-per-meter</c>, so the ground point the
+    /// straight up by <c>altitude x view-units-per-meter</c>, so the ground point the
     /// user is really pointing at (the one that keeps the symbol under the cursor) sits
-    /// that much lower on screen. This is the drag's coordinate conversion — feeding the
+    /// that much lower on screen. This is the drag's coordinate conversion - feeding the
     /// result to <see cref="MoveTo"/> makes a lifted symbol follow the mouse exactly.
     /// </summary>
     public static (double X, double Y) WorldUnderCursor(MapProjection proj, double viewX, double viewY, double altitude) =>
@@ -376,7 +376,7 @@ public sealed class ScenarioEditor
 
     /// <summary>
     /// Move the selected unit to a world (ground-plane) position, clamped to the map
-    /// bounds ([0, width] × [0, depth]). The altitude is unchanged (the component already
+    /// bounds ([0, width] x [0, depth]). The altitude is unchanged (the component already
     /// applied the drag's altitude compensation when it converted the cursor to world).
     /// </summary>
     public void MoveTo(EditorSelection sel, double x, double y, double mapWidth, double mapDepth)
@@ -405,7 +405,7 @@ public sealed class ScenarioEditor
     }
 
     /// <summary>
-    /// Clamp every unit into the (possibly new) map bounds — called when the editor
+    /// Clamp every unit into the (possibly new) map bounds - called when the editor
     /// switches maps, so a placement designed for one box stays inside the next.
     /// </summary>
     public void ClampAll(double mapWidth, double mapDepth)
@@ -416,13 +416,13 @@ public sealed class ScenarioEditor
         foreach (var c in Civilians) { c.X = Math.Clamp(c.X, 0, mapWidth); c.Y = Math.Clamp(c.Y, 0, mapDepth); }
     }
 
-    // --- Build: the editor state → the real scenario ------------------------------------
+    // --- Build: the editor state -> the real scenario ------------------------------------
 
     /// <summary>
     /// Assemble the editor state into a runnable-shaped <see cref="Scenario"/>. The map
-    /// is the caller's resolved area (null = the era default — the same convention the
+    /// is the caller's resolved area (null = the era default - the same convention the
     /// viewer's map selector uses) and <paramref name="missiles"/> the battle's missile
-    /// catalog (the airframes' default loadouts and the SAM sites resolve against it —
+    /// catalog (the airframes' default loadouts and the SAM sites resolve against it -
     /// the editor's own loadout overrides hold types from this same catalog). The specs
     /// are the core's own types, so <see cref="Scenario.Build"/> consumes them unchanged
     /// and the export (<c>ScenarioLoader.ToJson</c>) is a true round-trip.

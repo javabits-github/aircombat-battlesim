@@ -13,7 +13,7 @@ namespace AirCombat.Core.Weapons;
 ///
 /// <para><b>Pure and testable.</b> Every method is a static function of its inputs (a
 /// <see cref="MissileType"/>, a <see cref="Missile"/>, a <see cref="Weather"/>, and
-/// scalars) — no RNG, no hidden state — so it preserves the sim's determinism and can be
+/// scalars) - no RNG, no hidden state - so it preserves the sim's determinism and can be
 /// unit-tested in isolation.</para>
 ///
 /// <para><b>Backward compatible.</b> A <see cref="MissileType"/> without the energy fields
@@ -32,7 +32,7 @@ internal static class MissileAero
 
     /// <summary>
     /// Induced-drag factor (dimensionless): the lift-induced drag coefficient is
-    /// <c>K·cl²</c>. A missile has a low wing aspect ratio, so this is larger than an
+    /// <c>K*cl^2</c>. A missile has a low wing aspect ratio, so this is larger than an
     /// aircraft's. It is a lumped constant (not per-missile data) for now; T2.1d may make it
     /// a data field if calibration needs per-type tuning.
     /// </summary>
@@ -52,7 +52,7 @@ internal static class MissileAero
     /// The missile's mass (kg) at a given age: the launch mass minus the propellant burned
     /// so far. The propellant burns at a constant rate over the total burn time, so the mass
     /// falls linearly from <see cref="MissileType.LaunchMass"/> to the dry mass
-    /// (<c>LaunchMass − PropellantMass</c>) at burnout and stays there.
+    /// (<c>LaunchMass - PropellantMass</c>) at burnout and stays there.
     /// </summary>
     public static double MassAt(MissileType t, double age)
     {
@@ -97,17 +97,17 @@ internal static class MissileAero
     /// The wave-drag fraction: the extra drag (as a multiple of <c>Cd0</c>) from the
     /// transonic/supersonic wave drag, shaped like a real slender body's (T4.1a). Zero
     /// below Mach 0.8, it rises through the transonic drag-divergence region to a peak
-    /// (2× <c>Cd0</c>) near Mach 1.1, then — the key physical feature — <b>decays</b> back
-    /// toward a plateau (1.5× <c>Cd0</c>) as the shock system stabilizes well above Mach 1,
+    /// (2x <c>Cd0</c>) near Mach 1.1, then - the key physical feature - <b>decays</b> back
+    /// toward a plateau (1.5x <c>Cd0</c>) as the shock system stabilizes well above Mach 1,
     /// settling there by ~Mach 2.5 and holding. This is what makes a fast missile pay a
     /// real drag penalty near Mach 1 while coasting at a *lower* supersonic drag than the
-    /// old curve (which rose to 2× <c>Cd0</c> and held it): a missile that burns off to
+    /// old curve (which rose to 2x <c>Cd0</c> and held it): a missile that burns off to
     /// Mach 2+ keeps ~half the wave penalty, so it bleeds less speed on a long coast and
     /// is still fast enough to track its target in the terminal phase.
     ///
     /// <para>T4.2a: the shape is the shared
     /// <see cref="FlightModel.WaveDragFraction"/>, anchored on the missile's critical
-    /// Mach (0.8 — a slender body diverges later than an aircraft wing); the values are
+    /// Mach (0.8 - a slender body diverges later than an aircraft wing); the values are
     /// exactly the T4.1a ones (peak at 1.1, plateau by 2.5).</para>
     /// </summary>
     internal static double WaveDragFraction(double mach) => FlightModel.WaveDragFraction(mach, 0.8);
@@ -118,7 +118,7 @@ internal static class MissileAero
     /// The drag force (N) at a given speed, altitude, age and load factor: the dynamic
     /// pressure times the reference area times the drag coefficient. The coefficient is the
     /// zero-lift drag (scaled by the Mach wave-drag factor) plus the lift-induced drag from
-    /// the turn (<c>K·cl²</c>, with the lift coefficient bounded by <see cref="MissileType.ClMax"/>).
+    /// the turn (<c>K*cl^2</c>, with the lift coefficient bounded by <see cref="MissileType.ClMax"/>).
     /// The lift estimate uses the missile's <b>current</b> mass at <paramref name="age"/>
     /// (T4.1a): a missile that has burned its propellant is lighter, so the same load factor
     /// needs less lift (a lower <c>cl</c>) and pays less induced drag than it would at
@@ -132,9 +132,9 @@ internal static class MissileAero
         var rho = FlightModel.AirDensity(altitude, weather.SeaLevelDensity);
         var q = 0.5 * rho * speed * speed;
         var mach = speed / SpeedOfSound(altitude);
-        var mass = MassAt(t, age); // the current mass (T4.1a): lighter after burnout → less induced drag for the same load
+        var mass = MassAt(t, age); // the current mass (T4.1a): lighter after burnout -> less induced drag for the same load
         // The lift coefficient for the current load factor, bounded by ClMax (a missile
-        // cannot generate more lift than its max coefficient — this is the aero-g limit).
+        // cannot generate more lift than its max coefficient - this is the aero-g limit).
         var cl = Math.Min(t.ClMax, loadFactor * mass * FlightModel.G / Math.Max(1.0, q * t.ReferenceArea));
         var cd = t.Cd0 * (1.0 + WaveDragFraction(mach)) + KInduced * cl * cl;
         return q * t.ReferenceArea * cd;
@@ -144,17 +144,17 @@ internal static class MissileAero
 
     /// <summary>
     /// The available aero g (the maximum load factor the missile can sustain, in g) at a
-    /// given speed, altitude and age: <c>q·S·ClMax / (m·g₀)</c>. At high altitude (low
+    /// given speed, altitude and age: <c>q*S*ClMax / (m*g_0)</c>. At high altitude (low
     /// dynamic pressure) or low speed this falls below the design <see cref="MissileType.MaxTurnG"/>,
-    /// so the missile cannot turn as hard — the physical "F-pole" / energy limit that a real
+    /// so the missile cannot turn as hard - the physical "F-pole" / energy limit that a real
     /// missile hits. The turn is clamped to <c>min(MaxTurnG, aeroG)</c>. The mass is the
     /// missile's <b>current</b> mass at <paramref name="age"/> (T4.1a): a missile that has
     /// burned its propellant is lighter, so the same dynamic pressure supports more g.
     ///
-    /// <para>The result is a load factor in g (not m/s²): it is compared directly against
+    /// <para>The result is a load factor in g (not m/s^2): it is compared directly against
     /// <see cref="MissileType.MaxTurnG"/> (also in g), so both sides of the clamp share a
     /// unit. Dividing by <see cref="FlightModel.G"/> is what makes the altitude/speed
-    /// falloff actually bind — without it the raw <c>q·S·ClMax/m</c> (m/s²) numerically
+    /// falloff actually bind - without it the raw <c>q*S*ClMax/m</c> (m/s^2) numerically
     /// exceeds MaxTurnG almost everywhere and the clamp would be a no-op.</para>
     /// </summary>
     public static double AeroG(MissileType t, double speed, double altitude, double age, Weather weather)
@@ -162,27 +162,27 @@ internal static class MissileAero
         if (!HasEnergyModel(t)) return t.MaxTurnG; // legacy: the design limit is the only limit
         var rho = FlightModel.AirDensity(altitude, weather.SeaLevelDensity);
         var q = 0.5 * rho * speed * speed;
-        var mass = MassAt(t, age); // the current mass (T4.1a): lighter after burnout → more available g
+        var mass = MassAt(t, age); // the current mass (T4.1a): lighter after burnout -> more available g
         return q * t.ReferenceArea * t.ClMax / (mass * FlightModel.G);
     }
 
     /// <summary>
     /// The maximum <i>sustained</i> load factor (F2): the largest n such that the drag at
-    /// that load balances the thrust — the missile analogue of
+    /// that load balances the thrust - the missile analogue of
     /// <see cref="FlightModel.SustainedLoadFactor"/> (T4.2c). Induced drag at load n is
-    /// <c>K·(m·g·n)²/(q·S)</c>, so <c>T = D0 + K·(m·g)²·n²/(q·S)</c> →
-    /// <c>n = √(max(0, T−D0)·q·S/(K·(m·g)²))</c>, capped by the design limit and floored
-    /// at 1g — the same floor and rationale as the aircraft's (below the thrust-drag
+    /// <c>K*(m*g*n)^2/(q*S)</c>, so <c>T = D0 + K*(m*g)^2*n^2/(q*S)</c> ->
+    /// <c>n = √(max(0, T-D0)*q*S/(K*(m*g)^2))</c>, capped by the design limit and floored
+    /// at 1g - the same floor and rationale as the aircraft's (below the thrust-drag
     /// equilibrium the "sustained" limit degenerates to the low-authority regime).
     ///
     /// <para><b>The energy-aware turn budget.</b> The aero-g limit is an <i>instantaneous</i>
     /// ceiling (the air can support this much lift this instant); it says nothing about
-    /// whether the missile can <i>pay</i> for a sustained turn — induced drag scales with
-    /// n², so a commitment flown at the limit bleeds speed at hundreds of m/s² (F2's
-    /// measured beam failure: a 90° commit cost 1372 → 124 m/s and expired 7 km short).
-    /// The sustained limit is what the guidance can afford: boost — the motor pays for a
-    /// hard turn (the design cap binds); sustain — the budget is what the thrust balances,
-    /// so the missile holds speed while it commits; coast — thrust is gone and the 1g
+    /// whether the missile can <i>pay</i> for a sustained turn - induced drag scales with
+    /// n^2, so a commitment flown at the limit bleeds speed at hundreds of m/s^2 (F2's
+    /// measured beam failure: a 90° commit cost 1372 -> 124 m/s and expired 7 km short).
+    /// The sustained limit is what the guidance can afford: boost - the motor pays for a
+    /// hard turn (the design cap binds); sustain - the budget is what the thrust balances,
+    /// so the missile holds speed while it commits; coast - thrust is gone and the 1g
     /// floor binds, and the kinetic reserve is spent by the terminal dash (a short burst
     /// the instantaneous aero-g cap governs) instead of a sustained midcourse commitment
     /// that would bleed the missile out. The mass is the current mass (T4.1a), the thrust
@@ -206,7 +206,7 @@ internal static class MissileAero
 
     /// <summary>
     /// Step the missile's speed by one physics step: integrate the energy equation
-    /// <c>dv/dt = (T − D)/m − g·sin(γ)</c> (thrust minus drag minus the gravity component
+    /// <c>dv/dt = (T - D)/m - g*sin(γ)</c> (thrust minus drag minus the gravity component
     /// along the flight path) and cap the result at the missile's peak speed. The velocity
     /// direction is preserved (the turn is set by <c>Steer</c>); only the magnitude changes.
     /// A no-op for a missile without the energy model (the legacy constant-speed model).
@@ -214,7 +214,7 @@ internal static class MissileAero
     /// <para>The speed cap is the missile's peak speed: <c>max(Type.Speed, LaunchSpeed)</c>.
     /// An air-launched missile inherits the launcher's velocity and its motor boosts it to
     /// the design max, so its peak is the launch speed when that exceeds the design max
-    /// (a fast launcher) — it then decays under drag from that peak. A missile launched
+    /// (a fast launcher) - it then decays under drag from that peak. A missile launched
     /// below its design max boosts up to the design max (the cap) before decaying. The
     /// cap is a ceiling the motor can hold, not a snap: the energy equation runs every
     /// step and only the ceiling is clamped.</para>
@@ -240,7 +240,7 @@ internal static class MissileAero
     /// <summary>
     /// Whether the missile is out of energy: its propellant is exhausted <b>and</b> its
     /// speed has fallen below <see cref="SpeedFloor"/>. This is the physical end condition
-    /// that replaces the legacy range timer — a missile that still has propellant (or is
+    /// that replaces the legacy range timer - a missile that still has propellant (or is
     /// still flying fast) is not exhausted, even if it has flown a long way.
     /// </summary>
     public static bool IsExhausted(Missile m)

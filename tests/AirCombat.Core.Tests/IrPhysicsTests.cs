@@ -32,7 +32,7 @@ public class IrPhysicsTests
     [Fact]
     public void The_Aspect_Factor_Is_Monotonic_From_Front_To_Rear()
     {
-        // Sweeping from nose-on to dead astern the signature must only heat up — a dip
+        // Sweeping from nose-on to dead astern the signature must only heat up - a dip
         // would let a target "hide" at some aspect and reappear at the next.
         var prev = IrPhysics.AspectFactor(0);
         for (var a = 0.01; a <= Math.PI + 1e-9; a += 0.01)
@@ -78,8 +78,8 @@ public class IrPhysicsTests
     {
         // The signature aspect is the angle between the target's heading and the bearing
         // from the target to the observer. A target flying north (heading 0): an observer
-        // dead ahead of it (north) reads 0 — the cold nose faces the observer; dead astern
-        // (south) reads ±π — the exhaust plume faces the observer; abeam reads ±π/2.
+        // dead ahead of it (north) reads 0 - the cold nose faces the observer; dead astern
+        // (south) reads +/-π - the exhaust plume faces the observer; abeam reads +/-π/2.
         var target = new Vec3(0, 0, 8_000);
         const double heading = 0.0; // north
         Assert.Equal(0.0, IrPhysics.SignatureAspect(target + new Vec3(0, 1_000, 0), target, heading), 9);
@@ -105,12 +105,12 @@ public class IrPhysicsTests
         // T4.3(b): the seeker's lock range is the best-aspect (rear) range times the
         // target's IR signature strength and the weather factor.
         const double Lock = 4_000;
-        Assert.Equal(1_600, IrPhysics.SeekerLockRange(Lock, 0.0, 1.0), 9);         // nose-on: 0.4×
-        Assert.Equal(2_800, IrPhysics.SeekerLockRange(Lock, Math.PI / 2, 1.0), 9); // abeam: 0.7×
-        Assert.Equal(4_000, IrPhysics.SeekerLockRange(Lock, Math.PI, 1.0), 9);     // astern: 1.0×
+        Assert.Equal(1_600, IrPhysics.SeekerLockRange(Lock, 0.0, 1.0), 9);         // nose-on: 0.4x
+        Assert.Equal(2_800, IrPhysics.SeekerLockRange(Lock, Math.PI / 2, 1.0), 9); // abeam: 0.7x
+        Assert.Equal(4_000, IrPhysics.SeekerLockRange(Lock, Math.PI, 1.0), 9);     // astern: 1.0x
         Assert.Equal(3_200, IrPhysics.SeekerLockRange(Lock, Math.PI, 0.8), 9);     // weather scales linearly
         // Monotonic from front to rear: the lock range only grows as the hot side swings
-        // around — a dip would let an aspect "hide" at one range and reappear at the next.
+        // around - a dip would let an aspect "hide" at one range and reappear at the next.
         var prev = IrPhysics.SeekerLockRange(Lock, 0.0, 1.0);
         for (var a = 0.01; a <= Math.PI + 1e-9; a += 0.01)
         {

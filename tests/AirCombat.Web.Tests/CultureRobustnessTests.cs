@@ -6,7 +6,7 @@ namespace AirCombat.Web.Tests;
 
 /// <summary>
 /// T3.4(f): the web viewer renders in the user's browser, whose culture may be
-/// comma-decimal — where "123,4" inside an SVG coordinate parses as two numbers and
+/// comma-decimal - where "123,4" inside an SVG coordinate parses as two numbers and
 /// silently breaks the geometry (and where the existing tests' invariant-culture
 /// round-trips would fail). These tests pin that every SVG/tooltip/event string the
 /// viewer emits is byte-identical under a comma-decimal culture (de-DE) and the
@@ -95,7 +95,7 @@ public class CultureRobustnessTests
             MapWidth = 40_000, MapDepth = 40_000,
             Entities = new[]
             {
-                // A high jet (altitude ≥ 1000 m forces digit grouping in de-DE) at a
+                // A high jet (altitude >= 1000 m forces digit grouping in de-DE) at a
                 // fractional heading, plus a ground station and a ship.
                 new EntityData { Id = 1, Kind = (int)EntityKind.Aircraft, Name = "Viper 1", Faction = 0,
                     X = 12_345.6, Y = 20_000, Z = 12_345, Alive = true, Heading = 1.234, Airspeed = 612.5 },

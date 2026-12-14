@@ -46,7 +46,7 @@ public class SpatialWeatherSimTests
     {
         // The backward-compatibility invariant at the sim level: with a spatially constant
         // weather the field is constant, so the position-aware lookup returns the global
-        // weather itself (the same object, no allocation) at any position — existing
+        // weather itself (the same object, no allocation) at any position - existing
         // battles read exactly what they always read.
         var sim = NewSim(weather: Weather.Clear());
         foreach (var pos in new[]
@@ -102,7 +102,7 @@ public class SpatialWeatherSimTests
     {
         // The HUD / TacView / battle-start-event consumers read the global weather object:
         // with a front (and shear) present it still reports the reference conditions,
-        // annotated with markers — not the local conditions at any one point.
+        // annotated with markers - not the local conditions at any one point.
         var sim = NewSim(weather: Weather.FrontalPassage(40_000));
         Assert.Contains("front", sim.Weather.Summary);
         Assert.Contains("shear", sim.Weather.Summary);

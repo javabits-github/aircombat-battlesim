@@ -7,14 +7,14 @@ using static AirCombat.Core.Tests.SimFixture;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// Tests for K4 — the after-action report. The AAR is a pure observer over the battle's
+/// Tests for K4 - the after-action report. The AAR is a pure observer over the battle's
 /// diagnostic records (<see cref="BattleSimulation.ShotRecords"/>,
 /// <see cref="BattleSimulation.Events"/>): the stats layer reuses the validation
-/// harness's own measurement (<see cref="EngagementOutcome.FromSimulation"/> — kills /
+/// harness's own measurement (<see cref="EngagementOutcome.FromSimulation"/> - kills /
 /// crashes / landed, per-weapon Pk, gate agreement, the exchange ratio), and the
 /// player-facing layer resolves the kill timeline's participants to names and snapshots
 /// the event stream. These tests pin the contract on synthesized fixtures (a kill shot +
-/// one tick — the end-to-end result) and on the measurement's tallies, and the purity
+/// one tick - the end-to-end result) and on the measurement's tallies, and the purity
 /// (no mutation, no RNG draw, point-in-time snapshot).
 /// </summary>
 public class AarReportTests
@@ -30,7 +30,7 @@ public class AarReportTests
         sim.Aircraft.Add(blue);
         sim.Aircraft.Add(red);
 
-        // A synthesized kill: Blue's AIM-120D destroys Red at t = 5.0 s — through the
+        // A synthesized kill: Blue's AIM-120D destroys Red at t = 5.0 s - through the
         // no-escape gate (GatePredictedHit), so the gate/flyout agreement is exercised too.
         sim.ShotRecords.Add(new Shot(
             Time: 5.0, WeaponName: "AIM-120D",
@@ -42,7 +42,7 @@ public class AarReportTests
         sim.RaiseEvent(SimEventType.Radio, "Bandit, six o'clock!");
 
         // One tick: the battle-end check sees Red wiped (no jets flying) and labels the
-        // end by the kill convention — Blue wins.
+        // end by the kill convention - Blue wins.
         sim.Tick(0.1);
         Assert.True(sim.BattleOver);
 
@@ -55,7 +55,7 @@ public class AarReportTests
         Assert.True(aar.BattleOver);
         Assert.Equal("Blue wins", aar.Result);
 
-        // The kill timeline — participants resolved to names (the fixture callsigns are
+        // The kill timeline - participants resolved to names (the fixture callsigns are
         // the faction names).
         var kill = Assert.Single(aar.Kills);
         Assert.Equal(5.0, kill.Time, 6);
@@ -68,7 +68,7 @@ public class AarReportTests
         Assert.Equal(Faction.Red, kill.TargetFaction);
         Assert.False(kill.Decoyed);
 
-        // The tally — the validation harness's measurement, reused (the d2 convention:
+        // The tally - the validation harness's measurement, reused (the d2 convention:
         // BlueKills = Red aircraft destroyed by Blue).
         Assert.Equal(1, aar.Outcome.BlueKills);
         Assert.Equal(0, aar.Outcome.RedKills);
@@ -82,7 +82,7 @@ public class AarReportTests
         Assert.Equal(1, weapon.GateReached); // a kill reached the gate
         Assert.Equal(1.0, weapon.Pk, 6);
 
-        // The event stream — a point-in-time snapshot: the radio call raised before the
+        // The event stream - a point-in-time snapshot: the radio call raised before the
         // tick and the battle-over wipeout the tick raised.
         Assert.Equal(sim.Events.Count, aar.Events.Count);
         Assert.Contains(aar.Events, e => e.Type == SimEventType.Radio && e.Message == "Bandit, six o'clock!");
@@ -100,7 +100,7 @@ public class AarReportTests
         sim.RaiseEvent(SimEventType.Info, "battle start");
 
         // The state before: fingerprint (the battle's shape + durable outcome) and the
-        // record counts — none of it may move when the report is built.
+        // record counts - none of it may move when the report is built.
         var before = BattleFingerprint.Of(sim);
         var shotsBefore = sim.ShotRecords.Count;
         var eventsBefore = sim.Events.Count;
@@ -130,7 +130,7 @@ public class AarReportTests
             sim.Aircraft.Add(a);
 
         // One kill (Blue's missile on Red), one damaging hit that wounds and survives
-        // (Red's gun on Blue — a hit, not a kill), and one fuze miss. The crash is a dead
+        // (Red's gun on Blue - a hit, not a kill), and one fuze miss. The crash is a dead
         // jet no kill shot names; the landed jet is alive and landed (safe, not a loss).
         sim.ShotRecords.Add(new Shot(5.0, "AIM-120D", blue.Id, Faction.Blue, redVictim.Id, Faction.Red,
             ShotOutcome.Kill, Decoyed: false, GatePredictedHit: false, ClosestApproach: 1.0));
@@ -138,7 +138,7 @@ public class AarReportTests
             ShotOutcome.Hit, Decoyed: false, GatePredictedHit: false, ClosestApproach: 0.5));
         sim.ShotRecords.Add(new Shot(7.0, "AIM-120D", blue.Id, Faction.Blue, redVictim.Id, Faction.Red,
             ShotOutcome.Miss, Decoyed: true, GatePredictedHit: false, ClosestApproach: 30.0));
-        FlightModel.Destroy(redVictim, "test"); // the kill shot's victim — the entity follows the record
+        FlightModel.Destroy(redVictim, "test"); // the kill shot's victim - the entity follows the record
         FlightModel.Destroy(blueCrash, "terrain");
         redLanded.Landed = true;
 
@@ -162,7 +162,7 @@ public class AarReportTests
         var gun = aar.Outcome.Weapons["gun"];
         Assert.Equal(1, gun.Shots);
         Assert.Equal(0, gun.Kills);
-        Assert.Equal(1, gun.DamagingHits);     // the wounding hit — live, not dead
+        Assert.Equal(1, gun.DamagingHits);     // the wounding hit - live, not dead
 
         // The kill timeline: only the kill shot (the hit and the miss are not kills).
         var kill = Assert.Single(aar.Kills);
@@ -178,7 +178,7 @@ public class AarReportTests
         var blue = NewAircraft(sim, Faction.Blue, new Vec3(1_000, 1_000, 8_000));
         sim.Aircraft.Add(blue);
 
-        // Defensive: a kill-outcome shot that carries no target id (a data anomaly — the
+        // Defensive: a kill-outcome shot that carries no target id (a data anomaly - the
         // tally skips it) must not put a nameless row in the timeline.
         sim.ShotRecords.Add(new Shot(5.0, "AIM-120D", blue.Id, Faction.Blue,
             TargetId: null, TargetFaction: null, Outcome: ShotOutcome.Kill,
@@ -191,7 +191,7 @@ public class AarReportTests
     [Fact]
     public void The_Same_Battle_Rebuilds_The_Same_Report()
     {
-        // Determinism: the AAR inherits the battle's determinism — the same seed and the
+        // Determinism: the AAR inherits the battle's determinism - the same seed and the
         // same inputs rebuild the same report (the kills, the tally, the stream).
         AarReport Build()
         {
@@ -225,7 +225,7 @@ public class AarReportTests
     public void The_Seed_Is_Battle_Metadata_Read_Off_The_Sim()
     {
         // K4's one sim addition: the seed is stored inert (it seeds the RNG and nothing
-        // else reads it) — the report reads it off the sim instead of threading it.
+        // else reads it) - the report reads it off the sim instead of threading it.
         Assert.Equal(42, new BattleSimulation(42) { Area = BattleArea.ForEra(Era.Modern) }.Seed);
         Assert.Equal(1234, NewSim().Seed);
     }

@@ -70,7 +70,7 @@ public sealed class WeaponsSystem
     /// Launch an anti-ship missile at a ship (I2), if the launcher carries one and the
     /// ship is in envelope. Delegates to <see cref="MissileEmployment"/>; the gate and the
     /// aim use the sea-contact estimate (honest sensing), and the launch velocity is
-    /// target-directed (the ARM/SAM convention — the AShM's seeker homes autonomously).
+    /// target-directed (the ARM/SAM convention - the AShM's seeker homes autonomously).
     /// </summary>
     public bool TryLaunchAntiShip(Aircraft launcher, Ship target, Contact targetContact, MissileType type, double launchPct = 1.0)
         => _missiles.TryLaunchAntiShip(launcher, target, targetContact, type, launchPct);
@@ -101,7 +101,7 @@ public sealed class WeaponsSystem
     /// <summary>
     /// Display name of a missile's launcher (aircraft callsign, ground unit or ship name).
     /// I2: ship-launched SAMs carry <see cref="Missile.LauncherIsGround"/> (the ground
-    /// guidance path) but their launcher is a ship — the ship lookup resolves it; the
+    /// guidance path) but their launcher is a ship - the ship lookup resolves it; the
     /// ground/air lookups are unchanged (ids are battle-wide unique, so a ship id never
     /// resolves as a ground unit and vice versa).
     /// </summary>

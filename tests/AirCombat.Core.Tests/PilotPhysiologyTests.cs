@@ -24,14 +24,14 @@ namespace AirCombat.Core.Tests;
 public class PilotPhysiologyTests
 {
     // --- Reaction delay (human reaction time) ------------------------------------
-    // Discrete, edge-triggered decisions (evade, SAM break, RTB, attack entry, …) are
+    // Discrete, edge-triggered decisions (evade, SAM break, RTB, attack entry, ...) are
     // held for the pilot's reaction time before they apply. The delay is scaled per
     // decision kind: a missile-approach warning to break is a trained reflex (25% of
     // ReactionTime) and a SAM break-away is 35%; deliberate tactical decisions (attack
     // entry, disengage, RTB, a new maneuver) use the full value. While the gate is armed
     // the pilot keeps flying its current plan; on expiry the pending decision is
     // re-validated and applied only if it is still warranted. These pin that behaviour.
-    // (A directly-constructed pilot defaults to ReactionTime = 0 — no delay — so the
+    // (A directly-constructed pilot defaults to ReactionTime = 0 - no delay - so the
     // tactics tests (now in the sibling files) are unaffected;
     // these set it explicitly.)
 
@@ -43,7 +43,7 @@ public class PilotPhysiologyTests
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
-        // 2 s of tactical reaction time → a 0.5 s evade reflex (25%).
+        // 2 s of tactical reaction time -> a 0.5 s evade reflex (25%).
         var pilot = new Pilot { Aircraft = a, Squadron = sq, ReactionTime = 2.0 };
         sim.AddPilot(pilot);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
@@ -67,8 +67,8 @@ public class PilotPhysiologyTests
             "The pilot should not have evaded yet (reflex delay not elapsed)");
 
         // 8 more ticks (1.0 s total): the 0.5 s reflex has elapsed, so the pilot is
-        // evading — well before the full 2 s tactical reaction time. This pins the
-        // per-kind scaling: a 1–3 s delay on an inbound missile would be hundreds of
+        // evading - well before the full 2 s tactical reaction time. This pins the
+        // per-kind scaling: a 1-3 s delay on an inbound missile would be hundreds of
         // metres of fly-out.
         for (var i = 0; i < 8; i++)
             pilot.Update(sim, 0.1);
@@ -141,7 +141,7 @@ public class PilotPhysiologyTests
         var ew = new ElectronicWarfareSuite { Aircraft = a };
         sim.AddEwSuite(ew);
 
-        // The site's fire-control radar holds a track on the aircraft → the RWR alerts.
+        // The site's fire-control radar holds a track on the aircraft -> the RWR alerts.
         site.Contacts.Add(ContactOn(a, site.Position));
         ew.Update(sim);
         Assert.True(ew.GroundRwrAlert, "Precondition: the RWR should alert on the tracking SAM site");
@@ -198,7 +198,7 @@ public class PilotPhysiologyTests
 
         site.Contacts.Add(ContactOn(a, site.Position));
 
-        // 2 ticks (0.2 s): the 0.7 s SAM reflex has not elapsed → no break-away yet.
+        // 2 ticks (0.2 s): the 0.7 s SAM reflex has not elapsed -> no break-away yet.
         for (var i = 0; i < 2; i++)
         {
             sim.BumpSensorGeneration();
@@ -207,7 +207,7 @@ public class PilotPhysiologyTests
         }
         Assert.False(a.Afterburner, "The pilot should not have broken away yet (reflex delay not elapsed)");
 
-        // 10 more ticks (1.2 s total): the 0.7 s reflex has elapsed → break-away (afterburner).
+        // 10 more ticks (1.2 s total): the 0.7 s reflex has elapsed -> break-away (afterburner).
         for (var i = 0; i < 10; i++)
         {
             sim.BumpSensorGeneration();
@@ -224,7 +224,7 @@ public class PilotPhysiologyTests
     {
         var sim = NewSim();
         // Low (300 m AGL over flat terrain) and sinking: the terrain-avoidance pull-up must
-        // fire on the first tick, even with the longest reaction time — safety is not a
+        // fire on the first tick, even with the longest reaction time - safety is not a
         // decision and must never wait for the gate.
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 300));
         a.ClimbRate = -30;
@@ -273,7 +273,7 @@ public class PilotPhysiologyTests
         };
         sim.Missiles.Add(m);
 
-        // 10 ticks (1.0 s): the 0.5 s evade reflex has elapsed and the evade applied — the
+        // 10 ticks (1.0 s): the 0.5 s evade reflex has elapsed and the evade applied - the
         // pilot is evading, not returning to base (the RTB would have applied at 2.0 s).
         for (var i = 0; i < 10; i++)
             pilot.Update(sim, 0.1);
@@ -305,12 +305,12 @@ public class PilotPhysiologyTests
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
         // First tick: the merge begins (WVR rising edge) with a live mate, so a combat
-        // spread is decided — but it is a discrete decision, held for the full reaction
+        // spread is decided - but it is a discrete decision, held for the full reaction
         // time (2 s), not started instantly.
         pilot.Update(sim, 0.1);
         Assert.Equal(ManeuverKind.None, pilot.ActiveManeuver);
 
-        // 15 more ticks (1.6 s): still inside the reaction window → still no maneuver.
+        // 15 more ticks (1.6 s): still inside the reaction window -> still no maneuver.
         for (var i = 0; i < 15; i++)
             pilot.Update(sim, 0.1);
         Assert.Equal(ManeuverKind.None, pilot.ActiveManeuver);
@@ -368,7 +368,7 @@ public class PilotPhysiologyTests
         HoldLoad(sim, a, pilot, 40, 9.0);
         Assert.False(pilot.IsUnconscious, "4 s of 9 g is short of the 5 s blackout exposure");
 
-        // 15 more ticks (5.5 s total): the pilot has blacked out and is out of control —
+        // 15 more ticks (5.5 s total): the pilot has blacked out and is out of control -
         // level flight only (hands off the controls).
         HoldLoad(sim, a, pilot, 15, 9.0);
         Assert.True(pilot.IsUnconscious, "5.5 s of sustained 9 g must black the pilot out");
@@ -427,7 +427,7 @@ public class PilotPhysiologyTests
     public void Gloc_Exposure_Decays_When_The_Load_Drops()
     {
         var (sim, a, pilot) = NewGlocBattle(skill: 0.5); // threshold 8.0 g
-        // 3 s of 9 g (exposure 3 s — short of the 5 s blackout), then 10 s of wings level
+        // 3 s of 9 g (exposure 3 s - short of the 5 s blackout), then 10 s of wings level
         // (the exposure decays to ~0), then another 3 s of 9 g: the decayed exposure plus
         // the new 3 s is still short of 5 s, so the pilot stays awake. Without the decay
         // the accumulated 6 s would have blacked them out.
@@ -449,7 +449,7 @@ public class PilotPhysiologyTests
         HoldLoad(sim, a, pilot, 20, 1.0);
         Assert.True(pilot.IsUnconscious, "2 s of comfortable load is short of the 3 s recovery");
         HoldLoad(sim, a, pilot, 10, 5.0); // pulling up again
-        HoldLoad(sim, a, pilot, 20, 1.0); // 2 s more — without the reset this would have recovered
+        HoldLoad(sim, a, pilot, 20, 1.0); // 2 s more - without the reset this would have recovered
         Assert.True(pilot.IsUnconscious, "Pulling up again must restart the recovery");
     }
 
@@ -470,7 +470,7 @@ public class PilotPhysiologyTests
         sim.Missiles.Add(m);
 
         // 5 ticks (0.5 s): the default pilot (ReactionTime 0) reacts immediately and is
-        // evading — and the pull blacks them out.
+        // evading - and the pull blacks them out.
         HoldLoad(sim, a, pilot, 5, 9.0);
         Assert.Equal(PilotState.Evade, pilot.State);
         HoldLoad(sim, a, pilot, 50, 9.0); // 5.5 s total at 9 g
@@ -487,7 +487,7 @@ public class PilotPhysiologyTests
 
         // Released to wings level: the pilot wakes after the 3 s recovery, is still in
         // Evade (the state was intact through the blackout), and resumes the evasion
-        // (a non-level command) — the pending plan is not lost.
+        // (a non-level command) - the pending plan is not lost.
         HoldLoad(sim, a, pilot, 35, 1.0);
         Assert.False(pilot.IsUnconscious, "The pilot should have regained consciousness");
         Assert.Equal(PilotState.Evade, pilot.State);
@@ -499,11 +499,11 @@ public class PilotPhysiologyTests
     public void The_Gloc_Is_Deterministic()
     {
         // Two identical battles (same seed): the blackout/recovery timeline must be
-        // identical — the G-LOC model is a pure function of state (no RNG).
+        // identical - the G-LOC model is a pure function of state (no RNG).
         var (simA, aA, pilotA) = NewGlocBattle(skill: 0.5);
         var (simB, aB, pilotB) = NewGlocBattle(skill: 0.5);
         // 6 s of 9 g (blackout at 5 s), 10 s of wings level (recovery at 3 s), 6 s of
-        // 9 g again (re-blackout at 5 s) — a timeline with all three transitions.
+        // 9 g again (re-blackout at 5 s) - a timeline with all three transitions.
         var loads = new[] {
             Enumerable.Repeat(9.0, 60).ToArray(),
             Enumerable.Repeat(1.0, 100).ToArray(),
@@ -522,7 +522,7 @@ public class PilotPhysiologyTests
             timelineB.Add(pilotB.IsUnconscious);
         }
         Assert.Contains(true, timelineA); // sanity: the pattern does black the pilot out
-        Assert.Contains(false, timelineA.Skip(60)); // …and the pilot recovers (and re-blacks-out)
+        Assert.Contains(false, timelineA.Skip(60)); // ...and the pilot recovers (and re-blacks-out)
         Assert.Equal(timelineA, timelineB);
     }
 
@@ -533,8 +533,8 @@ public class PilotPhysiologyTests
     // missile being evaded) decays SA fully over 45 s; when the threat is gone it
     // recovers over 15 s. (The sustained-G cost of hard turns is the G-LOC model's; SA
     // is the cognitive cost of threat overload.) The effect on the reaction gate (T1.4)
-    // is per-kind: trained reflexes degrade mildly (×1.5 at zero SA), deliberate
-    // decisions more strongly (×2). At full SA the delays are exactly the T1.4 values.
+    // is per-kind: trained reflexes degrade mildly (x1.5 at zero SA), deliberate
+    // decisions more strongly (x2). At full SA the delays are exactly the T1.4 values.
     // The SA dynamics tests drive the workload through real states (an inbound missile);
     // the delay-formula tests set SA directly.
 
@@ -572,7 +572,7 @@ public class PilotPhysiologyTests
             pilot.Update(sim, 0.1);
         Assert.Equal(1.0, pilot.SituationalAwareness, 3);
 
-        // A live inbound missile: the pilot evades (high workload) for 46 s — SA fully
+        // A live inbound missile: the pilot evades (high workload) for 46 s - SA fully
         // decays. (46 s, not 45: the workload is sampled at the top of the tick, so the
         // first tick of the evade still counts the previous state's low workload.)
         var m = NewInboundMissile(sim, a);
@@ -607,14 +607,14 @@ public class PilotPhysiologyTests
     {
         var (_, _, pilot) = NewSaBattle(reactionTime: 2.0);
         pilot.SituationalAwareness = 0.0; // fully degraded (45 s of sustained high workload)
-        // Trained reflexes degrade mildly (×1.5): the missile-break reflex goes 0.5 s → 0.75 s,
-        // the SAM break 0.7 s → 1.05 s.
+        // Trained reflexes degrade mildly (x1.5): the missile-break reflex goes 0.5 s -> 0.75 s,
+        // the SAM break 0.7 s -> 1.05 s.
         Assert.Equal(0.75, pilot.ReactionDelay(PendingKind.Evade), 3);
         Assert.Equal(1.05, pilot.ReactionDelay(PendingKind.SamBreak), 3);
-        // Deliberate decisions degrade more strongly (×2): a 2 s decision takes 4 s.
+        // Deliberate decisions degrade more strongly (x2): a 2 s decision takes 4 s.
         Assert.Equal(4.0, pilot.ReactionDelay(PendingKind.Rtb), 3);
         Assert.Equal(4.0, pilot.ReactionDelay(PendingKind.Maneuver), 3);
-        // The reflex stays far faster than the deliberate decision, even at zero SA — the
+        // The reflex stays far faster than the deliberate decision, even at zero SA - the
         // per-kind extension (not a single scaled number).
         Assert.True(pilot.ReactionDelay(PendingKind.Evade) < pilot.ReactionDelay(PendingKind.Rtb) / 4,
             "A fatigued pilot's reflex must stay much faster than their deliberate decisions");
@@ -634,10 +634,10 @@ public class PilotPhysiologyTests
         Assert.True(pilot.SituationalAwareness < 0.5, "SA must still be degraded");
 
         // The missile dies and the fuel is far below bingo: the pilot exits the evade and
-        // the RTB decision arms with the fatigued delay (2 s × ~1.66 ≈ 3.3 s, ±15% skill
-        // variance → 2.8–3.8 s — a fresh pilot's 2 s base, ±15% → 1.7–2.3 s; the bands do
+        // the RTB decision arms with the fatigued delay (2 s x ~1.66 ~ 3.3 s, +/-15% skill
+        // variance -> 2.8-3.8 s - a fresh pilot's 2 s base, +/-15% -> 1.7-2.3 s; the bands do
         // not overlap), so the RTB has not applied at 2.5 s (the fatigued delay alone is
-        // ≥ 2.8 s) ...
+        // >= 2.8 s) ...
         m.State = MissileState.Dead;
         a.Fuel = 100;
         for (var i = 0; i < 25; i++)
@@ -654,22 +654,22 @@ public class PilotPhysiologyTests
     [Fact]
     public void An_Unconscious_Pilot_Sa_Recovers_While_Out()
     {
-        // A pilot who blacks out (G-LOC) is out of control — not working — so their SA
+        // A pilot who blacks out (G-LOC) is out of control - not working - so their SA
         // recovers while they are out, instead of staying degraded.
         var (sim, a, pilot) = NewSaBattle();
         var m = NewInboundMissile(sim, a);
         sim.Missiles.Add(m);
-        // 5.5 s of 9 g while evading (high workload): SA decays 1 → ~0.88 over the 5.4 s
+        // 5.5 s of 9 g while evading (high workload): SA decays 1 -> ~0.88 over the 5.4 s
         // of conscious work, and the pilot blacks out at 5 s (sustained over-threshold
         // load) and stays out (still pulling). (Short enough that the SA has not yet had
-        // time to recover while the pilot is out — recovery takes 15 s.)
+        // time to recover while the pilot is out - recovery takes 15 s.)
         HoldLoad(sim, a, pilot, 55, 9.0);
         Assert.True(pilot.IsUnconscious);
         var saWhileOut = pilot.SituationalAwareness;
         Assert.True(saWhileOut < 1.0, "SA must have degraded under the sustained workload");
 
         // The missile dies and the load drops to 1 g: the pilot wakes after the 3 s
-        // recovery (at skill 0.5) — and their SA has risen while they were out.
+        // recovery (at skill 0.5) - and their SA has risen while they were out.
         m.State = MissileState.Dead;
         HoldLoad(sim, a, pilot, 40, 1.0);
         Assert.False(pilot.IsUnconscious, "The pilot should have regained consciousness");
@@ -686,7 +686,7 @@ public class PilotPhysiologyTests
     public void The_Sa_Is_Deterministic()
     {
         // Two identical battles (same seed, same missile timeline): the SA trajectory and
-        // the state timeline must be identical — the SA model is a pure function of the
+        // the state timeline must be identical - the SA model is a pure function of the
         // workload history (no RNG).
         var (simA, aA, pilotA) = NewSaBattle();
         var (simB, aB, pilotB) = NewSaBattle();
@@ -720,10 +720,10 @@ public class PilotPhysiologyTests
 
     // --- Reaction variance (T3.1c): a poor pilot is slow *and* inconsistent ---------
     //
-    // A poor pilot's reaction time varies from decision to decision: up to ±30% on a
-    // deliberate decision, ±15% on a trained reflex (at skill 0); the spread shrinks
+    // A poor pilot's reaction time varies from decision to decision: up to +/-30% on a
+    // deliberate decision, +/-15% on a trained reflex (at skill 0); the spread shrinks
     // linearly to zero at skill 1 (a top-skill pilot is exactly on time). The draw comes
-    // from the battle RNG, so the battle stays deterministic (same seed ⇒ same draws).
+    // from the battle RNG, so the battle stays deterministic (same seed => same draws).
 
     [Fact]
     public void A_Poor_Pilots_Reaction_Time_Varies_But_A_Top_Skill_Pilots_Does_Not()
@@ -731,7 +731,7 @@ public class PilotPhysiologyTests
         var (sim, a, pilot) = NewSaBattle(reactionTime: 2.0);
 
         // A skill-0 pilot (full variance): 200 draws on a deliberate decision stay within
-        // the ±30% band and really spread; a trained reflex stays within the ±15% band
+        // the +/-30% band and really spread; a trained reflex stays within the +/-15% band
         // and spreads less.
         a.Skill = 0.0;
         var dMin = double.MaxValue;

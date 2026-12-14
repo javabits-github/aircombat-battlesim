@@ -39,7 +39,7 @@ public static class MapSvg
     public static string WreckPath(double s) =>
         $"M {(-s).ToString("F1", Inv)},{(-s).ToString("F1", Inv)} L {s.ToString("F1", Inv)},{s.ToString("F1", Inv)} M {(-s).ToString("F1", Inv)},{s.ToString("F1", Inv)} L {s.ToString("F1", Inv)},{(-s).ToString("F1", Inv)}";
 
-    /// <summary>The map footprint (z = 0) as an SVG points string — the isometric diamond.</summary>
+    /// <summary>The map footprint (z = 0) as an SVG points string - the isometric diamond.</summary>
     public static string MapDiamondPoints(MapProjection proj, double w, double d)
     {
         var p0 = proj.Project(0, 0, 0);
@@ -49,7 +49,7 @@ public static class MapSvg
         return $"{p0.X.ToString("F1", Inv)},{p0.Y.ToString("F1", Inv)} {p1.X.ToString("F1", Inv)},{p1.Y.ToString("F1", Inv)} {p2.X.ToString("F1", Inv)},{p2.Y.ToString("F1", Inv)} {p3.X.ToString("F1", Inv)},{p3.Y.ToString("F1", Inv)}";
     }
 
-    /// <summary>Faint grid lines across the ground diamond (a 4×4 grid).</summary>
+    /// <summary>Faint grid lines across the ground diamond (a 4x4 grid).</summary>
     public static IEnumerable<(double X1, double Y1, double X2, double Y2)> GridLines(MapProjection proj, double w, double d)
     {
         for (var i = 1; i < 4; i++)

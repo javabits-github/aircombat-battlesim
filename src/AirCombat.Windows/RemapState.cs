@@ -4,29 +4,29 @@ namespace AirCombat.Windows;
 
 /// <summary>
 /// The settings screen's state (W2's remap UI): the working copy of the binding profile the user
-/// edits, the row cursor, the remap wait, and the status line. Pure state — the key / button
+/// edits, the row cursor, the remap wait, and the status line. Pure state - the key / button
 /// handling lives with the game loop; the renderer draws whatever this holds (the menu's pattern).
 ///
 /// <para>The working copy is a <see cref="BindingProfile.Clone"/> of the profile in force, so
 /// editing is cancel-safe: leaving the screen without saving (or a failed save) leaves the live
 /// mapper's profile untouched. <see cref="ResetToDefaults"/> swaps the working copy's bindings for
-/// the shared XInput preset's (keeping the user's profile name — the reset changes the bindings,
+/// the shared XInput preset's (keeping the user's profile name - the reset changes the bindings,
 /// not the file's identity).</para>
 /// </summary>
 internal sealed class RemapState
 {
     private readonly List<ManualAction> _actions = [];
 
-    /// <summary>The profile being edited (a clone — the live profile changes only on save).</summary>
+    /// <summary>The profile being edited (a clone - the live profile changes only on save).</summary>
     public required BindingProfile Working { get; init; }
 
     /// <summary>Whether the working copy came from a saved file (vs. the XInput default).</summary>
     public bool LoadedFromDisk { get; set; }
 
-    /// <summary>The status line (saved / broken file / reset / remap result) — null when quiet.</summary>
+    /// <summary>The status line (saved / broken file / reset / remap result) - null when quiet.</summary>
     public string? Message { get; set; }
 
-    /// <summary>The action waiting for a control press (the remap wait) — null when not waiting.</summary>
+    /// <summary>The action waiting for a control press (the remap wait) - null when not waiting.</summary>
     public ManualAction? WaitingAction { get; private set; }
 
     /// <summary>The row cursor into <see cref="Actions"/>.</summary>
@@ -100,7 +100,7 @@ internal sealed class RemapState
     }
 
     /// <summary>Replaces the working copy's bindings with the shared XInput preset's (a fresh
-    /// preset instance per call — the shared preset is never mutated). Keeps the profile name.</summary>
+    /// preset instance per call - the shared preset is never mutated). Keeps the profile name.</summary>
     public void ResetToDefaults()
     {
         var defaults = BindingProfile.XInputDefault;

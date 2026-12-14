@@ -135,7 +135,7 @@ public class TerrainTests
         };
         sim.AddGroundUnit(radar);
 
-        // Horizon for a 100 m radar and a 100 m target ≈ 82 km. A target at 50 km horizontal
+        // Horizon for a 100 m radar and a 100 m target ~ 82 km. A target at 50 km horizontal
         // is within it; one at 100 km is beyond.
         var near = NewAircraft(sim, Faction.Blue, new Vec3(50_000, 0, 100));
         var far = NewAircraft(sim, Faction.Blue, new Vec3(100_000, 0, 100));

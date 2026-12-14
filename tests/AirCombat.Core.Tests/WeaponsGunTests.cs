@@ -29,7 +29,7 @@ public class WeaponsGunTests
         var contact = ContactOn(target, shooter.Pos, SensorType.Visual);
 
         var before = sim.Bullets.Count;
-        sim.Weapons.FireGuns(shooter, contact, 0.1); // 20 rounds/s × 0.1 s = 2 rounds
+        sim.Weapons.FireGuns(shooter, contact, 0.1); // 20 rounds/s x 0.1 s = 2 rounds
         Assert.Equal(2, sim.Bullets.Count - before);
     }
 
@@ -60,7 +60,7 @@ public class WeaponsGunTests
 
         var contact = ContactOn(target, shooter.Pos, SensorType.Visual);
 
-        // 1 s of firing at 20 rounds/s → exactly 20 rounds (the fractional accumulator
+        // 1 s of firing at 20 rounds/s -> exactly 20 rounds (the fractional accumulator
         // carries over so there is no per-tick rounding bias).
         for (var i = 0; i < 10; i++) sim.Weapons.FireGuns(shooter, contact, 0.1);
         Assert.Equal(20, sim.Bullets.Count);
@@ -119,7 +119,7 @@ public class WeaponsGunTests
 
         var before = sim.Bullets.Count;
         sim.Weapons.FireGuns(shooter, ContactOn(target, shooter.Pos, SensorType.Visual), 0.1);
-        // 6000 rpm = 100 rounds/s × 0.1 s = 10 rounds — the spec's rate, not the generic 20/s.
+        // 6000 rpm = 100 rounds/s x 0.1 s = 10 rounds - the spec's rate, not the generic 20/s.
         Assert.Equal(10, sim.Bullets.Count - before);
     }
 
@@ -141,8 +141,8 @@ public class WeaponsGunTests
         foreach (var b in sim.Bullets.Skip(before))
             Assert.Equal(model.RoundDamage, b.Damage, 9);
 
-        // ... and the M61's 20 mm round carries ~17× the energy of the reference .303,
-        // so it does ~17× the generic gun's damage per hit.
+        // ... and the M61's 20 mm round carries ~17x the energy of the reference .303,
+        // so it does ~17x the generic gun's damage per hit.
         Assert.InRange(model.RoundDamage, 15 * GunPhysics.GenericDamage, 20 * GunPhysics.GenericDamage);
     }
 
@@ -177,9 +177,9 @@ public class WeaponsGunTests
     [Fact]
     public void Aim_Error_Grows_Super_Linearly_With_Range()
     {
-        // W5 — the WWII gun-Pk suspect (docs/validation.md): the fixed sight cone alone
+        // W5 - the WWII gun-Pk suspect (docs/validation.md): the fixed sight cone alone
         // did not degrade with range the way real gunnery does. The lead-error term
-        // (½·a·tGo²) makes the second doubling of range cost more error than the first:
+        // (1/2*a*tGo^2) makes the second doubling of range cost more error than the first:
         // the impact displacement grows with the square of the round's time of flight.
         const double acc = 0.3, df = 0.17, v = 850;
         var e300 = GunPhysics.AimError(300, acc, df, v);
@@ -193,8 +193,8 @@ public class WeaponsGunTests
     [Fact]
     public void Aim_Error_Falls_With_Muzzle_Velocity()
     {
-        // A faster round arrives sooner (smaller tGo) — less time for the target to
-        // maneuver off the lead point — so at the same range and accuracy it carries
+        // A faster round arrives sooner (smaller tGo) - less time for the target to
+        // maneuver off the lead point - so at the same range and accuracy it carries
         // less lead error and scatters less.
         var slow = GunPhysics.AimError(800, 0.25, 0.15, 800);
         var fast = GunPhysics.AimError(800, 0.25, 0.15, 1100);
@@ -219,7 +219,7 @@ public class WeaponsGunTests
     [Fact]
     public void Marginal_Hit_Factor_Tapers_Linearly_From_The_Lethal_Radius()
     {
-        // C2 — the WWII gun-Pk lever (docs/validation.md): a round's damage scales with
+        // C2 - the WWII gun-Pk lever (docs/validation.md): a round's damage scales with
         // how close its path actually came. Full inside the lethal radius, tapering
         // linearly to zero at the sweep edge (the detection envelope), clamped beyond.
         Assert.Equal(1.0, GunPhysics.MarginalHitFactor(0.0), 9);
@@ -233,9 +233,9 @@ public class WeaponsGunTests
     [Fact]
     public void Bullet_Marginal_Hit_Deals_Partial_Damage()
     {
-        // A round whose path passes 14 m off the target — inside the 20 m sweep, beyond
-        // the 8 m lethal radius — resolves as a hit at half the round's damage
-        // ((20−14)/(20−8) = 0.5), not the full damage the old model dealt for every
+        // A round whose path passes 14 m off the target - inside the 20 m sweep, beyond
+        // the 8 m lethal radius - resolves as a hit at half the round's damage
+        // ((20-14)/(20-8) = 0.5), not the full damage the old model dealt for every
         // path within the sweep.
         var sim = NewSim();
         var shooter = NewAircraft(sim, Faction.Blue, new Vec3(0, -1_000, 8_000), new Loadout(gunAmmo: 100));
@@ -259,13 +259,13 @@ public class WeaponsGunTests
             sim.Weapons.StepBullets(0.1);
 
         Assert.False(b.Alive, "the round resolves inside the sweep");
-        Assert.Equal(integrityBefore - 0.01, target.Integrity, 9); // 0.02 × 0.5 — half damage
+        Assert.Equal(integrityBefore - 0.01, target.Integrity, 9); // 0.02 x 0.5 - half damage
     }
 
     [Fact]
     public void Bullet_Outside_The_Sweep_Deals_No_Damage()
     {
-        // A round that passes 25 m off — beyond the 20 m sweep — never resolves against
+        // A round that passes 25 m off - beyond the 20 m sweep - never resolves against
         // the target: it expires with the target untouched (unchanged from before C2).
         var sim = NewSim();
         var shooter = NewAircraft(sim, Faction.Blue, new Vec3(0, -1_000, 8_000), new Loadout(gunAmmo: 100));

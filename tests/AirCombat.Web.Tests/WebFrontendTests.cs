@@ -10,7 +10,7 @@ namespace AirCombat.Web.Tests;
 /// <summary>
 /// Tests for the web front-end's C# logic: the embedded data loading (<see cref="DataCatalog"/>),
 /// the isometric map projection (<see cref="MapProjection"/>), the rendering rules
-/// (<see cref="MapRenderer"/>), and the sim→frame bridge (<see cref="BattleRunner"/>).
+/// (<see cref="MapRenderer"/>), and the sim->frame bridge (<see cref="BattleRunner"/>).
 /// Together these pin that the viewer consumes the simulation correctly and deterministically.
 /// </summary>
 public class WebFrontendTests
@@ -50,7 +50,7 @@ public class WebFrontendTests
     [Fact]
     public void Projection_Maps_Map_Corners_To_An_Isometric_Diamond()
     {
-        // A square 40×40 map (16 km altitude ceiling) into a 1000-unit view.
+        // A square 40x40 map (16 km altitude ceiling) into a 1000-unit view.
         var p = new MapProjection(40_000, 40_000, view: 1000);
 
         var sw = p.Project(0, 0, 0);
@@ -77,7 +77,7 @@ public class WebFrontendTests
     [Fact]
     public void Projection_Centers_A_NonSquare_Map()
     {
-        // A 40×20 map: the uniform scale fits the width, leaving slack that is centered.
+        // A 40x20 map: the uniform scale fits the width, leaving slack that is centered.
         var p = new MapProjection(40_000, 20_000, view: 1000);
         var c = p.Project(20_000, 10_000, 0);
         Assert.Equal(500, c.X, 1); // the map center is at the view's horizontal center
@@ -156,7 +156,7 @@ public class WebFrontendTests
         Assert.Equal(at1 * 4, p.ViewUnitsPerMeter, 6);
     }
 
-    /// <summary>Apply an SVG <c>translate…translate…scale…translate</c> transform to a point.</summary>
+    /// <summary>Apply an SVG <c>translate...translate...scale...translate</c> transform to a point.</summary>
     private static (double X, double Y) ApplyViewTransform(string transform, double x, double y)
     {
         var nums = System.Text.RegularExpressions.Regex.Matches(transform, @"-?\d+\.?\d*")
@@ -183,7 +183,7 @@ public class WebFrontendTests
         };
         var s = new TerrainSampler(grid, 40_000, 40_000);
 
-        // A cell's center (x = W·(c+0.5)/N) reads its own value exactly.
+        // A cell's center (x = W*(c+0.5)/N) reads its own value exactly.
         Assert.Equal(0.0, s.HeightAt(10_000, 10_000), 6);   // cell (0, 0)
         Assert.Equal(200.0, s.HeightAt(30_000, 30_000), 6); // cell (1, 1)
     }
@@ -226,7 +226,7 @@ public class WebFrontendTests
         for (var r = 0; r < 4; r++) grid[r] = new double[4];
         var svg = TerrainSurface.Build(new MapProjection(40_000, 40_000), grid, 40_000, 40_000)!;
 
-        // A 4×4 grid → 16 quads + 4 edge outlines.
+        // A 4x4 grid -> 16 quads + 4 edge outlines.
         Assert.Equal(16, CountOccurrences(svg, "<polygon"));
         Assert.Equal(4, CountOccurrences(svg, "<polyline"));
     }
@@ -262,8 +262,8 @@ public class WebFrontendTests
         for (var r = 0; r < 4; r++) grid[r] = new double[4];
         var svg = TerrainSurface.Build(new MapProjection(40_000, 40_000), grid, 40_000, 40_000)!;
 
-        // The first quad drawn is the far (NE) corner — high on screen (small y); the last
-        // is the near (SW) corner — low on screen (large y).
+        // The first quad drawn is the far (NE) corner - high on screen (small y); the last
+        // is the near (SW) corner - low on screen (large y).
         var polys = ExtractPolygons(svg);
         Assert.True(FirstPointY(polys[0]) < FirstPointY(polys[^1]));
     }
@@ -311,7 +311,7 @@ public class WebFrontendTests
 
     private static double FirstPointY(string polygon)
     {
-        // points="x1,y1 x2,y2 …" → the y of the first vertex.
+        // points="x1,y1 x2,y2 ..." -> the y of the first vertex.
         var marker = "points=\"";
         var pts = polygon[(polygon.IndexOf(marker, StringComparison.Ordinal) + marker.Length)..];
         pts = pts[..pts.IndexOf('"', StringComparison.Ordinal)];
@@ -321,7 +321,7 @@ public class WebFrontendTests
 
     private static (double X, double Y) FirstPoint(string polygon)
     {
-        // points="x1,y1 x2,y2 …" → the first vertex.
+        // points="x1,y1 x2,y2 ..." -> the first vertex.
         var marker = "points=\"";
         var pts = polygon[(polygon.IndexOf(marker, StringComparison.Ordinal) + marker.Length)..];
         pts = pts[..pts.IndexOf('"', StringComparison.Ordinal)];
@@ -340,7 +340,7 @@ public class WebFrontendTests
         Assert.Equal(5_000, ScaleBar.NiceDistance(5_600));
         Assert.Equal(10_000, ScaleBar.NiceDistance(8_000));
         Assert.Equal(500, ScaleBar.NiceDistance(500));
-        Assert.Equal(1_000, ScaleBar.NiceDistance(0)); // degenerate input → a sane default
+        Assert.Equal(1_000, ScaleBar.NiceDistance(0)); // degenerate input -> a sane default
     }
 
     [Fact]
@@ -361,7 +361,7 @@ public class WebFrontendTests
         Assert.InRange(meters, 1_000, 10_000);
         Assert.InRange(length, 120 * 0.5, 120 * 1.5);
 
-        // Zooming in 4× shrinks the represented distance.
+        // Zooming in 4x shrinks the represented distance.
         proj.SetView(4.0, 0, 0);
         var (meters4, _) = ScaleBar.Choose(proj.ViewUnitsPerMeter, 120);
         Assert.True(meters4 < meters);
@@ -437,9 +437,9 @@ public class WebFrontendTests
         };
         var drawables = MapRenderer.Render(frame);
 
-        // Every symbol is laid on the tilted ground plane via the isometric matrix…
+        // Every symbol is laid on the tilted ground plane via the isometric matrix...
         Assert.All(drawables, d => Assert.Contains(MapProjection.PlaneMatrix, d.Transform));
-        // …and a jet's dart is rotated by its heading (0 = north, clockwise).
+        // ...and a jet's dart is rotated by its heading (0 = north, clockwise).
         Assert.Contains("rotate(-0.0)", drawables.Single(d => d.Id == 1).Transform); // north
         Assert.Contains("rotate(-90.0)", drawables.Single(d => d.Id == 2).Transform); // east
     }
@@ -464,7 +464,7 @@ public class WebFrontendTests
     [Fact]
     public void Renderer_Lands_Drop_Lines_On_The_Terrain_Surface()
     {
-        // A 4×4 grid with a 100 m hill in the middle (row 0 = south).
+        // A 4x4 grid with a 100 m hill in the middle (row 0 = south).
         var grid = new double[][]
         {
             new[] { 0.0, 0.0, 0.0, 0.0 },
@@ -487,9 +487,9 @@ public class WebFrontendTests
                            MapRenderer.Render(frame).Single(d => d.Id == 2));
 
         var proj = new MapProjection(40_000, 40_000);
-        // The hill's drop line lands on the 100 m surface, not on sea level…
+        // The hill's drop line lands on the 100 m surface, not on sea level...
         Assert.Equal(proj.Project(15_000, 15_000, 100).Y, hill.GroundPy, 3);
-        // …while the sea's still lands at z = 0.
+        // ...while the sea's still lands at z = 0.
         Assert.Equal(proj.Project(5_000, 5_000, 0).Y, sea.GroundPy, 3);
         // The hill lifts its ground point up on screen relative to the sea's.
         Assert.True(hill.GroundPy < sea.GroundPy);
@@ -590,7 +590,7 @@ public class WebFrontendTests
         var runner = new BattleRunner(data, "skirmish", seed: 1, mapName: "Samos Strait");
         var frame = runner.BuildFrame();
 
-        // The frame carries the sampled terrain grid (40×40, row 0 = south) and its max.
+        // The frame carries the sampled terrain grid (40x40, row 0 = south) and its max.
         Assert.NotNull(frame.TerrainGrid);
         Assert.Equal(40, frame.TerrainGrid!.Length);
         Assert.Equal(40, frame.TerrainGrid[0].Length);
@@ -626,7 +626,7 @@ public class WebFrontendTests
     {
         var data = new DataCatalog();
 
-        // ×0.1 on the modern scenario + flat default map → a 40×40 km box (0.1× the 400×400 era default).
+        // x0.1 on the modern scenario + flat default map -> a 40x40 km box (0.1x the 400x400 era default).
         var sim = BattleRunner.BuildScenario(data, "modern", seed: 1, scale: 0.1);
         Assert.Equal(40_000, sim.Area.Width, 3);
         Assert.Equal(40_000, sim.Area.Depth, 3);
@@ -638,11 +638,11 @@ public class WebFrontendTests
         var data = new DataCatalog();
 
         // A real map is fixed-size: the scale must not stretch it (or the scaled placements
-        // would land out of bounds). The map override wins, so the area stays 40×40.
+        // would land out of bounds). The map override wins, so the area stays 40x40.
         var onMap = BattleRunner.BuildScenario(data, "modern", seed: 1, mapName: "Samos Strait", scale: 10);
         Assert.Equal(40_000, onMap.Area.Width, 3);
 
-        // Skirmish is a fixed 40×40 dogfight: the scale is ignored too.
+        // Skirmish is a fixed 40x40 dogfight: the scale is ignored too.
         var skirmish = BattleRunner.BuildScenario(data, "skirmish", seed: 1, scale: 10);
         Assert.Equal(40_000, skirmish.Area.Width, 3);
     }
@@ -664,7 +664,7 @@ public class WebFrontendTests
     {
         var runner = new BattleRunner(new DataCatalog(), "skirmish", seed: 1);
         var aircraft = runner.Sim.Aircraft.Count;
-        Assert.Equal(16, aircraft); // 4 squadrons × 4 aircraft
+        Assert.Equal(16, aircraft); // 4 squadrons x 4 aircraft
     }
 
     [Fact]
@@ -840,7 +840,7 @@ public class WebFrontendTests
     {
         var runner = new BattleRunner(new DataCatalog(), "skirmish", seed: 1);
         for (var i = 0; i < 10; i++) runner.Step();
-        Assert.Equal(1.0, runner.Sim.Time, 6); // 10 × 0.1 s
+        Assert.Equal(1.0, runner.Sim.Time, 6); // 10 x 0.1 s
     }
 
     [Fact]

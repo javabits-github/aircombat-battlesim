@@ -11,15 +11,15 @@ namespace AirCombat.Core.Sensors;
 ///
 /// <para><b>Why.</b> A constant-velocity model cannot represent a turn. Against an evading
 /// (turning) target its velocity estimate lags, so the guidance lead point is systematically off
-/// and the IR missile misses by ~300 m — far outside the 18 m proximity fuse. The CA model
+/// and the IR missile misses by ~300 m - far outside the 18 m proximity fuse. The CA model
 /// includes the acceleration, so it predicts the turn; and the adaptive process noise raises the
 /// filter gain when the target maneuvers (a large innovation) and lowers it when the target is
 /// steady (a small innovation, just measurement noise). That is the fix for both halves of the
 /// old problem at once: it tracks a hard turn <i>and</i> stays smooth on a steady target, where a
 /// single fixed gain could not do both.</para>
 ///
-/// <para><b>Determinism.</b> The filter draws no RNG of its own — the measurement noise is applied
-/// by the caller (the weapons system) from the sim's RNG — so it preserves the sim's determinism.</para>
+/// <para><b>Determinism.</b> The filter draws no RNG of its own - the measurement noise is applied
+/// by the caller (the weapons system) from the sim's RNG - so it preserves the sim's determinism.</para>
 /// </summary>
 public sealed class KalmanTrack
 {
@@ -48,7 +48,7 @@ public sealed class KalmanTrack
     public Vec3 Position => new(_x[0], _x[1], _x[2]);
     /// <summary>Estimated target velocity (m/s).</summary>
     public Vec3 Velocity => new(_x[3], _x[4], _x[5]);
-    /// <summary>Estimated target acceleration (m/s²).</summary>
+    /// <summary>Estimated target acceleration (m/s^2).</summary>
     public Vec3 Acceleration => new(_x[6], _x[7], _x[8]);
     /// <summary>Whether the filter has received at least one measurement.</summary>
     public bool HasFix => _hasFix;
@@ -56,10 +56,10 @@ public sealed class KalmanTrack
     public double LastTime => _lastTime;
 
     /// <param name="measSigma">Seeker position-error sigma in meters.</param>
-    /// <param name="accSigma">Initial acceleration process noise (m/s²).</param>
-    /// <param name="minAccSigma">Floor on the adaptive process noise (steady target → smooth).</param>
-    /// <param name="maxAccSigma">Ceiling on the adaptive process noise (hard turn → responsive).
-    /// Sized above a fighter's max sustained turn (~8 g ≈ 78 m/s²) so the filter can follow a
+    /// <param name="accSigma">Initial acceleration process noise (m/s^2).</param>
+    /// <param name="minAccSigma">Floor on the adaptive process noise (steady target -> smooth).</param>
+    /// <param name="maxAccSigma">Ceiling on the adaptive process noise (hard turn -> responsive).
+    /// Sized above a fighter's max sustained turn (~8 g ~ 78 m/s^2) so the filter can follow a
     /// hard evading turn instead of lagging it (P3).</param>
     public KalmanTrack(double measSigma, double accSigma = 6.0,
         double minAccSigma = 1.0, double maxAccSigma = 100.0)
@@ -103,10 +103,10 @@ public sealed class KalmanTrack
                 _p[i, j] = 0;
         for (var i = 0; i < 3; i++) _p[i, i] = 100.0 * 100.0;  // position: 100 m
         for (var i = 3; i < 6; i++) _p[i, i] = 100.0 * 100.0;  // velocity: 100 m/s
-        for (var i = 6; i < 9; i++) _p[i, i] = 10.0 * 10.0;    // acceleration: 10 m/s²
+        for (var i = 6; i < 9; i++) _p[i, i] = 10.0 * 10.0;    // acceleration: 10 m/s^2
     }
 
-    /// <summary>Predict the state and covariance forward by <paramref name="dt"/> (x'=Fx, P'=FPFᵀ+Q).</summary>
+    /// <summary>Predict the state and covariance forward by <paramref name="dt"/> (x'=Fx, P'=FPF^T+Q).</summary>
     private void Predict(double dt)
     {
         var x = _x;
@@ -123,7 +123,7 @@ public sealed class KalmanTrack
         nx[6] = x[6]; nx[7] = x[7]; nx[8] = x[8];
         Array.Copy(nx, x, N);
 
-        // Transition matrix F (9×9).
+        // Transition matrix F (9x9).
         var f = new double[N, N];
         f[0, 0] = 1; f[0, 3] = dt; f[0, 6] = dt2 * 0.5;
         f[1, 1] = 1; f[1, 4] = dt; f[1, 7] = dt2 * 0.5;
@@ -133,7 +133,7 @@ public sealed class KalmanTrack
         f[5, 5] = 1; f[5, 8] = dt;
         f[6, 6] = 1; f[7, 7] = 1; f[8, 8] = 1;
 
-        // Process noise Q (white-noise acceleration), scaled by the adaptive sigma².
+        // Process noise Q (white-noise acceleration), scaled by the adaptive sigma^2.
         var q = _accSigma * _accSigma;
         var qq = new double[N, N];
         qq[0, 0] = q * dt2 * dt2 * 0.25; qq[0, 3] = q * dt2 * dt * 0.5; qq[0, 6] = q * dt2 * 0.5;
@@ -147,7 +147,7 @@ public sealed class KalmanTrack
             for (var j = i + 1; j < N; j++)
                 qq[j, i] = qq[i, j];
 
-        // P' = F P Fᵀ + Q.
+        // P' = F P F^T + Q.
         var fp = new double[N, N];
         for (var i = 0; i < N; i++)
             for (var k = 0; k < N; k++)
@@ -168,13 +168,13 @@ public sealed class KalmanTrack
         Symmetrize();
     }
 
-    /// <summary>Kalman update for a position-only measurement (H = [I₃, 0, 0]).</summary>
+    /// <summary>Kalman update for a position-only measurement (H = [I_3, 0, 0]).</summary>
     private void UpdateWith(Vec3 z)
     {
-        // Innovation y = z − Hx (the measured position minus the predicted position).
+        // Innovation y = z - Hx (the measured position minus the predicted position).
         var y = new double[3] { z.X - _x[0], z.Y - _x[1], z.Z - _x[2] };
 
-        // S = H P Hᵀ + R = the top-left 3×3 block of P plus the measurement noise.
+        // S = H P H^T + R = the top-left 3x3 block of P plus the measurement noise.
         var r = MeasSigma * MeasSigma;
         var s = new double[3, 3];
         for (var i = 0; i < 3; i++)
@@ -184,7 +184,7 @@ public sealed class KalmanTrack
 
         var sinv = Invert3(s);
 
-        // Gain K = P Hᵀ S⁻¹ (9×3): the first three columns of P, times S⁻¹.
+        // Gain K = P H^T S^-1 (9x3): the first three columns of P, times S^-1.
         var k = new double[N, 3];
         for (var i = 0; i < N; i++)
             for (var j = 0; j < 3; j++)
@@ -194,7 +194,7 @@ public sealed class KalmanTrack
         for (var i = 0; i < N; i++)
             _x[i] += k[i, 0] * y[0] + k[i, 1] * y[1] + k[i, 2] * y[2];
 
-        // Covariance: P = (I − K H) P = P − K · (first three rows of P). Compute into a fresh
+        // Covariance: P = (I - K H) P = P - K * (first three rows of P). Compute into a fresh
         // matrix to avoid read/write aliasing, then re-symmetrize for numerical stability.
         var np = new double[N, N];
         for (var i = 0; i < N; i++)
@@ -204,7 +204,7 @@ public sealed class KalmanTrack
             for (var j = 0; j < N; j++)
                 _p[i, j] = 0.5 * (np[i, j] + np[j, i]);
 
-        // Normalized innovation squared: yᵀ S⁻¹ y. For a 3-D Gaussian, E[NIS] = 3.
+        // Normalized innovation squared: y^T S^-1 y. For a 3-D Gaussian, E[NIS] = 3.
         _lastNis = y[0] * (sinv[0, 0] * y[0] + sinv[0, 1] * y[1] + sinv[0, 2] * y[2])
                  + y[1] * (sinv[1, 0] * y[0] + sinv[1, 1] * y[1] + sinv[1, 2] * y[2])
                  + y[2] * (sinv[2, 0] * y[0] + sinv[2, 1] * y[1] + sinv[2, 2] * y[2]);
@@ -233,7 +233,7 @@ public sealed class KalmanTrack
             }
     }
 
-    /// <summary>Analytic 3×3 matrix inverse (cofactor / determinant).</summary>
+    /// <summary>Analytic 3x3 matrix inverse (cofactor / determinant).</summary>
     private static double[,] Invert3(double[,] m)
     {
         var (a, b, c, d, e, f, g, h, i) =

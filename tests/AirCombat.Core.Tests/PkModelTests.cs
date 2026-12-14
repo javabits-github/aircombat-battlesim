@@ -8,10 +8,10 @@ namespace AirCombat.Core.Tests;
 /// <summary>
 /// Tests for the terminal Pk model (T2.2(c)): the Pk is a function of the miss distance
 /// (the warhead's lethal radius), the target's peak load factor (its defensive effort),
-/// the weather, and — for IR — the approach aspect. Pins the roadmap acceptance criteria
+/// the weather, and - for IR - the approach aspect. Pins the roadmap acceptance criteria
 /// (monotonic in miss distance and target g; a 0 m miss is a near-certain kill; a wide
-/// miss is a miss) and the calibrated roadmap bands (AIM-120D 0.7–0.9 non-maneuvering,
-/// 0.2–0.4 hard-maneuvering; AIM-9X 0.6–0.8 rear-aspect), plus the peak-g tracking in
+/// miss is a miss) and the calibrated roadmap bands (AIM-120D 0.7-0.9 non-maneuvering,
+/// 0.2-0.4 hard-maneuvering; AIM-9X 0.6-0.8 rear-aspect), plus the peak-g tracking in
 /// <c>StepMissiles</c>.
 /// </summary>
 public class PkModelTests
@@ -30,7 +30,7 @@ public class PkModelTests
 
     /// <summary>
     /// A sim with a launcher, a target ahead of it, and a live missile at <paramref name="pos"/>
-    /// aimed at the target — the minimum world <c>TerminalPk</c> needs (the weather, the
+    /// aimed at the target - the minimum world <c>TerminalPk</c> needs (the weather, the
     /// target's heading/position for the aspect factor, and the missile).
     /// </summary>
     private static (BattleSimulation sim, Aircraft target, Missile missile) World(
@@ -113,7 +113,7 @@ public class PkModelTests
     // The miss distances below are the deterministic seeker-characteristic values the
     // T2.2(c) calibration measured for a tail-chase shot at a 300 m/s target (the same
     // geometry the bands are defined for): 5.2 m for the AIM-120D, 2.5 m for the AIM-9X.
-    // They are hard-coded on purpose — the bands must hold for the shipped data files.
+    // They are hard-coded on purpose - the bands must hold for the shipped data files.
 
     [Fact]
     public void Aim120D_Vs_A_NonManeuvering_Target_Is_In_The_0p7_To_0p9_Band()
@@ -147,14 +147,14 @@ public class PkModelTests
         // a tail-chase shot, so the IR rear-hemisphere boost applies.
         //
         // Re-derived with the cited 9 m lethal radius (the Sidewinder warhead lineage's
-        // published effective kill radius — the 4.5 kg AIM-9A/B warhead's figure from
+        // published effective kill radius - the 4.5 kg AIM-9A/B warhead's figure from
         // Friedman, US Naval Weapons; the AIM-9X's WDU-17/B is 9.4 kg, so 9 m is
         // conservative for it): a 2.5 m miss with a 9.4 kg annular blast-fragmentation
-        // warhead is a kill — the geometry term (0.93) × the rear boost (1.25) exceeds
-        // the cap, and the clamp binds. The old 0.6–0.8 band was calibrated against the
-        // uncited 3.0 m radius the file shipped before; at the fuze-median miss (10–13 m)
-        // the corrected radius lands the rear-aspect Pk at 0.39–0.53 — straddling the
-        // published ~0.5 non-maneuvering figure — and a 9 g break at 0.15–0.20.
+        // warhead is a kill - the geometry term (0.93) x the rear boost (1.25) exceeds
+        // the cap, and the clamp binds. The old 0.6-0.8 band was calibrated against the
+        // uncited 3.0 m radius the file shipped before; at the fuze-median miss (10-13 m)
+        // the corrected radius lands the rear-aspect Pk at 0.39-0.53 - straddling the
+        // published ~0.5 non-maneuvering figure - and a 9 g break at 0.15-0.20.
         var type = TestData.MissileCatalog().Find("AIM-9X")!;
         var (sim, target, m) = World(type, new Vec3(0, -10, 8_000), targetG: 1.0);
 
@@ -174,8 +174,8 @@ public class PkModelTests
     {
         var sim = NewSim();
         // 2.5 km ahead: inside the IR's aspect-scaled seeker lock (T4.3(b): the contact
-        // carries no velocity estimate, so the gate reads the unknown-aspect anchor —
-        // 0.7× the 4 km lock = 2.8 km).
+        // carries no velocity estimate, so the gate reads the unknown-aspect anchor -
+        // 0.7x the 4 km lock = 2.8 km).
         var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, -2_500, 8_000),
             new Loadout().WithMissile(MissileTypes.Ir, 4));
         var target = NewAircraft(sim, Faction.Red, new Vec3(0, 0, 8_000));
@@ -190,7 +190,7 @@ public class PkModelTests
     [Fact]
     public void The_Peak_Target_G_Is_Tracked_Through_The_Flight()
     {
-        // A pilot's defensive burst: 3 s at 9 g (a ~84° bank — the flight model's
+        // A pilot's defensive burst: 3 s at 9 g (a ~84° bank - the flight model's
         // coordinated-turn value), then straight. The missile must remember the peak,
         // because at the intercept the target will be flying straight again.
         var (sim, target, missile) = ClosingWorld();

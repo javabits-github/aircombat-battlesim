@@ -7,7 +7,7 @@ namespace AirCombat.Core.Tests;
 
 /// <summary>
 /// Tests the TacView (ACMI) exporter: that a short battle produces a well-formed file that
-/// parses back — a valid header, one frame per tick, and object records whose coordinates
+/// parses back - a valid header, one frame per tick, and object records whose coordinates
 /// and attitude are sane (correct origin, degrees, six-component T).
 /// </summary>
 public class TacViewExporterTests
@@ -63,14 +63,14 @@ public class TacViewExporterTests
     [Fact]
     public void Aircraft_Records_Carry_Valid_Geo_And_Attitude()
     {
-        // The Skirmish is a modern map anchored at (12°N, 115°E) — the South China Sea.
+        // The Skirmish is a modern map anchored at (12°N, 115°E) - the South China Sea.
         const double originLat = 12.0, originLon = 115.0;
 
         var (sim, output) = Run(Scenarios.Skirmish(TestData.Fencer(), 42), 200);
         var aircraftLines = Lines(output).Where(l => l.Contains("Type=Air+FixedWing")).ToArray();
         Assert.NotEmpty(aircraftLines);
 
-        // id → its T samples in file order (= time order). The exporter writes each live
+        // id -> its T samples in file order (= time order). The exporter writes each live
         // object once per frame, so an object's lines are chronological.
         var byId = new Dictionary<string, List<string>>();
 
@@ -91,14 +91,14 @@ public class TacViewExporterTests
             var yaw = double.Parse(parts[5], CultureInfo.InvariantCulture);
 
             // All finite, and within a generous bound of the map origin (a broken geo
-            // transform — e.g. the old (0,0) default — would land far outside this).
+            // transform - e.g. the old (0,0) default - would land far outside this).
             Assert.All(new[] { lon, lat, alt, roll, pitch, yaw }, v => Assert.False(double.IsNaN(v) || double.IsInfinity(v)));
             Assert.InRange(lat, originLat - 0.5, originLat + 0.5);
             Assert.InRange(lon, originLon - 0.5, originLon + 0.5);
 
             // Angles are in degrees (the sim's radians converted). Pitch is derived from
             // the flight-path angle and can't accumulate, so it stays in (-90, 90). Roll
-            // and yaw are unwrapped (continuous), so they may grow past ±180° as an
+            // and yaw are unwrapped (continuous), so they may grow past +/-180° as an
             // object turns; cap them generously to catch gross errors without forbidding
             // accumulation.
             Assert.InRange(pitch, -90, 90);
@@ -115,7 +115,7 @@ public class TacViewExporterTests
 
         // The exported attitude must be continuous: the exporter unwraps the sim's wrapped
         // angles, so consecutive samples of the same object must never jump by 360° (which
-        // is what made Tacview spin the object — the "wobble and sudden movement"). A real
+        // is what made Tacview spin the object - the "wobble and sudden movement"). A real
         // per-tick turn is far below 180° (the fastest is ~126°), so a step over 181°
         // (the +1 absorbs F2 quantization) can only be an un-unwrapped 360° wrap.
         foreach (var (id, samples) in byId)
@@ -138,7 +138,7 @@ public class TacViewExporterTests
         Assert.NotEmpty(aircraftLines);
 
         // Every aircraft record carries both Name (the airframe) and CallSign (the radio
-        // callsign) — the two are distinct, so both show in TacView's object list.
+        // callsign) - the two are distinct, so both show in TacView's object list.
         Assert.All(aircraftLines, l =>
         {
             Assert.Contains(",Name=", l);
@@ -199,7 +199,7 @@ public class TacViewExporterTests
         // die (expire, hit, or leave the area) and that some aircraft are lost. The
         // end-of-life handling must be chosen by object kind: projectiles get a LeftArea
         // event plus a `-<id>` removal line (the line is what actually makes Tacview drop
-        // the object from the 3D view — without it a missile hangs frozen where it expired,
+        // the object from the 3D view - without it a missile hangs frozen where it expired,
         // since Tacview has no wreck model for a Destroyed missile); platforms get
         // Destroyed (wreck).
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
@@ -207,7 +207,7 @@ public class TacViewExporterTests
         // lost, so this reliably includes both projectile ends and platform deaths. (The
         // improved seeker changed the RNG stream, so the battle plays out differently; a
         // longer run is more robust to the exact kill timing.) Seed 7 is chosen for robust
-        // lethality: the burn-through model (T3.2(a)) reshaped every battle — jamming
+        // lethality: the burn-through model (T3.2(a)) reshaped every battle - jamming
         // degrades the tracks a radar missile would fire on, so BVR kills are rarer and
         // battles lean on close-in IR/gun fights. The previous seed 11 now ends 0 kills,
         // while seed 7 reliably produces five platform deaths (a 40-seed sweep: 36/40 still

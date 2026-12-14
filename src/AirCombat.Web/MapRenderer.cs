@@ -7,7 +7,7 @@ namespace AirCombat.Web;
 /// <summary>
 /// One symbol to draw on the map: a projected position, a size, a color, a shape, a draw
 /// layer (so ground is painted before missiles, missiles before aircraft), and the SVG
-/// transform that places it — a translate to the projected point, the isometric ground-plane
+/// transform that places it - a translate to the projected point, the isometric ground-plane
 /// matrix, and (for aircraft) a heading rotation. Produced by <see cref="MapRenderer.Render"/>;
 /// rendered to SVG by <see cref="BattleViewer"/>.
 /// </summary>
@@ -58,7 +58,7 @@ public static class MapRenderer
     private const string Bullet = "#cbd5e1";
     private const string Wreck = "#64748b";
 
-    // T3.4(f): transforms and tooltips are rendered in the user's browser — invariant culture.
+    // T3.4(f): transforms and tooltips are rendered in the user's browser - invariant culture.
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     /// <summary>

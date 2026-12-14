@@ -6,8 +6,8 @@ namespace AirCombat.Core.Weapons;
 
 /// <summary>
 /// The gate's two-body intercept model (J2), extracted from <see cref="MissileKinematics"/>:
-/// the representative defender — the live <see cref="DefenderProfile"/> card, instantiated
-/// with the gate's representative airframe and reflex — against the coarse lead-point
+/// the representative defender - the live <see cref="DefenderProfile"/> card, instantiated
+/// with the gate's representative airframe and reflex - against the coarse lead-point
 /// predictor, the shared energy model, and the swept proximity fuze. The live fly-out is
 /// <see cref="MissileGuidance"/>, not this: the gate is a launch filter.
 /// </summary>
@@ -18,7 +18,7 @@ internal static class MissileIntercept
     /// <summary>
     /// The representative sustained G limit of the target airframe (g): the launcher does
     /// not know the target's airframe (honest sensing), so the gate assumes a typical
-    /// fighter (a sustained 7 g; the F-16's maxG is 9.0, older airframes less) — a lumped
+    /// fighter (a sustained 7 g; the F-16's maxG is 9.0, older airframes less) - a lumped
     /// model parameter, like <see cref="MissileEnvelope.EvadeReactionTime"/>.
     /// </summary>
     public const double DefenderMaxG = 7.0;
@@ -26,7 +26,7 @@ internal static class MissileIntercept
     /// <summary>
     /// The representative defender's turn rate (rad/s) at a given speed: the shared
     /// hard-bank skeleton (<see cref="DefenderProfile.HardBankTurnRate"/>) with the gate's
-    /// representative sustained G limit — the same formula the live
+    /// representative sustained G limit - the same formula the live
     /// <c>Aircraft.InstantaneousTurnRate</c> uses (minus its lift-capacity cap: the gate
     /// does not know the target's wing), so the gate's break-vs-dive decision mirrors the
     /// live defender's F-pole check.
@@ -34,26 +34,26 @@ internal static class MissileIntercept
     public static double DefenderTurnRate(double speed) =>
         DefenderProfile.HardBankTurnRate(speed, DefenderMaxG);
 
-    // The defender evasion policy — the phase timing (the Break/Notch safety caps), the
-    // climb rules (±80 m/s around 3 km, the 150 m/s extension), the combat-altitude floor,
-    // the F-pole turn-capability rule — lives in AI.DefenderProfile (B1): the same card the
+    // The defender evasion policy - the phase timing (the Break/Notch safety caps), the
+    // climb rules (+/-80 m/s around 3 km, the 150 m/s extension), the combat-altitude floor,
+    // the F-pole turn-capability rule - lives in AI.DefenderProfile (B1): the same card the
     // live BFM flies, consumed at the use sites below. What remains in this file is the
     // gate's integration fidelity: the representative airframe (DefenderMaxG above,
     // DefenderAccel/DefenderMaxSpeed below) and reflex (EvadeReactionTime above) that
     // instantiate that card in the two-body model.
 
     /// <summary>
-    /// The representative afterburner acceleration (m/s²): every live evade branch lights
-    /// the afterburner, and the measured live profile gains ~300 → 500 m/s in ~28 s
-    /// (≈7 m/s² net of drag). The gate applies a constant representative net acceleration
+    /// The representative afterburner acceleration (m/s^2): every live evade branch lights
+    /// the afterburner, and the measured live profile gains ~300 -> 500 m/s in ~28 s
+    /// (~7 m/s^2 net of drag). The gate applies a constant representative net acceleration
     /// (the gravity term of the dive is subsumed in the measured net).
     /// </summary>
     private const double DefenderAccel = 7.0;
 
     /// <summary>
     /// The representative fighter's afterburner max speed (m/s): the cap on the defender's
-    /// afterburner acceleration — a typical modern fighter's flat-out speed (F-16 ≈ 650,
-    /// MiG-29 ≈ 658, Su-27 ≈ 700). A defender that enters faster than this is capped at
+    /// afterburner acceleration - a typical modern fighter's flat-out speed (F-16 ~ 650,
+    /// MiG-29 ~ 658, Su-27 ~ 700). A defender that enters faster than this is capped at
     /// its own speed (it cannot accelerate beyond its airframe's limit).
     /// </summary>
     private const double DefenderMaxSpeed = 650.0;
@@ -62,7 +62,7 @@ internal static class MissileIntercept
     /// The guidance acceleration-lead time (s) of the gate's two-body mirror: the target's
     /// turn acceleration is extrapolated for at most this long, so a turning target's
     /// acceleration cannot aim the missile kilometres off against a steady one. (The live
-    /// fly-out no longer has an equivalent — T4.3(a) moved it to proportional navigation,
+    /// fly-out no longer has an equivalent - T4.3(a) moved it to proportional navigation,
     /// which reads the LOS rate directly; the gate keeps the coarser lead-point predictor
     /// as a launch filter.)
     /// </summary>
@@ -79,7 +79,7 @@ internal static class MissileIntercept
     /// One sample of the gate's defender model (B1 measurement scaffolding): the age (s),
     /// position, speed (m/s), and commanded vertical velocity (m/s) of the two-body
     /// defender at one integration step. <see cref="Intercept"/> records them only when a
-    /// trace list is supplied — the gate-vs-live defender cross-check observes the policy
+    /// trace list is supplied - the gate-vs-live defender cross-check observes the policy
     /// the gate models against the live pilot's; the simulation never traces, so the
     /// gate's behaviour (and the golden) is unchanged.
     /// </summary>
@@ -90,12 +90,12 @@ internal static class MissileIntercept
     /// launched from <paramref name="launchPos"/> with <paramref name="launchVel"/>, get
     /// its proximity fuze to fire before it runs out of energy? The target runs the
     /// representative defensive sequence (the live <c>DoEvade</c> profile, measured against
-    /// the live sim): straight on its current velocity during the evade reflex, then —
-    /// depending on the F-pole check (can it out-turn the missile?) — either a beam phase
-    /// (T4.3(d): a <b>notch</b> — the beam held level for the <c>Notch</c> safety cap —
+    /// the live sim): straight on its current velocity during the evade reflex, then -
+    /// depending on the F-pole check (can it out-turn the missile?) - either a beam phase
+    /// (T4.3(d): a <b>notch</b> - the beam held level for the <c>Notch</c> safety cap -
     /// against a radar-guided missile, the live <c>Notch</c> law; the plain
-    /// <c>BreakAway</c> beam break with a shallow dive against an IR one), or — if it
-    /// cannot out-turn the missile — turns cold directly away from it (the live
+    /// <c>BreakAway</c> beam break with a shallow dive against an IR one), or - if it
+    /// cannot out-turn the missile - turns cold directly away from it (the live
     /// <c>DoEvade</c> fallback), a full-rate dive (the live <c>YoYo</c> law) and the
     /// afterburner, trading altitude for the speed to out-run it. Both are suppressed
     /// to level flight below the combat-altitude floor (the live
@@ -103,17 +103,17 @@ internal static class MissileIntercept
     /// beam phase is time-limited (the <c>Break</c>/<c>Notch</c> safety caps), after
     /// which the pilot keeps breaking directly away from the missile (the <c>DoEvade</c>
     /// fallback). The missile flies the gate's coarser lead-point predictor (the
-    /// T4.3(a) boundary — the live fly-out's proportional navigation is not mirrored
+    /// T4.3(a) boundary - the live fly-out's proportional navigation is not mirrored
     /// here: the gate is a launch filter, not the fly-out) and is stepped by the same
     /// energy model (<see cref="MissileAero.StepSpeed"/>).
     ///
     /// <para>The kill test is the live <b>swept</b> proximity fuze: each step compares the
     /// missile's path segment against the target's swept path (the four endpoint-to-segment
     /// distances, as in <c>WeaponsSystem.StepMissiles</c>) and fires at the proximity fuse
-    /// radius. The sweep is what makes the coarse step tunnel-safe — a missile at 850 m/s
+    /// radius. The sweep is what makes the coarse step tunnel-safe - a missile at 850 m/s
     /// moves ~200 m per step, far more than the fuse radius, so an endpoint-only gap test
     /// would jump straight over it. A missile that hits the ground is destroyed, as in the
-    /// live sim — but the gate has no map access, so the ground is the flat <c>z = 0</c>
+    /// live sim - but the gate has no map access, so the ground is the flat <c>z = 0</c>
     /// datum rather than <c>Terrain.HeightAt</c>. On a real-elevation map the gate can
     /// therefore bless a shot whose flight the live sim would fly into a ridge; that is a
     /// deliberate coarseness (the gate is a launch filter, not a fire-control solution),
@@ -141,14 +141,14 @@ internal static class MissileIntercept
         // The F-pole (the live DoEvade check): can the defender out-turn the missile?
         // The missile's turn rate is evaluated at its design cruise speed, not the
         // inherited launch speed: the live MAW converges on the true (boosted) speed, and
-        // the turn rate rises with speed (the aero-g grows with v², faster than the 1/v
+        // the turn rate rises with speed (the aero-g grows with v^2, faster than the 1/v
         // falloff), so the cruise state is the binding one. The launch mass (age 0) is
-        // the heaviest — the conservative side of the aero-g.
+        // the heaviest - the conservative side of the aero-g.
         var missileTurn = Math.Min(t.MaxTurnG, MissileAero.AeroG(t, t.Speed, launchPos.Z, 0.0, weather)) * FlightModel.G / Math.Max(1.0, t.Speed);
         var defenderTurn = DefenderTurnRate(tSpeed);
         var canOutTurn = tSpeed0 > 1.0 && defenderTurn > missileTurn;
         // The break destination: the beam (the tangential component, perpendicular to the
-        // line of sight) — a pure radial flyer (a tail-chase) gets the deterministic side
+        // line of sight) - a pure radial flyer (a tail-chase) gets the deterministic side
         // beam. The live break turns away from the missile; for a target whose velocity is
         // mostly tangential (a crossing) the two agree, and for a radial flyer against an
         // agile missile the F-pole branch (the extension) applies anyway.
@@ -156,9 +156,9 @@ internal static class MissileIntercept
         var beam = tTan.Length > 1.0 ? tTan.Normalized : BeamSide(los);
         // The live evade is a time-limited maneuver (the Break's safety cap), after which
         // the pilot keeps breaking away from the missile at full throttle (the DoEvade
-        // fallback) — the escape phase. T4.3(d): a radar-guided missile is *notched*
-        // first — the defender holds the beam (the live Notch law) for the notch's safety
-        // cap before the same escape phase — so the gate's defender shows the same phase
+        // fallback) - the escape phase. T4.3(d): a radar-guided missile is *notched*
+        // first - the defender holds the beam (the live Notch law) for the notch's safety
+        // cap before the same escape phase - so the gate's defender shows the same phase
         // (otherwise it would bless shots the fly-out defeats). The F-pole extension is
         // sustained instead (the live BFM re-selects it each tick while the F-pole holds),
         // so it has no phase.
@@ -175,7 +175,7 @@ internal static class MissileIntercept
             // The step size: the live dt while the missile is boosting, or is within
             // <see cref="CoastAccuracyRange"/> of the target (where the swept fuze needs
             // accuracy); the coarser coast step once it is burning off and far away (a
-            // kill is impossible that far out — see Tuning.Gate.CoastDt).
+            // kill is impossible that far out - see Tuning.Gate.CoastDt).
             var dt = MissileAero.PropellantExhausted(t, age) && lastDist > CoastAccuracyRange ? Tuning.Gate.CoastDt : Tuning.Gate.InterceptDt;
             var tVelOld = tVel;
             var tPosPrev = tPos; // for the swept fuze
@@ -187,7 +187,7 @@ internal static class MissileIntercept
                 {
                     defenderTurn = DefenderTurnRate(tSpeed); // the turn rate follows the (gaining) speed
                     // The vertical command (the live BFM's climb command, m/s): the notch
-                    // phase is level (the live Notch law — an aspect maneuver, not an
+                    // phase is level (the live Notch law - an aspect maneuver, not an
                     // energy trade); the break is a shallow dive above its threshold (a
                     // climb below it); the F-pole extension is a full-rate dive. All are
                     // suppressed to level flight below the combat-altitude floor (the live
@@ -201,12 +201,12 @@ internal static class MissileIntercept
                     var climb = Math.Asin(MathUtil.Clamp(climbCmd / Math.Max(1.0, tSpeed), -1.0, 1.0));
                     // The heading: notch/break toward the beam (the DoEvade out-turn case),
                     // then turn cold; or, when the defender cannot out-turn the missile,
-                    // turn cold directly — directly away from the missile. The unloaded
+                    // turn cold directly - directly away from the missile. The unloaded
                     // extension is a *running* dive (the live DoEvade fallback turns away
                     // from the threat: `away = HeadingOf(a.Pos - threatPos)`), not a dive
                     // along the current heading. A head-on target that keeps its heading
-                    // is not escaping at all — treating that as the extension is what let
-                    // the gate bless 40–80 km shots that expired short (the defender was
+                    // is not escaping at all - treating that as the extension is what let
+                    // the gate bless 40-80 km shots that expired short (the defender was
                     // modeled flying *into* the missile, so its escape cost nothing).
                     // T4.3(d): a radar-guided missile gets the longer notch phase (the beam
                     // held until the notch cap), an IR missile the plain break phase.
@@ -232,7 +232,7 @@ internal static class MissileIntercept
                 tVel = tDir * tSpeed;
                 defenderTrace?.Add(new DefenderSample(age, tPos, tSpeed, climbCmd)); // B1 measurement scaffolding
             }
-            // The target's acceleration (the finite difference of its velocity) — the
+            // The target's acceleration (the finite difference of its velocity) - the
             // deterministic stand-in for the live (noisy) acceleration estimate: zero on
             // the reflex (straight, constant speed), centripetal plus the dive gain during
             // the break, zero again once the break is complete.
@@ -241,10 +241,10 @@ internal static class MissileIntercept
             // --- Missile step: the live Steer guidance law ---
             var toT = tPos - mPos;
             var dist = Math.Max(1.0, toT.Length);
-            // F1: the seeker gimbal — the same cone test the live fly-out asks (the single
+            // F1: the seeker gimbal - the same cone test the live fly-out asks (the single
             // policy source): the seeker tracks only while the target stays within the
             // gimbal limit of the missile's axis. A radar-guided missile that loses the
-            // seeker cone keeps the predictor steer — the coarse stand-in for the launcher's
+            // seeker cone keeps the predictor steer - the coarse stand-in for the launcher's
             // midcourse picture the live model falls through to (the gate assumes the
             // picture is held, as it is at launch). An IR missile has no datalink to fall
             // back on: it flies straight while blind (the coarse stand-in for the live
@@ -291,7 +291,7 @@ internal static class MissileIntercept
             lastDist = Math.Max(1.0, (tPos - mPos).Length); // for the next step's dt
 
             // Terrain: the live missile is destroyed on ground contact (a flat z = 0
-            // ground — the gate has no map access). A missile that hits the ground
+            // ground - the gate has no map access). A missile that hits the ground
             // cannot fire its fuze, whatever the geometry.
             if (mPos.Z < 0.0) return false;
 
@@ -306,15 +306,15 @@ internal static class MissileIntercept
             // faster than the missile's *whole* speed. The closing rate is the missile
             // speed minus the target's radial recede speed; once the radial recede speed
             // reaches v, the gap cannot shrink, however the missile turns. (An earlier
-            // test used the raw dot product, which also broke on a crossing target — dot
-            // ≈ 0, still closing at ~v — and truncated legitimate intercepts.) With no
+            // test used the raw dot product, which also broke on a crossing target - dot
+            // ~ 0, still closing at ~v - and truncated legitimate intercepts.) With no
             // thrust the missile's speed only decays (drag; the gravity term
-            // re-accelerates only a diving missile, which the mDir check excludes — such
+            // re-accelerates only a diving missile, which the mDir check excludes - such
             // a missile hits the flat ground soon anyway), while the target's speed only
             // grows (the afterburner), so the test is sound. This stops the integration as
             // soon as the outcome is decided instead of burning the 300 s cap: a coasting
             // missile decays from its boost speed to the floor in minutes (drag falls
-            // with v²).
+            // with v^2).
             var radialRecede = Vec3.Dot(tVel, (tPos - mPos).Normalized);
             if (MissileAero.PropellantExhausted(t, age) && radialRecede >= v && mDir.Z >= -0.1)
                 break; // the outcome is decided: the fuze can never fire again
@@ -326,7 +326,7 @@ internal static class MissileIntercept
     /// <summary>
     /// A deterministic side beam (horizontal, 90° from the line of sight): the break
     /// destination for a target with no tangential component (a pure radial flyer, e.g. a
-    /// tail-chase) — the "left" beam, so the gate is reproducible.
+    /// tail-chase) - the "left" beam, so the gate is reproducible.
     /// </summary>
     private static Vec3 BeamSide(Vec3 los)
     {
@@ -338,7 +338,7 @@ internal static class MissileIntercept
     /// <summary>
     /// A direction with a commanded climb: the horizontal heading of <paramref name="dir"/>
     /// with a flight-path angle of <paramref name="climb"/> (the signed angle whose sine is
-    /// the commanded vertical velocity at the current speed) — the wings-level resolution
+    /// the commanded vertical velocity at the current speed) - the wings-level resolution
     /// the live flight model applies to a climb command.
     /// </summary>
     private static Vec3 WithClimb(Vec3 dir, double climb)
@@ -359,7 +359,7 @@ internal static class MissileIntercept
 
     /// <summary>
     /// Spherical interpolation (the same arc formula the live <c>Steer</c> uses): the
-    /// exact direction for a constant turn rate — no chord error, so the coarse gate step
+    /// exact direction for a constant turn rate - no chord error, so the coarse gate step
     /// integrates the turn exactly for a steady turn.
     /// </summary>
     private static Vec3 Slerp(Vec3 from, Vec3 to, double t, double angle)

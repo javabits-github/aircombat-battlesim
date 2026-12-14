@@ -4,8 +4,8 @@ namespace AirCombat.Terminal.Tests;
 
 /// <summary>
 /// Tests for the terminal app's command-line parsing (<see cref="Cli.Parse"/>). These pin the
-/// arg-parsing behavior that the review found was untested (the L1/M8 bugs — dangling flags
-/// and non-integer values — would be caught here).
+/// arg-parsing behavior that the review found was untested (the L1/M8 bugs - dangling flags
+/// and non-integer values - would be caught here).
 /// </summary>
 public class CliParseTests
 {

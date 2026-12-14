@@ -1,4 +1,4 @@
-// AirCombat web viewer — small DOM helpers for the map's zoom/pan.
+// AirCombat web viewer - small DOM helpers for the map's zoom/pan.
 // These convert between the browser's client (viewport) pixel coordinates and the SVG's
 // viewBox user space, so a mouse drag pans by the right amount regardless of the window
 // size. getScreenCTM() folds in the viewBox transform and the element's on-page position,
@@ -27,7 +27,7 @@ window.acSvgScale = function (svg) {
     return ctm ? 1 / ctm.a : 1;
 };
 
-// Trigger a browser download of a text payload (K2 — the scenario editor's "Export JSON":
+// Trigger a browser download of a text payload (K2 - the scenario editor's "Export JSON":
 // a Blob + a synthetic anchor click, the standard static-host download; no server needed,
 // which is what GitHub Pages requires).
 window.acDownloadText = function (filename, text, mime) {

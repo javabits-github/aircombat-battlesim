@@ -12,7 +12,7 @@ using static AirCombat.Core.Tests.SimFixture;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// I2 (armed, damageable ships): the naval-strike mechanisms in isolation — the ship's
+/// I2 (armed, damageable ships): the naval-strike mechanisms in isolation - the ship's
 /// own radar picture and area-defence launch (the SAM site's pattern on a hull), the
 /// unarmed/sunken dark-ship invariants (the golden's M9-era contract), the aircraft's
 /// surface-return detection (<see cref="Aircraft.SeaContacts"/>), and the pilot's
@@ -48,7 +48,7 @@ public class NavalStrikeTests
             Name = "Red Trader",
             Faction = Faction.Red,
             Pos = pos,
-            // The M9-era shape: no SAM, radar dark — no picture, no draws, no behaviour.
+            // The M9-era shape: no SAM, radar dark - no picture, no draws, no behaviour.
         };
         sim.Ships.Add(ship);
         return ship;
@@ -65,7 +65,7 @@ public class NavalStrikeTests
         sim.GroundSensors.Update(); // the ship-emitter loop (the ground radar's physics)
 
         Assert.Contains(ship.Contacts, c => c.TargetId == target.Id);
-        Assert.Equal(RadarState.Track, ship.RadarState); // holding a contact → tracking
+        Assert.Equal(RadarState.Track, ship.RadarState); // holding a contact -> tracking
     }
 
     [Fact]
@@ -76,8 +76,8 @@ public class NavalStrikeTests
         var target = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 30_000, 8_000)); // 10 km, inside the 25 km envelope
         sim.Aircraft.Add(target);
 
-        sim.GroundSensors.Update(); // the picture first — the area defence reads its own contacts
-        ship.Update(sim, 0.1);     // the area-defence step (reload → target → launch)
+        sim.GroundSensors.Update(); // the picture first - the area defence reads its own contacts
+        ship.Update(sim, 0.1);     // the area-defence step (reload -> target -> launch)
 
         var m = Assert.Single(sim.Missiles);
         Assert.Equal("SAM", m.Type.Name);
@@ -92,16 +92,16 @@ public class NavalStrikeTests
     public void An_Unarmed_Ship_Stays_Dark_And_Silent()
     {
         // The M9-era invariant: an unarmed ship (no SAM, radar off) has no picture,
-        // draws no RNG, and launches nothing — the ModernBattle golden's contract.
+        // draws no RNG, and launches nothing - the ModernBattle golden's contract.
         var sim = NewSim();
         var ship = NewUnarmedShip(sim, new Vec3(20_000, 20_000, 0));
         var target = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 30_000, 8_000)); // right on top of it
         sim.Aircraft.Add(target);
 
         sim.GroundSensors.Update();
-        Assert.Empty(ship.Contacts); // no radar → no picture
+        Assert.Empty(ship.Contacts); // no radar -> no picture
         ship.Update(sim, 0.1);
-        Assert.Empty(sim.Missiles); // no SAM → no launch
+        Assert.Empty(sim.Missiles); // no SAM -> no launch
 
         // An armed ship with a dead radar sees nothing either (the gate is both).
         var dark = NewArmedShip(sim, new Vec3(25_000, 20_000, 0));
@@ -109,7 +109,7 @@ public class NavalStrikeTests
         sim.GroundSensors.Update();
         Assert.Empty(dark.Contacts);
         dark.Update(sim, 0.1);
-        Assert.Empty(sim.Missiles); // still nothing: dark radar → no picture → no shot
+        Assert.Empty(sim.Missiles); // still nothing: dark radar -> no picture -> no shot
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public class NavalStrikeTests
         var target = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 30_000, 8_000));
         sim.Aircraft.Add(target);
 
-        // Sink it (the warhead path — inside the lethal radius).
+        // Sink it (the warhead path - inside the lethal radius).
         Assert.True(sim.Weapons.ApplyMissileHitOnShip(ship, 5.0, MissileTypes.Sam, "TestLauncher"));
         Assert.False(ship.Alive);
 
@@ -140,12 +140,12 @@ public class NavalStrikeTests
         var sim = NewSim();
         var plane = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
         sim.Aircraft.Add(plane);
-        // 100 km north — inside the surface-return range (45 km radar × the clutter-scaled
-        // RCS ¼ power), and the contact carries the ship's exact velocity.
+        // 100 km north - inside the surface-return range (45 km radar x the clutter-scaled
+        // RCS 1/4 power), and the contact carries the ship's exact velocity.
         var ship = new Ship(sim.NextId(), 0)
         {
             Name = "Red Trader", Faction = Faction.Red,
-            Pos = new Vec3(20_000, 120_000, 0), Speed = 15, // unarmed — the hull return needs no radar
+            Pos = new Vec3(20_000, 120_000, 0), Speed = 15, // unarmed - the hull return needs no radar
         };
         sim.Ships.Add(ship);
 
@@ -167,7 +167,7 @@ public class NavalStrikeTests
         var ship = new Ship(sim.NextId(), 0)
         {
             Name = "Red Trader", Faction = Faction.Red,
-            Pos = new Vec3(20_000, 320_000, 0), Speed = 15, // 300 km — beyond the ~142 km surface reach
+            Pos = new Vec3(20_000, 320_000, 0), Speed = 15, // 300 km - beyond the ~142 km surface reach
         };
         sim.Ships.Add(ship);
 
@@ -186,12 +186,12 @@ public class NavalStrikeTests
         Assert.NotNull(agm);
 
         var plane = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
-            new Loadout().WithMissile(agm!, 2), heading: 0); // north, 8 km — above the sea-skim floor
+            new Loadout().WithMissile(agm!, 2), heading: 0); // north, 8 km - above the sea-skim floor
         sim.Aircraft.Add(plane);
         var ship = new Ship(sim.NextId(), 0)
         {
             Name = "Red Frigate", Faction = Faction.Red,
-            Pos = new Vec3(20_000, 50_000, 0), Speed = 15, // 30 km north — inside the 120 km launch range
+            Pos = new Vec3(20_000, 50_000, 0), Speed = 15, // 30 km north - inside the 120 km launch range
         };
         sim.Ships.Add(ship);
 
@@ -200,7 +200,7 @@ public class NavalStrikeTests
         var pilot = new Pilot { Aircraft = plane, Squadron = sq };
         sim.AddPilot(pilot);
 
-        // The radar picture: a fresh fix on the ship (the honest-sensing rule — the pilot
+        // The radar picture: a fresh fix on the ship (the honest-sensing rule - the pilot
         // acts on the estimate, never on truth).
         plane.SeaContacts.Add(new Contact
         {
@@ -230,7 +230,7 @@ public class NavalStrikeTests
     public void A_Jet_Without_An_AShM_Does_Not_Fire_One()
     {
         // The gate is the type's own IsAntiShip flag: an A2A-only jet is not a strike
-        // platform — even with a ship right in front of it.
+        // platform - even with a ship right in front of it.
         var sim = NewSim();
         var plane = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
             new Loadout().WithMissile(MissileTypes.Arh, 4));
@@ -264,15 +264,15 @@ public class NavalStrikeTests
 }
 
 /// <summary>
-/// I2: the naval-strike canary — the acceptance unit's headline claim as a battle-level
+/// I2: the naval-strike canary - the acceptance unit's headline claim as a battle-level
 /// end-to-end chain (<see cref="SeadBattleTests"/> is the mould): the strike package
 /// detects the surface group with its own radar (<see cref="Aircraft.SeaContacts"/>),
 /// launches AGM-84Ds from stand-off, the missiles fly the sea-skim profile, the fuze
-/// resolves on a hull, and <b>a ship sinks</b> — while the defended sea area fights
+/// resolves on a hull, and <b>a ship sinks</b> - while the defended sea area fights
 /// back (the ships' area-defence SAMs shoot down jets) and the wreck goes dark.
 ///
 /// <para>This is a Slow full-battle canary (the whole 45k-tick battle) that pins the
-/// mechanism on both sides of the exchange, not the aggregate — the aggregate (exactly
+/// mechanism on both sides of the exchange, not the aggregate - the aggregate (exactly
 /// one hull per battle, the AGM-84D and ship-SAM Pks) is the matrix's job
 /// (<see cref="OutcomeDistributionTests"/>). The seed is pinned like every stochastic
 /// canary: the sink is a stochastic stack (which hull the salvo commits on, which
@@ -284,7 +284,7 @@ public class NavalStrikeTests
 /// </summary>
 public class NavalBattleCanary
 {
-    /// <summary>The pinned battle seed — see the class remark.</summary>
+    /// <summary>The pinned battle seed - see the class remark.</summary>
     private const int Seed = 1000;
 
     [Fact, Trait("Category", "Slow")]

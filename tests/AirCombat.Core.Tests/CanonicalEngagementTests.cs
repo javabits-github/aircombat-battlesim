@@ -12,7 +12,7 @@ namespace AirCombat.Core.Tests;
 /// T3.5(a): the canonical engagement definitions. Pins the deployment geometry (the
 /// F-16vMiG-29 must stay bit-identical to the T3.4(d2) canary's inline builder), the
 /// fielding (the three pure-air legs 8v8 with the right airframes and loads, no
-/// ground/ship; the C4 combined-arms legs one-sided — the SEAD leg a strike package
+/// ground/ship; the C4 combined-arms legs one-sided - the SEAD leg a strike package
 /// against a ground deployment, the I2 naval leg against a surface group), and the
 /// build contract (roster resolution, determinism at t=0).
 /// </summary>
@@ -28,10 +28,10 @@ public class CanonicalEngagementTests
     [Fact]
     public void F16vMig29_Keeps_The_D2_Canary_Geometry()
     {
-        // The T3.4(d2) canary's inline builder, reproduced: 8v8 on the modern 400×400 box
-        // (the 40×40 placement geometry scaled ×10), both elements engaging the center at
+        // The T3.4(d2) canary's inline builder, reproduced: 8v8 on the modern 400x400 box
+        // (the 40x40 placement geometry scaled x10), both elements engaging the center at
         // 9 km, slot altitudes 8/10 km. Generalizing the builder must not move a single
-        // aircraft — the merged 100-seed baseline depends on it.
+        // aircraft - the merged 100-seed baseline depends on it.
         var scenario = CanonicalEngagements.F16vMig29.CreateScenario(Roster, Catalog, seed: 42);
 
         Assert.Equal("F16vMig29", scenario.Name);
@@ -66,7 +66,7 @@ public class CanonicalEngagementTests
     [Fact]
     public void SpitfirevBf109_Uses_The_WWII_Box_And_Prop_Altitudes()
     {
-        // The WWII era box is 20×20 km → the 40×40 geometry scales ×0.5; props start at
+        // The WWII era box is 20x20 km -> the 40x40 geometry scales x0.5; props start at
         // 3/5 km (the era scenario's convention) and converge at 4 km.
         var scenario = CanonicalEngagements.SpitfirevBf109.CreateScenario(Roster, Catalog, seed: 42);
 
@@ -109,7 +109,7 @@ public class CanonicalEngagementTests
     public void F15ExvSamNetwork_Is_One_Sided_Ground_Defense()
     {
         // C4's combined-arms leg: the F-15EX strike package (Blue) against the standard
-        // Red ground footprint scaled ×10 — the defending side fields ground units only,
+        // Red ground footprint scaled x10 - the defending side fields ground units only,
         // no aircraft. The package's engage point is the ground deployment's centroid (the
         // defended area it must fly into), not the box center.
         var engagement = CanonicalEngagements.F15ExvSamNetwork;
@@ -139,9 +139,9 @@ public class CanonicalEngagementTests
             Assert.Equal(centroid, s.Order.Point);
         });
 
-        // Each jet carries the C5 SEAD loadout: 4×ARM (the named HARM family — AGM-88C×2
-        // + AGM-88E×2; the generic arm.json stand-in is gone) and 4 bombs (CBU-87×2 +
-        // Mk-82×2 — the DEAD area weapons).
+        // Each jet carries the C5 SEAD loadout: 4xARM (the named HARM family - AGM-88Cx2
+        // + AGM-88Ex2; the generic arm.json stand-in is gone) and 4 bombs (CBU-87x2 +
+        // Mk-82x2 - the DEAD area weapons).
         Assert.All(sim.Aircraft, a =>
         {
             Assert.Equal(4, a.Loadout.Missiles.Where(ml => ml.Type.IsAntiRadiation).Sum(ml => ml.Count));
@@ -158,20 +158,20 @@ public class CanonicalEngagementTests
     {
         // I2's naval-strike leg (the C4 combined-arms half on water): the F/A-18F strike
         // package (Blue) against three armed Red ships on the english-channel maritime
-        // map — the defending side fields ships only, no aircraft, no ground units. The
+        // map - the defending side fields ships only, no aircraft, no ground units. The
         // package's engage point is the surface group's centroid (the defended sea area).
         var engagement = CanonicalEngagements.Fa18FvSurfaceGroup;
         var scenario = engagement.CreateScenario(Roster, Catalog, seed: 42, TestData.MapLoader());
         var sim = scenario.Build();
 
-        // One-sided fielding: 8 Blue F/A-18F (the canonical 2×4 deployment), no Red aircraft.
+        // One-sided fielding: 8 Blue F/A-18F (the canonical 2x4 deployment), no Red aircraft.
         Assert.Equal(8, sim.Aircraft.Count);
         Assert.Equal(8, sim.Aircraft.Count(a => a.Faction == Faction.Blue));
         Assert.Equal(0, sim.Aircraft.Count(a => a.Faction == Faction.Red));
         Assert.All(sim.Aircraft, a => Assert.Equal("F/A-18F Super Hornet", a.Model.Name));
         Assert.Empty(sim.GroundUnits);
 
-        // The surface group: three armed Red ships — each carries the generic "SAM" area
+        // The surface group: three armed Red ships - each carries the generic "SAM" area
         // defence with its full magazine and runs its fire-control radar (the scenario's
         // armed-ship wiring). The magazines are 8/4/8 (frigate/corvette/destroyer).
         Assert.Equal(3, sim.Ships.Count);
@@ -179,15 +179,15 @@ public class CanonicalEngagementTests
         {
             Assert.Equal(Faction.Red, s.Faction);
             Assert.True(s.Alive);
-            Assert.NotNull(s.Sam); // armed — the generic SAM type
-            Assert.Equal(RadarState.Search, s.RadarState); // radar on — the picture exists
+            Assert.NotNull(s.Sam); // armed - the generic SAM type
+            Assert.Equal(RadarState.Search, s.RadarState); // radar on - the picture exists
             Assert.Equal(s.MaxMissiles, s.Missiles); // the magazine starts full
         });
         Assert.Equal(new[] { 8, 4, 8 }, sim.Ships.Select(s => s.MaxMissiles).ToArray());
         Assert.Equal(new[] { "Red Frigate", "Red Corvette", "Red Destroyer" },
             sim.Ships.Select(s => s.Name).ToArray());
 
-        // The explicit AShM strike load (I2): 2× AGM-84D per jet — the airframe's default
+        // The explicit AShM strike load (I2): 2x AGM-84D per jet - the airframe's default
         // AAM load is replaced (the package is a strike platform). The gun stays loaded,
         // so HasAirToAirWeapons holds and the C1 dry-wing RTB does not fire.
         Assert.All(sim.Aircraft, a =>
@@ -253,8 +253,8 @@ public class CanonicalEngagementTests
     public void Each_Aircraft_Carries_Its_Airframes_Default_Weapons()
     {
         // The named missiles resolve against the catalog (the real data-driven load):
-        // F-16: 4×AIM-9X + 4×AIM-120D; MiG-29: 6×R-73 + 4×R-27; F-22: 6×AIM-9X + 4×AIM-120D;
-        // Su-35S: 6×R-73 + 4×R-77; F-15EX (C4 SEAD): 4×AIM-9X + 8×AIM-120D + 2×ARM. The
+        // F-16: 4xAIM-9X + 4xAIM-120D; MiG-29: 6xR-73 + 4xR-27; F-22: 6xAIM-9X + 4xAIM-120D;
+        // Su-35S: 6xR-73 + 4xR-77; F-15EX (C4 SEAD): 4xAIM-9X + 8xAIM-120D + 2xARM. The
         // WWII props carry guns only (no radar, no missiles).
         var f16 = FirstAircraft(CanonicalEngagements.F16vMig29, Faction.Blue);
         var mig = FirstAircraft(CanonicalEngagements.F16vMig29, Faction.Red);
@@ -265,9 +265,9 @@ public class CanonicalEngagementTests
         var spit = FirstAircraft(CanonicalEngagements.SpitfirevBf109, Faction.Blue);
         var bf = FirstAircraft(CanonicalEngagements.SpitfirevBf109, Faction.Red);
         Assert.Empty(MissileNames(spit));
-        Assert.Equal(1640, spit.Loadout.GunAmmo); // C wing: 2×120 Hispano + 4×350 .303 (T4.2d)
+        Assert.Equal(1640, spit.Loadout.GunAmmo); // C wing: 2x120 Hispano + 4x350 .303 (T4.2d)
         Assert.Empty(MissileNames(bf));
-        Assert.Equal(750, bf.Loadout.GunAmmo); // 2×300 MG 131 + 1×150 MG 151/20 (T4.2d)
+        Assert.Equal(750, bf.Loadout.GunAmmo); // 2x300 MG 131 + 1x150 MG 151/20 (T4.2d)
 
         var raptor = FirstAircraft(CanonicalEngagements.F22vSu35, Faction.Blue);
         var flanker = FirstAircraft(CanonicalEngagements.F22vSu35, Faction.Red);

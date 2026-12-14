@@ -8,7 +8,7 @@
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
     <!-- No StaticWebAssetSpaFallbackEnabled: on SDKs that honor it, the static-web-assets
          system maps it to an ADDITIONAL SPA-fallback endpoint, while the Blazor dev server
-         already registers its own — two fallbacks on the same route is an
+         already registers its own - two fallbacks on the same route is an
          AmbiguousMatchException, i.e. a 500 on every page of `dotnet run` (found on the
          GitHub runner's newer SDK; the property is unknown to older SDKs, which is why it
          looked runner-specific). The dev server's own fallback is what the C8 deep-link
@@ -18,7 +18,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- 10.0.16 (2026-12-10): security bump — 10.0.0's transitive
+    <!-- 10.0.16 (2026-12-10): security bump - 10.0.0's transitive
          Microsoft.Extensions.Validation 10.0.0 carries CVE-2026-136568 (ASP.NET Core
          validation DoS, GHSA-rqwp-67g9-2w53, high). The repo's warnings-are-errors
          policy turns the NuGet audit's NU1903 into a build error, so the patched

@@ -12,7 +12,7 @@ namespace AirCombat.Core.AI;
 /// <see cref="PilotRadio"/> pattern). <i>How</i> the pilot employs its weapons: the launch
 /// envelope (the no-escape zone, the aspect / track-quality / sensor-range gates, the
 /// data-link fire-control coordination), the missile choice, the launch cooldown and the
-/// post-launch crank window (T2.1c), and the side actions: SEAD (T3.2(c) — ARM launches at
+/// post-launch crank window (T2.1c), and the side actions: SEAD (T3.2(c) - ARM launches at
 /// ground emitters), the C5 bomb release, and the I2 anti-ship strike (AShM launches at
 /// radar-detected ships).
 ///
@@ -21,13 +21,13 @@ namespace AirCombat.Core.AI;
 /// <see cref="Pilot.IsUnconscious"/>, and owns the weapon-employment state: the launch
 /// cooldown, the post-launch crank, the per-emitter SEAD cooldown, the per-target bomb
 /// release cooldown (C5), the per-ship AShM cooldown (I2), and the current weather
-/// inputs to the envelope estimate. The <i>tactics</i> stay in the pilot — the Attack
+/// inputs to the envelope estimate. The <i>tactics</i> stay in the pilot - the Attack
 /// state's DoAttack asks this layer for the shot (<see cref="TryLaunchMissile"/>) and flies
 /// the post-launch spread itself (the radio call is the pilot's too); the envelope is also
 /// the same predicate the state machine reads to decide whether a target is worth attacking
 /// (<see cref="InWeaponEnvelope"/>). The side actions (SEAD's <see cref="TrySead"/>, the
 /// C5 bomb release <see cref="TryBomb"/>, and the I2 anti-ship strike
-/// <see cref="TryAntiShip"/>) bypass the envelope entirely — they are ground/surface
+/// <see cref="TryAntiShip"/>) bypass the envelope entirely - they are ground/surface
 /// weapons, not part of the air fight.</para>
 ///
 /// <para>No RNG is used in this layer (the shot's Pk rolls live in the weapons system), so
@@ -40,8 +40,8 @@ internal sealed class PilotWeaponEmployment
     public PilotWeaponEmployment(Pilot pilot) => _pilot = pilot;
 
     // Launch cooldown (seconds): after firing a missile the pilot cannot fire again until it
-    // expires (skill-scaled 0.5–2.0 s, set in TryLaunchMissile). This is a weapon-employment
-    // limit, not the decision reaction gate — the two are deliberately separate.
+    // expires (skill-scaled 0.5-2.0 s, set in TryLaunchMissile). This is a weapon-employment
+    // limit, not the decision reaction gate - the two are deliberately separate.
     private double _launchCooldown;
     // Post-launch afterburner (seconds): after firing, the pilot cranks (afterburner) for a
     // short window to gain the speed/energy to out-run a counter-attack (T2.1c). Set on a
@@ -57,7 +57,7 @@ internal sealed class PilotWeaponEmployment
     // How long (s) the pilot waits before re-launching an ARM at the same emitter.
     private const double SeadCooldown = 20.0;
     // C5 (DEAD): per-target bomb release cooldown. After a bomb release at a ground
-    // target, the pilot does not re-attack that target until this expires — enough time
+    // target, the pilot does not re-attack that target until this expires - enough time
     // for the bomb to fall and detonate, and for the target to drive out of the next
     // release solution. Keyed by target id; pure bookkeeping (no RNG), so the battle
     // stays deterministic.
@@ -65,7 +65,7 @@ internal sealed class PilotWeaponEmployment
     // How long (s) the pilot waits before re-attacking the same ground target with a bomb.
     private const double BombCooldown = 60.0;
     // I2 (naval strike): per-ship AShM launch cooldown. After the pilot launches an AShM
-    // at a ship, it does not re-launch at that same ship until this expires — enough time
+    // at a ship, it does not re-launch at that same ship until this expires - enough time
     // for the missile to reach it and hit or miss (the same "let the weapon arrive"
     // discipline the bomb cooldown carries). Keyed by ship id; pure bookkeeping (no RNG),
     // so the battle stays deterministic.
@@ -98,7 +98,7 @@ internal sealed class PilotWeaponEmployment
     }
 
     /// <summary>
-    /// Update the weather inputs to the envelope estimate — called each tick from the
+    /// Update the weather inputs to the envelope estimate - called each tick from the
     /// pilot's UpdateBody with the field at the jet's own position: the sensor factor keeps
     /// the sensor-range gate current, the weather keeps the launch-envelope range estimate
     /// current (T2.1b).
@@ -119,10 +119,10 @@ internal sealed class PilotWeaponEmployment
     /// <summary>
     /// Fire a missile at <paramref name="contact"/> if one is in envelope and the launch
     /// cooldown has expired. Returns the launched missile type, or null if no shot went
-    /// out. On a successful launch the skill-scaled launch cooldown (0.5–2.0 s) and the
+    /// out. On a successful launch the skill-scaled launch cooldown (0.5-2.0 s) and the
     /// post-launch crank window are set here. The weapons aim on the sensor contact
     /// (estimated position/velocity), not truth. The post-launch spread maneuver and the
-    /// radio call are tactics/pilot decisions — the caller flies them.
+    /// radio call are tactics/pilot decisions - the caller flies them.
     /// </summary>
     internal MissileType? TryLaunchMissile(BattleSimulation sim, Contact contact, double dist)
     {
@@ -138,14 +138,14 @@ internal sealed class PilotWeaponEmployment
     /// <summary>
     /// SEAD (T3.2(c)): if the aircraft's own radar detects an enemy ground emitter (a radiating
     /// SAM site or radar) inside the ARM's launch envelope and we carry an ARM, launch one at
-    /// it — subject to a per-emitter cooldown so we do not spam. The ARM is fire-and-forget:
+    /// it - subject to a per-emitter cooldown so we do not spam. The ARM is fire-and-forget:
     /// its seeker homes on the emitter's own radiation (and re-selects the best emitter each
     /// tick), so this is a <i>side action</i> that does not interrupt the pilot's air task (it
     /// keeps its current state and target). The fire gate uses the <i>detected</i> emitter
     /// position (honest sensing: the pilot acts on its radar picture, never on truth).
     ///
-    /// The picture is <see cref="Aircraft.GroundContacts"/> — ground emitters the radar
-    /// detects — rather than the RWR: this works even while the aircraft is jamming (its
+    /// The picture is <see cref="Aircraft.GroundContacts"/> - ground emitters the radar
+    /// detects - rather than the RWR: this works even while the aircraft is jamming (its
     /// jamming blinds the GROUND radar to it, not the other way round), so a SEAD platform
     /// finds the threat it is there to suppress. Among in-envelope emitters it prefers a SAM
     /// site (the high-value target) over a radar, then the nearest. An unconscious pilot
@@ -156,7 +156,7 @@ internal sealed class PilotWeaponEmployment
         if (_pilot.IsUnconscious) return;
         var a = _pilot.Aircraft;
         var type = a.Loadout.GetAntiRadiation();
-        if (type is null) return; // no ARM carried — not a SEAD platform
+        if (type is null) return; // no ARM carried - not a SEAD platform
 
         Contact? best = null;
         var bestScore = double.MaxValue;
@@ -181,22 +181,22 @@ internal sealed class PilotWeaponEmployment
     }
 
     /// <summary>
-    /// C5 (DEAD): the bomb side action — if the aircraft carries bombs and its radar holds
+    /// C5 (DEAD): the bomb side action - if the aircraft carries bombs and its radar holds
     /// an enemy ground target, compute the <b>ballistic release solution</b> (the
-    /// closed-form gravity parabola from the aircraft's current state — the same
+    /// closed-form gravity parabola from the aircraft's current state - the same
     /// integration the bomb flies, <see cref="PredictBombImpact"/>) and release when the
     /// predicted impact point lands within the bomb's blast radius of the target. Like
     /// <see cref="TrySead"/> this is a <i>side action</i>: it does not interrupt the
-    /// pilot's air task (the jet keeps its state and target — a real strike package that
+    /// pilot's air task (the jet keeps its state and target - a real strike package that
     /// happens to fly over its target releases; it does not break off the mission to aim).
     ///
     /// <para>The gate is the solution itself: a bomb that would land short, long, or off
-    /// to the side is not released — the honest unguided-bombing discipline (hold fire
+    /// to the side is not released - the honest unguided-bombing discipline (hold fire
     /// until the computing gunsight says the bomb lands on the target). A moving target
     /// drives out of the solution between release and impact (the fall takes tens of
-    /// seconds) — unguided bombs hit static sites; a mobile emitter that keeps moving is
+    /// seconds) - unguided bombs hit static sites; a mobile emitter that keeps moving is
     /// a real-world miss, not a model bug. The picture is <see cref="Aircraft.GroundContacts"/>
-    /// (the radar's ground picture — honest sensing: the pilot acts on its estimate, never
+    /// (the radar's ground picture - honest sensing: the pilot acts on its estimate, never
     /// on truth). An unconscious pilot (G-LOC) does not release offensive weapons.</para>
     /// </summary>
     internal void TryBomb(BattleSimulation sim)
@@ -204,7 +204,7 @@ internal sealed class PilotWeaponEmployment
         if (_pilot.IsUnconscious) return;
         var a = _pilot.Aircraft;
         var bombs = a.Loadout.GetBombs();
-        if (bombs.Count == 0) return; // no bombs carried — not a ground-attack platform
+        if (bombs.Count == 0) return; // no bombs carried - not a ground-attack platform
 
         foreach (var c in a.GroundContacts)
         {
@@ -213,13 +213,13 @@ internal sealed class PilotWeaponEmployment
             if (_bombCooldown.TryGetValue(c.TargetId, out var until) && sim.Time < until)
                 continue; // still cooling down on this target
 
-            // One solution per contact: the impact point is type-independent — every
+            // One solution per contact: the impact point is type-independent - every
             // bomb released from this state flies the same gravity parabola.
             var impact = PredictBombImpact(sim, a.Pos, a.Velocity, c.EstimatedPosition);
             if (impact is null) continue;
 
             // Release the first carried bomb whose blast radius covers the predicted
-            // impact (loadout order — the wide-pattern cluster ahead of the direct-hit
+            // impact (loadout order - the wide-pattern cluster ahead of the direct-hit
             // general-purpose bomb).
             foreach (var type in bombs)
             {
@@ -236,22 +236,22 @@ internal sealed class PilotWeaponEmployment
 
     /// <summary>
     /// I2 (the naval-strike side action): if the aircraft carries an AShM and its radar
-    /// holds an enemy surface ship inside the launch envelope, fire one at it — subject to
+    /// holds an enemy surface ship inside the launch envelope, fire one at it - subject to
     /// a per-ship cooldown so we do not spam. Like <see cref="TrySead"/> and
     /// <see cref="TryBomb"/> this is a <i>side action</i>: it does not interrupt the pilot's
-    /// air task (the jet keeps its state and target — a strike package that happens to
+    /// air task (the jet keeps its state and target - a strike package that happens to
     /// detect its target shoots; it does not break off the mission to aim).
     ///
-    /// <para>The picture is <see cref="Aircraft.SeaContacts"/> — the ships the radar
+    /// <para>The picture is <see cref="Aircraft.SeaContacts"/> - the ships the radar
     /// detects off their hulls (the return needs no ship radar of its own, and the pilot
-    /// acts on its <i>estimate</i>, never on truth — the honest-sensing rule). An
+    /// acts on its <i>estimate</i>, never on truth - the honest-sensing rule). An
     /// unconscious pilot (G-LOC) does not launch offensive weapons; a radar kill (I1)
-    /// refuses a radar-guided AShM (the gate carries the same check — decision/gate
+    /// refuses a radar-guided AShM (the gate carries the same check - decision/gate
     /// agreement). Among in-envelope ships it prefers the one the dive solution is
-    /// comfortable with (a contact at or below the strike ceiling — inert for a
-    /// sea-skimming ship, whose Z ≈ 0 always qualifies; doctrine made explicit, matching
+    /// comfortable with (a contact at or below the strike ceiling - inert for a
+    /// sea-skimming ship, whose Z ~ 0 always qualifies; doctrine made explicit, matching
     /// the <see cref="Tuning.Naval.StrikeCeiling"/> doc), then the nearest. The launch
-    /// itself carries the strike geometry (the sea-skimmer floor, the no-escape envelope —
+    /// itself carries the strike geometry (the sea-skimmer floor, the no-escape envelope -
     /// <c>WeaponsSystem.TryLaunchAntiShip</c>), so a side-action scan that the gate
     /// refuses simply retries next tick (no cooldown set on a failed launch).</para>
     /// </summary>
@@ -260,8 +260,8 @@ internal sealed class PilotWeaponEmployment
         if (_pilot.IsUnconscious) return;
         var a = _pilot.Aircraft;
         var type = a.Loadout.GetAntiShip();
-        if (type is null) return; // no AShM carried — not a strike platform
-        // I1: a radar kill — no radar-guided shots (the gate carries the same check).
+        if (type is null) return; // no AShM carried - not a strike platform
+        // I1: a radar kill - no radar-guided shots (the gate carries the same check).
         if (type.IsRadarGuided && !a.RadarServiceable) return;
 
         Contact? best = null;
@@ -290,8 +290,8 @@ internal sealed class PilotWeaponEmployment
     /// <summary>
     /// The closed-form ballistic release solution (C5): where a bomb released from
     /// <paramref name="pos"/> with velocity <paramref name="vel"/> lands. Solves
-    /// <c>z₀ + v_z·t − ½g·t² = terrain</c> for the fall time and evaluates the parabola
-    /// at that <c>t</c> — the same gravity-only integration the bomb flies (the
+    /// <c>z_0 + v_z*t - 1/2g*t^2 = terrain</c> for the fall time and evaluates the parabola
+    /// at that <c>t</c> - the same gravity-only integration the bomb flies (the
     /// trapezoidal form is exact for constant acceleration), so the release gate and the
     /// fly-out agree to the metre. The terrain height is taken at the <i>target</i>: an
     /// impact within the blast radius is within metres of it, so that is the terrain
@@ -303,7 +303,7 @@ internal sealed class PilotWeaponEmployment
     {
         var terrainZ = sim.Area.Terrain.HeightAt(targetPos.X, targetPos.Y);
         var drop = pos.Z - terrainZ;
-        if (drop <= 0) return null; // at or below the target's ground — no fall to solve
+        if (drop <= 0) return null; // at or below the target's ground - no fall to solve
         var disc = vel.Z * vel.Z + 2 * FlightModel.G * drop;
         var tFall = (vel.Z + Math.Sqrt(disc)) / FlightModel.G; // the positive root (disc > 0 for drop > 0)
         return pos + vel * tFall + new Vec3(0, 0, -0.5 * FlightModel.G * tFall * tFall);
@@ -319,7 +319,7 @@ internal sealed class PilotWeaponEmployment
         var aspect = AspectToContact(c);
         // Anti-radiation missiles are SEAD (ground) weapons, bombs (C5) are
         // gravity-delivered area weapons, and anti-ship missiles (I2) are surface-attack
-        // weapons — none of them is air-to-air: they do not put an aircraft target "in
+        // weapons - none of them is air-to-air: they do not put an aircraft target "in
         // weapon envelope" for the air fight (see ChooseWeapon).
         return a.Loadout.Missiles.Any(ml => !ml.Type.IsAntiRadiation && !ml.Type.IsBomb && !ml.Type.IsAntiShip && InEnvelope(ml.Type, c, dist, aspect))
             || (a.Loadout.GunAmmo > 0 && dist < 1_500 && aspect < 0.55);
@@ -328,24 +328,24 @@ internal sealed class PilotWeaponEmployment
     /// <summary>
     /// Whether a contact is inside the envelope of a specific missile (using the sensor
     /// estimate): the pilot must carry it, the contact must be within its launch range and
-    /// aspect, and — for a missile that must close on a moving target — within its
+    /// aspect, and - for a missile that must close on a moving target - within its
     /// <b>no-escape zone</b>. Data-driven via the missile's own <see cref="MissileType"/>.
     /// </summary>
     private bool InEnvelope(MissileType type, Contact c, double dist, double aspect)
     {
         if (_pilot.Aircraft.Loadout.Count(type) <= 0) return false;
-        // T4.3(c): a wounded jet's launch systems are dead — the gate (TryLaunchMissile)
+        // T4.3(c): a wounded jet's launch systems are dead - the gate (TryLaunchMissile)
         // refuses the shot, so the pilot does not plan it either (decision/gate agreement).
         if (!_pilot.Aircraft.MissilesServiceable) return false;
-        // I1 (subsystem damage): radar kill — no shots. A dark radar refuses the
-        // radar-guided types (the gate carries the same check — decision/gate agreement);
+        // I1 (subsystem damage): radar kill - no shots. A dark radar refuses the
+        // radar-guided types (the gate carries the same check - decision/gate agreement);
         // the IR seeker and the gun are unaffected, so a radar-dead jet still fights.
         if (type.IsRadarGuided && !_pilot.Aircraft.RadarServiceable) return false;
         if (aspect > type.MaxAspect) return false;
-        // T4.3(b): IR launch doctrine — keep the pilot's envelope decision in step with the
+        // T4.3(b): IR launch doctrine - keep the pilot's envelope decision in step with the
         // fire gate. An IR shot beyond the aspect-scaled seeker lock range is not planned
         // (the gate would refuse it anyway): the seeker could not acquire a target whose hot
-        // side is turned away at that range. Same geometry as the gate — the signature aspect
+        // side is turned away at that range. Same geometry as the gate - the signature aspect
         // from the contact's estimated position/velocity, the lock range scaled by the IR
         // signature factor and the weather.
         if (!type.IsRadarGuided)
@@ -357,10 +357,10 @@ internal sealed class PilotWeaponEmployment
                 return false;
         }
         // Track-quality gate: a coasted (predicted) or low-quality track is not
-        // launch-worthy — firing on a stale or jammed track wastes the missile. Shot
+        // launch-worthy - firing on a stale or jammed track wastes the missile. Shot
         // discipline scales with skill (T3.1c): a poor pilot fires on a marginal track,
         // a top-skill pilot holds fire until it is good. W2.1b: the fire-and-forget
-        // exemption — an ARH homes on its own seeker after launch, so a fresh
+        // exemption - an ARH homes on its own seeker after launch, so a fresh
         // (non-coasted) radar fix cues it even when jamming has degraded the track's
         // quality below the bar; a SARH keeps the full bar. The gate
         // (WeaponsSystem.TryLaunchMissile) mirrors the same predicate and flag.
@@ -368,14 +368,14 @@ internal sealed class PilotWeaponEmployment
         {
             // Emission-control relaxation (T2.4b): a stealth airframe flying silent
             // (radar off) may hold only a passive (IRST) picture of its target, and a
-            // passive picture is never launch-worthy — so without this the pilot could
-            // never enter Attack on a BVR target at all (a deadlock: silent ⇒ no radar
-            // fix ⇒ never launch-worthy ⇒ never Attack ⇒ never turns the radar on). A
+            // passive picture is never launch-worthy - so without this the pilot could
+            // never enter Attack on a BVR target at all (a deadlock: silent => no radar
+            // fix => never launch-worthy => never Attack => never turns the radar on). A
             // *fresh* (non-coasted) contact that is geometrically in envelope therefore
             // counts for the Attack *decision* on a stealth airframe. The actual launch
             // stays strict: <c>WeaponsSystem.TryLaunchMissile</c> re-applies the full
             // quality gate, so the pilot enters Attack, turns the radar on, and fires on
-            // the live fix that appears the next tick — silent until launch. Coasted
+            // the live fix that appears the next tick - silent until launch. Coasted
             // contacts never qualify (a pure prediction is not even a passive fix), and
             // non-stealth airframes are unchanged.
             if (!(_pilot.Aircraft.Model.Stealth && !c.IsCoasted))
@@ -390,7 +390,7 @@ internal sealed class PilotWeaponEmployment
         // RCS or jamming state. At the default 1.0 the gate is a no-op.
         if (type.IsRadarGuided && _pilot.SensorRangePct < 1.0)
         {
-            // T4.3(c): the pilot's own sensor-range model carries the damage factor too —
+            // T4.3(c): the pilot's own sensor-range model carries the damage factor too -
             // a wounded jet's radar sees less, so it holds fire until the contact is
             // inside the *degraded* picture (the same factor the sensors use). I1: the
             // radar subsystem's health rides it as well (a wounded radar's hold-fire
@@ -410,9 +410,9 @@ internal sealed class PilotWeaponEmployment
         // for re-engagement.
         if (type.IsRadarGuided && _pilot.Aircraft.AlliedEngagedTargets.Contains(c.TargetId))
             return false;
-        // Cheap hard-cap pre-check: the usable range is ≤ LaunchRange, so a contact beyond
-        // it is out of envelope regardless of the no-escape range — skip the (expensive)
-        // energy integration for it (the gate runs for every missile × contact every tick).
+        // Cheap hard-cap pre-check: the usable range is <= LaunchRange, so a contact beyond
+        // it is out of envelope regardless of the no-escape range - skip the (expensive)
+        // energy integration for it (the gate runs for every missile x contact every tick).
         if (dist >= type.LaunchRange) return false;
         // The no-escape zone: the range within which the missile can intercept a
         // maneuvering target before it runs out of energy. Beyond it the missile expires
@@ -421,12 +421,12 @@ internal sealed class PilotWeaponEmployment
         var targetVel = c.EstimatedVelocity;
         // T2.1(b): the no-escape range from the energy model, not the scalar MaxRange.
         // T2.1(c): the target's escape is delayed by its evade reflex (T1.4).
-        // T4.1b: a full two-body model — the target flies straight during the reflex, then
+        // T4.1b: a full two-body model - the target flies straight during the reflex, then
         // breaks to the beam and descends (or dives if it cannot out-turn the missile), and
         // the missile flies the same Steer + energy model it will fly live, so the gate and
         // the fly-out agree. T4.1a: the launch velocity is the live missile's initial state
         // (BuildAndLaunch): an energy-model missile inherits the launcher's airspeed along
-        // its nose plus the climb rate — a faster launch has more energy and a longer
+        // its nose plus the climb rate - a faster launch has more energy and a longer
         // no-escape range; a higher target (the missile must climb) shortens it.
         var inheritedSpeed = MissileKinematics.HasEnergyModel(type) ? _pilot.Aircraft.Speed : type.Speed;
         var launchVel = Vec3.FromHeading(_pilot.Aircraft.Heading) * inheritedSpeed + new Vec3(0, 0, _pilot.Aircraft.ClimbRate);
@@ -443,7 +443,7 @@ internal sealed class PilotWeaponEmployment
     /// <summary>
     /// Pick the best available missile for a contact, or null. Prefers the longest-range
     /// weapon in envelope (beyond-visual-range ARH first), then medium (SARH), then short (IR)
-    /// — the loadout's carried missiles sorted by launch range, first one in envelope.
+    /// - the loadout's carried missiles sorted by launch range, first one in envelope.
     /// </summary>
     private MissileType? ChooseWeapon(Contact c, double dist)
     {
@@ -451,13 +451,13 @@ internal sealed class PilotWeaponEmployment
         // Anti-radiation missiles (ARMs) are SEAD weapons: they home on a ground emitter's
         // own radiation, not an aircraft's RCS, so they are never a candidate for the
         // air-to-air shot. The pilot fires them at ground emitters via TrySead (T3.2(c)),
-        // not here — an ARM aimed at a manoeuvring aircraft would have no radiation to home
+        // not here - an ARM aimed at a manoeuvring aircraft would have no radiation to home
         // on (a non-jamming bandit is silent) and would coast uselessly. Bombs (C5) are
-        // area weapons released on a ballistic solution (TryBomb) — also never a candidate
+        // area weapons released on a ballistic solution (TryBomb) - also never a candidate
         // for the air-to-air shot: a bomb has no guidance to bring it onto a manoeuvring
         // aircraft, and dropping one "at" a fighter is not a weapon-employment decision.
         // Anti-ship missiles (I2) are surface-attack weapons fired at ships via TryAntiShip
-        // — their seeker homes on a ship's surface return, not an aircraft's, so they are
+        // - their seeker homes on a ship's surface return, not an aircraft's, so they are
         // never a candidate here either (the same filter InWeaponEnvelope carries).
         return _pilot.Aircraft.Loadout.Missiles
             .Where(ml => !ml.Type.IsAntiRadiation && !ml.Type.IsBomb && !ml.Type.IsAntiShip && InEnvelope(ml.Type, c, dist, aspect))

@@ -21,7 +21,7 @@ public class WeatherTests
     public void Static_Weather_Is_Time_Invariant()
     {
         // The historical presets have zero amplitudes, so advancing the clock must not
-        // change any value — existing battles play out exactly as before.
+        // change any value - existing battles play out exactly as before.
         foreach (var w in new[] { Weather.Clear(), Weather.Overcast(), Weather.Storm() })
         {
             var (vis, cloud, precip, wind, temp) =
@@ -81,7 +81,7 @@ public class WeatherTests
         var visMin = 2.0; var visMax = -1.0;
         var cloudMin = 2.0; var cloudMax = -1.0;
         var windMin = double.MaxValue; var windMax = double.MinValue;
-        for (var i = 0; i < 400; i++) // 400 × 10 s = 4000 s, > the 3600 s temperature period
+        for (var i = 0; i < 400; i++) // 400 x 10 s = 4000 s, > the 3600 s temperature period
         {
             w.Advance(10);
             visMin = Math.Min(visMin, w.Visibility); visMax = Math.Max(visMax, w.Visibility);
@@ -123,7 +123,7 @@ public class WeatherTests
     [Fact]
     public void Weather_Is_Deterministic()
     {
-        // Two identically-configured weathers advanced identically must always agree — the
+        // Two identically-configured weathers advanced identically must always agree - the
         // trajectory is a pure function of the clock, never of an RNG or the wall clock.
         var a = Weather.StormVarying();
         var b = Weather.StormVarying();
@@ -169,7 +169,7 @@ public class WeatherTests
     {
         Assert.Equal(1.0, Weather.Clear().IrFactor, 9);
         // Storm: full cloud (1.0) + heavy precipitation (0.85):
-        // 1 − 0.5·1.0 − 0.4·0.85 = 0.16.
+        // 1 - 0.5*1.0 - 0.4*0.85 = 0.16.
         Assert.Equal(0.16, Weather.Storm().IrFactor, 9);
     }
 
@@ -177,9 +177,9 @@ public class WeatherTests
     public void The_Ir_Factor_Never_Drops_Below_0p1()
     {
         // Even a degenerate fully-clouded, fully-precipitating sky is clamped to the
-        // 0.1 floor — IRST is degraded in a whiteout, but never gone entirely.
+        // 0.1 floor - IRST is degraded in a whiteout, but never gone entirely.
         var w = new Weather { CloudCover = 1.0, Precipitation = 1.0 };
-        Assert.Equal(0.1, w.IrFactor, 9); // 1 − 0.5 − 0.4 = exactly the floor
+        Assert.Equal(0.1, w.IrFactor, 9); // 1 - 0.5 - 0.4 = exactly the floor
     }
 
     // --- Simulation wiring -------------------------------------------------------

@@ -4,7 +4,7 @@ namespace AirCombat.Core.Tests;
 
 /// <summary>
 /// Tests for the shared radar-physics terms (T2.3(b)): the Doppler notch boundary and
-/// the ground-clutter range factor — and the C7 track-quality terms: the scan ripple
+/// the ground-clutter range factor - and the C7 track-quality terms: the scan ripple
 /// and the track confirmation.
 /// </summary>
 public class RadarPhysicsTests
@@ -54,7 +54,7 @@ public class RadarPhysicsTests
     public void The_Scan_Factor_Sweeps_The_Full_Band_Over_One_Rotation()
     {
         // Over a full azimuth sweep the factor must reach both ends of its band: 1.0
-        // on the beam (the dwell) and 1 − ScanDepth on the far side — and never leave
+        // on the beam (the dwell) and 1 - ScanDepth on the far side - and never leave
         // the band. A coarse walk is enough: the cosine is smooth, so a 0.5° step
         // samples it to within 1e-5.
         var min = double.MaxValue;
@@ -76,7 +76,7 @@ public class RadarPhysicsTests
     public void The_Scan_Factor_Is_Periodic_In_The_Scan_Clock()
     {
         // One full rotation per ScanPeriod: the factor at t and at t + ScanPeriod (and
-        // several rotations out — the phase wraps, the argument stays exact) agree.
+        // several rotations out - the phase wraps, the argument stays exact) agree.
         for (var i = 1; i <= 6; i++)
         {
             var az = i * 0.7;
@@ -90,7 +90,7 @@ public class RadarPhysicsTests
     {
         // The per-observer phase offset (a golden-ratio fraction of the id) must spread
         // consecutive ids: six radars at the same spot, same time, same target azimuth
-        // see six different ripple factors — no two radars blink together.
+        // see six different ripple factors - no two radars blink together.
         var factors = new[] { 1, 2, 3, 4, 5, 6 }
             .Select(id => RadarPhysics.ScanFactor(2.1, id, 1.1))
             .ToArray();

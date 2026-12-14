@@ -8,8 +8,8 @@ using AirCombat.Core.Weapons;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// K1 — the tanker and aerial refueling: a role-tagged airframe that offloads fuel to
-/// friendly receivers inside the refueling envelope (the refueling step — pure state, no
+/// K1 - the tanker and aerial refueling: a role-tagged airframe that offloads fuel to
+/// friendly receivers inside the refueling envelope (the refueling step - pure state, no
 /// RNG), and a fuel-critical fighter that diverts to it instead of returning to base,
 /// tops off, and resumes its mission.
 ///
@@ -17,22 +17,22 @@ namespace AirCombat.Core.Tests;
 /// (seed 1003): a fuel-critical F-16 twelve kilometres astern of a cruising KC-135R
 /// diverts on the first ticks, decelerates down the braking-curve dash, arrives matched
 /// at the hold point, holds station on the tanker's legs, tops the tank off to capacity,
-/// and resumes its Engage mission — with the transfer conserving fuel (the tanker's loss
+/// and resumes its Engage mission - with the transfer conserving fuel (the tanker's loss
 /// exceeds the jet's gain by exactly the combined burn). A leg-end turn can throw the
-/// receiver out of the envelope — the approach law re-intercepts and the top-off
-/// completes a turn later — so the milestone <i>times</i> are banded, not pinned exact;
+/// receiver out of the envelope - the approach law re-intercepts and the top-off
+/// completes a turn later - so the milestone <i>times</i> are banded, not pinned exact;
 /// the mechanism (prompt diversion, envelope arrival, full tank, prompt resume, the
 /// hold geometry, conservation) is what is pinned, never a stochastic outcome.</para>
 ///
 /// <para>The diversion <i>decisions</i> and the <see cref="Refueling.Step"/> guards are
-/// pinned as fast tests (no long run); the two long-horizon behaviours — the racetrack
-/// speed hold and the full top-off sequence — carry <c>Category=Slow</c> (the 10k-tick
+/// pinned as fast tests (no long run); the two long-horizon behaviours - the racetrack
+/// speed hold and the full top-off sequence - carry <c>Category=Slow</c> (the 10k-tick
 /// convention), so the PR gate runs them and the fast suite stays lean.</para>
 ///
 /// <para><b>The golden is untouched:</b> no canonical scenario fields a tanker (K1 adds
-/// the airframe data and the mechanics, not the fielding — a deliberate follow-up unit),
+/// the airframe data and the mechanics, not the fielding - a deliberate follow-up unit),
 /// so the golden canary is inert to these tests. The refueling step has no RNG draw, so
-/// a battle with tankers is exactly as deterministic as one without — pinned by the
+/// a battle with tankers is exactly as deterministic as one without - pinned by the
 /// twin below.</para>
 /// </summary>
 public class TankerTests
@@ -44,7 +44,7 @@ public class TankerTests
         () => AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir()));
 
     // --------------------------------------------------------------------------------
-    // The diversion decisions (fast — a few seconds of sim, no transfer needed).
+    // The diversion decisions (fast - a few seconds of sim, no transfer needed).
     // --------------------------------------------------------------------------------
 
     /// <summary>
@@ -53,14 +53,14 @@ public class TankerTests
     /// (not <see cref="PilotState.Rtb"/>), the radio calls "Bingo fuel" then "Diverting to
     /// tanker", and the fuel event names the diversion. Tanker tasking is faction mission
     /// knowledge (the same principle as the RTB's base position), gated only by the
-    /// diversion range — not by a sensor.
+    /// diversion range - not by a sensor.
     /// </summary>
     [Fact]
     public void Fuel_Critical_Fighter_Diverts_To_Tanker_Instead_Of_Base()
     {
         var (sim, jet, _, pilot) = BuildDiversionFixture(tankerDistance: 6_000, jetFuel: 400);
 
-        for (var i = 0; i < 100; i++) sim.Tick(Tick); // 10 s — well past the reaction gate
+        for (var i = 0; i < 100; i++) sim.Tick(Tick); // 10 s - well past the reaction gate
 
         Assert.Equal(PilotState.Refuel, pilot.State);
         var calls = SimFixture.RadioCalls(sim);
@@ -80,7 +80,7 @@ public class TankerTests
     [Fact]
     public void Fuel_Critical_Fighter_Without_A_Tanker_In_Range_Heads_Home()
     {
-        // 190 km — beyond the 150 km diversion range, but still on the map.
+        // 190 km - beyond the 150 km diversion range, but still on the map.
         var (sim, jet, _, pilot) = BuildDiversionFixture(tankerDistance: 190_000, jetFuel: 400);
 
         for (var i = 0; i < 100; i++) sim.Tick(Tick);
@@ -96,7 +96,7 @@ public class TankerTests
     /// <summary>
     /// A support airframe below bingo keeps the plain RTB path even with a tanker right
     /// beside it: only fighters divert (<c>NearestFriendlyTanker</c>'s role gate). An AWACS
-    /// or a tanker with a fuel emergency heads home like any pre-K1 airframe — the tanker
+    /// or a tanker with a fuel emergency heads home like any pre-K1 airframe - the tanker
     /// offload is a fighter's lifeline, not a support airframe's.
     /// </summary>
     [Fact]
@@ -128,7 +128,7 @@ public class TankerTests
     }
 
     // --------------------------------------------------------------------------------
-    // The refueling step's guards (fast — pure state, no ticks).
+    // The refueling step's guards (fast - pure state, no ticks).
     // --------------------------------------------------------------------------------
 
     /// <summary>
@@ -136,20 +136,20 @@ public class TankerTests
     /// tick (the rate is shared evenly, not doubled), a receiver outside the envelope and
     /// an enemy receiver take nothing, and the tanker's fuel falls by exactly what the two
     /// receivers gained. The transfer sequence is a pure function of the battle state (the
-    /// aircraft list's stable order) — no RNG.
+    /// aircraft list's stable order) - no RNG.
     /// </summary>
     [Fact]
     public void Refueling_Step_Shares_One_Pump_Between_Receivers_In_The_Envelope()
     {
         var (sim, tanker, near, nearCapped, far, enemy) = BuildStepFixture();
 
-        Refueling.Step(sim, Tick); // 30 kg/s × 0.1 s = 3 kg, split 1.5 / 1.5 between two receivers
+        Refueling.Step(sim, Tick); // 30 kg/s x 0.1 s = 3 kg, split 1.5 / 1.5 between two receivers
 
         Assert.Equal(1_001.5, near.Fuel);       // 1000 + half the tick's rate
         Assert.Equal(3_000.0, nearCapped.Fuel); // 2999 + its 1 kg of headroom (capped at capacity)
-        Assert.Equal(1_000.0, far.Fuel);        // 500 m out — beyond the 150 m envelope
+        Assert.Equal(1_000.0, far.Fuel);        // 500 m out - beyond the 150 m envelope
         Assert.Equal(1_000.0, enemy.Fuel);      // a different faction never receives
-        Assert.Equal(19_997.5, tanker.Fuel);    // 20000 − 1.5 − 1.0
+        Assert.Equal(19_997.5, tanker.Fuel);    // 20000 - 1.5 - 1.0
     }
 
     /// <summary>
@@ -161,7 +161,7 @@ public class TankerTests
     public void Refueling_Step_Never_Offloads_The_Tankers_Own_Reserve()
     {
         var (sim, tanker, near, _, _, _) = BuildStepFixture();
-        tanker.Fuel = tanker.Model.FuelReserve; // exactly at the reserve — nothing offloadable
+        tanker.Fuel = tanker.Model.FuelReserve; // exactly at the reserve - nothing offloadable
         var nearBefore = near.Fuel;
         var tankerBefore = tanker.Fuel;
 
@@ -174,7 +174,7 @@ public class TankerTests
     /// <summary>
     /// The receiver's headroom caps the transfer exactly at capacity: a receiver one step
     /// from full takes only what it can hold (never over capacity), and once full it stops
-    /// taking — the tanker's offloadable fuel is preserved for the next receiver.
+    /// taking - the tanker's offloadable fuel is preserved for the next receiver.
     /// </summary>
     [Fact]
     public void Refueling_Step_Clamps_A_Receiver_Exactly_At_Capacity()
@@ -193,13 +193,13 @@ public class TankerTests
 
         // Landed at capacity (to within floating-point noise) and never above it.
         Assert.InRange(receiver.Fuel, f16.FuelCapacity - 1e-6, f16.FuelCapacity + 1e-6);
-        // The tanker gave up only the receiver's 0.1 kg of headroom — the rest stayed.
+        // The tanker gave up only the receiver's 0.1 kg of headroom - the rest stayed.
         Assert.InRange(tanker.Fuel, 20_000 - 0.1 - 1e-6, 20_000 + 1e-6);
     }
 
     /// <summary>
     /// The determinism twin: two independent builds of the refueling fixture (same seed)
-    /// produce the same fuel, position, and state tick for tick — the refueling step and
+    /// produce the same fuel, position, and state tick for tick - the refueling step and
     /// the diversion/approach machinery are a pure function of the battle state (no RNG),
     /// so a battle with tankers is exactly as deterministic as one without.
     /// </summary>
@@ -207,7 +207,7 @@ public class TankerTests
     public void Refueling_Transfer_Is_Deterministic()
     {
         // The twin runs the dash-in fixture twice and compares the fuel/state/position
-        // tracks tick for tick (1000 s — the diversion, the approach, the transfer, and
+        // tracks tick for tick (1000 s - the diversion, the approach, the transfer, and
         // the resume: the whole refueling path, which must be a pure function of the
         // battle state with no RNG draw).
         static List<string> Run()
@@ -227,14 +227,14 @@ public class TankerTests
     }
 
     // --------------------------------------------------------------------------------
-    // The long-horizon behaviours (Slow — the racetrack and the full top-off sequence).
+    // The long-horizon behaviours (Slow - the racetrack and the full top-off sequence).
     // --------------------------------------------------------------------------------
 
     /// <summary>
     /// The tanker flies a racetrack, not a loiter circle, and holds its cruise speed
     /// through it: straight legs at the computed level-flight floor joined by 180° turns
     /// at the computed turn floor. The measured contract (seed 1003, KC-135R at 200 m/s):
-    /// the speed holds 200 ± 2 m/s across <i>both</i> the legs and the turns (the flat
+    /// the speed holds 200 +/- 2 m/s across <i>both</i> the legs and the turns (the flat
     /// cruise figure bled the tanker to a stall; the computed floor holds whatever speed
     /// the track flies), the altitude holds level, and the heading completes 180° turns
     /// (a continuous circle would turn far more; a straight leg would turn none).
@@ -266,7 +266,7 @@ public class TankerTests
         var maxAlt = double.MinValue;
         var headingTravel = 0.0;
         var prevHeading = double.NaN;
-        for (var i = 0; i < 6_000 && !sim.BattleOver; i++) // 600 s — two full 180° turns
+        for (var i = 0; i < 6_000 && !sim.BattleOver; i++) // 600 s - two full 180° turns
         {
             sim.Tick(Tick);
             minSpeed = Math.Min(minSpeed, tanker.Airspeed);
@@ -294,20 +294,20 @@ public class TankerTests
     /// fuel-critical F-16 twelve kilometres astern of a cruising KC-135R diverts on the
     /// first ticks, closes the braking-curve dash, arrives matched at the hold point,
     /// holds station on the tanker's legs, tops the tank off to capacity, and resumes its
-    /// Engage mission — conserving fuel throughout.
+    /// Engage mission - conserving fuel throughout.
     /// <para>The milestone <i>times</i> are banded, not pinned exact: a leg-end turn can
     /// throw the receiver out of the envelope (the approach law re-intercepts and the
     /// top-off completes a turn later), so the absolute full-tank/resume times are a
-    /// turn-phase artifact. The mechanism is what is pinned — prompt diversion, envelope
+    /// turn-phase artifact. The mechanism is what is pinned - prompt diversion, envelope
     /// arrival, full tank, prompt resume, the straight-leg hold geometry, and
-    /// conservation — each a measured figure from the K1 bring-up trace (seed 1003),
+    /// conservation - each a measured figure from the K1 bring-up trace (seed 1003),
     /// never a stochastic outcome.</para>
     /// </summary>
     [Fact]
     [Trait("Category", "Slow")]
     public void Fuel_Critical_Jet_Tops_Off_And_Resumes_Its_Mission()
     {
-        // 1200 s — the measured sequence resumes at ~910 s; the window carries margin for
+        // 1200 s - the measured sequence resumes at ~910 s; the window carries margin for
         // a turn-phase shift (an interrupted top-off completes a turn later).
         var (sim, jet, tanker, pilot) = BuildTopOffFixture(runTicks: 12_000, out var m);
 
@@ -339,7 +339,7 @@ public class TankerTests
 
         // --- Station-keeping on the legs: the jet holds the boom position inside the
         //     envelope, safe from the tanker, at a matched speed (measured hold geometry).
-        //     A leg-end turn can throw it out — the hold samples are the straight-leg
+        //     A leg-end turn can throw it out - the hold samples are the straight-leg
         //     geometry, which is what the transfer runs on ---
         Assert.True(m.HoldCount > 0);
         Assert.InRange(m.HoldMinDist, 25.0, 60.0);
@@ -348,7 +348,7 @@ public class TankerTests
         Assert.InRange(m.HoldMinSpeedErr, 0.0, 6.0);
         Assert.InRange(m.HoldMaxSpeedErr, 0.0, 6.0);
 
-        // --- Conservation: the transfer conserves fuel — the tanker's loss exceeds the
+        // --- Conservation: the transfer conserves fuel - the tanker's loss exceeds the
         //     jet's gain by exactly the combined burn over the transfer window (the
         //     pure-unit Refueling.Step tests pin the per-tick conservation exactly; this
         //     end-to-end check confirms the transfer dominates the burn, not the reverse) ---
@@ -443,7 +443,7 @@ public class TankerTests
     /// Builds the measured dash-in top-off fixture (the K1 bring-up trace) without running
     /// it: a KC-135R cruising its 200 m/s track and an F-16 twelve kilometres astern on the
     /// same heading, fuel 500 (far below bingo), under an Engage order. The caller runs the
-    /// ticks — <see cref="BuildTopOffFixture"/> runs the measured loop, the determinism
+    /// ticks - <see cref="BuildTopOffFixture"/> runs the measured loop, the determinism
     /// twin runs its own.
     /// </summary>
     private static (BattleSimulation Sim, Aircraft Jet, Aircraft Tanker, Pilot Pilot)
@@ -473,7 +473,7 @@ public class TankerTests
 
         // The dash-in geometry: the jet twelve kilometres astern on the tanker's heading,
         // aligned, fuel-critical; the tanker at its on-track cruise (Build's 300 m/s is
-        // above the KC-135's own maxSpeed — an artifact, not a tanker on track).
+        // above the KC-135's own maxSpeed - an artifact, not a tanker on track).
         var fwdAtBuild = Vec3.FromHeading(tanker.Heading);
         jet.Pos = tanker.Pos - fwdAtBuild * 12_000;
         jet.PrevPos = jet.Pos;

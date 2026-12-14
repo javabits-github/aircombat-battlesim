@@ -7,7 +7,7 @@ namespace AirCombat.Core.Tests;
 /// Locks the J5 cadence knob and the pin table (<see cref="MatrixPins"/>): the two
 /// documented seed counts, the environment parse (default 100; anything unpinned fails
 /// loudly instead of comparing against the wrong table), and coverage of every canonical
-/// engagement at both cadences — so a new engagement or a third cadence cannot land
+/// engagement at both cadences - so a new engagement or a third cadence cannot land
 /// without its pins.
 /// </summary>
 public class MatrixPinsTests

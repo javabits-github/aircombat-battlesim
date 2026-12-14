@@ -13,8 +13,8 @@ namespace AirCombat.Terminal.Tests;
 /// typing their 1-based number; a lone digit selects a single-digit squadron, and a
 /// two-digit number (e.g. "10") selects a double-digit squadron. Because a single digit is
 /// ambiguous (squadron 1 vs the start of "10"), digits are buffered and committed either on
-/// the next non-digit key or after a short pause — so the modern scenario's squadrons 10–12
-/// are reachable (the old handler only handled '1'–'9').
+/// the next non-digit key or after a short pause - so the modern scenario's squadrons 10-12
+/// are reachable (the old handler only handled '1'-'9').
 ///
 /// The tests drive the internal <c>HandleKey</c>/<c>TickBuffer</c> directly (no console), so
 /// they pin the selection logic without depending on <c>Console.ReadKey</c>. The <c>Process</c>
@@ -53,7 +53,7 @@ public class CommandHandlerTests
         cmd.HandleKey(sim, '3');
         cmd.HandleKey(sim, 'h'); // a non-digit key commits the buffered number
 
-        Assert.Equal(2, cmd.SelectedSquadron); // "3" → index 2
+        Assert.Equal(2, cmd.SelectedSquadron); // "3" -> index 2
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public class CommandHandlerTests
         cmd.HandleKey(sim, '0');
         cmd.HandleKey(sim, 'h'); // commit "10"
 
-        Assert.Equal(9, cmd.SelectedSquadron); // "10" → index 9
+        Assert.Equal(9, cmd.SelectedSquadron); // "10" -> index 9
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public class CommandHandlerTests
 
         cmd.HandleKey(sim, '9');
         cmd.HandleKey(sim, '9');
-        cmd.HandleKey(sim, 'h'); // "99" is out of range → selection unchanged
+        cmd.HandleKey(sim, 'h'); // "99" is out of range -> selection unchanged
 
         Assert.Equal(0, cmd.SelectedSquadron);
     }
@@ -124,7 +124,7 @@ public class CommandHandlerTests
         Assert.Equal(1, cmd.SelectedSquadron);
 
         cmd.HandleKey(sim, '0');
-        cmd.HandleKey(sim, 'h'); // "0" → index -1, out of range → unchanged
+        cmd.HandleKey(sim, 'h'); // "0" -> index -1, out of range -> unchanged
 
         Assert.Equal(1, cmd.SelectedSquadron);
     }
@@ -156,7 +156,7 @@ public class CommandHandlerTests
         Assert.Equal(3, cmd.SelectedSquadron);
 
         cmd.HandleKey(sim, '5');
-        cmd.HandleKey(sim, 'h'); // "5" is out of range (only 4) → unchanged
+        cmd.HandleKey(sim, 'h'); // "5" is out of range (only 4) -> unchanged
 
         Assert.Equal(3, cmd.SelectedSquadron);
     }
@@ -173,7 +173,7 @@ public class CommandHandlerTests
         cmd.HandleKey(sim, 'P'); // uppercase pause
         Assert.True(cmd.PauseToggled);
 
-        cmd.HandleKey(sim, 'E'); // uppercase engage (no squadron selected → squadron 1)
+        cmd.HandleKey(sim, 'E'); // uppercase engage (no squadron selected -> squadron 1)
         Assert.Equal(OrderKind.Engage, sim.Squadrons[0].Order.Kind);
 
         cmd.HandleKey(sim, 'Q'); // uppercase quit
@@ -198,10 +198,10 @@ public class CommandHandlerTests
         var cmd = new CommandHandler();
 
         // "10" then "h": Process must read every pending key (not just the first) and apply
-        // it — selecting squadron 10 and issuing a hold order.
+        // it - selecting squadron 10 and issuing a hold order.
         cmd.Process(sim, new FakeInput('1', '0', 'h'));
 
-        Assert.Equal(9, cmd.SelectedSquadron); // "10" → index 9
+        Assert.Equal(9, cmd.SelectedSquadron); // "10" -> index 9
         Assert.Equal(OrderKind.Hold, sim.Squadrons[9].Order.Kind);
     }
 
@@ -229,8 +229,8 @@ public class CommandHandlerTests
 
         cmd.Process(sim, new FakeInput()); // no keys: just the auto-fit
 
-        // The box is 20 km wide (0 deep, 0 tall): the fitting zoom is (400+400)/20 = 20×,
-        // clamped to the 16× manual cap. The view centers on the box, including altitude.
+        // The box is 20 km wide (0 deep, 0 tall): the fitting zoom is (400+400)/20 = 20x,
+        // clamped to the 16x manual cap. The view centers on the box, including altitude.
         Assert.Equal(16.0, cmd.Zoom, 1);
         Assert.Equal(200_000, cmd.PanX, 0);
         Assert.Equal(200_000, cmd.PanY, 0);
@@ -241,7 +241,7 @@ public class CommandHandlerTests
     public void AutoFit_Zoom_Is_Proportional_To_The_Action_Spread()
     {
         var sim = NewSim(0, width: 400_000, depth: 400_000);
-        // A 100 km spread → zoom = 800/100 = 8× (unclamped).
+        // A 100 km spread -> zoom = 800/100 = 8x (unclamped).
         sim.Aircraft.Add(NewAircraft(sim, Faction.Blue, new Vec3(150_000, 200_000, 8_000)));
         sim.Aircraft.Add(NewAircraft(sim, Faction.Red, new Vec3(250_000, 200_000, 8_000)));
         var cmd = new CommandHandler();
@@ -270,7 +270,7 @@ public class CommandHandlerTests
 
         cmd.Process(sim, new FakeInput());
 
-        // Box: x 200k..260k → 60 km span → zoom = 800/60 ≈ 13.3×. The view centers on the
+        // Box: x 200k..260k -> 60 km span -> zoom = 800/60 ~ 13.3x. The view centers on the
         // box (between the aircraft and the missile), not on the aircraft alone.
         Assert.Equal(800_000.0 / 60_000.0, cmd.Zoom, 2);
         Assert.Equal(230_000, cmd.PanX, 0);
@@ -302,10 +302,10 @@ public class CommandHandlerTests
         sim.Aircraft.Add(NewAircraft(sim, Faction.Red, new Vec3(250_000, 200_000, 8_000)));
         var cmd = new CommandHandler();
 
-        cmd.Process(sim, new FakeInput()); // frame 1: auto-fit → 8×
+        cmd.Process(sim, new FakeInput()); // frame 1: auto-fit -> 8x
         Assert.Equal(8.0, cmd.Zoom, 1);
 
-        cmd.Process(sim, new FakeInput('z')); // frame 2: zoom in from the fit → 16×, manual
+        cmd.Process(sim, new FakeInput('z')); // frame 2: zoom in from the fit -> 16x, manual
         Assert.False(cmd.AutoFit);
         Assert.Equal(16.0, cmd.Zoom, 1);
 
@@ -324,7 +324,7 @@ public class CommandHandlerTests
         var sim = NewSim(0, width: 400_000, depth: 400_000);
         var cmd = new CommandHandler();
 
-        cmd.Process(sim, new FakeInput('w')); // pan north → manual view
+        cmd.Process(sim, new FakeInput('w')); // pan north -> manual view
 
         Assert.False(cmd.AutoFit);
         Assert.Equal(200_000 + 400_000 * 0.05, cmd.PanY, 1); // 5% of the map, north of center

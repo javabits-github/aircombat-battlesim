@@ -6,7 +6,7 @@ namespace AirCombat.Core.Air;
 
 /// <summary>
 /// JSON-serializable aircraft definition. Lets new plane types be added as data files
-/// without recompiling — the same data-driven approach as maps. Example:
+/// without recompiling - the same data-driven approach as maps. Example:
 /// <code>
 /// {
 ///   "name": "Fencer", "mass": 9500, "wingArea": 42, "cd0": 0.02, "kInduced": 0.10,
@@ -29,11 +29,11 @@ public sealed class AircraftModelFile
     public string Name { get; set; } = "Aircraft";
     /// <summary>Mass in kg (airframe + crew + average fuel).</summary>
     public double Mass { get; set; }
-    /// <summary>Wing reference area in m².</summary>
+    /// <summary>Wing reference area in m^2.</summary>
     public double WingArea { get; set; }
     /// <summary>Parasitic drag coefficient (Cd0).</summary>
     public double Cd0 { get; set; }
-    /// <summary>Induced drag factor (k). Drag = q·S·(Cd0 + k·n²).</summary>
+    /// <summary>Induced drag factor (k). Drag = q*S*(Cd0 + k*n^2).</summary>
     public double KInduced { get; set; }
     /// <summary>Lift-curve slope per radian in the linear region.</summary>
     public double ClAlpha { get; set; } = 6.0;
@@ -57,7 +57,7 @@ public sealed class AircraftModelFile
     public double StallSpeed { get; set; }
     /// <summary>Fuel capacity in kg.</summary>
     public double FuelCapacity { get; set; }
-    /// <summary>Thrust-specific fuel consumption (G3): kg per kgf·h for a jet, kg per kW·h for a propeller. Must be positive.</summary>
+    /// <summary>Thrust-specific fuel consumption (G3): kg per kgf*h for a jet, kg per kW*h for a propeller. Must be positive.</summary>
     public double Tsfc { get; set; }
     /// <summary>Below this fuel (kg) the pilot declares emergency and heads home.</summary>
     public double FuelReserve { get; set; }
@@ -92,7 +92,7 @@ public sealed class AircraftModelFile
     /// <summary>Default gun rounds carried.</summary>
     public int GunAmmo { get; set; }
     /// <summary>
-    /// Gun caliber in mm — the largest caliber in the installation (0 = no gun spec; the
+    /// Gun caliber in mm - the largest caliber in the installation (0 = no gun spec; the
     /// four gun fields are all-or-nothing, see <see cref="ToModel"/>).
     /// </summary>
     public double GunCaliber { get; set; }
@@ -120,7 +120,7 @@ public sealed class AircraftModelFile
     /// divide-by-zero); a stall speed at or above the max speed, or a zero ceiling, is
     /// suspicious but loadable, so it is reported as a warning instead.
     ///
-    /// <para>T3.4(e): every remaining magnitude is checked too — a zero keeps its
+    /// <para>T3.4(e): every remaining magnitude is checked too - a zero keeps its
     /// documented meaning (no radar / no jammer / no IRST / no gun / no countermeasures),
     /// but a *negative* value is rejected: the flight model would otherwise happily
     /// integrate it (negative drag accelerates the jet, negative fuel burns backward, a
@@ -128,12 +128,12 @@ public sealed class AircraftModelFile
     /// never sees unphysical data.</para>
     ///
     /// <para>T4.2b: the gun spec (<c>gunCaliber</c>, <c>roundsPerMinute</c>,
-    /// <c>muzzleVelocity</c>, <c>burstMass</c>) is all-or-nothing — a zero keeps its
+    /// <c>muzzleVelocity</c>, <c>burstMass</c>) is all-or-nothing - a zero keeps its
     /// documented meaning (no spec: the airframe fights with the generic gun), but a
     /// *partial* spec (some of the four set) is rejected: it would silently mix one
     /// gun's rate with another gun's round. A complete spec is range-checked against the
-    /// plausibility band of a real aircraft cannon (5–40 mm, 100–10 000 rpm,
-    /// 400–1500 m/s, 5 g–0.5 kg); <c>gunMounting</c> must be "nose" or "wing".</para>
+    /// plausibility band of a real aircraft cannon (5-40 mm, 100-10 000 rpm,
+    /// 400-1500 m/s, 5 g-0.5 kg); <c>gunMounting</c> must be "nose" or "wing".</para>
     /// </summary>
     public AircraftModel ToModel()
     {
@@ -148,7 +148,7 @@ public sealed class AircraftModelFile
             throw new InvalidDataException($"Aircraft '{Name}': maxThrust must be positive (got {MaxThrust}).");
         if (MaxSpeed <= 0)
             throw new InvalidDataException($"Aircraft '{Name}': maxSpeed must be positive (got {MaxSpeed}).");
-        // T4.2a: the propeller branch is constant-power (T = P·η/v); without a power figure
+        // T4.2a: the propeller branch is constant-power (T = P*η/v); without a power figure
         // it would be a zero-thrust airframe that can never fly, so reject.
         if (Propeller && PropPower <= 0)
             throw new InvalidDataException($"Aircraft '{Name}': a propeller aircraft must declare propPower in kW (got {PropPower}).");
@@ -172,7 +172,7 @@ public sealed class AircraftModelFile
             throw new InvalidDataException($"Aircraft '{Name}': stallSpeed must be non-negative (got {StallSpeed}).");
         if (FuelCapacity < 0)
             throw new InvalidDataException($"Aircraft '{Name}': fuelCapacity must be non-negative (got {FuelCapacity}).");
-        // G3: tsfc replaces the flat fuelBurn rate — the fuel flow follows the thrust the
+        // G3: tsfc replaces the flat fuelBurn rate - the fuel flow follows the thrust the
         // engine produces. Zero would field an airframe that burns no fuel at all (a schema
         // drift dropping the field, or a copy-paste of the old flat rate's zero edge), so
         // it is a hard reject like the functional fields above, not a silent 0.
@@ -203,7 +203,7 @@ public sealed class AircraftModelFile
         if (GunAmmo < 0)
             throw new InvalidDataException($"Aircraft '{Name}': gunAmmo must be non-negative (got {GunAmmo}).");
         // T4.2b: the gun spec is all-or-nothing. A zero keeps its documented meaning
-        // (no spec: the generic gun), but a *partial* spec is a data error — it would
+        // (no spec: the generic gun), but a *partial* spec is a data error - it would
         // silently mix one gun's rate with another gun's round. "Set" means non-zero, so
         // a negative value counts as set and is caught by the range checks below.
         var setCount = (GunCaliber != 0 ? 1 : 0) + (RoundsPerMinute != 0 ? 1 : 0)
@@ -220,8 +220,8 @@ public sealed class AircraftModelFile
             throw new InvalidDataException($"Aircraft '{Name}': burstMass must be non-negative (got {BurstMass}).");
         if (RoundsPerMinute > 0)
         {
-            // Plausibility band of a real aircraft cannon (the fleet spans 7.7–37 mm,
-            // 600–7200 rpm, 715–1100 m/s, 13.5 g–250 g): a value outside it is a data
+            // Plausibility band of a real aircraft cannon (the fleet spans 7.7-37 mm,
+            // 600-7200 rpm, 715-1100 m/s, 13.5 g-250 g): a value outside it is a data
             // error, not a real gun.
             if (GunCaliber is < 5 or > 40)
                 throw new InvalidDataException($"Aircraft '{Name}': gunCaliber must be in [5, 40] mm (got {GunCaliber}).");
@@ -255,7 +255,7 @@ public sealed class AircraftModelFile
         if (!Propeller && PropPower > 0)
             AircraftModelLoader.Warning($"Aircraft '{Name}': propPower is set on a jet ({PropPower} kW); the jet branch ignores it.");
         // T4.2a: for a propeller, maxThrust should be the peak of the constant-power curve
-        // (P·η/design speed). A big mismatch means the cap and the power figure disagree,
+        // (P*η/design speed). A big mismatch means the cap and the power figure disagree,
         // which silently reshapes the whole speed envelope.
         if (Propeller && MaxSpeed > 0)
         {
@@ -330,7 +330,7 @@ public sealed class AircraftModelFile
         };
 
     /// <summary>
-    /// Parse the "role" field (K1; null or empty = fighter, the default — every airframe
+    /// Parse the "role" field (K1; null or empty = fighter, the default - every airframe
     /// that existed before K1 is unchanged). A static helper so the enum type resolves
     /// without colliding with the string property.
     /// </summary>

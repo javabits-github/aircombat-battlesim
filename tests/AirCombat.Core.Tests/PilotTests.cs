@@ -24,7 +24,7 @@ namespace AirCombat.Core.Tests;
 /// </summary>
 public class PilotTests
 {
-    // --- Order → state mapping ---------------------------------------------------
+    // --- Order -> state mapping ---------------------------------------------------
 
     [Fact]
     public void Move_Order_Sends_The_Pilot_Inbound_To_The_Point()
@@ -136,11 +136,11 @@ public class PilotTests
         pilot.Update(sim, 0.1);
 
         Assert.Equal(PilotState.Attack, pilot.State);
-        // Same altitude as the target → a barrel-roll attack: a roll while driving in.
+        // Same altitude as the target -> a barrel-roll attack: a roll while driving in.
         Assert.True(Math.Abs(pilot.RollCommand) > 1.0,
             $"Expected a barrel-roll attack, got RollCommand {pilot.RollCommand:F2}");
-        // Energy-managed afterburner (T2.5): the jet is at 300 m/s at 8 km — well above
-        // its ~180 m/s corner speed — so it punches through at full military power without
+        // Energy-managed afterburner (T2.5): the jet is at 300 m/s at 8 km - well above
+        // its ~180 m/s corner speed - so it punches through at full military power without
         // cranking (the afterburner is saved for the break; the closed-loop controller
         // lights it only at or below the corner state).
         Assert.False(a.Afterburner, "An energy-rich jet does not crank during the guns attack");
@@ -158,7 +158,7 @@ public class PilotTests
         sim.AddPilot(pilot);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        // A live enemy missile inbound from behind → the pilot evades with a
+        // A live enemy missile inbound from behind -> the pilot evades with a
         // lag-displacement roll (3 s = 30 ticks, so it does not complete in the window below).
         var m = new Missile(sim.NextId())
         {
@@ -240,8 +240,8 @@ public class PilotTests
         wingman.Contacts.Add(ContactOn(b, wingman.Pos));
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        lpilot.Update(sim, 0.1); // leader acquires the target → sandwich, high side
-        wpilot.Update(sim, 0.1); // wingman is on the same target → sandwich, low side
+        lpilot.Update(sim, 0.1); // leader acquires the target -> sandwich, high side
+        wpilot.Update(sim, 0.1); // wingman is on the same target -> sandwich, low side
 
         Assert.Equal(ManeuverKind.Sandwich, lpilot.ActiveManeuver);
         Assert.Equal(ManeuverKind.Sandwich, wpilot.ActiveManeuver);
@@ -270,8 +270,8 @@ public class PilotTests
         wingman.Contacts.Add(ContactOn(b, wingman.Pos));
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        lpilot.Update(sim, 0.1); // leader acquires the target → pincer
-        wpilot.Update(sim, 0.1); // wingman is on the same target → pincer
+        lpilot.Update(sim, 0.1); // leader acquires the target -> pincer
+        wpilot.Update(sim, 0.1); // wingman is on the same target -> pincer
 
         Assert.Equal(ManeuverKind.Pincer, lpilot.ActiveManeuver);
         Assert.Equal(ManeuverKind.Pincer, wpilot.ActiveManeuver);
@@ -292,8 +292,8 @@ public class PilotTests
         var wpilot = new Pilot { Aircraft = wingman, Squadron = sq };
         sim.AddPilot(lpilot); sim.AddPilot(wpilot);
 
-        // The leader sees the target (in envelope) → attacks. The wingman sees nothing
-        // (no contact) → loiters (free) and is nearby, so the leader runs an offensive split.
+        // The leader sees the target (in envelope) -> attacks. The wingman sees nothing
+        // (no contact) -> loiters (free) and is nearby, so the leader runs an offensive split.
         leader.Contacts.Add(ContactOn(b, leader.Pos));
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
@@ -322,13 +322,13 @@ public class PilotTests
         var lpilot = new Pilot { Aircraft = leader, Squadron = sq };
         sim.AddPilot(wpilot); sim.AddPilot(lpilot);
 
-        // The wingman sees the target (in the IR envelope) → enters Attack.
+        // The wingman sees the target (in the IR envelope) -> enters Attack.
         wingman.Contacts.Add(ContactOn(target, wingman.Pos));
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
         wpilot.Update(sim, 0.1);
         Assert.Equal(PilotState.Attack, wpilot.State);
 
-        // The wingman loses the track → Reform. Its slot (abreast-and-behind the leader)
+        // The wingman loses the track -> Reform. Its slot (abreast-and-behind the leader)
         // is behind it, so a 180° repositioning maneuver should start.
         wingman.Contacts.Clear();
         wpilot.Update(sim, 0.1);
@@ -373,7 +373,7 @@ public class PilotTests
         sim.Aircraft.Add(a);
         // 10 km ahead: outside visual range (BVR) and outside the weapon envelope. BFM
         // does not start until WVR / after the merge, so a fast-closing pilot at BVR flies
-        // a plain intercept — no high yo-yo.
+        // a plain intercept - no high yo-yo.
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000));
         sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -398,9 +398,9 @@ public class PilotTests
         a.Speed = 500; // > 0.8 * MaxSpeed (472)
         sim.Aircraft.Add(a);
         // 2 km out, 70° off the nose: inside visual range, but closing only ~171 m/s
-        // (500·cos 70°) — a gentle merge at guns range, not an overshoot risk. The
+        // (500*cos 70°) - a gentle merge at guns range, not an overshoot risk. The
         // high yo-yo's trigger (T2.5c) is the complement of its exit, so a merge that
-        // is no longer a problem does not fire it — no 1 s yo-yo bursts.
+        // is no longer a problem does not fire it - no 1 s yo-yo bursts.
         var b = NewAircraft(sim, Faction.Red, new Vec3(21_879, 20_684, 8_000));
         sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -422,10 +422,10 @@ public class PilotTests
     {
         var sim = NewSim();
         // A slow jet (180 m/s) at 5 km: below the 195 m/s "too slow" line, but above
-        // its ~158 m/s corner speed — so the low yo-yo's exit condition (PsMargin > 0)
+        // its ~158 m/s corner speed - so the low yo-yo's exit condition (PsMargin > 0)
         // is already true on the very tick it starts. The 1 s minimum duration (T2.5c)
-        // keeps it committed instead of flapping (start → exit → re-start every tick),
-        // and the closed-loop exit then ends it as soon as the minimum elapses — on
+        // keeps it committed instead of flapping (start -> exit -> re-start every tick),
+        // and the closed-loop exit then ends it as soon as the minimum elapses - on
         // geometry, long before the 12 s safety cap.
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 5_000));
         a.Speed = 180;
@@ -437,7 +437,7 @@ public class PilotTests
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
         // A live enemy missile on the right beam, 3 km out: not behind (no lag roll),
-        // not very close (no break) — the "slow" branch selects a low yo-yo.
+        // not very close (no break) - the "slow" branch selects a low yo-yo.
         var m = new Missile(sim.NextId())
         {
             Type = MissileTypes.Ir,
@@ -480,7 +480,7 @@ public class PilotTests
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
         sim.Aircraft.Add(a);
         // 2.5 km ahead: inside the IR's aspect-scaled seeker lock (T4.3(b)) and inside
-        // visual range (6 km) — WVR.
+        // visual range (6 km) - WVR.
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 22_500, 8_000));
         sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -491,7 +491,7 @@ public class PilotTests
         a.Contacts.Add(ContactOn(b, a.Pos));
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        pilot.Update(sim, 0.1); // in envelope → Attack → launch (Fox 1)
+        pilot.Update(sim, 0.1); // in envelope -> Attack -> launch (Fox 1)
 
         Assert.Equal(PilotState.Attack, pilot.State);
         // BFM (the combat spread) only starts at WVR / after the merge: a WVR launch
@@ -505,7 +505,7 @@ public class PilotTests
         var sim = NewSim();
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Arh, 4));
         sim.Aircraft.Add(a);
-        // 10 km ahead: inside the ARH envelope (18 km) but outside visual range (6 km) — BVR.
+        // 10 km ahead: inside the ARH envelope (18 km) but outside visual range (6 km) - BVR.
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000));
         sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -516,10 +516,10 @@ public class PilotTests
         a.Contacts.Add(ContactOn(b, a.Pos));
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        pilot.Update(sim, 0.1); // in envelope → Attack → launch (Fox 3)
+        pilot.Update(sim, 0.1); // in envelope -> Attack -> launch (Fox 3)
 
         Assert.Equal(PilotState.Attack, pilot.State);
-        // At BVR (before the merge) the element does not run a combat spread — a lone
+        // At BVR (before the merge) the element does not run a combat spread - a lone
         // aircraft breaks away from the contact instead.
         Assert.Equal(ManeuverKind.Break, pilot.ActiveManeuver);
     }
@@ -531,7 +531,7 @@ public class PilotTests
         var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Arh, 4));
         var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 7_900));
         sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
-        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead — BVR
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000)); // 10 km ahead - BVR
         sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(leader); sq.Members.Add(wingman);
@@ -542,7 +542,7 @@ public class PilotTests
         leader.Contacts.Add(ContactOn(b, leader.Pos));
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        lpilot.Update(sim, 0.1); // in envelope → Attack → launch (Fox 3)
+        lpilot.Update(sim, 0.1); // in envelope -> Attack -> launch (Fox 3)
 
         Assert.Equal(PilotState.Attack, lpilot.State);
         // At BVR with a live mate the element splits (role-based) rather than spreading.
@@ -559,7 +559,7 @@ public class PilotTests
         var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 7_900), new Loadout(gunAmmo: 300));
         sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
         // 4 km ahead: inside visual range (6 km) but outside the guns envelope (1.5 km),
-        // so the leader is closing (Engage) — the merge is beginning.
+        // so the leader is closing (Engage) - the merge is beginning.
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 24_000, 8_000));
         sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -594,7 +594,7 @@ public class PilotTests
         sim.AddGroundUnit(site);
 
         // The aircraft is 5 km east of the site (inside the 25 km launch envelope),
-        // flying north (heading 0) — so "away from the site" is a right/east turn.
+        // flying north (heading 0) - so "away from the site" is a right/east turn.
         var a = NewAircraft(sim, Faction.Blue, new Vec3(5_000, 0, 8_000), heading: 0);
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -604,7 +604,7 @@ public class PilotTests
         var ew = new ElectronicWarfareSuite { Aircraft = a };
         sim.AddEwSuite(ew);
 
-        // The site's fire-control radar holds a track on the aircraft → the RWR alerts.
+        // The site's fire-control radar holds a track on the aircraft -> the RWR alerts.
         site.Contacts.Add(ContactOn(a, site.Position));
         ew.Update(sim);
         Assert.True(ew.GroundRwrAlert, "Precondition: the RWR should alert on the tracking SAM site");
@@ -627,7 +627,7 @@ public class PilotTests
         // 300 m (below the 500 m minimum safe altitude) and descending. The state logic
         // (a search loiter toward the 0 m task point) would command a descent, but the
         // terrain-avoidance check must override it with a hard pull-up. The gun keeps the
-        // jet out of C1's weapons-dry RTB, so the descent under test is the loiter's —
+        // jet out of C1's weapons-dry RTB, so the descent under test is the loiter's -
         // not a return-home climb.
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 300), new Loadout(gunAmmo: 300));
         a.ClimbRate = -50; // descending
@@ -652,7 +652,7 @@ public class PilotTests
         // 300 m (below the threshold) but *level* (not descending): the aircraft is not in
         // immediate danger, so the pull-up must not fire (it would waste energy climbing).
         // The gun keeps the jet out of C1's weapons-dry RTB, so the command under test is
-        // the loiter's descent — not a return-home climb.
+        // the loiter's descent - not a return-home climb.
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 300), new Loadout(gunAmmo: 300));
         a.ClimbRate = 0; // level flight
         sim.Aircraft.Add(a);
@@ -691,7 +691,7 @@ public class PilotTests
         Assert.True(a.Alive, "The aircraft should have pulled up and survived, not crashed into terrain");
     }
 
-    // --- Rtb → landing (the dominant cause of death in large battles) ------------
+    // --- Rtb -> landing (the dominant cause of death in large battles) ------------
 
     [Fact]
     public void Rtb_Jet_Lands_At_The_Base_Instead_Of_Crashing()

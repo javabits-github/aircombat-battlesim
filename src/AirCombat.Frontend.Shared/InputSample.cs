@@ -2,8 +2,8 @@ namespace AirCombat.Frontend.Shared;
 
 /// <summary>
 /// One render frame's raw inputs, indexed by <see cref="ControlSlot"/> (W2). The platform
-/// glue fills a sample each frame — an XInput <c>GamePadState</c> on Windows, a CoreMotion
-/// attitude on iOS — normalizing each slot to its convention (analog axes -1..1 with +1 = the
+/// glue fills a sample each frame - an XInput <c>GamePadState</c> on Windows, a CoreMotion
+/// attitude on iOS - normalizing each slot to its convention (analog axes -1..1 with +1 = the
 /// action's positive direction, triggers 0..1, buttons 0/1). The <see cref="InputMapper"/>
 /// reads the sample; it never writes it.
 ///
@@ -32,11 +32,11 @@ public sealed class InputSample
     /// <summary>Sets a slot to released (0.0).</summary>
     public void Release(ControlSlot slot) => _values[(int)slot] = 0.0;
 
-    /// <summary>Zeroes every slot (a frame with no input — e.g. a gamepad that disconnected).</summary>
+    /// <summary>Zeroes every slot (a frame with no input - e.g. a gamepad that disconnected).</summary>
     public void Clear() => Array.Clear(_values);
 
     /// <summary>
-    /// The largest absolute analog value in the sample — a cheap "is anything moving" probe the
+    /// The largest absolute analog value in the sample - a cheap "is anything moving" probe the
     /// front-ends use to decide whether a source is active (a stick at rest vs. being flown).
     /// </summary>
     public double MaxAnalogMagnitude()

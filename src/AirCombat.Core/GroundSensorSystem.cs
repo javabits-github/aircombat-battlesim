@@ -11,14 +11,14 @@ namespace AirCombat.Core;
 /// Models ground-based radar sensors (early-warning radars and SAM fire-control
 /// radars). Detection applies the same honest-sensing rules as air sensors, plus the
 /// ground-specific <b>radar horizon</b>: because of Earth curvature a ground radar
-/// cannot see low-flying targets beyond ~4.124·(√h₁+√h₂) km — the key constraint that
+/// cannot see low-flying targets beyond ~4.124*(√h_1+√h_2) km - the key constraint that
 /// makes low-altitude penetration a real tactic.
 /// </summary>
 public sealed class GroundSensorSystem
 {
     private readonly BattleSimulation _sim;
 
-    /// <summary>Per-radar, per-target tracks (radar id → target id → track).</summary>
+    /// <summary>Per-radar, per-target tracks (radar id -> target id -> track).</summary>
     private readonly Dictionary<int, Dictionary<int, Sensors.Track>> _tracks = new();
 
     /// <summary>Create the ground sensor system for a battle.</summary>
@@ -40,8 +40,8 @@ public sealed class GroundSensorSystem
     }
 
     /// <summary>
-    /// The existing track for a target, or null if none — without creating one (mirrors the
-    /// air sensor's PeekTrack: reading a track's state — the C7 confirmation — must not
+    /// The existing track for a target, or null if none - without creating one (mirrors the
+    /// air sensor's PeekTrack: reading a track's state - the C7 confirmation - must not
     /// leave a ghost track for a target this radar does not actually track).
     /// </summary>
     private Sensors.Track? PeekTrack(int radarId, int targetId)
@@ -63,7 +63,7 @@ public sealed class GroundSensorSystem
     /// window or whose target is gone. Detected targets are already in <paramref name="contacts"/>
     /// (their track was updated this tick, so <c>LastTime == time</c>) and are skipped.
     /// Coasting is pure prediction (no RNG), so it keeps the sim deterministic.
-    /// <para>I2: sensor-agnostic — the tracks are keyed by sensor id and the range is
+    /// <para>I2: sensor-agnostic - the tracks are keyed by sensor id and the range is
     /// measured from the sensor's position, so a ground radar and an armed ship's
     /// fire-control radar (I2) share this code (the ids are battle-wide unique, so the
     /// track dictionaries never collide).</para>
@@ -76,7 +76,7 @@ public sealed class GroundSensorSystem
         var coasting = new List<(int TargetId, Sensors.Track Track)>();
         foreach (var (targetId, track) in byTarget)
         {
-            // Updated this tick → already in the contact list; do not duplicate it.
+            // Updated this tick -> already in the contact list; do not duplicate it.
             if (track.LastTime >= time) continue;
 
             // A destroyed (or vanished) target's track is dropped immediately: coasting it
@@ -102,7 +102,7 @@ public sealed class GroundSensorSystem
         // than the dictionary's enumeration order: after a remove + re-add, slot reuse can
         // reorder a Dictionary's enumeration, and that order feeds order-dependent
         // data-link merges and pilot decisions. The target id is unique per track, so the
-        // sort is a total order — the picture becomes a pure function of the set of
+        // sort is a total order - the picture becomes a pure function of the set of
         // coasting targets, independent of slot history or runtime.
         coasting.Sort((x, y) => x.TargetId.CompareTo(y.TargetId));
         foreach (var (targetId, track) in coasting)
@@ -121,7 +121,7 @@ public sealed class GroundSensorSystem
                 Range = (coasted - sensorPos).Length,
                 Quality = 0.3 * (1.0 - gap / CoastWindow),
                 Source = SensorType.Radar,
-                IsCoasted = true, // a pure prediction, not a fresh fix — the launch gate refuses it
+                IsCoasted = true, // a pure prediction, not a fresh fix - the launch gate refuses it
             });
         }
 
@@ -162,19 +162,19 @@ public sealed class GroundSensorSystem
                 var dist = (a.Pos - g.Position).Length;
                 if (dist > baseRange) continue;
 
-                // Stealth shrinks radar range (¼ power law). The RCS is aspect-dependent
+                // Stealth shrinks radar range (1/4 power law). The RCS is aspect-dependent
                 // (T2.3): the angle between the target's nose and the line from the
                 // target to the radar selects the front/side/rear lobe. RcsAt clamps to
-                // ≥ 0, so invalid data cannot make the ¼-power scale NaN (X7).
+                // >= 0, so invalid data cannot make the 1/4-power scale NaN (X7).
                 var aspect = MathUtil.WrapAngle(Vec3.HeadingOf(g.Position - a.Pos) - a.Heading);
                 var stealthFactor = Math.Pow(a.Model.RcsAt(aspect), 0.25);
 
                 // Jamming (T3.2(a)): a jamming target loads a ground radar twice as
                 // hard as an air radar (a large ground dish gathers more of the noise)
                 // and shortens its detection range to the burn-through radius. (X12:
-                // this reads the *previous* tick's jammer state — the EW suites that
+                // this reads the *previous* tick's jammer state - the EW suites that
                 // set it run later in the tick, and the suites themselves read the
-                // pilot's previous-tick scheduling decision — so this is two ticks
+                // pilot's previous-tick scheduling decision - so this is two ticks
                 // behind the pilot. A deliberate lag, not a bug to "fix" by reordering.)
                 var ew = _sim.GetEwSuite(a.Id);
                 var jammed = ew != null && ew.Jamming && dist < a.Model.JammerRange;
@@ -202,13 +202,13 @@ public sealed class GroundSensorSystem
                 // Terrain line-of-sight.
                 if (!HasLineOfSight(g.Position, a.Pos)) continue;
 
-                // T2.3(b): Doppler notch, AGL-scaled — a target crossing the beam
-                // (|radial| ≤ 30 m/s) is rejected by the clutter/MTI processing in
+                // T2.3(b): Doppler notch, AGL-scaled - a target crossing the beam
+                // (|radial| <= 30 m/s) is rejected by the clutter/MTI processing in
                 // proportion to the ground clutter in the beam, which scales with the
-                // target's AGL: a low target sits in the clutter (× 0.4 at 30 m AGL), a
-                // high target has none to justify a cut (≈ 1 above ~1 km AGL). The ground
+                // target's AGL: a low target sits in the clutter (x 0.4 at 30 m AGL), a
+                // high target has none to justify a cut (~ 1 above ~1 km AGL). The ground
                 // radar's notch is therefore the clutter factor itself, not the flat
-                // air-radar cut — a high crossing target is still seen. (The horizon and
+                // air-radar cut - a high crossing target is still seen. (The horizon and
                 // the hard < 30 m AGL clutter gate above are unchanged.)
                 var notchRadial = Vec3.Dot(a.Velocity, (a.Pos - g.Position).Normalized);
                 if (RadarPhysics.InNotch(notchRadial)
@@ -217,10 +217,10 @@ public sealed class GroundSensorSystem
 
                 // T3.2(a): the jamming degrades the track quality with the load (the
                 // ground sensitivity is applied in the factor; see JammingPhysics).
-                // C7 adds the same two radar-quality terms as the air path — the scan
+                // C7 adds the same two radar-quality terms as the air path - the scan
                 // ripple (the beam's azimuth relative to the target) and the track
                 // confirmation (the held time; PeekTrack, no ghost side effect, one tick
-                // of lag — the track is folded below). Quality only: the detection
+                // of lag - the track is folded below). Quality only: the detection
                 // membership (range / horizon / clutter / notch / LOS above) is unchanged.
                 var quality = (0.7 + 0.3 * (1 - dist / baseRange))
                     * JammingPhysics.QualityFactor(dist, jamPower, JammingPhysics.GroundSensitivity)
@@ -241,22 +241,22 @@ public sealed class GroundSensorSystem
                 track.Update(measurement, _sim.Time);
                 track.Source = SensorType.Radar; // X11: ground radars only produce radar fixes
                 // Velocity comes from radar Doppler, which is accurate (a few m/s of
-                // measurement error) — not from the noisy position track (differentiating
+                // measurement error) - not from the noisy position track (differentiating
                 // a coarse position fix amplifies its error into a wildly wrong velocity).
                 // The position stays the smoothed track; the velocity is the honest Doppler
                 // measurement.
                 //
                 // A Doppler measures only the *radial* (line-of-sight) component of the
-                // target's velocity — the rate at which the range is closing/opening — not
+                // target's velocity - the rate at which the range is closing/opening - not
                 // the full vector. The tangential (cross-track) component is invisible to a
                 // single stationary radar. Project the true velocity onto the line of sight
                 // and add the Doppler's small measurement noise (Q3) so the shared picture
-                // carries what a real ground radar can actually see — accurate but not
+                // carries what a real ground radar can actually see - accurate but not
                 // exact, matching the air path, which derives velocity from its (noisy)
                 // track.
                 var losDir = (a.Pos - g.Position).Normalized;
                 var radial = Vec3.Dot(a.Velocity, losDir)
-                    + (_sim.Rng.NextDouble() * 2 - 1) * 3.0; // ±3 m/s Doppler error
+                    + (_sim.Rng.NextDouble() * 2 - 1) * 3.0; // +/-3 m/s Doppler error
                 var radialVelocity = losDir * radial;
                 contacts.Add(new Contact
                 {
@@ -298,10 +298,10 @@ public sealed class GroundSensorSystem
     /// <summary>
     /// I2: rebuild the fire-control picture of every armed, radiating ship. The ship's
     /// area defence reads its <b>own</b> <see cref="Ship.Contacts"/> (ships are not in
-    /// the faction's ground picture — <c>GroundPicture</c> is built from ground units
+    /// the faction's ground picture - <c>GroundPicture</c> is built from ground units
     /// only), so this loop is the ship's sensor. It mirrors the ground radar's physics
-    /// term for term — a surface fire-control radar is a ground radar on a hull: the
-    /// stealth RCS ¼-power, the jamming burn-through (ground sensitivity — a surface dish
+    /// term for term - a surface fire-control radar is a ground radar on a hull: the
+    /// stealth RCS 1/4-power, the jamming burn-through (ground sensitivity - a surface dish
     /// gathers noise the same way), the radar horizon from the mast height, the
     /// low-altitude clutter gate, the terrain line-of-sight, the Doppler notch, the
     /// scan/confirm quality terms, the coarse noisy track, and the Doppler radial
@@ -310,11 +310,11 @@ public sealed class GroundSensorSystem
     ///
     /// <para><b>Gating (the golden's invariant):</b> only an <b>armed</b> ship
     /// (<see cref="Ship.Sam"/> != null) with a <b>radiating</b> radar
-    /// (<see cref="Ship.RadarState"/> != <see cref="RadarState.Off"/>) runs this loop —
+    /// (<see cref="Ship.RadarState"/> != <see cref="RadarState.Off"/>) runs this loop -
     /// an unarmed or radar-dead ship has no picture and draws <b>no RNG</b> (the M9-era
     /// ships and the ModernBattle golden are untouched). A sunken ship goes dark. The
     /// drawn RNG (the noisy track + the Doppler error) is taken in the aircraft-list
-    /// order, exactly like the ground loop — the draw sequence is the contract.</para>
+    /// order, exactly like the ground loop - the draw sequence is the contract.</para>
     /// </summary>
     private void UpdateShipSensors()
     {
@@ -341,15 +341,15 @@ public sealed class GroundSensorSystem
                 var dist = (a.Pos - s.Pos).Length;
                 if (dist > baseRange) continue;
 
-                // Stealth shrinks radar range (¼ power law), aspect-dependent (T2.3) — the
+                // Stealth shrinks radar range (1/4 power law), aspect-dependent (T2.3) - the
                 // same term the ground loop carries.
                 var aspect = MathUtil.WrapAngle(Vec3.HeadingOf(s.Pos - a.Pos) - a.Heading);
                 var stealthFactor = Math.Pow(a.Model.RcsAt(aspect), 0.25);
 
                 // Jamming (T3.2(a)): a jamming target loads the ship's radar twice as hard
-                // as an air radar (the ground sensitivity — a surface dish gathers more of
+                // as an air radar (the ground sensitivity - a surface dish gathers more of
                 // the noise) and shortens its detection range to the burn-through radius.
-                // (X12: the previous tick's jammer state, the deliberate lag — same as the
+                // (X12: the previous tick's jammer state, the deliberate lag - same as the
                 // ground loop.)
                 var ew = _sim.GetEwSuite(a.Id);
                 var jammed = ew != null && ew.Jamming && dist < a.Model.JammerRange;
@@ -359,7 +359,7 @@ public sealed class GroundSensorSystem
                     effectiveRange = JammingPhysics.BurnThroughRange(effectiveRange, jamPower, JammingPhysics.GroundSensitivity);
                 if (dist > effectiveRange) continue;
 
-                // Radar horizon (Earth curvature) from the ship's mast height — the same
+                // Radar horizon (Earth curvature) from the ship's mast height - the same
                 // horizontal-distance comparison the ground loop carries (X4).
                 var dx = a.Pos.X - s.Pos.X;
                 var dy = a.Pos.Y - s.Pos.Y;
@@ -367,20 +367,20 @@ public sealed class GroundSensorSystem
                 if (horiz > RadarHorizon(s.MastHeight, a.Altitude)) continue;
 
                 // Low-altitude clutter (X3): masked close to the surface, same as the ground
-                // loop (over water the terrain height is ~0, so AGL ≈ MSL altitude).
+                // loop (over water the terrain height is ~0, so AGL ~ MSL altitude).
                 var agl = a.Altitude - _sim.Area.Terrain.HeightAt(a.Pos.X, a.Pos.Y);
                 if (agl < 30) continue;
 
                 // Terrain line-of-sight.
                 if (!HasLineOfSight(s.Pos, a.Pos)) continue;
 
-                // T2.3(b): Doppler notch, AGL-scaled — same as the ground loop.
+                // T2.3(b): Doppler notch, AGL-scaled - same as the ground loop.
                 var notchRadial = Vec3.Dot(a.Velocity, (a.Pos - s.Pos).Normalized);
                 if (RadarPhysics.InNotch(notchRadial)
                     && dist > effectiveRange * RadarPhysics.ClutterFactor(agl))
                     continue;
 
-                // The quality terms — the same cluster as the ground loop (jamming load +
+                // The quality terms - the same cluster as the ground loop (jamming load +
                 // scan ripple + held-track confirmation; PeekTrack, no ghost side effect).
                 var quality = (0.7 + 0.3 * (1 - dist / baseRange))
                     * JammingPhysics.QualityFactor(dist, jamPower, JammingPhysics.GroundSensitivity)
@@ -398,7 +398,7 @@ public sealed class GroundSensorSystem
                 track.Update(measurement, _sim.Time);
                 track.Source = SensorType.Radar; // X11: surface radars only produce radar fixes
 
-                // The Doppler radial velocity (±3 m/s error) — same as the ground loop.
+                // The Doppler radial velocity (+/-3 m/s error) - same as the ground loop.
                 var losDir = (a.Pos - s.Pos).Normalized;
                 var radial = Vec3.Dot(a.Velocity, losDir)
                     + (_sim.Rng.NextDouble() * 2 - 1) * 3.0;

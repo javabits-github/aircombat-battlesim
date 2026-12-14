@@ -107,7 +107,7 @@ public class RadioTests
     [Fact]
     public void ClockPosition_Is_Relative_To_The_Pilots_Heading()
     {
-        // Facing east (heading 90°); a contact due east is dead ahead → 12,
+        // Facing east (heading 90°); a contact due east is dead ahead -> 12,
         // even though it is due right of a north-facing pilot.
         Assert.Equal(12, Radio.ClockPosition(Math.PI / 2, Own, Own + new Vec3(5_000, 0, 0)));
     }

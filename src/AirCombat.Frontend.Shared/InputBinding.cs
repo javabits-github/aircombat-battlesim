@@ -20,7 +20,7 @@ public sealed class InputBinding
     /// <summary>The control slot the action reads.</summary>
     public ControlSlot Slot { get; set; }
 
-    /// <summary>Flips the shaped axis value (a layout that wants the opposite sense — e.g. climb on a down-pull axis).</summary>
+    /// <summary>Flips the shaped axis value (a layout that wants the opposite sense - e.g. climb on a down-pull axis).</summary>
     public bool Invert { get; set; }
 
     /// <summary>
@@ -45,8 +45,8 @@ public sealed class InputBinding
     public double SmoothTau { get; set; }
 
     /// <summary>
-    /// Whether the slot is a unipolar analog source (0..1 — a trigger) rather than a bipolar axis
-    /// (-1..1 — a stick). Unipolar slots shape their dead zone from the released end, not the center.
+    /// Whether the slot is a unipolar analog source (0..1 - a trigger) rather than a bipolar axis
+    /// (-1..1 - a stick). Unipolar slots shape their dead zone from the released end, not the center.
     /// </summary>
     public bool Unipolar { get; set; }
 

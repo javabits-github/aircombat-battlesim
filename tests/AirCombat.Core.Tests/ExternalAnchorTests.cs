@@ -3,7 +3,7 @@ using AirCombat.Core.Validation;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// T4.1e: the external anchors — the validation harness's *primary* reference (the
+/// T4.1e: the external anchors - the validation harness's *primary* reference (the
 /// published/historical ranges: combat Pk, exchange ratios, time-to-first-kill), against
 /// which the measured aggregate is compared by <see cref="ValidationMatrix.CheckAnchors"/>.
 /// The check logic is tested against synthetic aggregates (no battle needed); the Slow
@@ -61,8 +61,8 @@ public class ExternalAnchorTests
         {
             Weapons = new Dictionary<string, WeaponOutcome>
             {
-                ["AIM-120D"] = new(812, 90),   // Pk 0.111 — inside [0.1, 0.8]
-                ["gun"] = new(43_367, 3),      // Pk 0.00007 — inside [0, 1/200]
+                ["AIM-120D"] = new(812, 90),   // Pk 0.111 - inside [0.1, 0.8]
+                ["gun"] = new(43_367, 3),      // Pk 0.00007 - inside [0, 1/200]
             },
         };
         Assert.True(CheckAnchors(inRange, "Anchor Pk (AIM-120D)").Pass);
@@ -72,8 +72,8 @@ public class ExternalAnchorTests
         {
             Weapons = new Dictionary<string, WeaponOutcome>
             {
-                ["AIM-120D"] = new(1180, 23),  // Pk 0.0195 — the T4.2(b) measured baseline: below the published floor
-                ["gun"] = new(89_902, 61),     // Pk 0.00068 — inside [0, 1/200]
+                ["AIM-120D"] = new(1180, 23),  // Pk 0.0195 - the T4.2(b) measured baseline: below the published floor
+                ["gun"] = new(89_902, 61),     // Pk 0.00068 - inside [0, 1/200]
             },
         };
         Assert.False(CheckAnchors(belowFloor, "Anchor Pk (AIM-120D)").Pass);
@@ -83,7 +83,7 @@ public class ExternalAnchorTests
         {
             Weapons = new Dictionary<string, WeaponOutcome>
             {
-                ["AIM-120D"] = new(100, 95),   // Pk 0.95 — above the published ceiling
+                ["AIM-120D"] = new(100, 95),   // Pk 0.95 - above the published ceiling
                 ["gun"] = new(43_367, 3),
             },
         };
@@ -143,7 +143,7 @@ public class ExternalAnchorTests
         var inRange = Aggregate(0, 5) with { BlueGroundKills = 100 };   // 5/100 = 0.05
         Assert.True(CheckLossExchange(inRange, anchors).Pass);
 
-        var tooCostly = Aggregate(0, 14) with { BlueGroundKills = 100 }; // 14/100 = 0.14 — the model's measured exchange
+        var tooCostly = Aggregate(0, 14) with { BlueGroundKills = 100 }; // 14/100 = 0.14 - the model's measured exchange
         Assert.False(CheckLossExchange(tooCostly, anchors).Pass);
 
         var nothingBought = Aggregate(0, 7) with { BlueGroundKills = 0 };
@@ -161,11 +161,11 @@ public class ExternalAnchorTests
     {
         // The Spitfire dogfight's measured numbers (the Phase 5 baseline: 363 vs 208,
         // ratio 1.75): the ratio sits inside the near-parity band [0.8, 2] (a slight
-        // Spitfire edge) and the gun Pk (0.00117 — ~857 rounds/kill) sits inside the WWII
-        // rounds-per-kill spread [1/4500, 1/600] — C2's marginal-hit gun damage closed it —
+        // Spitfire edge) and the gun Pk (0.00117 - ~857 rounds/kill) sits inside the WWII
+        // rounds-per-kill spread [1/4500, 1/600] - C2's marginal-hit gun damage closed it -
         // so both pass. The time-to-first-kill (58.5 s) is below the 1-minute floor: the
         // gun-lethal opening exchanges are pass-geometry limited (the C2 design-space sweep
-        // measured it), the leg's one known gap — decision point 2 keeps it as a known-gap
+        // measured it), the leg's one known gap - decision point 2 keeps it as a known-gap
         // canary (the OutcomeDistributionTests canary pins it). The synthetic
         // representative aggregate (the canary's shape) pins all three without a battle.
         var a = Aggregate(363, 208) with

@@ -27,9 +27,9 @@ public class ElectronicWarfareTests
         sim.Aircraft.Add(observer); sim.Aircraft.Add(target);
         sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = target });
 
-        // The observer's radar puts a track on the target…
+        // The observer's radar puts a track on the target...
         sim.Sensors.UpdateContacts();
-        // …so the target's RWR (which hears the enemy's emissions, not its data link) alerts.
+        // ...so the target's RWR (which hears the enemy's emissions, not its data link) alerts.
         var ew = sim.GetEwSuite(target.Id)!;
         ew.Update(sim);
 
@@ -79,7 +79,7 @@ public class ElectronicWarfareTests
         sim.GetEwSuite(a.Id)!.Update(sim);
 
         // The flare is always consumed when an IR missile is close (the decoy roll is
-        // probabilistic, but the deployment is not) — so the inventory must drop.
+        // probabilistic, but the deployment is not) - so the inventory must drop.
         Assert.True(a.Loadout.Flares < flaresBefore,
             $"Expected flares to be deployed against the inbound IR missile ({flaresBefore} -> {a.Loadout.Flares})");
     }
@@ -110,7 +110,7 @@ public class ElectronicWarfareTests
         Assert.Equal(flaresBefore, a.Loadout.Flares); // no flares spent on a distant missile
     }
 
-    // --- Decoy → re-acquire loop (R7) ----------------------------------------------
+    // --- Decoy -> re-acquire loop (R7) ----------------------------------------------
 
     [Fact]
     public void A_Missile_Is_Bursted_At_Most_Once()
@@ -137,7 +137,7 @@ public class ElectronicWarfareTests
 
         // Run the EW suite several ticks. The _bursted set ensures the missile is bursted
         // at most once, so the flares drop by exactly BurstSize (3) regardless of whether
-        // the decoy roll succeeds — the probabilistic outcome must not affect the inventory.
+        // the decoy roll succeeds - the probabilistic outcome must not affect the inventory.
         for (var i = 0; i < 5; i++)
             ew.Update(sim);
 
@@ -179,19 +179,19 @@ public class ElectronicWarfareTests
         var rear = ElectronicWarfareSuite.DecoyProbability(mRear, a, mRear.Pos, ElectronicWarfareSuite.BurstSize);
         Assert.True(rear > front,
             $"Expected the rear-aspect IR shot to be easier to decoy (rear {rear:F3} ≤ front {front:F3})");
-        Assert.Equal(3.0 * front, rear, 9); // the aspect factor is ×1.5 / ×0.5
+        Assert.Equal(3.0 * front, rear, 9); // the aspect factor is x1.5 / x0.5
     }
 
     [Fact]
     public void The_Ir_Launch_Gate_And_The_Flare_Model_Read_The_Same_Aspect_Geometry()
     {
         // T4.3(b) coherence: the launch gate and the T2.2b flare model read the *same*
-        // target-as-seen geometry with the *same* sign convention — the exhaust side is
+        // target-as-seen geometry with the *same* sign convention - the exhaust side is
         // the hot side. From behind, the seeker locks at full range (and the fuze boosts
-        // Pk for the rear hemisphere), and the defender's flares are most effective (×1.5);
-        // nose-on, the seeker locks at 0.4× (long-range head-on shots are refused at the
-        // gate), and the flares are weakest (×0.5). If either side ever flips its aspect
-        // convention — or the gate grows a different one — this test fails: the two sides
+        // Pk for the rear hemisphere), and the defender's flares are most effective (x1.5);
+        // nose-on, the seeker locks at 0.4x (long-range head-on shots are refused at the
+        // gate), and the flares are weakest (x0.5). If either side ever flips its aspect
+        // convention - or the gate grows a different one - this test fails: the two sides
         // must agree on which aspects are good IR shots.
         var sim = NewSim();
         var defender = NewDefender(sim); // heading 0 (north), the convention the decoy tests pin
@@ -211,11 +211,11 @@ public class ElectronicWarfareTests
         var pTail = ElectronicWarfareSuite.DecoyProbability(tailChase, defender, tailChase.Pos, ElectronicWarfareSuite.BurstSize);
         var pHeadOn = ElectronicWarfareSuite.DecoyProbability(headOn, defender, headOn.Pos, ElectronicWarfareSuite.BurstSize);
 
-        Assert.Equal(MissileTypes.Ir.LockRange, lockTail, 9); // tail chase: the plume faces the launcher — full lock
-        Assert.Equal(0.4 * MissileTypes.Ir.LockRange, lockHeadOn, 9); // head-on: the cold nose — 0.4× lock
+        Assert.Equal(MissileTypes.Ir.LockRange, lockTail, 9); // tail chase: the plume faces the launcher - full lock
+        Assert.Equal(0.4 * MissileTypes.Ir.LockRange, lockHeadOn, 9); // head-on: the cold nose - 0.4x lock
         Assert.True(pTail > pHeadOn,
             $"The flare model must favour the rear hemisphere (tail {pTail:F3} ≤ head-on {pHeadOn:F3})");
-        Assert.Equal(3.0 * pHeadOn, pTail, 9); // same ×1.5 / ×0.5 aspect factor the decoy tests pin
+        Assert.Equal(3.0 * pHeadOn, pTail, 9); // same x1.5 / x0.5 aspect factor the decoy tests pin
     }
 
     [Fact]
@@ -229,7 +229,7 @@ public class ElectronicWarfareTests
         var rear = ElectronicWarfareSuite.DecoyProbability(mRear, a, mRear.Pos, ElectronicWarfareSuite.BurstSize);
         Assert.True(front > rear,
             $"Expected the front-aspect radar shot to be easier to decoy (front {front:F3} ≤ rear {rear:F3})");
-        Assert.Equal(3.0 * rear, front, 9); // the aspect factor is ×1.5 / ×0.5
+        Assert.Equal(3.0 * rear, front, 9); // the aspect factor is x1.5 / x0.5
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public class ElectronicWarfareTests
         var pCrossing = ElectronicWarfareSuite.DecoyProbability(crossing, a, crossing.Pos, ElectronicWarfareSuite.BurstSize);
         Assert.True(pCrossing > pClosing,
             $"Expected the crossing missile to be easier to decoy (crossing {pCrossing:F3} ≤ closing {pClosing:F3})");
-        Assert.Equal(pClosing / 0.75, pCrossing, 9); // the angle-off factor is ×0.75 / ×1.0
+        Assert.Equal(pClosing / 0.75, pCrossing, 9); // the angle-off factor is x0.75 / x1.0
     }
 
     [Fact]
@@ -272,7 +272,7 @@ public class ElectronicWarfareTests
         var mHigh = InboundMissile(sim, MissileTypes.Ir, new Vec3(800, 0, 8_000), new Vec3(100, 0, 0), aHigh.Id);
         var pLow = ElectronicWarfareSuite.DecoyProbability(mLow, aLow, mLow.Pos, ElectronicWarfareSuite.BurstSize);
         var pHigh = ElectronicWarfareSuite.DecoyProbability(mHigh, aHigh, mHigh.Pos, ElectronicWarfareSuite.BurstSize);
-        Assert.Equal(1.2 * pLow, pHigh, 9); // the skill factor is ×1.0 / ×1.2
+        Assert.Equal(1.2 * pLow, pHigh, 9); // the skill factor is x1.0 / x1.2
     }
 
     [Fact]
@@ -298,8 +298,8 @@ public class ElectronicWarfareTests
 
     // --- F4: countermeasure discrimination by seeker type ---------------------------
     // F4 replaces the single flat burst-probability with per-seeker physics. An IR seeker
-    // (Fox 1) is seduced by flares — aspect × altitude (a cold sky background) × thrust (an
-    // afterburning plume outshines the flare) × burst count (more competing sources, and a
+    // (Fox 1) is seduced by flares - aspect x altitude (a cold sky background) x thrust (an
+    // afterburning plume outshines the flare) x burst count (more competing sources, and a
     // depleted loadout presents a weaker burst). A radar seeker's chaff is a centroid-vs-
     // range-gate competition: the cloud's RCS share of the return pulls the track off the
     // target, and an active seeker's ECCM discriminates the decelerating cloud from the
@@ -311,7 +311,7 @@ public class ElectronicWarfareTests
     public void The_Flare_Burst_Size_Responds()
     {
         // IR Pk responds to the flare count: a bigger burst presents more competing IR
-        // sources, so it is harder to discriminate — and a depleted loadout (fewer flares
+        // sources, so it is harder to discriminate - and a depleted loadout (fewer flares
         // left) presents a weaker burst, so the IR Pk rises late in a battle.
         var sim = NewSim();
         var a = NewDefender(sim);
@@ -356,7 +356,7 @@ public class ElectronicWarfareTests
         sim.Aircraft.Add(aLow); sim.Aircraft.Add(aHigh);
         // Each defender gets its own missile at the *same relative* offset (800 m astern,
         // at the defender's own altitude), so the line-of-sight geometry is identical and
-        // only the defender's altitude — hence the background-contrast factor — differs.
+        // only the defender's altitude - hence the background-contrast factor - differs.
         var mLow = InboundMissile(sim, MissileTypes.Ir, aLow.Pos + new Vec3(0, -800, 0), new Vec3(0, 100, 0), aLow.Id);
         var mHigh = InboundMissile(sim, MissileTypes.Ir, aHigh.Pos + new Vec3(0, -800, 0), new Vec3(0, 100, 0), aHigh.Id);
         var pLow = ElectronicWarfareSuite.DecoyProbability(mLow, aLow, mLow.Pos, ElectronicWarfareSuite.BurstSize);
@@ -364,7 +364,7 @@ public class ElectronicWarfareTests
         Assert.True(pHigh > pLow,
             $"Altitude must help the flare (high {pHigh:F3} ≤ low {pLow:F3})");
         // The gain saturates above the reference altitude: 2000 m is at 0.2 of the ramp,
-        // 12000 m is saturated — the ratio is (1 + gain) / (1 + 0.2 * gain).
+        // 12000 m is saturated - the ratio is (1 + gain) / (1 + 0.2 * gain).
         var gain = Tuning.Countermeasures.FlareAltitudeGain;
         Assert.Equal(pLow * (1.0 + gain) / (1.0 + 0.2 * gain), pHigh, 9);
     }
@@ -384,7 +384,7 @@ public class ElectronicWarfareTests
         Assert.True(p1 < p2 && p2 < p3,
             $"The chaff burst count must respond monotonically (1:{p1:F3} 2:{p2:F3} 3:{p3:F3})");
         // The cloud share is σ_cloud/(σ_cloud + σ_target) with σ_target = 1 (the fixture's
-        // RCS): 8/9 → 16/17 → 24/25, so a full burst is (24/25)/(8/9) of a single strip.
+        // RCS): 8/9 -> 16/17 -> 24/25, so a full burst is (24/25)/(8/9) of a single strip.
         Assert.Equal(p1 * 27.0 / 25.0, p3, 9);
     }
 
@@ -392,8 +392,8 @@ public class ElectronicWarfareTests
     public void The_Active_Seeker_Discriminates_The_Cloud()
     {
         // The per-seeker-type discrimination: an active seeker (Fox 3, fire-and-forget)
-        // carries ECCM — Doppler separates the decelerating, wind-drifting cloud from the
-        // target that keeps flying at speed — so the same chaff burst pulls it far less
+        // carries ECCM - Doppler separates the decelerating, wind-drifting cloud from the
+        // target that keeps flying at speed - so the same chaff burst pulls it far less
         // than the semi-active seeker (Fox 2). This is the F0 baseline's headline made
         // explicit (the ARH decoyed ~0.8% vs the SARH ~30%): F4 turns it from pure
         // geometry into an explicit model term.
@@ -412,8 +412,8 @@ public class ElectronicWarfareTests
     public void A_Brighter_Target_Resists_The_Cloud()
     {
         // The centroid competition's other side: the cloud's pull is its *share* of the
-        // total return, so a target with a larger (brighter) RCS — the aspect-aware RCS of
-        // G1 — competes harder and resists the pull. Same cloud, same geometry, only the
+        // total return, so a target with a larger (brighter) RCS - the aspect-aware RCS of
+        // G1 - competes harder and resists the pull. Same cloud, same geometry, only the
         // target's RCS differs.
         var sim = NewSim();
         var aConv = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(rcs: 1.0));
@@ -424,14 +424,14 @@ public class ElectronicWarfareTests
         var pBright = ElectronicWarfareSuite.DecoyProbability(m, aBright, m.Pos, ElectronicWarfareSuite.BurstSize);
         Assert.True(pBright < pConv,
             $"A brighter target must resist the cloud (bright {pBright:F3} ≥ conv {pConv:F3})");
-        // Full-burst cloud = 24 m²: share 24/(24+1) = 0.96 conventional vs 24/(24+24) = 0.5.
+        // Full-burst cloud = 24 m^2: share 24/(24+1) = 0.96 conventional vs 24/(24+24) = 0.5.
         Assert.Equal(pConv * 25.0 / 48.0, pBright, 9); // 0.5 / 0.96 = 25/48
     }
 
     // --- X10: the MAW / RWR position estimates (R8) --------------------------------
     // The MAW and RWR are passive sensors: they measure a bearing + rough range, not the
     // exact position. The pilot's evade (MAW) and SAM-site avoidance (RWR) steer on these
-    // estimates, not on the true positions — so the evasion is honest and carries the
+    // estimates, not on the true positions - so the evasion is honest and carries the
     // sensor's bearing/range error. These tests pin that the estimates are populated and
     // close to the true positions (R8: they were never directly asserted, only their
     // downstream effect on the pilot's maneuvers).
@@ -511,7 +511,7 @@ public class ElectronicWarfareTests
     /// A blue radar observer that tracks <paramref name="a"/> (a red airframe with a
     /// jammer) at 10 km, with the EW suite registered on <paramref name="a"/>. The
     /// airframe's <c>JammerOn</c> is preset to the pilot's intent (T3.2(b): the pilot
-    /// schedules the jammer) — these unit tests drive the suite directly, without a
+    /// schedules the jammer) - these unit tests drive the suite directly, without a
     /// pilot; the pilot-driven scheduling itself is pinned in the section below.
     /// </summary>
     private static (BattleSimulation sim, Aircraft observer, Aircraft a) JammingPair(AircraftModel model)
@@ -529,7 +529,7 @@ public class ElectronicWarfareTests
     [Fact]
     public void A_Silent_Stealth_Jet_Does_Not_Jam_On_A_Rwr_Alone()
     {
-        // The enemy radar still tracks the jet (its RCS is conventional here — stealth
+        // The enemy radar still tracks the jet (its RCS is conventional here - stealth
         // shaping and emission control are independent), so the RWR alerts; but a jet
         // flying silent keeps its jammer dark, and a silent jet is not jamming.
         var (sim, observer, a) = JammingPair(ConvModel(jammerRange: 35_000, stealth: true));
@@ -582,7 +582,7 @@ public class ElectronicWarfareTests
     public void Non_Stealth_Jamming_Is_Unchanged_By_Emission_Control()
     {
         // For a non-stealth airframe the radar is always on, so the emission-control term
-        // in the jammer gate is a no-op: jam while tracked, quiet when not — exactly the
+        // in the jammer gate is a no-op: jam while tracked, quiet when not - exactly the
         // pre-T2.4b behaviour.
         var (sim, observer, a) = JammingPair(ConvModel(jammerRange: 35_000));
 
@@ -598,13 +598,13 @@ public class ElectronicWarfareTests
     // The jammer's effect now depends on the geometry: the radar's effective range against
     // a jamming target is the burn-through radius, and the track quality degrades with the
     // jamming load. The one-tick lag is exercised by every test below: detect (jammer
-    // still dark) → EW update (jammer on) → detect (jammed).
+    // still dark) -> EW update (jammer on) -> detect (jammed).
 
     [Fact]
     public void BurnThrough_At_The_Predicted_Range()
     {
         // Roadmap T3.2: the radar must lose the jamming target exactly where the model
-        // predicts — at the burn-through radius. A 30 kW jammer on a conventional (1 m²)
+        // predicts - at the burn-through radius. A 30 kW jammer on a conventional (1 m^2)
         // target against a 45 km radar: the return must beat noise + jamming, and the
         // predicted radius sits strictly inside the unjammed range.
         const double power = 30_000;
@@ -621,7 +621,7 @@ public class ElectronicWarfareTests
         simIn.AddEwSuite(new ElectronicWarfareSuite { Aircraft = tgtIn });
 
         simIn.Sensors.UpdateContacts();
-        simIn.GetEwSuite(tgtIn.Id)!.Update(simIn); // the pilot's intent → jammer transmits
+        simIn.GetEwSuite(tgtIn.Id)!.Update(simIn); // the pilot's intent -> jammer transmits
         simIn.Sensors.UpdateContacts();
         Assert.Contains(obsIn.OwnContacts, c => c.TargetId == tgtIn.Id);
 
@@ -635,7 +635,7 @@ public class ElectronicWarfareTests
         simOut.AddEwSuite(new ElectronicWarfareSuite { Aircraft = tgtOut });
 
         simOut.Sensors.UpdateContacts();
-        simOut.GetEwSuite(tgtOut.Id)!.Update(simOut); // the pilot's intent → jammer transmits
+        simOut.GetEwSuite(tgtOut.Id)!.Update(simOut); // the pilot's intent -> jammer transmits
         simOut.Sensors.UpdateContacts();
         Assert.DoesNotContain(obsOut.OwnContacts, c => c.TargetId == tgtOut.Id);
     }
@@ -644,7 +644,7 @@ public class ElectronicWarfareTests
     public void Jammed_Track_Quality_Falls_With_The_Jammer_Load()
     {
         // At 30 km a standard 3 kW jammer imposes a load of 3 on an air radar, so the
-        // quality factor is 1/√4 = 0.5 — the same magnitude as the pre-T3.2 flat factor,
+        // quality factor is 1/√4 = 0.5 - the same magnitude as the pre-T3.2 flat factor,
         // applied at the contact's range instead of everywhere. The base quality term is
         // normalized by the radar's *effective* range against the target (the burn-
         // through radius once jamming), so a target near the edge of what is visible
@@ -658,7 +658,7 @@ public class ElectronicWarfareTests
 
         var skill = 0.85 + 0.3 * 0.5; // the default-skill factor (1.0)
         var qf = JammingPhysics.QualityFactor(30_000, JammingPhysics.StandardPower, JammingPhysics.AirSensitivity);
-        // C7: the scan ripple rides the quality — both UpdateContacts calls below run at
+        // C7: the scan ripple rides the quality - both UpdateContacts calls below run at
         // the same sim time, so the same factor (the public helper, at the observer's own
         // id and the target's azimuth) divides out of both, isolating the jamming effect.
         var scan = RadarPhysics.ScanFactor(sim.Time, observer.Id, Vec3.HeadingOf(target.Pos - observer.Pos));
@@ -667,7 +667,7 @@ public class ElectronicWarfareTests
         var unjammed = observer.OwnContacts.Single(c => c.TargetId == target.Id).Quality;
         Assert.Equal((0.6 + 0.4 * (1 - 30_000.0 / 45_000.0)) * skill * scan, unjammed, 6);
 
-        sim.GetEwSuite(target.Id)!.Update(sim); // the pilot's intent → jammer transmits
+        sim.GetEwSuite(target.Id)!.Update(sim); // the pilot's intent -> jammer transmits
         sim.Sensors.UpdateContacts();
         var jammed = observer.OwnContacts.Single(c => c.TargetId == target.Id).Quality;
         var rbt = JammingPhysics.BurnThroughRange(45_000, JammingPhysics.StandardPower, JammingPhysics.AirSensitivity);
@@ -681,8 +681,8 @@ public class ElectronicWarfareTests
     {
         // A ground radar is twice as jamming-sensitive (a large dish gathers more of the
         // noise), so the same standard jammer burns through it closer in: against an
-        // 80 km ground radar the burn-through radius is ≈ 65 km, and a target at 70 km
-        // — inside the unjammed range — drops out once it jams. (The target flies east,
+        // 80 km ground radar the burn-through radius is ~ 65 km, and a target at 70 km
+        // - inside the unjammed range - drops out once it jams. (The target flies east,
         // so its radial velocity is well outside the Doppler notch and the loss is the
         // burn-through alone, not the clutter/MTI processing.)
         double RunGround(bool jamming)
@@ -705,7 +705,7 @@ public class ElectronicWarfareTests
             sim.AddGroundUnit(radar);
 
             sim.GroundSensors.Update(); // jammer still dark
-            if (jamming) sim.GetEwSuite(a.Id)!.Update(sim); // the pilot's intent → jammer transmits
+            if (jamming) sim.GetEwSuite(a.Id)!.Update(sim); // the pilot's intent -> jammer transmits
             sim.GroundSensors.Update();
             return radar.Contacts.Count(c => c.TargetId == a.Id);
         }
@@ -719,7 +719,7 @@ public class ElectronicWarfareTests
     {
         // The jammer only transmits inside its envelope: a target beyond it degrades the
         // radar's picture no more than a silent one, even though its EW suite is jamming
-        // (the RWR is lit — the jammer is on, just out of reach at this range).
+        // (the RWR is lit - the jammer is on, just out of reach at this range).
         var sim = NewSim();
         var observer = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), model: ConvModel(radarRange: 60_000));
         var target = NewAircraft(sim, Faction.Red, new Vec3(50_000, 0, 8_000), model: ConvModel(jammerRange: 40_000));
@@ -739,21 +739,21 @@ public class ElectronicWarfareTests
         Assert.True(sim.GetEwSuite(target.Id)!.Jamming, "the pilot's intent is on, so the suite is jamming");
         sim.Sensors.UpdateContacts();
         var after = observer.OwnContacts.Single(c => c.TargetId == target.Id).Quality;
-        Assert.Equal(before, after, 6); // 50 km ≥ 40 km envelope → no jamming at this range
+        Assert.Equal(before, after, 6); // 50 km >= 40 km envelope -> no jamming at this range
     }
 
     // --- Jammer scheduling (T3.2(b)): the pilot drives the jammer -------------------
     // The pilot turns the jammer on while a radar threat is present (an RWR alert, a
     // ground-RWR alert, or an inbound missile) and keeps it on for a quiet window after
     // the last warning, then goes dark. The EW suite applies the emission discipline on
-    // top. These tests run real ticks, so the full pipeline is exercised: sensors → RWR
-    // picture → EW suite → pilot.
+    // top. These tests run real ticks, so the full pipeline is exercised: sensors -> RWR
+    // picture -> EW suite -> pilot.
 
     /// <summary>
     /// A red jet (<paramref name="model"/>, a pilot, and an EW suite) 50 km from a blue
     /// radar observer whose 80 km radar tracks it. The jet's own 45 km radar cannot see
-    /// the observer, so the pilot never engages it — the test is about the jammer only.
-    /// The 80×80 km arena keeps both aircraft inside the map boundary for the whole run.
+    /// the observer, so the pilot never engages it - the test is about the jammer only.
+    /// The 80x80 km arena keeps both aircraft inside the map boundary for the whole run.
     /// </summary>
     private static (BattleSimulation sim, Aircraft a, Aircraft observer, Pilot pilot) JammingSquad(AircraftModel model)
     {
@@ -776,7 +776,7 @@ public class ElectronicWarfareTests
         // jammer dark (a jammer that transmitted for the whole battle would be a
         // permanent emission with no threat to justify it).
         var (sim, a, observer, pilot) = JammingSquad(ConvModel(jammerRange: 35_000));
-        observer.RadarOn = false; // the observer does not look — no threat for our jet
+        observer.RadarOn = false; // the observer does not look - no threat for our jet
 
         for (var i = 0; i < 20; i++) sim.Tick(0.1);
 
@@ -806,7 +806,7 @@ public class ElectronicWarfareTests
         // nothing re-arms it). The jet's RWR picture coasts the last track for 3 s
         // (X11), so the alert persists through the coast; the pilot's quiet window then
         // keeps the jammer on for 5 s after the alert finally drops. In total the jammer
-        // stays on ~8 s after the last real fix — long enough that the enemy radar
+        // stays on ~8 s after the last real fix - long enough that the enemy radar
         // cannot re-acquire the jet in the coast gap (the pre-T3.2(b) jammer blinked off
         // with the alert and gave the enemy a free unjammed fix every ~3 s).
         var (sim, a, observer, pilot) = JammingSquad(ConvModel(jammerRange: 35_000));
@@ -817,13 +817,13 @@ public class ElectronicWarfareTests
         observer.RadarOn = false; // the enemy radar goes dark (t = 2 s)
 
         // 4 s later: the 3 s coast has expired (the alert dropped) but the quiet window
-        // is still running — the jammer stays on.
+        // is still running - the jammer stays on.
         for (var i = 0; i < 40; i++) sim.Tick(0.1);
         var ew = sim.GetEwSuite(a.Id)!;
         Assert.False(ew.RwrAlert, "the coasted track is gone after 3 s");
         Assert.True(a.JammerOn, "the quiet window keeps the jammer on after the last alert");
 
-        // 12 s later: coast (3 s) + window (5 s) have both expired — the jet is quiet.
+        // 12 s later: coast (3 s) + window (5 s) have both expired - the jet is quiet.
         for (var i = 0; i < 80; i++) sim.Tick(0.1);
         Assert.False(a.JammerOn, "the quiet window has expired — the jammer goes dark");
         Assert.False(ew.Jamming);
@@ -834,7 +834,7 @@ public class ElectronicWarfareTests
     {
         // The full pipeline with a real pilot: a silent stealth jet (radar off) is
         // tracked by a ground radar. The pilot schedules the jammer (a radar threat is
-        // present), but the suite's emission discipline keeps it dark — a silent jet
+        // present), but the suite's emission discipline keeps it dark - a silent jet
         // does not switch on a louder transmitter than the radar. When a missile is
         // inbound, self-protection beats stealth: the same intent now transmits.
         var sim = NewSim(width: 80_000, depth: 80_000);
@@ -899,7 +899,7 @@ public class ElectronicWarfareTests
     public void A_Destroyed_Jet_Stops_Jamming()
     {
         // A destroyed (or landed) jet stops transmitting: the pilot darks the radar and
-        // the jammer together — a wreck does not keep an emitter hot.
+        // the jammer together - a wreck does not keep an emitter hot.
         var (sim, a, observer, pilot) = JammingSquad(ConvModel(jammerRange: 35_000));
 
         for (var i = 0; i < 10; i++) sim.Tick(0.1);

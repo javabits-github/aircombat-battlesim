@@ -27,7 +27,7 @@ internal sealed class ShotRecorder
     /// Records a diagnostic <see cref="LockLoss"/> for a missile whose midcourse datalink
     /// picture was just lost (it is going pitbull). Captures the cause factors (range,
     /// stealth, jamming, who else was holding the target, and how stale the last estimate
-    /// was) for post-battle analysis. Reads state only — it never touches the RNG or mutates
+    /// was) for post-battle analysis. Reads state only - it never touches the RNG or mutates
     /// any simulation state, so it cannot affect the deterministic outcome.
     /// </summary>
     internal void RecordLockLoss(Missile m, Aircraft target)
@@ -54,7 +54,7 @@ internal sealed class ShotRecorder
             radarRange = (air?.Model.RadarRange ?? 0) * _sim.WeatherAt(launcherPos).SensorFactor;
         }
 
-        // The RCS the launcher's radar sees: aspect-dependent (T2.3) — the angle between
+        // The RCS the launcher's radar sees: aspect-dependent (T2.3) - the angle between
         // the target's nose and the line from the target to the launcher.
         var aspect = MathUtil.WrapAngle(Vec3.HeadingOf(launcherPos - target.Pos) - target.Heading);
         var rcs = target.Model.RcsAt(aspect);
@@ -118,7 +118,7 @@ internal sealed class ShotRecorder
     /// given distance (the fuse gate) or, for the other outcomes, the distance to a live
     /// target (null when there is none). <paramref name="pkAtFuze"/> is F0's instrumentation
     /// hook: the terminal Pk the fuze roll was tested against, passed by the fuze site for
-    /// the fuze outcomes (Hit / Kill / Miss) — the exact value the roll consumed, so the
+    /// the fuze outcomes (Hit / Kill / Miss) - the exact value the roll consumed, so the
     /// record cannot drift from the physics. Null for the outcomes that never fuze.
     /// </summary>
     internal void RecordShot(Missile m, ShotOutcome outcome, double? closestApproach, double? pkAtFuze = null)
@@ -141,11 +141,11 @@ internal sealed class ShotRecorder
     }
 
     /// <summary>
-    /// F0: build the endgame instrumentation for one missile resolution — or null for a
+    /// F0: build the endgame instrumentation for one missile resolution - or null for a
     /// bomb, which bypasses the seeker machinery and carries no endgame model (C5). Reads
     /// state only: the closest-approach tracker (<see cref="Missile.MinDistToTarget"/>),
     /// the target's peak G since launch, and the endgame geometry (aspect, closing speed,
-    /// LOS rate) from the <b>true</b> state at resolution — the seeker flies on its own
+    /// LOS rate) from the <b>true</b> state at resolution - the seeker flies on its own
     /// noisy estimate, so the estimate can differ (documented on <see cref="Endgame"/>).
     /// The geometry is computed against whatever target resolves at resolution (a dead
     /// target's final position is still the geometry the missile died relative to); a null
@@ -159,7 +159,7 @@ internal sealed class ShotRecorder
         if (target is { } te)
         {
             // The endgame geometry, the same decomposition the PN law flies (GuidanceLaw):
-            // the LOS vector missile → target, the relative velocity, and the LOS-relative
+            // the LOS vector missile -> target, the relative velocity, and the LOS-relative
             // drift. Taken from the true state, not the seeker's estimate.
             var los = te.Pos - m.Pos;
             var dist = los.Length;
@@ -171,7 +171,7 @@ internal sealed class ShotRecorder
                 closingSpeed = -radial; // positive when closing
                 losRate = (vRel - rHat * radial).Length / dist;
                 // Aspect: the angle between the target's nose and the direction to the
-                // missile — 0 = the missile is in the target's nose (head-on), π = tail-chase
+                // missile - 0 = the missile is in the target's nose (head-on), π = tail-chase
                 // (the IR rear-hemisphere boost's geometry, T2.2).
                 aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(m.Pos - te.Pos) - te.Heading));
             }

@@ -47,7 +47,7 @@ public class MissileEnvelopeTests
 
     /// <summary>
     /// The standard gate geometry (T4.1b): the launcher at (0, 0, 1000) flying level north
-    /// at 850 m/s — the missile inherits exactly this state.
+    /// at 850 m/s - the missile inherits exactly this state.
     /// </summary>
     private static (Vec3 pos, Vec3 vel) Launcher() => (new Vec3(0, 0, 1_000), new Vec3(0, 850, 0));
 
@@ -64,7 +64,7 @@ public class MissileEnvelopeTests
         var weather = Weather.Clear();
         var rmax = MissileEnvelope.MaxRange(t, 1_000, 850, 1_000, weather);
         // A tail-chase (fleeing directly away): after the evade reflex the target breaks to
-        // the beam and descends, and the missile must turn to track it — the turn losses
+        // the beam and descends, and the missile must turn to track it - the turn losses
         // shrink the no-escape range below the missile's max range.
         var (lp, lv) = Launcher();
         var (tp, tv) = TailChaseTarget(300);
@@ -97,7 +97,7 @@ public class MissileEnvelopeTests
         var (tpC, tvC) = CrossingTarget(300);
         // A crossing target breaks (to the beam) and descends after the reflex: the missile
         // must turn hard to track it, and the turn's induced drag bleeds the energy that
-        // would otherwise reach farther — a maneuvering target is harder than a stationary one.
+        // would otherwise reach farther - a maneuvering target is harder than a stationary one.
         var rneStationary = MissileEnvelope.NoEscapeRange(t, lp, lv, tpS, Vec3.Zero, MissileEnvelope.EvadeReactionTime, weather);
         var rneCrossing = MissileEnvelope.NoEscapeRange(t, lp, lv, tpC, tvC, MissileEnvelope.EvadeReactionTime, weather);
         Assert.True(rneCrossing < rneStationary, $"Expected a crossing (maneuvering) target to shrink the no-escape range more than a stationary one (crossing={rneCrossing}, stationary={rneStationary})");
@@ -126,8 +126,8 @@ public class MissileEnvelopeTests
         // target: after the reflex it turns cold *directly away from the missile* (the live
         // DoEvade fallback), so the missile has to reverse the geometry and the no-escape
         // range is a fraction of the stationary case. An earlier draft flew the no-out-turn
-        // branch straight on its current heading — for a head-on target that flew *into* the
-        // missile, blessing 76–86 km shots that the fly-out could never make.
+        // branch straight on its current heading - for a head-on target that flew *into* the
+        // missile, blessing 76-86 km shots that the fly-out could never make.
         var t = EnergyType();
         var weather = Weather.Clear();
         var (lp, lv) = Launcher();
@@ -195,18 +195,18 @@ public class MissileEnvelopeTests
     [Fact]
     public void NoEscapeRange_Guidance_Flag_Is_In_The_Memo_Key()
     {
-        // Regression (T4.3(d)): the defender profile branches on the seeker type — a
+        // Regression (T4.3(d)): the defender profile branches on the seeker type - a
         // radar-guided missile is notched first (the beam held level for the Notch safety
         // cap, the live Notch law), an IR one breaks immediately (the plain Break phase).
         // The memo's type hash must include the guidance flag, or two types identical
         // except for the seeker would share a cache entry and the first caller's defender
         // profile would win. The two profiles differ, so their no-escape ranges must too.
-        // Measured on the standard gate geometry (tail chase, 1 km — below the combat
+        // Measured on the standard gate geometry (tail chase, 1 km - below the combat
         // altitude floor, so both profiles are level and the difference is the beam-phase
         // length: 3.5 s vs 6.5 s): the longer beam hold keeps the target inside the
         // missile's closing zone longer before its cold turn, so the notch profile is
-        // tracked more easily in the gate's coarse model (radar ≈ 6.5 km vs IR ≈ 4.5 km).
-        // (The gate keeps the coarse lead-point predictor — the live fly-out's PN defeat
+        // tracked more easily in the gate's coarse model (radar ~ 6.5 km vs IR ~ 4.5 km).
+        // (The gate keeps the coarse lead-point predictor - the live fly-out's PN defeat
         // at the beam is not mirrored here; the gate is a launch filter, T4.3(a) boundary.)
         var ir = EnergyType();
         var radar = RadarType();
@@ -252,7 +252,7 @@ public class MissileEnvelopeTests
         Pk = t.Pk,
         Proximity = t.Proximity,
         LethalRadius = t.LethalRadius,
-        WarheadClass = t.WarheadClass, // F3: the mutation is physical (the motor) only —
+        WarheadClass = t.WarheadClass, // F3: the mutation is physical (the motor) only -
         FuzeArmTime = t.FuzeArmTime,   // the warhead class/fuze stay verbatim with the source
         SeekerRange = t.SeekerRange,
         SeekerError = t.SeekerError,
@@ -274,7 +274,7 @@ public class MissileEnvelopeTests
     public void NoEscapeRange_Distinguishes_Mutated_Catalog()
     {
         // The memo key hashes the integration-relevant missile fields (not just the name),
-        // so a mutated catalog (halved motor — the T4.1f mutation check) never reads a stale
+        // so a mutated catalog (halved motor - the T4.1f mutation check) never reads a stale
         // entry: a weaker motor can only shorten the no-escape range. The real AIM-9X is a
         // boost-and-coast solid motor (sustain = 0): launched below its design speed it
         // accelerates during the boost and then coasts and decays, so halving the boost
@@ -299,7 +299,7 @@ public class MissileEnvelopeTests
     // within the gimbal limit of the missile's axis. The *consequence* of a lost lock is
     // deliberately asymmetric: an IR missile has no midcourse datalink, so the gate's IR
     // missile flies straight while blind (the coarse stand-in for the live coast); a
-    // radar-guided one keeps the predictor steer — the coarse stand-in for the launcher's
+    // radar-guided one keeps the predictor steer - the coarse stand-in for the launcher's
     // midcourse picture the live model falls through to.
 
     [Fact]
@@ -307,10 +307,10 @@ public class MissileEnvelopeTests
     {
         // The standard beam geometry (the launcher's crossing target): the target starts
         // 5 km abeam, 90° off the launch axis, flying parallel. A narrow-gimbal IR missile
-        // (~20° field of regard) is blind from the first step — it flies straight along
+        // (~20° field of regard) is blind from the first step - it flies straight along
         // the launch axis and never comes within the fuze radius of a target that stays
         // abeam. The unlimited seeker curves onto the predicted point and runs it down
-        // (850 m/s against a 300→650 m/s defender). The cone is the only difference.
+        // (850 m/s against a 300->650 m/s defender). The cone is the only difference.
         var (lp, lv) = Launcher();
         var (tp, tv) = CrossingTarget(300);
         var weather = Weather.Clear();
@@ -326,7 +326,7 @@ public class MissileEnvelopeTests
     public void The_Seeker_Gimbal_Does_Not_Steer_A_Radar_Guided_Missile_Off_Its_Predictor()
     {
         // The deliberate asymmetry: a radar-guided missile that loses the seeker cone
-        // keeps the gate's predictor steer — the coarse stand-in for the launcher's
+        // keeps the gate's predictor steer - the coarse stand-in for the launcher's
         // midcourse picture the live model falls through to (the gate assumes the picture
         // is held, as it is at launch). Only the IR missile (no datalink) flies straight
         // while blind. Same geometry, same type except the gimbal: the verdicts must be
@@ -345,19 +345,19 @@ public class MissileEnvelopeTests
     public void NoEscapeRange_Seeker_Gimbal_Is_In_The_Memo_Key()
     {
         // F1: the gate's fly-out reads the seeker cone, so the gimbal limit is
-        // integration-relevant — the memo's type hash must include it, or two types
+        // integration-relevant - the memo's type hash must include it, or two types
         // identical except for the gimbal would share a cache entry and the first
         // caller's fly-out would win. (Only the energy-model types reach the memoized
-        // integration — the legacy types return the closed-form estimate above it.)
-        // Geometry: a launch 0.45 rad (26°) off the line of sight — the smallest
+        // integration - the legacy types return the closed-form estimate above it.)
+        // Geometry: a launch 0.45 rad (26°) off the line of sight - the smallest
         // launch-aspect class that still puts the target outside a ~20° gimbal, and a
         // shallow tail chase the energy model can still win (the ~95° beam geometry's
-        // canonical launch aspect wastes the whole range budget on the initial turn —
+        // canonical launch aspect wastes the whole range budget on the initial turn -
         // even an unlimited seeker loses it there). The narrow-gimbal IR missile is
         // blind from launch (26° > 20°) and flies straight past the fleeing target: its
         // no-escape range collapses to the degenerate close-range point the scan's
         // r = 0 always hits. The unlimited seeker turns the 26° onto the target and
-        // runs it down inside the missile's range (the standard tail-chase regime —
+        // runs it down inside the missile's range (the standard tail-chase regime -
         // several km). The two must not share an entry.
         var lp = new Vec3(0, 0, 1_000);
         var lv = new Vec3(0, 850, 0); // the launcher flies north

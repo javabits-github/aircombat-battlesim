@@ -2,16 +2,16 @@ namespace AirCombat.Core;
 
 /// <summary>
 /// The central tuning registry (B3): the simulation's scattered magic constants, moved
-/// here <i>same-valued</i> — every value is byte-identical to its pre-B3 home, the golden
-/// is untouched — and documented in one place instead of prose scattered across the code
-/// (the 2026-12-09 review's finding: "magic constants … documented in prose but
-/// scattered"). The rule for this registry: a <i>move</i>, never a <i>change</i> — editing
+/// here <i>same-valued</i> - every value is byte-identical to its pre-B3 home, the golden
+/// is untouched - and documented in one place instead of prose scattered across the code
+/// (the 2026-12-09 review's finding: "magic constants ... documented in prose but
+/// scattered"). The rule for this registry: a <i>move</i>, never a <i>change</i> - editing
 /// a value here is a deliberate model change (re-run the validation matrix, re-pin the
 /// golden if the behavior moves), which is exactly what <c>TuningRegistryTests</c> pins.
 ///
 /// <para><b>What is not here.</b> The defender-evasion <i>policy</i> constants are not
 /// scattered tuning knobs but a shared card consumed by both the live BFM and the gate's
-/// two-body defender model — they live in <see cref="AI.DefenderProfile"/> (B1), and the
+/// two-body defender model - they live in <see cref="AI.DefenderProfile"/> (B1), and the
 /// gate's notch/break phase caps (<c>reactionTime + NotchDuration/BreakDuration</c>) are
 /// the card's, not duplicated here. Constants that live with one mechanism and are
 /// documented in place (the flight model's, the B2-era pilot collaborators') stay there;
@@ -28,9 +28,9 @@ public static class Tuning
         /// The missile-approach-warning (MAW) detection band (m): the true-range gate
         /// <see cref="BattleSimulation.IncomingMissileOn"/> uses to decide whether an
         /// inbound missile is "on" an aircraft. A deliberate sensor model (a real MAW has
-        /// a detection range) and not a god-view leak — X10 made the missile's <i>position</i>
+        /// a detection range) and not a god-view leak - X10 made the missile's <i>position</i>
         /// honest; this band is only the detection threshold. TODO N4: it does not vary by
-        /// missile type, weather, or the airframe's own sensors — that realism upgrade is a
+        /// missile type, weather, or the airframe's own sensors - that realism upgrade is a
         /// model change (Track-C territory), explicitly deferred; this registry resolves
         /// N4's "magic constant" half (documented, central, tunable), not its realism half.
         /// </summary>
@@ -40,9 +40,9 @@ public static class Tuning
     /// <summary>
     /// The no-escape gate's approximation constants (<see cref="Weapons.MissileKinematics"/>):
     /// the geometry-class quantization bands (the memo key and the canonical inputs share
-    /// them — the single source of truth for both), the two-body integration steps, and the
+    /// them - the single source of truth for both), the two-body integration steps, and the
     /// boundary search's resolution. They shape the launch filter's <i>fidelity</i> (how
-    /// coarsely it approximates the live two-body problem), not its policy — the defender's
+    /// coarsely it approximates the live two-body problem), not its policy - the defender's
     /// evasion policy is <see cref="AI.DefenderProfile"/>'s.
     /// </summary>
     public static class Gate
@@ -65,7 +65,7 @@ public static class Tuning
         /// <summary>The speed band (m/s): 100 m/s.</summary>
         public const double SpeedBand = 100.0;
 
-        /// <summary>The air-density band (kg/m³): 1 g/m³.</summary>
+        /// <summary>The air-density band (kg/m^3): 1 g/m^3.</summary>
         public const double DensityBand = 0.001;
 
         /// <summary>The reflex-length band (s): 0.25 s.</summary>
@@ -73,7 +73,7 @@ public static class Tuning
 
         /// <summary>
         /// The reference range (m) of the canonical target: the search re-places the target
-        /// along the line of sight, so any value works — it only fixes the class's frame.
+        /// along the line of sight, so any value works - it only fixes the class's frame.
         /// </summary>
         public const double CanonicalRange = 1_000.0;
 
@@ -82,7 +82,7 @@ public static class Tuning
         /// <summary>
         /// The integration step (s) for the two-body intercept check: finer than the
         /// straight-line range estimate's step (the turn dynamics need it) but still coarser
-        /// than the sim's 0.1 s tick — the estimate is a coarse launch gate, and the result
+        /// than the sim's 0.1 s tick - the estimate is a coarse launch gate, and the result
         /// is memoized per geometry class, so the cost is bounded.
         /// </summary>
         public const double InterceptDt = 0.25;
@@ -92,7 +92,7 @@ public static class Tuning
         /// once the missile is far from the target. The swept proximity fuze needs the live
         /// step while the missile is fast or close (a coarse step could tunnel past the fuse
         /// boundary), but a coasting missile more than the gate's coast-accuracy range away
-        /// cannot reach the fuse in one step (at most <c>v·dt</c> + the target's own motion,
+        /// cannot reach the fuse in one step (at most <c>v*dt</c> + the target's own motion,
         /// well under the range), so the wider step only coarsens a phase where the fuze
         /// cannot fire. The 4-point fuze test is conservative (it can miss a kill, never
         /// claim one), so the coarser step keeps the gate sound: it can only shrink the
@@ -102,7 +102,7 @@ public static class Tuning
 
         /// <summary>
         /// The number of scan intervals (n) the no-escape boundary search divides the
-        /// (capped) max range into — 8 intervals, 9 sample points. The scan includes
+        /// (capped) max range into - 8 intervals, 9 sample points. The scan includes
         /// r = 0 (a degenerate intercept: the target is on our head) so the search always
         /// has a lower bound; that matters for a target that can out-turn the missile (the
         /// F-pole "break is effective" case): the intercept only succeeds at close range,
@@ -129,25 +129,25 @@ public static class Tuning
     /// <summary>
     /// The missile guidance law's lead-bias constants (F2): the augmented-proportional-
     /// navigation completion that lets a <i>non-closing</i> aspect convert. Pure PN
-    /// (<see cref="Weapons.GuidanceLaw"/>) commands <c>N·V_c·λ̇</c> — its gain scales with
+    /// (<see cref="Weapons.GuidanceLaw"/>) commands <c>N*V_c*λ̇</c> - its gain scales with
     /// the closing speed, so on a beam aspect (the target crossing perpendicular, the range
     /// not shrinking) the command is starved to the <c>BeamAuthorityFloor</c> residual and,
     /// on a parallel beam, points anti-parallel to the velocity: the missile flies straight
-    /// past and expires. Real seekers complete PN with <b>lead computation</b> — they fly to
+    /// past and expires. Real seekers complete PN with <b>lead computation</b> - they fly to
     /// the predicted intercept point when the aspect stops closing. These constants shape
     /// that completion (<see cref="Weapons.GuidanceLaw.PnAcceleration"/>): when the bias
     /// activates, how far ahead the lead point is projected, and how hard the missile turns
     /// onto it. They are <i>new</i> model values (a deliberate F2 model change, not a B3
-    /// same-valued move) — editing one re-runs the validation matrix and re-pins the golden.
+    /// same-valued move) - editing one re-runs the validation matrix and re-pins the golden.
     /// </summary>
     public static class Guidance
     {
         /// <summary>
         /// The closing fraction (relative to the missile's own speed) below which an aspect
         /// counts as <b>starved</b> and the lead bias activates: the bias weight ramps linearly
-        /// from 0 at <c>closing = LeadBlendClosing·v</c> to 1 at <c>closing = 0</c>. 0.5 mirrors
+        /// from 0 at <c>closing = LeadBlendClosing*v</c> to 1 at <c>closing = 0</c>. 0.5 mirrors
         /// the launch gate's own boundary (<see cref="Weapons.MissileIntercept"/> treats
-        /// <c>closing &lt; v·0.5</c> as "not usefully closing" for its time-to-go) — an aspect
+        /// <c>closing &lt; v*0.5</c> as "not usefully closing" for its time-to-go) - an aspect
         /// closing slower than half the missile speed is not closing in any useful sense, so the
         /// lead computation takes over there and pure PN keeps every genuinely closing geometry
         /// (head-on, tail chase) bit-identical.
@@ -157,8 +157,8 @@ public static class Tuning
         /// <summary>
         /// The time-to-go floor (fraction of the missile's speed) for the lead-point
         /// extrapolation: on a starved aspect the law assumes the missile can close at its own
-        /// speed (it is faster than the target), giving <c>tGo = dist / (LeadClosingFloor·v)</c>
-        /// — a finite, reachable lead point instead of the infinite one a zero closing would
+        /// speed (it is faster than the target), giving <c>tGo = dist / (LeadClosingFloor*v)</c>
+        /// - a finite, reachable lead point instead of the infinite one a zero closing would
         /// produce. 1.0 mirrors the gate's effective beam time-to-go (<c>dist/v</c>), so the
         /// live lead point lands where the gate's does and the two agree on the conversion.
         /// </summary>
@@ -166,14 +166,14 @@ public static class Tuning
 
         /// <summary>
         /// The lead-bias gain (1/s): the acceleration commanded toward the lead point per unit
-        /// of direction error, scaled by the missile's speed — so the commanded turn <i>rate</i>
-        /// (<c>LeadGain·|leadDir − curDir|</c>) is speed-independent. 0.25 is the *uncapped*
-        /// commitment rate — enough to bend onto the intercept within a few seconds when the
+        /// of direction error, scaled by the missile's speed - so the commanded turn <i>rate</i>
+        /// (<c>LeadGain*|leadDir - curDir|</c>) is speed-independent. 0.25 is the *uncapped*
+        /// commitment rate - enough to bend onto the intercept within a few seconds when the
         /// energy state can pay for it (at 90° off the lead direction: ~20°/s at full bias).
         /// In practice the energy-aware turn budget
-        /// (<see cref="Weapons.MissileKinematics.SustainedLoadFactor"/>) usually binds first —
+        /// (<see cref="Weapons.MissileKinematics.SustainedLoadFactor"/>) usually binds first -
         /// a thrust-balanced ~26 g at cruise turns the same 90° at ~11°/s <i>while holding
-        /// speed</i> — so the gain sets the bias's shape while unbound (the gentle end of the
+        /// speed</i> - so the gain sets the bias's shape while unbound (the gentle end of the
         /// ramp) and the budget sets its affordability (the hard end). A deliberate F2 model
         /// value: editing it re-runs the validation matrix and re-pins the golden.
         /// </summary>
@@ -182,8 +182,8 @@ public static class Tuning
 
     /// <summary>
     /// The warhead-class lethality falloff exponents (F3): the miss-distance geometry
-    /// term <c>L^n/(L^n + d^n)</c> — which preserves the lethal radius <c>L</c> as the
-    /// half-Pk distance for every class — with the exponent <c>n</c> set by the warhead
+    /// term <c>L^n/(L^n + d^n)</c> - which preserves the lethal radius <c>L</c> as the
+    /// half-Pk distance for every class - with the exponent <c>n</c> set by the warhead
     /// class (<see cref="Weapons.WarheadClass"/>). A steeper exponent collapses the Pk
     /// faster beyond <c>L</c>; a shallower one carries it further. They are <i>new</i> model
     /// values (a deliberate F3 model change, not a B3 same-valued move): editing one re-runs
@@ -193,22 +193,22 @@ public static class Tuning
     {
         /// <summary>
         /// The fragmentation exponent: <b>3</b> (cubic). A fragmentation warhead's killing
-        /// mechanism is the casing-fragment cloud — a <i>finite</i> cloud that disperses, so
+        /// mechanism is the casing-fragment cloud - a <i>finite</i> cloud that disperses, so
         /// the effective fragment density (and the Pk) collapses beyond the nominal lethal
         /// radius faster than inverse-square: fragments decelerate, spread, and lose lethality
         /// with distance. The cubic tail approximates that finite reach while keeping <c>L</c>
         /// the half-Pk distance. Near the burst (d &lt; L) the cubic term is marginally higher
-        /// than inverse-square (a dense cloud) — a small, documented near-field effect swamped
+        /// than inverse-square (a dense cloud) - a small, documented near-field effect swamped
         /// by the lethal-radius ordering at any realistic miss distance.
         /// </summary>
         public const double FragmentationExponent = 3.0;
 
         /// <summary>
         /// The continuous-rod exponent: <b>2</b> (the historical inverse-square geometry,
-        /// <c>L²/(L²+d²)</c>). A continuous-rod warhead (the AIM-120D's WDU-41/B) jets into an
+        /// <c>L^2/(L^2+d^2)</c>). A continuous-rod warhead (the AIM-120D's WDU-41/B) jets into an
         /// expanding ring whose lethality within the ring is carried by the lethal radius; the
         /// ring's far-field falloff matches the inverse-square term the model has always used.
-        /// Keeping it at 2 leaves the rod-class Pk — and the closed AIM-120D anchor — bit-identical.
+        /// Keeping it at 2 leaves the rod-class Pk - and the closed AIM-120D anchor - bit-identical.
         /// </summary>
         public const double ContinuousRodExponent = 2.0;
 
@@ -216,16 +216,16 @@ public static class Tuning
         /// The blast exponent: <b>2</b> (the historical inverse-square geometry). A large
         /// blast/impulse warhead (the SAM / ARM / bomb class) carries its shot with a wide
         /// lethal radius <c>L</c>; its far-field impulse falloff matches the inverse-square
-        /// term, and the fuze-class geometry that reaches it is near-field (d ≤ L), where the
-        /// exponent is second-order. Keeping it at 2 leaves the blast-class Pk — and the SEAD
-        /// leg — bit-identical.
+        /// term, and the fuze-class geometry that reaches it is near-field (d &lt;= L), where the
+        /// exponent is second-order. Keeping it at 2 leaves the blast-class Pk - and the SEAD
+        /// leg - bit-identical.
         /// </summary>
         public const double BlastExponent = 2.0;
     }
 
     /// <summary>
     /// The countermeasure-discrimination constants (F4): the per-seeker-type model that
-    /// replaces the single flat burst-probability with physics — flare seduction as a
+    /// replaces the single flat burst-probability with physics - flare seduction as a
     /// function of the burst's aspect/altitude/thrust/count, and chaff as a centroid-vs-
     /// range-gate competition whose brightness share is read against the target's own
     /// (aspect-aware) RCS, with an active-seeker ECCM discrimination. They are <i>new</i>
@@ -236,7 +236,7 @@ public static class Tuning
     {
         /// <summary>
         /// The flare-altitude gain: <b>0.25</b>. Flare seduction of an IR seeker improves
-        /// with altitude — a cold, clean sky background and thin, dry air (less IR
+        /// with altitude - a cold, clean sky background and thin, dry air (less IR
         /// attenuation over the terminal path, less ground-clutter masking) let the flare
         /// stand out as a clean, hot point source the seeker's amplitude tracker locks onto.
         /// The factor ramps from 1.0 at sea level to <c>1 + gain</c> at
@@ -254,7 +254,7 @@ public static class Tuning
         /// <summary>
         /// The afterburner mask: <b>0.65</b>. An afterburning target's plume is a far brighter
         /// IR source than a flare, so the flare must outshine it to win the seeker's
-        /// amplitude discrimination — seduction of an afterburning jet is harder. The factor
+        /// amplitude discrimination - seduction of an afterburning jet is harder. The factor
         /// multiplies the flare burst's success by this when the defender has the afterburner
         /// lit (dry thrust: 1.0). An engineering estimate (the plume-masking mechanism).
         /// </summary>
@@ -262,8 +262,8 @@ public static class Tuning
 
         /// <summary>
         /// The flare-burst floor: <b>0.70</b>. The seduction multiplier of the smallest burst
-        /// (one flare). A burst presents several competing IR sources to the seeker — the more
-        /// flares, the harder the discrimination — so the factor ramps linearly from this floor
+        /// (one flare). A burst presents several competing IR sources to the seeker - the more
+        /// flares, the harder the discrimination - so the factor ramps linearly from this floor
         /// at one flare to 1.0 at a full burst (the EW suite's burst size). It is also how
         /// depletion bites: an aircraft down to its last flares presents a weaker burst, so its
         /// IR Pk rises late in a battle.
@@ -271,12 +271,12 @@ public static class Tuning
         public const double FlareBurstFloor = 0.70;
 
         /// <summary>
-        /// The chaff-cloud RCS per dispensed countermeasure: <b>8 m²</b>. A chaff burst forms a
+        /// The chaff-cloud RCS per dispensed countermeasure: <b>8 m^2</b>. A chaff burst forms a
         /// dipole cloud whose resonance-scattering cross-section outshines the airframe it
-        /// protects — the seeker's centroid tracker is pulled toward the brighter cloud. Each
+        /// protects - the seeker's centroid tracker is pulled toward the brighter cloud. Each
         /// countermeasure in the burst contributes this much effective RCS (an engineering
         /// abstraction of a resonance-sized dipole sub-cloud; a full burst's cloud dominates a
-        /// conventional airframe's ~1–10 m² return). The cloud's share of the total return,
+        /// conventional airframe's ~1-10 m^2 return). The cloud's share of the total return,
         /// <c>σ_cloud / (σ_cloud + σ_target)</c>, is the centroid competition; the target's own
         /// aspect-aware RCS (G1) is the denominator, so a brighter target resists the pull.
         /// </summary>
@@ -284,11 +284,11 @@ public static class Tuning
 
         /// <summary>
         /// The active-seeker chaff discrimination: <b>0.25</b>. An active-radar seeker (Fox 3,
-        /// fire-and-forget) carries ECCM — Doppler processing separates the chaff cloud, which
+        /// fire-and-forget) carries ECCM - Doppler processing separates the chaff cloud, which
         /// decelerates rapidly under drag and drifts with the wind, from the target, which keeps
         /// flying at speed; the cloud is discriminated and the missile stays on the target. A
-        /// semi-active seeker (Fox 2 — riding the launcher's illumination with a simpler tracker)
-        /// and a command-guided SAM (Fox 0 — its fire-control track) lack that discrimination and
+        /// semi-active seeker (Fox 2 - riding the launcher's illumination with a simpler tracker)
+        /// and a command-guided SAM (Fox 0 - its fire-control track) lack that discrimination and
         /// are fully pulled by a bright cloud (factor 1.0). This is the per-seeker-type
         /// discrimination the F0 baseline already hinted at (the ARH R-77 decoyed ~0.8% vs the
         /// SARH R-27 ~30%); F4 makes it an explicit model term rather than pure geometry.
@@ -297,12 +297,12 @@ public static class Tuning
     }
 
     /// <summary>
-    /// The subsystem-damage constants (I1): the <b>location model</b> — the weights with
-    /// which a damaging hit picks the subsystem it strikes — and the engine-loss
+    /// The subsystem-damage constants (I1): the <b>location model</b> - the weights with
+    /// which a damaging hit picks the subsystem it strikes - and the engine-loss
     /// <b>glide reach</b> that decides glide-home vs eject. They are <i>new</i> model
     /// values (a deliberate I1 model change, not a B3 same-valued move): editing one
     /// re-runs the validation matrix and re-pins the golden. The weights are one shared
-    /// table (the review's "a location model", singular) — representative doctrine
+    /// table (the review's "a location model", singular) - representative doctrine
     /// coefficients, no published anchor, in the same convention as the other damage
     /// ramps (<see cref="Air.Aircraft.EffectiveSensorFactor"/>); a per-airframe
     /// vulnerability table is a data unit, not this one.
@@ -311,7 +311,7 @@ public static class Tuning
     {
         /// <summary>
         /// The engine's share of the location roll: <b>0.30</b>. The engine is a large,
-        /// consequential target (the intake path, the engine face behind it) — the most
+        /// consequential target (the intake path, the engine face behind it) - the most
         /// frequently struck subsystem on a forward-hemisphere hit, but still protected
         /// by the airframe around it.
         /// </summary>
@@ -319,7 +319,7 @@ public static class Tuning
 
         /// <summary>
         /// The radar's share: <b>0.20</b>. The radome is a small, expendable nose section
-        /// — less often struck than the engine or the cockpit, but a hit there routinely
+        /// - less often struck than the engine or the cockpit, but a hit there routinely
         /// destroys the radar (the antenna behind a composite radome does not survive).
         /// </summary>
         public const double RadarLocationWeight = 0.20;
@@ -327,13 +327,13 @@ public static class Tuning
         /// <summary>
         /// The flight controls' share: <b>0.25</b>. Control runs and hydraulics thread
         /// the whole airframe (wing roots, fuselage spine), so a hit anywhere can sever
-        /// them — the second-most-struck subsystem, and the one whose loss is
+        /// them - the second-most-struck subsystem, and the one whose loss is
         /// unrecoverable (the jet crashes).
         /// </summary>
         public const double FlightControlsLocationWeight = 0.25;
 
         /// <summary>
-        /// The pilot's share: <b>0.25</b>. The cockpit is a known hit zone — protected
+        /// The pilot's share: <b>0.25</b>. The cockpit is a known hit zone - protected
         /// (the cockpit box, the canopy frame) but not immune; a hit here wounds the
         /// pilot (G/SA penalties) or, on the worst rolls, kills him (the jet crashes).
         /// </summary>
@@ -341,38 +341,38 @@ public static class Tuning
 
         /// <summary>
         /// The glide ratio (distance per altitude) the engine-loss decision assumes:
-        /// <b>10</b>. A clean fighter glides on the order of 10–20:1 at best glide; the
-        /// decision heuristic ("is base inside <c>glideRatio × AGL</c>?") takes the
+        /// <b>10</b>. A clean fighter glides on the order of 10-20:1 at best glide; the
+        /// decision heuristic ("is base inside <c>glideRatio x AGL</c>?") takes the
         /// conservative end. It is the pilot's <i>decision</i> criterion, not a promise:
         /// the flight model's dead-engine descent (the stall floor's ~20 m/s sink) is
         /// worse than the clean-glide figure, so a jet that takes the glide home may
-        /// still crash short — the honest outcome of a bad decision made on good
+        /// still crash short - the honest outcome of a bad decision made on good
         /// information.
         /// </summary>
         public const double GlideRatio = 10.0;
     }
 
     /// <summary>
-    /// The naval constants (I2 — armed, damageable ships): the <b>surface-return</b>
+    /// The naval constants (I2 - armed, damageable ships): the <b>surface-return</b>
     /// scaling that gives a ship's radar cross-section its detection-range weight, the
     /// <b>sea-skimmer geometry</b> (the launch floor an anti-ship missile must fly
-    /// above to reach a ship — a sea-skimming target is hard to hit from above), and
+    /// above to reach a ship - a sea-skimming target is hard to hit from above), and
     /// the <b>strike-discipline ranges</b> the pilot's anti-ship side action gates on.
     /// They are <i>new</i> model values (a deliberate I2 model change, not a B3
     /// same-valued move): editing one re-runs the validation matrix and re-pins the
     /// golden. The convention matches the other damage/envelope ramps
     /// (<see cref="Subsystems"/>): representative doctrine coefficients, no published
-    /// anchor — the per-ship class data (RCS, SAM magazine) lives on the ship itself.
+    /// anchor - the per-ship class data (RCS, SAM magazine) lives on the ship itself.
     /// </summary>
     public static class Naval
     {
         /// <summary>
         /// The surface-return RCS scaling: <b>0.02</b>. A ship's radar cross-section is
-        /// enormous (a frigate is ~5 000 m² — orders of magnitude above a fighter), but
+        /// enormous (a frigate is ~5 000 m^2 - orders of magnitude above a fighter), but
         /// the sea-surface return is violently cluttered: the detection range scales
-        /// with RCS to the ¼ power, so the raw figure would hand a surface searcher an
+        /// with RCS to the 1/4 power, so the raw figure would hand a surface searcher an
         /// unphysically long reach. The 0.02 factor folds the clutter-limited surface
-        /// search into the effective return a surface-search radar actually resolves —
+        /// search into the effective return a surface-search radar actually resolves -
         /// the same "the physics says, the sensor says less" convention as the jamming
         /// and clutter factors.
         /// </summary>
@@ -391,7 +391,7 @@ public static class Tuning
         /// <summary>
         /// The strike engagement's preferred altitude band, upper bound: <b>9 000 m</b>.
         /// A strike package loiters above the SAM envelopes but low enough that the
-        /// anti-ship missile's dive to a sea-skimmer stays within its energy budget —
+        /// anti-ship missile's dive to a sea-skimmer stays within its energy budget -
         /// the side action prefers a contact this high or lower (the release geometry
         /// the ballistic/dive solution is comfortable with).
         /// </summary>
@@ -400,31 +400,31 @@ public static class Tuning
 
     /// <summary>
     /// Aerial refueling (K1): the tanker's offload geometry and rate. The eight
-    /// constants are the mechanism's whole model — the envelope a receiver must hold
+    /// constants are the mechanism's whole model - the envelope a receiver must hold
     /// to receive, the rate at which a tanker offloads, the range within which a
     /// fuel-critical fighter diverts to a tanker instead of returning to base, the three
     /// station-keeping figures of the approach law (the braking-curve deceleration it
     /// plans on, the dash margin it caps the closing speed at, and the hold point astern
     /// of the tanker the receiver rides), and the tanker's racetrack geometry (leg length
-    /// and turn rate — the refueling airway pattern the track flies).
+    /// and turn rate - the refueling airway pattern the track flies).
     /// </summary>
     public static class Refueling
     {
         /// <summary>
         /// The refueling envelope (m): <b>150</b>. The radius within which a receiver
         /// holds station to take fuel. <b>A documented playability divergence</b>: a
-        /// real boom connection is a ~10–30 m formation act, but in-sim aircraft fly
+        /// real boom connection is a ~10-30 m formation act, but in-sim aircraft fly
         /// at combat speeds (200+ m/s) and the navigation granularity is hundreds of
-        /// metres — a real-geometry envelope would never be held. 150 m is the band
+        /// metres - a real-geometry envelope would never be held. 150 m is the band
         /// the station-keeping law closes and holds (measured): the approach law
-        /// flies a hold point <see cref="HoldDistance"/> astern — inside it with
-        /// margin — its braking-curve dash and terminal station-keep bring it in
+        /// flies a hold point <see cref="HoldDistance"/> astern - inside it with
+        /// margin - its braking-curve dash and terminal station-keep bring it in
         /// matched, so the jet rides the wake and the transfer accumulates; the transfer
         /// is still a
-        /// deliberate act — the receiver must commit to the tanker's track and
+        /// deliberate act - the receiver must commit to the tanker's track and
         /// hold it. (The first design's pure-pursuit station-keeping against a
-        /// <i>circling</i> tanker was measured to beat against it — closest approach
-        /// ~900 m, then divergence — which is why the tanker flies a racetrack
+        /// <i>circling</i> tanker was measured to beat against it - closest approach
+        /// ~900 m, then divergence - which is why the tanker flies a racetrack
         /// track (<see cref="TrackLegLength"/>) and the approach law is a braking-curve
         /// formation law, not pursuit; a receiver that arrives hot beats against the
         /// hold point too, which is what <see cref="BrakeDecel"/>'s conservative
@@ -434,7 +434,7 @@ public static class Tuning
 
         /// <summary>
         /// The offload rate (kg/s): <b>30</b>. The tanker's total fuel flow to its
-        /// receivers — the KC-135 boom's published ballpark (a few tens of kg/s), and
+        /// receivers - the KC-135 boom's published ballpark (a few tens of kg/s), and
         /// paced to matter: it fills an F-16's 3 000 kg in ~100 s, a real commitment
         /// (a minute of station-keeping in a fight), not an instant top-off. Shared
         /// evenly between the receivers inside the envelope at once (one pump, however
@@ -444,7 +444,7 @@ public static class Tuning
 
         /// <summary>
         /// The diversion range (m): <b>150 km</b>. The range within which a
-        /// fuel-critical fighter diverts to a tanker instead of returning to base —
+        /// fuel-critical fighter diverts to a tanker instead of returning to base -
         /// beyond it, the tanker is not worth the detour and the jet goes home (the
         /// existing RTB path, unchanged). A tanker's on-station broadcast reaches the
         /// whole faction (the same principle as the shared ground picture), so the
@@ -453,46 +453,46 @@ public static class Tuning
         public const double DiversionRange = 150_000.0;
 
         /// <summary>
-        /// The braking-curve deceleration (m/s²): <b>0.9</b>. The deceleration the
+        /// The braking-curve deceleration (m/s^2): <b>0.9</b>. The deceleration the
         /// approach law's speed plan assumes when it computes the speed from which the
         /// receiver can bleed to the tanker's speed exactly at the hold point
-        /// (v = √(v_tanker² + 2·a·runway) — the approach-speed law's shape). Sized
+        /// (v = √(v_tanker^2 + 2*a*runway) - the approach-speed law's shape). Sized
         /// <i>conservative</i> against the measured idle deceleration in the refueling
-        /// band (~1.0 m/s² at 190 m/s rising to ~1.3 at 260, parasitic-dominated):
+        /// band (~1.0 m/s^2 at 190 m/s rising to ~1.3 at 260, parasitic-dominated):
         /// the curve is always trackable, so the receiver arrives matched or slightly
-        /// cold — a cold jet trails the hold point benignly and stays in the envelope,
+        /// cold - a cold jet trails the hold point benignly and stays in the envelope,
         /// while a hot one overshoots and beats against it (the failure both earlier
-        /// sizings hit: a proportional margin bled over 5 km demanded ~2.0 m/s², above
+        /// sizings hit: a proportional margin bled over 5 km demanded ~2.0 m/s^2, above
         /// the airframe's whole authority, and the jet arrived ~30 m/s hot and orbited;
-        /// at the 300 m/s dash speed itself thrust ≈ drag through the transonic wave
+        /// at the 300 m/s dash speed itself thrust ~ drag through the transonic wave
         /// drag, the sustained bank floored at 1g, and the jet could not turn with the
-        /// tanker at all). Do not raise it past the measured idle bleed — the margin
+        /// tanker at all). Do not raise it past the measured idle bleed - the margin
         /// between the curve and the authority is what guarantees the matched arrival.
         /// </summary>
         public const double BrakeDecel = 0.9;
 
         /// <summary>
         /// The dash-margin cap (m/s): <b>40</b>. The most the approach law flies over
-        /// the tanker's speed in the dash phase — the cap on the braking curve's target,
+        /// the tanker's speed in the dash phase - the cap on the braking curve's target,
         /// so a long divert (a jet 150 km out) dashes in at a join-compatible margin
         /// instead of arriving hundreds of m/s hot. The curve itself takes over inside
-        /// the range where √(v_tanker² + 2·<see cref="BrakeDecel"/>·runway) falls below
+        /// the range where √(v_tanker^2 + 2*<see cref="BrakeDecel"/>*runway) falls below
         /// the cap (~9 km at the tanker's cruise), handing the jet a flyable bleed;
         /// inside the station-keeping gate the terminal P-loop takes over entirely (see
         /// <see cref="StationKeepClosure"/>), which is the phase that actually closes the
-        /// last miles — the curve alone decays them exponentially and never arrives.
+        /// last miles - the curve alone decays them exponentially and never arrives.
         /// </summary>
         public const double StationKeepSpeed = 40.0;
 
         /// <summary>
         /// The terminal closure cap (m/s): <b>8</b>. The most the approach law closes
-        /// over the tanker's speed inside the station-keeping gate — the join's closing
+        /// over the tanker's speed inside the station-keeping gate - the join's closing
         /// figure, an order of magnitude below the dash margin (<see cref="StationKeepSpeed"/>,
         /// which caps the far-out dash). Sized against the envelope's slack: the worst-case
         /// residual closure at the hand-over stops in ~32 m at the measured idle bleed
-        /// (~1 m/s² in the refueling band), landing the jet at hold point + 32 m — inside
+        /// (~1 m/s^2 in the refueling band), landing the jet at hold point + 32 m - inside
         /// the <see cref="Envelope"/>'s 70 m of margin. It also sizes the gate: the runway
-        /// at which the braking curve's closure (≈ a·runway/v_t) equals this cap is where
+        /// at which the braking curve's closure (~ a*runway/v_t) equals this cap is where
         /// the dash and terminal plans hand over, continuously in speed, at any tanker
         /// speed (the gate is derived in the law, not tuned as a constant of its own).
         /// </summary>
@@ -500,9 +500,9 @@ public static class Tuning
 
         /// <summary>
         /// The station-keeping range gain (1/s): <b>0.02</b>. The terminal phase's P-loop
-        /// gain on the range error — inside the gate the closing speed is
-        /// (distance − hold point) × this gain, capped at <see cref="StationKeepClosure"/>.
-        /// The proportional band (cap ÷ gain ≈ 400 m) is what eases the arrival: the closure
+        /// gain on the range error - inside the gate the closing speed is
+        /// (distance - hold point) x this gain, capped at <see cref="StationKeepClosure"/>.
+        /// The proportional band (cap / gain ~ 400 m) is what eases the arrival: the closure
         /// eases to zero at the hold point instead of stepping, so the jet settles on the
         /// boom position matched rather than beating against it.
         /// </summary>
@@ -510,7 +510,7 @@ public static class Tuning
 
         /// <summary>
         /// The hold distance (m): <b>80</b>. The station-keeping point is this far
-        /// astern of the tanker, at the tanker's altitude — the boom position in
+        /// astern of the tanker, at the tanker's altitude - the boom position in
         /// effect. It sits inside the <see cref="Envelope"/> (150 m) with 70 m of
         /// margin, so a jet holding its station point is taking fuel.
         /// </summary>
@@ -520,7 +520,7 @@ public static class Tuning
         /// The racetrack leg length (m): <b>40 000</b>. The tanker's refueling track
         /// (the real airway pattern: straight legs joined by 180° turns) flies this
         /// far down each leg before turning. Paced on the transfer: a straight leg at
-        /// the tanker's measured cruise (~190 m/s) is ~210 s — a full F-16 top-off
+        /// the tanker's measured cruise (~190 m/s) is ~210 s - a full F-16 top-off
         /// (~100 s at <see cref="RateKgPerSecond"/>, ~19 km at cruise) fits inside one
         /// leg with margin, so a receiver that joins on a leg can complete its transfer
         /// before the turn. The offset between the two legs emerges from the turn itself
@@ -530,17 +530,17 @@ public static class Tuning
         public const double TrackLegLength = 40_000.0;
 
         /// <summary>
-        /// The racetrack turn rate (rad/s): <b>π/75</b> (2.4°/s) — re-derived from
+        /// The racetrack turn rate (rad/s): <b>π/75</b> (2.4°/s) - re-derived from
         /// measurement, not the standard-rate figure. A standard rate (π/60, 3°/s) at
-        /// the tanker's cruise resolves to n = 1.46 sustained — above the KC-135's
-        /// full-power sustained limit (1.44 at 200 m/s / 8 km / full mass, measured) —
+        /// the tanker's cruise resolves to n = 1.46 sustained - above the KC-135's
+        /// full-power sustained limit (1.44 at 200 m/s / 8 km / full mass, measured) -
         /// so the track's turn floor saturates at full throttle against the reversed
-        /// speed command and the tanker bleeds 300 → 186 m/s through the turn, then
+        /// speed command and the tanker bleeds 300 -> 186 m/s through the turn, then
         /// mushes to its stall floor (measured). π/75 needs n = 1.32 at 200 m/s (floor
-        /// ≈ 0.92, inside the 1.44 limit with margin): the tanker holds 198–200 m/s
+        /// ~ 0.92, inside the 1.44 limit with margin): the tanker holds 198-200 m/s
         /// and 8 000 m through the whole 75 s turn (measured). The fighter receiver
         /// turns at the same rate inside the hold (its own bank for it is sustainable).
-        /// Sustainable band at π/75: ~174–353 m/s.
+        /// Sustainable band at π/75: ~174-353 m/s.
         /// </summary>
         public const double TrackTurnRate = Math.PI / 75.0;
     }

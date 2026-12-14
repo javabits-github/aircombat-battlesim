@@ -263,8 +263,8 @@ public class MapGenTests
     [Fact]
     public void ParseGrid_Detects_Format_By_First_Char()
     {
-        Assert.Equal(2, FileElevationSource.ParseGrid("  [[1,2],[3,4]]").Length); // leading ws then '[' → JSON
-        Assert.Equal(2, FileElevationSource.ParseGrid("  1,2\n3,4").Length);       // no '[' → CSV
+        Assert.Equal(2, FileElevationSource.ParseGrid("  [[1,2],[3,4]]").Length); // leading ws then '[' -> JSON
+        Assert.Equal(2, FileElevationSource.ParseGrid("  1,2\n3,4").Length);       // no '[' -> CSV
     }
 
     [Fact]
@@ -291,7 +291,7 @@ public class MapGenTests
     public async Task SampleAsync_Rejects_A_Grid_That_Does_Not_Match_Cells()
     {
         var path = Path.GetTempFileName();
-        await File.WriteAllTextAsync(path, "1,2,3\n4,5,6\n7,8,9\n"); // 3×3
+        await File.WriteAllTextAsync(path, "1,2,3\n4,5,6\n7,8,9\n"); // 3x3
         try
         {
             await Assert.ThrowsAsync<InvalidDataException>(
@@ -333,7 +333,7 @@ public class MapGenTests
         var json = """{"results":[{"elevation":123.4,"name":"SRTM 90m"},{"elevation":null,"name":"SRTM 90m"},{"elevation":57,"name":"SRTM 90m"}]}""";
         var elev = OpenTopoDataSource.ParseResponse(json, 3);
         Assert.Equal(123.4, elev[0], 6);
-        Assert.Equal(0.0, elev[1], 6); // null → sea level
+        Assert.Equal(0.0, elev[1], 6); // null -> sea level
         Assert.Equal(57.0, elev[2], 6);
     }
 
@@ -400,7 +400,7 @@ public class MapGenTests
             Status(HttpStatusCode.TooManyRequests),
             Ok("""{"results":[{"elevation":123.4}]}"""));
         var grid = await source.SampleAsync(OneCell);
-        Assert.Equal(3, handler.RequestCount); // 429, 429 → retry → 200
+        Assert.Equal(3, handler.RequestCount); // 429, 429 -> retry -> 200
         Assert.Equal(123.4, grid[0][0], 6);
     }
 
@@ -411,7 +411,7 @@ public class MapGenTests
             Status(HttpStatusCode.InternalServerError),
             Ok("""{"results":[{"elevation":123.4}]}"""));
         var grid = await source.SampleAsync(OneCell);
-        Assert.Equal(2, handler.RequestCount); // 500 → retry → 200
+        Assert.Equal(2, handler.RequestCount); // 500 -> retry -> 200
         Assert.Equal(123.4, grid[0][0], 6);
     }
 
@@ -446,7 +446,7 @@ public class MapGenTests
         Assert.Equal("rgb(45,74,53)", PreviewRenderer.TerrainColor(1));     // lowland
         Assert.Equal("rgb(122,114,104)", PreviewRenderer.TerrainColor(800)); // high
         Assert.Equal("rgb(201,201,194)", PreviewRenderer.TerrainColor(1500)); // peak
-        Assert.Equal("rgb(201,201,194)", PreviewRenderer.TerrainColor(3000)); // above peak → peak
+        Assert.Equal("rgb(201,201,194)", PreviewRenderer.TerrainColor(3000)); // above peak -> peak
     }
 
     [Fact]
@@ -487,7 +487,7 @@ public class MapGenTests
         var ys = ExtractCellYs(PreviewRenderer.RenderSvg(grid, "T", 10_000, 0, 0));
         Assert.Equal(4, ys.Count);
         Assert.True(ys[0] > ys[2]);        // row 0 is below row 1
-        Assert.Equal(ys[0], ys[1], 3);     // same row → same y
+        Assert.Equal(ys[0], ys[1], 3);     // same row -> same y
         Assert.Equal(ys[2], ys[3], 3);
     }
 

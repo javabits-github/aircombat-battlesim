@@ -7,13 +7,13 @@ namespace AirCombat.Web;
 /// cell, plus the map outline traced along the surface. Pure (no rendering-tree, no sim
 /// access) so the geometry and the color ramp are unit-testable. The view wraps the result
 /// in a <c>MarkupString</c> and renders it once per battle (the terrain is static, so there
-/// is no per-frame DOM churn). A null grid (a flat map) yields null — the view then draws
+/// is no per-frame DOM churn). A null grid (a flat map) yields null - the view then draws
 /// the flat ground diamond.
 /// </summary>
 public static class TerrainSurface
 {
     // The elevation color ramp: (height, r, g, b) stops. Absolute (not relative) so a real
-    // map shows snow on high peaks and green in the lowlands; the 0→1 m sea/land step makes
+    // map shows snow on high peaks and green in the lowlands; the 0->1 m sea/land step makes
     // the coastline a sharp edge.
     private static readonly (double H, int R, int G, int B)[] ColorStops =
     {
@@ -24,7 +24,7 @@ public static class TerrainSurface
         (1500, 0xc9, 0xc9, 0xc2), // peak
     };
 
-    // T3.4(f): the point coordinates are SVG attributes — invariant culture, so a
+    // T3.4(f): the point coordinates are SVG attributes - invariant culture, so a
     // comma-decimal browser renders the same geometry.
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -49,7 +49,7 @@ public static class TerrainSurface
 
     /// <summary>
     /// Build the terrain surface SVG for a <paramref name="grid"/> (<c>[y][x]</c>, row 0 =
-    /// south) tiling a <paramref name="width"/> × <paramref name="depth"/> map, projected by
+    /// south) tiling a <paramref name="width"/> x <paramref name="depth"/> map, projected by
     /// <paramref name="proj"/>. Returns null for a null (flat) grid.
     /// </summary>
     public static string? Build(MapProjection proj, double[][]? grid, double width, double depth)
@@ -79,7 +79,7 @@ public static class TerrainSurface
         }
 
         // One quad per cell, colored by the elevation at its center (the cell's own grid
-        // value — the bilinear surface height at the quad's center).
+        // value - the bilinear surface height at the quad's center).
         var quads = new List<string>(n * n);
         for (var r = 0; r < n; r++)
         {

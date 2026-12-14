@@ -8,9 +8,9 @@ using AirCombat.Core.Weapons;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// K2 — the scenario JSON format: the declarative <see cref="Scenario"/> as data (the
+/// K2 - the scenario JSON format: the declarative <see cref="Scenario"/> as data (the
 /// scenario editor's export/import format). The acceptance claim is the round-trip: an
-/// exported scenario JSON, re-parsed and re-resolved, rebuilds the <i>same</i> battle —
+/// exported scenario JSON, re-parsed and re-resolved, rebuilds the <i>same</i> battle -
 /// the same fingerprint, not merely the same shape. The canonical scenarios (Skirmish,
 /// ModernBattle) and a hand-built full-surface scenario (loadout override + waypoint +
 /// ground + ship + civilian + IFF) each make that trip below, and the parse/resolve
@@ -27,7 +27,7 @@ public class ScenarioLoaderTests
 
     private static IReadOnlyDictionary<string, AircraftModel>? _roster;
 
-    /// <summary>The full data-driven roster (loaded once, cached) — the resolve target.</summary>
+    /// <summary>The full data-driven roster (loaded once, cached) - the resolve target.</summary>
     private static IReadOnlyDictionary<string, AircraftModel> Roster() =>
         _roster ??= AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
 
@@ -230,7 +230,7 @@ public class ScenarioLoaderTests
         Assert.Contains("unknown map 'Nowhere'", e3.Message);
     }
 
-    // --- The round-trips: export → parse → resolve → the SAME battle ------------------
+    // --- The round-trips: export -> parse -> resolve -> the SAME battle ------------------
 
     [Fact]
     public void Skirmish_RoundTrips_Through_Json_To_The_Same_Battle()
@@ -241,7 +241,7 @@ public class ScenarioLoaderTests
         Assert.Contains("\"era\": \"Modern\"", json);
         Assert.Contains("\"squadrons\"", json);
 
-        // Skirmish carries an explicit 40×40 area (not the era default), so the export
+        // Skirmish carries an explicit 40x40 area (not the era default), so the export
         // names it and the resolver's map roster must carry it under that name.
         var file = ScenarioLoader.LoadJson(json);
         Assert.Equal(original.Area!.Name, file.Map);
@@ -268,7 +268,7 @@ public class ScenarioLoaderTests
     public void ModernBattle_RoundTrips_Through_Json_To_The_Same_Battle()
     {
         var original = Scenarios.ModernBattle(Roster());
-        Assert.Null(original.Area); // era default — the export carries no map field
+        Assert.Null(original.Area); // era default - the export carries no map field
 
         var json = ScenarioLoader.ToJson(original);
         var file = ScenarioLoader.LoadJson(json);
@@ -360,7 +360,7 @@ public class ScenarioLoaderTests
         var resolved = ScenarioLoader.Resolve(ScenarioLoader.LoadJson(json), Roster(), catalog);
         // Both sides must field the same missile catalog: `original` was written with the
         // default catalog, so resolve it onto the full one before building (the export
-        // carries the scenario's *content*, not its catalog — the resolver supplies that).
+        // carries the scenario's *content*, not its catalog - the resolver supplies that).
         var a = original.WithMissileCatalog(catalog).Build();
         var b = resolved.Build();
 
@@ -408,7 +408,7 @@ public class ScenarioLoaderTests
         Assert.Single(file.Squadrons);
     }
 
-    /// <summary>Run a battle to its end (capped — a stalemate must not hang the suite).</summary>
+    /// <summary>Run a battle to its end (capped - a stalemate must not hang the suite).</summary>
     private static void RunUntilOver(BattleSimulation sim, int maxTicks = 20_000)
     {
         for (var i = 0; i < maxTicks && !sim.BattleOver; i++)

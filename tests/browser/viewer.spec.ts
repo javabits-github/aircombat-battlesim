@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-// E5 (C8's residual) / J4: nothing else executes the published WASM in a real browser —
+// E5 (C8's residual) / J4: nothing else executes the published WASM in a real browser -
 // the C# bundle tests pin the artifact's *shape* and the shipped JS, not its runtime.
 // This test boots the published viewer, waits for a live rendered frame (the HUD clock
-// advancing, aircraft on the map, squadrons in the list — all fed by the sim→frame→view
+// advancing, aircraft on the map, squadrons in the list - all fed by the sim->frame->view
 // seam), and fails on any console error or uncaught page error. A runtime break (a
 // missing .wasm, a JS host regression, an interop failure) turns the page red here.
 test('the published viewer boots, renders a live frame, and logs no errors', async ({ page }) => {
@@ -23,7 +23,7 @@ test('the published viewer boots, renders a live frame, and logs no errors', asy
   await page.goto('/');
 
   // The shell (E4): the title and the version chip come from the WASM build, so seeing
-  // them means the app assembly loaded and executed — not just that the HTML was served.
+  // them means the app assembly loaded and executed - not just that the HTML was served.
   await expect(page).toHaveTitle(/AirCombat/);
   await expect(page.locator('header.topbar .version')).toHaveText(/^v\d+\.\d+\.\d+$/);
 

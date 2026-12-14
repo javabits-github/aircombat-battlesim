@@ -7,9 +7,9 @@ namespace AirCombat.Core.Weapons;
 /// <summary>
 /// The missile launch gate (J2), extracted from <see cref="MissileKinematics"/>: the
 /// integrated maximum range (T2.1b) and the memoized no-escape range (T4.1b). The gate is
-/// a coarse launch filter, not a fire-control solution: it runs for every missile ×
+/// a coarse launch filter, not a fire-control solution: it runs for every missile x
 /// contact every tick, so the two-body check is memoized per geometry class and the
-/// integration runs on each class's canonical inputs — the cached value is a pure function
+/// integration runs on each class's canonical inputs - the cached value is a pure function
 /// of the key, and the sim's determinism never depends on which caller computed a class
 /// first.
 /// </summary>
@@ -27,7 +27,7 @@ internal static class MissileEnvelope
 
     /// <summary>
     /// The integration step (s) for the range estimate. Coarser than the sim's 0.1 s tick:
-    /// the range estimate is a coarse launch gate (called for every missile × contact every
+    /// the range estimate is a coarse launch gate (called for every missile x contact every
     /// tick by the pilot), so it trades a little accuracy for speed. The energy model is the
     /// same as the live flight (<see cref="MissileAero.StepSpeed"/>); only the step size differs.
     /// </summary>
@@ -36,11 +36,11 @@ internal static class MissileEnvelope
     /// <summary>
     /// The representative evade reflex (s): the delay between a missile-approach warning and
     /// the target's defensive break. The T1.4 reaction gate holds the Evade decision for 25%
-    /// of the skill-scaled reaction time (0.25–0.75 s); the envelope uses the median of that
-    /// range (a typical, mid-skill pilot) as a coarse, honest model parameter — the launcher
+    /// of the skill-scaled reaction time (0.25-0.75 s); the envelope uses the median of that
+    /// range (a typical, mid-skill pilot) as a coarse, honest model parameter - the launcher
     /// does not know the target's skill. The launch envelope models the reflex honestly: the
     /// target flies straight on its current velocity during it, then runs the live evade
-    /// profile — a beam break or a cold turn away from the missile (the two-body
+    /// profile - a beam break or a cold turn away from the missile (the two-body
     /// <see cref="MissileIntercept.Intercept"/>); the legacy (non-energy) path uses the older radial-flee
     /// approximation. A shot whose fly-out is shorter than the reflex is effectively
     /// unavoidable (the missile arrives before the target can break); a longer one lets the
@@ -56,14 +56,14 @@ internal static class MissileEnvelope
     /// from the same energy model that steps the live missile (<see cref="MissileAero.StepSpeed"/>), so
     /// the envelope and the flight agree. The flight starts at <paramref name="launchAltitude"/>
     /// with <paramref name="launchSpeed"/> (the missile inherits the launcher's velocity; the
-    /// speed is capped at the peak, <c>max(Type.Speed, launchSpeed)</c> — the same cap the
+    /// speed is capped at the peak, <c>max(Type.Speed, launchSpeed)</c> - the same cap the
     /// live flight uses) and follows <paramref name="pathAngle"/> (0 = level, positive =
     /// climbing); the gravity term accounts for the energy cost of climbing.
     ///
     /// <para>The altitude is integrated along the path (T4.1a): the drag is evaluated at the
     /// current altitude, so a climbing shot flies into thinner air (less drag, more range)
     /// while a diving one flies into denser air. This mirrors the live flight, which also
-    /// evaluates drag at the missile's current altitude — the gate and the fly-out see the
+    /// evaluates drag at the missile's current altitude - the gate and the fly-out see the
     /// same atmosphere. The gravity cost of climbing to a higher target still dominates the
     /// density gain, so the range decreases with target altitude as before.</para>
     ///
@@ -125,7 +125,7 @@ internal static class MissileEnvelope
         var (range, maxClosure) = IntegrateFlight(t, launchAltitude, launchSpeed, 0.0, radial, targetSpeed, reactionTime, weather);
         // A few damped iterations (the map is a contraction, so this converges fast): the
         // path angle to the target depends on the range, which is what the integration
-        // solves for. Kept small — the range estimate is a coarse gate called often.
+        // solves for. Kept small - the range estimate is a coarse gate called often.
         for (var i = 0; i < 4; i++)
         {
             var pathAngle = Math.Atan2(targetAltitude - launchAltitude, Math.Max(1.0, range));
@@ -161,33 +161,33 @@ internal static class MissileEnvelope
     /// <paramref name="t"/> can still intercept the target. The target's escape is modeled
     /// as a full two-body problem (T4.1b): it flies straight on its current velocity
     /// (<paramref name="targetVel"/>) during the evade reflex (the T1.4
-    /// <paramref name="reactionTime"/>), then runs the live <c>DoEvade</c> profile — a
+    /// <paramref name="reactionTime"/>), then runs the live <c>DoEvade</c> profile - a
     /// break to the beam with a shallow dive (the <c>BreakAway</c> law), or, if it cannot
-    /// out-turn the missile (the DoEvade F-pole check), it turns cold — directly away from
-    /// the missile (the live <c>DoEvade</c> fallback, <c>away = HeadingOf(a.Pos − threatPos)</c>)
-    /// — with a full-rate dive (the <c>YoYo</c> law) and the afterburner — so its radial
+    /// out-turn the missile (the DoEvade F-pole check), it turns cold - directly away from
+    /// the missile (the live <c>DoEvade</c> fallback, <c>away = HeadingOf(a.Pos - threatPos)</c>)
+    /// - with a full-rate dive (the <c>YoYo</c> law) and the afterburner - so its radial
     /// escape is not the whole story. The missile flies the *same* model it will fly live:
     /// the <c>Steer</c> guidance law (a lead point on the target's predicted position, the
     /// turn capped by the aero-g limit, the load factor feeding the induced drag) stepped
     /// by <see cref="MissileAero.StepSpeed"/>, from the live missile's initial state
-    /// (<paramref name="launchPos"/> + <paramref name="launchVel"/> — the gate and the
+    /// (<paramref name="launchPos"/> + <paramref name="launchVel"/> - the gate and the
     /// fly-out agree). Beyond the no-escape range the missile runs out of energy before it
     /// closes within the proximity-fuze radius, so the launch is a waste.
     ///
     /// <para>The estimate is memoized per (missile type, geometry class): the gate runs
-    /// for every missile × contact every tick, and the two-body integration is a coarse
+    /// for every missile x contact every tick, and the two-body integration is a coarse
     /// launch gate, not a fire-control solution. The integration runs on the *canonical*
     /// inputs of the geometry class (<see cref="CanonicalInputs"/>), so the cached value is
-    /// a pure function of the key (<see cref="NoEscapeKey"/>): every caller — in this
-    /// battle or any other, on any thread — gets exactly the value that class defines, and
+    /// a pure function of the key (<see cref="NoEscapeKey"/>): every caller - in this
+    /// battle or any other, on any thread - gets exactly the value that class defines, and
     /// the sim's determinism never depends on which caller computed a class first. The
     /// canonical geometry is a level engagement (a flat line of sight, a level defender at
-    /// the class's aspect angle) — the live-vs-gate measurement's cases; the altitude
+    /// the class's aspect angle) - the live-vs-gate measurement's cases; the altitude
     /// differential and a target's vertical component are coarseness the gate deliberately
     /// absorbs.</para>
     ///
     /// <para>For a missile without the energy model, returns the legacy estimate
-    /// (<c>MaxRange · (1 − radial/Speed)</c>) — the reflex and the break are features of
+    /// (<c>MaxRange * (1 - radial/Speed)</c>) - the reflex and the break are features of
     /// the energy model.</para>
     /// </summary>
     public static double NoEscapeRange(MissileType t, Vec3 launchPos, Vec3 launchVel, Vec3 targetPos, Vec3 targetVel, double reactionTime, Weather weather)
@@ -229,8 +229,8 @@ internal static class MissileEnvelope
 
     /// <summary>
     /// The radial aspect (rad): the angle between the target's velocity and the line of
-    /// sight (0 = fleeing radially, π/2 = crossing, π = head-on). The full angle — not
-    /// just the radial component — is what the defender model needs (T4.1b).
+    /// sight (0 = fleeing radially, π/2 = crossing, π = head-on). The full angle - not
+    /// just the radial component - is what the defender model needs (T4.1b).
     /// </summary>
     private static double RadialAspect(Vec3 targetVel, Vec3 los)
     {
@@ -243,7 +243,7 @@ internal static class MissileEnvelope
     /// The no-escape range (m) from a coarse search: the maximum range on the launch line
     /// of sight from which <see cref="MissileIntercept.Intercept"/> succeeds. The geometry (the aspect and
     /// the altitudes) is held on the line of sight, so the search is one-dimensional. The
-    /// scan is coarse on purpose — the estimate is a launch gate — and the result is
+    /// scan is coarse on purpose - the estimate is a launch gate - and the result is
     /// memoized by the caller per geometry class (the search runs on the class's canonical
     /// inputs, <see cref="CanonicalInputs"/>, so it is a pure function of the key).
     /// </summary>
@@ -252,7 +252,7 @@ internal static class MissileEnvelope
         var toTarget = targetPos - launchPos;
         var dist0 = Math.Max(1.0, toTarget.Length);
         var los = toTarget / dist0;
-        // The search domain is the missile's physical range (the integrated max range — a
+        // The search domain is the missile's physical range (the integrated max range - a
         // turning flight covers no more ground than the straight one, so it is a safe
         // upper bound). The design LaunchRange is a separate gate constraint the caller
         // applies, so NoEscapeRange keeps its pre-T4.1b semantics (the caller's
@@ -263,7 +263,7 @@ internal static class MissileEnvelope
         // the search always has a lower bound. This matters for a target that can out-turn
         // the missile (the F-pole "break is effective" case): the intercept only succeeds
         // at close range (the missile wins the race before the break completes), and the
-        // no-escape range is that close-range boundary — not a far one.
+        // no-escape range is that close-range boundary - not a far one.
         const int n = Tuning.Gate.ScanPoints; // the scan resolution (the registry's value)
         var best = 0.0;
         var bestIdx = -1;
@@ -304,7 +304,7 @@ internal static class MissileEnvelope
 
     /// <summary>
     /// The memo's capacity: when exceeded the whole cache is cleared (a cold cache only
-    /// costs recomputation — the value is a pure function of the key, so the sim's
+    /// costs recomputation - the value is a pure function of the key, so the sim's
     /// determinism is unaffected). A few thousand entries cover a battle's geometry classes.
     /// </summary>
     private const int NoEscapeMemoCap = 8_192;
@@ -313,20 +313,20 @@ internal static class MissileEnvelope
     /// The process-wide no-escape memo. A concurrent dictionary, not a locked one: the sim
     /// is single-threaded per battle, but the test suite runs many battles in parallel, and
     /// a shared lock would make every gate call contend across test classes. With the
-    /// canonical inputs a racy duplicate computation is harmless — it produces the same
-    /// value — so the dictionary needs no lock at all.
+    /// canonical inputs a racy duplicate computation is harmless - it produces the same
+    /// value - so the dictionary needs no lock at all.
     /// </summary>
     private static readonly ConcurrentDictionary<NoEscapeKey, double> _noEscapeMemo = new();
 
     /// <summary>
-    /// The quantized key of the no-escape estimate: the gate runs for every missile ×
+    /// The quantized key of the no-escape estimate: the gate runs for every missile x
     /// contact every tick, so the two-body integration is memoized per (missile type,
     /// geometry class). The bands are coarse on purpose (1 km altitude, 11° target aspect,
-    /// 17° launch aspect, 100 m/s speeds, 0.25 s reflex) — the estimate is a launch gate,
+    /// 17° launch aspect, 100 m/s speeds, 0.25 s reflex) - the estimate is a launch gate,
     /// not a fire-control solution. The integration runs on the canonical inputs of the
     /// class (<see cref="CanonicalInputs"/>), so the cached value is a pure function of the
-    /// key: a hit returns exactly what any caller — in this battle or another, on any
-    /// thread — would compute. The type hash covers the integration-relevant fields (not
+    /// key: a hit returns exactly what any caller - in this battle or another, on any
+    /// thread - would compute. The type hash covers the integration-relevant fields (not
     /// just the name), so a mutated catalog (the T4.1f mutation check) never reads a stale
     /// entry from an unmutated one.
     /// </summary>
@@ -373,13 +373,13 @@ internal static class MissileEnvelope
     // The memo's key quantizes the gate's inputs into geometry classes, and the integration
     // runs on the canonical representative of each class, so the cached value is a pure
     // function of the key. The quantization bands are the single source of truth for both
-    // the key and the canonical inputs — they live in the central tuning registry (B3):
+    // the key and the canonical inputs - they live in the central tuning registry (B3):
     // Tuning.Gate (AltBand / AspectBand / LaunchAspectBand / SpeedBand / DensityBand /
     // ReactionBand / CanonicalRange).
 
     /// <summary>
     /// The angle between the launch velocity and the line of sight (rad, 0 = nose on the
-    /// target) — the missile's initial turn loss. A stalled launch (speed &lt; 1 m/s) has
+    /// target) - the missile's initial turn loss. A stalled launch (speed &lt; 1 m/s) has
     /// no defined nose direction: it takes the nose-on value.
     /// </summary>
     private static double LaunchAspectOf(Vec3 launchVel, Vec3 los)
@@ -390,12 +390,12 @@ internal static class MissileEnvelope
     }
 
     /// <summary>
-    /// The canonical inputs of a geometry class — a pure function of the key's bands: the
+    /// The canonical inputs of a geometry class - a pure function of the key's bands: the
     /// representative engagement the integration runs for the whole class. The launcher
     /// sits at the class's altitude (the band midpoint) on a flat line of sight (east); it
     /// flies the class's launch speed at the class's launch aspect; the target flies level
-    /// at the class's speed and aspect angle (a genuinely stationary target — speed &lt; 1
-    /// m/s — is special-cased by <see cref="MissileIntercept.Intercept"/>), and the reflex and the air
+    /// at the class's speed and aspect angle (a genuinely stationary target - speed &lt; 1
+    /// m/s - is special-cased by <see cref="MissileIntercept.Intercept"/>), and the reflex and the air
     /// density are
     /// the class's band midpoints. The live-vs-gate measurement's cases (a level tail
     /// chase, a level crossing) are exactly this geometry; the altitude differential and a
@@ -410,13 +410,13 @@ internal static class MissileEnvelope
             * ((k.LaunchSpeed + 0.5) * Tuning.Gate.SpeedBand);
         // A genuinely stationary target (speed < 1 m/s) is the Intercept's tSpeed0 < 1
         // special case (no break, no step). A moving target slower than one band is still
-        // moving: band 0 canonicalises to the band midpoint (50 m/s), not to stationary —
+        // moving: band 0 canonicalises to the band midpoint (50 m/s), not to stationary -
         // otherwise a 99 m/s target would be modelled as a sitting duck and the gate would
         // be optimistic.
         var targetSpeed = k.IsStationary ? 0.0 : (k.TargetSpeed + 0.5) * Tuning.Gate.SpeedBand;
         var aspect = (k.Aspect + 0.5) * Tuning.Gate.AspectBand;
         // The target flies level, in the horizontal plane, at the class's aspect angle
-        // (the sign of the tangential side is a mirror — the integration is symmetric).
+        // (the sign of the tangential side is a mirror - the integration is symmetric).
         var targetVel = new Vec3(Math.Cos(aspect), Math.Sin(aspect), 0.0) * targetSpeed;
         var targetPos = launchPos + los * Tuning.Gate.CanonicalRange;
         var reactionTime = (k.Reaction + 0.5) * Tuning.Gate.ReactionBand;
@@ -436,17 +436,17 @@ internal static class MissileEnvelope
 
     /// <summary>
     /// A deterministic hash of the fields the no-escape integration reads (exact double
-    /// bits — the fields are static per type, so there is no per-call variation to
+    /// bits - the fields are static per type, so there is no per-call variation to
     /// quantize): the energy-model fields, the turn limit, the seeker gimbal limit (F1:
     /// the gate's fly-out steers only inside the cone), the proximity-fuze radius, and
-    /// the seeker type (T4.3(d): the defender profile branches on it — a radar-guided
+    /// the seeker type (T4.3(d): the defender profile branches on it - a radar-guided
     /// missile is notched, an IR one is not). Two types that differ only in non-integration
-    /// fields (the seeker error, the Pk) share a cache entry — the no-escape range does not
-    /// depend on them — while a mutated catalog (the T4.1f mutation check) hashes
+    /// fields (the seeker error, the Pk) share a cache entry - the no-escape range does not
+    /// depend on them - while a mutated catalog (the T4.1f mutation check) hashes
     /// differently and never reads a stale entry. LaunchRange and LethalRadius are folded
     /// in too (harmless over-keying: the caller applies LaunchRange as a cap, and the fuze
     /// uses Proximity, not LethalRadius, but keeping them makes a future field use safe).
-    /// The hash is cached per type instance: the gate runs for every missile × contact
+    /// The hash is cached per type instance: the gate runs for every missile x contact
     /// every tick.
     /// </summary>
     private static readonly ConcurrentDictionary<MissileType, long> _typeHashCache = new();
@@ -468,7 +468,7 @@ internal static class MissileEnvelope
         Mix(t.IsRadarGuided ? 1.0 : 0.0); // T4.3(d): the defender profile reads the seeker type
         Mix(t.Speed);
         Mix(t.MaxTurnG);
-        Mix(t.GimbalLimit); // F1: the gate's fly-out reads the seeker cone — a gimbal-only
+        Mix(t.GimbalLimit); // F1: the gate's fly-out reads the seeker cone - a gimbal-only
                             // mutation must hash differently (the T4.1f stale-entry rule)
         Mix(t.Proximity);
         Mix(t.LaunchMass);

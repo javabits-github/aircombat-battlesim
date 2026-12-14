@@ -28,7 +28,7 @@ internal sealed class Guns
     /// Gun attack: if the target is in range and aspect, fire real projectile rounds
     /// (each a <see cref="Bullet"/> dynamic object) at the weapon's fire rate. Skill
     /// shapes the aim error; a round only scores if its flight path actually reaches the
-    /// target — a true projectile model, not instant hit. Returns whether any rounds were
+    /// target - a true projectile model, not instant hit. Returns whether any rounds were
     /// actually fired this call (so the pilot can announce the start of a gun attack).
     /// </summary>
     public bool FireGuns(Aircraft shooter, Contact targetContact, double dt)
@@ -37,7 +37,7 @@ internal sealed class Guns
         if (target is not { Alive: true }) return false;
         if (!shooter.Alive || shooter.Loadout.GunAmmo <= 0) return false;
         // I3: with the IFF model on, the squadron's rules of engagement decide (on the
-        // identification the shooter's own picture carries); with it off (the default — every
+        // identification the shooter's own picture carries); with it off (the default - every
         // existing battle) the bare faction gate stands, byte-for-byte the pre-I3 check.
         if (_sim.IffEnabled)
         {
@@ -61,7 +61,7 @@ internal sealed class Guns
         var accuracy = shooter.Skill * (1.0 - aspect / maxAspect) * (1.0 - 0.4 * dist / maxRange);
 
         // The gun's cyclic rate (rounds/s): the airframe's spec (T4.2b), or the generic
-        // gun's 20, scaled by damage (T4.3c: EffectiveGunRate — a jammed gun mount fires
+        // gun's 20, scaled by damage (T4.3c: EffectiveGunRate - a jammed gun mount fires
         // slower on the same 0.5-floor damage ramp as the sensor suite); accumulated so
         // fractional rounds carry over.
         var acc = (_gunAccum.TryGetValue(shooter.Id, out var a) ? a : 0.0) + shooter.EffectiveGunRate * dt;
@@ -74,7 +74,7 @@ internal sealed class Guns
         for (var i = 0; i < rounds; i++)
             SpawnBullet(shooter, target, targetContact, accuracy);
         // I3: gun fire at a contact that is not a confirmed hostile is logged as an ROE
-        // violation — permitted under a weapons-free ROE, but worth auditing. Only when the
+        // violation - permitted under a weapons-free ROE, but worth auditing. Only when the
         // IFF model is on; off, every contact is an enemy.
         if (_sim.IffEnabled && targetContact.Identification != Identification.Hostile)
             _sim.RaiseEvent(SimEventType.RoeViolation,
@@ -93,10 +93,10 @@ internal sealed class Guns
         // Lead the (estimated) target to where it will be when the round arrives.
         var aim = estPos + targetContact.EstimatedVelocity * tGo;
 
-        // Aim error (W5): the sight cone — worse with distance and low skill, its
-        // coefficient the gun's own (T4.2b: muzzle velocity and mounting shape it) —
+        // Aim error (W5): the sight cone - worse with distance and low skill, its
+        // coefficient the gun's own (T4.2b: muzzle velocity and mounting shape it) -
         // plus the lead error: the aim point is tGo seconds ahead, and the target's
-        // maneuvering during that flight displaces the impact point ~½·a·tGo², so the
+        // maneuvering during that flight displaces the impact point ~1/2*a*tGo^2, so the
         // error degrades super-linearly with range, the way real gunnery does (the
         // WWII gun-Pk suspect, docs/validation.md). See GunPhysics.AimError.
         var err = GunPhysics.AimError(dist, accuracy, model.DispersionFactor, bulletSpeed);
@@ -165,16 +165,16 @@ internal sealed class Guns
                 b.Alive = false;
                 var source = _sim.GetAircraft(b.LauncherId)?.Callsign ?? "?";
                 // I3: a round that hits an aircraft of its own coalition is blue-on-blue
-                // (fratricide) — the consequence of gunnery at an unknown / civilian contact
+                // (fratricide) - the consequence of gunnery at an unknown / civilian contact
                 // under a weapons-free ROE. Only when the IFF model is on (off, guns only ever
                 // target the other coalition, so this never fires).
                 if (_sim.IffEnabled && b.Faction == target.Faction)
                     _sim.RaiseEvent(SimEventType.Fratricide,
                         $"gun fire from {source} hit {target.Callsign} — friendly fire (same coalition)");
-                // C2: marginal-hit damage — the round's damage scales with how close its
+                // C2: marginal-hit damage - the round's damage scales with how close its
                 // path actually came: full inside the lethal radius, tapering linearly to
                 // zero at the sweep edge (the old model dealt the full round damage for
-                // every path within the sweep — the documented WWII gun-Pk lever).
+                // every path within the sweep - the documented WWII gun-Pk lever).
                 var damage = b.Damage * GunPhysics.MarginalHitFactor(dist);
                 // The target was alive (checked above), so if it is not after the damage
                 // the round delivered the killing blow.

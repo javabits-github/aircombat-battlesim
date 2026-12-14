@@ -17,7 +17,7 @@ namespace AirCombat.Core.Tests;
 /// for the right situation (bandit, contact with the clock bearing, missile inbound,
 /// Fox N, weapons free / held, bingo, winchester, RTB), the bearing report follows the
 /// sensor *estimate* (not truth), a steady state is silent, and a call fires on the
-/// <i>applied</i> decision — not the detection. The phrase table itself is
+/// <i>applied</i> decision - not the detection. The phrase table itself is
 /// <see cref="RadioTests"/>'s. Every test drives the pilot through its public surface.
 /// </summary>
 
@@ -68,12 +68,12 @@ public class PilotRadioTests
         a.Contacts.Add(ContactOn(b, a.Pos)); // only b initially
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        pilot.Update(sim, 0.1); // b is the first contact → "Bandit bandit"
+        pilot.Update(sim, 0.1); // b is the first contact -> "Bandit bandit"
         Assert.Contains("Bandit", RadioCalls(sim)[^1]);
 
         // A second, distinct contact appears to the pilot's right.
         a.Contacts.Add(ContactOn(c, a.Pos));
-        pilot.Update(sim, 0.1); // c is a later new contact → "Contact at 3 o'clock"
+        pilot.Update(sim, 0.1); // c is a later new contact -> "Contact at 3 o'clock"
 
         Assert.Contains(RadioCalls(sim), m => m.Contains("Contact at 3 o'clock"));
     }
@@ -156,10 +156,10 @@ public class PilotRadioTests
         a.Contacts.Add(contact);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        pilot.Update(sim, 0.1); // b is new → "Bandit bandit"; out of envelope → stays Engage
+        pilot.Update(sim, 0.1); // b is new -> "Bandit bandit"; out of envelope -> stays Engage
         Assert.Contains("Bandit", RadioCalls(sim)[^1]);
 
-        // The contact closes into the IR envelope → the pilot transitions to Attack.
+        // The contact closes into the IR envelope -> the pilot transitions to Attack.
         contact.EstimatedPosition = new Vec3(20_000, 22_500, 8_000); // 2.5 km ahead, in envelope (T4.3(b))
         pilot.Update(sim, 0.1);
 
@@ -190,7 +190,7 @@ public class PilotRadioTests
         a.Contacts.Add(ContactOn(b, a.Pos));
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        pilot.Update(sim, 0.1); // in envelope → Attack; the reaction starts at 0 → launch
+        pilot.Update(sim, 0.1); // in envelope -> Attack; the reaction starts at 0 -> launch
 
         Assert.Contains(RadioCalls(sim), m => m.Contains($"Fox {fox}"));
     }
@@ -213,14 +213,14 @@ public class PilotRadioTests
         a.Contacts.Add(contact);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        pilot.Update(sim, 0.1); // b is new → "Bandit bandit"; out of envelope → stays Engage
+        pilot.Update(sim, 0.1); // b is new -> "Bandit bandit"; out of envelope -> stays Engage
 
-        // The contact closes into the IR envelope → the pilot transitions to Attack and
+        // The contact closes into the IR envelope -> the pilot transitions to Attack and
         // launches on the same tick.
         contact.EstimatedPosition = new Vec3(20_000, 22_500, 8_000); // 2.5 km ahead, in envelope (T4.3(b))
         pilot.Update(sim, 0.1);
 
-        // Both the "Weapons free" transition call and the "Fox 1" launch call are made —
+        // Both the "Weapons free" transition call and the "Fox 1" launch call are made -
         // the launch must not preempt the tactical call.
         var calls = RadioCalls(sim);
         Assert.Contains(calls, m => m.Contains("Weapons free"));
@@ -267,10 +267,10 @@ public class PilotRadioTests
         a.Contacts.Add(ContactOn(b, a.Pos));
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        pilot.Update(sim, 0.1); // contact in envelope → Attack; b is new → "Bandit bandit"
+        pilot.Update(sim, 0.1); // contact in envelope -> Attack; b is new -> "Bandit bandit"
         Assert.Equal(PilotState.Attack, pilot.State);
 
-        // The pilot loses the track → Reform → "Weapons held".
+        // The pilot loses the track -> Reform -> "Weapons held".
         a.Contacts.Clear();
         pilot.Update(sim, 0.1);
         Assert.Equal(PilotState.Reform, pilot.State);
@@ -290,7 +290,7 @@ public class PilotRadioTests
         sim.AddPilot(pilot);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        pilot.Update(sim, 0.1); // low fuel → Rtb
+        pilot.Update(sim, 0.1); // low fuel -> Rtb
 
         Assert.Equal(PilotState.Rtb, pilot.State);
         Assert.Contains(RadioCalls(sim), m => m.Contains("RTB"));
@@ -310,13 +310,13 @@ public class PilotRadioTests
         sim.AddPilot(pilot);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Hold });
 
-        pilot.Update(sim, 0.1); // fuel 500 > bingo → no call
+        pilot.Update(sim, 0.1); // fuel 500 > bingo -> no call
         Assert.DoesNotContain(RadioCalls(sim), m => m.Contains("Bingo"));
 
         a.Fuel = 300; // drop below the bingo level
 
-        pilot.Update(sim, 0.1); // fuel 300 < bingo → "Bingo fuel"
-        pilot.Update(sim, 0.1); // still below → latched, no repeat
+        pilot.Update(sim, 0.1); // fuel 300 < bingo -> "Bingo fuel"
+        pilot.Update(sim, 0.1); // still below -> latched, no repeat
 
         var bingoCalls = RadioCalls(sim).Where(m => m.Contains("Bingo")).ToList();
         Assert.True(bingoCalls.Count == 1,
@@ -336,13 +336,13 @@ public class PilotRadioTests
         sim.AddPilot(pilot);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Hold }); // loiter, no target
 
-        pilot.Update(sim, 0.1); // has 1 missile → _hadWeaponsLastTick = true (no call: was null)
+        pilot.Update(sim, 0.1); // has 1 missile -> _hadWeaponsLastTick = true (no call: was null)
         Assert.DoesNotContain(RadioCalls(sim), m => m.Contains("Winchester"));
 
-        a.Loadout.Consume(MissileTypes.Ir); // spend the last missile → unarmed
+        a.Loadout.Consume(MissileTypes.Ir); // spend the last missile -> unarmed
 
-        pilot.Update(sim, 0.1); // unarmed now, had weapons last tick → "Winchester"
-        pilot.Update(sim, 0.1); // unarmed, was unarmed → no repeat
+        pilot.Update(sim, 0.1); // unarmed now, had weapons last tick -> "Winchester"
+        pilot.Update(sim, 0.1); // unarmed, was unarmed -> no repeat
 
         var winchesterCalls = RadioCalls(sim).Where(m => m.Contains("Winchester")).ToList();
         Assert.True(winchesterCalls.Count == 1,
@@ -356,11 +356,11 @@ public class PilotRadioTests
         // Facing north (heading 0), at the map center.
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4), heading: 0);
         sim.Aircraft.Add(a);
-        // First contact: due north (12 o'clock) — just to mark that the pilot has seen a bandit.
+        // First contact: due north (12 o'clock) - just to mark that the pilot has seen a bandit.
         var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 25_000, 8_000)); // 5 km ahead
         sim.Aircraft.Add(b);
         // Second contact: its *true* position is due west (9 o'clock), but the sensor
-        // *estimate* is due east (3 o'clock) — the opposite of truth.
+        // *estimate* is due east (3 o'clock) - the opposite of truth.
         var c = NewAircraft(sim, Faction.Red, new Vec3(15_000, 20_000, 8_000));
         sim.Aircraft.Add(c);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -371,7 +371,7 @@ public class PilotRadioTests
         a.Contacts.Add(ContactOn(b, a.Pos)); // first contact, due north
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        pilot.Update(sim, 0.1); // b is the first contact → "Bandit bandit"
+        pilot.Update(sim, 0.1); // b is the first contact -> "Bandit bandit"
 
         a.Contacts.Add(new Contact
         {
@@ -382,7 +382,7 @@ public class PilotRadioTests
             Quality = 1.0,
             Source = SensorType.Radar,
         });
-        pilot.Update(sim, 0.1); // c is a later new contact → "Contact at 3 o'clock" (the estimate)
+        pilot.Update(sim, 0.1); // c is a later new contact -> "Contact at 3 o'clock" (the estimate)
 
         // The bearing report must follow the *estimate* (3 o'clock), not the true position (9 o'clock).
         var calls = RadioCalls(sim);
@@ -405,10 +405,10 @@ public class PilotRadioTests
         a.Contacts.Add(ContactOn(b, a.Pos));
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        pilot.Update(sim, 0.1); // b is new → "Bandit bandit"
+        pilot.Update(sim, 0.1); // b is new -> "Bandit bandit"
         Assert.Single(RadioCalls(sim));
 
-        // The contact is already reported and the state is unchanged → no new call.
+        // The contact is already reported and the state is unchanged -> no new call.
         pilot.Update(sim, 0.1);
         Assert.Single(RadioCalls(sim));
     }

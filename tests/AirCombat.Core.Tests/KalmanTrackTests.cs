@@ -19,7 +19,7 @@ public class KalmanTrackTests
     [Fact]
     public void Kalman_Tracks_A_Turning_Targets_Velocity_Better_Than_CV()
     {
-        // A target flying a circle: radius 1500 m, speed 300 m/s → turn rate 0.2 rad/s
+        // A target flying a circle: radius 1500 m, speed 300 m/s -> turn rate 0.2 rad/s
         // (a hard ~3.6 g evading turn). The seeker sees a noisy position fix each tick.
         const double R = 1_500, V = 300, omega = V / R;
         const double dt = 0.1;

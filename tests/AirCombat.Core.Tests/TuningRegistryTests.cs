@@ -5,7 +5,7 @@ namespace AirCombat.Core.Tests;
 /// <summary>
 /// Pins the central tuning registry's values (B3). The registry is a <i>same-valued</i>
 /// move of constants that were scattered through the code (the review's finding), so
-/// every pin here is the pre-B3 value: changing one is a deliberate model change —
+/// every pin here is the pre-B3 value: changing one is a deliberate model change -
 /// update the pin, re-run the validation matrix, and re-pin the golden if the behavior
 /// moves (Track-C territory, per the registry's own doc). The golden test is the
 /// end-to-end net; these pins are the direct one.
@@ -45,7 +45,7 @@ public class TuningRegistryTests
     public void The_Guidance_Values_Are_The_F2_Model_Values()
     {
         // F2 (endgame guidance completion): unlike the B3 move above, these are *new* model
-        // values — the augmented PN law's lead-bias constants (the starved-weighted lead
+        // values - the augmented PN law's lead-bias constants (the starved-weighted lead
         // bias + the energy-aware turn budget). Editing one is a deliberate model change:
         // re-run the validation matrix and re-pin the golden (the registry's own doc).
         Assert.Equal(0.5, Tuning.Guidance.LeadBlendClosing); // the starve ramp's start (fraction of the missile's speed)
@@ -56,11 +56,11 @@ public class TuningRegistryTests
     [Fact]
     public void The_Warhead_Values_Are_The_F3_Model_Values()
     {
-        // F3 (warhead-class lethality): like F2, *new* model values — the class-dependent
+        // F3 (warhead-class lethality): like F2, *new* model values - the class-dependent
         // geometry-term exponents (L^n/(L^n+d^n), which keeps L the half-Pk distance).
         // Fragmentation collapses cubic beyond L (a finite frag cloud disperses); the
         // continuous-rod and blast classes keep the historical inverse-square geometry
-        // (their Pk — and the closed AIM-120D anchor and the SEAD leg — bit-identical).
+        // (their Pk - and the closed AIM-120D anchor and the SEAD leg - bit-identical).
         // Editing one is a deliberate model change: re-run the validation matrix and
         // re-pin the golden (the registry's own doc).
         Assert.Equal(3.0, Tuning.Warhead.FragmentationExponent);
@@ -71,7 +71,7 @@ public class TuningRegistryTests
     [Fact]
     public void The_Subsystem_Values_Are_The_I1_Model_Values()
     {
-        // I1 (subsystem damage): like F2/F3/F4, *new* model values — the location
+        // I1 (subsystem damage): like F2/F3/F4, *new* model values - the location
         // model's weights (which subsystem a damaging hit strikes) and the engine-loss
         // glide reach. Editing one is a deliberate model change: re-run the validation
         // matrix and re-pin the golden (the registry's own doc).
@@ -89,7 +89,7 @@ public class TuningRegistryTests
     [Fact]
     public void The_Naval_Values_Are_The_I2_Model_Values()
     {
-        // I2 (armed, damageable ships): like F2/F3/F4/I1, *new* model values — the
+        // I2 (armed, damageable ships): like F2/F3/F4/I1, *new* model values - the
         // surface-return RCS scaling, the sea-skimmer launch floor, and the strike
         // discipline's ceiling. Editing one is a deliberate model change: re-run the
         // validation matrix and re-pin the golden (the registry's own doc).
@@ -101,7 +101,7 @@ public class TuningRegistryTests
     [Fact]
     public void The_Countermeasure_Values_Are_The_F4_Model_Values()
     {
-        // F4 (countermeasure discrimination): like F2/F3, *new* model values — the
+        // F4 (countermeasure discrimination): like F2/F3, *new* model values - the
         // per-seeker-type flare-seduction / chaff-cloud constants (the EW suite's
         // DecoyProbability). Editing one is a deliberate model change: re-run the
         // validation matrix and re-pin the golden (the registry's own doc).
@@ -109,35 +109,35 @@ public class TuningRegistryTests
         Assert.Equal(10_000.0, Tuning.Countermeasures.FlareAltRefAlt);   // the altitude at which that gain saturates (m)
         Assert.Equal(0.65, Tuning.Countermeasures.FlareAfterburnerMask); // an afterburning plume outshines the flare
         Assert.Equal(0.70, Tuning.Countermeasures.FlareBurstFloor);      // the one-flare burst's seduction multiplier
-        Assert.Equal(8.0, Tuning.Countermeasures.ChaffCloudRcsPerStrip); // the chaff cloud's RCS per countermeasure (m²)
+        Assert.Equal(8.0, Tuning.Countermeasures.ChaffCloudRcsPerStrip); // the chaff cloud's RCS per countermeasure (m^2)
         Assert.Equal(0.25, Tuning.Countermeasures.ArhChaffDiscrimination);   // the ARH seeker's ECCM discrimination
     }
 
     [Fact]
     public void The_Refueling_Values_Are_The_K1_Model_Values()
     {
-        // K1 (aerial refueling): like F2/F3/F4/I1/I2, *new* model values — the tanker's
+        // K1 (aerial refueling): like F2/F3/F4/I1/I2, *new* model values - the tanker's
         // offload geometry and rate, the diversion range within which a fuel-critical
         // fighter diverts to a tanker instead of returning to base, the approach law's
         // station-keeping figures (braking-curve deceleration, dash-margin cap, terminal
         // closure cap + gain, hold point), and the tanker's racetrack geometry (leg
         // length, turn rate). The envelope is a documented playability divergence (real
-        // boom geometry is a ~10–30 m formation act; the in-sim navigation granularity is
+        // boom geometry is a ~10-30 m formation act; the in-sim navigation granularity is
         // hundreds of metres at combat speed). Editing one is a deliberate model change:
         // re-run the validation matrix and re-pin the golden (the registry's own doc).
         Assert.Equal(150.0, Tuning.Refueling.Envelope);            // the station-keeping radius (m)
         Assert.Equal(30.0, Tuning.Refueling.RateKgPerSecond);      // the offload rate (kg/s, shared between receivers)
         Assert.Equal(150_000.0, Tuning.Refueling.DiversionRange);  // the diversion range (m)
-        Assert.Equal(0.9, Tuning.Refueling.BrakeDecel);            // the braking-curve deceleration (m/s², conservative vs the ~1.0–1.3 idle bleed)
+        Assert.Equal(0.9, Tuning.Refueling.BrakeDecel);            // the braking-curve deceleration (m/s^2, conservative vs the ~1.0-1.3 idle bleed)
         Assert.Equal(40.0, Tuning.Refueling.StationKeepSpeed);     // the dash-margin cap (m/s, over the tanker's speed)
         Assert.Equal(8.0, Tuning.Refueling.StationKeepClosure);    // the terminal closure cap (m/s; stops in ~32 m at idle bleed, inside the envelope's margin)
-        Assert.Equal(0.02, Tuning.Refueling.StationKeepGain);      // the terminal P-loop range gain (1/s; proportional band ≈ 400 m)
+        Assert.Equal(0.02, Tuning.Refueling.StationKeepGain);      // the terminal P-loop range gain (1/s; proportional band ~ 400 m)
         Assert.Equal(80.0, Tuning.Refueling.HoldDistance);         // the hold point astern of the tanker (m, inside the envelope)
         Assert.Equal(40_000.0, Tuning.Refueling.TrackLegLength);   // the racetrack leg length (m)
-        // π/75 (2.4°/s), re-derived from measurement — not the 3°/s standard rate: π/60 at
+        // π/75 (2.4°/s), re-derived from measurement - not the 3°/s standard rate: π/60 at
         // the tanker's cruise resolves to n = 1.46 sustained, above the KC-135's full-power
         // sustained limit (1.44), so the turn floor saturates and the tanker bleeds to a
-        // stall (measured); π/75 needs n = 1.32 (floor ≈ 0.92) and holds 198–200 m/s
+        // stall (measured); π/75 needs n = 1.32 (floor ~ 0.92) and holds 198-200 m/s
         // through the whole 75 s turn (measured).
         Assert.Equal(Math.PI / 75.0, Tuning.Refueling.TrackTurnRate);
     }

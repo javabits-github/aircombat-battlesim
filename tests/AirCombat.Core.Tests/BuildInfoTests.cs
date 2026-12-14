@@ -5,7 +5,7 @@ namespace AirCombat.Core.Tests;
 /// <summary>
 /// E4's versioning seam: the repo-wide version (<c>Directory.Build.props</c>'s
 /// <c>&lt;Version&gt;</c>) surfaced to both front-ends through <see cref="BuildInfo"/>.
-/// These pin the version's <i>shape</i>, not its value — the value moves when a release
+/// These pin the version's <i>shape</i>, not its value - the value moves when a release
 /// is cut; the shape (a semantic version with no source-revision suffix) is the contract
 /// the terminal's <c>--version</c>, the web HUD, and the tag workflow all rely on.
 /// </summary>

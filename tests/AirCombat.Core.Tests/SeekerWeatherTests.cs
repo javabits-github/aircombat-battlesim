@@ -7,36 +7,36 @@ using AirCombat.Core.Vectors;
 namespace AirCombat.Core.Tests;
 
 /// <summary>
-/// H3 — seeker–weather coupling: cloud cells occlude the missile's own seeker in flight.
+/// H3 - seeker-weather coupling: cloud cells occlude the missile's own seeker in flight.
 ///
 /// <para>H2 gave the weather geometry (cloud cells that blind the launcher's optical/IR
 /// sensors at acquisition time); H3 extends the same optical physics to the weapon: an IR
 /// seeker cannot see through cloud either. The gate is the fourth seeker gate in
 /// <c>MissileGuidance.StepMissiles</c>, beside <c>seekerLive</c> (SARH illumination) and
-/// <c>inGimbal</c> (the F1 cone): when the missile→target ray pierces a cloud cell (or ends
-/// inside one — the H2 <see cref="Weather.OpticallyBlocked"/> predicate, unchanged), the
+/// <c>inGimbal</c> (the F1 cone): when the missile->target ray pierces a cloud cell (or ends
+/// inside one - the H2 <see cref="Weather.OpticallyBlocked"/> predicate, unchanged), the
 /// seeker folds no measurement and steers nothing, and the missile falls through to the
-/// guidance fallbacks it already has — an IR missile (no datalink, no pitbull) coasts
+/// guidance fallbacks it already has - an IR missile (no datalink, no pitbull) coasts
 /// straight on its last velocity, exactly as a gimbal break or a lost illumination does.
 /// The seeker re-acquires when the ray clears through the existing stale-track window
-/// (&gt; 1 s stale ⇒ fresh track, the L15 reset). Radar seekers (SARH, ARH, SAM, ARM) are
+/// (&gt; 1 s stale => fresh track, the L15 reset). Radar seekers (SARH, ARH, SAM, ARM) are
 /// all-weather and pass through: the check short-circuits before the geometry
 /// (<c>!IsRadarGuided</c> first), so a radar-guided missile never pays for the cells.</para>
 ///
 /// <para><b>The fixture (mirrors <see cref="WeaponCanaryTests"/>'s harness).</b> A crossing
-/// geometry — the guidance matters: Blue (F-16) flies north, Red (MiG-29) crosses east
+/// geometry - the guidance matters: Blue (F-16) flies north, Red (MiG-29) crosses east
 /// through the shot's corridor, both pinned to their straight lines at 250 m/s (a
-/// non-maneuvering target, no countermeasures — the canary convention). The shot is
-/// force-launched (<see cref="WeaponsSystem.LaunchMissile"/> — the flyout, not the fire
+/// non-maneuvering target, no countermeasures - the canary convention). The shot is
+/// force-launched (<see cref="WeaponsSystem.LaunchMissile"/> - the flyout, not the fire
 /// gate), and both jets carry empty loadouts so the single scripted shot is the only
 /// weapon in the battle (the canary keeps the target armed for the head-on narrative;
 /// this fixture isolates one shot). The assertion style is the canary's: the shot record
-/// (<see cref="Shot"/> — outcome + closest approach), with the cloud-vs-clear
+/// (<see cref="Shot"/> - outcome + closest approach), with the cloud-vs-clear
 /// contrast pinned inside one test on identical geometry and seed.</para>
 ///
 /// <para><b>The golden is untouched:</b> no canonical scenario ships cloud cells, the gate
 /// short-circuits on <c>!IsRadarGuided</c> and on the empty cell count, and every canonical
-/// battle is clear — the H2 inertness contract extended to the weapon, verified by the
+/// battle is clear - the H2 inertness contract extended to the weapon, verified by the
 /// Slow PR gate's golden canary.</para>
 /// </summary>
 public class SeekerWeatherTests
@@ -44,7 +44,7 @@ public class SeekerWeatherTests
     private const double Tick = 0.1;
 
     // The crossing geometry: Blue flies north, Red crosses east through the corridor,
-    // 5.5 km apart at launch — inside the AIM-9X's 6 km seeker range, so once the arming
+    // 5.5 km apart at launch - inside the AIM-9X's 6 km seeker range, so once the arming
     // coast ends the seeker is in range from the start (the bootstrap read) and the shot
     // tests the flyout, not an acquisition wait.
     private static readonly Vec3 BlueStart = new(200_000, 190_000, 6_000);
@@ -55,13 +55,13 @@ public class SeekerWeatherTests
 
     // The full-coverage cell: a cloud bank over the whole engagement box (the missile's
     // corridor, the target's crossing path, the intercept region). Blue starts 5 km south
-    // of the center — outside the cell, so the block is on the missile→target ray, not on
+    // of the center - outside the cell, so the block is on the missile->target ray, not on
     // the launcher's own position.
     private static CloudCell FullCell => new(200_000, 195_000, 3_000, 3_000, 10_000);
 
     /// <summary>
     /// The clear-weather baseline: the crossing AIM-9X shot reaches the target inside the
-    /// proximity fuse gate — the guidance lead on the crossing target works, and the H3
+    /// proximity fuse gate - the guidance lead on the crossing target works, and the H3
     /// gate changes nothing when no cell is present (the empty-cell short-circuit). This
     /// is the "clear-weather baselines unchanged" half of the H3 acceptance, at the
     /// fixture level. The assertion is the fuze + the closest approach, not the hit: the
@@ -85,10 +85,10 @@ public class SeekerWeatherTests
     /// <summary>
     /// The H3 acceptance, pinned as a contrast on identical geometry and seed: the same
     /// crossing AIM-9X shot, once in clear air (it fuzes inside the gate) and once through
-    /// the cloud bank (the seeker is blinded — the missile folds no measurement, coasts
+    /// the cloud bank (the seeker is blinded - the missile folds no measurement, coasts
     /// straight, and the crossing target is no longer in front of it). The degradation is
     /// measured, not hand-picked: the cloud shot must not resolve as a hit, and its
-    /// flight-closest approach (F0's tick-sampled minimum — the honest signal for a shot
+    /// flight-closest approach (F0's tick-sampled minimum - the honest signal for a shot
     /// that never fuzes) must fall far outside the fuse gate: measured, the coasting
     /// missile misses the crossing target by ~1.8 km (flight-min 1 775 m) against the
     /// 18 m gate the clear shot fuzes inside (14 m).
@@ -104,7 +104,7 @@ public class SeekerWeatherTests
         Assert.True(clearCa < clearType.Proximity,
             $"the clear shot must fuze inside the fuse gate, got {clearCa:0} m");
 
-        // The coasting shot needs a long run to resolve (out of energy / max range — it
+        // The coasting shot needs a long run to resolve (out of energy / max range - it
         // never reaches the target, so nothing ends it early).
         var (simCloud, blueCloud, cloudType) = BuildCrossing("AIM-9X", cells: [FullCell], maxTicks: 2000);
         var cloudShot = SingleShot(simCloud, blueCloud, cloudType);
@@ -119,11 +119,11 @@ public class SeekerWeatherTests
     }
 
     /// <summary>
-    /// The radar pass-through, on the same cell: the ARH seeker is a radio instrument —
-    /// all-weather — so the AIM-120D through the identical cloud bank tracks and fuzes
+    /// The radar pass-through, on the same cell: the ARH seeker is a radio instrument -
+    /// all-weather - so the AIM-120D through the identical cloud bank tracks and fuzes
     /// exactly as in clear air (the gate short-circuits on <c>!IsRadarGuided</c> before
     /// any cell geometry). The shot must reach the target inside the fuse gate; the
-    /// terminal Pk roll's hit/miss draw is left to the seed (the canary convention —
+    /// terminal Pk roll's hit/miss draw is left to the seed (the canary convention -
     /// <see cref="WeaponCanaryTests"/>'s high-crossing test asserts the same), so the
     /// assertion is the fuze + the closest approach, not the outcome.
     /// </summary>
@@ -144,15 +144,15 @@ public class SeekerWeatherTests
 
     /// <summary>
     /// The re-acquire window: a cloud band that blocks the ray mid-flight does not kill the
-    /// shot's guidance — the missile coasts through the band (its track goes stale past the
+    /// shot's guidance - the missile coasts through the band (its track goes stale past the
     /// 1 s gap), and when the ray clears the seeker re-acquires through the existing
-    /// stale-track reset (the L15 mechanism — one policy source, the B1 lesson) and guidance
+    /// stale-track reset (the L15 mechanism - one policy source, the B1 lesson) and guidance
     /// resumes. Pinned by tracing the missile's own track freshness every tick: the seeker
     /// tracks (fresh) -- the band blinds it (stale) -- the clear ray re-acquires it (fresh
     /// again, sustained over a window, not a one-tick fluke).
     ///
     /// <para>The outcome after re-acquisition is deliberately <b>not</b> pinned: whether the
-    /// re-acquired shot still fuzes depends on the band's placement — at this placement the
+    /// re-acquired shot still fuzes depends on the band's placement - at this placement the
     /// missile re-enters the cloud while turning onto the terminal leg and goes blind again
     /// (a realistic outcome, but a geometry artifact, and the canary philosophy says never
     /// pin an artifact). The mechanism is the pin; the band cell is a mid-course obstacle,
@@ -163,9 +163,9 @@ public class SeekerWeatherTests
     {
         // A band cell on the missile's mid-course corridor: the early ray (the target still
         // far north-east) passes clear of it, the mid-course ray clips it, and the late ray
-        // (the missile closed, the ray flattened above the band) is clear again — a bounded
+        // (the missile closed, the ray flattened above the band) is clear again - a bounded
         // block window around mid-course, not the whole engagement. (The trace starts with
-        // no-track: the missile's first ~1.3 s is the arming coast — the seeker activates
+        // no-track: the missile's first ~1.3 s is the arming coast - the seeker activates
         // after the boost phase, the existing behaviour.)
         var band = new CloudCell(201_000, 194_200, 700, 3_000, 10_000);
 
@@ -180,7 +180,7 @@ public class SeekerWeatherTests
             trace.Add((t, gap));
         });
 
-        SingleShot(sim, blue, type); // the shot resolves — the fixture runs to a conclusion
+        SingleShot(sim, blue, type); // the shot resolves - the fixture runs to a conclusion
 
         var freshEarly = trace.Any(x => x.StaleGap < 1.0);
         var staleMid = trace.Any(x => x.StaleGap > 1.0);
@@ -207,7 +207,7 @@ public class SeekerWeatherTests
 
     /// <summary>
     /// The determinism twin: the same cloud-blocked fixture run twice at the same seed
-    /// resolves identically — the new gate consumes no RNG (the occlusion predicate is pure
+    /// resolves identically - the new gate consumes no RNG (the occlusion predicate is pure
     /// geometry) and the coast/re-acquire path it opens is the existing deterministic one.
     /// </summary>
     [Fact]
@@ -259,7 +259,7 @@ public class SeekerWeatherTests
                         Point = BlueStart + Vec3.FromHeading(BlueHeading) * 100_000 },
                     Skill = 0.55, Count = 1,
                     // Both jets carry empty loadouts: the launcher cannot fire (the shot is
-                    // scripted), the target carries no return shot and no flares/chaff —
+                    // scripted), the target carries no return shot and no flares/chaff -
                     // the fixture isolates the one scripted shot.
                     Loadout = new Loadout(0, 0, 0),
                 },
@@ -310,7 +310,7 @@ public class SeekerWeatherTests
     private static string DescribeRuns(List<(double Time, double StaleGap)> trace)
     {
         // The trace grouped into runs by seeker state (no-track / fresh / stale) with time
-        // ranges — the compact form that reads in an assertion message.
+        // ranges - the compact form that reads in an assertion message.
         if (trace.Count == 0) return "(empty)";
         var runs = new List<string>();
         var runStart = trace[0].Time;

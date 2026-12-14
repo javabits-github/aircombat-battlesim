@@ -58,7 +58,7 @@ public class ScenarioTests
                 new()
                 {
                     Name = "Viper", Faction = Faction.Blue, Model = model,
-                    // No Loadout — the aircraft must carry the airframe's default weapons.
+                    // No Loadout - the aircraft must carry the airframe's default weapons.
                     Start = new Vec3(5_000, 5_000, 8_000),
                     Count = 1,
                 },
@@ -77,7 +77,7 @@ public class ScenarioTests
     public void Build_Uses_The_Explicit_Loadout_When_Provided()
     {
         // The airframe's default is 500/3/1/2, but the squadron overrides it with a
-        // special loadout — the override must win, not the airframe default.
+        // special loadout - the override must win, not the airframe default.
         var model = ModelWithWeapons(gunAmmo: 500, ir: 3, sarh: 1, arh: 2);
         var scenario = new Scenario
         {
@@ -116,14 +116,14 @@ public class ScenarioTests
                     Name = "Top", Faction = Faction.Blue, Model = model,
                     Start = new Vec3(5_000, 5_000, 8_000),
                     Count = 1,
-                    Skill = 1.0, // top skill → reacts in ~1 s
+                    Skill = 1.0, // top skill -> reacts in ~1 s
                 },
                 new()
                 {
                     Name = "Poor", Faction = Faction.Red, Model = model,
                     Start = new Vec3(30_000, 30_000, 8_000),
                     Count = 1,
-                    Skill = 0.0, // poor skill → reacts in ~3 s
+                    Skill = 0.0, // poor skill -> reacts in ~3 s
                 },
             },
         };
@@ -133,7 +133,7 @@ public class ScenarioTests
         var poor = sim.Aircraft.First(a => a.Faction == Faction.Red);
 
         // ReactionTime = clamp(3.0 - skill * 2.0, 1.0, 3.0): a top-skill pilot (1.0)
-        // reacts in 1.0 s, a poor one (0.0) in 3.0 s — the top pilot reacts 3× faster.
+        // reacts in 1.0 s, a poor one (0.0) in 3.0 s - the top pilot reacts 3x faster.
         Assert.Equal(1.0, sim.GetPilot(top.Id)!.ReactionTime, 3);
         Assert.Equal(3.0, sim.GetPilot(poor.Id)!.ReactionTime, 3);
     }
@@ -191,7 +191,7 @@ public class ScenarioTests
         Assert.Empty(sim.GroundUnits);
         Assert.Empty(sim.Ships);
 
-        // The WWII era area (20×20 km) and its North Atlantic geo frame.
+        // The WWII era area (20x20 km) and its North Atlantic geo frame.
         Assert.Equal(Era.WorldWarTwo, sim.Area.Era);
         Assert.Equal(20_000, sim.Area.Width, 3);
         Assert.Equal(20_000, sim.Area.Depth, 3);
@@ -230,7 +230,7 @@ public class ScenarioTests
         Assert.Equal(6, sim.GroundUnits.Count);
         Assert.Equal(2, sim.Ships.Count);
 
-        // The cold-war era area (60×60 km) and its North Sea geo frame.
+        // The cold-war era area (60x60 km) and its North Sea geo frame.
         Assert.Equal(Era.ColdWar, sim.Area.Era);
         Assert.Equal(60_000, sim.Area.Width, 3);
         Assert.Equal(60_000, sim.Area.Depth, 3);
@@ -238,7 +238,7 @@ public class ScenarioTests
 
     // --- WithArea placement scaling --------------------------------------------
 
-    /// <summary>A 400×400 km (10× the modern era default) flat map with corner bases.</summary>
+    /// <summary>A 400x400 km (10x the modern era default) flat map with corner bases.</summary>
     private static BattleArea BigMap() => new()
     {
         Name = "Big",
@@ -268,14 +268,14 @@ public class ScenarioTests
             },
         };
 
-        // An 800×800 map is 2× the modern era default (400×400), so the placement scales 2×.
+        // An 800x800 map is 2x the modern era default (400x400), so the placement scales 2x.
         var a = scenario.WithArea(new BattleArea
         {
             Name = "Bigger", Era = Era.Modern, Width = 800_000, Depth = 800_000,
             BlueBase = new Vec3(80_000, 80_000, 0), RedBase = new Vec3(720_000, 720_000, 0),
         }).Build().Aircraft[0];
 
-        // The placement scales 2× to the 800×800 map (X and Y), but the altitude (Z) is
+        // The placement scales 2x to the 800x800 map (X and Y), but the altitude (Z) is
         // left unchanged.
         Assert.Equal(10_000, a.Pos.X, 3);
         Assert.Equal(10_000, a.Pos.Y, 3);
@@ -301,7 +301,7 @@ public class ScenarioTests
             },
         };
 
-        // A 400×400 map matches the modern era default, so the placements are unchanged.
+        // A 400x400 map matches the modern era default, so the placements are unchanged.
         var a = scenario.WithArea(new BattleArea
         {
             Name = "Default", Era = Era.Modern, Width = 400_000, Depth = 400_000,
@@ -316,14 +316,14 @@ public class ScenarioTests
     [Fact]
     public void WithArea_Does_Not_Double_Scale_An_Already_Scaled_Scenario()
     {
-        // ModernBattle(scale: 10) places its squadrons for a 4000×4000 box (10× the 400 km
-        // era default) and sets its area to match, so applying a 400×400 map scales them
-        // down proportionally once — not double-scaled out of bounds, and not left
+        // ModernBattle(scale: 10) places its squadrons for a 4000x4000 box (10x the 400 km
+        // era default) and sets its area to match, so applying a 400x400 map scales them
+        // down proportionally once - not double-scaled out of bounds, and not left
         // clustered in one corner (the original bug).
         var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
         var sim = Scenarios.ModernBattle(roster, scale: 10).WithArea(BigMap()).Build();
 
-        // Blue stays in the SW half and Red in the NE half — not double-scaled out of
+        // Blue stays in the SW half and Red in the NE half - not double-scaled out of
         // bounds, and not left clustered in one corner (the original bug).
         const double center = 200_000;
         Assert.All(sim.Aircraft.Where(a => a.Faction == Faction.Blue),

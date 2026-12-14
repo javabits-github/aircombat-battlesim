@@ -51,7 +51,7 @@ internal enum PendingKind
     /// <summary>Return to base (fuel below the distance-aware bingo level).</summary>
     Rtb,
     /// <summary>
-    /// Divert to a friendly tanker for aerial refueling (K1) — the fuel emergency's
+    /// Divert to a friendly tanker for aerial refueling (K1) - the fuel emergency's
     /// alternative to RTB when a tanker is within the diversion range. The decision
     /// carries the tanker's id; it is re-validated as "still fuel-critical and the
     /// tanker still alive".
@@ -62,11 +62,11 @@ internal enum PendingKind
     /// <summary>Disengage to <see cref="PilotState.Reform"/> (the attack no longer makes sense).</summary>
     Disengage,
     /// <summary>
-    /// A generic resume transition (Loiter→Engage leader resume, Reform→Engage/Loiter,
-    /// Escort→Loiter): re-validated as "we have not already moved on".
+    /// A generic resume transition (Loiter->Engage leader resume, Reform->Engage/Loiter,
+    /// Escort->Loiter): re-validated as "we have not already moved on".
     /// </summary>
     StateChange,
-    /// <summary>Start a combat maneuver (combat spread, break, scissors, Thach weave, …).</summary>
+    /// <summary>Start a combat maneuver (combat spread, break, scissors, Thach weave, ...).</summary>
     Maneuver,
 }
 
@@ -118,7 +118,7 @@ internal readonly struct PendingDecision
 /// writes control commands that the flight model resolves against physical limits.
 ///
 /// Crucially, the pilot only knows about the world through its <see cref="Aircraft.Contacts"/>
-/// (the sensor picture) — it has no god view. Skill (0..1) shapes reaction time, aim,
+/// (the sensor picture) - it has no god view. Skill (0..1) shapes reaction time, aim,
 /// evasion and countermeasure timing.
 ///
 /// <para>The pilot is the tactics <b>orchestrator</b>: the state machine, the per-tick
@@ -144,7 +144,7 @@ public sealed class Pilot
     /// field initializer, where <c>this</c> is unavailable) and holds a reference back to
     /// this pilot to read its live <see cref="State"/> / <see cref="Aircraft"/> /
     /// <see cref="Squadron"/>. The init properties are set after the constructor body runs,
-    /// but the collaborators only store the reference here — they read them at call time,
+    /// but the collaborators only store the reference here - they read them at call time,
     /// once the pilot is fully constructed.
     /// </summary>
     public Pilot()
@@ -160,7 +160,7 @@ public sealed class Pilot
     /// 1.0 = fire as soon as the target is in envelope (the full launch range); a lower
     /// value (e.g. 0.9) makes the pilot wait until the target is closer (90% of the launch
     /// range) before firing, trading reach for a better shot. Per-pilot so different pilots
-    /// can be more or less aggressive — a leader may fire at the edge of the envelope while
+    /// can be more or less aggressive - a leader may fire at the edge of the envelope while
     /// a wingman waits for a closer, higher-probability shot.
     /// </summary>
     public double LaunchRangePct { get; init; } = 1.0;
@@ -170,7 +170,7 @@ public sealed class Pilot
     /// missile may be launched (0..1). 1.0 = no extra gate (the missile's own launch
     /// range governs); a lower value (e.g. 0.9) makes the pilot wait until the contact is
     /// within 90% of the pilot's own (weather-adjusted) radar range before firing a
-    /// radar-guided missile — a target at the edge of the sensor picture is easy to lose,
+    /// radar-guided missile - a target at the edge of the sensor picture is easy to lose,
     /// so the pilot waits for it to be well inside the picture. IR missiles are
     /// unaffected. Per-pilot so different pilots can be more or less conservative.
     /// </summary>
@@ -179,8 +179,8 @@ public sealed class Pilot
     /// <summary>
     /// The pilot's reaction time (seconds): the delay between *perceiving* a new tactical
     /// situation (a new inbound missile, a tracking SAM, a target entering the weapon
-    /// envelope, a head-on aircraft, …) and *acting* on it. Models human reaction/response
-    /// time — a pilot does not snap to a new threat the same tick it appears.
+    /// envelope, a head-on aircraft, ...) and *acting* on it. Models human reaction/response
+    /// time - a pilot does not snap to a new threat the same tick it appears.
     ///
     /// <para>Only <b>discrete</b> decisions are delayed (state transitions, maneuver starts,
     /// the SAM break-away). <b>Continuous</b> safety responses (terrain-avoidance pull-up,
@@ -191,17 +191,17 @@ public sealed class Pilot
     ///
     /// <para>The delay is <b>scaled per decision kind</b> (see <see cref="ReactionDelay"/>):
     /// trained reflexes are much faster than deliberate tactical decisions. A missile-approach
-    /// warning to break is a reflex (25% of this value → 0.25–0.75 s for the 1–3 s range),
+    /// warning to break is a reflex (25% of this value -> 0.25-0.75 s for the 1-3 s range),
     /// a SAM break-away is 35%, and everything else (attack entry/disengage, RTB, a new
-    /// maneuver) uses the full value. A 1–3 s "reaction" to an inbound missile would be
-    /// physically absurd: at 250 m/s closure it is 250–750 m of fly-out, often inside the
+    /// maneuver) uses the full value. A 1-3 s "reaction" to an inbound missile would be
+    /// physically absurd: at 250 m/s closure it is 250-750 m of fly-out, often inside the
     /// missile's lethal envelope.</para>
     ///
     /// <para>Defaults to <c>0</c> (no delay) so a directly-constructed pilot behaves exactly
-    /// as before; <see cref="Scenario.Build"/> derives a skill-scaled 1–3 s value for real
+    /// as before; <see cref="Scenario.Build"/> derives a skill-scaled 1-3 s value for real
     /// battles (a top-skill pilot reacts in ~1 s, a poor one in ~3 s). The base value is a
     /// pure function of skill; at arm time the gate stretches it by the workload factor
-    /// (T3.1b) and the reaction-time variance (T3.1c) — both deterministic for a given
+    /// (T3.1b) and the reaction-time variance (T3.1c) - both deterministic for a given
     /// seed, so the battle stays reproducible.</para>
     /// </summary>
     public double ReactionTime { get; init; } = 0.0;
@@ -217,9 +217,9 @@ public sealed class Pilot
     /// <summary>The combat maneuver currently being executed (None if none active).</summary>
     public ManeuverKind ActiveManeuver => _maneuver;
     /// <summary>
-    /// Whether the pilot is unconscious (G-LOC, T3.1a) — blacked out under sustained high
+    /// Whether the pilot is unconscious (G-LOC, T3.1a) - blacked out under sustained high
     /// g and out of control. While unconscious the pilot flies level flight only: no
-    /// tactics, no reaction gate, no safety overrides — until the load drops and the pilot
+    /// tactics, no reaction gate, no safety overrides - until the load drops and the pilot
     /// regains consciousness.
     /// </summary>
     public bool IsUnconscious => _physiology.IsUnconscious;
@@ -260,12 +260,12 @@ public sealed class Pilot
     /// </summary>
     public double RollCommand { get; private set; }
 
-    // --- M1: the manual-flight seam (frontend-shared-core § M1) ---------------------------------
+    // --- M1: the manual-flight seam (frontend-shared-core section M1) ---------------------------------
 
     private ManualInput? _manual;
     // The player's weapon / countermeasure / selection commands queued between ticks; the
     // sim snapshots them into the input log at the tick start, and the manual pilot path
-    // executes (and clears) them once per tick — a fixed execution point, so the input log
+    // executes (and clears) them once per tick - a fixed execution point, so the input log
     // replays the session. No RNG.
     private readonly List<ManualCommandKind> _manualCommands = new();
 
@@ -274,14 +274,14 @@ public sealed class Pilot
     /// collaborators are bypassed for this jet: the player's <see cref="ManualInput"/> feeds
     /// the flight model through the same channels the AI's commands do
     /// (<see cref="TurnCommand"/> / <see cref="ClimbCommand"/> / <see cref="RollCommand"/> /
-    /// throttle / afterburner), and no AI decision touches the jet — no evasion stealing the
+    /// throttle / afterburner), and no AI decision touches the jet - no evasion stealing the
     /// stick mid-missile-break, no auto-launches, no SEAD / bomb / anti-ship side actions,
     /// no radio, no G-LOC / SA / reaction gating (the player is the pilot; the flight
-    /// model's own rules — stall, terrain, fuel, weapons expiry — apply exactly as they do to
+    /// model's own rules - stall, terrain, fuel, weapons expiry - apply exactly as they do to
     /// an AI jet). Takeover supersedes the AI's in-flight work, exactly as a new order does:
     /// an in-flight maneuver ends and any pending reaction-gated decision is freed. Setting
     /// it back to null releases the jet to the AI (pending manual commands are dropped; the
-    /// battle's input log records the release, so the session replays). Null = AI-driven —
+    /// battle's input log records the release, so the session replays). Null = AI-driven -
     /// the default; every existing battle is unchanged.
     /// </summary>
     public ManualInput? Manual
@@ -297,7 +297,7 @@ public sealed class Pilot
             }
             else
             {
-                // Taken over: supersede the AI's in-flight work (the OnNewOrder discipline —
+                // Taken over: supersede the AI's in-flight work (the OnNewOrder discipline -
                 // a maneuver in flight ends, a pending decision is freed; both are inert).
                 ClearManeuver();
                 _physiology.ClearGate();
@@ -306,18 +306,18 @@ public sealed class Pilot
     }
 
     /// <summary>
-    /// The player's selected target (M1 — the weapon seam's aim point): the id of the
+    /// The player's selected target (M1 - the weapon seam's aim point): the id of the
     /// contact the gun / Fox commands fire at, cycled with <see cref="ManualCommandKind.CycleTarget"/>.
-    /// Null = nothing selected. The AI's own target (<see cref="TargetId"/>) is untouched —
+    /// Null = nothing selected. The AI's own target (<see cref="TargetId"/>) is untouched -
     /// a manual jet has no AI target.
     /// </summary>
     public int? SelectedTargetId { get; private set; }
 
     /// <summary>
-    /// Queue a player weapon / countermeasure / selection command for the next tick (M1 —
+    /// Queue a player weapon / countermeasure / selection command for the next tick (M1 -
     /// the weapon/command seam). Commands execute at a fixed point of the tick (the manual
     /// pilot path), against the jet's honest contact picture, through the same weapon gates
-    /// the AI's shots use — a command outside the envelope simply does not fire, and the
+    /// the AI's shots use - a command outside the envelope simply does not fire, and the
     /// AI's launch cooldowns do not apply (the gate is the limit, not the AI's discipline).
     /// Every queued command lands in the battle's input log, so the session replays. A
     /// no-op while the jet is AI-driven (the seam is for manual jets only).
@@ -329,7 +329,7 @@ public sealed class Pilot
     }
 
     /// <summary>
-    /// The commands queued for this tick, in queue order — read by the battle's input-log
+    /// The commands queued for this tick, in queue order - read by the battle's input-log
     /// snapshot at the tick start (before the pilots step executes them). Internal.
     /// </summary>
     internal IReadOnlyList<ManualCommandKind> PendingManualCommands => _manualCommands;
@@ -344,7 +344,7 @@ public sealed class Pilot
     // then goes dark. The window bridges the 3 s coast gap of the RWR picture (a track
     // coasts for up to 3 s after its last fix): without it the jammer would blink off in
     // the coast gap and let the enemy radar re-acquire unjammed. A pure function of the
-    // warning history and dt — no RNG, so the battle stays deterministic.
+    // warning history and dt - no RNG, so the battle stays deterministic.
     private double _jammerHold;
     // How long (s) the pilot keeps the jammer on after the last radar warning.
     private const double JammerHoldTime = 5.0;
@@ -360,10 +360,10 @@ public sealed class Pilot
     private Vec3 _maneuverRefVel;
     private int _maneuverSide;
     private double _maneuverTime;
-    // The BFM state at the maneuver's first tick — the geometry it was started against,
+    // The BFM state at the maneuver's first tick - the geometry it was started against,
     // which the exit rules measure the change from (T2.5c).
     private BfmState _maneuverStart;
-    // Whether this maneuver was started by the defensive trigger (T2.5d) — the reference
+    // Whether this maneuver was started by the defensive trigger (T2.5d) - the reference
     // is an aircraft in our rear hemisphere, not an inbound missile. The scissors family's
     // exit rule uses this to apply the trigger-complement exit only in that context (a
     // missile on the side keeps the pure swing-around exit, so a just-behind-the-beam
@@ -386,37 +386,37 @@ public sealed class Pilot
     // Weapon-employment layer (B2: split into <see cref="PilotWeaponEmployment"/>). The
     // launch envelope (the no-escape zone + the aspect / track-quality / sensor-range /
     // data-link gates), the missile choice, the launch cooldown + the post-launch crank
-    // (T2.1c), and the side actions — SEAD (T3.2(c)), the C5 bomb release, and the I2
-    // anti-ship strike — live there; the pilot keeps the Attack
+    // (T2.1c), and the side actions - SEAD (T3.2(c)), the C5 bomb release, and the I2
+    // anti-ship strike - live there; the pilot keeps the Attack
     // branch (DoAttack) that asks for the shot and flies the post-launch spread, and the
     // InWeaponEnvelope read-through the state machine uses to decide whether a target is
     // worth attacking.
     private readonly PilotWeaponEmployment _weapons;
     // Evasion layer (B2: split into <see cref="PilotEvasion"/>). The inbound-missile
-    // evasion (DoEvade — the maneuver selection for the situation, the F-pole estimate from
+    // evasion (DoEvade - the maneuver selection for the situation, the F-pole estimate from
     // the MAW's picture, and the hard-break fallback) and the head-on defense
-    // (HeadOnAircraft / DoThachWeave) live there; the pilot keeps the tactics — the
-    // missile-inbound branch, the gated SAM break-away, and the evade exit — and the
+    // (HeadOnAircraft / DoThachWeave) live there; the pilot keeps the tactics - the
+    // missile-inbound branch, the gated SAM break-away, and the evade exit - and the
     // maneuver execution the layer drives.
     private readonly PilotEvasion _evasion;
-    // The maneuver that began this tick (set in StartManeuver on the rising edge — the
-    // maneuver was None before — and cleared each tick in Update). Drives the Maneuver
+    // The maneuver that began this tick (set in StartManeuver on the rising edge - the
+    // maneuver was None before - and cleared each tick in Update). Drives the Maneuver
     // event so a maneuver is logged once when it starts, not every tick it runs. No RNG,
     // so it never shifts the sim's RNG sequence (the battle dynamics are unchanged).
     private ManeuverKind? _maneuverStartedThisTick;
     // Whether the current target was within visual range last tick. The pre-engagement
     // combat spread (the element getting into position for the close-in fight) fires on the
-    // rising edge into WVR — a pilot spreads once when the merge begins, not every tick it
+    // rising edge into WVR - a pilot spreads once when the merge begins, not every tick it
     // is inside visual range. No RNG.
     private bool _wasInVisualRange;
     // The tanker the pilot is diverting to (K1): latched when the Refuel decision applies
     // (the decision carries it), cleared when the diversion ends (top-off complete, tanker
     // gone, or the tanker has nothing left to give). The state machine tracks the tanker's
-    // live position against it — the tanker is friendly, and its tasking position is
+    // live position against it - the tanker is friendly, and its tasking position is
     // mission knowledge (the same principle as the RTB's base position). No RNG.
     private int? _refuelTankerId;
-    // The tanker's racetrack progress (K1 — RefuelTrack): the odometer of the current
-    // straight leg (m), and the turn state — the accumulated heading change (rad) since
+    // The tanker's racetrack progress (K1 - RefuelTrack): the odometer of the current
+    // straight leg (m), and the turn state - the accumulated heading change (rad) since
     // the 180° track turn began, measured from the last heading (the physics eases the
     // bank and limits the turn, so the measurement is the honest one, not the command).
     // No anchor point: the track is wherever the tanker settles into Loiter, and stale
@@ -462,7 +462,7 @@ public sealed class Pilot
 
     private PilotState EnterEngage(BattleSimulation sim)
     {
-        // K1: a support airframe's crew takes no targets — an Engage order does not
+        // K1: a support airframe's crew takes no targets - an Engage order does not
         // turn an AWACS or a tanker into a fighter. It holds its station (Loiter)
         // instead; the acquisition gate in AcquireTarget keeps the discipline for
         // every other path (the Loiter leader resume, DoEngage's re-acquisition).
@@ -475,7 +475,7 @@ public sealed class Pilot
         {
             // Q4: adopt the ordered target only if we actually hold a contact on it. With the IFF
             // model off (the default) contacts are enemies-only and a dead target's track drops, so
-            // a contact implies (alive, enemy) — no truth read needed. With it on a contact may be
+            // a contact implies (alive, enemy) - no truth read needed. With it on a contact may be
             // friendly / unknown / civilian, so the squadron's ROE must also permit the target.
             var c = ContactFor(orderedId);
             if (c != null && (!sim.IffEnabled || RoeRules.Permits(Squadron.Roe, c.Identification)))
@@ -521,7 +521,7 @@ public sealed class Pilot
             return;
         }
 
-        // M1: a manual jet is the player's — the AI state machine and its collaborators
+        // M1: a manual jet is the player's - the AI state machine and its collaborators
         // (evasion, weapon employment, physiology, radio) are bypassed; the player's
         // commands ride the same channels they do (see UpdateManual).
         if (_manual is { } manual)
@@ -534,17 +534,17 @@ public sealed class Pilot
         _radio.BeginTick(); // reset the per-tick radio edges; DoAttack records this tick's actions
         _maneuverStartedThisTick = null; // reset; StartManeuver sets it if a maneuver begins
         UpdateBody(sim, dt);
-        // Emission control (T2.4b): a stealth airframe flies silent — radar off — except
+        // Emission control (T2.4b): a stealth airframe flies silent - radar off - except
         // while actually attacking, when the pilot turns it on to get a fire-control fix
         // and launch. Non-stealth airframes keep the radar on at all times (the
         // expression is a no-op for them). I1: a jet whose radar subsystem is lost stays
-        // dark whatever the discipline says — the radar is gone, not off-duty (the SARH
+        // dark whatever the discipline says - the radar is gone, not off-duty (the SARH
         // illumination coupling reads this flag, so a radar-dead launcher also strands
         // its in-flight SARH missiles). The sensors, the RWR picture, and the jammer
         // gate read this with a one-tick lag (they run earlier in the tick), the same
         // deliberate-lag pattern as the jammer read.
         a.RadarOn = a.RadarServiceable && (!a.Model.Stealth || State == PilotState.Attack);
-        // Jammer scheduling (T3.2(b)): the pilot drives the jammer — it transmits while
+        // Jammer scheduling (T3.2(b)): the pilot drives the jammer - it transmits while
         // a radar threat is present (an RWR alert, a ground-RWR alert, or an inbound
         // missile) and keeps transmitting for a quiet window after the last warning,
         // then goes dark. The EW suite applies the emission discipline on top (a silent
@@ -559,53 +559,53 @@ public sealed class Pilot
                      || (ew?.InboundMissile ?? null) != null;
         _jammerHold = threat ? JammerHoldTime : Math.Max(0.0, _jammerHold - dt);
         a.JammerOn = a.Model.JammerRange > 0 && _jammerHold > 0;
-        // SEAD (T3.2(c)): a side action — if the RWR reports a ground emitter tracking us and
+        // SEAD (T3.2(c)): a side action - if the RWR reports a ground emitter tracking us and
         // we carry an ARM, launch one at it (per-emitter cooldown). It does not change the
         // pilot's state or target; the air task continues. Runs even mid-engagement, like a
         // real SEAD aircraft that carries ARMs alongside its air-to-air load.
         _weapons.TrySead(sim);
-        // C5 (DEAD): the bomb side action — if we carry bombs and the ballistic release
+        // C5 (DEAD): the bomb side action - if we carry bombs and the ballistic release
         // solution lands one on a radar-detected ground target, release it (per-target
         // cooldown). Like SEAD it does not change the pilot's state or target: a strike
         // package that happens to fly over its target releases; it does not break off the
         // mission to aim.
         _weapons.TryBomb(sim);
-        // I2 (the naval strike): the anti-ship side action — if we carry an AShM and the
+        // I2 (the naval strike): the anti-ship side action - if we carry an AShM and the
         // radar holds an enemy ship inside the launch envelope, fire one at it (per-ship
         // cooldown). Like the other side actions it does not change the pilot's state or
         // target: a strike package that detects its target shoots; the air task continues.
         _weapons.TryAntiShip(sim);
         // If the jet left the Rtb state mid-flare-down (e.g. an inbound missile triggered
-        // an evade), cancel the landing so the terrain-avoidance pull-up is restored — a
+        // an evade), cancel the landing so the terrain-avoidance pull-up is restored - a
         // jet that is not on a controlled approach must not be allowed to reach the ground.
         if (State != PilotState.Rtb)
             a.Landing = false;
         _radio.Call(sim, prevState);
-        // Maneuver: a maneuver began this tick (rising edge) → log it once.
+        // Maneuver: a maneuver began this tick (rising edge) -> log it once.
         if (_maneuverStartedThisTick is { } m)
             sim.RaiseEvent(SimEventType.Maneuver, $"{a.Callsign} begins {m}");
         _radio.EndTick(a); // remember last tick's values for next tick's edge detection
     }
 
-    // --- M1: the manual-flight path (frontend-shared-core § M1) ---------------------------------
-    // The player's jet: the AI state machine and its collaborators are bypassed entirely —
+    // --- M1: the manual-flight path (frontend-shared-core section M1) ---------------------------------
+    // The player's jet: the AI state machine and its collaborators are bypassed entirely -
     // the commands below ride the same channels the AI's decisions write, so the flight
     // model (tick step 7) flies the jet through the identical physics path (weather, terrain,
     // stall, fuel). What is deliberately NOT here: evasion (it must not steal the stick
     // mid-missile-break), weapon employment (no auto-launches, no SEAD / bomb / anti-ship
-    // side actions — PilotWeaponEmployment stays silent on the player's jet), the reaction
+    // side actions - PilotWeaponEmployment stays silent on the player's jet), the reaction
     // gate and G-LOC / SA (the player is the pilot), and the radio (no AI-style calls).
 
     /// <summary>
     /// One tick of manual flight: apply the player's commands to the control channels, keep
     /// the emission discipline (the radar lives or dies with its subsystem; the jammer stays
-    /// warning-driven — emission discipline, not stick control), and execute the tick's
+    /// warning-driven - emission discipline, not stick control), and execute the tick's
     /// queued weapon / countermeasure / selection commands.
     /// </summary>
     private void UpdateManual(BattleSimulation sim, ManualInput input, double dt)
     {
         var a = Aircraft;
-        // The player's flight commands — the same channels FlightModel.Step reads.
+        // The player's flight commands - the same channels FlightModel.Step reads.
         TurnCommand = input.Turn;
         ClimbCommand = input.Climb;
         RollCommand = input.Roll;
@@ -615,18 +615,18 @@ public sealed class Pilot
         // flare-down (the AI's Rtb flow set that flag; the player has the stick now).
         a.Landing = false;
         // Emission: the player's jet transmits while its radar is serviceable (M1 carries
-        // no emission-control command — the AI's stealth discipline is an AI decision; the
+        // no emission-control command - the AI's stealth discipline is an AI decision; the
         // subsystem-damage rules (I1 / T4.3(c)) still apply: a lost radar stays dark).
         a.RadarOn = a.RadarServiceable;
         // Jammer scheduling stays warning-driven (the same semi-automatic defense the AI
-        // path runs — a pure function of the warning history and dt, no RNG).
+        // path runs - a pure function of the warning history and dt, no RNG).
         var ew = sim.GetEwSuite(a.Id);
         var threat = (ew?.RwrAlert ?? false) || (ew?.GroundRwrAlert ?? false)
                      || (ew?.InboundMissile ?? null) != null;
         _jammerHold = threat ? JammerHoldTime : Math.Max(0.0, _jammerHold - dt);
         a.JammerOn = a.Model.JammerRange > 0 && _jammerHold > 0;
         // The player's commands for this tick (the input log already snapshotted them at
-        // the tick start — the sim's SnapshotInputs).
+        // the tick start - the sim's SnapshotInputs).
         if (_manualCommands.Count > 0)
         {
             foreach (var kind in _manualCommands)
@@ -636,8 +636,8 @@ public sealed class Pilot
     }
 
     /// <summary>
-    /// Execute one queued player command (M1 — the weapon/command seam). Every shot rides
-    /// the same honest gates the AI's shots do — <see cref="WeaponsSystem.FireGuns"/> /
+    /// Execute one queued player command (M1 - the weapon/command seam). Every shot rides
+    /// the same honest gates the AI's shots do - <see cref="WeaponsSystem.FireGuns"/> /
     /// <see cref="WeaponsSystem.TryLaunchMissile"/> take the sensor contact estimate, so a
     /// command outside the envelope simply does not fire.
     /// </summary>
@@ -674,8 +674,8 @@ public sealed class Pilot
     }
 
     /// <summary>
-    /// The contact the player's selection points at (M1) — from the jet's own picture
-    /// (own sensors + data-link shares; honest sensing — the seam adds no vision), or null
+    /// The contact the player's selection points at (M1) - from the jet's own picture
+    /// (own sensors + data-link shares; honest sensing - the seam adds no vision), or null
     /// when nothing is selected or the selected track is gone.
     /// </summary>
     private Sensors.Contact? SelectedContact() => SelectedTargetId is { } id
@@ -684,7 +684,7 @@ public sealed class Pilot
 
     /// <summary>
     /// Advance the player's target selection through the contact picture (ascending target
-    /// id — the deterministic order the input log replays). Nothing selected → the first
+    /// id - the deterministic order the input log replays). Nothing selected -> the first
     /// contact; a selection whose track left the picture restarts at the first.
     /// </summary>
     private void CycleTarget()
@@ -702,10 +702,10 @@ public sealed class Pilot
 
     /// <summary>
     /// The first air-to-air missile type of the given Fox number the loadout carries with
-    /// rounds left (M1 — the Fox 1/2/3 selection). ARMs, bombs, and anti-ship missiles are
-    /// excluded — they are ground / surface weapons, never an air-to-air shot (the same
+    /// rounds left (M1 - the Fox 1/2/3 selection). ARMs, bombs, and anti-ship missiles are
+    /// excluded - they are ground / surface weapons, never an air-to-air shot (the same
     /// filter the AI's weapon choice carries). Ties break on launch range (longest first),
-    /// then name — deterministic for the input-log replay.
+    /// then name - deterministic for the input-log replay.
     /// </summary>
     private Weapons.MissileType? PickFox(int fox) =>
         Aircraft.Loadout.Missiles
@@ -716,20 +716,20 @@ public sealed class Pilot
             .Select(ml => ml.Type)
             .FirstOrDefault();
 
-    // --- Reaction gate (see <see cref="ReactionTime"/>) — B2: the gate lives in
+    // --- Reaction gate (see <see cref="ReactionTime"/>) - B2: the gate lives in
     // <see cref="PilotPhysiology"/> (the countdown, the pending decision, the per-kind
     // delay, the SA workload factor, and the reaction-time variance). The pilot keeps the
     // thin internal surface the tests read, plus the two tactics callbacks the gate calls
     // on expiry (<see cref="Revalidate"/> / <see cref="Apply"/> below).
 
     /// <summary>
-    /// The delay the reaction gate applies to <paramref name="kind"/> — delegates to
+    /// The delay the reaction gate applies to <paramref name="kind"/> - delegates to
     /// <see cref="PilotPhysiology.ReactionDelay"/>. Internal for tests.
     /// </summary>
     internal double ReactionDelay(PendingKind kind) => _physiology.ReactionDelay(kind);
 
     /// <summary>
-    /// The reaction-time variance factor (T3.1c) — delegates to
+    /// The reaction-time variance factor (T3.1c) - delegates to
     /// <see cref="PilotPhysiology.ReactionVariance"/>. Internal for tests.
     /// </summary>
     internal double ReactionVariance(BattleSimulation sim, PendingKind kind) =>
@@ -738,7 +738,7 @@ public sealed class Pilot
     // (ArmGate / TickGate live in <see cref="PilotPhysiology"/>; the gate calls back into
     // the pilot's Revalidate / Apply on expiry.)
 
-    // --- G-LOC (T3.1a): the pilot's physiological g-limit — B2: the model lives in
+    // --- G-LOC (T3.1a): the pilot's physiological g-limit - B2: the model lives in
     // <see cref="PilotPhysiology"/> (UpdateGLoc is called from UpdateBody; the caller
     // issues level flight while <see cref="IsUnconscious"/>). The pilot keeps the
     // read-through surface.
@@ -757,7 +757,7 @@ public sealed class Pilot
     /// </summary>
     public double GLocRecoveryTime => _physiology.GLocRecoveryTime;
 
-    // --- SA (T3.1b): situational awareness under workload — B2: the model lives in
+    // --- SA (T3.1b): situational awareness under workload - B2: the model lives in
     // <see cref="PilotPhysiology"/> (UpdateSa is called from UpdateBody, after UpdateGLoc,
     // so an unconscious pilot counts as not working; the reaction gate reads the result
     // when it arms a decision). The pilot's SituationalAwareness property reads through.
@@ -765,7 +765,7 @@ public sealed class Pilot
     /// <summary>
     /// Re-validate a pending decision against the current sensor picture: the pilot applies
     /// it only if its trigger still holds (it will not evade a missile that was destroyed
-    /// during the reaction window, nor break from a radar that stopped tracking, …).
+    /// during the reaction window, nor break from a radar that stopped tracking, ...).
     /// Called by the reaction gate in <see cref="PilotPhysiology"/> on the gate's expiry.
     /// </summary>
     internal bool Revalidate(BattleSimulation sim, PendingDecision d)
@@ -779,8 +779,8 @@ public sealed class Pilot
             PendingKind.Rtb => a.Fuel < BingoFuel(sim) || a.Integrity < AbortIntegrity || a.Subsystems.Engine <= 0, // T4.3(c): a damage abort stays warranted (integrity only falls); I1: an engine loss stays warranted (the engine does not restart)
             // K1: the tanker diversion stays warranted while the jet is still fuel-critical
             // and the tanker is still alive to receive it. If the tanker is destroyed during
-            // the reaction window the decision is dropped — the fuel trigger re-runs next
-            // tick and routes the jet home (no tanker in range → the plain RTB path).
+            // the reaction window the decision is dropped - the fuel trigger re-runs next
+            // tick and routes the jet home (no tanker in range -> the plain RTB path).
             PendingKind.Refuel =>
                 a.Fuel < BingoFuel(sim)
                 && d.TargetId is { } tid
@@ -799,7 +799,7 @@ public sealed class Pilot
         };
     }
 
-    /// <summary>Apply a (re-validated) pending decision — called by the reaction gate in
+    /// <summary>Apply a (re-validated) pending decision - called by the reaction gate in
     /// <see cref="PilotPhysiology"/> (immediately when the delay is zero, or on expiry).</summary>
     internal void Apply(BattleSimulation sim, PendingDecision d)
     {
@@ -821,7 +821,7 @@ public sealed class Pilot
                 State = PilotState.Rtb;
                 StateTime = 0;
                 TaskPoint = sim.Area.BasePosition(Squadron.Faction);
-                // T4.3(c): name the cause — the fuel call keeps its Fuel event, a damage
+                // T4.3(c): name the cause - the fuel call keeps its Fuel event, a damage
                 // abort is general information, and I1's engine loss names the glide (a
                 // dead engine burns no fuel, so the fuel call cannot be it).
                 if (a.Fuel < BingoFuel(sim))
@@ -832,7 +832,7 @@ public sealed class Pilot
                     sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} badly damaged, returning to base");
                 break;
             case PendingKind.Refuel:
-                // K1: the fuel emergency's alternative — divert to the friendly tanker
+                // K1: the fuel emergency's alternative - divert to the friendly tanker
                 // (latched; the state machine tracks its live position). The transfer
                 // itself is the refueling step; the pilot only flies the station-keeping.
                 State = PilotState.Refuel;
@@ -868,7 +868,7 @@ public sealed class Pilot
     /// Transition to <paramref name="to"/> (a discrete decision): a no-op if we are already
     /// there; held for the reaction time if the gate is busy; applied immediately if the
     /// gate is free. <paramref name="kind"/> selects the re-validation and the side effects
-    /// (TaskPoint, events, …) applied on the way in.
+    /// (TaskPoint, events, ...) applied on the way in.
     /// </summary>
     private void SetState(BattleSimulation sim, PilotState to, PendingKind kind, int? targetId = null)
     {
@@ -897,8 +897,8 @@ public sealed class Pilot
         return (site, est);
     }
 
-    // (TrySead — the SEAD side action (T3.2(c)) — and TryAntiShip — the I2 anti-ship
-    // side action — live in <see cref="PilotWeaponEmployment"/>;
+    // (TrySead - the SEAD side action (T3.2(c)) - and TryAntiShip - the I2 anti-ship
+    // side action - live in <see cref="PilotWeaponEmployment"/>;
     // the pilot's Update calls them after the state settles, so they run even mid-engagement.)
 
     /// <summary>
@@ -930,7 +930,7 @@ public sealed class Pilot
         StateTime += dt;
         _weapons.TickCooldowns(dt); // launch + post-launch-crank windows (weapon employment, B2)
         // G-LOC (T3.1a): track the pilot's g-exposure before any decision this tick.
-        // While unconscious the pilot is out of control: it flies level flight only — no
+        // While unconscious the pilot is out of control: it flies level flight only - no
         // tactics, no reaction gate (a pending decision waits for the pilot to wake), no
         // safety overrides (an unconscious pilot does not pull up; the flight model's own
         // stall dive and terrain rules still apply).
@@ -963,7 +963,7 @@ public sealed class Pilot
             {
                 // A new inbound missile is a discrete decision: hold it for the reaction
                 // time (the pilot keeps its current plan meanwhile). With ReactionTime == 0
-                // it applies immediately — the pre-delay behaviour.
+                // it applies immediately - the pre-delay behaviour.
                 _physiology.ArmGate(sim,
                     new PendingDecision(PendingKind.Evade, PilotState.Evade, State,
                         ManeuverKind.None, null, 0));
@@ -971,7 +971,7 @@ public sealed class Pilot
             if (State == PilotState.Evade)
             {
                 // X10: evade on the MAW's *estimated* position (bearing + rough range), not
-                // the missile's true position — a passive MAW cannot know the missile exactly.
+                // the missile's true position - a passive MAW cannot know the missile exactly.
                 // (The fallback to the true position only applies to a pilot-less-of-EW-suite
                 // aircraft, which the built-in scenarios never create.)
                 var estimate = ew?.InboundMissileEstimate ?? threat.Pos;
@@ -979,7 +979,7 @@ public sealed class Pilot
                 ApplyAltitudeSafety(sim); // a low evasion must not dive into the ground
                 return;
             }
-            // Gated: the pilot has not reacted yet — keep flying the current plan (fall
+            // Gated: the pilot has not reacted yet - keep flying the current plan (fall
             // through to the state machine below).
         }
 
@@ -987,7 +987,7 @@ public sealed class Pilot
         if (State == PilotState.Evade)
         {
             a.Afterburner = false;
-            // Q4: the threat persists only while we hold a contact on it — a dead or
+            // Q4: the threat persists only while we hold a contact on it - a dead or
             // out-of-range target's contact disappears, so the pilot cannot (and need not)
             // read the target's true Alive state to know the threat is gone.
             var stillThreat = TargetId is { } tid && ContactFor(tid) != null;
@@ -999,9 +999,9 @@ public sealed class Pilot
         }
 
         // Stall recovery: below stall speed the wing cannot hold the load factor, and the
-        // flight model forces a dive (ClimbRate ≤ -20) until speed recovers. The pilot
-        // can't cancel that dive directly — the pull-up command only takes effect through
-        // the climb smoothing once the stall clears — so it sets up the recovery instead:
+        // flight model forces a dive (ClimbRate <= -20) until speed recovers. The pilot
+        // can't cancel that dive directly - the pull-up command only takes effect through
+        // the climb smoothing once the stall clears - so it sets up the recovery instead:
         // wings level to maximise lift, full throttle/afterburner to maximise thrust.
         // (At altitude the afterburner from other states usually recovers speed first, so
         // this only fires low down, where the forced dip must not reach the ground.)
@@ -1021,7 +1021,7 @@ public sealed class Pilot
         //    X10: the pilot uses the RWR's *estimated* emitter position (a bearing + rough
         //    range, not the site's true position) for the break-away direction and the
         //    envelope check. Only the missile's launch range comes from intel (a known
-        //    weapon spec) — the position is the RWR's own coarse measurement.
+        //    weapon spec) - the position is the RWR's own coarse measurement.
         //    The break-away is a discrete decision: on its rising edge (RWR alerting +
         //    inside the envelope) it is held for the reaction time and the pilot keeps its
         //    current plan; once engaged it is a continuous command issued every tick while
@@ -1043,7 +1043,7 @@ public sealed class Pilot
                 ApplyAltitudeSafety(sim); // a low break-away must not reach the ground
                 return;
             }
-            // Gated: the pilot has not reacted yet — keep flying the current plan (fall
+            // Gated: the pilot has not reacted yet - keep flying the current plan (fall
             // through to the state machine below).
         }
         else
@@ -1051,36 +1051,36 @@ public sealed class Pilot
             _samBreakEngaged = false; // the RWR is quiet, or we left the envelope
         }
 
-        // 2. Return to base — fuel emergency, damage, or no weapons left (T4.3c, C1).
+        // 2. Return to base - fuel emergency, damage, or no weapons left (T4.3c, C1).
         // Fuel: the distance-aware bingo level (the fuel needed to reach base at the
         // current airspeed plus the reserve to hold on arrival; a jet far from base RTBs
         // earlier than one near it). Damage: a badly damaged airframe (Integrity below the
-        // abort threshold) ends the sortie — the attrition feed (a wounded pilot flies home
+        // abort threshold) ends the sortie - the attrition feed (a wounded pilot flies home
         // and lands instead of keeping the fight, so a faction that bleeds damage runs out
         // of fighters; the battle-end check reads a landed jet as out of the fight).
-        // Weapons (C1): a jet with no air-to-air weapons left (no missiles — anti-radiation
-        // rounds are SEAD ground weapons — and no gun rounds) has no mission in the air
-        // fight: it goes home instead of ghosting (the measured BVR residual — dry jets sat
+        // Weapons (C1): a jet with no air-to-air weapons left (no missiles - anti-radiation
+        // rounds are SEAD ground weapons - and no gun rounds) has no mission in the air
+        // fight: it goes home instead of ghosting (the measured BVR residual - dry jets sat
         // in Engage/Loiter 200+ km from base for thousands of seconds while the battle timed
         // out around them). One deferral: a pilot whose *last* shot is still in the air
-        // supports it to resolution first (the T2.1c post-launch crank — abandoning the crank
+        // supports it to resolution first (the T2.1c post-launch crank - abandoning the crank
         // while the missile flies would strand the last shot), so the trigger waits for the
         // outgoing missile to resolve. RTB is a discrete decision: held for the reaction time
         // (the pilot keeps its current plan meanwhile); with ReactionTime == 0 it applies
         // immediately.
         //
-        // K1: the fuel emergency's alternative — a jet below bingo diverts to a friendly
+        // K1: the fuel emergency's alternative - a jet below bingo diverts to a friendly
         // tanker within the diversion range instead of heading home (tanker tasking is
         // faction knowledge, the same principle as the shared ground picture), tops off,
         // and resumes its mission. Damage and weapons exhaustion keep the old path: a
-        // wounded or unarmed jet goes home, not to a tanker — and the damage RTB preempts
+        // wounded or unarmed jet goes home, not to a tanker - and the damage RTB preempts
         // a pending diversion (the gate's priority: Rtb 2 < Refuel 3).
         //
-        // K1: the weapons trigger is fighter-only — a support airframe (AWACS, tanker)
+        // K1: the weapons trigger is fighter-only - a support airframe (AWACS, tanker)
         // carries no weapons by design, so "no weapons left" is not an emergency for it:
         // its mission is the picture / the track, and it keeps flying (the fuel and
         // damage triggers still apply). Without the role gate a support jet armed an
-        // unwarranted Rtb decision every tick — rejected on expiry (its fuel and
+        // unwarranted Rtb decision every tick - rejected on expiry (its fuel and
         // integrity are fine) and re-armed forever, the same arm/reject/re-arm churn
         // that froze a receiver's state machine during K1's bring-up. Pre-K1 every
         // airframe is a Fighter, so the gate changes nothing for the existing roster.
@@ -1098,19 +1098,19 @@ public sealed class Pilot
         if ((a.Integrity < AbortIntegrity || weaponsExpended) && State != PilotState.Rtb)
             SetState(sim, PilotState.Rtb, PendingKind.Rtb);
 
-        // 2b. Engine loss (I1 — subsystem damage): the mission effect of a dead engine.
-        // The jet glides (thrust is zero — the flight model's engine factor carries it);
+        // 2b. Engine loss (I1 - subsystem damage): the mission effect of a dead engine.
+        // The jet glides (thrust is zero - the flight model's engine factor carries it);
         // the pilot decides from the energy state: base inside the glide reach
-        // (Tuning.Subsystems.GlideRatio × AGL) → head home (the gated RTB decision — it
+        // (Tuning.Subsystems.GlideRatio x AGL) -> head home (the gated RTB decision - it
         // may still crash short, the honest outcome of a good decision on imperfect
-        // physics); out of reach → eject, now (an emergency is not held for the reaction
-        // time — the jet is lost, the pilot bailed out: a mission kill, measurable in the
+        // physics); out of reach -> eject, now (an emergency is not held for the reaction
+        // time - the jet is lost, the pilot bailed out: a mission kill, measurable in the
         // log). A jet already gliding (Rtb) keeps gliding; a pilot-less jet glides and
-        // crashes — nobody is flying it.
+        // crashes - nobody is flying it.
         if (a.Subsystems.Engine <= 0 && State != PilotState.Rtb)
         {
             HandleEngineLoss(sim);
-            if (!a.Alive) return; // ejected — the jet is gone; nothing left to fly this tick
+            if (!a.Alive) return; // ejected - the jet is gone; nothing left to fly this tick
         }
 
         switch (State)
@@ -1165,7 +1165,7 @@ public sealed class Pilot
             {
                 // K1: a tanker holds its racetrack track, not a loiter circle
                 // (see RefuelTrack). Before the fighter resume logic: a tanker leader
-                // never resumes the search — EnterEngage's role gate would bounce it
+                // never resumes the search - EnterEngage's role gate would bounce it
                 // back here anyway, and re-arming that bounce every tick is churn.
                 if (a.Model.Role == AirframeRole.Tanker)
                 {
@@ -1178,7 +1178,7 @@ public sealed class Pilot
                 // transition is a discrete decision (held for the reaction time); with
                 // ReactionTime == 0 it applies immediately.
                 //
-                // K1: fighter-only — a support airframe holds its station (the
+                // K1: fighter-only - a support airframe holds its station (the
                 // EnterEngage role gate's promise: an Engage order does not turn an
                 // AWACS into a fighter). The tanker returns to its racetrack above;
                 // the AWACS keeps the slot here. Pre-K1 every airframe is a Fighter,
@@ -1242,7 +1242,7 @@ public sealed class Pilot
                 else
                 {
                     // The escorted unit is gone: a resume transition to holding station
-                    // (held for the reaction time — the pilot keeps flying its last
+                    // (held for the reaction time - the pilot keeps flying its last
                     // trajectory meanwhile); with ReactionTime == 0 it applies immediately.
                     SetState(sim, PilotState.Loiter, PendingKind.StateChange);
                 }
@@ -1259,7 +1259,7 @@ public sealed class Pilot
                 //  2. When close to the base and low, begin a controlled flare-down
                 //     (slow descent, low speed, aligned with the base).
                 //  3. On touchdown the flight model retires the jet as Landed (still
-                //     Alive — it made it home, not a loss).
+                //     Alive - it made it home, not a loss).
                 var baseTerrain = sim.Area.Terrain.HeightAt(TaskPoint.X, TaskPoint.Y);
                 var agl = a.Altitude - baseTerrain;
                 if (a.Landing)
@@ -1291,26 +1291,26 @@ public sealed class Pilot
             case PilotState.Refuel:
             {
                 // K1: divert to the friendly tanker and hold station while it offloads
-                // (the transfer itself is the refueling step — pure state, no pilot
+                // (the transfer itself is the refueling step - pure state, no pilot
                 // involvement). The jet tracks the tanker's live position: the tanker is
                 // friendly, and its tasking position is mission knowledge (the same
                 // principle as the RTB's base position). Three exits, all decided here:
-                //  - the tanker is gone → head home (the fuel emergency stands);
-                //  - the receiver is full → resume the mission through the order machinery
+                //  - the tanker is gone -> head home (the fuel emergency stands);
+                //  - the receiver is full -> resume the mission through the order machinery
                 //    (the same resume the Reform uses: a leader under an Engage order
                 //    resumes the search/intercept; wingmen hold station);
                 //  - the tanker has nothing left to give (it is at its own reserve) and
-                //    the jet is on top of it → head home; holding station for fuel that
+                //    the jet is on top of it -> head home; holding station for fuel that
                 //    will not come serves no one.
                 // The exits are idempotent under the reaction gate: a decision is
                 // armed and held for the reaction time, so this case re-runs every
-                // tick until it applies — an exit must re-arm the *same* decision
+                // tick until it applies - an exit must re-arm the *same* decision
                 // (the gate ignores a re-trigger of what is already pending and does
                 // not reset its timer) and must mutate nothing that would make the
                 // *next* tick take a different exit. The tanker id is deliberately
                 // *not* cleared here: an earlier version cleared it on the full-tank
                 // exit, and the next tick's "tanker gone" exit read the null id as a
-                // lost tanker and armed an RTB — which preempts the pending resume
+                // lost tanker and armed an RTB - which preempts the pending resume
                 // (priority 2 vs 4) and, being itself unwarranted (the jet is full),
                 // was rejected on expiry and re-armed forever: the jet held station
                 // on a full tank indefinitely, commands frozen (measured). The id is
@@ -1336,11 +1336,11 @@ public sealed class Pilot
                     SetState(sim, PilotState.Rtb, PendingKind.Rtb);
                     break;
                 }
-                // Station-keeping: the approach law (RefuelApproach) — braking-curve
+                // Station-keeping: the approach law (RefuelApproach) - braking-curve
                 // dash, then terminal station-keep on the hold point astern. The tanker
                 // flies a straight refueling track (RefuelTrack), so the rendezvous is a
                 // lead-intercept the law closes and holds; the transfer itself is the
-                // refueling step's, not the pilot's — the jet just has to hold the wake.
+                // refueling step's, not the pilot's - the jet just has to hold the wake.
                 RefuelApproach(sim, tanker, dt);
                 break;
             }
@@ -1353,7 +1353,7 @@ public sealed class Pilot
         // weave supersedes any other active maneuver and is stepped for its duration.
         // The weave is a discrete decision: it only starts while the reaction gate is free
         // (so it is delayed by the reaction time behind any pending decision). While the
-        // gate is armed the branch is skipped entirely — running it would clear the
+        // gate is armed the branch is skipped entirely - running it would clear the
         // current maneuver and leave the pilot coasting, so the pilot keeps its plan.
         if (HasLiveMate() && State != PilotState.Evade && _physiology.GateFree)
         {
@@ -1398,8 +1398,8 @@ public sealed class Pilot
     /// level the maneuver roll, so the aircraft climbs out of the ground instead of crashing
     /// into it. The turn command is left alone so any active steering (e.g. the map-boundary
     /// override) is preserved. Called from every path out of <see cref="UpdateBody"/> via
-    /// <see cref="ApplyAltitudeSafety"/> — the early-return safety states (missile inbound,
-    /// stall recovery, SAM avoidance) and the final check — so no tactical state or maneuver
+    /// <see cref="ApplyAltitudeSafety"/> - the early-return safety states (missile inbound,
+    /// stall recovery, SAM avoidance) and the final check - so no tactical state or maneuver
     /// can carry the aircraft into the terrain. Terrain is public map information (the pilot
     /// knows the map), so this is honest sensing, not a god view.
     /// </summary>
@@ -1423,7 +1423,7 @@ public sealed class Pilot
 
     /// <summary>
     /// The combat-altitude hold. A jet that has bled below the squadron's preferred combat
-    /// altitude (from the energy bleed of combat turns — a hard turn's induced drag consumes
+    /// altitude (from the energy bleed of combat turns - a hard turn's induced drag consumes
     /// the excess power that would otherwise hold height) climbs back up to it, using
     /// afterburner to recover the lost energy (a real pilot's yo-yo, at a fuel cost). This
     /// is normal energy management that keeps the fight at a realistic altitude instead of
@@ -1456,7 +1456,7 @@ public sealed class Pilot
 
     /// <summary>
     /// The "bingo" fuel level (kg): the fuel needed to reach the base at the current
-    /// airspeed plus the reserve to hold on arrival. Distance-aware — a jet far from base
+    /// airspeed plus the reserve to hold on arrival. Distance-aware - a jet far from base
     /// has a higher bingo than one near it, so it RTBs earlier. Honest: the jet's own
     /// position, airspeed, and burn model, plus the base (public map info). No RNG. Used by
     /// the RTB decision (above), the K1 tanker diversion (the fuel emergency's alternative),
@@ -1473,11 +1473,11 @@ public sealed class Pilot
 
     /// <summary>
     /// The nearest friendly tanker within the diversion range (K1), or null. Tanker
-    /// tasking is faction mission knowledge — the same principle as the RTB decision's
+    /// tasking is faction mission knowledge - the same principle as the RTB decision's
     /// base position (public map info): the tanker's station-keeping broadcast reaches
     /// the whole faction, so the diversion range is a doctrine choice
     /// (<see cref="Tuning.Refueling.DiversionRange"/>), not a sensor limit. Only fighters
-    /// divert — support airframes (AWACS, tanker) keep the plain RTB path. Excludes self
+    /// divert - support airframes (AWACS, tanker) keep the plain RTB path. Excludes self
     /// (a jet never diverts to itself) and dead/landed tankers. Iterates the battle's
     /// stable aircraft order with a strict distance improvement, so the choice is
     /// deterministic. No RNG.
@@ -1506,11 +1506,11 @@ public sealed class Pilot
     /// <summary>
     /// The mission effect of an engine loss (I1): glide home, or eject. The decision is
     /// the energy state's, deterministic (no RNG): base inside the glide reach
-    /// (<see cref="Tuning.Subsystems.GlideRatio"/> × above-ground altitude) → the gated
-    /// RTB decision (the pilot heads home under gravity — the flight model's dead-engine
+    /// (<see cref="Tuning.Subsystems.GlideRatio"/> x above-ground altitude) -> the gated
+    /// RTB decision (the pilot heads home under gravity - the flight model's dead-engine
     /// descent is worse than the clean-glide figure, so it may still crash short, the
-    /// honest outcome of a good decision on imperfect physics); out of reach → eject,
-    /// immediately (an emergency is not held for the reaction time): the jet is lost —
+    /// honest outcome of a good decision on imperfect physics); out of reach -> eject,
+    /// immediately (an emergency is not held for the reaction time): the jet is lost -
     /// <see cref="FlightModel.Destroy"/> retires it (not flying, not landed safely) and
     /// the <see cref="SimEventType.Ejected"/> event names the cause. A mission kill:
     /// measurable in the log, not a shoot-down (the weapon's Pk is not credited with it;
@@ -1525,12 +1525,12 @@ public sealed class Pilot
         if (a.DistanceTo(basePos) <= glideReach)
         {
             // Base is inside the glide reach: head home (the re-validation keeps the
-            // decision warranted — the engine does not restart).
+            // decision warranted - the engine does not restart).
             SetState(sim, PilotState.Rtb, PendingKind.Rtb);
         }
         else
         {
-            // Out of reach: eject — the jet is lost, the pilot bailed out.
+            // Out of reach: eject - the jet is lost, the pilot bailed out.
             FlightModel.Destroy(a, "ejected");
             sim.RaiseEvent(SimEventType.Ejected, $"{a.Callsign} ejected — engine failure");
         }
@@ -1538,8 +1538,8 @@ public sealed class Pilot
 
     /// <summary>
     /// The integrity level below which a pilot aborts the mission (T4.3c): a badly
-    /// damaged airframe — a missile hit that did not destroy the jet (fuze damage
-    /// 0.5–0.9) or sustained gun damage — ends the sortie. The pilot RTBs exactly like
+    /// damaged airframe - a missile hit that did not destroy the jet (fuze damage
+    /// 0.5-0.9) or sustained gun damage - ends the sortie. The pilot RTBs exactly like
     /// a fuel emergency (the same discrete decision through the reaction gate) and
     /// lands at base; a landed jet is safe but no longer flying, so the battle-end
     /// check reads it as out of the fight and attrition can decide a battle without a
@@ -1553,7 +1553,7 @@ public sealed class Pilot
 
     /// <summary>
     /// Whether a contact is within visual range (WVR): the pilot's own weather-adjusted
-    /// visual range (the same formula the sensor uses). Honest — the pilot knows its own
+    /// visual range (the same formula the sensor uses). Honest - the pilot knows its own
     /// eyes, not the target's. BFM (close-in combat maneuvers: the combat spread, the
     /// energy yo-yos) only starts at WVR / after the merge; at BVR the pilot flies a plain
     /// intercept. No RNG.
@@ -1573,7 +1573,7 @@ public sealed class Pilot
         var contact = target != null ? ContactFor(target.Id) : null;
         // Q4: the pilot knows the target only through its contact. A dead or out-of-range
         // target has no contact (a dead target's coast track drops immediately), so a lost
-        // contact means re-acquire — the pilot cannot tell death from loss; it just sees the
+        // contact means re-acquire - the pilot cannot tell death from loss; it just sees the
         // track go and looks for the next target.
         if (contact == null)
         {
@@ -1604,13 +1604,13 @@ public sealed class Pilot
                 DoAttack(sim, dt);
                 return;
             }
-            // Gated: the attack entry is held for the reaction time — keep closing on the
+            // Gated: the attack entry is held for the reaction time - keep closing on the
             // target (fall through to the closing logic below).
         }
 
         // Closing but not yet in envelope (or the attack entry is gated). BFM only starts
         // at WVR / after the merge: a pilot does not run close-in combat maneuvers beyond
-        // visual range — at BVR it flies a plain intercept.
+        // visual range - at BVR it flies a plain intercept.
         var dist = (contact.EstimatedPosition - a.Pos).Length;
         var wvr = InVisualRange(sim, contact);
 
@@ -1629,7 +1629,7 @@ public sealed class Pilot
         // Once inside visual range, shed excess speed with a high yo-yo (climb to
         // convert speed into altitude) so we don't overshoot the merge into the guns
         // envelope. The trigger (T2.5c) is the complement of the closed-loop exit: it
-        // fires only when the merge is still a problem — fast, with the energy to shed
+        // fires only when the merge is still a problem - fast, with the energy to shed
         // it, and closing hard or still far. A gentle close at guns range is not an
         // overshoot risk, so no yo-yo (and none re-starts after one exits).
         if (_maneuver == ManeuverKind.None && wvr)
@@ -1639,13 +1639,13 @@ public sealed class Pilot
                 StartManeuver(ManeuverKind.HighYoYo, contact.EstimatedPosition, 0,
                     contact.EstimatedVelocity);
             // T2.5d: aspect-aware defense. If the reference is behind us (in our rear
-            // hemisphere) and close, we are the defender — a plain pursuit of a reference
+            // hemisphere) and close, we are the defender - a plain pursuit of a reference
             // behind us orbits (both pilots chase each other and neither breaks the gun
             // solution). Run a defensive maneuver (break/scissors/extension by energy) to
             // break its solution instead. The closed loop ends it when the geometry
-            // resolves — the reference swings out of the rear hemisphere or the range opens
+            // resolves - the reference swings out of the rear hemisphere or the range opens
             // (the trigger's complement, flagged so the exit rule knows this is an aircraft
-            // threat, not an inbound missile) — and the pilot re-evaluates from there.
+            // threat, not an inbound missile) - and the pilot re-evaluates from there.
             else if (BfmController.DefenseTrigger(a, state))
                 StartManeuver(BfmController.DefensiveManeuver(a, state),
                     contact.EstimatedPosition, 0, contact.EstimatedVelocity, defense: true);
@@ -1664,9 +1664,9 @@ public sealed class Pilot
         var contact = target != null ? ContactFor(target.Id) : null;
         // Q4: the pilot knows the target only through its contact; a dead or lost target has
         // no contact, so a lost contact ends the attack (the pilot cannot tell death from
-        // loss — it just sees the track go and reforms).
+        // loss - it just sees the track go and reforms).
         // A forced transition, not a decision: the pilot cannot "wait" to lose a target it can
-        // no longer see — there is nothing left to attack. Applied immediately (not gated);
+        // no longer see - there is nothing left to attack. Applied immediately (not gated);
         // the pilot re-acquires through the normal (gated) logic from Reform.
         if (contact == null)
         {
@@ -1678,8 +1678,8 @@ public sealed class Pilot
         }
 
         var dist = (contact.EstimatedPosition - a.Pos).Length;
-        // Whether the target is within visual range (WVR / after the merge). BFM — the
-        // combat spread and the close-in energy work — only starts at WVR; at BVR the
+        // Whether the target is within visual range (WVR / after the merge). BFM - the
+        // combat spread and the close-in energy work - only starts at WVR; at BVR the
         // element flies a plain intercept. Honest: the pilot's own weather-adjusted visual
         // range, never the target's.
         var wvr = InVisualRange(sim, contact);
@@ -1688,7 +1688,7 @@ public sealed class Pilot
         // weapons aim on the sensor contact (estimated position/velocity), not truth.
         // The selection + launch machinery (the envelope gates, the cooldown, the
         // post-launch crank) lives in <see cref="PilotWeaponEmployment"/> (B2); the
-        // post-launch spread maneuver and the radio call — tactics / the pilot's edge —
+        // post-launch spread maneuver and the radio call - tactics / the pilot's edge -
         // stay here.
         var launched = _weapons.TryLaunchMissile(sim, contact, dist);
         if (launched != null)
@@ -1745,9 +1745,9 @@ public sealed class Pilot
             a.Afterburner = true;
     }
 
-    // (The evasion layer — DoEvade (the maneuver selection for the situation, the F-pole
+    // (The evasion layer - DoEvade (the maneuver selection for the situation, the F-pole
     // estimate from the MAW's picture, and the hard-break fallback) and the head-on defense
-    // (HeadOnAircraft / DoThachWeave) — lives in <see cref="PilotEvasion"/> (B2); the
+    // (HeadOnAircraft / DoThachWeave) - lives in <see cref="PilotEvasion"/> (B2); the
     // missile-inbound branch and the head-on branch above call into it. The SAM break-away
     // stays in the pilot: it is a gated EW side action wired to the reaction gate and the
     // re-validation, not a maneuver selection.)
@@ -1771,9 +1771,9 @@ public sealed class Pilot
             State is not (PilotState.Evade or PilotState.Attack))
         {
             // A new maneuver is a discrete decision: hold it for the reaction time (the
-            // pilot keeps its current plan meanwhile). The gate logic — preemption only by
+            // pilot keeps its current plan meanwhile). The gate logic - preemption only by
             // a strictly more urgent pending decision, and the same-priority rule that
-            // the pilot does not re-think a maneuver it is already committed to — lives in
+            // the pilot does not re-think a maneuver it is already committed to - lives in
             // <see cref="PilotPhysiology.HoldManeuverDecision"/>; both of its paths hold,
             // so the immediate start is skipped either way.
             _physiology.HoldManeuverDecision(kind, reference, side, refVel, defense);
@@ -1783,7 +1783,7 @@ public sealed class Pilot
     }
 
     /// <summary>
-    /// Begin running <paramref name="kind"/> without the reaction gate — for the immediate
+    /// Begin running <paramref name="kind"/> without the reaction gate - for the immediate
     /// (Evade/Attack) response maneuvers and for applying a pending (gated) maneuver on the
     /// gate's expiry. <paramref name="defense"/> marks a maneuver started by the defensive
     /// trigger (T2.5d), which the scissors family's exit rule reads.
@@ -1826,7 +1826,7 @@ public sealed class Pilot
     /// false if it just completed (and was cleared).
     ///
     /// <para>The closed loop (T2.5c): the commands come from the <see cref="BfmController"/>
-    /// on the live <see cref="BfmState"/>, not from a fixed-duration profile — the turn and
+    /// on the live <see cref="BfmState"/>, not from a fixed-duration profile - the turn and
     /// climb follow the geometry and energy each tick. The maneuver ends when its exit
     /// condition is met (the geometry/energy that triggered it no longer holds) or when the
     /// safety cap is reached; a minimum duration keeps a just-started maneuver committed so
@@ -1839,7 +1839,7 @@ public sealed class Pilot
         _maneuverTime += dt;
         var a = Aircraft;
         // A self-contained maneuver (null reference) gets a neutral reference a body-length
-        // ahead of own: the laws that use it (none do — they are wings-level) see a level,
+        // ahead of own: the laws that use it (none do - they are wings-level) see a level,
         // non-closing picture, and the state stays well-defined.
         var refPos = reference ?? a.Pos + a.Velocity;
         var state = BfmState.Of(a, refPos, refVel);
@@ -1891,7 +1891,7 @@ public sealed class Pilot
             if (matePilot is null || matePilot.ManeuverReference is null) continue;
             if (matePilot.ActiveManeuver != ManeuverKind.CombatSpread &&
                 matePilot.ActiveManeuver != ManeuverKind.OffensiveSplit) continue;
-            // Join on the mate's (estimated) reference — position *and* velocity — so the
+            // Join on the mate's (estimated) reference - position *and* velocity - so the
             // element flies the same closed-loop picture.
             StartManeuver(matePilot.ActiveManeuver, matePilot.ManeuverReference, RoleSide(),
                 matePilot.ManeuverReferenceVelocity);
@@ -1904,7 +1904,7 @@ public sealed class Pilot
     /// Pick an offensive maneuver for a guns-range attack. If a live wingman is attacking
     /// the same target, the two converge on it: a sandwich (one high, one low) when the
     /// target is above or below, a pincer (converging from opposite flanks) when it is
-    /// level — either way the defender cannot cover both. Otherwise, if a free wingman is
+    /// level - either way the defender cannot cover both. Otherwise, if a free wingman is
     /// nearby, the element runs an offensive split (each attacks from a different
     /// direction). Otherwise a solo attack: a high-side guns pass if the target is above,
     /// else a rolling attack (a high-G barrel roll when we have the energy, a plain barrel
@@ -1923,7 +1923,7 @@ public sealed class Pilot
         if (mateAttacking)
         {
             // Above/below: a sandwich (leader high, wingman low). Level: a pincer
-            // (converging from opposite flanks) — the defender cannot cover both.
+            // (converging from opposite flanks) - the defender cannot cover both.
             var kind = targetLevel ? ManeuverKind.Pincer : ManeuverKind.Sandwich;
             StartManeuver(kind, contact.EstimatedPosition,
                 Squadron.RoleOf(a) == 0 ? 1 : -1, contact.EstimatedVelocity);
@@ -1953,7 +1953,7 @@ public sealed class Pilot
     /// Pick a repositioning maneuver for reforming when the formation slot is behind us:
     /// a 180° turn is needed, so run a split S from high (dive back), an immelmann from
     /// low (climb back), or a wingover at mid altitude (hold altitude). If the slot is not
-    /// behind, no maneuver — plain navigation is the shorter way.
+    /// behind, no maneuver - plain navigation is the shorter way.
     /// </summary>
     private void SelectReformManeuver(Vec3 slot)
     {
@@ -1974,10 +1974,10 @@ public sealed class Pilot
         Aircraft.Contacts.FirstOrDefault(c => c.TargetId == targetId);
 
     /// <summary>
-    /// Whether a contact is inside any weapon envelope — delegates to
+    /// Whether a contact is inside any weapon envelope - delegates to
     /// <see cref="PilotWeaponEmployment.InWeaponEnvelope"/> (B2: the envelope machinery
-    /// — the no-escape zone and the aspect / track-quality / sensor-range / data-link
-    /// gates, and the missile choice — lives in the weapon-employment layer). The state
+    /// - the no-escape zone and the aspect / track-quality / sensor-range / data-link
+    /// gates, and the missile choice - lives in the weapon-employment layer). The state
     /// machine reads this to decide whether a target is worth attacking.
     /// </summary>
     private bool InWeaponEnvelope(Contact c) => _weapons.InWeaponEnvelope(c);
@@ -1985,19 +1985,19 @@ public sealed class Pilot
     /// <summary>
     /// Acquire a target from the sensor picture: prefer the squadron leader's current
     /// target if it is detected, otherwise the best (highest-quality) detected target.
-    /// Only contacts actually seen by the sensors are eligible — no god view; with the
+    /// Only contacts actually seen by the sensors are eligible - no god view; with the
     /// IFF model on, the squadron's ROE also gates which identifications are engaged.
     /// </summary>
     private Aircraft? AcquireTarget(BattleSimulation sim)
     {
         var a = Aircraft;
 
-        // K1: the acquisition discipline gate — a support airframe (AWACS, tanker)
+        // K1: the acquisition discipline gate - a support airframe (AWACS, tanker)
         // takes no targets. This is the single acquisition choke point (DoEngage's
         // re-acquisition, the Loiter/Escort attack checks, and EnterEngage's wingman
         // acquisition all come through here), so the discipline holds everywhere: a
-        // support jet holds its station instead of charging into a fight it cannot —
-        // or should not — fight. It still evades when shot at (the missile branch is
+        // support jet holds its station instead of charging into a fight it cannot -
+        // or should not - fight. It still evades when shot at (the missile branch is
         // above the state machine) and is killable like any other airframe.
         if (a.Model.Role != AirframeRole.Fighter)
             return null;
@@ -2036,10 +2036,10 @@ public sealed class Pilot
 
     /// <summary>
     /// I3: whether this pilot may take <paramref name="target"/> (as seen on
-    /// <paramref name="c"/>) as an engagement target. With the IFF model off (the default —
+    /// <paramref name="c"/>) as an engagement target. With the IFF model off (the default -
     /// every existing battle) the enemies-only invariant holds, so the check is the bare
     /// "is it not one of us" faction gate. With it on, the squadron's ROE decides, on the
-    /// identification the pilot's own picture carries (honest — no truth read).
+    /// identification the pilot's own picture carries (honest - no truth read).
     /// </summary>
     private bool MayEngage(Contact c, Aircraft target, BattleSimulation sim) =>
         sim.IffEnabled
@@ -2127,11 +2127,11 @@ public sealed class Pilot
     }
 
     /// <summary>
-    /// K1: the tanker's racetrack track — the refueling-airway pattern real tankers fly:
+    /// K1: the tanker's racetrack track - the refueling-airway pattern real tankers fly:
     /// straight legs at cruise power joined by 180° standard-rate turns, the offset between
     /// the legs emerging from the turn itself. This is what makes the rendezvous tractable:
     /// a receiver station-keeping on a <i>circling</i> tanker (the loiter circle, 2.5 km
-    /// radius) beats against it — at formation speed it cannot turn inside the circle, so
+    /// radius) beats against it - at formation speed it cannot turn inside the circle, so
     /// pure pursuit diverges (measured: closest approach ~900 m, then loss). On the straight
     /// legs the geometry is a lead-intercept the approach law (<see cref="RefuelApproach"/>)
     /// closes; through the turns the receiver flies the same rate at its own speed
@@ -2139,7 +2139,7 @@ public sealed class Pilot
     /// <para>The track needs no anchor: the legs shuttle around the entry point, the slow
     /// lateral drift of a right-turning racetrack is caught by the map-boundary override
     /// (step 3 of <see cref="Update"/>), and stale progress after an interruption (RTB,
-    /// evade, the override) self-corrects within one leg or turn — a turn resumed with a
+    /// evade, the override) self-corrects within one leg or turn - a turn resumed with a
     /// stale reference either completes at once (the heading jump counts) or takes one more
     /// revolution, and a leg odometer simply re-runs. Turn completion is measured, not
     /// commanded: the accumulated <i>actual</i> heading change (the physics eases the bank
@@ -2151,10 +2151,10 @@ public sealed class Pilot
         if (_trackTurning)
         {
             // The 180° turn at the leg end: a steady right turn at the computed
-            // floor — the throttle that sustains the turn at the current speed. A flat
-            // cruise figure bleeds the tanker through the turn (measured: 200→150 m/s
+            // floor - the throttle that sustains the turn at the current speed. A flat
+            // cruise figure bleeds the tanker through the turn (measured: 200->150 m/s
             // across the first 180° at 0.6, and the mush persisted for the rest of the
-            // run — a receiver cannot hold station on a 150 m/s tanker); the floor is
+            // run - a receiver cannot hold station on a 150 m/s tanker); the floor is
             // the exact inverse of the sustained-load law, so the turn holds speed.
             TurnCommand = Tuning.Refueling.TrackTurnRate;
             ClimbCommand = 0;
@@ -2171,12 +2171,12 @@ public sealed class Pilot
         }
 
         // The straight leg: heading and altitude held, at the computed level-flight
-        // floor — the throttle that balances drag at the current speed. A flat cruise
+        // floor - the throttle that balances drag at the current speed. A flat cruise
         // figure is an unstable crawl for this airframe (measured: on the scenario's
-        // warm air the 0.6 equilibrium sits at ~202 m/s, so a 200 m/s start bleeds —
+        // warm air the 0.6 equilibrium sits at ~202 m/s, so a 200 m/s start bleeds -
         // reversed command, the deficit grows as the speed drops, and the tanker mushes
         // to its stall floor over the run); the floor is the same law the turn flies, at
-        // rate zero, on the scenario's live air density — it holds whatever speed the
+        // rate zero, on the scenario's live air density - it holds whatever speed the
         // track is flying, mass- and weather-adaptive. The leg is the stable track a
         // receiver rendezvous on, and the leg the transfer runs on (a full F-16 top-off
         // is ~100 s at the offload rate, ~31 km at cruise, inside one 40 km leg with
@@ -2195,38 +2195,38 @@ public sealed class Pilot
     }
 
     /// <summary>
-    /// K1: station-keeping on the tanker for the refueling transfer — a two-phase
+    /// K1: station-keeping on the tanker for the refueling transfer - a two-phase
     /// approach law with one derived gate. Steering flies at the hold point
     /// <see cref="Tuning.Refueling.HoldDistance"/> astern of the tanker (the boom position
     /// in effect, at the tanker's altitude); speed flies a <b>braking-curve dash</b> out
-    /// beyond the gate — the speed from which the receiver can bleed to the tanker's speed
+    /// beyond the gate - the speed from which the receiver can bleed to the tanker's speed
     /// under a conservative deceleration (<see cref="Tuning.Refueling.BrakeDecel"/>) exactly
-    /// at the hold point (v = √(v_t² + 2·a·runway), the approach-speed law's shape), capped
+    /// at the hold point (v = √(v_t^2 + 2*a*runway), the approach-speed law's shape), capped
     /// at the tanker's speed + <see cref="Tuning.Refueling.StationKeepSpeed"/> so a long
-    /// divert dashes in at a join-compatible margin — and a <b>terminal station-keep</b>
+    /// divert dashes in at a join-compatible margin - and a <b>terminal station-keep</b>
     /// P-loop inside it: close the range error at up to
     /// <see cref="Tuning.Refueling.StationKeepClosure"/>, easing proportionally to matched
     /// at the hold point. The gate is the runway at which the two plans meet (the curve's
     /// closure equals the terminal cap), so the hand-over is continuous in speed at any
     /// tanker speed. The curve is the dash's whole arrival plan: it puts the jet on a
-    /// flyable deceleration from the first tick — idle when hot, which is the curve's
-    /// authority, not a partial cutback — and arrives matched, with no overshoot to beat
+    /// flyable deceleration from the first tick - idle when hot, which is the curve's
+    /// authority, not a partial cutback - and arrives matched, with no overshoot to beat
     /// against the hold point.
     /// <para>Why the curve for the dash and not a flat speed-match or a range-proportional
     /// margin: measured, both earlier shapes failed. A flat combat-band cruise left the jet
-    /// ~15 m/s hot across the band — it overshot the hold point and beat against it in a
-    /// slow orbit. A proportional margin bled over a short runway demanded ~2.0 m/s² — above
-    /// the airframe's whole idle authority (~1.0–1.3 m/s² in the refueling band) — and the
+    /// ~15 m/s hot across the band - it overshot the hold point and beat against it in a
+    /// slow orbit. A proportional margin bled over a short runway demanded ~2.0 m/s^2 - above
+    /// the airframe's whole idle authority (~1.0-1.3 m/s^2 in the refueling band) - and the
     /// jet arrived ~30 m/s hot and orbited; and flown at the dash speed itself (300 m/s,
-    /// transonic for the fighter) thrust ≈ drag through the wave drag, the sustained bank
+    /// transonic for the fighter) thrust ~ drag through the wave drag, the sustained bank
     /// floored at 1g, and the jet could not turn with the tanker at all (the heading error
     /// ran away to ~90°). The curve is sized <i>conservative</i> against the measured idle
     /// bleed, so it is always trackable: a cold arrival trails the hold point benignly and
-    /// stays in the envelope; a hot one overshoots — the asymmetry the sizing is built
+    /// stays in the envelope; a hot one overshoots - the asymmetry the sizing is built
     /// around. Why the terminal phase and not the curve alone: the curve's own closure is
-    /// ≈ a·runway/v_t — proportional to the range left — so the last miles decay
-    /// exponentially and crawl (measured: τ = v_t/a ≈ 220 s, 600 m → 260 m in 300 s at
-    /// 1–3 m/s, never decisively arriving); the P-loop closes the range error at a bounded
+    /// ~ a*runway/v_t - proportional to the range left - so the last miles decay
+    /// exponentially and crawl (measured: τ = v_t/a ~ 220 s, 600 m -> 260 m in 300 s at
+    /// 1-3 m/s, never decisively arriving); the P-loop closes the range error at a bounded
     /// rate instead, and its cap is sized so the worst-case residual closure stops inside
     /// the envelope's slack. The turn-energy term is what keeps the bank alive while the
     /// jet closes: following the tanker's leg-end turns takes sustained bank, and sustained
@@ -2242,7 +2242,7 @@ public sealed class Pilot
 
         // Steer at the hold point astern of the tanker (far out, that is effectively the
         // tanker itself; up close, the boom position). No lead: the receiver is faster than
-        // the tanker, so direct pursuit of the (steadily moving) hold point converges — a
+        // the tanker, so direct pursuit of the (steadily moving) hold point converges - a
         // forward lead would put the aim point ahead of the tanker and orbit it instead.
         var fwd = Vec3.FromHeading(tanker.Heading);
         var hold = tanker.Pos - fwd * Tuning.Refueling.HoldDistance;
@@ -2252,30 +2252,30 @@ public sealed class Pilot
         ClimbCommand = MathUtil.Clamp((hold.Z - a.Altitude) * 0.08, -60, 60);
 
         // The closing budget: two phases, one gate. Out beyond the gate the plan is
-        // the braking curve — the speed from which the receiver can bleed to the
+        // the braking curve - the speed from which the receiver can bleed to the
         // tanker's speed under a conservative deceleration (BrakeDecel) exactly at
-        // the hold point (v = √(v_t² + 2·a·runway), the approach-speed law's shape),
+        // the hold point (v = √(v_t^2 + 2*a*runway), the approach-speed law's shape),
         // capped at the tanker's speed + StationKeepSpeed so a long divert dashes in
         // at a join-compatible margin instead of arriving hot. The curve is the dash
         // phase's whole arrival plan: it puts the jet on a flyable deceleration from
-        // the first tick (idle is the right response when hot — the curve is sized so
+        // the first tick (idle is the right response when hot - the curve is sized so
         // idle's bleed tracks it) and arrives matched, with no overshoot to beat
         // against the hold point. The earlier proportional-margin sizing failed both
-        // ways, measured: bled over too short a runway it demanded ~2.0 m/s² — above
-        // the airframe's whole authority — and the jet arrived ~30 m/s hot and
+        // ways, measured: bled over too short a runway it demanded ~2.0 m/s^2 - above
+        // the airframe's whole authority - and the jet arrived ~30 m/s hot and
         // orbited; flown at the dash speed itself (300 m/s, transonic for the fighter)
-        // thrust ≈ drag through the wave drag, the sustained bank floored at 1g, and
+        // thrust ~ drag through the wave drag, the sustained bank floored at 1g, and
         // the jet could not turn with the tanker at all.
         //
         // Inside the gate the curve's own shape turns against the last miles: its
-        // closure is ≈ a·runway/v_t — proportional to the range left — so the range
+        // closure is ~ a*runway/v_t - proportional to the range left - so the range
         // decays exponentially and the final approach crawls (measured: τ = v_t/a
-        // ≈ 220 s at the tanker's cruise, 600 m → 260 m in 300 s at 1–3 m/s, never
+        // ~ 220 s at the tanker's cruise, 600 m -> 260 m in 300 s at 1-3 m/s, never
         // decisively arriving). The terminal phase is a distance P-loop instead: close
         // the range error at up to StationKeepClosure, easing proportionally inside
         // the last band so the arrival eases to matched instead of stepping. The gate
         // is derived, not tuned: the runway at which the curve's closure equals the
-        // terminal cap — the hand-over is continuous in speed at any tanker speed —
+        // terminal cap - the hand-over is continuous in speed at any tanker speed -
         // and the terminal cap is sized against the envelope's slack (8 m/s of
         // residual closure stops in ~32 m at the measured idle bleed, inside the 70 m
         // between hold point and envelope).
@@ -2291,32 +2291,32 @@ public sealed class Pilot
             ? Math.Min(brakeSpeed, vTanker + Tuning.Refueling.StationKeepSpeed)
             : vTanker + Math.Clamp(runway * Tuning.Refueling.StationKeepGain, -skc, skc);
 
-        // Turn energy: following the tanker's track — its 180° leg-end turn — takes
+        // Turn energy: following the tanker's track - its 180° leg-end turn - takes
         // sustained bank, and sustained bank is thrust-limited (nSust). At dash speed
         // the fighter is transonic and wave drag lifts the parasitic drag ~40% above
         // its clean subsonic figure (measured: 17.5 kN at 300 m/s / mach 0.97 / 8 km,
         // vs 11.9 kN clean), so the throttle that speed-matches a clean subsonic
-        // airframe (~0.18 → 9.6 kN) leaves T − D0 ≤ 0 and the sustained bank floors
-        // at 1g — the jet cannot turn with the tanker at all (measured: bank pinned
+        // airframe (~0.18 -> 9.6 kN) leaves T - D0 <= 0 and the sustained bank floors
+        // at 1g - the jet cannot turn with the tanker at all (measured: bank pinned
         // at ~8°, the heading error runs away to ~90°). The floor is therefore
         // *computed*, not guessed: the throttle
         // that sustains the tanker's track turn rate at the current speed
-        // (FlightModel.ThrottleForSustainedTurn — the exact inverse of the sustained-
+        // (FlightModel.ThrottleForSustainedTurn - the exact inverse of the sustained-
         // load law), weighted in by heading error: aligned, the speed plan rules (the
         // braking curve owns the arrival); misaligned or mid-turn, the floor rules (the
-        // curve re-computes from the live range every tick — a temporary hot excursion
+        // curve re-computes from the live range every tick - a temporary hot excursion
         // is cheap, a lost tanker is minutes).
         var turnFloor = FlightModel.ThrottleForSustainedTurn(a, Tuning.Refueling.TrackTurnRate, sim.WeatherAt(a.Pos));
         var errWeight = MathUtil.Clamp((Math.Abs(err) - 2.0 * Math.PI / 180.0) / (6.0 * Math.PI / 180.0), 0.0, 1.0);
 
         // The 0.18 baseline is the equilibrium throttle for a fighter receiver in the
-        // refueling band (thrust = drag at ~236 m/s, 8 km — a fighter's military thrust
+        // refueling band (thrust = drag at ~236 m/s, 8 km - a fighter's military thrust
         // over its weight), not a combat-power cruise figure: centered here, the P loop
         // settles the jet on the target speed instead of riding ~15 m/s hot (the combat-band
-        // baseline's offset — the jet arrived hot and beat against the hold point). Only
+        // baseline's offset - the jet arrived hot and beat against the hold point). Only
         // Fighter-role jets divert (the Refuel state is gated to them), so a fighter-tuned
         // baseline is right for every receiver. When the jet is hot the P term drives the
-        // throttle to idle — that is the braking curve's deceleration authority, and the
+        // throttle to idle - that is the braking curve's deceleration authority, and the
         // curve is sized so idle is enough.
         var speedThrottle = 0.18 + (targetSpeed - a.Airspeed) * 0.02;
         a.Throttle = MathUtil.Clamp(Math.Max(speedThrottle, errWeight * turnFloor), 0.0, 1.0);
@@ -2325,7 +2325,7 @@ public sealed class Pilot
 
     /// <summary>
     /// Lead the (estimated) target to an intercept point. Uses only the sensor contact
-    /// (estimated position + velocity) — no god view of the target's true state.
+    /// (estimated position + velocity) - no god view of the target's true state.
     /// </summary>
     private Vec3 InterceptPoint(Contact c)
     {

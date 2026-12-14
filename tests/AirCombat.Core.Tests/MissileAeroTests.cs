@@ -180,7 +180,7 @@ public class MissileAeroTests
     [Fact]
     public void Drag_Lighter_Missile_Has_Less_Induced_Drag()
     {
-        var t = EnergyType(); // LaunchMass 88, PropellantMass 60 → dry 28 after the 6 s burn
+        var t = EnergyType(); // LaunchMass 88, PropellantMass 60 -> dry 28 after the 6 s burn
         var weather = Weather.Clear();
         // T4.1a: the lift estimate uses the missile's current mass. At high speed and low
         // altitude the dynamic pressure is high, so the lift coefficient for a given load
@@ -205,7 +205,7 @@ public class MissileAeroTests
     public void WaveDrag_Decays_To_Plateau_Above_Mach_2p5()
     {
         // The key physical feature: the wave drag decays from the transonic peak to a
-        // 1.5× Cd0 plateau (fraction 0.5) well above Mach 1 and holds there.
+        // 1.5x Cd0 plateau (fraction 0.5) well above Mach 1 and holds there.
         Assert.InRange(MissileAero.WaveDragFraction(2.5), 0.49, 0.51);
         Assert.InRange(MissileAero.WaveDragFraction(3.0), 0.49, 0.51);
         Assert.InRange(MissileAero.WaveDragFraction(4.0), 0.49, 0.51);
@@ -214,7 +214,7 @@ public class MissileAeroTests
     [Fact]
     public void WaveDrag_Peak_Exceeds_Plateau()
     {
-        // The supersonic coast (Mach 2+) pays less wave drag than the transonic peak — this
+        // The supersonic coast (Mach 2+) pays less wave drag than the transonic peak - this
         // is what lets a fast missile keep enough speed to track its target in the terminal
         // phase instead of bleeding to a crawl on a long coast.
         var peak = MissileAero.WaveDragFraction(1.1);
@@ -251,9 +251,9 @@ public class MissileAeroTests
     [Fact]
     public void AeroG_Lighter_Missile_Has_More_Available_G()
     {
-        var t = EnergyType(); // LaunchMass 88, PropellantMass 60 → dry 28 after the 6 s burn
+        var t = EnergyType(); // LaunchMass 88, PropellantMass 60 -> dry 28 after the 6 s burn
         var weather = Weather.Clear();
-        // T4.1a: the available aero g is q·S·ClMax/(m·g₀) with the missile's current mass, so
+        // T4.1a: the available aero g is q*S*ClMax/(m*g_0) with the missile's current mass, so
         // a lighter (post-burnout) missile is supported by more g at the same speed/altitude.
         var gLaunch = MissileAero.AeroG(t, 800, 0, 0, weather);   // at launch mass (88)
         var gDry = MissileAero.AeroG(t, 800, 0, 100, weather);    // after burnout (28)
@@ -270,7 +270,7 @@ public class MissileAeroTests
     public void Sustained_Boost_Phase_Capped_At_Design_Limit()
     {
         // The boost motor (50 kN) is thrust-rich: the thrust-drag balance at 850 m/s exceeds
-        // the design limit, so the cap binds — the motor pays for a hard turn (F2: the budget
+        // the design limit, so the cap binds - the motor pays for a hard turn (F2: the budget
         // is non-binding during boost).
         var t = EnergyType();
         Assert.Equal(45, MissileAero.SustainedLoadFactor(t, 850, 0, 0, Weather.Clear()), 3);
@@ -280,8 +280,8 @@ public class MissileAeroTests
     public void Sustained_Sustain_Phase_Drag_Balances_Thrust()
     {
         // The invariant the budget encodes: at the sustained load the drag balances the thrust
-        // — the missile holds speed while it commits. Mid-sustain (age 3 of the 6 s burn,
-        // 58 kg): n ≈ 37 g, and the drag at that load ≈ the 12 kN sustain thrust.
+        // - the missile holds speed while it commits. Mid-sustain (age 3 of the 6 s burn,
+        // 58 kg): n ~ 37 g, and the drag at that load ~ the 12 kN sustain thrust.
         var t = EnergyType();
         var weather = Weather.Clear();
         var n = MissileAero.SustainedLoadFactor(t, 850, 0, 3, weather);
@@ -294,7 +294,7 @@ public class MissileAeroTests
     public void Sustained_Coast_Floors_At_OneG()
     {
         // Post-burnout the thrust is gone: the balance goes negative and the 1g floor binds
-        // (the aircraft's T4.2c rationale) — the kinetic reserve is spent by the terminal
+        // (the aircraft's T4.2c rationale) - the kinetic reserve is spent by the terminal
         // dash, not by a sustained commitment that would bleed the missile out.
         var t = EnergyType();
         Assert.Equal(1.0, MissileAero.SustainedLoadFactor(t, 850, 0, 100, Weather.Clear()), 6);
@@ -304,7 +304,7 @@ public class MissileAeroTests
     public void Sustained_Falls_With_Altitude()
     {
         // A rocket's thrust does not fall with altitude, but the induced-drag cost of a given
-        // load grows as q falls (∝ 1/qS) — so the sustained budget falls with altitude (the
+        // load grows as q falls (∝ 1/qS) - so the sustained budget falls with altitude (the
         // opposite of the jet's √ρ thrust falloff; the same Drag/AeroG altitude physics).
         var t = EnergyType();
         var weather = Weather.Clear();

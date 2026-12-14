@@ -33,19 +33,19 @@ public sealed class ElectronicWarfareSuite
     /// <summary>The id of the ground unit whose radar is tracking us (if any).</summary>
     public int? GroundRwrTrackerId { get; private set; }
 
-    /// <summary>MAW: an inbound missile, if any (the true missile — used for its seeker type).</summary>
+    /// <summary>MAW: an inbound missile, if any (the true missile - used for its seeker type).</summary>
     public Missile? InboundMissile { get; private set; }
 
     /// <summary>
     /// MAW: the *estimated* position of the inbound missile (X10). A real MAW is a passive
     /// sensor: it measures a bearing + rough range to the missile, not its exact position.
     /// The pilot evades on this estimate (smoothed into a track), not on the missile's true
-    /// position — so the evasion is honest and carries the MAW's bearing/range error.
+    /// position - so the evasion is honest and carries the MAW's bearing/range error.
     /// </summary>
     public Vec3? InboundMissileEstimate { get; private set; }
 
     /// <summary>
-    /// MAW: the *estimated* velocity of the inbound missile (X10) — the smoothed track
+    /// MAW: the *estimated* velocity of the inbound missile (X10) - the smoothed track
     /// velocity, not the missile's true velocity. The pilot uses it to estimate the
     /// missile's speed, hence its turn capability (the F-pole: a faster missile turns
     /// through a smaller angle per second), so the evasion is honest (T2.1c). The setter is
@@ -81,7 +81,7 @@ public sealed class ElectronicWarfareSuite
     // the old model rolled a decoy every tick a missile sat inside the 1 km shell, which at
     // a ~55% per-tick rate made a successful decoy nearly certain. A single burst per
     // missile keeps the decoy probability realistic, and (crucially) prevents an endless
-    // decoy → re-acquire → re-decoy loop once seekers can re-acquire their target. Missile
+    // decoy -> re-acquire -> re-decoy loop once seekers can re-acquire their target. Missile
     // ids are never reused, so the set is bounded by the number of missiles in the battle.
     private readonly HashSet<int> _bursted = new();
 
@@ -136,7 +136,7 @@ public sealed class ElectronicWarfareSuite
             sim.BuildRwrPictures();
 
         // RWR: are we present in any enemy's *own* radar picture? (The RWR hears the
-        // enemy's radar emissions, not their data link — so it uses OwnContacts.)
+        // enemy's radar emissions, not their data link - so it uses OwnContacts.)
         var airTracker = sim.GetAirRwrTracker(a.Id);
         RwrAlert = airTracker != null;
         RwrTrackerId = airTracker;
@@ -170,14 +170,14 @@ public sealed class ElectronicWarfareSuite
             GroundRwrEstimate = null;
         }
 
-        // Jammer (T3.2(b)): the pilot schedules the jammer — <c>a.JammerOn</c> is set by
+        // Jammer (T3.2(b)): the pilot schedules the jammer - <c>a.JammerOn</c> is set by
         // the pilot each tick (transmit while a radar threat is present, plus a quiet
         // window after the last warning; dark for an airframe without a jammer). We run
-        // before the pilots in the tick, so we read the *previous* tick's decision — the
+        // before the pilots in the tick, so we read the *previous* tick's decision - the
         // same deliberate-lag pattern as <c>RadarOn</c>.
         //
         // Emission control (T2.4b) still applies on top: a stealth airframe flying silent
-        // (radar off) keeps its jammer dark — jamming is an active emission, and a pilot
+        // (radar off) keeps its jammer dark - jamming is an active emission, and a pilot
         // who went silent to stay undetected does not switch on a louder transmitter than
         // the radar. The one exception is a life-threatening inbound missile: self-
         // protection beats stealth, so a silent jet still jams when attacked. For
@@ -195,7 +195,7 @@ public sealed class ElectronicWarfareSuite
         {
             if (m.State == MissileState.Dead || m.Decoyed || m.TargetId != a.Id) continue;
             // Q2: gate on the MAW's *estimated* range (a passive bearing+range measurement
-            // with sensor error), not the missile's true position — the trigger is honest,
+            // with sensor error), not the missile's true position - the trigger is honest,
             // consistent with the rest of the suite (X10).
             var est = EstimateInboundMissile(sim, m, a);
             if ((est - a.Pos).Length > 1_000) continue;
@@ -227,16 +227,16 @@ public sealed class ElectronicWarfareSuite
     }
 
     /// <summary>
-    /// Manual countermeasure deployment (M1 — the player's defensive-suite command on the
+    /// Manual countermeasure deployment (M1 - the player's defensive-suite command on the
     /// manual-flight seam): one burst against the <b>nearest</b> inbound missile on this
-    /// jet, read on the MAW's honest estimate (the same picture the automatic deploy uses —
+    /// jet, read on the MAW's honest estimate (the same picture the automatic deploy uses -
     /// a bearing + rough range, never the missile's true position), the type the threat
-    /// calls for (an IR missile → flares, a radar missile → chaff), and the same
+    /// calls for (an IR missile -> flares, a radar missile -> chaff), and the same
     /// geometry/seeker decoy model as the automatic burst. Two deliberate differences from
-    /// the automatic deploy: <b>no range gate</b> (the player decides when to dispense — the
+    /// the automatic deploy: <b>no range gate</b> (the player decides when to dispense - the
     /// decoy model judges the outcome, so a long-range burst is a weak burst, not a banned
     /// one) and <b>no one-burst-per-missile latch</b> (the player may burst a missile whose
-    /// first burst failed — that retry is the point of the manual command; the automatic
+    /// first burst failed - that retry is the point of the manual command; the automatic
     /// deploy's latch is untouched, so it still gets its own burst at the 1 km shell). With
     /// no missile inbound, or no countermeasures of the needed type left, nothing is
     /// dispensed (the command is a no-op).
@@ -263,7 +263,7 @@ public sealed class ElectronicWarfareSuite
                 nearestEst = est;
             }
         }
-        if (nearest is null) return false; // nothing inbound — no defensive dispense
+        if (nearest is null) return false; // nothing inbound - no defensive dispense
 
         var isIr = !nearest.Type.IsRadarGuided;
         var cm = isIr ? a.Loadout.Flares : a.Loadout.Chaff;
@@ -286,7 +286,7 @@ public sealed class ElectronicWarfareSuite
     /// <summary>
     /// The probability that a countermeasure burst decoys an inbound missile (T2.2b, F4): a
     /// function of the engagement <b>geometry</b> and the <b>seeker type</b>, not a flat
-    /// skill roll. The geometry factors are shared; the seeker-type term is what F4 adds —
+    /// skill roll. The geometry factors are shared; the seeker-type term is what F4 adds -
     /// flare seduction for an IR seeker, a chaff-cloud centroid competition for a radar
     /// seeker, each read from what the suite can know (the MAW estimate <paramref name="est"/>,
     /// the missile's flight direction, the defender's flight state, and its loadout's burst
@@ -294,46 +294,46 @@ public sealed class ElectronicWarfareSuite
     ///
     /// <para><b>Shared geometry (T2.2b):</b></para>
     /// <list type="bullet">
-    /// <item><b>Aspect</b> — where the missile is relative to the aircraft's nose. Flares
+    /// <item><b>Aspect</b> - where the missile is relative to the aircraft's nose. Flares
     /// work best from <i>behind</i> (the seeker sees the bright flare ahead of the
     /// target's engines); chaff works best from <i>ahead</i> (the cloud sits between the
-    /// seeker and the target). ×1.5 in the favorable hemisphere, ×0.5 in the other.</item>
-    /// <item><b>Angle-off</b> — how directly the missile is closing. A head-on missile
-    /// leaves the least time for the decoy to separate from the target (×0.75); a crossing
+    /// seeker and the target). x1.5 in the favorable hemisphere, x0.5 in the other.</item>
+    /// <item><b>Angle-off</b> - how directly the missile is closing. A head-on missile
+    /// leaves the least time for the decoy to separate from the target (x0.75); a crossing
     /// missile gets no penalty.</item>
-    /// <item><b>Range</b> — the closer the missile, the less time the seeker has to re-lock
-    /// onto the decoy (×1.0 at ≥ 500 m, falling to 0 as it closes to zero).</item>
+    /// <item><b>Range</b> - the closer the missile, the less time the seeker has to re-lock
+    /// onto the decoy (x1.0 at >= 500 m, falling to 0 as it closes to zero).</item>
     /// </list>
     ///
-    /// <para><b>IR seeker (Fox 1) — flare seduction (F4):</b> the geometry above modulated by
+    /// <para><b>IR seeker (Fox 1) - flare seduction (F4):</b> the geometry above modulated by
     /// <list type="bullet">
-    /// <item><b>Altitude</b> — a cold, clean sky background lets the flare stand out as a hot
+    /// <item><b>Altitude</b> - a cold, clean sky background lets the flare stand out as a hot
     /// point source (<see cref="Tuning.Countermeasures.FlareAltitudeGain"/>, ramping to
     /// <see cref="Tuning.Countermeasures.FlareAltRefAlt"/>).</item>
-    /// <item><b>Thrust</b> — an afterburning plume outshines the flare, so seduction of an
+    /// <item><b>Thrust</b> - an afterburning plume outshines the flare, so seduction of an
     /// afterburning jet is harder (<see cref="Tuning.Countermeasures.FlareAfterburnerMask"/>).</item>
-    /// <item><b>Burst count</b> — more flares in the burst, more competing IR sources for the
+    /// <item><b>Burst count</b> - more flares in the burst, more competing IR sources for the
     /// seeker to discriminate (<see cref="Tuning.Countermeasures.FlareBurstFloor"/>, ramping to
     /// 1.0 at a full burst); this is also how depletion bites.</item>
     /// </list></para>
     ///
-    /// <para><b>Radar seeker (Fox 2 SARH / Fox 3 ARH / Fox 0 command SAM) — chaff (F4):</b> the
+    /// <para><b>Radar seeker (Fox 2 SARH / Fox 3 ARH / Fox 0 command SAM) - chaff (F4):</b> the
     /// geometry above modulated by the <b>centroid-vs-range-gate competition</b>: the burst forms
     /// a dipole cloud whose effective RCS (<see cref="Tuning.Countermeasures.ChaffCloudRcsPerStrip"/>
     /// per countermeasure) competes with the target's own aspect-aware RCS (G1) for the seeker's
-    /// centroid — the cloud's share of the return, <c>σ_cloud / (σ_cloud + σ_target)</c>, pulls
+    /// centroid - the cloud's share of the return, <c>σ_cloud / (σ_cloud + σ_target)</c>, pulls
     /// the track off the target. A radar seeker's discrimination on top: an <b>active</b> seeker
-    /// (fire-and-forget, Fox 3) carries ECCM — Doppler separates the decelerating, wind-drifting
+    /// (fire-and-forget, Fox 3) carries ECCM - Doppler separates the decelerating, wind-drifting
     /// cloud from the flying target (the ARH chaff-discrimination constant below); a
     /// <b>semi-active</b> seeker (Fox 2, riding the launcher's illumination) and a <b>command-guided
-    /// SAM</b> (Fox 0, its fire-control track) lack it and are fully pulled (×1.0).</para>
+    /// SAM</b> (Fox 0, its fire-control track) lack it and are fully pulled (x1.0).</para>
     ///
     /// The base burst success rate is 0.55 and skill multiplies the result modestly
-    /// (×1.0…1.2): a good pilot times the burst better, but geometry and the seeker type
-    /// dominate. The result is clamped to [0, 1]. No RNG here — the one success roll stays
+    /// (x1.0...1.2): a good pilot times the burst better, but geometry and the seeker type
+    /// dominate. The result is clamped to [0, 1]. No RNG here - the one success roll stays
     /// where it was, so the determinism contract (fixed RNG stream) is preserved.
     /// <paramref name="burstCount"/> is the countermeasures actually in the burst (the
-    /// loadout's supply, capped at <see cref="BurstSize"/>); it is ≥ 1 on the deployment path.
+    /// loadout's supply, capped at <see cref="BurstSize"/>); it is >= 1 on the deployment path.
     /// </summary>
     internal static double DecoyProbability(Missile m, Aircraft a, Vec3 est, int burstCount)
     {
@@ -359,7 +359,7 @@ public sealed class ElectronicWarfareSuite
         {
             // IR seeker (Fox 1): flare seduction. Altitude (cold background), thrust (an
             // afterburning plume outshines the flare), and the burst's flare count (more
-            // competing sources, harder discrimination — and depletion weakens the burst).
+            // competing sources, harder discrimination - and depletion weakens the burst).
             var altitudeFactor = 1.0 + Tuning.Countermeasures.FlareAltitudeGain
                 * Math.Min(1.0, a.Altitude / Tuning.Countermeasures.FlareAltRefAlt);
             var thrustFactor = a.Afterburner ? Tuning.Countermeasures.FlareAfterburnerMask : 1.0;
@@ -382,7 +382,7 @@ public sealed class ElectronicWarfareSuite
     /// <summary>
     /// The MAW's *estimated* position of an inbound missile (X10): a bearing + rough range
     /// measurement with sensor error, not the missile's true position. A real MAW is a
-    /// passive receiver — it can tell you a missile is coming from roughly this direction at
+    /// passive receiver - it can tell you a missile is coming from roughly this direction at
     /// roughly this range, but not its exact location. The bearing error is a few degrees and
     /// the range error grows with range; the vertical is the least well-known.
     /// </summary>
@@ -390,7 +390,7 @@ public sealed class ElectronicWarfareSuite
     {
         var toMissile = m.Pos - a.Pos;
         var dist = Math.Max(1.0, toMissile.Length);
-        var bearing = Vec3.HeadingOf(toMissile) + (sim.Rng.NextDouble() * 2 - 1) * 0.06; // ±~3.4°
+        var bearing = Vec3.HeadingOf(toMissile) + (sim.Rng.NextDouble() * 2 - 1) * 0.06; // +/-~3.4°
         var range = Math.Max(0.0, dist + (sim.Rng.NextDouble() * 2 - 1) * (100 + dist * 0.05));
         var est = a.Pos + Vec3.FromHeading(bearing) * range;
         est = new Vec3(est.X, est.Y, a.Pos.Z + toMissile.Z + (sim.Rng.NextDouble() * 2 - 1) * (50 + dist * 0.05));
@@ -406,7 +406,7 @@ public sealed class ElectronicWarfareSuite
     {
         var toSite = site.Position - a.Pos;
         var dist = Math.Max(1.0, toSite.Length);
-        var bearing = Vec3.HeadingOf(toSite) + (sim.Rng.NextDouble() * 2 - 1) * 0.05; // ±~2.9°
+        var bearing = Vec3.HeadingOf(toSite) + (sim.Rng.NextDouble() * 2 - 1) * 0.05; // +/-~2.9°
         var range = Math.Max(0.0, dist + (sim.Rng.NextDouble() * 2 - 1) * (100 + dist * 0.03));
         var est = a.Pos + Vec3.FromHeading(bearing) * range;
         return new Vec3(est.X, est.Y, site.Position.Z);
