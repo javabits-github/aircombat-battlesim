@@ -116,8 +116,12 @@ Core work, built first on the Windows track (its W0); the iOS plan consumes it.)
 > full-scale is the sim's own `BfmController` constants (one source of
 > truth); calibration scales the command, not the ceilings. 58 tests pin
 > the contract both front-ends build on (iOS adopts: CoreMotion tilt fills
-> the same slots). Still pending per the plans: `WaveformSynth` +
-> event→cue mapping (W3), viewport placement (W5), `TerrainSurface` (W4).
+> the same slots). **Landed (2026-12-14, `859d193` — Windows W3): the synthesis + the
+> cue mapping.** `WaveformSynth` (procedural 16-bit mono PCM — engine, wind, guns,
+> whoosh, explosions, warning tones; deterministic, platform-agnostic) + `CockpitCues` /
+> `CockpitCueMapper` (the canonical event→cue mapping — one frame feeds the haptic motors
+> and the audio bridge, so they stay in lockstep; 20 tests). Still pending per the plans:
+> viewport placement (W5), `TerrainSurface` (W4).
 
 - **Location:** `src/AirCombat.Frontend.Shared` — a plain `net10.0` library,
   in `AirCombat.slnx`, Linux-CI-covered, built under `TreatWarningsAsErrors`

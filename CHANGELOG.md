@@ -3,6 +3,37 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **W3 — Windows cockpit sound: shared synth + canonical event→cue mapping +
+      XAudio2 playback bridge** (2026-12-14, code `859d193`, `9d0afc0`). The third unit of
+      the Windows cockpit track (`windows-cockpit-takeover.md`). **The shared library**
+      (`src/AirCombat.Frontend.Shared`, 20 new tests): `WaveformSynth` — procedural 16-bit mono
+      PCM synthesis (engine hum, wind hiss, gun crack, launch whoosh, explosion, hit, warning
+      tone; deterministic per sample rate + parameters, no platform audio types — 8 tests);
+      `CockpitCues` — the canonical per-frame cue frame (haptic motor drive + the audio cue
+      state: the held gun trigger, launch/kill/hit/radio transients, the RWR alert, the inbound
+      missile + bearing, engine throttle, airspeed, afterburner — every field an honest observer
+      of the player's own picture: own command edges, the held trigger, the HUD frame's EW
+      warnings, the sim's event log; no god-view state reaches a cue); and `CockpitCueMapper` —
+      the single source of truth for which battle condition becomes which cue (12 tests), so
+      audio and haptics consume one frame and stay in lockstep. **The Windows glue**
+      (`CockpitAudio`): the thin MonoGame/XAudio2 playback bridge — a looped engine layer
+      (pitch/volume follow throttle + afterburner), a looped wind layer (volume follows
+      airspeed), a looped RWR warning bed while the RWR alerts, the gun crack retriggered at a
+      fixed burst cadence while the trigger is held (the sim meters the real shot rate; this is
+      the audio feel), and one-shot transients for launch, hit, kill/crash, and the radio blip —
+      driven per frame from the canonical `CockpitCues`. `VibrationController` shrank to a
+      consumer of the same cue frame: W2's provisional platform-side event→cue mapping is
+      canonicalized in the shared library, as W2's decisions promised. Radio chatter stays the
+      text ticker (W1's HUD) + a blip cue; TTS is backlog (shared with iOS). **The decision for
+      this unit:** endpoint selection (the plan's decision #6, "sound routes explicitly") is
+      deferred to a spike — the bridge plays through MonoGame's default audio device, which
+      follows the OS default (and so follows the TV/HDMI route W5's split relies on); NAudio vs
+      hand-rolled device enumeration is tracked as a follow-up in `TODO.md`. **Verification:**
+      build green (0 warnings under `TreatWarningsAsErrors`); 20 new shared-library tests (132
+      project total); the fast suite green; no Core code touched — the golden holds by
+      construction. The runtime — XAudio2 playback, the devices — is a Windows-host concern, as
+      with W1/W2.
+
 - [x] **W2 — Windows cockpit controls: the shared input mapper + the
       gamepad + the remap screen** (2026-12-13, code `c1bc1b1`,
       `b627197`, `0f8df96`). The second unit of the Windows cockpit track

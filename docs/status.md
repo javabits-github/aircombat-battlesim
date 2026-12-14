@@ -9,7 +9,7 @@
 >
 > **Update rule (the plan's definition of done):** a unit that moves the model, an anchor,
 > a knob, or a decision updates this page in the same commit.
-> Last updated: 2026-12-13 — created by J3; updated by E4 (versioning), E1 (release
+> Last updated: 2026-12-14 — created by J3; updated by E4 (versioning), E1 (release
 > binaries + tool), J5 (CI cadences), J4 (CI legs; decision 3 adopted), F5 (the
 > Phase 5 epoch boundary; decision 2 resolved), I1 (subsystem damage — the Track I
 > epoch), I2 (armed, damageable ships; decision 6 resolved), I3 (IFF / ROE /
@@ -24,8 +24,11 @@
 > `Pilot`, the per-tick input log, `.acrep` format 2; the Windows W0 prerequisite, golden
 > safe by construction), W1 (the Windows cockpit skeleton — the `Frontend.Shared`
 > library + the MonoGame app with HUD v1; front-end only, no Core code touched, golden
-> safe by construction), and W2 (the Windows cockpit controls — the shared input mapper +
-> the XInput gamepad + the remap screen; front-end only, golden safe by construction).
+> safe by construction), W2 (the Windows cockpit controls — the shared input mapper +
+> the XInput gamepad + the remap screen; front-end only, golden safe by construction),
+> and W3 (the Windows cockpit sound — the shared `WaveformSynth` + the canonical
+> `CockpitCues`/`CockpitCueMapper` event→cue mapping + the XAudio2 bridge; front-end
+> only, golden safe by construction).
 
 ## What this is
 
@@ -381,8 +384,8 @@ right, matching the slot convention, so the raw values pass through with no inve
 the same M1 seam; the attached `ManualInput` follows the active source, so an unplugged pad
 hands the jet to the keyboard rather than flying it hands-off), and `VibrationController`
 (gun rumble, launch transient, directional MAW buzz off the HUD's honest EW bearing,
-kill/crash confirmation — provisional platform-side; W3 canonicalizes the event→cue mapping
-into the shared library). **The remap screen** (`RemapState` + `RemapStore`): the editable
+kill/crash confirmation — provisional platform-side; W3 canonicalized the event→cue mapping
+into the shared library, `859d193`). **The remap screen** (`RemapState` + `RemapStore`): the editable
 binding-profile settings screen — a cancel-safe working clone of the live profile, the
 "press any control" capture, reset-to-defaults, and the per-user JSON in
 `%LOCALAPPDATA%\AirCombat` (the read-only asset tree stays discovered beside the exe; a
@@ -392,6 +395,28 @@ the sign convention is platform-glue-normalized with the binding's `Invert` flag
 flip. Same honest verification limit as W1: compile-verified on Linux (0 warnings); the
 runtime — window, XInput, motors, settings file — is a Windows-host concern. No Core code
 touched: the golden holds by construction.
+
+## Windows cockpit sound (W3, landed)
+
+The third unit of the Windows cockpit track (`windows-cockpit-takeover.md`, 2026-12-14,
+`859d193`) — the shared audio synthesis + the canonical event→cue mapping, and the XAudio2
+playback bridge. **The shared library** (20 new tests, 132 project total): `WaveformSynth`
+(procedural 16-bit mono PCM — engine, wind, guns, whoosh, explosions, warning tones;
+deterministic per sample rate + parameters, platform-agnostic), `CockpitCues` (the per-frame
+cue frame — motor drive + audio cue state; every field an honest observer of the player's own
+picture: own command edges, the held trigger, the HUD frame's EW warnings, the sim's event
+log), and `CockpitCueMapper` (the single source of truth for battle condition → cue — audio
+and haptics consume the one frame, so they stay in lockstep and the mapping is tested once).
+**The Windows glue:** `CockpitAudio` — the thin MonoGame/XAudio2 bridge (looped engine/wind/
+RWR-warning layers driven by throttle/airspeed/EW state, the gun burst cadence, launch/hit/
+kill/radio one-shots), and `VibrationController` reduced to a consumer of the cue frame — W2's
+provisional event→cue mapping canonicalized, as W2's decisions promised. **The decision:**
+endpoint selection (the plan's decision #6) deferred to a spike — playback rides MonoGame's
+default device, which follows the OS default (so W5's TV/HDMI route works out of the box);
+NAudio vs hand-rolled enumeration tracked in TODO.md. Radio chatter stays the W1 ticker + a
+blip cue; TTS is backlog. Same honest verification limit as W1/W2: compile-verified; the
+runtime (XAudio2 playback, devices) is a Windows-host concern. No Core code touched: the
+golden holds by construction.
 
 ## Validation posture
 

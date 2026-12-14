@@ -179,8 +179,8 @@ values pass through); the mapper never touches the sim or `Pilot` (it
 produces `ManualInput` + command/app edges per frame; the front-end
 applies them — gun discipline holds: one `FireGun` per tick while the
 trigger is held, queued inside the tick loop); vibration is provisional
-platform-side (the mechanism + a first-cut mapping now; W3 canonicalizes
-the event→cue mapping into the shared library); profiles persist as
+platform-side (the mechanism + a first-cut mapping now; W3 canonicalized
+the event→cue mapping into the shared library, `859d193`); profiles persist as
 hand-editable JSON in `%LOCALAPPDATA%\AirCombat` (the read-only asset tree
 stays discovered beside the exe — the standard settings split), and a
 broken file fails loudly on the settings screen instead of silently
@@ -208,7 +208,19 @@ is a Windows-host concern.
 - HOTAS/rudder pedals via DirectInput: backlog (XInput covers the common
   case first).
 
-### W3 — Sound (~1–2 days)
+### W3 — Sound (~1–2 days) — ✅ LANDED 2026-12-14 (`859d193`)
+
+**Landed 2026-12-14 (`859d193`):** the shared `WaveformSynth` (procedural 16-bit mono PCM —
+engine, wind, guns, whoosh, explosions, warning tones; deterministic, CI-tested — 8 tests) +
+the canonical `CockpitCues` / `CockpitCueMapper` event→cue mapping (one frame feeds both the
+haptic motors and the audio bridge, so they stay in lockstep — 12 tests; W2's provisional
+platform-side mapping canonicalized, `VibrationController` now a thin consumer), and
+`CockpitAudio` — the thin MonoGame/XAudio2 playback bridge (looped engine/wind/RWR-warning
+layers driven by throttle/airspeed/EW state, the gun burst cadence, launch/hit/kill/radio
+one-shots). Radio chatter = the W1 ticker + a blip cue; TTS stays backlog. **The decision:**
+endpoint selection (decision #6) deferred to a spike — the bridge rides MonoGame's default
+device, which follows the OS default (so the W5 TV/HDMI route works out of the box); see
+TODO.md for the NAudio-vs-enumeration follow-up.
 
 - The shared `WaveformSynth` PCM buffers (engine, wind, guns, whoosh,
   explosions, warning tones) play through MonoGame/XAudio2 — the synth math
@@ -217,7 +229,13 @@ is a Windows-host concern.
   fire-rate gun audio, lock-tone tempo); radio chatter = text ticker + blip
   (TTS backlog, shared with iOS).
 - Endpoint selection per decision #6 (NAudio or XAudio2 device enumeration;
-  verify at spike time).
+  verify at spike time). **Spike verdict (2026-12-14): NAudio 2.4.0** — the API is
+  compile-verified against the shared `WaveformSynth` (spike program: `src/AudioSpike`,
+  gitignored scratch): `MMDeviceEnumerator.EnumerateAudioEndPoints` +
+  `WasapiOut(MMDevice, …)` do enumeration + per-endpoint playback in a few lines, and
+  `MMDevice.ID` round-trips through `GetDevice(string)` for the settings dropdown.
+  Runtime verification is pending — the dev host's Smart App Control blocks newly built
+  binaries — tracked in TODO.md with the wiring follow-up.
 
 ### W4 — 3D chase view + terrain (~1 week target; the biggest chunk)
 
