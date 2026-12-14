@@ -392,8 +392,20 @@ public sealed class Scenario
     /// <summary>The RNG seed (determinism — the same seed reproduces the same battle).</summary>
     public int Seed { get; init; } = 20_261_116;
 
-    /// <summary>Build a runnable <see cref="BattleSimulation"/> from this scenario.</summary>
-    public BattleSimulation Build()
+    /// <summary>
+    /// Build a runnable <see cref="BattleSimulation"/> from this scenario. When a
+    /// <paramref name="campaign"/> is supplied (K3), any squadron whose faction + name the
+    /// campaign carries state for fields its <b>survivors</b> instead of a fresh formation:
+    /// the persisted aircraft spawn at the spec's start with the state they carry as-is
+    /// (callsigns, fuel, stores, wounds, skill — hard attrition), and the spec's
+    /// <see cref="SquadronSpec.Count"/> / <see cref="SquadronSpec.Loadout"/> /
+    /// <see cref="SquadronSpec.Skill"/> yield to the record. A record with no survivors
+    /// means the squadron was wiped and stays wiped; a squadron the campaign has no state
+    /// for fields a fresh formation (the reinforcement path). With no campaign (every
+    /// existing caller) the build is byte-for-byte the pre-K3 one, so the golden holds by
+    /// construction.
+    /// </summary>
+    public BattleSimulation Build(Campaign? campaign = null)
     {
         var area = Area ?? MapLoader.ForEra(Era);
         var sim = new BattleSimulation(Seed) { Area = area, Weather = Weather, MissileCatalog = MissileCatalog, IffEnabled = Iff };
@@ -409,25 +421,63 @@ public sealed class Scenario
             var enemyBase = area.BasePosition(spec.Faction == Faction.Blue ? Faction.Red : Faction.Blue);
             var towardEnemy = Vec3.HeadingOf(enemyBase - spec.Start);
 
-            for (var i = 0; i < spec.Count; i++)
+            // K3 — the campaign overlay: persisted survivors replace the fresh spawn when
+            // the campaign carries state for this squadron (faction + name). The record's
+            // presence is the switch (an empty survivor list = wiped, stays wiped); the
+            // spawn convention (start + formation offset, heading at the enemy, cruise
+            // speed) is the scenario's — what carries is the airframe's state.
+            var persisted = campaign?.GetSquadron(spec.Faction, spec.Name);
+            if (persisted is not null)
             {
-                var a = new Aircraft(sim.NextId())
+                for (var i = 0; i < persisted.Aircraft.Count; i++)
                 {
-                    Callsign = $"{spec.Name} {i + 1}",
-                    Faction = spec.Faction,
-                    Model = spec.Model,
-                    // An explicit loadout overrides; otherwise the aircraft carries its
-                    // airframe's default weapons (a fresh copy per aircraft, its named
-                    // missiles resolved against the battle's catalog).
-                    Loadout = spec.Loadout?.Clone() ?? spec.Model.CreateLoadout(MissileCatalog),
-                    Pos = spec.Start + new Vec3(i * 150, 0, 0),
-                    Heading = towardEnemy,
-                    Speed = 300,
-                    Skill = spec.Skill,
-                    Fuel = spec.Model.FuelCapacity,
-                };
-                sim.Aircraft.Add(a);
-                squadron.Members.Add(a);
+                    var p = persisted.Aircraft[i];
+                    var a = new Aircraft(sim.NextId())
+                    {
+                        Callsign = p.Callsign,
+                        Faction = spec.Faction,
+                        Model = p.Model,
+                        Loadout = p.CreateLoadout(),
+                        Pos = spec.Start + new Vec3(i * 150, 0, 0),
+                        Heading = towardEnemy,
+                        Speed = 300,
+                        Skill = p.Skill,
+                        Fuel = p.Fuel,
+                        Integrity = p.Integrity,
+                        Subsystems = new AircraftSubsystems
+                        {
+                            Engine = p.Engine,
+                            Radar = p.Radar,
+                            FlightControls = p.FlightControls,
+                            Pilot = p.Pilot,
+                        },
+                    };
+                    sim.Aircraft.Add(a);
+                    squadron.Members.Add(a);
+                }
+            }
+            else
+            {
+                for (var i = 0; i < spec.Count; i++)
+                {
+                    var a = new Aircraft(sim.NextId())
+                    {
+                        Callsign = $"{spec.Name} {i + 1}",
+                        Faction = spec.Faction,
+                        Model = spec.Model,
+                        // An explicit loadout overrides; otherwise the aircraft carries its
+                        // airframe's default weapons (a fresh copy per aircraft, its named
+                        // missiles resolved against the battle's catalog).
+                        Loadout = spec.Loadout?.Clone() ?? spec.Model.CreateLoadout(MissileCatalog),
+                        Pos = spec.Start + new Vec3(i * 150, 0, 0),
+                        Heading = towardEnemy,
+                        Speed = 300,
+                        Skill = spec.Skill,
+                        Fuel = spec.Model.FuelCapacity,
+                    };
+                    sim.Aircraft.Add(a);
+                    squadron.Members.Add(a);
+                }
             }
 
             sim.Squadrons.Add(squadron);

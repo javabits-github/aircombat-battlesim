@@ -304,7 +304,8 @@ public static class ScenarioLoader
         return file;
     }
 
-    private static void ValidateLoadout(LoadoutFile? loadout, string where)
+    /// <summary>Structural checks on a loadout file (shared with <see cref="CampaignLoader"/>).</summary>
+    internal static void ValidateLoadout(LoadoutFile? loadout, string where)
     {
         if (loadout is null) return;
         if (loadout.GunAmmo < 0 || loadout.Flares < 0 || loadout.Chaff < 0)
@@ -523,8 +524,9 @@ public static class ScenarioLoader
     /// Resolve an airframe name against the roster (exact key first, then a
     /// case-insensitive fallback — hand-written files are forgiving about case). A miss is
     /// a descriptive error naming the squadron/civilian and the unknown airframe.
+    /// Shared with <see cref="CampaignLoader"/> (internal — same assembly, same format).
     /// </summary>
-    private static AircraftModel FindAircraft(IReadOnlyDictionary<string, AircraftModel> roster, string name, string where)
+    internal static AircraftModel FindAircraft(IReadOnlyDictionary<string, AircraftModel> roster, string name, string where)
     {
         if (roster.TryGetValue(name, out var model)) return model;
         foreach (var kv in roster)
@@ -533,7 +535,8 @@ public static class ScenarioLoader
         throw new InvalidDataException($"{where}: unknown airframe '{name}'.");
     }
 
-    private static Loadout? ResolveLoadout(LoadoutFile? f, MissileCatalog missiles, string where)
+    /// <summary>Bind a loadout file against the missile catalog (shared with <see cref="CampaignLoader"/>).</summary>
+    internal static Loadout? ResolveLoadout(LoadoutFile? f, MissileCatalog missiles, string where)
     {
         if (f is null) return null;
         var lo = new Loadout(f.GunAmmo, f.Flares, f.Chaff);
