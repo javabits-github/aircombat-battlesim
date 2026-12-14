@@ -85,9 +85,58 @@ internal sealed class HudRenderer : IDisposable
             TextCenter($"AIRFRAME  {airframe}{counter}      UP/DOWN : CYCLE", ScreenCenterX, 480, 2.0, Green);
 
             TextCenter("ENTER : LAUNCH BATTLE", ScreenCenterX, 580, 2.0, Green);
-            TextCenter("ESC : QUIT", ScreenCenterX, 620, 2.0, Dim);
+            TextCenter("ESC : QUIT      S : CONTROLS", ScreenCenterX, 620, 2.0, Dim);
             TextCenter("IN FLIGHT : T TAKE CONTROLS   Y RELEASE   P PAUSE", ScreenCenterX, 700, 2.0, Dim);
         }
+
+        _batch.End();
+    }
+
+    // --- The settings screen (W2 remap) ---------------------------------------------------------
+
+    /// <summary>Draws the controls remap screen: one row per bound action (the action's name and
+    /// its slot), the selected row boxed, the remap wait's banner, the status line, and the key
+    /// hints. The rows come from <see cref="RemapState"/> — the renderer is pure layout, like the
+    /// rest of the picture.</summary>
+    public void DrawRemap(RemapState remap)
+    {
+        _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+
+        TextCenter("CONTROLS", ScreenCenterX, 80, 4.0, Green);
+
+        var source = remap.LoadedFromDisk ? "SAVED FILE" : "DEFAULT PRESET";
+        TextCenter($"PROFILE  {Trunc(remap.Working.Name.ToUpperInvariant(), 30)}   ({source})", ScreenCenterX, 140, 2.0, Dim);
+
+        // One row per bound action; the selected row is boxed.
+        var rowY = 200;
+        for (var i = 0; i < remap.Actions.Count; i++)
+        {
+            var action = remap.Actions[i];
+            var binding = remap.Working.Find(action);
+            var slot = binding?.Slot.ToString() ?? "(unbound)";
+
+            if (i == remap.Cursor)
+            {
+                Box(360, rowY - 10, 880, 32, remap.WaitingAction is null ? Green : Amber);
+            }
+
+            Text(action.ToString(), 380, rowY, 2.0, i == remap.Cursor ? White : Green);
+            Text(slot, 900, rowY, 2.0, i == remap.Cursor ? White : Dim);
+            rowY += 34;
+        }
+
+        if (remap.WaitingAction is { } waiting)
+        {
+            TextCenter($"PRESS ANY CONTROL TO BIND  {waiting}", ScreenCenterX, 700, 2.0, Amber);
+            TextCenter("ESC / BACK : CANCEL", ScreenCenterX, 736, 2.0, Dim);
+        }
+        else if (remap.Message is { } message)
+        {
+            TextCenter(Trunc(message.ToUpperInvariant(), 70), ScreenCenterX, 700, 2.0, White);
+        }
+
+        TextCenter("UP/DOWN : SELECT    LEFT/RIGHT : CYCLE SLOT    ENTER / A : REMAP", ScreenCenterX, 800, 2.0, Dim);
+        TextCenter("R / X : DEFAULTS    S / B : SAVE    ESC / BACK : MENU", ScreenCenterX, 836, 2.0, Dim);
 
         _batch.End();
     }

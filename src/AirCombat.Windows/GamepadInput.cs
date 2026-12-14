@@ -86,6 +86,27 @@ internal sealed class GamepadInput
     public bool JustPressed(ControlSlot slot) =>
         _sample[slot] >= InputMapper.HoldThreshold && !_prevButtons[(int)slot];
 
+    /// <summary>
+    /// Consumes the first slot that went from released to held this frame, in slot order — the
+    /// remap screen's "press any control to bind" capture (the settings screen binds whatever the
+    /// player presses next, axis or button; an analog axis counts once it crosses the hold
+    /// threshold). Returns false when nothing new was pressed.
+    /// </summary>
+    public bool TryTakePressedSlot(out ControlSlot slot)
+    {
+        for (var i = 0; i < ControlSlots.SlotCount; i++)
+        {
+            if (_sample[(ControlSlot)i] >= InputMapper.HoldThreshold && !_prevButtons[i])
+            {
+                slot = (ControlSlot)i;
+                return true;
+            }
+        }
+
+        slot = default;
+        return false;
+    }
+
     /// <summary>Drives the connected controller's vibration motors (0..1 each).</summary>
     public void SetVibration(double leftMotor, double rightMotor)
     {

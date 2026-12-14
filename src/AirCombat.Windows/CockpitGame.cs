@@ -11,8 +11,9 @@ namespace AirCombat.Windows;
 /// The Windows cockpit's game (W1 skeleton + W2 controls): a MonoGame window running the deterministic
 /// sim through the canonical tick loop (<c>frontend-shared-core.md</c> § Tick-loop contract — fixed
 /// 0.1 s <see cref="BattleSimulation.Tick"/> steps driven by a display-link accumulator; rendering never
-/// drives the sim), the menu (seed picker + the airframe picker over the roster), the take-controls seam
-/// (the M1 manual flight + weapon commands), and the HUD v1 renderer.
+/// drives the sim), the menu (seed picker + the airframe picker over the roster), the controls
+/// remap screen (the editable binding profile), the take-controls seam (the M1 manual flight +
+/// weapon commands), and the HUD v1 renderer.
 ///
 /// <para><b>W2 input:</b> an XInput gamepad is the primary source — <see cref="GamepadInput"/> fills a
 /// shared <see cref="InputSample"/> and the shared <see cref="InputMapper"/> turns it into the M1
@@ -36,6 +37,7 @@ internal sealed class CockpitGame : Game
     {
         Menu,
         Flying,
+        Settings,
     }
 
     private readonly GraphicsDeviceManager _graphics;
@@ -52,6 +54,9 @@ internal sealed class CockpitGame : Game
     private CockpitScenario.Result? _battle;
     private Pilot? _pilot;
     private HudFrame? _frame;
+    private RemapState? _remap;
+    private bool _profileFromDisk;   // whether the live profile came from the saved file (vs. the default)
+    private string? _profileNote;    // a load problem to surface on the settings screen (null when clean)
     private bool _paused;
     private bool _battleOver;
 
@@ -82,6 +87,23 @@ internal sealed class CockpitGame : Game
             _menu.Error = $"could not load the aircraft data: {ex.Message}";
         }
 
+        // The saved control profile (W2): the per-user file when it exists, else the XInput
+        // default. A broken file fails loudly — the settings screen surfaces it instead of
+        // silently dropping bindings; a missing file is the normal first run (no note).
+        try
+        {
+            var saved = RemapStore.Load();
+            if (saved is not null)
+            {
+                _mapper.SetProfile(saved);
+                _profileFromDisk = true;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _profileNote = $"saved controls unreadable: {ex.Message}";
+        }
+
         _previousKeys = Keyboard.GetState();
     }
 
@@ -99,6 +121,9 @@ internal sealed class CockpitGame : Game
             case State.Flying:
                 UpdateFlying(keys, dt, gamepadConnected);
                 break;
+            case State.Settings:
+                UpdateSettings(keys);
+                break;
         }
 
         _previousKeys = keys;
@@ -114,6 +139,14 @@ internal sealed class CockpitGame : Game
         if (Pressed(keys, Keys.Escape) || _gamepad.JustPressed(ControlSlot.Select))
         {
             Exit();
+            return;
+        }
+
+        // The controls screen is orthogonal to the battle data — reachable even when the roster
+        // is broken (fix the bindings, then the menu's error is the only thing left).
+        if (Pressed(keys, Keys.S) || _gamepad.JustPressed(ControlSlot.ButtonY))
+        {
+            OpenSettings();
             return;
         }
 
@@ -174,6 +207,120 @@ internal sealed class CockpitGame : Game
         _battleOver = false;
         _frame = null;
         _state = State.Flying;
+    }
+
+    // --- The settings screen (W2 remap) ----------------------------------------------------------
+
+    private void OpenSettings()
+    {
+        // The working copy is a clone — editing it is cancel-safe: leaving without saving leaves
+        // the live profile untouched.
+        _remap = new RemapState
+        {
+            Working = _mapper.Profile.Clone(),
+            LoadedFromDisk = _profileFromDisk,
+            Message = _profileNote,
+        };
+        _remap.Refresh();
+        _state = State.Settings;
+        _vibration.Stop();
+    }
+
+    private void UpdateSettings(KeyboardState keys)
+    {
+        _vibration.Stop();
+
+        var remap = _remap;
+        if (remap is null)
+        {
+            _state = State.Menu;
+            return;
+        }
+
+        // The remap wait: the next raw press edge (axis or button) binds the waiting action;
+        // nothing else moves while waiting. ESC / Back cancels the wait.
+        if (remap.WaitingAction is { } waiting)
+        {
+            if (_gamepad.TryTakePressedSlot(out var slot))
+            {
+                remap.CommitBinding(waiting, slot);
+            }
+            else if (Pressed(keys, Keys.Escape) || _gamepad.JustPressed(ControlSlot.Select))
+            {
+                remap.CancelWait();
+            }
+
+            return;
+        }
+
+        if (Pressed(keys, Keys.Escape) || _gamepad.JustPressed(ControlSlot.Select))
+        {
+            CloseSettings(); // no save — the working clone is dropped, the live profile untouched
+            return;
+        }
+
+        if (Pressed(keys, Keys.S) || _gamepad.JustPressed(ControlSlot.ButtonB))
+        {
+            SaveSettings(remap);
+            return;
+        }
+
+        if (Pressed(keys, Keys.R) || _gamepad.JustPressed(ControlSlot.ButtonX))
+        {
+            remap.ResetToDefaults();
+            return;
+        }
+
+        if (Pressed(keys, Keys.Up) || _gamepad.JustPressed(ControlSlot.DPadUp))
+        {
+            remap.MoveCursor(-1);
+        }
+
+        if (Pressed(keys, Keys.Down) || _gamepad.JustPressed(ControlSlot.DPadDown))
+        {
+            remap.MoveCursor(1);
+        }
+
+        if (Pressed(keys, Keys.Left) || _gamepad.JustPressed(ControlSlot.DPadLeft))
+        {
+            remap.CycleSlot(-1);
+        }
+
+        if (Pressed(keys, Keys.Right) || _gamepad.JustPressed(ControlSlot.DPadRight))
+        {
+            remap.CycleSlot(1);
+        }
+
+        if (Pressed(keys, Keys.Enter) || _gamepad.JustPressed(ControlSlot.ButtonA))
+        {
+            remap.BeginWait();
+        }
+    }
+
+    private void SaveSettings(RemapState remap)
+    {
+        try
+        {
+            RemapStore.Save(remap.Working);
+
+            // The mapper takes ownership of what it's handed — pass it a clone so later edits on
+            // the settings screen stay cancel-safe until the next save.
+            _mapper.SetProfile(remap.Working.Clone());
+            remap.LoadedFromDisk = true;
+            remap.Message = "saved";
+            _profileFromDisk = true;
+            _profileNote = null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            remap.Message = $"save failed: {ex.Message}";
+        }
+    }
+
+    private void CloseSettings()
+    {
+        _remap = null;
+        _state = State.Menu;
     }
 
     // --- The flight ----------------------------------------------------------------------------
@@ -320,6 +467,13 @@ internal sealed class CockpitGame : Game
                 if (_frame is { } frame)
                 {
                     _hud.DrawHud(frame, (float)gameTime.TotalGameTime.TotalSeconds, _paused, _battleOver);
+                }
+
+                break;
+            case State.Settings:
+                if (_remap is { } remap)
+                {
+                    _hud.DrawRemap(remap);
                 }
 
                 break;
