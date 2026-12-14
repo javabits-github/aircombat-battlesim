@@ -227,6 +227,63 @@ public sealed class ElectronicWarfareSuite
     }
 
     /// <summary>
+    /// Manual countermeasure deployment (M1 — the player's defensive-suite command on the
+    /// manual-flight seam): one burst against the <b>nearest</b> inbound missile on this
+    /// jet, read on the MAW's honest estimate (the same picture the automatic deploy uses —
+    /// a bearing + rough range, never the missile's true position), the type the threat
+    /// calls for (an IR missile → flares, a radar missile → chaff), and the same
+    /// geometry/seeker decoy model as the automatic burst. Two deliberate differences from
+    /// the automatic deploy: <b>no range gate</b> (the player decides when to dispense — the
+    /// decoy model judges the outcome, so a long-range burst is a weak burst, not a banned
+    /// one) and <b>no one-burst-per-missile latch</b> (the player may burst a missile whose
+    /// first burst failed — that retry is the point of the manual command; the automatic
+    /// deploy's latch is untouched, so it still gets its own burst at the 1 km shell). With
+    /// no missile inbound, or no countermeasures of the needed type left, nothing is
+    /// dispensed (the command is a no-op).
+    /// </summary>
+    /// <param name="sim">The battle (the missile list + the decoy roll's RNG).</param>
+    /// <returns>Whether a burst was dispensed (the decoy outcome rides the roll; a success
+    /// raises the same <see cref="SimEventType.Decoy"/> event the automatic path does).</returns>
+    public bool TryDeployCountermeasuresManual(BattleSimulation sim)
+    {
+        var a = Aircraft;
+        // The nearest inbound missile on the MAW's estimate (the honest picture).
+        Missile? nearest = null;
+        var nearestDist = double.MaxValue;
+        var nearestEst = default(Vec3);
+        foreach (var m in sim.Missiles)
+        {
+            if (m.State == MissileState.Dead || m.Decoyed || m.TargetId != a.Id) continue;
+            var est = EstimateInboundMissile(sim, m, a);
+            var d = (est - a.Pos).Length;
+            if (d < nearestDist)
+            {
+                nearestDist = d;
+                nearest = m;
+                nearestEst = est;
+            }
+        }
+        if (nearest is null) return false; // nothing inbound — no defensive dispense
+
+        var isIr = !nearest.Type.IsRadarGuided;
+        var cm = isIr ? a.Loadout.Flares : a.Loadout.Chaff;
+        if (cm <= 0) return false; // the needed countermeasure is spent
+
+        // Same burst + roll model as the automatic deploy (the burst size feeds the F4
+        // discrimination model: a depleted loadout presents a weaker burst).
+        var count = Math.Min(BurstSize, cm);
+        if (isIr) a.Loadout.Flares -= count; else a.Loadout.Chaff -= count;
+        if (sim.Rng.NextDouble() < DecoyProbability(nearest, a, nearestEst, count))
+        {
+            nearest.Decoyed = true;
+            nearest.TargetId = null;
+            nearest.DecoyAge = nearest.Age;
+            sim.RaiseEvent(SimEventType.Decoy, $"{a.Callsign} decoys {nearest.Type.Name} with {(isIr ? "flares" : "chaff")}");
+        }
+        return true;
+    }
+
+    /// <summary>
     /// The probability that a countermeasure burst decoys an inbound missile (T2.2b, F4): a
     /// function of the engagement <b>geometry</b> and the <b>seeker type</b>, not a flat
     /// skill roll. The geometry factors are shared; the seeker-type term is what F4 adds —

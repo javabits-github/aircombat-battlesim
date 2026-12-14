@@ -259,6 +259,81 @@ public sealed class Pilot
     /// integrates this into the aircraft's roll attitude. Zero outside a roll maneuver.
     /// </summary>
     public double RollCommand { get; private set; }
+
+    // --- M1: the manual-flight seam (frontend-shared-core § M1) ---------------------------------
+
+    private ManualInput? _manual;
+    // The player's weapon / countermeasure / selection commands queued between ticks; the
+    // sim snapshots them into the input log at the tick start, and the manual pilot path
+    // executes (and clears) them once per tick — a fixed execution point, so the input log
+    // replays the session. No RNG.
+    private readonly List<ManualCommandKind> _manualCommands = new();
+
+    /// <summary>
+    /// The player's manual flight override (M1). When set, the AI state machine and its
+    /// collaborators are bypassed for this jet: the player's <see cref="ManualInput"/> feeds
+    /// the flight model through the same channels the AI's commands do
+    /// (<see cref="TurnCommand"/> / <see cref="ClimbCommand"/> / <see cref="RollCommand"/> /
+    /// throttle / afterburner), and no AI decision touches the jet — no evasion stealing the
+    /// stick mid-missile-break, no auto-launches, no SEAD / bomb / anti-ship side actions,
+    /// no radio, no G-LOC / SA / reaction gating (the player is the pilot; the flight
+    /// model's own rules — stall, terrain, fuel, weapons expiry — apply exactly as they do to
+    /// an AI jet). Takeover supersedes the AI's in-flight work, exactly as a new order does:
+    /// an in-flight maneuver ends and any pending reaction-gated decision is freed. Setting
+    /// it back to null releases the jet to the AI (pending manual commands are dropped; the
+    /// battle's input log records the release, so the session replays). Null = AI-driven —
+    /// the default; every existing battle is unchanged.
+    /// </summary>
+    public ManualInput? Manual
+    {
+        get => _manual;
+        set
+        {
+            _manual = value;
+            if (value is null)
+            {
+                // Released: the jet is the AI's again; the player's pending commands with it.
+                _manualCommands.Clear();
+            }
+            else
+            {
+                // Taken over: supersede the AI's in-flight work (the OnNewOrder discipline —
+                // a maneuver in flight ends, a pending decision is freed; both are inert).
+                ClearManeuver();
+                _physiology.ClearGate();
+            }
+        }
+    }
+
+    /// <summary>
+    /// The player's selected target (M1 — the weapon seam's aim point): the id of the
+    /// contact the gun / Fox commands fire at, cycled with <see cref="ManualCommandKind.CycleTarget"/>.
+    /// Null = nothing selected. The AI's own target (<see cref="TargetId"/>) is untouched —
+    /// a manual jet has no AI target.
+    /// </summary>
+    public int? SelectedTargetId { get; private set; }
+
+    /// <summary>
+    /// Queue a player weapon / countermeasure / selection command for the next tick (M1 —
+    /// the weapon/command seam). Commands execute at a fixed point of the tick (the manual
+    /// pilot path), against the jet's honest contact picture, through the same weapon gates
+    /// the AI's shots use — a command outside the envelope simply does not fire, and the
+    /// AI's launch cooldowns do not apply (the gate is the limit, not the AI's discipline).
+    /// Every queued command lands in the battle's input log, so the session replays. A
+    /// no-op while the jet is AI-driven (the seam is for manual jets only).
+    /// </summary>
+    public void QueueCommand(ManualCommandKind kind)
+    {
+        if (_manual is null) return;
+        _manualCommands.Add(kind);
+    }
+
+    /// <summary>
+    /// The commands queued for this tick, in queue order — read by the battle's input-log
+    /// snapshot at the tick start (before the pilots step executes them). Internal.
+    /// </summary>
+    internal IReadOnlyList<ManualCommandKind> PendingManualCommands => _manualCommands;
+
     // Whether the SAM break-away is currently engaged (armed or active). Used to detect the
     // rising edge into the break-away so the reaction gate is armed once, not every tick the
     // RWR stays alerting.
@@ -442,6 +517,16 @@ public sealed class Pilot
             State = PilotState.Dead;
             a.RadarOn = false; // a grounded or destroyed jet does not transmit
             a.JammerOn = false; // ... and it stops jamming
+            _manualCommands.Clear(); // a retired jet fires nothing (the intent was logged)
+            return;
+        }
+
+        // M1: a manual jet is the player's — the AI state machine and its collaborators
+        // (evasion, weapon employment, physiology, radio) are bypassed; the player's
+        // commands ride the same channels they do (see UpdateManual).
+        if (_manual is { } manual)
+        {
+            UpdateManual(sim, manual, dt);
             return;
         }
 
@@ -501,6 +586,135 @@ public sealed class Pilot
             sim.RaiseEvent(SimEventType.Maneuver, $"{a.Callsign} begins {m}");
         _radio.EndTick(a); // remember last tick's values for next tick's edge detection
     }
+
+    // --- M1: the manual-flight path (frontend-shared-core § M1) ---------------------------------
+    // The player's jet: the AI state machine and its collaborators are bypassed entirely —
+    // the commands below ride the same channels the AI's decisions write, so the flight
+    // model (tick step 7) flies the jet through the identical physics path (weather, terrain,
+    // stall, fuel). What is deliberately NOT here: evasion (it must not steal the stick
+    // mid-missile-break), weapon employment (no auto-launches, no SEAD / bomb / anti-ship
+    // side actions — PilotWeaponEmployment stays silent on the player's jet), the reaction
+    // gate and G-LOC / SA (the player is the pilot), and the radio (no AI-style calls).
+
+    /// <summary>
+    /// One tick of manual flight: apply the player's commands to the control channels, keep
+    /// the emission discipline (the radar lives or dies with its subsystem; the jammer stays
+    /// warning-driven — emission discipline, not stick control), and execute the tick's
+    /// queued weapon / countermeasure / selection commands.
+    /// </summary>
+    private void UpdateManual(BattleSimulation sim, ManualInput input, double dt)
+    {
+        var a = Aircraft;
+        // The player's flight commands — the same channels FlightModel.Step reads.
+        TurnCommand = input.Turn;
+        ClimbCommand = input.Climb;
+        RollCommand = input.Roll;
+        a.Throttle = MathUtil.Clamp(input.Throttle, 0.0, 1.0);
+        a.Afterburner = input.Afterburner;
+        // A controlled approach is the player's to abandon: a manual jet is not on a
+        // flare-down (the AI's Rtb flow set that flag; the player has the stick now).
+        a.Landing = false;
+        // Emission: the player's jet transmits while its radar is serviceable (M1 carries
+        // no emission-control command — the AI's stealth discipline is an AI decision; the
+        // subsystem-damage rules (I1 / T4.3(c)) still apply: a lost radar stays dark).
+        a.RadarOn = a.RadarServiceable;
+        // Jammer scheduling stays warning-driven (the same semi-automatic defense the AI
+        // path runs — a pure function of the warning history and dt, no RNG).
+        var ew = sim.GetEwSuite(a.Id);
+        var threat = (ew?.RwrAlert ?? false) || (ew?.GroundRwrAlert ?? false)
+                     || (ew?.InboundMissile ?? null) != null;
+        _jammerHold = threat ? JammerHoldTime : Math.Max(0.0, _jammerHold - dt);
+        a.JammerOn = a.Model.JammerRange > 0 && _jammerHold > 0;
+        // The player's commands for this tick (the input log already snapshotted them at
+        // the tick start — the sim's SnapshotInputs).
+        if (_manualCommands.Count > 0)
+        {
+            foreach (var kind in _manualCommands)
+                ExecuteManualCommand(sim, kind, dt);
+            _manualCommands.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Execute one queued player command (M1 — the weapon/command seam). Every shot rides
+    /// the same honest gates the AI's shots do — <see cref="WeaponsSystem.FireGuns"/> /
+    /// <see cref="WeaponsSystem.TryLaunchMissile"/> take the sensor contact estimate, so a
+    /// command outside the envelope simply does not fire.
+    /// </summary>
+    private void ExecuteManualCommand(BattleSimulation sim, ManualCommandKind kind, double dt)
+    {
+        var a = Aircraft;
+        switch (kind)
+        {
+            case ManualCommandKind.FireGun:
+                if (SelectedContact() is { } gunTarget)
+                    sim.Weapons.FireGuns(a, gunTarget, dt);
+                break;
+            case ManualCommandKind.LaunchIr:
+            case ManualCommandKind.LaunchSarh:
+            case ManualCommandKind.LaunchArh:
+                // The sim's Fox convention, declared per missile in its data file:
+                // 1 = IR, 2 = SARH, 3 = ARH (MissileType.FoxNumber).
+                var fox = kind switch
+                {
+                    ManualCommandKind.LaunchIr => 1,
+                    ManualCommandKind.LaunchSarh => 2,
+                    _ => 3,
+                };
+                if (SelectedContact() is { } launchTarget && PickFox(fox) is { } type)
+                    sim.Weapons.TryLaunchMissile(a, launchTarget, type, LaunchRangePct);
+                break;
+            case ManualCommandKind.CycleTarget:
+                CycleTarget();
+                break;
+            case ManualCommandKind.DeployCountermeasures:
+                sim.GetEwSuite(a.Id)?.TryDeployCountermeasuresManual(sim);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// The contact the player's selection points at (M1) — from the jet's own picture
+    /// (own sensors + data-link shares; honest sensing — the seam adds no vision), or null
+    /// when nothing is selected or the selected track is gone.
+    /// </summary>
+    private Sensors.Contact? SelectedContact() => SelectedTargetId is { } id
+        ? Aircraft.Contacts.FirstOrDefault(c => c.TargetId == id)
+        : null;
+
+    /// <summary>
+    /// Advance the player's target selection through the contact picture (ascending target
+    /// id — the deterministic order the input log replays). Nothing selected → the first
+    /// contact; a selection whose track left the picture restarts at the first.
+    /// </summary>
+    private void CycleTarget()
+    {
+        var ids = Aircraft.Contacts.Select(c => c.TargetId).Distinct().OrderBy(id => id).ToArray();
+        if (ids.Length == 0)
+        {
+            SelectedTargetId = null;
+            return;
+        }
+        SelectedTargetId = SelectedTargetId is { } current
+            ? ids[(Array.IndexOf(ids, current) + 1) % ids.Length] // a gone track (-1) wraps to the first
+            : ids[0];
+    }
+
+    /// <summary>
+    /// The first air-to-air missile type of the given Fox number the loadout carries with
+    /// rounds left (M1 — the Fox 1/2/3 selection). ARMs, bombs, and anti-ship missiles are
+    /// excluded — they are ground / surface weapons, never an air-to-air shot (the same
+    /// filter the AI's weapon choice carries). Ties break on launch range (longest first),
+    /// then name — deterministic for the input-log replay.
+    /// </summary>
+    private Weapons.MissileType? PickFox(int fox) =>
+        Aircraft.Loadout.Missiles
+            .Where(ml => ml.Count > 0 && ml.Type.FoxNumber == fox
+                      && !ml.Type.IsAntiRadiation && !ml.Type.IsBomb && !ml.Type.IsAntiShip)
+            .OrderByDescending(ml => ml.Type.LaunchRange)
+            .ThenBy(ml => ml.Type.Name, StringComparer.Ordinal)
+            .Select(ml => ml.Type)
+            .FirstOrDefault();
 
     // --- Reaction gate (see <see cref="ReactionTime"/>) — B2: the gate lives in
     // <see cref="PilotPhysiology"/> (the countdown, the pending decision, the per-kind

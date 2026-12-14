@@ -38,15 +38,18 @@ internal static class Program
 
         // C6 replay/record guards: a replay file is a headless battle session, so it
         // cannot combine with the validation harness or with recording, and recording
-        // needs a headless run (an interactive session's keyboard input is not part of
-        // the battle's determinable inputs, so it cannot be replayed from a file).
+        // needs a headless run. (M1 updated the rationale, not the guard: the input log
+        // now records every player-intent channel the seam exposes — including the orders
+        // the interactive keyboard issues via SetOrder — but the terminal's controls are
+        // not wired to the seam's flight/weapon channels, so an interactive session is
+        // not a seam-driven session; the front-end tracks land that wiring.)
         if (options.Validate && (options.RecordFile is not null || options.ReplayFile is not null))
             return Fail("--validate cannot be combined with --record or --replay");
         if (options.RecordFile is not null && options.ReplayFile is not null)
             return Fail("--record and --replay are mutually exclusive");
         if (options.RecordFile is not null && !options.NonInteractive)
-            return Fail("--record requires --non-interactive: a replay file captures the AI-driven battle, " +
-                        "but an interactive session's keyboard input is not recorded");
+            return Fail("--record requires --non-interactive: a replay file captures the headless battle, " +
+                        "but the terminal's interactive controls are not wired to the manual-flight seam");
 
         // Replay (C6) runs instead of a battle: rebuild the recorded battle from its
         // file and verify it reproduced byte-for-byte.
@@ -246,9 +249,19 @@ internal static class Program
         if (sim is null)
             return Fail(error ?? $"could not rebuild the '{replay.Scenario}' battle for the replay");
 
+        // M1: re-apply the recorded player inputs (format 2) at the tick boundaries they
+        // were issued — the replayed session feeds the sim the same intent the session
+        // carried (manual flight, weapon commands, orders), then runs the tick. An
+        // AI-driven replay has no entries and the loop is untouched.
         var ticks = 0;
+        var inputIndex = 0;
         while (!sim.BattleOver && ticks < replay.Ticks)
         {
+            while (inputIndex < replay.Inputs.Count && replay.Inputs[inputIndex].Tick == ticks + 1)
+            {
+                sim.ApplyInputs(replay.Inputs[inputIndex]);
+                inputIndex++;
+            }
             sim.Tick(Tick);
             ticks++;
         }

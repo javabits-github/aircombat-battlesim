@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace AirCombat.Core;
@@ -19,19 +20,38 @@ namespace AirCombat.Core;
 /// inputs, changed data files, a behaviour-changing code edit) flips the hash and the
 /// replay fails verification.</para>
 ///
-/// <para>Scope: headless (AI-driven) sessions only. An interactive session's keyboard
-/// input is not part of the battle's determinable inputs, so it cannot be replayed from
-/// a file — the terminal refuses to record one.</para>
+/// <para><b>Format 2 (M1)</b> adds the per-tick <see cref="Inputs">player-input log</see>:
+/// the manual flight values, weapon / countermeasure / selection commands, and squadron
+/// orders of a session with a player jet — the missing piece that makes such a session
+/// replayable (the sim records it as it runs; <see cref="BattleSimulation.ApplyInputs"/>
+/// re-applies it tick for tick, and the fingerprint verifies the rebuild byte-for-byte).
+/// An AI-driven battle records no inputs; the field is an empty list. Format 1 files (the
+/// pre-M1 headless record) fail to load with the format message rather than being
+/// silently misread.</para>
+///
+/// <para>Scope: the input log covers every player-intent channel the manual-flight seam
+/// exposes, so a <i>seam-driven</i> session replays from its file. The terminal's
+/// interactive mode still refuses to record: its keyboard controls are not wired to the
+/// seam's flight/weapon channels (the front-end tracks land that wiring), so an
+/// interactive session is not yet a seam-driven one — its orders ride the log via
+/// <see cref="Squadrons.Squadron.SetOrder"/>, but the recording feature stays headless.</para>
 ///
 /// <para>JSON on disk, camelCase keys, the same family as the data files (readable and
 /// hand-editable; the loader is case-insensitive and validates every field, throwing
 /// <see cref="InvalidDataException"/> on anything it will not accept). Example:</para>
 /// <code>
 /// {
-///   "format": 1, "scenario": "modern", "seed": 20261116, "map": null, "weather": "storm",
+///   "format": 2, "scenario": "modern", "seed": 20261116, "map": null, "weather": "storm",
 ///   "scale": 1.0, "launchPct": 1.0, "sensorPct": null,
 ///   "ticks": 4213, "simSeconds": 421.3, "eventCount": 812,
-///   "result": "Blue victory", "fingerprint": "dd67b55d…"
+///   "result": "Blue victory", "fingerprint": "dd67b55d…",
+///   "inputs": [
+///     { "tick": 12,
+///       "flight": [ { "aircraft": 7, "manual": true, "turn": 0.4, "climb": 0.0, "roll": 0.0,
+///                      "throttle": 1.0, "afterburner": true } ],
+///       "commands": [ { "aircraft": 7, "kind": "LaunchIr" } ],
+///       "orders": [] }
+///   ]
 /// }
 /// </code>
 /// </summary>
@@ -40,9 +60,9 @@ public sealed record ReplayFile
     /// <summary>
     /// The replay format this build writes and reads. Bumping it is a deliberate
     /// format change; older files then fail to load with a clear message instead of
-    /// being misread.
+    /// being misread. (2: M1 added the per-tick player-input log.)
     /// </summary>
-    public const int CurrentFormat = 1;
+    public const int CurrentFormat = 2;
 
     private static readonly Regex FingerprintHex = new("^[0-9a-f]{64}$", RegexOptions.Compiled);
 
@@ -51,12 +71,16 @@ public sealed record ReplayFile
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
         PropertyNameCaseInsensitive = true,
+        // The input log's enums (the command kinds, the order kinds) read and write as
+        // strings — the same readable convention as the scenario / campaign files.
+        Converters = { new JsonStringEnumConverter() },
     };
 
     private static readonly JsonSerializerOptions WriteOptions = new()
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() },
     };
 
     // --- The inputs: everything that rebuilds the battle -------------------------------
@@ -103,6 +127,16 @@ public sealed record ReplayFile
     public required string Fingerprint { get; init; }
 
     /// <summary>
+    /// The per-tick player-input log (format 2 — M1): every player-intent channel the
+    /// session carried — the manual flight values of the player's jets, their weapon /
+    /// countermeasure / selection commands, and any squadron orders — in ascending tick
+    /// order. A replay re-applies it tick for tick
+    /// (<see cref="BattleSimulation.ApplyInputs"/>); an AI-driven battle records none
+    /// (an empty list).
+    /// </summary>
+    public List<InputLogEntry> Inputs { get; init; } = new();
+
+    /// <summary>
     /// Capture a replay file for a battle that just ran: the inputs that rebuild it
     /// (passed through as recorded) plus the outcome read off the simulation — ticks
     /// run, elapsed sim seconds, event count, result, and the fingerprint. The
@@ -125,6 +159,10 @@ public sealed record ReplayFile
         EventCount = sim.Events.Count,
         Result = sim.Result,
         Fingerprint = BattleFingerprint.Of(sim),
+        // M1: the player-input log as it stands at capture (a shallow copy of the list —
+        // the entries are append-only and never mutated after the fact, so sharing them
+        // is safe; the copy keeps later ticks of a still-running battle out of the file).
+        Inputs = sim.InputLog.ToList(),
     };
 
     /// <summary>
@@ -190,5 +228,50 @@ public sealed record ReplayFile
         if (!FingerprintHex.IsMatch(Fingerprint))
             throw new InvalidDataException(
                 $"Replay file has a malformed fingerprint ('{Fingerprint}'): expected 64 lowercase hex characters.");
+        ValidateInputs();
+    }
+
+    /// <summary>
+    /// Validate the player-input log (format 2 — M1): every entry's tick is ≥ 1 and unique
+    /// (the log is one entry per tick), the aircraft ids name real entities (≥ 1 — ids are
+    /// drawn from the battle-wide counter starting at 1), the throttle settings are in
+    /// 0..1, a Move order's point is a triple, and an order names its squadron. Command
+    /// kinds and order kinds are enums: the loader rejects an unknown value at parse time
+    /// (a <see cref="InvalidDataException"/> from the JSON reader), so no extra check here.
+    /// </summary>
+    private void ValidateInputs()
+    {
+        var seenTicks = new HashSet<int>();
+        for (var i = 0; i < Inputs.Count; i++)
+        {
+            var entry = Inputs[i];
+            if (entry.Tick < 1)
+                throw new InvalidDataException($"Input log entry {i} has a tick below 1 ({entry.Tick}).");
+            if (!seenTicks.Add(entry.Tick))
+                throw new InvalidDataException($"Input log has more than one entry for tick {entry.Tick}.");
+            foreach (var f in entry.Flight)
+            {
+                if (f.Aircraft < 1)
+                    throw new InvalidDataException(
+                        $"Input log tick {entry.Tick} has a flight record for aircraft id {f.Aircraft} (ids start at 1).");
+                if (f.Throttle is < 0 or > 1)
+                    throw new InvalidDataException(
+                        $"Input log tick {entry.Tick} has a throttle outside 0..1 ({f.Throttle}).");
+            }
+            foreach (var c in entry.Commands)
+            {
+                if (c.Aircraft < 1)
+                    throw new InvalidDataException(
+                        $"Input log tick {entry.Tick} has a command for aircraft id {c.Aircraft} (ids start at 1).");
+            }
+            foreach (var o in entry.Orders)
+            {
+                if (string.IsNullOrWhiteSpace(o.Squadron))
+                    throw new InvalidDataException($"Input log tick {entry.Tick} has an order with no squadron name.");
+                if (o.Point is { } p && p.Length != 3)
+                    throw new InvalidDataException(
+                        $"Input log tick {entry.Tick} has an order point that is not a triple.");
+            }
+        }
     }
 }

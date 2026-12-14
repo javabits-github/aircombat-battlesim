@@ -143,6 +143,10 @@ public sealed class Squadron
             if (pilot != null) pilot.OnNewOrder(sim);
         }
         sim.RaiseEvent(SimEventType.Order, $"{Name} ordered {order.Kind}");
+        // M1: the wingman-orders channel lands in the player-input log (skipped before the
+        // first tick — the scenario's initial orders are part of the scenario — and during
+        // replay application; see BattleSimulation.RecordOrderInput).
+        sim.RecordOrderInput(this, order);
     }
 
     /// <summary>

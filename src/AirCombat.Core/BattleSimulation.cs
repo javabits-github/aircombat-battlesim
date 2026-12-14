@@ -109,6 +109,23 @@ public sealed class BattleSimulation
     /// </summary>
     public int Seed { get; }
     /// <summary>
+    /// The number of ticks the battle has run (M1 — the input log's tick index, 1-based:
+    /// during a tick it is the index of the tick being run). Inert battle metadata, stored
+    /// like <see cref="Seed"/>: no tick path, no RNG draw, and no outcome depends on it —
+    /// the input-log snapshot and the replay driver read it to place player intent on the
+    /// tick timeline.
+    /// </summary>
+    public int TickCount { get; private set; }
+    /// <summary>
+    /// The player-input log (M1 — the manual-flight seam): every player-intent channel —
+    /// the manual flight values of the player's jets, their weapon / countermeasure /
+    /// selection commands, and any squadron orders — recorded per tick (a sparse log: a tick
+    /// with no player intent carries no entry). A replay file (format 2) captures it and a
+    /// replay re-applies it (<see cref="ApplyInputs"/>), so a battle with a player jet is
+    /// fully replayable from scenario + seed + the log. AI-driven battles never write to it.
+    /// </summary>
+    public List<InputLogEntry> InputLog { get; } = new();
+    /// <summary>
     /// The missile types available in this battle (defaults to the four built-ins). This is
     /// the injection point for data-driven weapons: a scenario (or the terminal, from
     /// <c>data/missiles</c>) supplies a catalog, and the sensors, SAM sites, and airframes'
@@ -173,6 +190,15 @@ public sealed class BattleSimulation
     // runtimes; the tick iterates these lists so determinism doesn't rest on it (L7).
     private readonly List<Pilot> _pilotOrder = new();
     private readonly List<ElectronicWarfareSuite> _ewOrder = new();
+    // M1: the aircraft under manual control at the last input snapshot — the release
+    // detector. A jet that left manual control (released, destroyed, or landed) gets an
+    // explicit off-record, so a replay knows to hand it back to the AI. No RNG.
+    private readonly HashSet<int> _manualPrev = new();
+    // M1: suppresses order recording while a replay re-applies recorded entries (the
+    // replayed session must not double-record the orders it re-issues; the flight and
+    // command channels are logged by the tick snapshot regardless — the replayed session's
+    // log mirrors the inputs it was fed).
+    private bool _replayingInputs;
 
     /// <summary>Create a simulation with a seeded RNG and its subsystems. The <c>Area</c> is set in the object initializer.</summary>
     public BattleSimulation(int seed)
@@ -435,6 +461,13 @@ public sealed class BattleSimulation
     {
         if (BattleOver) return;
         Time += dt;
+        TickCount++;
+        // M1: the input snapshot — the player's intent for this tick (manual flight values,
+        // queued weapon commands, any release), recorded before anything reads it: the
+        // pilots step below executes the same queue the log just captured. Every
+        // player-intent channel lands here; omitting one would make a manual battle
+        // non-replayable. Inert for AI-driven battles (the snapshot early-outs).
+        SnapshotInputs();
         // Advance the weather clock in lockstep with the sim clock, so every consumer below
         // (sensors, physics, missiles) reads the same current conditions this tick. A no-op
         // on the values for static weather (zero amplitudes); deterministic either way.
@@ -599,5 +632,171 @@ public sealed class BattleSimulation
             else redVictims.Add(victimId);
         }
         return (redVictims.Count, blueVictims.Count);
+    }
+
+    // --- M1: the player-input log (frontend-shared-core § M1) ------------------------------------
+    // The seam that makes a battle with a player jet replayable: the tick snapshot records
+    // every player-intent channel (manual flight, weapon / countermeasure / selection
+    // commands, squadron orders), the replay file captures the log, and ApplyInputs feeds it
+    // back tick for tick. Inert for AI-driven battles — no manual jet, no entries, nothing
+    // on the tick path reads the log.
+
+    /// <summary>
+    /// Record this tick's player intent (called at the top of <see cref="Tick"/>, before any
+    /// subsystem acts on it): the manual-flight snapshot of the player's jets, the weapon /
+    /// countermeasure / selection commands they queued between ticks, and the release
+    /// off-records of the jets that left manual control. A jet under manual control is
+    /// recorded every tick it flies (the values are the session's); a jet that was manual
+    /// last snapshot and is not now (released, destroyed, or landed) gets an explicit
+    /// off-record, so a replay knows to hand it back to the AI.
+    /// </summary>
+    private void SnapshotInputs()
+    {
+        // Fast path: an AI-driven battle (nothing manual, nothing released) records nothing.
+        if (_manualPrev.Count == 0 && !AnyPilotManual()) return;
+
+        // Collect first, create the entry only when something was actually recorded — a
+        // tick whose only "manual" pilot is a destroyed jet records nothing, not an empty
+        // entry (the log stays sparse: one entry per tick that carries player intent).
+        List<ManualFlightRecord>? flight = null;
+        List<ManualCommandRecord>? commands = null;
+        foreach (var a in Aircraft)
+        {
+            if (!_pilots.TryGetValue(a.Id, out var pilot)) continue;
+            var manual = pilot.Manual;
+            if (manual is not null && a.Alive && !a.Landed)
+            {
+                flight ??= new List<ManualFlightRecord>(2);
+                flight.Add(new ManualFlightRecord
+                {
+                    Aircraft = a.Id,
+                    Manual = true,
+                    Turn = manual.Turn,
+                    Climb = manual.Climb,
+                    Roll = manual.Roll,
+                    Throttle = manual.Throttle,
+                    Afterburner = manual.Afterburner,
+                });
+                _manualPrev.Add(a.Id);
+            }
+            else if (_manualPrev.Remove(a.Id))
+            {
+                // Left manual control this tick — the explicit release record.
+                flight ??= new List<ManualFlightRecord>(2);
+                flight.Add(new ManualFlightRecord { Aircraft = a.Id, Manual = false });
+            }
+            if (pilot.PendingManualCommands.Count > 0)
+            {
+                commands ??= new List<ManualCommandRecord>(2);
+                foreach (var kind in pilot.PendingManualCommands)
+                    commands.Add(new ManualCommandRecord { Aircraft = a.Id, Kind = kind });
+            }
+        }
+        if (flight is null && commands is null) return;
+        var entry = GetOrCreateInputEntry(TickCount);
+        if (flight is not null) entry.Flight.AddRange(flight);
+        if (commands is not null) entry.Commands.AddRange(commands);
+    }
+
+    private bool AnyPilotManual()
+    {
+        foreach (var p in _pilots.Values)
+            if (p.Manual is not null) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// The log entry for <paramref name="tick"/>, creating it in place if needed (the log is
+    /// kept in ascending tick order — binary-searched; orders can open an entry a tick early,
+    /// before the tick's own snapshot runs).
+    /// </summary>
+    private InputLogEntry GetOrCreateInputEntry(int tick)
+    {
+        var lo = 0;
+        var hi = InputLog.Count - 1;
+        while (lo <= hi)
+        {
+            var mid = lo + (hi - lo) / 2;
+            var cmp = InputLog[mid].Tick.CompareTo(tick);
+            if (cmp == 0) return InputLog[mid];
+            if (cmp < 0) lo = mid + 1;
+            else hi = mid - 1;
+        }
+        var entry = new InputLogEntry { Tick = tick };
+        InputLog.Insert(lo, entry);
+        return entry;
+    }
+
+    /// <summary>
+    /// Record a player-issued squadron order in the input log (M1 — the wingman-orders
+    /// channel; every player-intent channel lands in the log so a manual battle replays).
+    /// Called by <see cref="Squadrons.Squadron.SetOrder"/>; skipped before the first tick
+    /// (the scenario's initial orders are part of the scenario, not session input — a replay
+    /// rebuilds them) and while a replay re-applies recorded entries.
+    /// </summary>
+    internal void RecordOrderInput(Squadrons.Squadron squadron, Squadrons.SquadronOrder order)
+    {
+        if (TickCount == 0 || _replayingInputs) return;
+        var entry = GetOrCreateInputEntry(TickCount + 1);
+        entry.Orders.Add(new OrderInputRecord
+        {
+            Squadron = squadron.Name,
+            Faction = squadron.Faction,
+            Kind = order.Kind,
+            TargetId = order.TargetId,
+            EscortId = order.EscortId,
+            Point = order.Point is { } p ? new[] { p.X, p.Y, p.Z } : null,
+        });
+    }
+
+    /// <summary>
+    /// Re-apply one input-log entry (M1 — the replay driver): the recorded player intent for
+    /// one tick — the manual flight values, the queued weapon / countermeasure / selection
+    /// commands, and the squadron orders. Applied at the same tick boundary the session
+    /// issued them, the same intent rebuilds the same battle (the replay verifies with
+    /// <see cref="BattleFingerprint"/>). Order recording is suppressed while applying (the
+    /// re-issued orders are already in the log).
+    /// </summary>
+    public void ApplyInputs(InputLogEntry entry)
+    {
+        _replayingInputs = true;
+        try
+        {
+            foreach (var f in entry.Flight)
+            {
+                var pilot = GetPilot(f.Aircraft);
+                if (pilot is null) continue;
+                if (!f.Manual)
+                {
+                    pilot.Manual = null; // the release: the jet is the AI's again
+                    continue;
+                }
+                pilot.Manual ??= new ManualInput();
+                pilot.Manual.Turn = f.Turn;
+                pilot.Manual.Climb = f.Climb;
+                pilot.Manual.Roll = f.Roll;
+                pilot.Manual.Throttle = f.Throttle;
+                pilot.Manual.Afterburner = f.Afterburner;
+            }
+            foreach (var c in entry.Commands)
+                GetPilot(c.Aircraft)?.QueueCommand(c.Kind);
+            foreach (var o in entry.Orders)
+            {
+                var squadron = Squadrons.FirstOrDefault(
+                    s => s.Name == o.Squadron && s.Faction == o.Faction);
+                if (squadron is null) continue;
+                squadron.SetOrder(this, new Squadrons.SquadronOrder
+                {
+                    Kind = o.Kind,
+                    TargetId = o.TargetId,
+                    EscortId = o.EscortId,
+                    Point = o.Point is { Length: 3 } p ? new Vec3(p[0], p[1], p[2]) : null,
+                });
+            }
+        }
+        finally
+        {
+            _replayingInputs = false;
+        }
     }
 }

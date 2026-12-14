@@ -1,4 +1,5 @@
 using AirCombat.Core;
+using AirCombat.Core.AI;
 using AirCombat.Core.Air;
 using AirCombat.Core.Validation;
 using AirCombat.Core.Vectors;
@@ -459,6 +460,58 @@ public class ProgramTests
             var output = writer.ToString();
             Assert.Contains("REPLAY VERIFIED", output);
             Assert.Contains(BattleFingerprint.Of(sim), output); // recorded == replayed
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public void RunReplay_Verifies_A_Recorded_Manual_Session()
+    {
+        // M1: a session with a player jet — manual flight values, a weapon command, and
+        // a release — records its input log into the replay file (format 2), and the
+        // replay re-applies it tick for tick, reproducing the recorded fingerprint.
+        var seed = 4242;
+        var sim = Program.CreateSim("skirmish", seed, null, 1.0, 1.0, null, null, out var error);
+        Assert.Null(error);
+        var jet = sim!.Aircraft.First(x => x.Faction == Faction.Blue);
+        var pilot = sim.GetPilot(jet.Id)!;
+
+        for (var t = 1; t <= 200; t++)
+        {
+            if (t == 1) pilot.Manual = new ManualInput { Turn = 0.2, Climb = 3, Throttle = 0.9 };
+            if (t == 40) pilot.QueueCommand(ManualCommandKind.CycleTarget);
+            if (t == 41) pilot.QueueCommand(ManualCommandKind.FireGun);
+            if (t == 80) pilot.Manual = null; // release: the jet is the AI's again
+            sim.Tick(0.1);
+        }
+        Assert.NotEmpty(sim.InputLog); // the session recorded its intent
+
+        var file = Path.GetTempFileName();
+        try
+        {
+            var options = new CliOptions { ScenarioName = "skirmish", Seed = seed };
+            var oldOut = Console.Out;
+            var writer = new StringWriter();
+            Console.SetOut(writer);
+            int code;
+            try
+            {
+                Program.WriteReplay(sim, 200, options, file);
+                code = Program.RunReplay(file);
+            }
+            finally { Console.SetOut(oldOut); }
+
+            Assert.Equal(0, code);
+            var output = writer.ToString();
+            Assert.Contains("REPLAY VERIFIED", output);
+            Assert.Contains(BattleFingerprint.Of(sim), output); // recorded == replayed
+
+            // The file carries the session's input log (format 2), not just the header.
+            var loaded = ReplayFile.Load(file);
+            Assert.Equal(2, ReplayFile.CurrentFormat);
+            Assert.NotEmpty(loaded.Inputs);
+            Assert.Contains(loaded.Inputs, e => e.Commands.Count > 0);
+            Assert.Contains(loaded.Inputs, e => e.Flight.Any(f => !f.Manual)); // the release
         }
         finally { File.Delete(file); }
     }
