@@ -470,14 +470,27 @@ public sealed class Aircraft : IEntity
     /// less — the G3 TSFC model needs no change.</para>
     /// </summary>
     public double EffectiveThrust(bool afterburner, double densityRatio, double speed)
+        => FullPowerThrust(afterburner, densityRatio, speed) * Throttle;
+
+    /// <summary>
+    /// Thrust at full power — the military (or afterburner) rating at this density,
+    /// with the structural-damage and engine-health factors — with the live throttle
+    /// excluded. This is the <i>available</i> side of the sustained-turn inverse
+    /// (<see cref="FlightModel.ThrottleForSustainedTurn"/>): dividing the required
+    /// thrust by a throttle-scaled available is self-referential — the returned floor
+    /// ratchets (a low current throttle inflates the floor, the floor pins the
+    /// throttle, and the aircraft never decelerates). <see cref="EffectiveThrust"/>
+    /// is this times the live throttle.
+    /// </summary>
+    public double FullPowerThrust(bool afterburner, double densityRatio, double speed)
     {
         var damageFactor = 0.35 + 0.65 * Integrity;
         var engineFactor = Math.Max(0.0, Subsystems.Engine);
         if (Model.Propeller)
-            return PropThrust(damageFactor * engineFactor, speed);
+            return PropThrustFullPower(damageFactor * engineFactor, speed);
         var baseThrust = afterburner ? Model.MaxThrust : Model.MilitaryThrust;
         var densityFactor = Math.Sqrt(Math.Max(0.0, densityRatio));
-        return baseThrust * Throttle * densityFactor * damageFactor * engineFactor;
+        return baseThrust * densityFactor * damageFactor * engineFactor;
     }
 
     /// <summary>
@@ -489,11 +502,16 @@ public sealed class Aircraft : IEntity
     /// thrust falls as 1/v and the top speed emerges from thrust = drag.
     /// </summary>
     public double PropThrust(double damageFactor, double speed)
+        => PropThrustFullPower(damageFactor, speed) * Throttle;
+
+    /// <summary>The constant-power prop curve at full throttle — the same cap and
+    /// 1/v trade as <see cref="PropThrust"/>, without the live-throttle factor.</summary>
+    private double PropThrustFullPower(double damageFactor, double speed)
     {
         var v = Math.Max(1.0, speed);
         var power = Model.PropPower * 1000.0; // kW → W
         var curve = power * FlightModel.PropellerEfficiency / v;
-        return Math.Min(Model.MaxThrust, curve) * Throttle * damageFactor;
+        return Math.Min(Model.MaxThrust, curve) * damageFactor;
     }
 
     /// <summary>3D distance (meters) from this aircraft to a world point.</summary>

@@ -397,4 +397,151 @@ public static class Tuning
         /// </summary>
         public const double StrikeCeiling = 9_000.0;
     }
+
+    /// <summary>
+    /// Aerial refueling (K1): the tanker's offload geometry and rate. The eight
+    /// constants are the mechanism's whole model — the envelope a receiver must hold
+    /// to receive, the rate at which a tanker offloads, the range within which a
+    /// fuel-critical fighter diverts to a tanker instead of returning to base, the three
+    /// station-keeping figures of the approach law (the braking-curve deceleration it
+    /// plans on, the dash margin it caps the closing speed at, and the hold point astern
+    /// of the tanker the receiver rides), and the tanker's racetrack geometry (leg length
+    /// and turn rate — the refueling airway pattern the track flies).
+    /// </summary>
+    public static class Refueling
+    {
+        /// <summary>
+        /// The refueling envelope (m): <b>150</b>. The radius within which a receiver
+        /// holds station to take fuel. <b>A documented playability divergence</b>: a
+        /// real boom connection is a ~10–30 m formation act, but in-sim aircraft fly
+        /// at combat speeds (200+ m/s) and the navigation granularity is hundreds of
+        /// metres — a real-geometry envelope would never be held. 150 m is the band
+        /// the station-keeping law closes and holds (measured): the approach law
+        /// flies a hold point <see cref="HoldDistance"/> astern — inside it with
+        /// margin — its braking-curve dash and terminal station-keep bring it in
+        /// matched, so the jet rides the wake and the transfer accumulates; the transfer
+        /// is still a
+        /// deliberate act — the receiver must commit to the tanker's track and
+        /// hold it. (The first design's pure-pursuit station-keeping against a
+        /// <i>circling</i> tanker was measured to beat against it — closest approach
+        /// ~900 m, then divergence — which is why the tanker flies a racetrack
+        /// track (<see cref="TrackLegLength"/>) and the approach law is a braking-curve
+        /// formation law, not pursuit; a receiver that arrives hot beats against the
+        /// hold point too, which is what <see cref="BrakeDecel"/>'s conservative
+        /// sizing is against.)
+        /// </summary>
+        public const double Envelope = 150.0;
+
+        /// <summary>
+        /// The offload rate (kg/s): <b>30</b>. The tanker's total fuel flow to its
+        /// receivers — the KC-135 boom's published ballpark (a few tens of kg/s), and
+        /// paced to matter: it fills an F-16's 3 000 kg in ~100 s, a real commitment
+        /// (a minute of station-keeping in a fight), not an instant top-off. Shared
+        /// evenly between the receivers inside the envelope at once (one pump, however
+        /// many hoses): two receivers drain the tanker at twice the per-receiver rate.
+        /// </summary>
+        public const double RateKgPerSecond = 30.0;
+
+        /// <summary>
+        /// The diversion range (m): <b>150 km</b>. The range within which a
+        /// fuel-critical fighter diverts to a tanker instead of returning to base —
+        /// beyond it, the tanker is not worth the detour and the jet goes home (the
+        /// existing RTB path, unchanged). A tanker's on-station broadcast reaches the
+        /// whole faction (the same principle as the shared ground picture), so the
+        /// range is a doctrine choice, not a sensor limit.
+        /// </summary>
+        public const double DiversionRange = 150_000.0;
+
+        /// <summary>
+        /// The braking-curve deceleration (m/s²): <b>0.9</b>. The deceleration the
+        /// approach law's speed plan assumes when it computes the speed from which the
+        /// receiver can bleed to the tanker's speed exactly at the hold point
+        /// (v = √(v_tanker² + 2·a·runway) — the approach-speed law's shape). Sized
+        /// <i>conservative</i> against the measured idle deceleration in the refueling
+        /// band (~1.0 m/s² at 190 m/s rising to ~1.3 at 260, parasitic-dominated):
+        /// the curve is always trackable, so the receiver arrives matched or slightly
+        /// cold — a cold jet trails the hold point benignly and stays in the envelope,
+        /// while a hot one overshoots and beats against it (the failure both earlier
+        /// sizings hit: a proportional margin bled over 5 km demanded ~2.0 m/s², above
+        /// the airframe's whole authority, and the jet arrived ~30 m/s hot and orbited;
+        /// at the 300 m/s dash speed itself thrust ≈ drag through the transonic wave
+        /// drag, the sustained bank floored at 1g, and the jet could not turn with the
+        /// tanker at all). Do not raise it past the measured idle bleed — the margin
+        /// between the curve and the authority is what guarantees the matched arrival.
+        /// </summary>
+        public const double BrakeDecel = 0.9;
+
+        /// <summary>
+        /// The dash-margin cap (m/s): <b>40</b>. The most the approach law flies over
+        /// the tanker's speed in the dash phase — the cap on the braking curve's target,
+        /// so a long divert (a jet 150 km out) dashes in at a join-compatible margin
+        /// instead of arriving hundreds of m/s hot. The curve itself takes over inside
+        /// the range where √(v_tanker² + 2·<see cref="BrakeDecel"/>·runway) falls below
+        /// the cap (~9 km at the tanker's cruise), handing the jet a flyable bleed;
+        /// inside the station-keeping gate the terminal P-loop takes over entirely (see
+        /// <see cref="StationKeepClosure"/>), which is the phase that actually closes the
+        /// last miles — the curve alone decays them exponentially and never arrives.
+        /// </summary>
+        public const double StationKeepSpeed = 40.0;
+
+        /// <summary>
+        /// The terminal closure cap (m/s): <b>8</b>. The most the approach law closes
+        /// over the tanker's speed inside the station-keeping gate — the join's closing
+        /// figure, an order of magnitude below the dash margin (<see cref="StationKeepSpeed"/>,
+        /// which caps the far-out dash). Sized against the envelope's slack: the worst-case
+        /// residual closure at the hand-over stops in ~32 m at the measured idle bleed
+        /// (~1 m/s² in the refueling band), landing the jet at hold point + 32 m — inside
+        /// the <see cref="Envelope"/>'s 70 m of margin. It also sizes the gate: the runway
+        /// at which the braking curve's closure (≈ a·runway/v_t) equals this cap is where
+        /// the dash and terminal plans hand over, continuously in speed, at any tanker
+        /// speed (the gate is derived in the law, not tuned as a constant of its own).
+        /// </summary>
+        public const double StationKeepClosure = 8.0;
+
+        /// <summary>
+        /// The station-keeping range gain (1/s): <b>0.02</b>. The terminal phase's P-loop
+        /// gain on the range error — inside the gate the closing speed is
+        /// (distance − hold point) × this gain, capped at <see cref="StationKeepClosure"/>.
+        /// The proportional band (cap ÷ gain ≈ 400 m) is what eases the arrival: the closure
+        /// eases to zero at the hold point instead of stepping, so the jet settles on the
+        /// boom position matched rather than beating against it.
+        /// </summary>
+        public const double StationKeepGain = 0.02;
+
+        /// <summary>
+        /// The hold distance (m): <b>80</b>. The station-keeping point is this far
+        /// astern of the tanker, at the tanker's altitude — the boom position in
+        /// effect. It sits inside the <see cref="Envelope"/> (150 m) with 70 m of
+        /// margin, so a jet holding its station point is taking fuel.
+        /// </summary>
+        public const double HoldDistance = 80.0;
+
+        /// <summary>
+        /// The racetrack leg length (m): <b>40 000</b>. The tanker's refueling track
+        /// (the real airway pattern: straight legs joined by 180° turns) flies this
+        /// far down each leg before turning. Paced on the transfer: a straight leg at
+        /// the tanker's measured cruise (~190 m/s) is ~210 s — a full F-16 top-off
+        /// (~100 s at <see cref="RateKgPerSecond"/>, ~19 km at cruise) fits inside one
+        /// leg with margin, so a receiver that joins on a leg can complete its transfer
+        /// before the turn. The offset between the two legs emerges from the turn itself
+        /// (twice the turn radius, <see cref="TrackTurnRate"/>), so the track shuttles
+        /// around its entry point instead of drifting across the map.
+        /// </summary>
+        public const double TrackLegLength = 40_000.0;
+
+        /// <summary>
+        /// The racetrack turn rate (rad/s): <b>π/75</b> (2.4°/s) — re-derived from
+        /// measurement, not the standard-rate figure. A standard rate (π/60, 3°/s) at
+        /// the tanker's cruise resolves to n = 1.46 sustained — above the KC-135's
+        /// full-power sustained limit (1.44 at 200 m/s / 8 km / full mass, measured) —
+        /// so the track's turn floor saturates at full throttle against the reversed
+        /// speed command and the tanker bleeds 300 → 186 m/s through the turn, then
+        /// mushes to its stall floor (measured). π/75 needs n = 1.32 at 200 m/s (floor
+        /// ≈ 0.92, inside the 1.44 limit with margin): the tanker holds 198–200 m/s
+        /// and 8 000 m through the whole 75 s turn (measured). The fighter receiver
+        /// turns at the same rate inside the hold (its own bank for it is sustainable).
+        /// Sustainable band at π/75: ~174–353 m/s.
+        /// </summary>
+        public const double TrackTurnRate = Math.PI / 75.0;
+    }
 }

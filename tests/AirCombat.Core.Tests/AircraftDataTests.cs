@@ -76,6 +76,15 @@ public class AircraftDataTests
         ["Fw 190 A-8"]         = new(181.1, 0, 344, 226),
         ["A6M5 Zero"]          = new(156.9, 0, 128, 309),
         ["Bf 110 C-4"]         = new(156.4, 0, 111, 296),
+        // --- K1 support airframes (two) ---
+        // E-3 Sentry (USAF fact sheet): 461 kt (854 km/h = 237 m/s); 4x TF33-PW-100A at
+        // 20,500 lbf (91.2 kN) = 364.6 kN over the 325,000 lb (147,418 kg) MTOW → T/W 0.25;
+        // 3,050 sqft (283 m²) of wing → 521 kg/m².
+        ["E-3 Sentry"]         = new(237, 0.25, 521),
+        // KC-135R Stratotanker (USAF fact sheet): 504 kt (933 km/h = 259 m/s); 4x F108-CF-100
+        // at 21,634 lbf (96.2 kN) = 384.8 kN over the 322,500 lb (146,285 kg) MTOW → T/W 0.27;
+        // 2,433 sqft (226 m²) of wing → 647 kg/m².
+        ["KC-135R Stratotanker"] = new(259, 0.27, 647),
     };
 
     /// <summary>The fictional types with no real-world reference (exempt from the gate).</summary>
@@ -153,8 +162,9 @@ public class AircraftDataTests
         var f16 = roster["F-16 Fighting Falcon"].MaxSpeed;
         Assert.True(mig15 < f16, $"MiG-15 ({mig15} m/s) must not out-accelerate the F-16 ({f16} m/s)");
 
-        // The fastest WWII prop (the Corsair) must not out-accelerate the slowest cold-war
-        // jet (the MiG-15).
+        // The fastest WWII prop (the Corsair) must not out-accelerate the slowest jet —
+        // since K1 the E-3 (237 m/s, the slowest airframe in the roster but for the props);
+        // before K1 it was the MiG-15.
         var fastestProp = roster.Values.Where(m => m.Propeller).Max(m => m.MaxSpeed);
         var slowestJet = roster.Values.Where(m => !m.Propeller && !Exempt.Contains(m.Name)).Min(m => m.MaxSpeed);
         Assert.True(fastestProp < slowestJet,
@@ -260,15 +270,17 @@ public class AircraftDataTests
     }
 
     /// <summary>
-    /// The nine generic airframes — the eight WWII props and the fictional Fencer — keep the
-    /// scalar from every aspect (G1's <c>generic: true</c> outcome): no published aspect-resolved
-    /// RCS exists for them (and the props' signature is a different physics again), so the
-    /// scalar is the documented honest approximation and detection stays aspect-independent.
+    /// The eleven generic airframes — the eight WWII props, the fictional Fencer, and the
+    /// two K1 support types (the E-3, the KC-135R) — keep the scalar from every aspect
+    /// (G1's <c>generic: true</c> outcome): no published aspect-resolved RCS exists for them
+    /// (and the props' signature is a different physics again), so the scalar is the
+    /// documented honest approximation and detection stays aspect-independent.
     /// </summary>
     private static readonly string[] GenericAirframes =
     [
         "A6M5 Zero", "Bf 109 G-6", "Bf 110 C-4", "F4U-4 Corsair", "Fw 190 A-8",
         "P-51D Mustang", "Spitfire Mk IX", "Yak-9", "Fencer",
+        "E-3 Sentry", "KC-135R Stratotanker",
     ];
 
     [Fact]
@@ -287,7 +299,7 @@ public class AircraftDataTests
         }
 
         // The three aspect sets partition the roster (7 stealth/semi-stealth + 18 conventional
-        // jets + 9 generic = 34) — a typo'd or missing name fails here, not silently.
+        // jets + 11 generic = 36) — a typo'd or missing name fails here, not silently.
         var partitioned = new HashSet<string>(AspectData.Keys);
         partitioned.UnionWith(ConventionalJets);
         partitioned.UnionWith(GenericAirframes);
@@ -358,8 +370,9 @@ public class AircraftDataTests
                 $"{m.Name}: a pre-IRST airframe must declare 0 (no IRST), got {m.IrstRange}");
             none++;
         }
-        // Exactly the seventeen modern types field an IRST; the rest do not.
-        Assert.Equal(34 - IrstData.Count, none);
+        // Exactly the seventeen modern types field an IRST; the rest do not (re-derived from
+        // the roster, so a new type without an IRST entry is covered automatically).
+        Assert.Equal(roster.Count - IrstData.Count, none);
     }
 
     // --- Emission control (T2.4b) ----------------------------------------------------
@@ -477,8 +490,10 @@ public class AircraftDataTests
                 $"{m.Name}: a gun-bearing airframe without a spec must be the Fencer");
             specless++;
         }
-        // 34 airframes - 31 pinned = 3 spec-less (F-4C, J-20, Fencer).
-        Assert.Equal(3, specless);
+        // Roster - pinned = spec-less (F-4C, J-20, the Fencer, and the two K1 support
+        // airframes — re-derived from the roster, so a new gunless type is covered
+        // automatically).
+        Assert.Equal(roster.Count - GunData.Count, specless);
     }
 
     [Fact]

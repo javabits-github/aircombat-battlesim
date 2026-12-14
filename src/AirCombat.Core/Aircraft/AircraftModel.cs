@@ -4,6 +4,36 @@ using AirCombat.Core.Weapons;
 namespace AirCombat.Core.Air;
 
 /// <summary>
+/// The operational role of an airframe (K1 — decision 7: a role-tagged aircraft, not a
+/// new entity kind). The role shapes what the airframe's pilot may do and what the
+/// airframe contributes; everything else about it (the flight model, the entity model,
+/// the damage model) is the plain aircraft it always was.
+/// </summary>
+public enum AirframeRole
+{
+    /// <summary>
+    /// A fighter/attack airframe — the default, and every airframe that existed before
+    /// K1: it searches, engages, and RTBs exactly as before.
+    /// </summary>
+    Fighter,
+    /// <summary>
+    /// An airborne early warning airframe — a big-radar C2 platform. Its long-range
+    /// picture feeds the faction data link through the existing sensor/data-link
+    /// machinery (no new C2 system), and its crew takes no targets (the acquisition
+    /// discipline gate in the AI): it holds its station area instead of charging into
+    /// a fight it cannot — or should not — fight.
+    /// </summary>
+    Aew,
+    /// <summary>
+    /// A tanker — an aerial-refueling platform. It offloads fuel to friendly
+    /// receivers inside <see cref="Tuning.Refueling.Envelope"/> (the refueling step);
+    /// a fuel-critical fighter within <see cref="Tuning.Refueling.DiversionRange"/>
+    /// diverts to it instead of returning to base.
+    /// </summary>
+    Tanker,
+}
+
+/// <summary>
 /// Static performance definition of an aircraft type. Values are fictional but in
 /// the ballpark of modern 4th/5th gen fighters so the physics behaves plausibly.
 /// </summary>
@@ -221,6 +251,18 @@ public sealed class AircraftModel
     /// off in its JSON.
     /// </summary>
     public bool HasIff { get; init; } = true;
+
+    /// <summary>
+    /// The operational role (K1): <see cref="AirframeRole.Fighter"/> is the default and
+    /// the pre-K1 behavior — a fighter/attack airframe that searches, engages, and RTBs
+    /// as before. <see cref="AirframeRole.Aew"/> and <see cref="AirframeRole.Tanker"/>
+    /// are the support roles: their pilots take no targets (the AI's acquisition
+    /// discipline gate), and a tanker's fuel offloads to receivers inside the
+    /// refueling envelope (the refueling step). Declared in the airframe's JSON as
+    /// <c>"role"</c>; absent = <see cref="AirframeRole.Fighter"/>, so every airframe
+    /// that existed before K1 is unchanged.
+    /// </summary>
+    public AirframeRole Role { get; init; } = AirframeRole.Fighter;
 
     // --- Default weapons (the airframe's standard load) -------------------------
     //

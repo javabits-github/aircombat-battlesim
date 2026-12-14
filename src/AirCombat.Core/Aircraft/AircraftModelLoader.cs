@@ -10,6 +10,7 @@ namespace AirCombat.Core.Air;
 /// <code>
 /// {
 ///   "name": "Fencer", "mass": 9500, "wingArea": 42, "cd0": 0.02, "kInduced": 0.10,
+///   "role": "fighter",
 ///   "clAlpha": 6.0, "stallAoA": 0.35,
 ///   "maxThrust": 115000, "militaryThrust": 70000, "maxG": 8, "maxSpeed": 590,
 ///   "stallSpeed": 130, "fuelCapacity": 3200, "tsfc": 0.43, "fuelReserve": 400,
@@ -109,6 +110,8 @@ public sealed class AircraftModelFile
     public int Flares { get; set; } = 200;
     /// <summary>Default chaff carried (counter radar missiles).</summary>
     public int Chaff { get; set; } = 200;
+    /// <summary>The operational role (K1): "fighter" (the default), "aew", or "tanker".</summary>
+    public string? Role { get; set; }
 
     /// <summary>
     /// Convert this JSON file into a runtime <see cref="AircraftModel"/>, validating the
@@ -310,6 +313,7 @@ public sealed class AircraftModelFile
             Missiles = new List<MissileLoadSpec>(Missiles),
             Flares = Flares,
             Chaff = Chaff,
+            Role = ParseRole(Name, Role),
         };
     }
 
@@ -323,6 +327,20 @@ public sealed class AircraftModelFile
             null or "" or "nose" => Weapons.GunMounting.Nose,
             "wing" => Weapons.GunMounting.Wing,
             _ => throw new InvalidDataException($"Aircraft '{name}': gunMounting must be 'nose' or 'wing' (got '{raw}')."),
+        };
+
+    /// <summary>
+    /// Parse the "role" field (K1; null or empty = fighter, the default — every airframe
+    /// that existed before K1 is unchanged). A static helper so the enum type resolves
+    /// without colliding with the string property.
+    /// </summary>
+    private static AirframeRole ParseRole(string name, string? raw) =>
+        raw?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "fighter" => AirframeRole.Fighter,
+            "aew" => AirframeRole.Aew,
+            "tanker" => AirframeRole.Tanker,
+            _ => throw new InvalidDataException($"Aircraft '{name}': role must be 'fighter', 'aew', or 'tanker' (got '{raw}')."),
         };
 }
 

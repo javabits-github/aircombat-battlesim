@@ -44,6 +44,12 @@ internal sealed class PilotRadio
     // announces it once, never again — a pilot does not re-call bingo as its fuel estimate
     // fluctuates). No RNG, so it never shifts the sim's RNG sequence.
     private bool _hasCalledBingo;
+    // Whether the jet has called its tanker diversion (K1): latched while it is in the
+    // Refuel state, so the call is made once per diversion, not every tick of it. Unlike
+    // the bingo latch (bingo → RTB is terminal) the latch re-arms when the jet leaves the
+    // Refuel state — a jet that tops off, resumes its mission, and diverts again calls
+    // again. No RNG.
+    private bool _hasCalledRefuel;
     // Whether the jet had air-to-air weapons last tick (null until the first tick, so a jet
     // that starts unarmed never calls it). The "Winchester" call fires on the armed → unarmed
     // edge (had weapons last tick, none now), mirroring the Guns-call _firingGuns /
@@ -133,6 +139,23 @@ internal sealed class PilotRadio
         {
             RaiseRadio(sim, RadioCallKind.Bingo);
             _hasCalledBingo = true;
+        }
+
+        // Tanker diversion (K1): the jet is diverting to a friendly tanker to top off. A
+        // status call made in addition to the tactical call; latched so it is called once
+        // per diversion, not every tick of it (re-arms when the jet leaves the state — a
+        // jet that diverts twice calls twice).
+        if (_pilot.State == PilotState.Refuel)
+        {
+            if (!_hasCalledRefuel)
+            {
+                RaiseRadio(sim, RadioCallKind.Refuel);
+                _hasCalledRefuel = true;
+            }
+        }
+        else
+        {
+            _hasCalledRefuel = false;
         }
 
         // Winchester: the jet just spent its last air-to-air weapon (armed → unarmed edge).

@@ -286,20 +286,32 @@ public class JsonLoadingTests
     {
         var dir = TestData.AircraftDataDir();
         var files = Directory.GetFiles(dir, "*.json");
-        // The repo ships thirty-four aircraft models (eighteen modern + eight WWII props +
-        // eight cold-war jets); pin the set so a dropped file is caught.
-        Assert.True(files.Length == 34, $"Expected the thirty-four documented aircraft data files, found {files.Length}");
+        // The repo ships thirty-six aircraft models (eighteen modern + eight WWII props +
+        // eight cold-war jets + the two K1 support types); pin the set so a dropped file
+        // is caught.
+        Assert.True(files.Length == 36, $"Expected the thirty-six documented aircraft data files, found {files.Length}");
 
         foreach (var path in files)
         {
             var m = AircraftModelLoader.Load(path);
             var label = Path.GetFileName(path);
+            // K1: the support airframes (the E-3 AWACS, the KC-135 tanker) are a different
+            // class from the fighters the bands below were derived from — a 147-tonne E-3
+            // with 450 km of radar would be rejected as implausible by the fighter bands.
+            // The support bands are re-derived from the two shipped types' published figures
+            // (USAF fact sheets: ~147 t MTOW, ~90 t of fuel, ~450 km of radar, a ~2.5 g
+            // transport-category limit) with the same headroom convention as the fighter
+            // bands; the fighter bands themselves are unchanged, so their drift coverage is
+            // unchanged.
+            var support = m.Role != AirframeRole.Fighter;
 
             Assert.False(string.IsNullOrWhiteSpace(m.Name), $"{label}: name is empty");
             // The WWII props are the lightest airframes (the A6M5 Zero is ~2.4 t); the
             // lower bounds cover them while still catching a genuinely implausible value.
-            CheckRange(m.Mass, 2_000, 50_000, $"{label} mass (kg)");
-            CheckRange(m.WingArea, 10, 80, $"{label} wing area (m²)");
+            // The support upper bounds cover the two K1 types (the E-3/KC-135 at ~147 t,
+            // ~226–283 m² of wing) with headroom.
+            CheckRange(m.Mass, 2_000, support ? 200_000 : 50_000, $"{label} mass (kg)");
+            CheckRange(m.WingArea, 10, support ? 400 : 80, $"{label} wing area (m²)");
             // The lower bound covers the F4U-4's laminar-flow wing (cd0 0.0081, derived
             // in T4.2(d)); 0.005 leaves headroom while still catching a data error.
             CheckRange(m.Cd0, 0.005, 0.05, $"{label} Cd0");
@@ -309,7 +321,9 @@ public class JsonLoadingTests
             // a no-op for them).
             Assert.True(m.MaxThrust >= m.MilitaryThrust, $"{label}: max thrust must not be below military thrust");
             CheckRange(m.MaxThrust, 3_000, 450_000, $"{label} max thrust (N)");
-            CheckRange(m.MaxG, 4, 12, $"{label} max G");
+            // The support types are transport-category airframes: a ~2.5 g published limit
+            // (the 707/737-family structure), below the fighters' 4 g floor.
+            CheckRange(m.MaxG, support ? 1.5 : 4, 12, $"{label} max G");
             // The MiG-31 is the fastest air-breathing fighter (Mach 2.83 ≈ 950 m/s at the
             // sim's sea-level speed of sound); 1000 m/s (Mach ~2.9) leaves headroom for it.
             // The lower bound (100 m/s) sits below the slowest real fighter (the A6M5 Zero,
@@ -320,7 +334,9 @@ public class JsonLoadingTests
             // 126 km/h, its published figure); the upper bound sits above the fastest
             // airframe's stall (the MiG-31, ~120+ m/s) while still catching errors.
             CheckRange(m.StallSpeed, 30, 200, $"{label} stall speed (m/s)");
-            CheckRange(m.FuelCapacity, 400, 15_000, $"{label} fuel capacity (kg)");
+            // The KC-135R's published 200,000 lb (90.7 t) of fuel is the support ceiling's
+            // basis; 150 t leaves headroom for a larger tanker.
+            CheckRange(m.FuelCapacity, 400, support ? 150_000 : 15_000, $"{label} fuel capacity (kg)");
             Assert.True(m.FuelReserve < m.FuelCapacity, $"{label}: fuel reserve must be below capacity");
             // TSFC (G3): jets burn kg per kgf·h, props kg per kW·h — different unit
             // bases, so the sanity band differs. The derived roster values sit at
@@ -335,8 +351,10 @@ public class JsonLoadingTests
             CheckRange(m.MaxAltitude, 8_000, 20_000, $"{label} ceiling (m)");
             // Real-world fighter radars detect a 1 m² target from ~70–200 km (the sim's
             // reference target); the fictional Fencer sits below that. 250 km leaves headroom.
-            // WWII props have no radar (0) — they fight by visual/IR only.
-            CheckRange(m.RadarRange, 0, 250_000, $"{label} radar range (m)");
+            // WWII props have no radar (0) — they fight by visual/IR only. The E-3's AN/APY-2
+            // (~450 km against a conventional target) sets the support ceiling; 500 km leaves
+            // headroom.
+            CheckRange(m.RadarRange, 0, support ? 500_000 : 250_000, $"{label} radar range (m)");
             CheckRange(m.VisualRange, 1_000, 10_000, $"{label} visual range (m)");
             // IRST: 0 = no IRST (the pre-IRST eras); the fitted modern sensors are
             // 10–18 km, so 25 km leaves headroom while still catching a data error.
@@ -358,9 +376,12 @@ public class JsonLoadingTests
             // carries IR missiles, so it still fights. A silent zero in *both* (a schema
             // drift dropping the weapon fields) would field a weaponless airframe. (The
             // WWII props are guns-only — no air-to-air missiles existed — so only the
-            // guns-OR-missiles rule applies, not a missiles-only one.)
+            // guns-OR-missiles rule applies, not a missiles-only one.) The K1 support
+            // airframes are the documented exception the other way round: an AWACS or a
+            // tanker carries no weapons *by design* (the role model — their pilots take no
+            // targets), so a weaponless support airframe is correct data, not a drift.
             Assert.True(m.GunAmmo >= 0, $"{label}: gun rounds must not be negative");
-            Assert.True(m.GunAmmo > 0 || m.Missiles.Sum(s => s.Count) > 0,
+            Assert.True(support || m.GunAmmo > 0 || m.Missiles.Sum(s => s.Count) > 0,
                 $"{label}: must carry gun rounds or at least one air-to-air missile");
         }
     }
@@ -372,9 +393,9 @@ public class JsonLoadingTests
 
         var roster = AircraftModelLoader.LoadDirectory(dir);
 
-        // The repo ships thirty-four aircraft (eighteen modern + eight WWII props + eight
-        // cold-war jets); pin the exact set (by the name each file declares) so a dropped
-        // or renamed file is caught here.
+        // The repo ships thirty-six aircraft (eighteen modern + eight WWII props + eight
+        // cold-war jets + the two K1 support types); pin the exact set (by the name each
+        // file declares) so a dropped or renamed file is caught here.
         var expected = new[]
         {
             "Fencer",
@@ -389,8 +410,11 @@ public class JsonLoadingTests
             // Cold-war early jets (radar, no data link, early missiles).
             "F-86F Sabre", "F-4C Phantom II", "F-5E Tiger II", "F-104S Starfighter",
             "MiG-15bis", "MiG-21bis", "Su-15", "MiG-23ML",
+            // K1 support airframes (no weapons by design; the AWACS carries the big radar
+            // + the data link, the tanker the fuel).
+            "E-3 Sentry", "KC-135R Stratotanker",
         };
-        Assert.Equal(34, roster.Count);
+        Assert.Equal(36, roster.Count);
         foreach (var name in expected)
             Assert.True(roster.ContainsKey(name), $"roster is missing '{name}'");
 

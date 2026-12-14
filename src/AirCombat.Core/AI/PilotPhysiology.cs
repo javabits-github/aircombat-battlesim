@@ -227,6 +227,11 @@ internal sealed class PilotPhysiology
         PendingKind.Evade => 0,
         PendingKind.SamBreak => 1,
         PendingKind.Rtb => 2,
+        // K1: the tanker diversion sits with the deliberate tactical decisions — a
+        // damage RTB (2) preempts it (a wounded jet goes home, not to a tanker), and
+        // it preempts a pending state change (4), but a pending attack (3) does not
+        // (a jet committed to the tanker is not distracted by a target).
+        PendingKind.Refuel => 3,
         PendingKind.EnterAttack => 3,
         PendingKind.Disengage => 3,
         PendingKind.StateChange => 4,

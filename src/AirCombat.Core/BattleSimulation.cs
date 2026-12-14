@@ -484,6 +484,12 @@ public sealed class BattleSimulation
                 RaiseEvent(SimEventType.Landed, $"{a.Callsign} landed at base");
         }
 
+        // 7b. Aerial refueling (K1): a tanker offloads to the friendly receivers
+        // holding station inside its envelope. After the physics (the positions are
+        // the ones just flown) and before the weapons (a jet that tops off does not
+        // flame out mid-engagement on the same tick). Pure state — no RNG, no events.
+        Refueling.Step(this, dt);
+
         // 8. Weapons.
         Weapons.StepMissiles(dt);
         Weapons.StepBullets(dt);

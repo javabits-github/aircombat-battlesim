@@ -51,7 +51,9 @@ public class EmEnvelopeTests
     /// The eight early cold-war jets. The WWII props are flagged by
     /// <see cref="AircraftModel.Propeller"/>; everything else that is not the Fencer is a
     /// modern jet. The three eras are the same grouping the <c>AircraftDataTests</c>
-    /// reference table uses.
+    /// reference table uses. K1 adds a fourth class — the support airframes (AWACS, tanker),
+    /// told apart by <see cref="AircraftModel.Role"/> — whose transport-category physics
+    /// put both turn measures below every fighter band.
     /// </summary>
     private static readonly HashSet<string> ColdWarJets = new()
     {
@@ -81,7 +83,10 @@ public class EmEnvelopeTests
     /// limited (the Zero, the best WWII turner, peaks near 35°/s at corner speed, so a prop
     /// above ~40 has an implausibly low corner speed — a wing area too big for its weight;
     /// below ~20 a plausible-G fighter cannot turn at all). All bounds fall with altitude
-    /// (thinner air raises corner speed and bleeds sustained thrust).
+    /// (thinner air raises corner speed and bleeds sustained thrust). The K1 support class
+    /// (the E-3, the KC-135R) is transport-category physics — a ~2.5 g limit and a
+    /// 707/737-class wing loading put both measures well below the fighters' bands (the
+    /// argument is in the switch below; the bounds are measured, not guessed).
     /// </summary>
     private static Envelope Band(string era, int alt) => era switch
     {
@@ -91,13 +96,26 @@ public class EmEnvelopeTests
         "coldwar" => alt == 5_000
             ? new Envelope(6, 18, 16, 26)
             : new Envelope(3, 12, 12, 20),
+        // K1 support airframes: transport-category physics — a ~2.5 g structural limit and
+        // 707/737-class wing loading (521–647 kg/m²). Sustained is thrust-limited at T/W
+        // ~0.25 with no reheat (measured: the E-3 4.6/2.4, the KC-135R 4.3/2.3 deg/s at
+        // 5/10 km); instantaneous is the G-limited corner turn (measured: 9.6/7.2 and
+        // 8.6/6.4 deg/s) — the ceiling sits below the fighters' floor because a turn above
+        // ~14 deg/s at 5 km implies a fighter-class wing loading (~315 kg/m²), not a
+        // transport's; the floors catch an airframe that cannot hold a station-keeping turn.
+        "support" => alt == 5_000
+            ? new Envelope(1.5, 8, 4, 14)
+            : new Envelope(1.0, 6, 3, 11),
         _ => alt == 5_000 // modern
             ? new Envelope(5, 18, 18, 30)
             : new Envelope(3, 12, 13, 23),
     };
 
     private static string EraOf(AircraftModel m) =>
-        m.Propeller ? "prop" : ColdWarJets.Contains(m.Name) ? "coldwar" : "modern";
+        m.Role != AirframeRole.Fighter ? "support"
+        : m.Propeller ? "prop"
+        : ColdWarJets.Contains(m.Name) ? "coldwar"
+        : "modern";
 
     /// <summary>A clean, undamaged, full-throttle airframe at altitude/speed.</summary>
     private static Aircraft Build(AircraftModel m, double alt, double speed, bool afterburner) => new(1)

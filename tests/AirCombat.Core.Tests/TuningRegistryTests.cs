@@ -112,4 +112,33 @@ public class TuningRegistryTests
         Assert.Equal(8.0, Tuning.Countermeasures.ChaffCloudRcsPerStrip); // the chaff cloud's RCS per countermeasure (m²)
         Assert.Equal(0.25, Tuning.Countermeasures.ArhChaffDiscrimination);   // the ARH seeker's ECCM discrimination
     }
+
+    [Fact]
+    public void The_Refueling_Values_Are_The_K1_Model_Values()
+    {
+        // K1 (aerial refueling): like F2/F3/F4/I1/I2, *new* model values — the tanker's
+        // offload geometry and rate, the diversion range within which a fuel-critical
+        // fighter diverts to a tanker instead of returning to base, the approach law's
+        // station-keeping figures (braking-curve deceleration, dash-margin cap, terminal
+        // closure cap + gain, hold point), and the tanker's racetrack geometry (leg
+        // length, turn rate). The envelope is a documented playability divergence (real
+        // boom geometry is a ~10–30 m formation act; the in-sim navigation granularity is
+        // hundreds of metres at combat speed). Editing one is a deliberate model change:
+        // re-run the validation matrix and re-pin the golden (the registry's own doc).
+        Assert.Equal(150.0, Tuning.Refueling.Envelope);            // the station-keeping radius (m)
+        Assert.Equal(30.0, Tuning.Refueling.RateKgPerSecond);      // the offload rate (kg/s, shared between receivers)
+        Assert.Equal(150_000.0, Tuning.Refueling.DiversionRange);  // the diversion range (m)
+        Assert.Equal(0.9, Tuning.Refueling.BrakeDecel);            // the braking-curve deceleration (m/s², conservative vs the ~1.0–1.3 idle bleed)
+        Assert.Equal(40.0, Tuning.Refueling.StationKeepSpeed);     // the dash-margin cap (m/s, over the tanker's speed)
+        Assert.Equal(8.0, Tuning.Refueling.StationKeepClosure);    // the terminal closure cap (m/s; stops in ~32 m at idle bleed, inside the envelope's margin)
+        Assert.Equal(0.02, Tuning.Refueling.StationKeepGain);      // the terminal P-loop range gain (1/s; proportional band ≈ 400 m)
+        Assert.Equal(80.0, Tuning.Refueling.HoldDistance);         // the hold point astern of the tanker (m, inside the envelope)
+        Assert.Equal(40_000.0, Tuning.Refueling.TrackLegLength);   // the racetrack leg length (m)
+        // π/75 (2.4°/s), re-derived from measurement — not the 3°/s standard rate: π/60 at
+        // the tanker's cruise resolves to n = 1.46 sustained, above the KC-135's full-power
+        // sustained limit (1.44), so the turn floor saturates and the tanker bleeds to a
+        // stall (measured); π/75 needs n = 1.32 (floor ≈ 0.92) and holds 198–200 m/s
+        // through the whole 75 s turn (measured).
+        Assert.Equal(Math.PI / 75.0, Tuning.Refueling.TrackTurnRate);
+    }
 }

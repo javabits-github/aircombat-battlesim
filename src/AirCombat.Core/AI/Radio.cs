@@ -34,6 +34,8 @@ public enum RadioCallKind
     Bingo,
     /// <summary>We are out of air-to-air weapons.</summary>
     Winchester,
+    /// <summary>We are diverting to a friendly tanker for aerial refueling (K1).</summary>
+    Refuel,
 }
 
 /// <summary>
@@ -64,6 +66,7 @@ public static class Radio
         [RadioCallKind.Reform] = "Merging, merging",
         [RadioCallKind.Bingo] = "Bingo fuel",
         [RadioCallKind.Winchester] = "Winchester",
+        [RadioCallKind.Refuel] = "Diverting to tanker",
     };
 
     /// <summary>

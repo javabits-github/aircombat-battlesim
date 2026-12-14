@@ -67,6 +67,10 @@ public class DataCompletenessTests
         "a6m5", "bf109", "bf110", "f4u4", "fw190", "p51d", "spitfire", "yak9",
         // Early cold-war jets (none fitted an IRST).
         "f104s", "f4c", "f5e", "f86f", "fencer", "mig15", "mig21", "mig23", "su15",
+        // K1 support airframes (a class exemption, not an era one: the E-3 and the KC-135R
+        // fitted no IRST — and take no targets at all, the role model — so the missing
+        // field is the correct data, made explicit here per the contract).
+        "e3", "kc135",
     ];
 
     /// <summary>

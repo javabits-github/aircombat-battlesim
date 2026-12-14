@@ -28,6 +28,8 @@ public enum PilotState
     Escort,
     /// <summary>Returning to base.</summary>
     Rtb,
+    /// <summary>Diverting to a friendly tanker for aerial refueling (K1).</summary>
+    Refuel,
     /// <summary>The aircraft is destroyed.</summary>
     Dead,
 }
@@ -48,6 +50,13 @@ internal enum PendingKind
     SamBreak,
     /// <summary>Return to base (fuel below the distance-aware bingo level).</summary>
     Rtb,
+    /// <summary>
+    /// Divert to a friendly tanker for aerial refueling (K1) — the fuel emergency's
+    /// alternative to RTB when a tanker is within the diversion range. The decision
+    /// carries the tanker's id; it is re-validated as "still fuel-critical and the
+    /// tanker still alive".
+    /// </summary>
+    Refuel,
     /// <summary>Enter <see cref="PilotState.Attack"/> (a target entered the weapon envelope).</summary>
     EnterAttack,
     /// <summary>Disengage to <see cref="PilotState.Reform"/> (the attack no longer makes sense).</summary>
@@ -325,6 +334,23 @@ public sealed class Pilot
     // rising edge into WVR — a pilot spreads once when the merge begins, not every tick it
     // is inside visual range. No RNG.
     private bool _wasInVisualRange;
+    // The tanker the pilot is diverting to (K1): latched when the Refuel decision applies
+    // (the decision carries it), cleared when the diversion ends (top-off complete, tanker
+    // gone, or the tanker has nothing left to give). The state machine tracks the tanker's
+    // live position against it — the tanker is friendly, and its tasking position is
+    // mission knowledge (the same principle as the RTB's base position). No RNG.
+    private int? _refuelTankerId;
+    // The tanker's racetrack progress (K1 — RefuelTrack): the odometer of the current
+    // straight leg (m), and the turn state — the accumulated heading change (rad) since
+    // the 180° track turn began, measured from the last heading (the physics eases the
+    // bank and limits the turn, so the measurement is the honest one, not the command).
+    // No anchor point: the track is wherever the tanker settles into Loiter, and stale
+    // progress after an interruption (RTB, evade, the boundary override) self-corrects
+    // within one leg or turn. No RNG.
+    private double _trackLegFlown;
+    private bool _trackTurning;
+    private double _trackTurnTotal;
+    private double _trackLastHeading;
 
     internal const double MaxTurn = 2.2; // rad/s of commanded yaw
     // Minimum safe altitude above the terrain (m AGL). Below this, a descending aircraft
@@ -361,6 +387,13 @@ public sealed class Pilot
 
     private PilotState EnterEngage(BattleSimulation sim)
     {
+        // K1: a support airframe's crew takes no targets — an Engage order does not
+        // turn an AWACS or a tanker into a fighter. It holds its station (Loiter)
+        // instead; the acquisition gate in AcquireTarget keeps the discipline for
+        // every other path (the Loiter leader resume, DoEngage's re-acquisition).
+        if (Aircraft.Model.Role != AirframeRole.Fighter)
+            return PilotState.Loiter;
+
         // A player-issued "engage target X" names a specific target (L6): adopt it if we
         // can see it (and it's an enemy), otherwise fall back to the usual acquisition.
         if (Squadron.Order.TargetId is { } orderedId)
@@ -530,6 +563,14 @@ public sealed class Pilot
                 (sim.GetEwSuite(a.Id)?.InboundMissile ?? sim.IncomingMissileOn(a.Id)) != null,
             PendingKind.SamBreak => SamBreakWarranted(sim) != null,
             PendingKind.Rtb => a.Fuel < BingoFuel(sim) || a.Integrity < AbortIntegrity || a.Subsystems.Engine <= 0, // T4.3(c): a damage abort stays warranted (integrity only falls); I1: an engine loss stays warranted (the engine does not restart)
+            // K1: the tanker diversion stays warranted while the jet is still fuel-critical
+            // and the tanker is still alive to receive it. If the tanker is destroyed during
+            // the reaction window the decision is dropped — the fuel trigger re-runs next
+            // tick and routes the jet home (no tanker in range → the plain RTB path).
+            PendingKind.Refuel =>
+                a.Fuel < BingoFuel(sim)
+                && d.TargetId is { } tid
+                && sim.GetAircraft(tid) is { Alive: true, Landed: false },
             PendingKind.EnterAttack =>
                 (d.TargetId ?? TargetId) is { } tid && ContactFor(tid) is { } c && InWeaponEnvelope(c),
             PendingKind.Disengage => DisengageWarranted(sim),
@@ -575,6 +616,16 @@ public sealed class Pilot
                     sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} engine failure — gliding for base");
                 else
                     sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} badly damaged, returning to base");
+                break;
+            case PendingKind.Refuel:
+                // K1: the fuel emergency's alternative — divert to the friendly tanker
+                // (latched; the state machine tracks its live position). The transfer
+                // itself is the refueling step; the pilot only flies the station-keeping.
+                State = PilotState.Refuel;
+                StateTime = 0;
+                _refuelTankerId = d.TargetId;
+                ClearManeuver(); // the diversion supersedes any attack maneuver
+                sim.RaiseEvent(SimEventType.Fuel, $"{a.Callsign} low fuel, diverting to tanker");
                 break;
             case PendingKind.EnterAttack:
                 if (d.TargetId.HasValue) TargetId = d.TargetId;
@@ -803,10 +854,34 @@ public sealed class Pilot
         // outgoing missile to resolve. RTB is a discrete decision: held for the reaction time
         // (the pilot keeps its current plan meanwhile); with ReactionTime == 0 it applies
         // immediately.
-        var weaponsExpended = !a.Loadout.HasAirToAirWeapons
+        //
+        // K1: the fuel emergency's alternative — a jet below bingo diverts to a friendly
+        // tanker within the diversion range instead of heading home (tanker tasking is
+        // faction knowledge, the same principle as the shared ground picture), tops off,
+        // and resumes its mission. Damage and weapons exhaustion keep the old path: a
+        // wounded or unarmed jet goes home, not to a tanker — and the damage RTB preempts
+        // a pending diversion (the gate's priority: Rtb 2 < Refuel 3).
+        //
+        // K1: the weapons trigger is fighter-only — a support airframe (AWACS, tanker)
+        // carries no weapons by design, so "no weapons left" is not an emergency for it:
+        // its mission is the picture / the track, and it keeps flying (the fuel and
+        // damage triggers still apply). Without the role gate a support jet armed an
+        // unwarranted Rtb decision every tick — rejected on expiry (its fuel and
+        // integrity are fine) and re-armed forever, the same arm/reject/re-arm churn
+        // that froze a receiver's state machine during K1's bring-up. Pre-K1 every
+        // airframe is a Fighter, so the gate changes nothing for the existing roster.
+        var weaponsExpended = a.Model.Role == AirframeRole.Fighter
+            && !a.Loadout.HasAirToAirWeapons
             && !sim.Missiles.Any(m => m.Alive && m.LauncherId == a.Id);
-        if ((a.Fuel < BingoFuel(sim) || a.Integrity < AbortIntegrity || weaponsExpended)
-            && State != PilotState.Rtb)
+        if (a.Fuel < BingoFuel(sim) && State is not (PilotState.Rtb or PilotState.Refuel))
+        {
+            var tanker = NearestFriendlyTanker(sim);
+            if (tanker != null)
+                SetState(sim, PilotState.Refuel, PendingKind.Refuel, tanker.Id);
+            else
+                SetState(sim, PilotState.Rtb, PendingKind.Rtb);
+        }
+        if ((a.Integrity < AbortIntegrity || weaponsExpended) && State != PilotState.Rtb)
             SetState(sim, PilotState.Rtb, PendingKind.Rtb);
 
         // 2b. Engine loss (I1 — subsystem damage): the mission effect of a dead engine.
@@ -874,11 +949,28 @@ public sealed class Pilot
 
             case PilotState.Loiter:
             {
+                // K1: a tanker holds its racetrack track, not a loiter circle
+                // (see RefuelTrack). Before the fighter resume logic: a tanker leader
+                // never resumes the search — EnterEngage's role gate would bounce it
+                // back here anyway, and re-arming that bounce every tick is churn.
+                if (a.Model.Role == AirframeRole.Tanker)
+                {
+                    RefuelTrack(sim, dt);
+                    break;
+                }
+
                 // The leader never loiters under an Engage order: it resumes the
                 // search/intercept so the squadron keeps closing on the enemy. A resume
                 // transition is a discrete decision (held for the reaction time); with
                 // ReactionTime == 0 it applies immediately.
-                if (Squadron.RoleOf(a) == 0 && Squadron.Order.Kind == OrderKind.Engage)
+                //
+                // K1: fighter-only — a support airframe holds its station (the
+                // EnterEngage role gate's promise: an Engage order does not turn an
+                // AWACS into a fighter). The tanker returns to its racetrack above;
+                // the AWACS keeps the slot here. Pre-K1 every airframe is a Fighter,
+                // so the gate changes nothing for the existing roster.
+                if (Squadron.RoleOf(a) == 0 && Squadron.Order.Kind == OrderKind.Engage
+                    && a.Model.Role == AirframeRole.Fighter)
                 {
                     SetState(sim, PilotState.Engage, PendingKind.StateChange);
                     break;
@@ -979,6 +1071,63 @@ public sealed class Pilot
                         : TaskPoint;
                     NavigateTo(new Vec3(target.X, target.Y, approachAlt), dt);
                 }
+                break;
+            }
+
+            case PilotState.Refuel:
+            {
+                // K1: divert to the friendly tanker and hold station while it offloads
+                // (the transfer itself is the refueling step — pure state, no pilot
+                // involvement). The jet tracks the tanker's live position: the tanker is
+                // friendly, and its tasking position is mission knowledge (the same
+                // principle as the RTB's base position). Three exits, all decided here:
+                //  - the tanker is gone → head home (the fuel emergency stands);
+                //  - the receiver is full → resume the mission through the order machinery
+                //    (the same resume the Reform uses: a leader under an Engage order
+                //    resumes the search/intercept; wingmen hold station);
+                //  - the tanker has nothing left to give (it is at its own reserve) and
+                //    the jet is on top of it → head home; holding station for fuel that
+                //    will not come serves no one.
+                // The exits are idempotent under the reaction gate: a decision is
+                // armed and held for the reaction time, so this case re-runs every
+                // tick until it applies — an exit must re-arm the *same* decision
+                // (the gate ignores a re-trigger of what is already pending and does
+                // not reset its timer) and must mutate nothing that would make the
+                // *next* tick take a different exit. The tanker id is deliberately
+                // *not* cleared here: an earlier version cleared it on the full-tank
+                // exit, and the next tick's "tanker gone" exit read the null id as a
+                // lost tanker and armed an RTB — which preempts the pending resume
+                // (priority 2 vs 4) and, being itself unwarranted (the jet is full),
+                // was rejected on expiry and re-armed forever: the jet held station
+                // on a full tank indefinitely, commands frozen (measured). The id is
+                // re-assigned by every new diversion (Apply), so a stale one is
+                // never read.
+                var tanker = _refuelTankerId is { } tid ? sim.GetAircraft(tid) : null;
+                if (tanker is not { Alive: true, Landed: false })
+                {
+                    SetState(sim, PilotState.Rtb, PendingKind.Rtb);
+                    break;
+                }
+                if (a.Model.FuelCapacity - a.Fuel <= 0)
+                {
+                    var to = (Squadron.RoleOf(a) == 0 && Squadron.Order.Kind == OrderKind.Engage)
+                        ? PilotState.Engage
+                        : PilotState.Loiter;
+                    SetState(sim, to, PendingKind.StateChange);
+                    break;
+                }
+                if (tanker.Fuel - tanker.Model.FuelReserve <= 0
+                    && CloseEnough(tanker.Pos, Tuning.Refueling.Envelope * 2))
+                {
+                    SetState(sim, PilotState.Rtb, PendingKind.Rtb);
+                    break;
+                }
+                // Station-keeping: the approach law (RefuelApproach) — braking-curve
+                // dash, then terminal station-keep on the hold point astern. The tanker
+                // flies a straight refueling track (RefuelTrack), so the rendezvous is a
+                // lead-intercept the law closes and holds; the transfer itself is the
+                // refueling step's, not the pilot's — the jet just has to hold the wake.
+                RefuelApproach(sim, tanker, dt);
                 break;
             }
         }
@@ -1096,7 +1245,8 @@ public sealed class Pilot
     /// airspeed plus the reserve to hold on arrival. Distance-aware — a jet far from base
     /// has a higher bingo than one near it, so it RTBs earlier. Honest: the jet's own
     /// position, airspeed, and burn model, plus the base (public map info). No RNG. Used by
-    /// both the RTB decision (above) and the radio "Bingo fuel" call (<see cref="PilotRadio"/>).
+    /// the RTB decision (above), the K1 tanker diversion (the fuel emergency's alternative),
+    /// and the radio "Bingo fuel" call (<see cref="PilotRadio"/>).
     /// </summary>
     internal double BingoFuel(BattleSimulation sim)
     {
@@ -1105,6 +1255,38 @@ public sealed class Pilot
         var dist = a.DistanceTo(basePos);
         var speed = Math.Max(a.Airspeed, a.Model.StallSpeed); // avoid a blowup when very slow
         return dist / speed * a.MilitaryFuelFlow + a.Model.FuelReserve;
+    }
+
+    /// <summary>
+    /// The nearest friendly tanker within the diversion range (K1), or null. Tanker
+    /// tasking is faction mission knowledge — the same principle as the RTB decision's
+    /// base position (public map info): the tanker's station-keeping broadcast reaches
+    /// the whole faction, so the diversion range is a doctrine choice
+    /// (<see cref="Tuning.Refueling.DiversionRange"/>), not a sensor limit. Only fighters
+    /// divert — support airframes (AWACS, tanker) keep the plain RTB path. Excludes self
+    /// (a jet never diverts to itself) and dead/landed tankers. Iterates the battle's
+    /// stable aircraft order with a strict distance improvement, so the choice is
+    /// deterministic. No RNG.
+    /// </summary>
+    private Aircraft? NearestFriendlyTanker(BattleSimulation sim)
+    {
+        var a = Aircraft;
+        if (a.Model.Role != AirframeRole.Fighter) return null;
+        Aircraft? best = null;
+        var bestDist = double.MaxValue;
+        foreach (var t in sim.Aircraft)
+        {
+            if (t.Id == a.Id) continue;
+            if (t.Model.Role != AirframeRole.Tanker) continue;
+            if (t.Faction != a.Faction || !t.Alive || t.Landed) continue;
+            var d = a.DistanceTo(t);
+            if (d <= Tuning.Refueling.DiversionRange && d < bestDist)
+            {
+                best = t;
+                bestDist = d;
+            }
+        }
+        return best;
     }
 
     /// <summary>
@@ -1596,6 +1778,16 @@ public sealed class Pilot
     {
         var a = Aircraft;
 
+        // K1: the acquisition discipline gate — a support airframe (AWACS, tanker)
+        // takes no targets. This is the single acquisition choke point (DoEngage's
+        // re-acquisition, the Loiter/Escort attack checks, and EnterEngage's wingman
+        // acquisition all come through here), so the discipline holds everywhere: a
+        // support jet holds its station instead of charging into a fight it cannot —
+        // or should not — fight. It still evades when shot at (the missile branch is
+        // above the state machine) and is killable like any other airframe.
+        if (a.Model.Role != AirframeRole.Fighter)
+            return null;
+
         var leader = Squadron.Leader;
         if (leader != null && leader.Id != a.Id)
         {
@@ -1717,6 +1909,203 @@ public sealed class Pilot
         TurnCommand = MathUtil.Clamp(v / circleRadius, -MaxTurn, MaxTurn);
         ClimbCommand = MathUtil.Clamp((center.Z - a.Altitude) * 0.05, -60, 60);
         a.Throttle = 0.6;
+        a.Afterburner = false;
+    }
+
+    /// <summary>
+    /// K1: the tanker's racetrack track — the refueling-airway pattern real tankers fly:
+    /// straight legs at cruise power joined by 180° standard-rate turns, the offset between
+    /// the legs emerging from the turn itself. This is what makes the rendezvous tractable:
+    /// a receiver station-keeping on a <i>circling</i> tanker (the loiter circle, 2.5 km
+    /// radius) beats against it — at formation speed it cannot turn inside the circle, so
+    /// pure pursuit diverges (measured: closest approach ~900 m, then loss). On the straight
+    /// legs the geometry is a lead-intercept the approach law (<see cref="RefuelApproach"/>)
+    /// closes; through the turns the receiver flies the same rate at its own speed
+    /// (sustainable for a fighter) while the lead-aim tracks the swinging hold point.
+    /// <para>The track needs no anchor: the legs shuttle around the entry point, the slow
+    /// lateral drift of a right-turning racetrack is caught by the map-boundary override
+    /// (step 3 of <see cref="Update"/>), and stale progress after an interruption (RTB,
+    /// evade, the override) self-corrects within one leg or turn — a turn resumed with a
+    /// stale reference either completes at once (the heading jump counts) or takes one more
+    /// revolution, and a leg odometer simply re-runs. Turn completion is measured, not
+    /// commanded: the accumulated <i>actual</i> heading change (the physics eases the bank
+    /// and limits the turn, so the command is not the truth).</para>
+    /// </summary>
+    private void RefuelTrack(BattleSimulation sim, double dt)
+    {
+        var a = Aircraft;
+        if (_trackTurning)
+        {
+            // The 180° turn at the leg end: a steady right turn at the computed
+            // floor — the throttle that sustains the turn at the current speed. A flat
+            // cruise figure bleeds the tanker through the turn (measured: 200→150 m/s
+            // across the first 180° at 0.6, and the mush persisted for the rest of the
+            // run — a receiver cannot hold station on a 150 m/s tanker); the floor is
+            // the exact inverse of the sustained-load law, so the turn holds speed.
+            TurnCommand = Tuning.Refueling.TrackTurnRate;
+            ClimbCommand = 0;
+            a.Throttle = FlightModel.ThrottleForSustainedTurn(a, Tuning.Refueling.TrackTurnRate, sim.WeatherAt(a.Pos));
+            a.Afterburner = false;
+            _trackTurnTotal += MathUtil.WrapAngle(a.Heading - _trackLastHeading);
+            _trackLastHeading = a.Heading;
+            if (_trackTurnTotal >= Math.PI)
+            {
+                _trackTurning = false;
+                _trackLegFlown = 0; // the offset leg starts fresh
+            }
+            return;
+        }
+
+        // The straight leg: heading and altitude held, at the computed level-flight
+        // floor — the throttle that balances drag at the current speed. A flat cruise
+        // figure is an unstable crawl for this airframe (measured: on the scenario's
+        // warm air the 0.6 equilibrium sits at ~202 m/s, so a 200 m/s start bleeds —
+        // reversed command, the deficit grows as the speed drops, and the tanker mushes
+        // to its stall floor over the run); the floor is the same law the turn flies, at
+        // rate zero, on the scenario's live air density — it holds whatever speed the
+        // track is flying, mass- and weather-adaptive. The leg is the stable track a
+        // receiver rendezvous on, and the leg the transfer runs on (a full F-16 top-off
+        // is ~100 s at the offload rate, ~31 km at cruise, inside one 40 km leg with
+        // margin).
+        TurnCommand = 0;
+        ClimbCommand = 0;
+        a.Throttle = FlightModel.ThrottleForSustainedTurn(a, 0.0, sim.WeatherAt(a.Pos));
+        a.Afterburner = false;
+        _trackLegFlown += a.Speed * dt;
+        if (_trackLegFlown >= Tuning.Refueling.TrackLegLength)
+        {
+            _trackTurning = true;
+            _trackTurnTotal = 0;
+            _trackLastHeading = a.Heading;
+        }
+    }
+
+    /// <summary>
+    /// K1: station-keeping on the tanker for the refueling transfer — a two-phase
+    /// approach law with one derived gate. Steering flies at the hold point
+    /// <see cref="Tuning.Refueling.HoldDistance"/> astern of the tanker (the boom position
+    /// in effect, at the tanker's altitude); speed flies a <b>braking-curve dash</b> out
+    /// beyond the gate — the speed from which the receiver can bleed to the tanker's speed
+    /// under a conservative deceleration (<see cref="Tuning.Refueling.BrakeDecel"/>) exactly
+    /// at the hold point (v = √(v_t² + 2·a·runway), the approach-speed law's shape), capped
+    /// at the tanker's speed + <see cref="Tuning.Refueling.StationKeepSpeed"/> so a long
+    /// divert dashes in at a join-compatible margin — and a <b>terminal station-keep</b>
+    /// P-loop inside it: close the range error at up to
+    /// <see cref="Tuning.Refueling.StationKeepClosure"/>, easing proportionally to matched
+    /// at the hold point. The gate is the runway at which the two plans meet (the curve's
+    /// closure equals the terminal cap), so the hand-over is continuous in speed at any
+    /// tanker speed. The curve is the dash's whole arrival plan: it puts the jet on a
+    /// flyable deceleration from the first tick — idle when hot, which is the curve's
+    /// authority, not a partial cutback — and arrives matched, with no overshoot to beat
+    /// against the hold point.
+    /// <para>Why the curve for the dash and not a flat speed-match or a range-proportional
+    /// margin: measured, both earlier shapes failed. A flat combat-band cruise left the jet
+    /// ~15 m/s hot across the band — it overshot the hold point and beat against it in a
+    /// slow orbit. A proportional margin bled over a short runway demanded ~2.0 m/s² — above
+    /// the airframe's whole idle authority (~1.0–1.3 m/s² in the refueling band) — and the
+    /// jet arrived ~30 m/s hot and orbited; and flown at the dash speed itself (300 m/s,
+    /// transonic for the fighter) thrust ≈ drag through the wave drag, the sustained bank
+    /// floored at 1g, and the jet could not turn with the tanker at all (the heading error
+    /// ran away to ~90°). The curve is sized <i>conservative</i> against the measured idle
+    /// bleed, so it is always trackable: a cold arrival trails the hold point benignly and
+    /// stays in the envelope; a hot one overshoots — the asymmetry the sizing is built
+    /// around. Why the terminal phase and not the curve alone: the curve's own closure is
+    /// ≈ a·runway/v_t — proportional to the range left — so the last miles decay
+    /// exponentially and crawl (measured: τ = v_t/a ≈ 220 s, 600 m → 260 m in 300 s at
+    /// 1–3 m/s, never decisively arriving); the P-loop closes the range error at a bounded
+    /// rate instead, and its cap is sized so the worst-case residual closure stops inside
+    /// the envelope's slack. The turn-energy term is what keeps the bank alive while the
+    /// jet closes: following the tanker's leg-end turns takes sustained bank, and sustained
+    /// bank is thrust-limited, so heading error adds throttle on top of the speed plan. The
+    /// tanker's racetrack (<see cref="RefuelTrack"/>) is what makes the hold point a steady
+    /// target on the legs; through its 180° turns the jet simply follows the track it can
+    /// out-turn. The transfer itself is the refueling step's, not this law's.</para>
+    /// </summary>
+    private void RefuelApproach(BattleSimulation sim, Aircraft tanker, double dt)
+    {
+        var a = Aircraft;
+        var dist = a.DistanceTo(tanker);
+
+        // Steer at the hold point astern of the tanker (far out, that is effectively the
+        // tanker itself; up close, the boom position). No lead: the receiver is faster than
+        // the tanker, so direct pursuit of the (steadily moving) hold point converges — a
+        // forward lead would put the aim point ahead of the tanker and orbit it instead.
+        var fwd = Vec3.FromHeading(tanker.Heading);
+        var hold = tanker.Pos - fwd * Tuning.Refueling.HoldDistance;
+        var desired = Math.Atan2(hold.X - a.Pos.X, hold.Y - a.Pos.Y);
+        var err = MathUtil.WrapAngle(desired - a.Heading);
+        TurnCommand = MathUtil.Clamp(err * 1.5, -MaxTurn, MaxTurn);
+        ClimbCommand = MathUtil.Clamp((hold.Z - a.Altitude) * 0.08, -60, 60);
+
+        // The closing budget: two phases, one gate. Out beyond the gate the plan is
+        // the braking curve — the speed from which the receiver can bleed to the
+        // tanker's speed under a conservative deceleration (BrakeDecel) exactly at
+        // the hold point (v = √(v_t² + 2·a·runway), the approach-speed law's shape),
+        // capped at the tanker's speed + StationKeepSpeed so a long divert dashes in
+        // at a join-compatible margin instead of arriving hot. The curve is the dash
+        // phase's whole arrival plan: it puts the jet on a flyable deceleration from
+        // the first tick (idle is the right response when hot — the curve is sized so
+        // idle's bleed tracks it) and arrives matched, with no overshoot to beat
+        // against the hold point. The earlier proportional-margin sizing failed both
+        // ways, measured: bled over too short a runway it demanded ~2.0 m/s² — above
+        // the airframe's whole authority — and the jet arrived ~30 m/s hot and
+        // orbited; flown at the dash speed itself (300 m/s, transonic for the fighter)
+        // thrust ≈ drag through the wave drag, the sustained bank floored at 1g, and
+        // the jet could not turn with the tanker at all.
+        //
+        // Inside the gate the curve's own shape turns against the last miles: its
+        // closure is ≈ a·runway/v_t — proportional to the range left — so the range
+        // decays exponentially and the final approach crawls (measured: τ = v_t/a
+        // ≈ 220 s at the tanker's cruise, 600 m → 260 m in 300 s at 1–3 m/s, never
+        // decisively arriving). The terminal phase is a distance P-loop instead: close
+        // the range error at up to StationKeepClosure, easing proportionally inside
+        // the last band so the arrival eases to matched instead of stepping. The gate
+        // is derived, not tuned: the runway at which the curve's closure equals the
+        // terminal cap — the hand-over is continuous in speed at any tanker speed —
+        // and the terminal cap is sized against the envelope's slack (8 m/s of
+        // residual closure stops in ~32 m at the measured idle bleed, inside the 70 m
+        // between hold point and envelope).
+        var holdDist = Tuning.Refueling.HoldDistance;
+        var runway = Math.Max(0.0, dist - holdDist);
+        var vTanker = tanker.Airspeed;
+        var brakeSpeed = Math.Sqrt(vTanker * vTanker
+            + 2.0 * Tuning.Refueling.BrakeDecel * runway);
+        var skc = Tuning.Refueling.StationKeepClosure;
+        var gateRunway = (2.0 * vTanker * skc + skc * skc)
+            / (2.0 * Tuning.Refueling.BrakeDecel);
+        var targetSpeed = runway > gateRunway
+            ? Math.Min(brakeSpeed, vTanker + Tuning.Refueling.StationKeepSpeed)
+            : vTanker + Math.Clamp(runway * Tuning.Refueling.StationKeepGain, -skc, skc);
+
+        // Turn energy: following the tanker's track — its 180° leg-end turn — takes
+        // sustained bank, and sustained bank is thrust-limited (nSust). At dash speed
+        // the fighter is transonic and wave drag lifts the parasitic drag ~40% above
+        // its clean subsonic figure (measured: 17.5 kN at 300 m/s / mach 0.97 / 8 km,
+        // vs 11.9 kN clean), so the throttle that speed-matches a clean subsonic
+        // airframe (~0.18 → 9.6 kN) leaves T − D0 ≤ 0 and the sustained bank floors
+        // at 1g — the jet cannot turn with the tanker at all (measured: bank pinned
+        // at ~8°, the heading error runs away to ~90°). The floor is therefore
+        // *computed*, not guessed: the throttle
+        // that sustains the tanker's track turn rate at the current speed
+        // (FlightModel.ThrottleForSustainedTurn — the exact inverse of the sustained-
+        // load law), weighted in by heading error: aligned, the speed plan rules (the
+        // braking curve owns the arrival); misaligned or mid-turn, the floor rules (the
+        // curve re-computes from the live range every tick — a temporary hot excursion
+        // is cheap, a lost tanker is minutes).
+        var turnFloor = FlightModel.ThrottleForSustainedTurn(a, Tuning.Refueling.TrackTurnRate, sim.WeatherAt(a.Pos));
+        var errWeight = MathUtil.Clamp((Math.Abs(err) - 2.0 * Math.PI / 180.0) / (6.0 * Math.PI / 180.0), 0.0, 1.0);
+
+        // The 0.18 baseline is the equilibrium throttle for a fighter receiver in the
+        // refueling band (thrust = drag at ~236 m/s, 8 km — a fighter's military thrust
+        // over its weight), not a combat-power cruise figure: centered here, the P loop
+        // settles the jet on the target speed instead of riding ~15 m/s hot (the combat-band
+        // baseline's offset — the jet arrived hot and beat against the hold point). Only
+        // Fighter-role jets divert (the Refuel state is gated to them), so a fighter-tuned
+        // baseline is right for every receiver. When the jet is hot the P term drives the
+        // throttle to idle — that is the braking curve's deceleration authority, and the
+        // curve is sized so idle is enough.
+        var speedThrottle = 0.18 + (targetSpeed - a.Airspeed) * 0.02;
+        a.Throttle = MathUtil.Clamp(Math.Max(speedThrottle, errWeight * turnFloor), 0.0, 1.0);
         a.Afterburner = false;
     }
 

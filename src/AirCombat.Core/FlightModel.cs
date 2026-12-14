@@ -158,6 +158,43 @@ public static class FlightModel
         m.Cd0 * (1.0 + 0.6 * (1.0 - integrity)) * (1.0 + WaveDragFraction(mach, m.CriticalMach)) * q * m.WingArea + storeCdA * q;
 
     /// <summary>
+    /// The military-power throttle (0–1) that <i>sustains</i> a level turn at the given
+    /// rate at the aircraft's current speed and altitude — the exact inverse of
+    /// <see cref="SustainedLoadFactor"/>'s thrust balance (T4.2c). A level turn at rate ω
+    /// resolves to bank atan(ωv/g), i.e. load n = √(1+(ωv/g)²) — the same identity the
+    /// turn law uses (yawRate = g·tan(bank)/v) — and the thrust that balances drag at
+    /// that load is T = D0 + k·(mg)²·n²/(qS) (parasitic with the wave-drag rise and the
+    /// stores' drag area, induced at load n, on the live mass). The throttle is that
+    /// thrust over the airframe's full-power thrust — <see cref="Aircraft.FullPowerThrust"/>
+    /// with the same √ρ, damage, engine and icing factors the integration applies — so it
+    /// inverts correctly for jets and props alike. The available side must be full power:
+    /// dividing by a throttle-scaled available is self-referential, and the floor
+    /// ratchets (a low current throttle inflates it, it pins the throttle, and the
+    /// braking curve never decelerates). At the
+    /// returned setting the sustained limit equals the required load exactly: the turn is
+    /// sustainable, not merely requested. Clamped to [0, 1] — a demanded throttle past
+    /// full power means the airframe cannot hold the rate (the caller gets its best
+    /// effort); a dead engine (zero available thrust) also returns 1, the full demand.
+    /// Formation laws use it to keep the bank alive while they close or hold station
+    /// (K1's refueling approach flies the tanker's track turn with it).
+    /// </summary>
+    public static double ThrottleForSustainedTurn(Aircraft a, double turnRate, Weather weather)
+    {
+        var v = Math.Max(1.0, a.Airspeed);
+        var rho = AirDensity(a.Altitude, weather.SeaLevelDensity);
+        var densityRatio = rho / SeaLevelDensity;
+        var q = 0.5 * rho * v * v;
+        var mach = v / SpeedOfSound(a.Altitude);
+        var m = a.Model;
+        var wv = turnRate * v / G;
+        var n = Math.Sqrt(1.0 + wv * wv); // the level-turn load at this rate (1/cos of the resolved bank)
+        var drag0 = ParasiticDrag(m, q, a.Integrity, mach, a.Loadout.StoreDragArea);
+        var required = drag0 + m.KInduced * (a.Mass * G) * (a.Mass * G) * n * n / (q * m.WingArea);
+        var available = a.FullPowerThrust(false, densityRatio, v) * weather.IcingFactor;
+        return available <= 0.0 ? 1.0 : MathUtil.Clamp(required / available, 0.0, 1.0);
+    }
+
+    /// <summary>
     /// Integrate one physics step.
     /// turnCommand: desired yaw rate rad/s (+ right). climbCommand: desired climb rate m/s.
     /// rollCommand: desired roll rate rad/s (+ right wing down) for roll-based maneuvers.
