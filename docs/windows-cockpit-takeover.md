@@ -103,7 +103,26 @@ byte-for-byte. W1 starts from the landed seam: the cockpit writes
 `ManualInput` + queues commands; the recording / replay plumbing already
 exists.
 
-### W1 — App skeleton + playable HUD (~2–4 days)
+### W1 — App skeleton + playable HUD (~2–4 days) — ✅ LANDED 2026-12-13 (`dc82361`)
+
+**Landed 2026-12-13 (`dc82361`):** the shared library was built first, per the
+Windows-first sequencing — `src/AirCombat.Frontend.Shared` (`TickLoop`,
+`HudMath`, `HudModel`/`HudFrame`, `GlyphFont`; 54 tests) — and the MonoGame
+app (`src/AirCombat.Windows`, WindowsDX 3.8.6.1, `net10.0-windows` with
+`EnableWindowsTargeting`) rides it: the menu (seed ±1 / R randomize, the
+airframe picker over the full roster — the picked type fields as an extra
+Blue squadron on the mutable scenario spec, no Core changes), take-controls
+on one jet through the M1 seam (T / Y / P), and HUD v1 rendered exactly per
+the canonical spec (horizon + tapes, the honest scope, the gunsight, the
+stores/fuel panel, the RWR/MAW/GND lamps, the event ticker). The thin W1
+keyboard mapping is the playable fallback — W2 replaces it with the shared
+gamepad mapper. **Two honest notes:** the app is compile-verified on Linux
+(reference assemblies, 0 warnings under `TreatWarningsAsErrors`) — its
+runtime (the window, the DirectX backend, the pixels) is a Windows-host
+concern; and there is no `.acrep` export UI in W1 (the terminal replayer
+rebuilds by scenario name and cannot rebuild the cockpit's scenario — the M1
+input log records automatically, the export/verify UI is a later milestone;
+don't ship unverifiable export).
 
 - MonoGame `Game` loop: the tick-loop contract is canonical in
   `frontend-shared-core.md` (fixed 0.1 s `BattleSimulation.Tick` steps driven

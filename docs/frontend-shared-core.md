@@ -93,6 +93,18 @@ Core work, built first on the Windows track (its W0); the iOS plan consumes it.)
 
 ## The `Frontend.Shared` library contract
 
+> **Landed (2026-12-13, `dc82361` — Windows W1).** The library exists in
+> `src/AirCombat.Frontend.Shared` exactly per this contract — plain `net10.0`,
+> in `AirCombat.slnx`, Linux-CI-covered, warnings-as-errors, tests in
+> `tests/AirCombat.Frontend.Shared.Tests` (54 units). What v1 shipped:
+> `TickLoop` (the tick-loop contract below), `HudMath` + `HudModel`/`HudFrame`
+> (the HUD v1 spec below — the frame builder is a pure observer, the
+> TacView-exporter pattern), and `GlyphFont` (the procedural 5×7 HUD face —
+> no asset pipeline; the glyph data + layout math shared, each platform
+> rasterizes with its own primitives). Still pending per the plans: input
+> mapping (W2 — gamepad first), `WaveformSynth` + event→cue mapping (W3),
+> viewport placement (W5), `TerrainSurface` (W4).
+
 - **Location:** `src/AirCombat.Frontend.Shared` — a plain `net10.0` library,
   in `AirCombat.slnx`, Linux-CI-covered, built under `TreatWarningsAsErrors`
   (fix or consciously suppress; never widen). Tests in
@@ -132,6 +144,15 @@ Core work, built first on the Windows track (its W0); the iOS plan consumes it.)
 
 ## HUD v1 spec (canonical — both frontends render exactly this)
 
+> **Implemented (2026-12-13, `dc82361` — Windows W1).** The reference
+> implementation: `HudModel.Build` assembles the `HudFrame` per render frame
+> (honest contacts only, the ascending-id order the log replays, display
+> units), and the Windows renderer draws exactly the list below — horizon +
+> heading/speed/altitude tapes, the scope with identification symbols +
+> selection bracket + rim tick for out-of-range tracks, the gunsight with
+> the selected pip, stores/fuel, RWR/MAW/GND lamps, the event ticker. The
+> iOS M2 adopts this implementation as its reference.
+
 - Artificial horizon + heading/speed/altitude tapes
 - Radar scope (honest contacts only)
 - Gunsight
@@ -144,6 +165,14 @@ borderless-fullscreen ready. Windows W1 is built first and its implementation
 is the reference; a change to this list applies to both frontends.
 
 ## Tick-loop contract (canonical)
+
+> **Implemented (2026-12-13, `dc82361` — Windows W1).** `TickLoop` in the
+> shared library: the fixed 0.1 s accumulator with the sub-tick interpolation
+> factor (`Alpha`, carried for W4's 3D position interpolation — the HUD
+> instruments render at tick resolution), the backlog-drop death-spiral
+> guard (a stalled window must not fast-forward the battle into a freeze),
+> and the NaN/negative/zero guards. The Windows app drives it per render
+> frame; the sim stays deterministic and independent of the render rate.
 
 - Fixed 0.1 s `BattleSimulation.Tick` steps driven by a display-link
   accumulator — rendering never drives the sim.

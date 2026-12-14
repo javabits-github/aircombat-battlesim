@@ -20,8 +20,10 @@
 > (campaign/attrition persistence — hard attrition across missions; the campaign
 > file is decision 8's shareable artifact), K4 (after-action review — the AAR
 > report in Core + the review panel in the web viewer; an observer, golden safe by
-> construction), and M1 (the manual-flight seam — `ManualInput` / `ManualCommandKind` on
+> construction), M1 (the manual-flight seam — `ManualInput` / `ManualCommandKind` on
 > `Pilot`, the per-tick input log, `.acrep` format 2; the Windows W0 prerequisite, golden
+> safe by construction), and W1 (the Windows cockpit skeleton — the `Frontend.Shared`
+> library + the MonoGame app with HUD v1; front-end only, no Core code touched, golden
 > safe by construction).
 
 ## What this is
@@ -29,9 +31,10 @@
 A headless air-combat battle simulation in plain .NET 10 (C# 14) with **zero NuGet
 dependencies in the core**: deterministic 0.1 s ticks from a seeded RNG, data-driven
 entities (36 aircraft across three eras + the K1 support class, 30 missile types, 9 maps), honest sensing —
-pilots act only on what their own sensors and the data link give them — and two front-ends
-(an isometric ASCII terminal, a Blazor WASM web viewer) over one shared core. No game
-engine, no async in the core, no god view anywhere.
+pilots act only on what their own sensors and the data link give them — and three front-ends
+(an isometric ASCII terminal, a Blazor WASM web viewer, and the MonoGame Windows cockpit —
+W1, HUD only so far) over one shared core. No game engine and no async in the core, no
+god view anywhere.
 
 ## The missile model
 
@@ -331,6 +334,30 @@ the log — the snapshot early-outs, `TickCount` is inert metadata — so the go
 construction. The front-end tracks build on the landed seam: the cockpit writes
 `ManualInput` + queues commands; the recording / replay plumbing already exists.
 
+## Windows cockpit skeleton (W1, landed)
+
+The first unit of the Windows cockpit track (`windows-cockpit-takeover.md`) — the app
+skeleton on the canonical tick loop, the Modern roster battle with the seed + full-roster
+airframe pickers, take-controls on one jet, and HUD v1. **The shared library landed
+first** (`src/AirCombat.Frontend.Shared`, plain `net10.0`, the contract in
+`frontend-shared-core.md`): `TickLoop` (the fixed 0.1 s display-link accumulator — the
+interpolation factor, the backlog-drop death-spiral guard), `HudMath` (the heading/scope/
+tape geometry), `HudModel` + `HudFrame` (the per-render-frame snapshot — a pure observer:
+honest contacts only, the ascending-id order the log replays, display units, stores with
+Fox numbers, EW warnings, the event ticker), and `GlyphFont` (the procedural 5×7 HUD face
+— no asset pipeline). **The app** (`src/AirCombat.Windows`, MonoGame WindowsDX,
+`net10.0-windows` with `EnableWindowsTargeting`): the menu (seed picker, airframe picker
+over every type in `data/aircraft`), the flying state (T take / Y release / P pause over
+the M1 seam), the thin W1 keyboard mapping (W2 replaces it with the shared gamepad
+mapper), and the HUD v1 renderer — horizon + tapes, honest scope, gunsight, stores/fuel,
+RWR/MAW lamps, ticker. **The decisions:** the picker fields the picked airframe as an
+extra Blue squadron on `Scenarios.ModernBattle`'s mutable spec list (no Core changes);
+no `.acrep` export UI in W1 (the terminal replayer can't rebuild the cockpit's scenario —
+the M1 input log records automatically; the export/verify UI is a later milestone).
+**Honest verification limit:** the app is compile-verified on Linux (reference
+assemblies, 0 warnings); its runtime — the window, the DirectX backend, the pixels — is
+a Windows-host concern. No Core code touched: the golden holds by construction.
+
 ## Validation posture
 
 Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
@@ -438,6 +465,14 @@ override + weapon/command seam ride the *same* flight model and the *same* hones
 gates the AI's decisions do (the physics and the gate envelopes are untouched), and the
 input log + `.acrep` format 2 make a session with a player jet replayable from
 scenario + seed + the log.
+
+W1 (the Windows cockpit skeleton, 2026-12-13) is likewise **not a validation event**: the
+unit touches no Core code at all — the shared library and the MonoGame app are new
+front-end projects reading Core's public surface (the golden holds **by construction**,
+re-checked once: unchanged) — so no canonical scenario, tick step, or pk datum moves.
+What W1 adds is a front-end: the `Frontend.Shared` library (the tick accumulator, the HUD
+math, the frame builder, the procedural font — 54 tests) and the first playable cockpit
+(app skeleton + HUD v1 on the M1 seam).
 
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap

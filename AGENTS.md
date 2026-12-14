@@ -18,6 +18,7 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000  
 dotnet run --project src/AirCombat.Terminal -- --non-interactive --record battle.acrep  # record a replay file
 dotnet run --project src/AirCombat.Terminal -- --replay battle.acrep                     # replay + verify byte-identity
 dotnet run --project src/AirCombat.Web                      # web viewer (Blazor WASM; open the printed http://localhost:… URL)
+dotnet run --project src/AirCombat.Windows                  # Windows cockpit (MonoGame; runs on a Windows host only — builds anywhere, see W1)
 dotnet publish src/AirCombat.Web -c Release -o bundle && (cd tests/browser && npm ci && npx playwright install chromium && npm test)   # E5 in-browser smoke (opt-in; see tests/browser/README.md)
 https://javabits-github.github.io/aircombat-battlesim/      # the deployed viewer (E2: GitHub Pages, via .github/workflows/pages.yml)
 dotnet run --project tools/AirCombat.MapGen -- --name "My Map" --lat 37.5 --lon 26.7   # generate a map (real SRTM elevation) + SVG preview
@@ -44,11 +45,14 @@ source of truth for "does it compile".
 | Project | Role |
 |---|---|
 | `src/AirCombat.Core` | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet deps.** |
+| `src/AirCombat.Frontend.Shared` | The shared frontend library (W1 — the two-consumer rule, `frontend-shared-core.md`): `TickLoop` (the canonical tick accumulator), `HudMath` + `HudModel`/`HudFrame` (the HUD v1 frame builder — a pure observer), `GlyphFont` (the procedural 5×7 HUD face). Plain `net10.0`, no platform types; both frontends build on it. |
 | `src/AirCombat.Terminal` | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
 | `src/AirCombat.Web` | Blazor WebAssembly front-end: runs the sim **in the browser** and renders an isometric SVG map (diamond ground plane, altitude drop-lines) + HUD; K2 adds the scenario editor (drag units, loadouts/waypoints, export the `Scenario` JSON via Core's `ScenarioLoader`). References Core; the data JSON ships as embedded resources. Deployed to GitHub Pages by `.github/workflows/pages.yml` (E2). |
+| `src/AirCombat.Windows` | The Windows cockpit (W1): MonoGame (WindowsDX) app — menu (seed + full-roster airframe pickers), take-controls on one jet over the M1 seam, HUD v1 renderer. WinExe `net10.0-windows` with `EnableWindowsTargeting` (builds on any host; runs on Windows); references Core + Frontend.Shared; no MGCB content builds — the data JSON ships beside the exe. |
 | `tests/AirCombat.Core.Tests` | xunit tests: `GeoTransform`, the `IEntity` model per kind, and full-battle determinism/smoke. |
 | `tests/AirCombat.Terminal.Tests` | xunit tests for the terminal front-end (projection, frame structure, command handling, frame fitting, CLI). |
 | `tests/AirCombat.Web.Tests` | xunit tests for the web front-end's C# logic (embedded data loading, projection, rendering rules, sim→frame bridge, determinism) + the C8 published-bundle smoke tests (publish integrity, dev-server serving). |
+| `tests/AirCombat.Frontend.Shared.Tests` | xunit tests for the shared frontend library (W1): the tick-loop accumulator contract, the HUD geometry, the frame builder's readings, the glyph font's shape + vocabulary. |
 | `tests/AirCombat.MapGen.Tests` | xunit tests for the map generator's pure logic (CLI parsing, cell geometry, grid→JSON round-trip, elevation sources, preview). |
 | `tests/browser` | Node/Playwright smoke (E5/J4, opt-in): boots the **published** WASM viewer in headless Chromium — HUD frame advances, console clean. Not a .NET project; `dotnet test` never touches it. Runs mirror-only in CI. |
 | `tools/AirCombat.MapGen` | Console tool: generate a `data/maps/*.json` map (real SRTM elevation via OpenTopoData, or a local grid file) + an elevation-shaded SVG preview. References Core; no NuGet deps. |

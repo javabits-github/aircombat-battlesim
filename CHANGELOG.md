@@ -3,6 +3,62 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **W1 — Windows cockpit skeleton: the shared frontend library + the
+      MonoGame app with HUD v1** (2026-12-13, code `dc82361`). The first unit
+      of the Windows cockpit track (`windows-cockpit-takeover.md`): the app
+      skeleton on the canonical tick loop, the Modern roster battle with the
+      seed + full-roster airframe pickers, take-controls on one jet through
+      the landed M1 seam, and HUD v1 — built so the two-consumer rule holds
+      from day one (the shared math first, the platform assembly thin).
+      **The shared library** (`src/AirCombat.Frontend.Shared`, plain
+      `net10.0`, in the solution, Linux-CI-covered — the contract in
+      `frontend-shared-core.md`): `TickLoop` (the fixed 0.1 s display-link
+      accumulator — the sub-tick interpolation factor, the backlog-drop
+      death-spiral guard, the NaN/negative/zero guards), `HudMath` (the
+      heading/scope/tape geometry: the 0 = north clockwise heading
+      convention, the heading-up nose-up scope projection with the rim clamp,
+      the auto-range ladder 10–400 km, the tape ticks, the pitch/elevation
+      angles), `HudModel` + `HudFrame` (the per-render-frame snapshot — a
+      pure observer over the battle, the TacView-exporter pattern: honest
+      contacts only in the ascending-id order the log replays, display units,
+      stores with Fox numbers, EW warnings with the inbound bearing, the
+      12-line event ticker), and `GlyphFont` (the procedural 5×7 HUD face —
+      no asset pipeline; the glyph data + layout math shared, each platform
+      rasterizes with its own primitives). **The app** (`src/AirCombat.Windows`,
+      WinExe `net10.0-windows`, `MonoGame.Framework.WindowsDX` 3.8.6.1 with
+      `EnableWindowsTargeting` — it builds anywhere the .NET SDK runs; no MGCB
+      content builds, the data JSON ships beside the exe by the terminal's
+      `LocateDataSubDir` discovery pattern): the menu (seed ±1 / R randomize,
+      the airframe picker over every type in `data/aircraft`, launch), the
+      flying state (T take / Y release / P pause over the M1 seam — the jet
+      flies through the same flight model and the same honest weapon gates as
+      an AI jet), the thin W1 keyboard mapping (W2 replaces it with the shared
+      gamepad mapper), and the HUD v1 renderer drawing exactly the canonical
+      list: horizon + heading/speed/altitude tapes, the honest radar scope
+      (identification symbols, the selection bracket, the rim tick for
+      out-of-range tracks), the gunsight with the selected pip, the stores/
+      fuel panel, the RWR/MAW/GND lamps, and the event ticker. **The
+      decisions for this unit:** the picker fields the picked airframe as an
+      extra Blue squadron on `Scenarios.ModernBattle`'s mutable spec list
+      (the era battle's own placement geometry — no Core changes, one code
+      path, duplicate types acceptable); `HudFrame` is a per-render-frame
+      snapshot built by `HudModel.Build` (the HUD instruments render at tick
+      resolution; `TickLoop.Alpha` is carried for W4's 3D interpolation); the
+      glyph font lives in the shared library as plain data (shape-testable —
+      7 rows × 5 cells, case-insensitive lookup, unknown → space); and no
+      `.acrep` export UI in W1 (the terminal replayer rebuilds by scenario
+      name and cannot rebuild the cockpit's scenario — the M1 input log
+      records automatically, and the export/verify UI is a later milestone;
+      don't ship unverifiable export). **Verification:** the build is green
+      on Linux (reference assemblies, 0 warnings under
+      `TreatWarningsAsErrors` — the Windows app cannot *run* here; its runtime
+      is a Windows-host concern, recorded honestly); 54 new shared-library
+      tests pin the accumulator contract, the HUD geometry, the frame
+      builder's readings, and the font's shape + vocabulary; the fast suite is
+      green (Core 1123 / Terminal 142 / Web 90 / MapGen 37 unchanged); the
+      golden `cb99fcb5…` holds — W1 touches no Core code at all (re-checked
+      once: unchanged).
+
 - [x] **M1 — Manual-flight seam in Core** (2026-12-13, code
       `270cdfe`). The manual-flight seam — the prerequisite for the
       Windows cockpit track (its W0) and the shared base the iOS plan
