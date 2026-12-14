@@ -4,7 +4,8 @@
 
 Status: approved 2026-12-10 (plan mode). Stack locked: **MonoGame
 (WindowsDX / DirectX 11)** for v1 — raw Vortice/D3D rejected (plumbing
-without payoff at this scale), and the WPF/WinUI + SwapChainPanel hybrid is
+without payoff at this scale; re-evaluated 2026-12-13 — MonoGame's new
+`WindowsDX12` target is deferred, not rejected, see Alternatives), and the WPF/WinUI + SwapChainPanel hybrid is
 the documented *future evolution* (native Windows feel, two independent
 windows per monitor) rather than a rejection. Sequencing locked: **Windows
 lands before iOS** — M1 + `Frontend.Shared` are built here under a
@@ -27,12 +28,29 @@ A **MonoGame (WindowsDX / DirectX 11 backend) C# app referencing
 player takes over one jet's pilot with a gamepad, and the 3D view renders to
 the TV monitor while the HUD lives on the desktop monitor.
 
-Alternatives considered (2026-12-10 decision):
+Alternatives considered (2026-12-10 decision; re-evaluated 2026-12-13):
 - **Hand-rolled DirectX 11/12 (Vortice / Silk.NET)** — *rejected*: full
   control, but every convenience MonoGame gives (audio, input, text,
   windowing) becomes plumbing; only worth it if the framework abstraction
   ever gets in the way. MonoGame's Windows backend *is* DirectX 11, so
   "DirectX" is satisfied either way.
+- **Direct3D 12 via MonoGame's new `WindowsDX12` target (shipped 3.8.5,
+  2026-07-15)** — *deferred, not rejected (re-evaluated 2026-12-13)*: the
+  target is weeks old and in its hardening phase (3.8.6's stated purpose is
+  "hardening of the new target platforms"); MonoGame's own release notes
+  call its performance "nearly the same" as DX11 and put its replacement of
+  DX11 "in the coming few years" — parity, not upside. The workload is
+  orders of magnitude below the point where either backend binds (a 2D HUD
+  plus a procedural chase view), and D3D12's real advantages (explicit
+  resource management, ray tracing, mesh shaders) are not on the roadmap;
+  its package shape (`MonoGamePlatform` + native runtime packages) and
+  SDL2 windowing/input on PC would also need re-validation for W2's gamepad
+  and W5's multi-monitor spanning. **The choice is nearly reversible within
+  MonoGame** — the API surface is identical, so adoption is a package swap +
+  one property, not a rewrite — which is why there is no cost to deferring:
+  revisit when 3.8.7/3.9 has hardened the target, or the day a feature
+  genuinely needs a DX12 capability. Raw D3D12 (Vortice/Silk.NET) remains
+  rejected — the plumbing argument above applies with less upside.
 - **WPF/WinUI shell + D3D11 SwapChainPanel** — *deferred, not rejected*: the
   documented v2 evolution path if the app should feel like a native Windows
   app (XAML HUD, two independent windows — one per monitor — no spanning
