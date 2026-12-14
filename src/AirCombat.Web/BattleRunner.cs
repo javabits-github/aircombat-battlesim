@@ -202,8 +202,7 @@ public sealed class BattleRunner
         var start = Math.Max(0, Sim.Events.Count - maxEvents);
         for (var i = start; i < Sim.Events.Count; i++)
         {
-            var e = Sim.Events[i];
-            events.Add($"{e.Time.ToString("F0", Inv),6}s  {e.Type,-9} {e.Message}");
+            events.Add(FormatEvent(Sim.Events[i]));
         }
 
         // The squadrons, for the HUD's selectable list (the interactivity seam).
@@ -242,4 +241,24 @@ public sealed class BattleRunner
             Squadrons = squadrons.ToArray(),
         };
     }
+
+    /// <summary>
+    /// Format one battle event as a log line — the battle time, the event type, and the
+    /// message (the HUD's recent-events list and the after-action review's timeline share
+    /// this line). Invariant culture: the log renders in the user's browser (T3.4(f)).
+    /// </summary>
+    public static string FormatEvent(SimEvent e) =>
+        $"{e.Time.ToString("F0", Inv),6}s  {e.Type,-9} {e.Message}";
+
+    /// <summary>
+    /// Build the after-action report (K4) of this battle — the structured review the
+    /// viewer's AAR panel presents: the headline result, the loss tally, the per-weapon
+    /// performance, the kill timeline with its participants resolved to names, and the
+    /// event stream as recorded. A pure read of the sim's state and diagnostic records
+    /// (the same contract as <see cref="BuildFrame"/> — it never mutates, never draws):
+    /// safe to call any time; mid-battle it reviews the partial picture, at
+    /// <see cref="BattleSimulation.BattleOver"/> it is the full report. The label is the
+    /// battle's scenario name.
+    /// </summary>
+    public AarReport BuildAar() => AarReport.Of(Sim, ScenarioName);
 }

@@ -352,6 +352,122 @@ html, body {
     text-overflow: ellipsis;
 }
 
+/* --- K4 after-action review (the AAR overlay) ---------------------------- */
+.aar-open {
+    display: block;
+    margin: 10px auto 0;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.aar-open:hover { border-color: var(--accent); color: var(--accent); }
+
+.aar-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(4, 8, 20, 0.78);
+    display: flex;
+    justify-content: center;
+    padding: 24px;
+    overflow-y: auto;
+}
+
+.aar-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    width: min(780px, 100%);
+    padding: 16px 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-self: flex-start;
+}
+
+.aar-head { display: flex; align-items: flex-start; gap: 12px; }
+.aar-title { font-size: 17px; font-weight: 700; }
+.aar-sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+.aar-close {
+    margin-left: auto;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.aar-close:hover { border-color: var(--accent); color: var(--accent); }
+
+.aar-sec-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin-bottom: 6px;
+}
+
+.aar-row { font-size: 13px; padding: 2px 0; display: flex; align-items: center; gap: 6px; }
+.aar-row b { font-variant-numeric: tabular-nums; }
+.aar-muted { color: var(--muted); }
+
+.aar-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+
+.aar-table th {
+    text-align: left;
+    color: var(--muted);
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+    padding: 4px 8px;
+}
+
+.aar-table td {
+    padding: 3px 8px;
+    border-bottom: 1px solid rgba(36, 50, 77, 0.4);
+    font-variant-numeric: tabular-nums;
+}
+
+.aar-table td:first-child { font-family: "Cascadia Code", "Consolas", monospace; }
+
+.aar-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+
+.aar-filters button {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 11px;
+    padding: 3px 10px;
+    cursor: pointer;
+}
+
+.aar-filters button:hover { border-color: var(--accent); color: var(--accent); }
+.aar-filters button.active { border-color: var(--accent); color: var(--accent); }
+
+.aar-log {
+    max-height: 320px;
+    overflow-y: auto;
+    font-family: "Cascadia Code", "Consolas", monospace;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.aar-event { padding: 2px 0; white-space: pre; }
+.aar-time { color: var(--text); }
+.aar-weapon { color: var(--accent); display: inline-block; min-width: 110px; }
+
+.aar-kill { display: flex; gap: 10px; align-items: baseline; padding: 2px 0; font-size: 12px; }
+.aar-kill .aar-weapon { min-width: 0; }
+
 /* --- Loading / error (from index.html) -------------------------------- */
 .loading-progress {
     width: 100%;

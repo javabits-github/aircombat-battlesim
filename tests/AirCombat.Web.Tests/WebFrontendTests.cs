@@ -691,6 +691,60 @@ public class WebFrontendTests
     }
 
     [Fact]
+    public void BuildAar_Reports_The_Battle_With_Its_Kills_And_Events()
+    {
+        var runner = new BattleRunner(new DataCatalog(), "skirmish", seed: 1);
+        var blue = runner.Sim.Aircraft.First(a => a.Faction == Faction.Blue);
+        var red = runner.Sim.Aircraft.First(a => a.Faction == Faction.Red);
+
+        // A synthesized kill + a radio call, then the report: it carries the battle's
+        // label and seed, the kill resolved to the participants' names, the tally, and
+        // the event snapshot (the AAR's own semantics are pinned in the Core suite).
+        runner.Sim.ShotRecords.Add(new Shot(5.0, "AIM-120D", blue.Id, Faction.Blue, red.Id, Faction.Red,
+            ShotOutcome.Kill, Decoyed: false, GatePredictedHit: false, ClosestApproach: 2.0));
+        FlightModel.Destroy(red, "test");
+        runner.Sim.RaiseEvent(SimEventType.Radio, "Bandit, six o'clock!");
+
+        var aar = runner.BuildAar();
+        Assert.Equal("skirmish", aar.Label); // the battle's scenario name
+        Assert.Equal(1, aar.Seed);
+        Assert.False(aar.BattleOver); // one jet down doesn't end a four-vs-four dogfight
+        Assert.Null(aar.Result);
+        var kill = Assert.Single(aar.Kills);
+        Assert.Equal(blue.Callsign, kill.Launcher);
+        Assert.Equal(red.Callsign, kill.Target);
+        Assert.Equal(1, aar.Outcome.BlueKills);
+        Assert.Contains(aar.Events, e => e.Type == SimEventType.Radio && e.Message == "Bandit, six o'clock!");
+    }
+
+    [Fact]
+    public void BuildAar_Is_Deterministic_For_The_Same_Scenario_And_Seed()
+    {
+        // The report inherits the battle's determinism: the same scenario + seed rebuild
+        // the same report (the kills, the tally, the stream) through the same bridge.
+        AarReport Build()
+        {
+            var runner = new BattleRunner(new DataCatalog(), "skirmish", seed: 7);
+            var blue = runner.Sim.Aircraft.First(a => a.Faction == Faction.Blue);
+            var red = runner.Sim.Aircraft.First(a => a.Faction == Faction.Red);
+            runner.Sim.ShotRecords.Add(new Shot(5.0, "AIM-120D", blue.Id, Faction.Blue, red.Id, Faction.Red,
+                ShotOutcome.Kill, Decoyed: false, GatePredictedHit: true, ClosestApproach: 2.0));
+            FlightModel.Destroy(red, "test");
+            runner.Sim.RaiseEvent(SimEventType.Radio, "Bandit, six o'clock!");
+            return runner.BuildAar();
+        }
+
+        var a = Build();
+        var b = Build();
+        Assert.Equal(a.Label, b.Label);
+        Assert.Equal(a.Seed, b.Seed);
+        Assert.Equal(a.Kills, b.Kills); // records compare by value
+        Assert.Equal(a.Events.Count, b.Events.Count);
+        Assert.Equal(a.Events, b.Events);
+        Assert.Equal(a.Outcome.BlueKills, b.Outcome.BlueKills);
+    }
+
+    [Fact]
     public void IssueOrder_Sets_The_Squadrons_Order_With_A_Task_Point()
     {
         var runner = new BattleRunner(new DataCatalog(), "skirmish", seed: 1);

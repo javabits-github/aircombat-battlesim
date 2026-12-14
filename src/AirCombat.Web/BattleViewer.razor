@@ -6,6 +6,7 @@
 @using AirCombat.Core.Squadrons
 @using AirCombat.Core.Vectors
 @using AirCombat.Core.Weapons
+@using System.Globalization
 @using Microsoft.AspNetCore.Components.Web
 @using Microsoft.JSInterop
 
@@ -466,7 +467,13 @@
 
                 @if (_frame.BattleOver)
                 {
-                    <div class="result">@_frame.Result</div>
+                    <div class="result">
+                        @_frame.Result
+                        <button class="aar-open" @onclick="OpenAar"
+                                title="Review the battle: the result, the losses, the weapon performance, the kill timeline, and the event stream">
+                            After-Action Review
+                        </button>
+                    </div>
                 }
 
                 <div class="squadrons">
@@ -503,6 +510,112 @@
             </aside>
         }
     </div>
+
+    @* --- K4: the after-action review overlay --------------------------------------
+       A review of a finished battle, opened from the result banner. The report is the
+       runner's (BattleRunner.BuildAar — the same sim→view seam as the frame): the
+       headline, the losses, the per-weapon performance, the kill timeline, and the
+       event stream with a type filter. Built once when opened; the battle is over, so
+       its state and records are frozen. *@
+    @if (_aarOpen && _aar is { } aar)
+    {
+        <div class="aar-overlay">
+            <div class="aar-panel">
+                <div class="aar-head">
+                    <div>
+                        <div class="aar-title">After-Action Review</div>
+                        <div class="aar-sub">@aar.Label · seed @aar.Seed · duration @MapSvg.FormatTime(aar.Duration)</div>
+                    </div>
+                    <button class="aar-close" @onclick="CloseAar" title="Close the review">✕ Close</button>
+                </div>
+
+                @if (aar.Result is { } result)
+                {
+                    <div class="result">@result</div>
+                }
+
+                <div>
+                    <div class="aar-sec-title">Losses</div>
+                    <div class="aar-row"><span class="dot blue"></span> Blue — kills <b>@aar.Outcome.BlueKills</b> · crashes <b>@aar.Outcome.BlueCrashes</b> · landed <b>@aar.Outcome.BlueLanded</b> · flying <b>@aar.Outcome.BlueFlying</b></div>
+                    <div class="aar-row"><span class="dot red"></span> Red — kills <b>@aar.Outcome.RedKills</b> · crashes <b>@aar.Outcome.RedCrashes</b> · landed <b>@aar.Outcome.RedLanded</b> · flying <b>@aar.Outcome.RedFlying</b></div>
+                    @if (aar.Outcome.BlueGroundKills > 0 || aar.Outcome.RedGroundKills > 0)
+                    {
+                        <div class="aar-row">Ground kills — Blue <b>@aar.Outcome.BlueGroundKills</b> · Red <b>@aar.Outcome.RedGroundKills</b></div>
+                    }
+                    @if (aar.Outcome.BlueShipsSunk > 0 || aar.Outcome.RedShipsSunk > 0)
+                    {
+                        <div class="aar-row">Ships sunk — Blue <b>@aar.Outcome.BlueShipsSunk</b> · Red <b>@aar.Outcome.RedShipsSunk</b></div>
+                    }
+                    @if (aar.Outcome.TimeToFirstKill is { } firstKill)
+                    {
+                        <div class="aar-row aar-muted">First kill at @MapSvg.FormatTime(firstKill)</div>
+                    }
+                </div>
+
+                <div>
+                    <div class="aar-sec-title">Weapons</div>
+                    @if (aar.Outcome.Weapons.Count == 0)
+                    {
+                        <div class="aar-row aar-muted">No weapons fired.</div>
+                    }
+                    else
+                    {
+                        <table class="aar-table">
+                            <thead>
+                                <tr><th>Weapon</th><th>Shots</th><th>Hits</th><th>Kills</th><th>Pk</th><th title="Shots launched through the no-escape fire gate → those that reached the target">Gate</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var w in aar.Outcome.Weapons.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+                                {
+                                    <tr>
+                                        <td>@w.Key</td>
+                                        <td>@w.Value.Shots</td>
+                                        <td>@w.Value.DamagingHits</td>
+                                        <td>@w.Value.Kills</td>
+                                        <td>@w.Value.Pk.ToString("F2", Inv)</td>
+                                        <td>@(w.Value.GatePredicted > 0 ? $"{w.Value.GatePredicted}→{w.Value.GateReached}" : "—")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+
+                <div>
+                    <div class="aar-sec-title">Kill timeline</div>
+                    @if (aar.Kills.Count == 0)
+                    {
+                        <div class="aar-row aar-muted">No kills.</div>
+                    }
+                    @foreach (var k in aar.Kills)
+                    {
+                        <div class="aar-kill">
+                            <span class="aar-time">@MapSvg.FormatTime(k.Time)</span>
+                            <span class="aar-weapon">@k.Weapon</span>
+                            <span>@k.Launcher → @k.Target@(k.Decoyed ? " (decoyed)" : "")</span>
+                        </div>
+                    }
+                </div>
+
+                <div>
+                    <div class="aar-sec-title">Events</div>
+                    <div class="aar-filters">
+                        <button class="@(_aarFilter is null ? "active" : "")" @onclick="() => SetAarFilter(null)">All (@aar.Events.Count)</button>
+                        @foreach (var t in aar.Events.Select(e => e.Type).Distinct().OrderBy(t => t))
+                        {
+                            <button class="@(_aarFilter == t ? "active" : "")" @onclick="() => SetAarFilter(t)">@t (@aar.EventsOf(t).Count)</button>
+                        }
+                    </div>
+                    <div class="aar-log">
+                        @foreach (var e in _aarFilter is { } filter ? aar.EventsOf(filter) : aar.Events)
+                        {
+                            <div class="aar-event">@BattleRunner.FormatEvent(e)</div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
@@ -574,6 +687,31 @@
     private double[][]? _editorGrid; // cached terrain sample (only the map/era change it)
     private double _editorMax;
 
+    // --- K4 after-action review --------------------------------------------------
+    // The AAR panel reviews a finished battle from the runner's report
+    // (BattleRunner.BuildAar — the same sim→view seam as the frame). The report is
+    // built once when the panel opens (the battle is over; its state and records are
+    // frozen) and cleared on restart. The event stream carries a type filter (the
+    // types present, each with its count). T3.4(f): the report's numbers render in
+    // the user's browser — invariant culture.
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private AarReport? _aar;
+    private bool _aarOpen;
+    private SimEventType? _aarFilter;
+
+    /// <summary>Open the after-action review panel (built on first open; the battle is over).</summary>
+    private void OpenAar()
+    {
+        _aar ??= _runner.BuildAar();
+        _aarOpen = true;
+    }
+
+    /// <summary>Close the after-action review panel (the report stays cached for re-opening).</summary>
+    private void CloseAar() => _aarOpen = false;
+
+    /// <summary>Filter the event timeline to one type (null = all events).</summary>
+    private void SetAarFilter(SimEventType? type) => _aarFilter = type;
+
     protected override void OnInitialized()
     {
         _data = new DataCatalog();
@@ -596,6 +734,9 @@
         _view.Reset();
         _dragging = false;
         _unitDrag = false;
+        _aar = null;      // K4: a new battle has no report yet (and no stale panel)
+        _aarOpen = false;
+        _aarFilter = null;
         UpdateFromFrame();
         BuildTerrain();
         _paused = false;

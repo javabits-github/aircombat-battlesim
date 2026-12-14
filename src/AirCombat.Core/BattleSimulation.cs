@@ -102,6 +102,13 @@ public sealed class BattleSimulation
     /// <summary>The seeded RNG — the single source of all randomness (determinism).</summary>
     public Random Rng { get; }
     /// <summary>
+    /// The battle's RNG seed (K4) — battle metadata, stored inert: it seeds <see cref="Rng"/>
+    /// and nothing else reads it, so no tick path, no RNG draw, and no outcome depends on
+    /// exposing it. Consumers that label a battle (the after-action report, a replay header,
+    /// a campaign mission record) read it off the sim instead of threading it separately.
+    /// </summary>
+    public int Seed { get; }
+    /// <summary>
     /// The missile types available in this battle (defaults to the four built-ins). This is
     /// the injection point for data-driven weapons: a scenario (or the terminal, from
     /// <c>data/missiles</c>) supplies a catalog, and the sensors, SAM sites, and airframes'
@@ -170,6 +177,7 @@ public sealed class BattleSimulation
     /// <summary>Create a simulation with a seeded RNG and its subsystems. The <c>Area</c> is set in the object initializer.</summary>
     public BattleSimulation(int seed)
     {
+        Seed = seed;
         Rng = new Random(seed);
         Weapons = new WeaponsSystem(this);
         Sensors = new SensorSystem(this);
