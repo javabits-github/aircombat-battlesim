@@ -100,7 +100,7 @@ AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>]
 | `--ticks <n>` | Cap on the number of ticks in non-interactive mode. |
 | `--seed <n>` | The battle seed (determinism). Default `20261116`. |
 | `--tacview <file>` | Export the battle to a [TacView](https://www.tacview.net/) ACMI file for 3D replay. |
-| `--record <file>` | Record a replay file (the seed + inputs + the outcome fingerprint) for the headless battle. |
+| `--record <file>` | Record a replay file (the seed + scenario inputs + the per-tick player-input log + the outcome fingerprint) for the headless battle. |
 | `--replay <file>` | Replay a recorded battle and verify it reproduced byte-for-byte (exit 0 verified / 1 mismatch). |
 | `--map <file>` | Use a map file — a bare name (`ridge`) or a path. |
 | `--scenario <name>` | `skirmish` (default), `modern`, `wwii`, or `coldwar`. |

@@ -90,10 +90,18 @@ Alternatives considered (2026-12-10 decision):
 
 ## The path (W0–W6)
 
-### W0 — Prerequisite: the shared manual-flight seam
+### W0 — Prerequisite: the shared manual-flight seam — ✅ LANDED 2026-12-13 (`270cdfe`)
 
 Canonical spec in `frontend-shared-core.md` § M1 (built once in Core, ~1 day
-+ tests; built first on this track). This plan starts after it.
++ tests; built first on this track). **Landed 2026-12-13 (`270cdfe`):** the
+seam is in Core — `ManualInput` on `Pilot.Manual` (AI orchestrator *and*
+collaborators bypassed), the weapon/command channel (gun / Fox 1-2-3 /
+cycle / countermeasures) through the same honest gates, the per-tick input
+log recording every player-intent channel, and `.acrep` format 2 with
+`ApplyInputs` + `BattleFingerprint` verifying a manual session
+byte-for-byte. W1 starts from the landed seam: the cockpit writes
+`ManualInput` + queues commands; the recording / replay plumbing already
+exists.
 
 ### W1 — App skeleton + playable HUD (~2–4 days)
 

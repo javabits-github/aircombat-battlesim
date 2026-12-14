@@ -581,14 +581,21 @@ hashes to a committed golden constant (computed on Windows) — run in CI, it fa
 platform diverges — and that the fingerprint is stable for a fixed seed and distinct
 across seeds.
 
-**Replay (C6).** The same fingerprint doubles as a replay check: `ReplayFile` (Core) is a
-versioned JSON record of a battle's *inputs* (scenario, seed, map, weather, the tuning
-knobs) plus the recorded fingerprint — under the determinism contract the inputs fully
-determine the session, so there is no need to record the battle itself. The terminal's
-`--record`/`--replay` write and verify those files: a replay rebuilds the battle from the
-file, re-runs it, and the reproduced hash *is* the reproduced battle — any drift (edited
-inputs, changed data, a behaviour-changing edit) flips it. Replay is headless-only: an
-interactive session's keyboard input is not part of the determinable inputs.
+**Replay (C6, extended by M1).** The same fingerprint doubles as a replay check:
+`ReplayFile` (Core) is a versioned JSON record of a battle's *inputs* (scenario, seed,
+map, weather, the tuning knobs — and, from format 2, the per-tick player-input log: the
+manual-flight values, weapon / countermeasure / selection commands, and squadron orders a
+session with a player jet carried) plus the recorded fingerprint — under the determinism
+contract the inputs fully determine the session, so there is no need to record the battle
+itself. The terminal's `--record`/`--replay` write and verify those files: a replay
+rebuilds the battle from the file, re-applies the recorded inputs tick for tick
+(`BattleSimulation.ApplyInputs`), re-runs it, and the reproduced hash *is* the reproduced
+battle — any drift (edited inputs, changed data, a behaviour-changing edit) flips it.
+Format 1 files (the pre-M1 headless record) fail to load with the format message rather
+than being misread. Recording stays headless-only: the terminal's interactive controls are
+not wired to the manual-flight seam's flight/weapon channels (the front-end tracks land
+that wiring), so an interactive session is not yet a seam-driven one — its orders ride the
+log via `Squadron.SetOrder`, but the recording feature waits for the cockpit tracks.
 
 **Culture independence (T3.4(f)).** The same discipline extends to *every* string the
 product emits: numeric formatting and parsing in Core (`Weather.Summary`, `Vec3.ToString`),
@@ -628,6 +635,7 @@ and asserting byte-identity; CI runs with real ICU (the old
 | Simulation loop + state | `src/AirCombat.Core/BattleSimulation.cs` |
 | Flight physics | `src/AirCombat.Core/FlightModel.cs` |
 | AI pilots | `src/AirCombat.Core/AI/Pilot.cs` (the tactics state machine — the orchestrator), its collaborators: `AI/PilotPhysiology.cs` (G-LOC, SA, reaction gate), `AI/PilotWeaponEmployment.cs` (launch envelope, missile choice, cooldowns, SEAD), `AI/PilotEvasion.cs` (missile evade, head-on defense), `AI/PilotRadio.cs` (radio calls); `AI/Maneuvers.cs` (maneuver metadata — durations are safety caps), `AI/BfmState.cs` + `AI/BfmController.cs` (closed-loop BFM: laws, triggers, exits), `AI/Radio.cs` (radio phrases) |
+| Manual flight (M1) | `src/AirCombat.Core/AI/ManualInput.cs` (`ManualInput` — the player's flight commands per manual jet; `ManualCommandKind` — the gun / Fox 1-3 / cycle / countermeasures commands), `ManualInputLog.cs` (`InputLogEntry` / `ManualFlightRecord` / `ManualCommandRecord` / `OrderInputRecord`). The seam: `Pilot.Manual` non-null bypasses the AI state machine *and* its collaborators (the manual path rides the same command channels + the same honest weapon gates); `BattleSimulation.InputLog` records every player-intent channel per tick and `ApplyInputs` re-applies it; `ReplayFile` format 2 carries the log |
 | Sensors / EW | `src/AirCombat.Core/Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs` |
 | Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`, `GunPhysics` + `GunMounting`, `GuidanceLaw` — the proportional-navigation law the live `Steer` flies) |
 | Ground / naval | `src/AirCombat.Core/Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs` |

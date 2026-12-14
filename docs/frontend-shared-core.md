@@ -32,7 +32,23 @@ M1 (Core seam — this document) → Windows W1–W3 (v1) → W4/W5
   SceneKit, the AirPlay encode pipeline; Windows = XInput, XAudio2 endpoint
   routing, MonoGame 3D, multi-monitor viewports.
 
-## M1 — Manual-flight seam in Core (~1 day)
+## M1 — Manual-flight seam in Core (~1 day) — ✅ LANDED 2026-12-13 (`270cdfe`)
+
+> **Landed (2026-12-13, `270cdfe`).** The seam is in Core exactly as
+> specified below: `ManualInput` on `Pilot.Manual` bypassing the
+> orchestrator *and* its collaborators; the weapon/command channel
+> (`ManualCommandKind` — gun / Fox 1-2-3 / cycle / countermeasures) at a
+> fixed execution point of the tick through the same honest gates; every
+> player-intent channel (flight, weapons, countermeasures, wingman
+> orders via `Squadron.SetOrder`) landing in the per-tick input log
+> (`BattleSimulation.InputLog`); `.acrep` bumped to format 2 with the
+> log riding along (`ReplayFile.Inputs`, validated; format-1 files fail
+> loudly); `ApplyInputs` + `BattleFingerprint` verifying a manual
+> session byte-for-byte (the terminal's `--record` / `--replay` carries
+> it end to end). The spec below is kept as written — the record of what
+> was built; the tests are `ManualFlightTests` + the `ReplayFileTests`
+> input-log facts. The front-end tracks (Windows W1+, iOS) build on the
+> landed seam.
 
 (Canonical spec — moved here from the iOS plan on 2026-12-10. Platform-agnostic
 Core work, built first on the Windows track (its W0); the iOS plan consumes it.)

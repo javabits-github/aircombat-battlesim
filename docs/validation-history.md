@@ -2097,6 +2097,109 @@ browser smoke is mirror-only in CI — Node is not on this host). The Slow PR ga
 + the 20-seed matrix subset) runs on the push as usual — untouched by K4 by construction
 (no scenario, tick step, or data moves).
 
+## M1 — The manual-flight seam: the player's jet, the input log, and `.acrep` v2 (2026-12-13)
+
+**Unit:** M1 — the manual-flight seam in Core (`frontend-shared-core.md` § M1, the
+canonical spec), the prerequisite for the Windows cockpit track (its W0) and the shared
+base the iOS plan consumes. The unit's decisions: the seam bypasses the AI orchestrator
+*and* its collaborators (evade must not steal the stick mid-missile-break, weapon
+employment stays silent on the player's jet); the player's weapons ride their own command
+channel on the same seam (gun / Fox 1-2-3 / cycle / countermeasures), executed at a fixed
+point of the tick through the same honest weapon gates the AI's shots use; **every**
+player-intent channel — flight, weapons, countermeasures, wingman orders — lands in the
+battle's input log (omitting one makes a manual battle non-replayable); the log extends
+the `.acrep` replay format to version 2 instead of inventing a new one, and
+`BattleFingerprint` verifies a replay byte-for-byte.
+
+**Not a validation event — golden preservation by construction.** The seam is inert on
+the AI-driven path: a jet with no `ManualInput` runs the pre-M1 pilot code byte-for-byte
+(the manual branch sits after the alive/landed retirement check and returns before the
+state machine), the input-log snapshot early-outs when nothing is manual and no release is
+pending, and `TickCount` is inert metadata (stored like `Seed`; no tick path, no RNG draw,
+no outcome reads it). So the golden holds **by construction** — re-checked once,
+`cb99fcb5…` unchanged — and no canonical scenario, tick step, band, pin, or pk datum
+moves. What M1 adds is a player channel, not a model change: the manual flight override
+and the weapon commands ride the *same* flight model (`FlightModel.Step`) and the *same*
+honest weapon gates (`WeaponsSystem.TryLaunchMissile` / `FireGuns`, the sensor contact
+estimate) the AI's decisions do — the physics and the gate envelopes are untouched.
+
+**The seam.** `ManualInput` — the player's flight commands per manual jet (turn / climb /
+roll / throttle / afterburner, raw commands in the sim's conventions: yaw rate rad/s,
+climb rate m/s, roll rate rad/s, power 0..1) — assigned to `Pilot.Manual`;
+`ManualCommandKind` (FireGun / LaunchIr / LaunchSarh / LaunchArh / CycleTarget /
+DeployCountermeasures) queued via `Pilot.QueueCommand`. A non-null `Manual` takes the jet:
+the manual path writes the same control channels the AI's decisions do, keeps the emission
+discipline (the radar lives or dies with its subsystem; the jammer stays warning-driven —
+emission discipline, not stick control), and executes the tick's queued commands at a fixed
+point (the input log already snapshotted them at the tick start). The state machine never
+transitions; no auto-launches, no SEAD / bomb / anti-ship side actions, no evasion, no
+radio, no G-LOC / SA / reaction gating — the player is the pilot, and the flight model's
+own rules (stall, terrain, fuel, weapons expiry) apply exactly as they do to an AI jet.
+Takeover supersedes the AI's in-flight work (the `OnNewOrder` discipline: a maneuver in
+flight ends, a pending reaction-gated decision is freed); release (`Manual = null`) hands
+the jet back to the AI and drops the pending commands. Selection and Fox resolution are
+honest: `CycleTarget` walks the jet's own contact picture (`Aircraft.Contacts` — own
+sensors + data-link shares; the seam adds no vision) in ascending target id (the
+deterministic order the log replays; a gone track wraps to the first), and a Fox command
+picks the first air-to-air type of that number the loadout carries with rounds left
+(FoxNumber 1 = IR, 2 = SARH, 3 = ARH — the sim's convention, declared per missile in its
+data file; ARMs / bombs / anti-ship excluded; ties break on launch range then name). The
+manual countermeasure deploy (`ElectronicWarfareSuite.TryDeployCountermeasuresManual`) is
+the automatic burst's geometry / seeker discrimination model with two deliberate
+differences: **no range gate** (the player decides when to dispense — the decoy model
+judges the outcome, so a long-range burst is a weak burst, not a banned one) and **no
+one-burst-per-missile latch** (a failed burst may be retried — that retry is the point of
+the manual command; the automatic deploy's latch is untouched).
+
+**The input log + the format.** `BattleSimulation.InputLog` — a sparse per-tick record
+(one `InputLogEntry` per tick that carries player intent: the manual-flight snapshots of
+the player's jets — including the explicit release off-records of the jets that left manual
+control — the queued weapon / countermeasure / selection commands, and the squadron
+orders), snapshotted centrally at the tick start (`SnapshotInputs`) before anything reads
+it; the log stays sparse (a destroyed manual jet no longer produces an empty entry; a
+quiet tick records nothing). Squadron orders ride `Squadron.SetOrder` — the canonical
+order API, so the terminal's and the web's order channels land in the log for free
+(skipped before the first tick: the scenario's initial orders are part of the scenario,
+not session input). `ApplyInputs` re-applies an entry at the tick boundary it was issued
+(flight values, queued commands, orders; order *recording* suppressed while re-applying —
+the re-issued orders are already in the file's log). The `.acrep` format bumps to version
+2: the `Inputs` list rides along (enums as readable strings, the scenario / campaign
+family's convention), the loader validates every entry (tick ≥ 1 and unique, aircraft ids
+≥ 1, throttle 0..1, an order names its squadron and its Move point is a triple; an unknown
+enum fails at parse time), and a format-1 file fails loudly rather than being misread. The
+terminal's `--replay` loop feeds the log back tick for tick and `BattleFingerprint`
+verifies the rebuild byte-for-byte; `--record` stays headless-only (the terminal's
+interactive controls are not wired to the seam's flight/weapon channels — the front-end
+tracks land that wiring).
+
+**Acceptance (all met):** (1) the manual commands fly the jet through the same flight
+model — turn / climb / throttle / afterburner ride the AI's channels, and the state
+machine never runs. (2) AI bypass — a manual jet with a hostile inside the IR envelope
+fires nothing on its own (the rack untouched, no missiles in the air); takeover supersedes
+the AI's in-flight turn command; release returns the jet to the AI, which adopts the
+ordered target and engages. (3) The weapon / countermeasure commands fire through the same
+gates — the gun burns ammo at a 1 km target and no-ops at 2.5 km, Fox 1/2/3 pick the
+matching rack (and spend no other), countermeasures burst flares at the nearest inbound IR
+missile (the no-op-when-quiet and the retry branches both pinned), and off the jet's own
+picture (a 100 km target beyond every sensor the jet carries) nothing fires and nothing
+selects. (4) Every player-intent channel lands in the log — flight each manual tick, the
+command queue, the order, the release off-record; a quiet tick records nothing; an
+AI-driven battle logs nothing (and `TickCount` is exact). (5) The input log survives the
+`.acrep` round trip field for field, and malformed entries (tick < 1, duplicate tick,
+throttle out of range, order without a squadron, non-triple point, unknown command kind)
+are rejected. (6) A scripted manual session — taken over, flown, shot at, given a wingman
+order, released — replays from its log byte-for-byte (the fingerprint matches; the
+replayed session's log mirrors flight + commands, orders suppressed while re-applying),
+end to end through the terminal's `--record` / `--replay`.
+
+**Verification:** full build 0 warnings / 0 errors; the fast suite green (Core 1 104 →
+1 123 = +12 `ManualFlightTests` / +7 `ReplayFileTests` input-log facts / Web 90 /
+Terminal 141 → 142 = +1 manual-session replay fact / MapGen 37); the golden re-checked
+once (`cb99fcb5…` unchanged); the Slow PR gate green locally (the canaries + the 20-seed
+matrix subset — `AIRCOMBAT_MATRIX_SEEDS=20`, the PR gate's cadence; untouched by M1 by
+construction — no scenario, tick step, or data moves). The web bundle's Release publish is
+clean (the browser smoke is mirror-only in CI — Node is not on this host).
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

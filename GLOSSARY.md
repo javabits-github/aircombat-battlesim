@@ -175,6 +175,12 @@ Entries are alphabetical within each section.
 - **`IEntity`** — The unified interface every entity implements: id, name, faction, kind,
   position, velocity, roll/pitch/yaw/heading, airspeed, g, angle of attack, fuel, radar state,
   integrity, alive, and `ToGeo`. `BattleSimulation.AllEntities` is the combined view.
+- **Input log** — The battle's per-tick record of player intent (M1): the manual-flight
+  values of the player's jets, their weapon / countermeasure / selection commands, and any
+  squadron orders (`BattleSimulation.InputLog`, a sparse `InputLogEntry` per tick that
+  carries intent). A replay file (format 2) captures it and `ApplyInputs` re-applies it, so
+  a battle with a player jet replays from scenario + seed + the log. AI-driven battles never
+  write to it.
 - **Kill** — An aircraft destroyed by a weapon (as opposed to a *crash* into terrain).
 - **Landed** — A jet that has landed at the base: retired from the fight but still alive (a
   survivor, not a loss). A faction is done when it has no jets *in the air*.
@@ -184,6 +190,13 @@ Entries are alphabetical within each section.
   of missile types (each with its remaining count). Resolved from the airframe's defaults at load.
 - **Map** — A loadable battle area (a JSON file: size, bases, terrain, WGS84 origin). The
   terminal's `--map` and the web's "Map" selector choose one.
+- **Manual flight (M1)** — A jet under player control: `Pilot.Manual` holds a `ManualInput`
+  (the player's turn / climb / roll / throttle / afterburner commands), which bypasses the AI
+  state machine *and* its collaborators and rides the same control channels the AI's commands
+  do — the jet flies the identical physics path. The player's weapons (gun / Fox 1-2-3 / cycle
+  / countermeasures) ride the `ManualCommandKind` command channel through the same honest
+  weapon gates. `Manual = null` releases the jet to the AI. The front-end cockpit tracks
+  (Windows W1+, iOS) build on this seam.
 - **Observer** — A component (e.g. the TacView exporter) that only *reads* sim state and never
   mutates it or touches the sim's RNG, so it cannot affect determinism.
 - **Order** — A general command issued to a squadron: `Engage` / `Move` / `Escort` / `Hold` / `Rtb`.
@@ -195,6 +208,12 @@ Entries are alphabetical within each section.
   `Loiter` (holding station), `Escort`, `Rtb` (returning to base), `Dead`.
 - **Radio** — Pilot chatter: data-driven call phrases ("bandit bandit", "Fox 2", "Guns guns
   guns") emitted as sim events, keyed to the pilot's state and contact picture.
+- **Replay file** — The `.acrep` record (M1, format 2): a versioned JSON capture of a
+  battle's inputs (scenario, seed, map, weather, the tuning knobs, and the per-tick
+  player-input log) plus the `BattleFingerprint`. The terminal's `--record` writes one and
+  `--replay` verifies a rebuild byte-for-byte; a replay re-applies the recorded inputs tick
+  for tick. Headless-only (the terminal's interactive controls are not wired to the
+  manual-flight seam). Format-1 files fail loudly rather than being misread.
 - **Result** — The decisive outcome of a battle ("Blue wins", …); the battle ends when a
   faction has no jets in the air.
 - **Scenario** — A declarative battle setup (map, weather, squadrons, ground units, ships, seed)

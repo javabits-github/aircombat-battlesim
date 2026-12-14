@@ -3,6 +3,83 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **M1 — Manual-flight seam in Core** (2026-12-13, code
+      `270cdfe`). The manual-flight seam — the prerequisite for the
+      Windows cockpit track (its W0) and the shared base the iOS plan
+      consumes (`frontend-shared-core.md` § M1, the canonical spec).
+      **The decisions for this unit:** the seam bypasses the AI
+      orchestrator *and* its collaborators (evade must not steal the
+      stick mid-missile-break, weapon employment stays silent on the
+      player's jet); the player's weapons ride their own command channel
+      on the same seam (gun / Fox 1-2-3 / cycle / countermeasures),
+      executed at a fixed point of the tick through the same honest
+      weapon gates the AI's shots use; **every** player-intent channel —
+      flight, weapons, countermeasures, wingman orders — lands in the
+      battle's input log (omitting one makes a manual battle
+      non-replayable); the log extends the `.acrep` replay format to
+      version 2 instead of inventing a new one, and `BattleFingerprint`
+      verifies a replay byte-for-byte. **The seam:** `ManualInput` (the
+      player's flight commands per manual jet — turn / climb / roll /
+      throttle / afterburner, raw commands in the sim's conventions)
+      assigned to `Pilot.Manual`; `ManualCommandKind` (FireGun /
+      LaunchIr / LaunchSarh / LaunchArh / CycleTarget /
+      DeployCountermeasures) queued via `Pilot.QueueCommand`. A non-null
+      `Manual` takes the jet after the alive/landed retirement check:
+      the manual path writes the same control channels the AI's
+      decisions do (so `FlightModel.Step` flies the jet through the
+      identical physics path — weather, terrain, stall, fuel), keeps the
+      emission discipline, and executes the tick's queued commands; the
+      state machine never transitions, no auto-launches, no evasion, no
+      radio, no G-LOC / SA / reaction gating. Takeover supersedes the
+      AI's in-flight work (the `OnNewOrder` discipline); release hands
+      the jet back and drops the pending commands. Selection and Fox
+      resolution are honest: `CycleTarget` walks the jet's own contact
+      picture (ascending id — the deterministic order the log replays),
+      a Fox command picks the first air-to-air type of that number the
+      loadout carries (FoxNumber 1 = IR, 2 = SARH, 3 = ARH; ARMs /
+      bombs / anti-ship excluded; ties break on launch range then
+      name). The manual countermeasure deploy is the automatic burst's
+      geometry / seeker model with two deliberate differences: no range
+      gate (the player decides when to dispense) and no
+      one-burst-per-missile latch (a failed burst may be retried).
+      **The input log:** `BattleSimulation.InputLog` — a sparse per-tick
+      record (one entry per tick that carries player intent: flight
+      snapshots of the manual jets including the explicit release
+      off-records, the queued commands, the squadron orders),
+      snapshotted centrally at the tick start before anything reads it;
+      squadron orders ride `Squadron.SetOrder` (the canonical order API
+      — the terminal's and the web's order channels land in it for
+      free; skipped before the first tick, the scenario's initial orders
+      are part of the scenario). `ApplyInputs` re-applies an entry at
+      the tick boundary it was issued; the terminal's `--replay` loop
+      feeds the log back tick for tick and the fingerprint verifies the
+      rebuild. The `.acrep` format bumps to 2: the `Inputs` list rides
+      along (enums as readable strings), the loader validates every
+      entry (tick ≥ 1 and unique, ids ≥ 1, throttle 0..1, order
+      squadron + point triple), and a format-1 file fails loudly rather
+      than being misread. AI-driven battles never write to the log —
+      the snapshot early-outs, `TickCount` is inert metadata — so the
+      golden holds by construction. **Acceptance:** the manual commands
+      fly the jet through the same flight model; AI bypass (a manual jet
+      with a hostile in the envelope fires nothing on its own; takeover
+      supersedes the AI's in-flight commands; release returns the jet to
+      the AI, which engages); the weapon / countermeasure commands fire
+      through the same gates (the gun burns ammo inside its envelope,
+      Fox 1/2/3 pick the matching rack, countermeasures burst at the
+      nearest inbound missile with the retry branch, and off the jet's
+      own picture nothing fires and nothing selects); every
+      player-intent channel lands in the log and an AI-driven battle
+      logs nothing; the log survives the `.acrep` round trip field for
+      field and malformed entries are rejected; a scripted manual
+      session — taken over, flown, shot at, ordered, released — replays
+      from its log byte-for-byte, end to end through the terminal's
+      `--record` / `--replay`. Tests: `ManualFlightTests` (12) + seven
+      `ReplayFileTests` input-log round-trip / validation facts + the
+      terminal's manual-session replay fact; Core fast 1 104 → 1 123,
+      Terminal 141 → 142, Web 90, MapGen 37; the Slow PR gate green
+      (canaries + the 20-seed matrix subset); the golden re-checked once
+      (`cb99fcb5…` holds). Details: the validation-history chronicle.
+
 - [x] **K4 — After-action review timeline** (2026-12-13, code
       `a27f633`). The fourth unit of Phase 8 (Track K): the after-action
       review — the sim-as-learning-tool payoff. **The decisions for this

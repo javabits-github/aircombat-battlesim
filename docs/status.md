@@ -18,9 +18,11 @@
 > decision 7 resolved, Phase 8 opens), K2 (scenario editor in the web UI —
 > `ScenarioLoader` + the editor; additive, golden safe by construction), K3
 > (campaign/attrition persistence — hard attrition across missions; the campaign
-> file is decision 8's shareable artifact), and K4 (after-action review — the AAR
+> file is decision 8's shareable artifact), K4 (after-action review — the AAR
 > report in Core + the review panel in the web viewer; an observer, golden safe by
-> construction).
+> construction), and M1 (the manual-flight seam — `ManualInput` / `ManualCommandKind` on
+> `Pilot`, the per-tick input log, `.acrep` format 2; the Windows W0 prerequisite, golden
+> safe by construction).
 
 ## What this is
 
@@ -290,6 +292,45 @@ decoy flag), and the event stream with a type filter. One sim addition:
 `BattleSimulation.Seed` — inert battle metadata (the ctor argument, stored; no tick path,
 no RNG draw, no outcome reads it).
 
+## Manual flight seam (M1, landed)
+
+The manual-flight seam — the prerequisite for the Windows cockpit track (its W0) and the
+shared base the iOS plan consumes (`frontend-shared-core.md` § M1, the canonical spec).
+**A jet under player control flies on the player's commands through the same flight model
+and the same honest weapon gates as an AI jet, while the AI state machine and its
+collaborators stay silent on it.** **The seam:** `ManualInput` (the player's flight
+commands per manual jet — turn / climb / roll / throttle / afterburner, raw commands in
+the sim's conventions) assigned to `Pilot.Manual`; `ManualCommandKind` (FireGun /
+LaunchIr / LaunchSarh / LaunchArh / CycleTarget / DeployCountermeasures) queued via
+`Pilot.QueueCommand`. A non-null `Manual` takes the jet after the alive/landed retirement
+check: the manual path writes the same control channels the AI's decisions do (so
+`FlightModel.Step` flies the jet through the identical physics path — weather, terrain,
+stall, fuel), keeps the emission discipline, and executes the tick's queued commands; the
+state machine never transitions, no auto-launches, no evasion, no radio, no G-LOC / SA /
+reaction gating. Takeover supersedes the AI's in-flight work (the `OnNewOrder` discipline);
+release hands the jet back and drops the pending commands. Selection and Fox resolution
+are honest: `CycleTarget` walks the jet's own contact picture (ascending id — the
+deterministic order the log replays), a Fox command picks the first air-to-air type of
+that number the loadout carries (FoxNumber 1 = IR, 2 = SARH, 3 = ARH; ARMs / bombs /
+anti-ship excluded; ties break on launch range then name). The manual countermeasure
+deploy is the automatic burst's geometry / seeker model with two deliberate differences:
+no range gate (the player decides when to dispense) and no one-burst-per-missile latch (a
+failed burst may be retried). **The input log:** `BattleSimulation.InputLog` — a sparse
+per-tick record (one entry per tick that carries player intent: flight snapshots of the
+manual jets including the explicit release off-records, the queued commands, the squadron
+orders), snapshotted centrally at the tick start before anything reads it; squadron orders
+ride `Squadron.SetOrder` (the canonical order API — the terminal's and the web's order
+channels land in it for free; skipped before the first tick, the scenario's initial orders
+are part of the scenario). `ApplyInputs` re-applies an entry at the tick boundary it was
+issued; the terminal's `--replay` loop feeds the log back tick for tick and the
+fingerprint verifies the rebuild. **The format:** `.acrep` bumps to version 2 — the
+`Inputs` list rides along (enums as readable strings), the loader validates every entry
+(tick ≥ 1 and unique, ids ≥ 1, throttle 0..1, order squadron + point triple), and a
+format-1 file fails loudly rather than being misread. AI-driven battles never write to
+the log — the snapshot early-outs, `TickCount` is inert metadata — so the golden holds by
+construction. The front-end tracks build on the landed seam: the cockpit writes
+`ManualInput` + queues commands; the recording / replay plumbing already exists.
+
 ## Validation posture
 
 Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
@@ -386,6 +427,17 @@ pk datum moves. What K4 adds is a review surface: the structured after-action re
 the existing records — its stats layer is the validation harness's own measurement
 (`EngagementOutcome`), the same source the bands are derived from — plus the resolved kill
 timeline and the web viewer's review panel.
+
+M1 (the manual-flight seam, 2026-12-13) is **not a validation event either**: the seam is
+inert on the AI-driven path — a jet with no `ManualInput` runs the pre-M1 pilot code
+byte-for-byte, the input-log snapshot early-outs when nothing is manual, and `TickCount` is
+inert metadata (no tick path, no RNG draw, no outcome reads it) — so the golden holds
+**by construction** (re-checked once: unchanged) and no canonical scenario, tick step, or pk
+datum moves. What M1 adds is a player channel, not a model change: the manual flight
+override + weapon/command seam ride the *same* flight model and the *same* honest weapon
+gates the AI's decisions do (the physics and the gate envelopes are untouched), and the
+input log + `.acrep` format 2 make a session with a player jet replayable from
+scenario + seed + the log.
 
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap
@@ -742,4 +794,11 @@ Skirmish, ModernBattle, a hand-built full-surface scenario, and the editor's own
 web-only and additive, the golden holds by construction.
 **Phase 8's plan-scoped features are complete (K1 + K2 + K3 + K4).** K5 (multiplayer
 lockstep) and K6 (3D cockpit) are under their own plans (`frontend-shared-core.md`,
-`windows-cockpit-takeover.md` / `ios-cockpit-takeover.md`).
+`windows-cockpit-takeover.md` / `ios-cockpit-takeover.md`). The first unit of those
+frontend plans has landed: **M1, the manual-flight seam** (`270cdfe`) — `ManualInput` /
+`ManualCommandKind` on `Pilot` (the AI orchestrator *and* its collaborators bypassed while
+manual), the per-tick input log recording every player-intent channel (flight, weapons,
+countermeasures, wingman orders), and `.acrep` format 2 with `ApplyInputs` +
+`BattleFingerprint` verifying a manual session byte-for-byte — the Windows W0 prerequisite
+and the shared base both cockpit tracks build on. Golden safe by construction (the AI path
+is byte-identical); the Slow PR gate (canaries + the 20-seed matrix) green.
