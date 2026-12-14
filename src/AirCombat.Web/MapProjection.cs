@@ -131,4 +131,30 @@ public sealed class MapProjection
     /// meter, so this is just the fit scale times the zoom.
     /// </summary>
     public double ViewUnitsPerMeter => _scale * _zoom;
+
+    /// <summary>
+    /// The inverse of <see cref="Project"/> on the ground plane: a view (SVG user-space)
+    /// point maps back to the world (x, y) meters it sits over, undoing the current
+    /// zoom/pan. This is what lets the scenario editor turn a mouse position into a map
+    /// placement (drag a unit to where the cursor is). Altitude is not invertible from a
+    /// single 2D point (the isometric projection lifts z straight up, so a screen column
+    /// holds every altitude), so this recovers the ground-plane position only — which is
+    /// exactly what placement needs.
+    /// </summary>
+    public (double X, double Y) Unproject(double viewX, double viewY)
+    {
+        // Undo the view (zoom about the center, then pan) to get the auto-fit base point.
+        var c = View / 2;
+        var bx = (viewX - _panX - c) / _zoom + c;
+        var by = (viewY - _panY - c) / _zoom + c;
+
+        // Undo the fit (offset, then scale) to get the raw isometric coordinates.
+        var sx = (bx - _offX) / _scale;
+        var sy = (by - _offY) / _scale;
+
+        // Invert the isometric map (z = 0): sx = (x - y)·cos30, sy = -(x + y)·sin30.
+        var d = sx / Cos30;      // x - y
+        var s = -sy / Sin30;     // x + y
+        return ((s + d) / 2, (s - d) / 2);
+    }
 }

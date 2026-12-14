@@ -4,6 +4,8 @@
 @using AirCombat.Core.Air
 @using AirCombat.Core.Entities
 @using AirCombat.Core.Squadrons
+@using AirCombat.Core.Vectors
+@using AirCombat.Core.Weapons
 @using Microsoft.AspNetCore.Components.Web
 @using Microsoft.JSInterop
 
@@ -11,16 +13,41 @@
     <header class="topbar">
         <h1>AirCombat <span class="sub">web viewer</span> <span class="version">v@(BuildInfo.Version)</span></h1>
         <div class="controls">
-            <label>Scenario
-                <select @bind="_scenario" @bind:after="Restart">
-                    @foreach (var name in BattleRunner.ScenarioNames)
-                    {
-                        <option value="@name">@name</option>
-                    }
-                </select>
-            </label>
+            @if (!_editing)
+            {
+                <label>Scenario
+                    <select @bind="_scenario" @bind:after="Restart">
+                        @foreach (var name in BattleRunner.ScenarioNames)
+                        {
+                            <option value="@name">@name</option>
+                        }
+                    </select>
+                </label>
+                <label>Seed
+                    <input type="number" @bind="_seed" />
+                </label>
+                <label title="Battle-area scale (modern scenario, default map only): ×1 = the 400×400 km box, ×0.1 = a 40×40 km box. Takes effect on Restart.">
+                    Scale
+                    <input type="number" @bind="_scale" min="0.1" step="0.1"
+                           disabled="@(ScaleActive ? null : "disabled")" />
+                </label>
+                <button @onclick="Restart">Restart</button>
+                <button @onclick="TogglePause">@(_paused ? "Play" : "Pause")</button>
+                <label>Speed
+                    <select @bind="_speed">
+                        <option value="1">1×</option>
+                        <option value="2">2×</option>
+                        <option value="4">4×</option>
+                    </select>
+                </label>
+            }
+            else
+            {
+                <button class="primary" @onclick="RunEdited" title="Build the edited scenario and play it">▶ Run</button>
+                <button @onclick="ExportScenario" title="Download the scenario as JSON">Export</button>
+            }
             <label>Map
-                <select @bind="_map" @bind:after="Restart">
+                <select @bind="_map" @bind:after="OnMapChanged">
                     <option value="@BattleRunner.DefaultMap">default (flat)</option>
                     @foreach (var name in _data.Maps.Keys.OrderBy(n => n))
                     {
@@ -28,32 +55,19 @@
                     }
                 </select>
             </label>
-            <label>Seed
-                <input type="number" @bind="_seed" />
-            </label>
-            <label title="Battle-area scale (modern scenario, default map only): ×1 = the 400×400 km box, ×0.1 = a 40×40 km box. Takes effect on Restart.">
-                Scale
-                <input type="number" @bind="_scale" min="0.1" step="0.1"
-                       disabled="@(ScaleActive ? null : "disabled")" />
-            </label>
-            <button @onclick="Restart">Restart</button>
-            <button @onclick="TogglePause">@(_paused ? "Play" : "Pause")</button>
-            <label>Speed
-                <select @bind="_speed">
-                    <option value="1">1×</option>
-                    <option value="2">2×</option>
-                    <option value="4">4×</option>
-                </select>
-            </label>
             <label>Labels
                 <input type="checkbox" @bind="_labels" />
             </label>
+            <button class="@(_editing ? "edit-active" : "")" @onclick="ToggleEdit"
+                    title="@( _editing ? "Leave the scenario editor" : "Edit a scenario: drag units, set loadouts and waypoints, then run or export" )">
+                @( _editing ? "✓ Done" : "✎ Edit" )
+            </button>
         </div>
     </header>
 
     <div class="main">
         <div class="map-panel">
-            <svg viewBox="0 0 1000 1000" class="map" preserveAspectRatio="xMidYMid meet"
+            <svg viewBox="0 0 1000 1000" class="map @( _editing ? "editing" : "" )" preserveAspectRatio="xMidYMid meet"
                  @ref="_svg"
                  @onwheel="OnWheel" @onmousedown="OnMouseDown" @onmousemove="OnMouseMove" @onmouseup="OnMouseUp" @onmouseleave="OnMouseUp">
                 <rect x="0" y="0" width="1000" height="1000" class="map-bg" />
@@ -122,6 +136,34 @@
                     @LabelFor(d)
                 }
 
+                @* K2 scenario editor overlays: the selection ring, and the selected
+                   squadron's waypoint (a dashed line to the point + a marker). Screen-space,
+                   drawn on top of the entities. *@
+                @if (_editing && SelectedPoint() is { } p)
+                {
+                    var (spx, spy) = _proj.Project(p.X, p.Y, p.Z);
+                    <circle cx="@spx" cy="@spy" r="16" class="editor-select" />
+                    @if (SelectedWaypoint() is { } wp)
+                    {
+                        var (wpx, wpy) = _proj.Project(wp.X, wp.Y, wp.Z);
+                        <line x1="@spx" y1="@spy" x2="@wpx" y2="@wpy" class="editor-wp-line" />
+                        <circle cx="@wpx" cy="@wpy" r="5" class="editor-wp-dot" />
+                        @* The <text> label rides in a <g>: a bare <text> that is a direct
+                           child of a code block parses as Razor's literal-text keyword
+                           (which takes no attributes) — the same reason LabelFor wraps its
+                           output in a MarkupString. *@
+                        <g>
+                            <text x="@wpx" y="@(wpy - 8)" class="editor-wp-label">WP</text>
+                        </g>
+                    }
+                }
+                @if (_editing && _waypointArmed)
+                {
+                    <g>
+                        <text x="500" y="24" class="editor-arm-hint">Click the map to set the waypoint…</text>
+                    </g>
+                }
+
                 @* Scale bar: a fixed screen-space overlay (bottom-left) whose length and
                    label track the current zoom, so it always reads a comfortable distance. *@
                 @if (_labels)
@@ -143,54 +185,323 @@
             </div>
         </div>
 
-        <aside class="hud">
-            <div class="clock">@MapSvg.FormatTime(_frame.Time)</div>
+        @if (_editing)
+        {
+            <aside class="hud editor">
+                <div class="events-title">Scenario editor</div>
 
-            <div class="stats">
-                <div class="stat"><span class="dot blue"></span> Blue aircraft <b>@BlueAircraft</b></div>
-                <div class="stat"><span class="dot red"></span> Red aircraft <b>@RedAircraft</b></div>
-                <div class="stat"><span class="dot missile"></span> Missiles <b>@Missiles</b></div>
-                <div class="stat"><span class="dot ground"></span> Ground <b>@Ground</b></div>
-                <div class="stat"><span class="dot ship"></span> Ships <b>@Ships</b></div>
-            </div>
+                @* --- scenario-level options ------------------------------------------- *@
+                <div class="editor-scenario">
+                    <label>Name <input type="text" @bind="_editor.ScenarioName" /></label>
+                    <div class="editor-two">
+                        <label>Era
+                            <select @bind="_editor.Era" @bind:after="OnEraChanged">
+                                <option value="WorldWarTwo">WWII</option>
+                                <option value="ColdWar">Cold War</option>
+                                <option value="Modern">Modern</option>
+                            </select>
+                        </label>
+                        <label>Seed <input type="number" @bind="_editor.Seed" /></label>
+                    </div>
+                    <div class="editor-two">
+                        <label title="Base launch aggressiveness (fraction of a missile's launch range at which a pilot fires)">Launch
+                            <input type="number" min="0" max="2" step="0.05" @bind="_editor.LaunchRangePct" />
+                        </label>
+                        <label title="Base sensor-range gate (fraction of radar range a radar-guided missile may launch within)">Sensor
+                            <input type="number" min="0" max="2" step="0.05" @bind="_editor.SensorRangePct" />
+                        </label>
+                    </div>
+                    <label><input type="checkbox" @bind="_editor.Iff" /> IFF / identification model</label>
+                </div>
 
-            @if (_frame.BattleOver)
-            {
-                <div class="result">@_frame.Result</div>
-            }
+                @* --- add units -------------------------------------------------------- *@
+                <div class="editor-add">
+                    <div class="editor-two">
+                        <label>Faction
+                            <select @bind="_addFaction">
+                                <option value="Blue">Blue</option>
+                                <option value="Red">Red</option>
+                            </select>
+                        </label>
+                        <label>Airframe
+                            <select @bind="_addModel">
+                                @foreach (var name in _data.Aircraft.Keys.OrderBy(n => n))
+                                {
+                                    <option value="@name">@name</option>
+                                }
+                            </select>
+                        </label>
+                    </div>
+                    <div class="editor-add-buttons">
+                        <button @onclick="AddSquadron">+ Squadron</button>
+                        <button @onclick="AddCivilian">+ Civilian</button>
+                        <button @onclick="AddGround">+ SAM site</button>
+                        <button @onclick="AddShip">+ Ship</button>
+                    </div>
+                </div>
 
-            <div class="squadrons">
-                <div class="events-title">Squadrons</div>
-                @foreach (var s in _frame.Squadrons)
+                @* --- placed units (click to select, then drag on the map) -------------- *@
+                <div class="editor-list">
+                    <div class="events-title">Units</div>
+                    @foreach (var (sqRow, i) in _editor.Squadrons.Select((s, i) => (s, i)))
+                    {
+                        <div class="editor-unit @(_editSel == new EditorSelection(EditorUnitKind.Squadron, i) ? "selected" : "")"
+                             @onclick="() => SelectUnit(new EditorSelection(EditorUnitKind.Squadron, i))">
+                            <span class="dot @(sqRow.Faction == Faction.Blue ? "blue" : "red")"></span>
+                            <span class="editor-unit-name">@sqRow.Name</span>
+                            <span class="editor-unit-kind">@sqRow.Model.Name ×@sqRow.Count</span>
+                        </div>
+                    }
+                    @foreach (var (cvRow, i) in _editor.Civilians.Select((c, i) => (c, i)))
+                    {
+                        <div class="editor-unit @(_editSel == new EditorSelection(EditorUnitKind.Civilian, i) ? "selected" : "")"
+                             @onclick="() => SelectUnit(new EditorSelection(EditorUnitKind.Civilian, i))">
+                            <span class="dot @(cvRow.Faction == Faction.Blue ? "blue" : "red")"></span>
+                            <span class="editor-unit-name">@cvRow.Name</span>
+                            <span class="editor-unit-kind">@cvRow.Model.Name (civil)</span>
+                        </div>
+                    }
+                    @foreach (var (grRow, i) in _editor.GroundUnits.Select((g, i) => (g, i)))
+                    {
+                        <div class="editor-unit @(_editSel == new EditorSelection(EditorUnitKind.Ground, i) ? "selected" : "")"
+                             @onclick="() => SelectUnit(new EditorSelection(EditorUnitKind.Ground, i))">
+                            <span class="dot @(grRow.Faction == Faction.Blue ? "blue" : "red")"></span>
+                            <span class="editor-unit-name">@grRow.Name</span>
+                            <span class="editor-unit-kind">@grRow.Kind</span>
+                        </div>
+                    }
+                    @foreach (var (shRow, i) in _editor.Ships.Select((s, i) => (s, i)))
+                    {
+                        <div class="editor-unit @(_editSel == new EditorSelection(EditorUnitKind.Ship, i) ? "selected" : "")"
+                             @onclick="() => SelectUnit(new EditorSelection(EditorUnitKind.Ship, i))">
+                            <span class="dot @(shRow.Faction == Faction.Blue ? "blue" : "red")"></span>
+                            <span class="editor-unit-name">@shRow.Name</span>
+                            <span class="editor-unit-kind">ship</span>
+                        </div>
+                    }
+                    @if (_editor.Squadrons.Count + _editor.Civilians.Count + _editor.GroundUnits.Count + _editor.Ships.Count == 0)
+                    {
+                        <div class="editor-empty">Nothing placed yet — add a unit above, then drag it on the map.</div>
+                    }
+                </div>
+
+                @* --- selected unit's properties --------------------------------------- *@
+                @if (_selSq is { } sq)
                 {
-                    <div class="squadron @(s.Index == _selectedSquadron ? "selected" : "") @(s.Alive == 0 ? "wiped" : "")"
-                         @onclick="() => SelectSquadron(s.Index)">
-                        <span class="dot @(s.Faction == (int)Faction.Blue ? "blue" : "red")"></span>
-                        <span class="squadron-name">@s.Name</span>
-                        @if (s.LeaderCallsign is { } leader)
+                    <div class="editor-props">
+                        <div class="events-title">Squadron</div>
+                        <div class="editor-two">
+                            <label>Name <input type="text" @bind="sq.Name" /></label>
+                            <label>Faction
+                                <select @bind="sq.Faction">
+                                    <option value="Blue">Blue</option>
+                                    <option value="Red">Red</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="editor-two">
+                            <label>Airframe <input type="text" value="@sq.Model.Name" disabled /></label>
+                            <label>Count <input type="number" min="1" @bind="sq.Count" /></label>
+                        </div>
+                        <div class="editor-two">
+                            <label>Skill <input type="number" min="0" max="1" step="0.05" @bind="sq.Skill" /></label>
+                            <label>Altitude (m) <input type="number" step="500" @bind="sq.Altitude" /></label>
+                        </div>
+                        <div class="editor-two">
+                            <label title="Preferred combat altitude; empty = the sim's default">Combat alt <input type="number" step="500" @bind="sq.CombatAltitude" /></label>
+                            <label>ROE
+                                <select @bind="sq.Roe">
+                                    <option value="HostilesOnly">Hostiles only</option>
+                                    <option value="WeaponsFree">Weapons free</option>
+                                </select>
+                            </label>
+                        </div>
+                        <label>Order
+                            <select @bind="sq.Order">
+                                <option value="Hold">Hold</option>
+                                <option value="Engage">Engage</option>
+                                <option value="Move">Move</option>
+                                <option value="Escort">Escort</option>
+                                <option value="Rtb">RTB</option>
+                            </select>
+                        </label>
+                        @if (sq.Waypoint is { } selWp)
                         {
-                            <span class="squadron-leader">@leader</span>
+                            <div class="editor-wp">
+                                <span>Waypoint @selWp.X.ToString("F0"), @selWp.Y.ToString("F0")</span>
+                                <button @onclick="() => { sq.Waypoint = null; RebuildEditorPreview(); }">Clear</button>
+                            </div>
                         }
-                        <span class="squadron-order">@((OrderKind)s.Order)</span>
-                        <b>@s.Alive/@s.Total</b>
+                        @if (sq.Loadout is { } lo)
+                        {
+                            <div class="editor-loadout">
+                                <div class="events-title">Loadout (override)</div>
+                                <div class="editor-two">
+                                    <label>Gun <input type="number" min="0" @bind="lo.GunAmmo" /></label>
+                                    <label>Flares <input type="number" min="0" @bind="lo.Flares" /></label>
+                                </div>
+                                <div class="editor-two">
+                                    <label>Chaff <input type="number" min="0" @bind="lo.Chaff" /></label>
+                                </div>
+                                @foreach (var ml in lo.Missiles)
+                                {
+                                    <label class="editor-missile">@ml.Type.Name
+                                        <input type="number" min="0" @bind="ml.Count" />
+                                    </label>
+                                }
+                                <button @onclick="() => { sq.Loadout = null; }">Reset to airframe default</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="editor-loadout-default">
+                                <span>Loadout: airframe default (@sq.Model.Missiles.Count missile type@(sq.Model.Missiles.Count == 1 ? "" : "s"))</span>
+                                <button @onclick="CustomizeLoadout">Customize…</button>
+                            </div>
+                        }
                     </div>
                 }
-                <div class="orders">
-                    <button @onclick="() => IssueOrder(OrderKind.Engage)" disabled="@(_frame.BattleOver)">Engage</button>
-                    <button @onclick="() => IssueOrder(OrderKind.Move)" disabled="@(_frame.BattleOver)">Move</button>
-                    <button @onclick="() => IssueOrder(OrderKind.Hold)" disabled="@(_frame.BattleOver)">Hold</button>
-                    <button @onclick="() => IssueOrder(OrderKind.Rtb)" disabled="@(_frame.BattleOver)">RTB</button>
-                </div>
-            </div>
-
-            <div class="events">
-                <div class="events-title">Events</div>
-                @foreach (var e in _frame.RecentEvents)
+                else if (_selGr is { } gr)
                 {
-                    <div class="event">@e</div>
+                    <div class="editor-props">
+                        <div class="events-title">Ground unit</div>
+                        <div class="editor-two">
+                            <label>Name <input type="text" @bind="gr.Name" /></label>
+                            <label>Faction
+                                <select @bind="gr.Faction">
+                                    <option value="Blue">Blue</option>
+                                    <option value="Red">Red</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="editor-two">
+                            <label>Kind
+                                <select @bind="gr.Kind">
+                                    <option value="SamSite">SAM site</option>
+                                    <option value="Radar">Radar</option>
+                                </select>
+                            </label>
+                            <label title="0 = fixed site; > 0 fields a mobile vehicle">Max speed <input type="number" min="0" step="5" @bind="gr.MaxSpeed" /></label>
+                        </div>
+                        <div class="editor-two">
+                            <label>Radar range (m) <input type="number" min="0" step="5000" @bind="gr.RadarRange" /></label>
+                            <label>Height (m) <input type="number" min="0" step="5" @bind="gr.Height" /></label>
+                        </div>
+                        <div class="editor-two">
+                            <label>Missiles <input type="number" min="0" @bind="gr.Missiles" /></label>
+                            <label>Reload (s) <input type="number" min="0" step="5" @bind="gr.ReloadTime" /></label>
+                        </div>
+                    </div>
                 }
-            </div>
-        </aside>
+                else if (_selSh is { } sh)
+                {
+                    <div class="editor-props">
+                        <div class="events-title">Ship</div>
+                        <div class="editor-two">
+                            <label>Name <input type="text" @bind="sh.Name" /></label>
+                            <label>Faction
+                                <select @bind="sh.Faction">
+                                    <option value="Blue">Blue</option>
+                                    <option value="Red">Red</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="editor-two">
+                            <label>Heading (°) <input type="number" step="5" @bind="sh.Heading" /></label>
+                            <label>Max speed <input type="number" min="0" step="1" @bind="sh.MaxSpeed" /></label>
+                        </div>
+                        <div class="editor-two">
+                            <label>Fuel capacity (kg) <input type="number" min="0" step="1000" @bind="sh.FuelCapacity" /></label>
+                            <label>SAMs <input type="number" min="0" @bind="sh.Missiles" /></label>
+                        </div>
+                        <label>Fire-control radar range (m) <input type="number" min="0" step="5000" @bind="sh.RadarRange" /></label>
+                    </div>
+                }
+                else if (_selCiv is { } cv)
+                {
+                    <div class="editor-props">
+                        <div class="events-title">Civilian traffic</div>
+                        <div class="editor-two">
+                            <label>Name <input type="text" @bind="cv.Name" /></label>
+                            <label>Faction
+                                <select @bind="cv.Faction">
+                                    <option value="Blue">Blue</option>
+                                    <option value="Red">Red</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="editor-two">
+                            <label>Airframe <input type="text" value="@cv.Model.Name" disabled /></label>
+                            <label>Count <input type="number" min="1" @bind="cv.Count" /></label>
+                        </div>
+                        <div class="editor-two">
+                            <label>Altitude (m) <input type="number" step="500" @bind="cv.Altitude" /></label>
+                            <label>Heading (°) <input type="number" step="5" @bind="cv.Heading" /></label>
+                        </div>
+                        <label>Speed (m/s) <input type="number" min="0" step="10" @bind="cv.Speed" /></label>
+                    </div>
+                }
+
+                @* --- actions ------------------------------------------------------------ *@
+                <div class="editor-actions">
+                    <button @onclick="DeleteSelected" disabled="@(_editSel is null ? "disabled" : null)">Delete unit</button>
+                    <button @onclick="ToggleWaypointArm" disabled="@(_selSq is null ? "disabled" : null)">
+                        @(_waypointArmed ? "Cancel waypoint" : "Set waypoint…")
+                    </button>
+                </div>
+            </aside>
+        }
+        else
+        {
+            <aside class="hud">
+                <div class="clock">@MapSvg.FormatTime(_frame.Time)</div>
+
+                <div class="stats">
+                    <div class="stat"><span class="dot blue"></span> Blue aircraft <b>@BlueAircraft</b></div>
+                    <div class="stat"><span class="dot red"></span> Red aircraft <b>@RedAircraft</b></div>
+                    <div class="stat"><span class="dot missile"></span> Missiles <b>@Missiles</b></div>
+                    <div class="stat"><span class="dot ground"></span> Ground <b>@Ground</b></div>
+                    <div class="stat"><span class="dot ship"></span> Ships <b>@Ships</b></div>
+                </div>
+
+                @if (_frame.BattleOver)
+                {
+                    <div class="result">@_frame.Result</div>
+                }
+
+                <div class="squadrons">
+                    <div class="events-title">Squadrons</div>
+                    @foreach (var s in _frame.Squadrons)
+                    {
+                        <div class="squadron @(s.Index == _selectedSquadron ? "selected" : "") @(s.Alive == 0 ? "wiped" : "")"
+                             @onclick="() => SelectSquadron(s.Index)">
+                            <span class="dot @(s.Faction == (int)Faction.Blue ? "blue" : "red")"></span>
+                            <span class="squadron-name">@s.Name</span>
+                            @if (s.LeaderCallsign is { } leader)
+                            {
+                                <span class="squadron-leader">@leader</span>
+                            }
+                            <span class="squadron-order">@((OrderKind)s.Order)</span>
+                            <b>@s.Alive/@s.Total</b>
+                        </div>
+                    }
+                    <div class="orders">
+                        <button @onclick="() => IssueOrder(OrderKind.Engage)" disabled="@(_frame.BattleOver)">Engage</button>
+                        <button @onclick="() => IssueOrder(OrderKind.Move)" disabled="@(_frame.BattleOver)">Move</button>
+                        <button @onclick="() => IssueOrder(OrderKind.Hold)" disabled="@(_frame.BattleOver)">Hold</button>
+                        <button @onclick="() => IssueOrder(OrderKind.Rtb)" disabled="@(_frame.BattleOver)">RTB</button>
+                    </div>
+                </div>
+
+                <div class="events">
+                    <div class="events-title">Events</div>
+                    @foreach (var e in _frame.RecentEvents)
+                    {
+                        <div class="event">@e</div>
+                    }
+                </div>
+            </aside>
+        }
     </div>
 </div>
 
@@ -238,20 +549,53 @@
     private CancellationTokenSource? _cts;
     private Task? _loop;
 
+    // --- K2 scenario editor state --------------------------------------------------
+    // The editor's placements/options are pure data in <see cref="ScenarioEditor"/>; this
+    // component keeps only the mouse bookkeeping (drag vs pan), the selection, and the
+    // JS-interop calls (the coordinate conversion and the export download). Entering edit
+    // mode stops the playback loop and renders a synthesized placement frame through the
+    // same <see cref="MapRenderer"/>; Run builds the scenario and plays it; Export writes
+    // the scenario JSON via the browser download.
+    private const double PickRadiusView = 14; // screen-constant pick radius, in view units
+
+    private bool _editing;
+    private ScenarioEditor _editor = new();
+    private EditorSelection? _editSel;
+    private EditorSquadron? _selSq;
+    private EditorGroundUnit? _selGr;
+    private EditorShip? _selSh;
+    private EditorCivilian? _selCiv;
+    private bool _unitDrag;
+    private double _grabDx, _grabDy; // world offset between the grabbed symbol and the cursor
+    private bool _waypointArmed;
+    private Faction _addFaction = Faction.Blue;
+    private string _addModel = "";
+    private BattleArea _editorArea = null!;
+    private double[][]? _editorGrid; // cached terrain sample (only the map/era change it)
+    private double _editorMax;
+
     protected override void OnInitialized()
     {
         _data = new DataCatalog();
+        _addModel = _data.Aircraft.Keys.OrderBy(n => n).First();
         Restart();
     }
 
     /// <summary>Build a fresh battle for the current scenario + map + seed and (re)start the loop.</summary>
     private void Restart()
     {
+        StartPlayback(new BattleRunner(_data, _scenario, _seed, _map, _scale));
+    }
+
+    /// <summary>Adopt a ready-built battle and (re)start the playback loop.</summary>
+    private void StartPlayback(BattleRunner runner)
+    {
         StopLoop();
-        _runner = new BattleRunner(_data, _scenario, _seed, _map, _scale);
+        _runner = runner;
         _frame = _runner.BuildFrame();
         _view.Reset();
         _dragging = false;
+        _unitDrag = false;
         UpdateFromFrame();
         BuildTerrain();
         _paused = false;
@@ -333,9 +677,14 @@
         if (_view.ZoomAtPoint(mx, my, factor)) ApplyView();
     }
 
-    /// <summary>Begin a drag-pan: record the start and cache the viewBox scale.</summary>
+    /// <summary>
+    /// Begin a drag. In edit mode a press on a unit grabs it for dragging (and selects
+    /// it); a press on empty map either places an armed waypoint or begins a pan. Outside
+    /// edit mode a press always begins a pan.
+    /// </summary>
     private async Task OnMouseDown(MouseEventArgs e)
     {
+        if (_editing && await EditorMouseDown(e)) return; // consumed by the editor (drag / waypoint)
         _dragging = true;
         _dragStartClientX = e.ClientX;
         _dragStartClientY = e.ClientY;
@@ -345,13 +694,58 @@
     }
 
     /// <summary>
-    /// While dragging, pan by the mouse delta (converted to viewBox units). The viewBox scale
-    /// is refreshed each move (it is cheap) so a fast flick that moves before the mousedown's
-    /// async scale read completes still pans at the right rate. The pan is computed from the
-    /// drag start (absolute, not incremental), so refreshing here is safe.
+    /// The edit-mode mouse-down: hit-test the cursor against the placed units (screen-
+    /// constant radius). A hit selects the unit and starts a drag (recording the grab
+    /// offset so the symbol does not jump); an armed waypoint places it on the ground
+    /// plane; otherwise the press falls through to a pan. Returns true if consumed.
+    /// </summary>
+    private async Task<bool> EditorMouseDown(MouseEventArgs e)
+    {
+        var (vx, vy) = await ToSvgPoint(e.ClientX, e.ClientY);
+        var hit = _editor.HitTest(_proj, vx, vy, PickRadiusView);
+        if (hit is { } sel)
+        {
+            SelectUnit(sel);
+            _unitDrag = true;
+            var alt = _editor.AltitudeOf(sel);
+            var (wx, wy) = ScenarioEditor.WorldUnderCursor(_proj, vx, vy, alt);
+            var (ux, uy) = _editor.PositionOf(sel);
+            _grabDx = ux - wx;
+            _grabDy = uy - wy;
+            return true;
+        }
+
+        if (_waypointArmed && _selSq is { } sq)
+        {
+            var (wx, wy) = _proj.Unproject(vx, vy);
+            sq.Waypoint = new Vec3(wx, wy, sq.Altitude);
+            _waypointArmed = false;
+            RebuildEditorPreview();
+            return true;
+        }
+
+        return false; // empty map (or nothing armed): pan
+    }
+
+    /// <summary>
+    /// While dragging, pan by the mouse delta (converted to viewBox units) — or, in edit
+    /// mode with a unit grabbed, move that unit to the cursor (altitude-compensated, so
+    /// the symbol stays under the mouse). The viewBox scale is refreshed each move (it is
+    /// cheap) so a fast flick that moves before the mousedown's async scale read completes
+    /// still pans at the right rate. The pan is computed from the drag start (absolute, not
+    /// incremental), so refreshing here is safe.
     /// </summary>
     private async Task OnMouseMove(MouseEventArgs e)
     {
+        if (_editing && _unitDrag && _editSel is { } sel)
+        {
+            var (vx, vy) = await ToSvgPoint(e.ClientX, e.ClientY);
+            var alt = _editor.AltitudeOf(sel);
+            var (wx, wy) = ScenarioEditor.WorldUnderCursor(_proj, vx, vy, alt);
+            _editor.MoveTo(sel, wx + _grabDx, wy + _grabDy, _editorArea.Width, _editorArea.Depth);
+            RebuildEditorPreview();
+            return;
+        }
         if (!_dragging) return;
         _svgScale = await GetSvgScale();
         _view.PanTo(_dragStartPanX + (e.ClientX - _dragStartClientX) * _svgScale,
@@ -359,8 +753,12 @@
         ApplyView();
     }
 
-    /// <summary>End a drag-pan.</summary>
-    private void OnMouseUp(MouseEventArgs e) => _dragging = false;
+    /// <summary>End a drag-pan or a unit drag.</summary>
+    private void OnMouseUp(MouseEventArgs e)
+    {
+        _dragging = false;
+        _unitDrag = false;
+    }
 
     /// <summary>Convert a client (viewport) point to viewBox user space (via the DOM).</summary>
     private async Task<(double X, double Y)> ToSvgPoint(double clientX, double clientY)
@@ -425,6 +823,287 @@
     }
 
     public void Dispose() => StopLoop();
+
+    // --- K2 scenario editor ------------------------------------------------------
+
+    /// <summary>Toggle between playback and the scenario editor.</summary>
+    private void ToggleEdit()
+    {
+        if (_editing) ExitEdit();
+        else EnterEdit();
+    }
+
+    private void EnterEdit()
+    {
+        StopLoop();
+        _editing = true;
+        _editSel = null;
+        _unitDrag = false;
+        _waypointArmed = false;
+        ResolveEditorArea();
+    }
+
+    private void ExitEdit()
+    {
+        _editing = false;
+        _waypointArmed = false;
+        _unitDrag = false;
+        Restart();
+    }
+
+    /// <summary>
+    /// The map dropdown changed: re-resolve the editor's area (and re-fit) while editing,
+    /// or restart the named-scenario battle while playing.
+    /// </summary>
+    private void OnMapChanged()
+    {
+        if (_editing) ResolveEditorArea();
+        else Restart();
+    }
+
+    /// <summary>The era dropdown changed: the default map's size follows the era, so
+    /// re-resolve the editor's area when it is on the default map.</summary>
+    private void OnEraChanged()
+    {
+        if (_map == BattleRunner.DefaultMap) ResolveEditorArea();
+        else StateHasChanged();
+    }
+
+    /// <summary>The concrete area the editor previews over: the named map, or the era's
+    /// default (flat) area when the map choice is "default".</summary>
+    private BattleArea ConcreteEditorArea() =>
+        _map == BattleRunner.DefaultMap ? BattleArea.ForEra(_editor.Era) : _data.Maps[_map];
+
+    /// <summary>The area carried into the built scenario: null on the default map (so the
+    /// export omits the map field and the resolver applies the era default), else the
+    /// named map.</summary>
+    private BattleArea? ScenarioEditorArea() =>
+        _map == BattleRunner.DefaultMap ? null : _data.Maps[_map];
+
+    /// <summary>Resolve the editor's area, re-sample its terrain, re-fit the view, and
+    /// (re)build the placement frame + terrain surface. Called on entering edit mode and
+    /// whenever the map or era changes.</summary>
+    private void ResolveEditorArea()
+    {
+        _editorArea = ConcreteEditorArea();
+        _editor.ClampAll(_editorArea.Width, _editorArea.Depth);
+        (_editorGrid, _editorMax) = BattleRunner.SampleTerrainGrid(_editorArea);
+        _frame = BuildEditorFrame();
+        _view.Reset();
+        UpdateFromFrame();
+        BuildTerrain();
+        RefreshSelection();
+        StateHasChanged();
+    }
+
+    /// <summary>Re-derive the placement frame's entities and drawables (positions moved by
+    /// a drag). The terrain is unchanged, so only the frame and drawables are rebuilt.</summary>
+    private void RebuildEditorPreview()
+    {
+        _frame = BuildEditorFrame();
+        UpdateFromFrame();
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Synthesize the placement frame the editor renders through the normal
+    /// <see cref="MapRenderer"/>: one symbol per placed unit (squadrons and civilian
+    /// traffic as aircraft at their altitude, ground units and ships on the ground), the
+    /// area's bases and terrain, and no events/squadrons (the editor has its own unit
+    /// list). Pure display data — it never touches a simulation.
+    /// </summary>
+    private FrameData BuildEditorFrame()
+    {
+        var entities = new List<EntityData>();
+        var id = 1;
+        foreach (var s in _editor.Squadrons)
+            entities.Add(new EntityData
+            {
+                Id = id++, Name = s.Name, Kind = (int)EntityKind.Aircraft, Faction = (int)s.Faction,
+                X = s.X, Y = s.Y, Z = s.Altitude, Alive = true, Integrity = 1, Airspeed = 0, Heading = 0,
+            });
+        foreach (var c in _editor.Civilians)
+            entities.Add(new EntityData
+            {
+                Id = id++, Name = c.Name, Kind = (int)EntityKind.Aircraft, Faction = (int)c.Faction,
+                X = c.X, Y = c.Y, Z = c.Altitude, Alive = true, Integrity = 1,
+                Heading = c.Heading * Math.PI / 180,
+            });
+        foreach (var g in _editor.GroundUnits)
+            entities.Add(new EntityData
+            {
+                Id = id++, Name = g.Name, Faction = (int)g.Faction,
+                Kind = (int)(g.MaxSpeed > 0 ? EntityKind.GroundVehicle : EntityKind.GroundStation),
+                X = g.X, Y = g.Y, Alive = true, Integrity = 1,
+            });
+        foreach (var sh in _editor.Ships)
+            entities.Add(new EntityData
+            {
+                Id = id++, Name = sh.Name, Kind = (int)EntityKind.Ship, Faction = (int)sh.Faction,
+                X = sh.X, Y = sh.Y, Alive = true, Integrity = 1,
+                Heading = sh.Heading * Math.PI / 180,
+            });
+
+        return new FrameData
+        {
+            Time = 0,
+            MapWidth = _editorArea.Width,
+            MapDepth = _editorArea.Depth,
+            BlueBaseX = _editorArea.BlueBase.X,
+            BlueBaseY = _editorArea.BlueBase.Y,
+            RedBaseX = _editorArea.RedBase.X,
+            RedBaseY = _editorArea.RedBase.Y,
+            BattleOver = false,
+            Entities = entities.ToArray(),
+            TerrainGrid = _editorGrid,
+            TerrainMaxHeight = _editorMax,
+        };
+    }
+
+    /// <summary>Select a placed unit (and refresh the property-panel references).</summary>
+    private void SelectUnit(EditorSelection sel)
+    {
+        _editSel = sel;
+        RefreshSelection();
+        StateHasChanged();
+    }
+
+    /// <summary>Re-resolve the selected-unit references from <see cref="_editSel"/>,
+    /// clearing a selection whose unit no longer exists.</summary>
+    private void RefreshSelection()
+    {
+        _selSq = null;
+        _selGr = null;
+        _selSh = null;
+        _selCiv = null;
+        if (_editSel is not { } sel) return;
+        switch (sel.Kind)
+        {
+            case EditorUnitKind.Squadron when sel.Index < _editor.Squadrons.Count:
+                _selSq = _editor.Squadrons[sel.Index]; break;
+            case EditorUnitKind.Civilian when sel.Index < _editor.Civilians.Count:
+                _selCiv = _editor.Civilians[sel.Index]; break;
+            case EditorUnitKind.Ground when sel.Index < _editor.GroundUnits.Count:
+                _selGr = _editor.GroundUnits[sel.Index]; break;
+            case EditorUnitKind.Ship when sel.Index < _editor.Ships.Count:
+                _selSh = _editor.Ships[sel.Index]; break;
+        }
+        if (_selSq is null && _selGr is null && _selSh is null && _selCiv is null)
+            _editSel = null;
+    }
+
+    private void AddSquadron()
+    {
+        if (!_data.Aircraft.TryGetValue(_addModel, out var model)) return;
+        var b = _editorArea.BasePosition(_addFaction);
+        _editor.AddSquadron(_addFaction, model, ClampX(b.X + 1_000), ClampY(b.Y + 1_000));
+        SelectUnit(new EditorSelection(EditorUnitKind.Squadron, _editor.Squadrons.Count - 1));
+        RebuildEditorPreview();
+    }
+
+    private void AddCivilian()
+    {
+        if (!_data.Aircraft.TryGetValue(_addModel, out var model)) return;
+        var b = _editorArea.BasePosition(_addFaction);
+        _editor.AddCivilian(_addFaction, model, ClampX(b.X + 1_000), ClampY(b.Y + 1_000));
+        SelectUnit(new EditorSelection(EditorUnitKind.Civilian, _editor.Civilians.Count - 1));
+        RebuildEditorPreview();
+    }
+
+    private void AddGround()
+    {
+        var b = _editorArea.BasePosition(_addFaction);
+        _editor.AddGroundUnit(_addFaction, ClampX(b.X + 2_000), ClampY(b.Y + 2_000));
+        SelectUnit(new EditorSelection(EditorUnitKind.Ground, _editor.GroundUnits.Count - 1));
+        RebuildEditorPreview();
+    }
+
+    private void AddShip()
+    {
+        var b = _editorArea.BasePosition(_addFaction);
+        _editor.AddShip(_addFaction, ClampX(b.X - 2_000), ClampY(b.Y - 2_000));
+        SelectUnit(new EditorSelection(EditorUnitKind.Ship, _editor.Ships.Count - 1));
+        RebuildEditorPreview();
+    }
+
+    private double ClampX(double v) => Math.Clamp(v, 0, _editorArea.Width);
+    private double ClampY(double v) => Math.Clamp(v, 0, _editorArea.Depth);
+
+    private void DeleteSelected()
+    {
+        if (_editSel is not { } sel) return;
+        _editor.Remove(sel);
+        _editSel = null;
+        RefreshSelection();
+        RebuildEditorPreview();
+    }
+
+    /// <summary>Toggle arming the waypoint: the next empty-map click places the selected
+    /// squadron's Move waypoint.</summary>
+    private void ToggleWaypointArm()
+    {
+        _waypointArmed = !_waypointArmed;
+        StateHasChanged();
+    }
+
+    /// <summary>Give the selected squadron an explicit loadout (a copy of its airframe's
+    /// default) so the user can edit the counts.</summary>
+    private void CustomizeLoadout()
+    {
+        if (_selSq is { } sq && sq.Loadout is null)
+            sq.Loadout = sq.Model.CreateLoadout(_data.Missiles);
+        StateHasChanged();
+    }
+
+    /// <summary>Build the edited scenario and play it (replacing the current battle).</summary>
+    private void RunEdited()
+    {
+        var scenario = _editor.BuildScenario(ScenarioEditorArea(), _data.Missiles);
+        _editing = false;
+        _waypointArmed = false;
+        StartPlayback(BattleRunner.FromScenario(scenario));
+    }
+
+    /// <summary>Export the edited scenario as JSON via the browser download (view.js).</summary>
+    private async Task ExportScenario()
+    {
+        var scenario = _editor.BuildScenario(ScenarioEditorArea(), _data.Missiles);
+        var json = ScenarioLoader.ToJson(scenario);
+        var filename = Slugify(_editor.ScenarioName) + ".json";
+        await JS.InvokeVoidAsync("acDownloadText", filename, json);
+    }
+
+    private static string Slugify(string s)
+    {
+        var chars = s.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray();
+        var slug = new string(chars).Trim('-');
+        return slug.Length == 0 ? "scenario" : slug.ToLowerInvariant();
+    }
+
+    /// <summary>The selected unit's displayed (x, y, z) for the selection ring, or null if
+    /// nothing is selected (or the selection is stale).</summary>
+    private (double X, double Y, double Z)? SelectedPoint()
+    {
+        if (_editSel is not { } sel) return null;
+        return sel.Kind switch
+        {
+            EditorUnitKind.Squadron when sel.Index < _editor.Squadrons.Count
+                => (_editor.Squadrons[sel.Index].X, _editor.Squadrons[sel.Index].Y, _editor.Squadrons[sel.Index].Altitude),
+            EditorUnitKind.Civilian when sel.Index < _editor.Civilians.Count
+                => (_editor.Civilians[sel.Index].X, _editor.Civilians[sel.Index].Y, _editor.Civilians[sel.Index].Altitude),
+            EditorUnitKind.Ground when sel.Index < _editor.GroundUnits.Count
+                => (_editor.GroundUnits[sel.Index].X, _editor.GroundUnits[sel.Index].Y, 0),
+            EditorUnitKind.Ship when sel.Index < _editor.Ships.Count
+                => (_editor.Ships[sel.Index].X, _editor.Ships[sel.Index].Y, 0),
+            _ => null,
+        };
+    }
+
+    /// <summary>The selected squadron's waypoint (for the waypoint line), or null.</summary>
+    private Vec3? SelectedWaypoint() =>
+        _editSel is { Kind: EditorUnitKind.Squadron } sel && sel.Index < _editor.Squadrons.Count
+            ? _editor.Squadrons[sel.Index].Waypoint
+            : null;
 
     // --- HUD stats (derived from the frame) -------------------------------------
 

@@ -46,12 +46,27 @@ public sealed class BattleRunner
     private double _terrainMax;
 
     public BattleRunner(DataCatalog data, string scenarioName, int seed, string mapName = DefaultMap, double scale = 1.0)
+        : this(BuildScenario(data, scenarioName, seed, mapName, scale), scenarioName, mapName)
+    {
+    }
+
+    private BattleRunner(BattleSimulation sim, string scenarioName, string mapName)
     {
         ScenarioName = scenarioName;
         MapName = mapName;
-        Sim = BuildScenario(data, scenarioName, seed, mapName, scale);
+        Sim = sim;
         SampleTerrain();
     }
+
+    /// <summary>
+    /// Build a runner from an already-constructed <see cref="Scenario"/> (K2 — the
+    /// scenario editor's Run path): the battle is the scenario's own, with no named-scenario
+    /// factory and no scale knob (the editor's placements are already in the map's
+    /// coordinates). The map name records what the scenario carries (the era default when
+    /// it has no explicit area).
+    /// </summary>
+    public static BattleRunner FromScenario(Scenario scenario) =>
+        new(scenario.Build(), scenario.Name, scenario.Area?.Name ?? DefaultMap);
 
     /// <summary>
     /// Build a battle for the named scenario. <c>skirmish</c> is the built-in two-vs-two
@@ -92,7 +107,18 @@ public sealed class BattleRunner
     /// </summary>
     private void SampleTerrain()
     {
-        var area = Sim.Area;
+        var (grid, max) = SampleTerrainGrid(Sim.Area);
+        _terrainGrid = grid;
+        _terrainMax = max;
+    }
+
+    /// <summary>
+    /// The terrain sampling on its own (the scenario editor's placement view uses it for
+    /// a map it has not built a battle over): a regular <c>[y][x]</c> grid covering the
+    /// map and its maximum height. A flat map yields a null grid.
+    /// </summary>
+    public static (double[][]? Grid, double Max) SampleTerrainGrid(BattleArea area)
+    {
         var terrain = area.Terrain;
         var sampled = new double[TerrainGrid][];
         var max = 0.0;
@@ -109,8 +135,7 @@ public sealed class BattleRunner
                 if (h > max) max = h;
             }
         }
-        _terrainGrid = max > 0 ? sampled : null;
-        _terrainMax = max;
+        return (max > 0 ? sampled : null, max);
     }
 
     /// <summary>Advance the battle by one fixed step (a no-op once it is over).</summary>

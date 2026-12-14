@@ -399,3 +399,165 @@ html, body {
 
 #blazor-error-ui .reload { color: white; margin-left: 8px; }
 #blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: 0.9rem; top: 0.6rem; }
+
+/* --- K2 scenario editor ------------------------------------------------- */
+/* The Edit toggle's active state (the editor is a mode, so it lights up). */
+.controls button.edit-active { border-color: var(--accent); color: var(--accent); }
+
+/* The map in edit mode: a crosshair (placement), but panning still works on empty map. */
+.map.editing { cursor: crosshair; }
+
+/* The selection ring + the selected squadron's waypoint line (screen-space overlays). */
+.editor-select { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.editor-wp-line { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.editor-wp-dot { fill: var(--accent); }
+.editor-wp-label {
+    fill: var(--accent);
+    font-size: 9px;
+    font-weight: 700;
+    text-anchor: middle;
+}
+.editor-arm-hint {
+    fill: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+    text-anchor: middle;
+}
+
+/* The editor aside: the whole panel scrolls (it is taller than the viewport). */
+.hud.editor { overflow-y: auto; }
+
+.editor-scenario, .editor-add, .editor-list, .editor-props {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.editor-scenario label, .editor-add label, .editor-props label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+    color: var(--muted);
+    flex: 1;
+    min-width: 0;
+}
+
+.editor-scenario input, .editor-scenario select,
+.editor-add input, .editor-add select,
+.editor-props input, .editor-props select {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-size: 12px;
+    min-width: 0;
+}
+
+.editor-props input:disabled { opacity: 0.6; }
+
+.editor-two { display: flex; gap: 8px; }
+
+.editor-add-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.editor-add-buttons button, .editor-actions button,
+.editor-loadout button, .editor-loadout-default button, .editor-wp button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.editor-add-buttons button:hover, .editor-actions button:hover:not(:disabled),
+.editor-loadout button:hover, .editor-loadout-default button:hover, .editor-wp button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.editor-actions button:disabled { opacity: 0.4; cursor: default; }
+
+.editor-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.editor-actions button { flex: 1; }
+
+/* The placed-unit rows (click to select). */
+.editor-unit {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.editor-unit:hover { background: var(--panel-2); }
+
+.editor-unit.selected { border-color: var(--accent); background: var(--panel-2); }
+
+.editor-unit-name { font-weight: 600; }
+
+.editor-unit-kind { color: var(--muted); font-size: 11px; margin-left: auto; text-align: right; }
+
+.editor-empty { color: var(--muted); font-size: 12px; padding: 4px 0; }
+
+.editor-wp {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.editor-wp span { flex: 1; }
+
+.editor-loadout {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-top: 1px solid var(--border);
+    padding-top: 6px;
+}
+
+.editor-missile {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.editor-missile input { width: 64px; margin-left: auto; }
+
+.editor-loadout-default {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    padding-top: 6px;
+}
+
+.editor-loadout-default span { flex: 1; }
