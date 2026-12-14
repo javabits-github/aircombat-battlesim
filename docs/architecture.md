@@ -603,7 +603,9 @@ and asserting byte-identity; CI runs with real ICU (the old
   *in the browser* and renders an isometric SVG map (diamond ground plane, altitude
   drop-lines) + HUD. The `data/` JSON ships as embedded resources (a browser has no
   filesystem). Because it runs the identical core, the web viewer shows the exact same
-  battle the terminal would for a given seed.
+  battle the terminal would for a given seed. K2 adds the scenario editor: drag units on
+  the map, set loadouts/waypoints, then run or export the edited scenario as the same
+  `Scenario` JSON (`ScenarioLoader` in Core — the round-trip rebuilds the same battle).
 - **`TacViewExporter`** — a pure observer in Core that writes the battle to the TacView
   ACMI format for 3D replay. See [`tacview.md`](tacview.md).
 
@@ -618,7 +620,7 @@ and asserting byte-identity; CI runs with real ICU (the old
 | Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`, `GunPhysics` + `GunMounting`, `GuidanceLaw` — the proportional-navigation law the live `Steer` flies) |
 | Ground / naval | `src/AirCombat.Core/Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs` |
 | Aircraft | `src/AirCombat.Core/Aircraft/` (`Aircraft`, `AircraftModel`, `Loadout`, `AircraftModelLoader`, `Refueling` — the K1 transfer step) |
-| Setup / maps | `src/AirCombat.Core/Scenario.cs`, `BattleArea.cs`, `MapLoader.cs`, `Terrain.cs`, `Weather.cs` |
+| Setup / maps | `src/AirCombat.Core/Scenario.cs`, `BattleArea.cs`, `MapLoader.cs`, `ScenarioLoader.cs` (K2 — the scenario JSON format: parse / resolve / write, round-trip to the same battle), `Terrain.cs`, `Weather.cs` |
 | Unified entity / geo / math | `Entities/IEntity.cs`, `Geo/GeoTransform.cs`, `Vectors/Vec3.cs` + `MathUtil.cs` |
 | TacView export | `src/AirCombat.Core/TacView/TacViewExporter.cs` |
 | Determinism fingerprint | `src/AirCombat.Core/BattleFingerprint.cs` (a stable, culture-invariant SHA-256 of a battle's outcome; the cross-platform canary + T3.5 validation harness) |

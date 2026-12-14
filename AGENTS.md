@@ -45,7 +45,7 @@ source of truth for "does it compile".
 |---|---|
 | `src/AirCombat.Core` | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet deps.** |
 | `src/AirCombat.Terminal` | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
-| `src/AirCombat.Web` | Blazor WebAssembly front-end: runs the sim **in the browser** and renders an isometric SVG map (diamond ground plane, altitude drop-lines) + HUD. References Core; the data JSON ships as embedded resources. Deployed to GitHub Pages by `.github/workflows/pages.yml` (E2). |
+| `src/AirCombat.Web` | Blazor WebAssembly front-end: runs the sim **in the browser** and renders an isometric SVG map (diamond ground plane, altitude drop-lines) + HUD; K2 adds the scenario editor (drag units, loadouts/waypoints, export the `Scenario` JSON via Core's `ScenarioLoader`). References Core; the data JSON ships as embedded resources. Deployed to GitHub Pages by `.github/workflows/pages.yml` (E2). |
 | `tests/AirCombat.Core.Tests` | xunit tests: `GeoTransform`, the `IEntity` model per kind, and full-battle determinism/smoke. |
 | `tests/AirCombat.Terminal.Tests` | xunit tests for the terminal front-end (projection, frame structure, command handling, frame fitting, CLI). |
 | `tests/AirCombat.Web.Tests` | xunit tests for the web front-end's C# logic (embedded data loading, projection, rendering rules, sim→frame bridge, determinism) + the C8 published-bundle smoke tests (publish integrity, dev-server serving). |

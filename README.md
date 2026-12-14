@@ -144,7 +144,7 @@ How to add a new aircraft, missile, or map is in
 |---|---|---|
 | `src/AirCombat.Core` | classlib | The simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, ground defenses, ships, maps, weather. **Zero NuGet dependencies.** |
 | `src/AirCombat.Terminal` | console | Isometric ASCII renderer + keyboard commands + game loop. References Core only. |
-| `src/AirCombat.Web` | Blazor WASM | In-browser sim + isometric SVG map + HUD. References Core; the `data/` JSON ships as embedded resources. |
+| `src/AirCombat.Web` | Blazor WASM | In-browser sim + isometric SVG map + HUD + scenario editor (K2). References Core; the `data/` JSON ships as embedded resources. |
 | `tools/AirCombat.MapGen` | console | Map generator: real SRTM elevation (OpenTopoData) or a local grid → `data/maps/*.json` + SVG preview. |
 | `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (341, incl. the full-battle determinism canaries). |
 | `tests/AirCombat.Terminal.Tests` | xunit | CLI parsing, renderer projection, frame-fitting, command-handling, frame-formatting, the game loop + summary/CSV writers, and the console screen/input (99). |
@@ -272,7 +272,7 @@ locally; see its README).
 │   │   ├── FrameFitter.cs     # frame width/height fitting
 │   │   ├── Screen.cs          # the IScreen/IInput console seam
 │   │   └── Program.cs   # the game loop
-│   └── AirCombat.Web/   # Blazor WASM viewer (in-browser sim + SVG map + HUD)
+│   └── AirCombat.Web/   # Blazor WASM viewer (in-browser sim + SVG map + HUD + scenario editor)
 ├── tools/
 │   └── AirCombat.MapGen/  # map generator (real SRTM elevation → data/maps + SVG preview)
 └── tests/

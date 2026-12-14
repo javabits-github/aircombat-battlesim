@@ -3,6 +3,56 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **K2 — Scenario editor in the web UI** (2026-12-13, code
+      `1e8c20e`). The second unit of Phase 8 (Track K): drag units on the
+      isometric map, set loadouts and waypoints, then run the edited
+      scenario or export it as the same `Scenario` JSON — the round-trip
+      rebuilds the same battle. Web-only and additive: the format/loader
+      is a Core addition, the editor lives in the web front-end, no sim
+      behavior moves, and the golden holds by construction. **The
+      format:** `ScenarioLoader` in Core — `ScenarioFile` + nested `*File`
+      types (plain data, zero NuGet); `LoadJson` parses + structurally
+      validates, `Resolve` binds names against the caller's
+      roster/catalog/maps (the parse is name-free, so one file resolves
+      against any catalog), `ToJson` writes with
+      `JsonIgnoreCondition.WhenWritingNull` (nulls omitted, empty lists
+      as `[]`, positions as `[x, y, z?]`) — the read side follows the
+      `MapLoader` family's options style, the write side the `ReplayFile`
+      family. Weather is not editor-settable (the presets have no stable
+      identity; every canonical scenario clears it) and `TargetId`/
+      `EscortId` order fields are not representable — the editor's
+      surface is exactly what the spec can round-trip. **The editor:**
+      `ScenarioEditor` (web) — squadrons / civilian traffic / ground
+      units / ships, faction-flavoured unique default names, add/remove,
+      hit-test (screen-constant pick radius, altitude-compensated), drag
+      clamped to the map, and `BuildScenario(area, catalog)` — the editor
+      owns its missile catalog, which fixes the round-trip catalog
+      mismatch (both sides of the comparison field the same one);
+      `MapProjection.Unproject` is the ground-plane inverse of the
+      projection, and `ScenarioEditor.WorldUnderCursor` the
+      altitude-compensated unproject that makes the whole drag chain
+      (hit-test → convert → move) pure C# and testable. Editor headings
+      are degrees (UI ergonomics), converted to radians in
+      `BuildScenario`; a null loadout means the airframe default. **The
+      view:** an Edit toggle in the topbar, the editor aside (scenario
+      options, add-unit buttons, the unit list, per-unit property panels
+      including the loadout override, Run / Export / Delete), the
+      selection-ring + waypoint-line/dot overlays, and a preview frame
+      synthesized from the editor state and rendered through the same
+      `MapRenderer` (the editor never forks the rendering path). Export =
+      `ScenarioLoader.ToJson` + a slugified filename via `acDownloadText`
+      (view.js — a Blob + a synthetic anchor click: the static-host
+      download GitHub Pages requires). **Acceptance:** export → parse →
+      resolve → build → the same `BattleFingerprint.Of` (tick-0 and after
+      500 ticks) for Skirmish, ModernBattle, a hand-built full-surface
+      scenario, and the editor's own state (a squadron with a loadout
+      override + a Move waypoint, a ground unit, a ship, a civilian
+      tanker). Tests: `ScenarioLoaderTests` (19 — incl. the 12-case
+      malformed-JSON theory + the three canonical round-trips) +
+      `ScenarioEditorTests` (15); Core fast 1 069 → 1 088, Web 73 → 88,
+      Terminal 141; the golden re-checked once (unchanged). Details: the
+      validation-history chronicle.
+
 - [x] **K1 — AWACS + tanker entities + aerial refueling** (2026-12-13, code
       `c60f30e`). The first unit of Phase 8 (Track K), and decision 7 resolved
       as recommended: a **role-tagged `Aircraft` first** — no new entity kind,

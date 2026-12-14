@@ -1895,6 +1895,64 @@ inside J5's ~10-minute budget). The 100-seed baseline and the mutation checks ar
 untouched by K1 — no canonical scenario fields the support airframes, so their RNG streams
 are unchanged.
 
+## K2 — Scenario editor in the web UI (2026-12-13)
+
+**Unit:** Track K, K2 — the second unit of Phase 8: build a battle in the browser instead
+of editing scenario JSON by hand. Drag units on the isometric map, set loadouts and
+waypoints, then run the edited scenario or export it as the same `Scenario` JSON. Web-only
+and additive: the format/loader is a Core addition (`ScenarioLoader.cs` — a new file
+nothing in the tick path reads), the editor lives in the web front-end (`ScenarioEditor.cs`
++ the viewer's Edit mode), and no sim behavior moves.
+
+**Not a validation event — golden preservation by construction.** The loader adds a file;
+the editor adds front-end code; no canonical scenario, tick step, or pk datum moves, so
+the golden `cb99fcb5…` holds by construction — re-checked once (the golden canary
+`ModernBattle_Hashes_To_The_Golden`, unchanged), and no band, pin, anchor, or baseline
+moves. The 100-seed baseline and the mutation checks (nightly) are untouched: the loader
+is inert for every existing scenario.
+
+**The format:** `ScenarioFile` + nested `*File` types — plain data, zero NuGet, the
+spec's own shape made serializable. The split that makes it honest: `LoadJson` parses and
+structurally validates (no names bound — a malformed file fails with a descriptive error,
+pinned by a 12-case theory), `Resolve` binds names against the caller's roster/catalog/maps
+(unknown names are rejected, so one file resolves against any catalog), and `ToJson` writes
+with `JsonIgnoreCondition.WhenWritingNull` — nulls omitted, empty lists as `[]`, positions
+as `[x, y, z?]`. The read side follows the `MapLoader` family's options style; the write
+side, the `ReplayFile` family. The boundaries are the spec's, stated not papered over:
+weather is not editor-settable (the presets have no stable identity; every canonical
+scenario clears it), and `TargetId`/`EscortId` order fields are not representable — the
+editor's surface is exactly what the spec can round-trip.
+
+**The editor:** `ScenarioEditor` (web) holds the placements — squadrons, civilian traffic,
+ground units, ships — with faction-flavoured unique default names, add/remove, and the
+mouse math as pure C#: `HitTest` (a screen-constant pick radius, altitude-compensated so
+a lifted symbol is picked where it is drawn), `MoveTo` + `ClampAll` (drag, clamped to the
+map), and `WorldUnderCursor` — the altitude-compensated unproject over
+`MapProjection.Unproject` (the ground-plane inverse of `Project`, undoing zoom/pan, fit,
+and the isometric map) that makes the whole drag chain (hit-test → convert → move)
+testable without a browser. `BuildScenario(area, catalog)` maps the state to the spec —
+the editor owns its missile catalog, which fixes the round-trip catalog mismatch (both
+sides of the comparison field the same one); headings are degrees in the editor (UI
+ergonomics), radians in the spec; a null loadout means the airframe default. The view:
+the preview frame is synthesized from the editor state and rendered through the same
+`MapRenderer` (one symbol per placed unit, the terrain via the shared `SampleTerrainGrid`
+sampler) — the editor never forks the rendering path — and Run adopts the built battle
+through `BattleRunner.FromScenario` (no named factory, no scale knob). Export is
+`ScenarioLoader.ToJson` + a slugified filename via `acDownloadText` (a Blob + a synthetic
+anchor click — the static-host download GitHub Pages requires, no server).
+
+**Acceptance (all met) — the round-trip:** export → parse → resolve → build → the same
+`BattleFingerprint.Of` (tick-0 and after 500 ticks), for four scenarios: Skirmish,
+ModernBattle, a hand-built full-surface scenario (every spec field the loader reads), and
+the editor's own state (a squadron with a loadout override + a Move waypoint, a ground
+unit, a ship, a civilian tanker). The format is now a tested contract, not an ad-hoc file
+shape.
+
+**Verification:** full build 0 warnings / 0 errors; the fast suite green (Core 1 069 →
+1 088 = +19 `ScenarioLoaderTests` / Web 73 → 88 = +15 `ScenarioEditorTests` / Terminal
+141 / MapGen 37); the golden re-checked once (unchanged). The Slow PR gate (canaries +
+the 20-seed matrix subset) runs on the push as usual — untouched by K2 by construction.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

@@ -241,8 +241,11 @@ is the reference; a change to this list applies to both frontends.
   on M1 (designed in from day one).
 - **Loadout editor** — airframes name their missiles in JSON and resolve
   against the catalog; swap guns/missiles per jet (e.g. HARMs on the Su-30SM
-  for a SEAD sortie). Shared: small Core addition (custom-loadout scenario
-  parameter) + validation. Platform: UI.
+  for a SEAD sortie). **Landed web-side (K2, `1e8c20e`):** the scenario's
+  squadron spec already carries the optional loadout override (null = the
+  airframe default); the web editor's property panel edits gun/ammo/flares/
+  chaff + per-missile counts, and the JSON round-trip carries it. Remaining:
+  the other platforms adopt the same spec field through the shared seam.
 - **Mission/objective mode** — wrap scenarios in objectives: CAP, SEAD escort
   (the ARM mechanism exists, T3.2c), ground attack with guns, wingman
   rescue. Shared: objective definitions + scoring from `EngagementOutcome`.

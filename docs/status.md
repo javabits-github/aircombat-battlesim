@@ -14,8 +14,9 @@
 > Phase 5 epoch boundary; decision 2 resolved), I1 (subsystem damage — the Track I
 > epoch), I2 (armed, damageable ships; decision 6 resolved), I3 (IFF / ROE /
 > civilian traffic — the opt-in identification model), H2/H3 (3D weather + the
-> seeker–weather coupling — Phase 7), and K1 (AWACS + tanker + aerial refueling —
-> decision 7 resolved, Phase 8 opens).
+> seeker–weather coupling — Phase 7), K1 (AWACS + tanker + aerial refueling —
+> decision 7 resolved, Phase 8 opens), and K2 (scenario editor in the web UI —
+> `ScenarioLoader` + the editor; additive, golden safe by construction).
 
 ## What this is
 
@@ -207,6 +208,29 @@ what it *is*. Two new data files, published figures, `"generic": true`: the **E-
   (the approach law re-intercepts and the top-off completes a turn later — a measured
   behavior, banded in the test, not a defect to chase here).
 
+## Scenario editor (K2, landed)
+
+The second Phase 8 unit — build a battle in the browser instead of editing JSON by hand.
+**The format** is `ScenarioLoader` in Core: `ScenarioFile` + nested `*File` types (plain
+data, zero NuGet), split into `LoadJson` (parse + structural validation), `Resolve` (bind
+names against the caller's roster/catalog/maps — the parse is name-free, so one file
+resolves against any catalog), and `ToJson` (write with nulls omitted, empty lists as
+`[]`, positions as `[x, y, z?]`). The read side follows the `MapLoader` family's options
+style, the write side the `ReplayFile` family. **The editor** is web-only: `ScenarioEditor`
+(squadrons / civilian traffic / ground units / ships, add/remove, screen-constant
+altitude-compensated hit-test, drag clamped to the map) + `MapProjection.Unproject` (the
+ground-plane inverse of the projection) + the viewer's Edit mode (drag units on the
+isometric map, per-unit property panels including the loadout override, waypoint placement,
+Run / Export / Delete). The editor owns its missile catalog (`BuildScenario(area,
+catalog)` — both sides of a round-trip field the same one); headings are degrees in the
+editor, radians in the spec. **The boundaries are the spec's:** weather is not
+editor-settable (the presets have no stable identity), and `TargetId`/`EscortId` order
+fields are not representable. **Acceptance — the round-trip:** export → parse → resolve →
+build → the same `BattleFingerprint.Of` (tick-0 and after 500 ticks) for Skirmish,
+ModernBattle, a hand-built full-surface scenario, and the editor's own state; an exported
+scenario runs in the viewer through the same `BattleRunner`/`MapRenderer` path (the
+preview frame is synthesized from the editor state, never a second rendering path).
+
 ## Validation posture
 
 Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
@@ -273,6 +297,15 @@ at tick 0; without it, zero contacts), and the tanker/refueling sequence (measur
 to end on the `TankerTests` dash-in fixture: divert → matched arrival → full tank →
 resume, conserving fuel). Scenario fielding of either is a deliberate follow-up unit —
 it would move the golden, so it is its own unit, not a K1 side effect.
+
+K2 (scenario editor, 2026-12-13) is **not a validation event either**: the unit is
+additive — `ScenarioLoader` is a new Core file nothing in the tick path reads, and the
+editor lives in the web front-end — so no sim behavior moves and the golden holds
+**by construction** (re-checked once: unchanged). What K2 adds is an authoring surface:
+the `Scenario` JSON gains a round-trip guarantee (export → parse → resolve → build →
+the same `BattleFingerprint.Of`, pinned for Skirmish, ModernBattle, a hand-built
+full-surface scenario, and the editor's own state) — the format is now a tested
+contract, not an ad-hoc file shape.
 
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap
@@ -619,6 +652,11 @@ at 200 km receives its track at tick 0; without it, zero contacts), and `Refueli
 (tick 7b, pure state — no RNG) offloads fuel to the receivers holding station inside the
 envelope while a fuel-critical fighter diverts to a tanker instead of RTB, tops off, and
 resumes its mission (measured end to end on the `TankerTests` dash-in fixture); the golden
-holds by construction (no canonical scenario fields the support airframes).
-**Phase 8 is under way (K1).** The plan's next open work is Phase 8's remaining features
-(K2–K4).
+holds by construction (no canonical scenario fields the support airframes). → K2 (scenario
+editor) landed (`1e8c20e`) — drag units on the isometric map, set loadouts/waypoints, and
+run or export the edited scenario as the same `Scenario` JSON (`ScenarioLoader` in Core:
+parse/resolve/write split; the round-trip → the same `BattleFingerprint` pinned for
+Skirmish, ModernBattle, a hand-built full-surface scenario, and the editor's own state);
+web-only and additive, the golden holds by construction.
+**Phase 8 is under way (K1 + K2).** The plan's next open work is Phase 8's remaining
+features (K3–K4).
