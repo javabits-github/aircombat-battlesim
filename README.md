@@ -38,6 +38,10 @@ The repository lives on Gitea and is mirrored to
   pilot skill carry as-is; destroyed airframes are lost for good; squadrons with no record
   field fresh). The campaign is a JSON file — a shareable, deterministically replayable
   record (K3).
+- **After-action review** — the battle, reviewed: when a battle ends, the web viewer's
+  after-action report shows the result, the losses per side, the per-weapon performance
+  (shots, hits, kills, Pk, gate agreement), the kill timeline with every participant by
+  name, and the full event stream with a type filter (K4).
 
 ## Quick start
 

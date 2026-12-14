@@ -3,6 +3,57 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **K4 — After-action review timeline** (2026-12-13, code
+      `a27f633`). The fourth unit of Phase 8 (Track K): the after-action
+      review — the sim-as-learning-tool payoff. **The decisions for this
+      unit:** the timeline model is the AAR report (a pure observer over
+      the battle's existing records — the event stream + the shot
+      records; the plan's "cheap" reading, since the frontend backlog's
+      scrubber/slow-mo vision needs replay snapshots the forward-only
+      sim doesn't have); the surface is Core + the web panel (the viewer
+      is the only real UI front-end — K2 set the precedent, the other
+      platforms adopt); view-only — no file format (the ACMI export
+      carries the raw record for sharing/watching). **The model:**
+      `AarReport` — the headline (label, seed, duration, battle over,
+      result), the outcome measurement, the resolved kill timeline, and
+      the event stream as a point-in-time snapshot; `AarKill` — one
+      kill-outcome shot with its participants resolved to names (the
+      callsign / unit name, a defensive `#id` when unresolvable). A pure
+      observer: reads the state and the diagnostic records, never
+      mutates, never draws randomness — the same contract as `Shot` and
+      `BattleFingerprint`. The stats layer reuses the validation
+      harness's own measurement (`EngagementOutcome.FromSimulation`):
+      kills / crashes / landed / flying per faction, ground kills /
+      ship sinks, per-weapon Pk + gate agreement, the exchange ratio,
+      the first-kill time — tallied from the shot records, not parsed
+      from the display-only event messages (a bullet hit raises no
+      event, so gun Pk would be unobservable from the stream). One sim
+      addition: `BattleSimulation.Seed` — inert battle metadata (the
+      ctor argument, stored; no tick path, no RNG draw, no outcome reads
+      it). **The web panel:** `BattleRunner.BuildAar` is the seam (the
+      view never touches the sim — the same contract as `BuildFrame`),
+      and the event-line formatter moves to `BattleRunner.FormatEvent`
+      (the HUD log and the AAR timeline share one line; invariant
+      culture, T3.4(f)). The viewer grows the After-Action Review
+      overlay — opened from the result banner when the battle is over,
+      built once on open (the battle is frozen), cleared on restart: the
+      result, the losses, the weapons table (shots / damaging hits /
+      kills / Pk / the gate column), the kill timeline (time · weapon ·
+      launcher → target, the decoy flag), and the event stream with a
+      type filter. **Acceptance:** the report carries the battle (the
+      label / seed / duration / result off the sim, the kill timeline
+      resolved to names, the event snapshot); the tally matches the
+      harness's conventions (the d2 exchange convention); purity (the
+      fingerprint holds, the snapshot is point-in-time); a kill shot
+      without a target id stays out of the timeline; the same battle
+      rebuilds the same report; the web bridge carries the label / seed /
+      kills / events over a real `DataCatalog` battle, deterministically.
+      Tests: `AarReportTests` (6) + the two `WebFrontendTests` bridge
+      facts; Core fast 1 098 → 1 104, Web 88 → 90, Terminal 141, MapGen
+      37; the golden re-checked once (`cb99fcb5…` holds — the AAR is an
+      observer and the one sim addition is the inert seed). Details: the
+      validation-history chronicle.
+
 - [x] **K3 — Campaign/attrition persistence** (2026-12-13, code
       `3643106`). The third unit of Phase 8 (Track K): a campaign is an
       ordered list of missions plus the squadron state that persists

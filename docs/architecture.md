@@ -614,6 +614,10 @@ and asserting byte-identity; CI runs with real ICU (the old
   battle the terminal would for a given seed. K2 adds the scenario editor: drag units on
   the map, set loadouts/waypoints, then run or export the edited scenario as the same
   `Scenario` JSON (`ScenarioLoader` in Core — the round-trip rebuilds the same battle).
+  K4 adds the after-action review: when the battle ends, the viewer opens the AAR panel —
+  Core's `AarReport` (a pure observer over the `Shot` records + the event stream, its
+  stats layer the validation harness's own `EngagementOutcome`) rendered as the result,
+  the losses, the weapons table, the kill timeline, and the filtered event stream.
 - **`TacViewExporter`** — a pure observer in Core that writes the battle to the TacView
   ACMI format for 3D replay. See [`tacview.md`](tacview.md).
 
@@ -631,6 +635,7 @@ and asserting byte-identity; CI runs with real ICU (the old
 | Setup / maps | `src/AirCombat.Core/Scenario.cs`, `BattleArea.cs`, `MapLoader.cs`, `ScenarioLoader.cs` (K2 — the scenario JSON format: parse / resolve / write, round-trip to the same battle), `Terrain.cs`, `Weather.cs` |
 | Unified entity / geo / math | `Entities/IEntity.cs`, `Geo/GeoTransform.cs`, `Vectors/Vec3.cs` + `MathUtil.cs` |
 | TacView export | `src/AirCombat.Core/TacView/TacViewExporter.cs` |
+| After-action review (K4) | `src/AirCombat.Core/AarReport.cs` (`AarReport` / `AarKill` — a pure observer over a battle: the headline, the outcome measurement (reuses the Validation harness's `EngagementOutcome`), the kill timeline resolved to names, the event snapshot; `BattleSimulation.Seed` is the one inert sim addition. The web viewer's review panel is the surface) |
 | Determinism fingerprint | `src/AirCombat.Core/BattleFingerprint.cs` (a stable, culture-invariant SHA-256 of a battle's outcome; the cross-platform canary + T3.5 validation harness) |
 | Validation harness (T3.5) | `src/AirCombat.Core/Validation/` (`CanonicalEngagement` + `CanonicalEngagements` — the defined matchups; `EngagementOutcome` — kills / Pk / time-to-kill per battle; `ValidationMatrix` — the N-seed runner + band checks; `ValidationBands` — the regression bands, the single source of truth shared by the Slow tests and the terminal's `--validate`), `Shot.cs` (the per-shot diagnostic record); `docs/validation.md` (setup, measured baselines, historical expectations, bands) |
 | Central tuning registry | `src/AirCombat.Core/Tuning.cs` (B3 — the review-named scattered constants moved **same-valued**: `Ew.MawDetectionRange` (the MAW band, TODO N4's constant half), `Gate.*` (the no-escape gate's quantization bands / integration steps / scan resolution), `Pilot.PostLaunchCrankDuration`. A *move*, never a *change* — editing a value is a deliberate model change (validation matrix + golden re-pin); `TuningRegistryTests` pins the values) |

@@ -16,9 +16,11 @@
 > civilian traffic — the opt-in identification model), H2/H3 (3D weather + the
 > seeker–weather coupling — Phase 7), K1 (AWACS + tanker + aerial refueling —
 > decision 7 resolved, Phase 8 opens), K2 (scenario editor in the web UI —
-> `ScenarioLoader` + the editor; additive, golden safe by construction), and K3
+> `ScenarioLoader` + the editor; additive, golden safe by construction), K3
 > (campaign/attrition persistence — hard attrition across missions; the campaign
-> file is decision 8's shareable artifact).
+> file is decision 8's shareable artifact), and K4 (after-action review — the AAR
+> report in Core + the review panel in the web viewer; an observer, golden safe by
+> construction).
 
 ## What this is
 
@@ -260,6 +262,34 @@ rebuild the same trajectory, mission for mission (the campaign's replay record).
 this unit: the campaign file is the shareable artifact decision 8 gates K5 on; terminal /
 web play is a follow-up.
 
+## After-action review (K4, landed)
+
+The fourth Phase 8 unit — what happened, and why. The **after-action report** (`AarReport`
+in Core) is a pure observer over the battle: the headline (label, seed, duration, battle
+over, result), the outcome measurement, the resolved kill timeline (`AarKill` — every
+kill-outcome shot, its participants resolved to names — the callsign / unit name, a
+defensive `#id` when unresolvable), and the event stream as a point-in-time snapshot. It
+reads the state and the diagnostic records (`ShotRecords`, `Events`), never mutates, never
+draws randomness — the same contract as `Shot` and `BattleFingerprint` — and its stats
+layer **reuses the validation harness's own measurement** (`EngagementOutcome.FromSimulation`):
+kills / crashes / landed / flying per faction, ground kills / ship sinks, per-weapon Pk +
+gate agreement, the exchange ratio, the first-kill time — tallied from the shot records,
+not parsed from the display-only event messages (a bullet hit raises no event, so gun Pk
+would be unobservable from the stream). The unit's decisions: the timeline model is this
+report (the plan's "cheap" reading — the frontend backlog's scrubber / slow-mo vision needs
+replay snapshots the forward-only sim doesn't have); the surface is Core + the web panel
+(the viewer is the only real UI front-end — K2 set the precedent); view-only — no file
+format (the ACMI export carries the raw record for sharing / watching). **The web panel:**
+`BattleRunner.BuildAar` is the seam (the view never touches the sim — the same contract as
+`BuildFrame`), and the event-line formatter is `BattleRunner.FormatEvent` (the HUD log and
+the AAR timeline share one line, invariant culture). The viewer's review overlay opens from
+the result banner when the battle is over, built once on open (the battle is frozen),
+cleared on restart: the result, the losses, the weapons table (shots / damaging hits /
+kills / Pk / the gate column), the kill timeline (time · weapon · launcher → target, the
+decoy flag), and the event stream with a type filter. One sim addition:
+`BattleSimulation.Seed` — inert battle metadata (the ctor argument, stored; no tick path,
+no RNG draw, no outcome reads it).
+
 ## Validation posture
 
 Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
@@ -346,6 +376,16 @@ campaign file round-trips exactly (write → parse → resolve → state equal),
 runner's trajectory is deterministic (the same file + rosters rebuild it, mission for
 mission). The air conservation invariant (survivors + losses = the fielded complement)
 is pinned by the tests.
+
+K4 (after-action review, 2026-12-13) is **not a validation event either**: the unit is an
+observer — `AarReport` reads the sim's state and the diagnostic records and nothing in the
+tick path reads it, and the one sim addition is the inert `Seed` property (the ctor
+argument, stored; no tick path, no RNG draw, no outcome depends on it), so the golden holds
+**by construction** (re-checked once: unchanged) and no canonical scenario, tick step, or
+pk datum moves. What K4 adds is a review surface: the structured after-action report over
+the existing records — its stats layer is the validation harness's own measurement
+(`EngagementOutcome`), the same source the bands are derived from — plus the resolved kill
+timeline and the web viewer's review panel.
 
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap
@@ -700,5 +740,6 @@ run or export the edited scenario as the same `Scenario` JSON (`ScenarioLoader` 
 parse/resolve/write split; the round-trip → the same `BattleFingerprint` pinned for
 Skirmish, ModernBattle, a hand-built full-surface scenario, and the editor's own state);
 web-only and additive, the golden holds by construction.
-**Phase 8 is under way (K1 + K2 + K3).** The plan's next open work is Phase 8's remaining
-features (K4).
+**Phase 8's plan-scoped features are complete (K1 + K2 + K3 + K4).** K5 (multiplayer
+lockstep) and K6 (3D cockpit) are under their own plans (`frontend-shared-core.md`,
+`windows-cockpit-takeover.md` / `ios-cockpit-takeover.md`).

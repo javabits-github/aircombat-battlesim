@@ -259,7 +259,15 @@ is the reference; a change to this list applies to both frontends.
 - **After-action review (AAR) timeline** — a scrubber over the replay with
   event markers (lock/launch/hit/kill/radio) from the `SimEvent` log +
   `Shot` records, slow-mo, and camera switching; the sim-as-learning-tool
-  payoff. Shared: timeline model. Platform: UI.
+  payoff. Shared: timeline model. Platform: UI. **Landed web-side (K4,
+  `a27f633`):** the shared timeline model is Core's `AarReport` — a pure
+  observer over the `Shot` records + the event stream (the stats layer
+  reuses the validation harness's `EngagementOutcome`), with the kill
+  timeline's participants resolved to names; the web viewer's review panel
+  presents it (result, losses, weapons table, kill timeline, filtered event
+  stream). Remaining: the scrubber / slow-mo / camera-switching vision needs
+  the replay snapshots (the ACMI-player item above); the other platforms
+  adopt the report through the shared seam.
 - **Leaderboards** — per scenario/seed/airframe: best score, fewest losses,
   longest survival; built on the canonical score + provable replays.
   Shared: score + table logic. Platform: Windows local file/Steam; iOS

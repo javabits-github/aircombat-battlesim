@@ -2030,6 +2030,73 @@ once (unchanged). The Slow PR gate (canaries + the 20-seed matrix subset) runs o
 push as usual — untouched by K3 by construction (no campaign is flown by any existing
 test or scenario).
 
+## K4 — After-action review: the AAR report + the web review panel (2026-12-13)
+
+**Unit:** Track K, K4 — the fourth unit of Phase 8: the after-action review, the
+sim-as-learning-tool payoff. The unit's decisions: the timeline model is the AAR report —
+a pure observer over the battle's existing records (the event stream + the shot records;
+the plan's "cheap" reading — the frontend backlog's scrubber / slow-mo vision needs replay
+snapshots the forward-only sim doesn't have); the surface is Core + the web panel (the
+viewer is the only real UI front-end — K2 set the precedent, the other platforms adopt);
+view-only — no file format (the ACMI export carries the raw record for sharing / watching).
+
+**Not a validation event — golden preservation by construction.** The report is an
+observer: `AarReport` reads the sim's state and the diagnostic records and nothing in the
+tick path reads it; the one sim addition is the inert `Seed` property (the ctor argument,
+stored — no tick path, no RNG draw, no outcome depends on it), so no canonical scenario,
+tick step, or pk datum moves and the golden `cb99fcb5…` holds by construction — re-checked
+once (the golden canary `ModernBattle_Hashes_To_The_Golden`, unchanged), and no band, pin,
+anchor, or baseline moves. The 100-seed baseline and the mutation checks (nightly) are
+untouched.
+
+**The model:** `AarReport` — the headline (label, seed, duration, battle over, result),
+the outcome measurement, the resolved kill timeline, and the event stream as a
+point-in-time snapshot; `AarKill` — one kill-outcome shot with its participants resolved
+to names (the aircraft callsign, the ground unit's / ship's name; a defensive `#id` when
+unresolvable — dead aircraft stay in the lists, so a kill's victim resolves). A pure
+observer: it reads the state and the records (`ShotRecords`, `Events`), never mutates,
+never draws randomness — the same contract as `Shot` and `BattleFingerprint`; buildable
+any time (mid-battle it reviews the partial picture; at `BattleOver` it is the full
+report). The stats layer **reuses the validation harness's own measurement**
+(`EngagementOutcome.FromSimulation`): kills / crashes / landed / flying per faction,
+ground kills / ship sinks, per-weapon Pk + gate agreement, the exchange ratio, the
+first-kill time — tallied from the shot records, not parsed from the display-only event
+messages (a bullet hit raises no event, so gun Pk would be unobservable from the stream).
+One sim addition: `BattleSimulation.Seed` — inert battle metadata, so a consumer that
+labels a battle (the report, a replay header, a campaign mission record) reads the seed
+off the sim instead of threading it separately.
+
+**The web panel:** `BattleRunner.BuildAar` is the seam — the view never touches the sim,
+the same contract as `BuildFrame`; the event-line formatter moves to
+`BattleRunner.FormatEvent` (the HUD's recent-events list and the AAR timeline share one
+line; invariant culture, T3.4(f)). The viewer's review overlay opens from the result
+banner when the battle is over, built once on open (the battle is frozen — `Step` is a
+no-op after `BattleOver`) and cleared on restart: the result, the losses (per-faction
+kills / crashes / landed / flying + ground kills / ship sinks when non-zero + the
+first-kill time), the weapons table (shots / damaging hits / kills / Pk / the gate
+column — predicted → reached), the kill timeline (time · weapon · launcher → target, the
+decoy flag), and the event stream with a type filter (the types present, each with its
+count).
+
+**Acceptance (all met):** (1) the report carries the battle — the label / seed / duration
+/ result off the sim, the kill timeline resolved to names, the event snapshot (including
+the battle-over wipeout). (2) The tally matches the harness's conventions — the
+kill / crash / landed split (the d2 convention: BlueKills = Red aircraft destroyed by
+Blue), the per-weapon Pk + gate agreement, the exchange ratio. (3) Purity — building the
+report moves nothing (the fingerprint holds, the record counts hold), and the snapshot is
+point-in-time (events appended after the build do not leak in). (4) A kill shot without a
+target id stays out of the timeline (the data anomaly puts no nameless row in it). (5) The
+same battle rebuilds the same report (determinism). (6) The web bridge carries the label /
+seed / kills / events over a real `DataCatalog` battle, deterministically across two
+runners.
+
+**Verification:** full build 0 warnings / 0 errors; the fast suite green (Core 1 098 →
+1 104 = +6 `AarReportTests` / Web 88 → 90 = +2 bridge facts / Terminal 141 / MapGen 37);
+the golden re-checked once (unchanged). The web bundle's Release publish is clean (the
+browser smoke is mirror-only in CI — Node is not on this host). The Slow PR gate (canaries
++ the 20-seed matrix subset) runs on the push as usual — untouched by K4 by construction
+(no scenario, tick step, or data moves).
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one
