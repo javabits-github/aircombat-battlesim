@@ -4,25 +4,28 @@ using Microsoft.Xna.Framework.Input;
 namespace AirCombat.Windows;
 
 /// <summary>
-/// The W1 keyboard mapping: raw keys → <see cref="ManualInput"/> flight commands + the
-/// M1 weapon/command intents. This is the thin playable fallback the W1 skeleton flies with —
-/// W2 replaces it with the shared input mapper (gamepad first: dead zones, smoothing,
-/// calibration, remapping — the same <see cref="ManualInput"/> output, one seam serving both
-/// frontends). The commands themselves ride the landed M1 seam: flight values are written to
-/// the jet's <see cref="ManualInput"/> every frame (the sim reads them at the tick boundary),
-/// discrete intents queue via <see cref="Pilot.QueueCommand"/> and execute through the same
-/// honest weapon gates the AI's shots use.
+/// The keyboard mapping: raw keys → <see cref="ManualInput"/> flight commands + the
+/// M1 weapon/command intents. This is the out-of-the-box fallback the cockpit flies with when no
+/// gamepad is connected — W2's shared <see cref="AirCombat.Frontend.Shared.InputMapper"/> (gamepad first: dead zones,
+/// smoothing, calibration, remapping) is the primary source, and the two ride the same M1 seam, so
+/// one <see cref="ManualInput"/> output serves both. The commands themselves ride the landed M1 seam:
+/// flight values are written to the jet's <see cref="ManualInput"/> every frame (the sim reads them at
+/// the tick boundary), discrete intents queue via <see cref="Pilot.QueueCommand"/> and execute through
+/// the same honest weapon gates the AI's shots use.
 ///
-/// <para>Mapping (W1): W/S climb, A/D turn, Q/E roll, PageUp/PageDown throttle, B afterburner
+/// <para>Mapping: W/S climb, A/D turn, Q/E roll, PageUp/PageDown throttle, B afterburner
 /// (held); G or Space gun (held — one command per tick the trigger is held, the M1 trigger
 /// discipline); 1/2/3 Fox 1/2/3; C cycle target; X countermeasures.</para>
 /// </summary>
 internal sealed class CockpitInput
 {
-    // Full-deflection command values. The flight model eases the bank and limits the turn
-    // itself (the same channels the AI's commands ride), so full stick is safe — the model's
-    // limits, not these constants, are what the jet can actually fly. W2's shared mapper owns
-    // the exact ranges once the gamepad lands.
+    // Full-deflection command values for the digital keyboard. The flight model eases the bank and
+    // limits the turn itself (the same channels the AI's commands ride), so full deflection is safe —
+    // the model's limits, not these constants, are what the jet can actually fly. The keyboard is
+    // digital (a key is full or nothing), so these stay conservative; the gamepad is analog and the
+    // shared mapper scales full deflection to the sim's own full-authority constants
+    // (InputMapper.TurnFullScale / ClimbFullScale / RollFullScale), with the binding's gain as the
+    // calibration knob.
     public const double MaxTurnRadPerSec = 0.5;
     public const double MaxClimbMs = 60.0;
     public const double MaxRollRadPerSec = 2.0;

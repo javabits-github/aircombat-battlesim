@@ -8,16 +8,23 @@ using Microsoft.Xna.Framework.Input;
 namespace AirCombat.Windows;
 
 /// <summary>
-/// The Windows cockpit's game (W1 — the app skeleton + playable HUD, the first unit of the
-/// Windows plan): a MonoGame window running the deterministic sim through the canonical tick
-/// loop (<c>frontend-shared-core.md</c> § Tick-loop contract — fixed 0.1 s
-/// <see cref="BattleSimulation.Tick"/> steps driven by a display-link accumulator; rendering
-/// never drives the sim), the menu (seed picker + the airframe picker over the roster), the
-/// take-controls seam (the M1 manual flight + weapon commands), and the HUD v1 renderer.
+/// The Windows cockpit's game (W1 skeleton + W2 controls): a MonoGame window running the deterministic
+/// sim through the canonical tick loop (<c>frontend-shared-core.md</c> § Tick-loop contract — fixed
+/// 0.1 s <see cref="BattleSimulation.Tick"/> steps driven by a display-link accumulator; rendering never
+/// drives the sim), the menu (seed picker + the airframe picker over the roster), the take-controls seam
+/// (the M1 manual flight + weapon commands), and the HUD v1 renderer.
 ///
-/// <para>The assembly stays thin by the two-consumer rule: every piece of testable logic —
-/// the tick accumulator, the HUD math, the frame builder, the font — lives in
-/// <c>AirCombat.Frontend.Shared</c>; this file is the platform glue (the window, the keys,
+/// <para><b>W2 input:</b> an XInput gamepad is the primary source — <see cref="GamepadInput"/> fills a
+/// shared <see cref="InputSample"/> and the shared <see cref="InputMapper"/> turns it into the M1
+/// <see cref="ManualInput"/> + command edges (dead zones, smoothing, calibration, remapping all live in
+/// the shared library). The W1 keyboard mapping (<see cref="CockpitInput"/>) stays as the out-of-the-box
+/// fallback: the gamepad wins whenever a controller is connected, otherwise the keyboard flies. Both
+/// routes ride the same M1 seam, and the gamepad's motors carry the haptic cues (see
+/// <see cref="VibrationController"/>).</para>
+///
+/// <para>The assembly stays thin by the two-consumer rule: every piece of testable logic — the tick
+/// accumulator, the HUD math, the frame builder, the font, the input mapper — lives in
+/// <c>AirCombat.Frontend.Shared</c>; this file is the platform glue (the window, the device polling,
 /// the draw calls).</para>
 /// </summary>
 internal sealed class CockpitGame : Game
@@ -33,7 +40,10 @@ internal sealed class CockpitGame : Game
 
     private readonly GraphicsDeviceManager _graphics;
     private readonly TickLoop _ticks = new();
-    private readonly CockpitInput _input = new();
+    private readonly CockpitInput _input = new();      // the keyboard fallback (W1)
+    private readonly GamepadInput _gamepad = new();    // the XInput glue (W2)
+    private readonly InputMapper _mapper = new();      // the shared mapper (W2) — XInput default profile
+    private readonly VibrationController _vibration;   // the gamepad's haptics (W2)
     private readonly MenuState _menu = new();
 
     private HudRenderer _hud = null!;
@@ -51,8 +61,9 @@ internal sealed class CockpitGame : Game
         _graphics.PreferredBackBufferWidth = WindowWidth;
         _graphics.PreferredBackBufferHeight = WindowHeight;
         _graphics.IsFullScreen = false; // W1 ships windowed; borderless-fullscreen is a viewport toggle later
-        Window.Title = "AirCombat — Windows cockpit (W1)";
+        Window.Title = "AirCombat — Windows cockpit";
         IsFixedTimeStep = false; // the tick loop owns the fixed steps; Update runs per render frame
+        _vibration = new(_gamepad);
     }
 
     protected override void Initialize()
@@ -78,6 +89,7 @@ internal sealed class CockpitGame : Game
     {
         var keys = Keyboard.GetState();
         var dt = gameTime.ElapsedGameTime.TotalSeconds;
+        var gamepadConnected = _gamepad.Poll(); // fills the sample + snapshots the previous frame's buttons
 
         switch (_state)
         {
@@ -85,7 +97,7 @@ internal sealed class CockpitGame : Game
                 UpdateMenu(keys);
                 break;
             case State.Flying:
-                UpdateFlying(keys, dt);
+                UpdateFlying(keys, dt, gamepadConnected);
                 break;
         }
 
@@ -97,7 +109,9 @@ internal sealed class CockpitGame : Game
 
     private void UpdateMenu(KeyboardState keys)
     {
-        if (Pressed(keys, Keys.Escape))
+        _vibration.Stop();
+
+        if (Pressed(keys, Keys.Escape) || _gamepad.JustPressed(ControlSlot.Select))
         {
             Exit();
             return;
@@ -108,32 +122,32 @@ internal sealed class CockpitGame : Game
             return; // the data is broken: the menu shows the error, nothing to launch
         }
 
-        if (Pressed(keys, Keys.Up))
+        if (Pressed(keys, Keys.Up) || _gamepad.JustPressed(ControlSlot.DPadUp))
         {
             _menu.CycleAirframe(-1);
         }
 
-        if (Pressed(keys, Keys.Down))
+        if (Pressed(keys, Keys.Down) || _gamepad.JustPressed(ControlSlot.DPadDown))
         {
             _menu.CycleAirframe(1);
         }
 
-        if (Pressed(keys, Keys.Left))
+        if (Pressed(keys, Keys.Left) || _gamepad.JustPressed(ControlSlot.DPadLeft))
         {
             _menu.AdjustSeed(-1);
         }
 
-        if (Pressed(keys, Keys.Right))
+        if (Pressed(keys, Keys.Right) || _gamepad.JustPressed(ControlSlot.DPadRight))
         {
             _menu.AdjustSeed(1);
         }
 
-        if (Pressed(keys, Keys.R))
+        if (Pressed(keys, Keys.R) || _gamepad.JustPressed(ControlSlot.ButtonX))
         {
             _menu.RandomizeSeed();
         }
 
-        if (Pressed(keys, Keys.Enter))
+        if (Pressed(keys, Keys.Enter) || _gamepad.JustPressed(ControlSlot.ButtonA))
         {
             LaunchBattle(_menu.SelectedAirframe, _menu.Seed);
         }
@@ -154,6 +168,8 @@ internal sealed class CockpitGame : Game
 
         _pilot = _battle.Sim.GetPilot(_battle.PlayerJet.Id);
         _ticks.Reset();
+        _mapper.Reset();
+        _vibration.Reset();
         _paused = false;
         _battleOver = false;
         _frame = null;
@@ -162,7 +178,7 @@ internal sealed class CockpitGame : Game
 
     // --- The flight ----------------------------------------------------------------------------
 
-    private void UpdateFlying(KeyboardState keys, double dt)
+    private void UpdateFlying(KeyboardState keys, double dt, bool gamepadConnected)
     {
         if (_battle is not { } battle)
         {
@@ -174,34 +190,58 @@ internal sealed class CockpitGame : Game
         var jet = battle.PlayerJet;
         var pilot = _pilot;
 
-        // Pause / release / take controls (the M1 seam's two directions).
-        if (Pressed(keys, Keys.P) || Pressed(keys, Keys.Escape))
+        // The active source: the gamepad whenever a controller is connected, else the keyboard.
+        var useGamepad = gamepadConnected;
+
+        // The mapper runs when the gamepad is active (fills Manual + the command edges + the holds).
+        if (useGamepad)
+        {
+            _mapper.Update(_gamepad.Sample, dt);
+        }
+
+        // Pause / release / take controls (the M1 seam's directions) — from the active source.
+        var pauseEdge = useGamepad ? _mapper.PauseEdge : Pressed(keys, Keys.P) || Pressed(keys, Keys.Escape);
+        var takeEdge = useGamepad ? _mapper.TakeEdge : Pressed(keys, Keys.T);
+        var releaseEdge = useGamepad ? _mapper.ReleaseEdge : Pressed(keys, Keys.Y);
+
+        if (pauseEdge)
         {
             _paused = !_paused;
         }
 
         if (pilot is not null)
         {
-            if (Pressed(keys, Keys.T) && pilot.Manual is null && jet.Alive && !jet.Landed)
+            var activeManual = useGamepad ? _mapper.Manual : _input.Manual;
+            if (takeEdge && pilot.Manual is null && jet.Alive && !jet.Landed)
             {
-                pilot.Manual = _input.Manual; // take the stick — the AI path steps aside
+                pilot.Manual = activeManual; // take the stick — the AI path steps aside
             }
 
-            if (Pressed(keys, Keys.Y) && pilot.Manual is not null)
+            if (releaseEdge && pilot.Manual is not null)
             {
                 pilot.Manual = null; // release — the AI adopts the jet again
+            }
+
+            // Keep the attached Manual on the active source (a gamepad unplugged mid-flight hands the
+            // jet to the keyboard rather than flying it hands-off).
+            if (pilot.Manual is not null && !ReferenceEquals(pilot.Manual, activeManual))
+            {
+                pilot.Manual = activeManual;
             }
         }
 
         if (_paused)
         {
+            _vibration.Stop();
             return; // the battle holds; the frame keeps rendering
         }
 
         if (_battleOver)
         {
-            // The battle is decided: the frame freezes, Enter returns to the menu.
-            if (Pressed(keys, Keys.Enter))
+            _vibration.Stop();
+
+            // The battle is decided: the frame freezes, Enter / A returns to the menu.
+            if (Pressed(keys, Keys.Enter) || _gamepad.JustPressed(ControlSlot.ButtonA))
             {
                 _battle = null;
                 _pilot = null;
@@ -212,16 +252,32 @@ internal sealed class CockpitGame : Game
             return;
         }
 
-        // Flight commands — written every frame; the sim reads them at the tick boundary.
+        // Flight commands + discrete intents — written every frame; the sim reads them at the tick
+        // boundary. Only the active source drives the jet.
+        var gunHeld = false;
+        IReadOnlyList<ManualCommandKind> queued = Array.Empty<ManualCommandKind>();
         if (pilot?.Manual is not null)
         {
-            _input.SampleFlight(keys, dt);
-            _input.QueueDiscretes(keys, _previousKeys, pilot);
+            if (useGamepad)
+            {
+                queued = _mapper.CommandEdges;
+                foreach (var command in queued)
+                {
+                    pilot.QueueCommand(command);
+                }
+
+                gunHeld = _mapper.GunHeld;
+            }
+            else
+            {
+                _input.SampleFlight(keys, dt);
+                _input.QueueDiscretes(keys, _previousKeys, pilot);
+                gunHeld = CockpitInput.GunTriggerHeld(keys);
+            }
         }
 
-        // The canonical tick loop: fixed 0.1 s steps from the display-link accumulator. The
-        // gun is a held trigger — one command per tick it stays held (the M1 discipline).
-        var gunHeld = pilot?.Manual is not null && CockpitInput.GunTriggerHeld(keys);
+        // The canonical tick loop: fixed 0.1 s steps from the display-link accumulator. The gun is a
+        // held trigger — one command per tick it stays held (the M1 discipline).
         var steps = _ticks.Advance(dt);
         for (var i = 0; i < steps; i++)
         {
@@ -240,6 +296,9 @@ internal sealed class CockpitGame : Game
         }
 
         _frame = HudModel.Build(jet, sim);
+
+        // Haptics after the ticks, so the newest events are folded into this frame's rumble.
+        _vibration.Update(dt, gunHeld, queued, _frame, sim);
     }
 
     /// <summary>Whether the key went down this frame (a press edge — not a hold).</summary>
