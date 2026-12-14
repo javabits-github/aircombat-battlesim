@@ -194,7 +194,7 @@ is the reference; a change to this list applies to both frontends.
 
 ### Tier A — cheap wins (data/events already exist in Core)
 
-- **Encyclopedia browser** — spec sheets for the 34 aircraft + 29 missiles
+- **Encyclopedia browser** — spec sheets for the 36 aircraft + 29 missiles
   (speed, thrust, RCS, missile ranges/Pk) over `AircraftModelLoader`/
   `MissileTypeLoader`. Shared: data assembly. Platform: display UI.
 - **Map browser + picker** — real SRTM maps (Samos Strait, ridge, hills);

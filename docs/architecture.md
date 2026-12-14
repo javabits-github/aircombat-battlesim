@@ -74,17 +74,20 @@ determinism (a stable order is a stable result):
 | 5b | **Ships** | Surface ships steam. |
 | 6 | **Pilots decide** | Each `Pilot.Update()` — the AI state machine picks a maneuver and issues turn/climb/roll/launch commands, and sets `Aircraft.RadarOn` (a stealth airframe flies silent — radar off — except in `Attack`; non-stealth keeps it on) and `Aircraft.JammerOn` (T3.2(b): jam while a radar threat is present, plus a quiet window after the last warning). Discrete decisions are held for a skill-scaled reaction time before they apply (see below). |
 | 7 | **Physics** | `FlightModel.Step()` per aircraft — integrates the energy model (speed, turn, climb, roll, stall, fuel) against weather + terrain. A terrain impact kills here. |
+| 7b | **Aerial refueling** | `Refueling.Step()` (K1) — same-faction tankers above their own fuel reserve offload `RateKgPerSecond × dt`, shared evenly among the receivers holding station inside the envelope, each capped by its headroom + the tanker's offloadable fuel. After the physics (the positions are the ones just flown) and before the weapons (a jet that tops off does not flame out mid-engagement on the same tick). Pure state — no RNG, no events; inert without a tanker in the battle. |
 | 8 | **Weapons** | `Weapons.StepMissiles()` then `StepBullets()` — missiles fly, seekers track, fuses arm, hits are resolved. |
 | 9 | **Wipeouts / battle end** | Reports squadron wipeouts; a faction is done when it has no jets flying. |
 
 The ordering principle: **sense → decide → move → fire**. Sensors run before pilots so a
 pilot reacts to the current picture; pilots run before physics so their commands move the
 aircraft this tick; physics runs before weapons so missiles and aircraft are in their new
-positions when hits are checked.
+positions when hits are checked — and before the refueling step (K1), which reads the
+positions just flown and hands the topped-off jet to the weapons step still in the fight.
 
 **Reaction delay.** A pilot does not snap to a new threat the same tick it appears. Discrete,
 edge-triggered decisions (an inbound missile → evade, a tracking SAM → break away, a target
-entering the weapon envelope → attack, a head-on aircraft → Thach weave, low fuel → RTB, …)
+entering the weapon envelope → attack, a head-on aircraft → Thach weave, low fuel → RTB,
+low fuel with a tanker in diversion range → Refuel (K1), …)
 are held for a skill-scaled reaction time (`Pilot.ReactionTime`, 1–3 s: a top-skill pilot
 reacts in ~1 s, a poor one in ~3 s) before they apply. The delay is **scaled per decision
 kind**: a missile-approach warning to break is a trained reflex (25% of the reaction time →
@@ -95,7 +98,7 @@ the gate is armed the pilot keeps
 flying its current plan; on expiry the pending decision is re-validated and applied only if it
 is still warranted (it will not evade a missile that was destroyed during the window, nor break
 from a radar that stopped tracking). A pending decision is replaced only by a more urgent one
-(evade > SAM break > RTB > attack/disengage > resume > maneuver). Continuous safety responses
+(evade > SAM break > RTB > refuel > attack/disengage > resume > maneuver). Continuous safety responses
 (terrain-avoidance pull-up,
 stall recovery, altitude hold, map-boundary) and navigation are never gated, so no new crash
 risk is introduced. The reaction time is a pure function of skill (no RNG), so the battle stays
@@ -614,14 +617,14 @@ and asserting byte-identity; CI runs with real ICU (the old
 | Sensors / EW | `src/AirCombat.Core/Sensors/` (air), `GroundSensorSystem.cs` (ground), `EW/ElectronicWarfareSuite.cs` |
 | Weapons | `src/AirCombat.Core/Weapons/` (`WeaponsSystem`, `Missile` + `MissileType`/`MissileCatalog`, `MissileTypeLoader`, `Bullet`, `GunPhysics` + `GunMounting`, `GuidanceLaw` — the proportional-navigation law the live `Steer` flies) |
 | Ground / naval | `src/AirCombat.Core/Ground/` (`GroundUnit`, `GroundRadar`, `SamSite`, `GroundVehicle`), `Ship.cs` |
-| Aircraft | `src/AirCombat.Core/Aircraft/` (`Aircraft`, `AircraftModel`, `Loadout`, `AircraftModelLoader`) |
+| Aircraft | `src/AirCombat.Core/Aircraft/` (`Aircraft`, `AircraftModel`, `Loadout`, `AircraftModelLoader`, `Refueling` — the K1 transfer step) |
 | Setup / maps | `src/AirCombat.Core/Scenario.cs`, `BattleArea.cs`, `MapLoader.cs`, `Terrain.cs`, `Weather.cs` |
 | Unified entity / geo / math | `Entities/IEntity.cs`, `Geo/GeoTransform.cs`, `Vectors/Vec3.cs` + `MathUtil.cs` |
 | TacView export | `src/AirCombat.Core/TacView/TacViewExporter.cs` |
 | Determinism fingerprint | `src/AirCombat.Core/BattleFingerprint.cs` (a stable, culture-invariant SHA-256 of a battle's outcome; the cross-platform canary + T3.5 validation harness) |
 | Validation harness (T3.5) | `src/AirCombat.Core/Validation/` (`CanonicalEngagement` + `CanonicalEngagements` — the defined matchups; `EngagementOutcome` — kills / Pk / time-to-kill per battle; `ValidationMatrix` — the N-seed runner + band checks; `ValidationBands` — the regression bands, the single source of truth shared by the Slow tests and the terminal's `--validate`), `Shot.cs` (the per-shot diagnostic record); `docs/validation.md` (setup, measured baselines, historical expectations, bands) |
 | Central tuning registry | `src/AirCombat.Core/Tuning.cs` (B3 — the review-named scattered constants moved **same-valued**: `Ew.MawDetectionRange` (the MAW band, TODO N4's constant half), `Gate.*` (the no-escape gate's quantization bands / integration steps / scan resolution), `Pilot.PostLaunchCrankDuration`. A *move*, never a *change* — editing a value is a deliberate model change (validation matrix + golden re-pin); `TuningRegistryTests` pins the values) |
-| Data | `data/aircraft/` (34: modern + WWII + cold war), `data/missiles/` (24), `data/maps/` (9) |
+| Data | `data/aircraft/` (36: modern + WWII + cold war + the K1 support class — E-3, KC-135R), `data/missiles/` (30), `data/maps/` (9) |
 
 For the contributor's conventions and gotchas (namespaces, `init`-property timing, the
 heading/roll conventions), see [`AGENTS.md`](../AGENTS.md). For the terminology, see

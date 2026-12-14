@@ -1809,6 +1809,92 @@ runtime died before any test output, the re-run was clean). The 100-seed baselin
 mutation checks are nightly, untouched by H3 — every canonical scenario is Clear, so their
 RNG streams are unchanged.
 
+## K1 — AWACS + tanker entities + aerial refueling (2026-12-13)
+
+**Unit:** Track K, K1 — the first unit of Phase 8, and decision 7 resolved as recommended:
+a role-tagged `Aircraft` first — no new entity kind, no new C2 system. The data link is
+already faction-wide, so an AWACS is just an aircraft with a big radar and the link; the
+tanker is a fuel state machine + a racetrack. `AirframeRole` (`Fighter` / `Aew` / `Tanker`
+— the loader's optional `"role"` field, `Fighter` the default, so all 34 pre-K1 airframes
+are unchanged) gates what the airframe *does*, not what it *is*: two new data files
+(`e3.json` — 450 km radar + datalink, weaponless; `kc135.json` — 90.7 t fuel, 8 t reserve,
+weaponless; published figures, `"generic": true`) and the role field that loads them.
+
+**Not a validation event — golden preservation by construction.** No canonical scenario
+fields the support airframes (scenario fielding is a deliberate follow-up unit — it would
+move the golden, so it is its own unit, not a K1 side effect), no pk data moves, and the
+new tick step (7b, `Refueling.Step`) is pure state — no RNG, no events — inert without a
+tanker in the battle. The golden `cb99fcb5…` holds, verified by the Slow gate's golden
+canary; no band, pin, anchor, or baseline moves. The two role gates that come with the
+unit — the `weaponsExpended` RTB trigger and the Loiter leader-resume, both gated to
+`Fighter` (an E-3 under Engage stays `Loiter` with no target — acquisition discipline) —
+change nothing for the pre-K1 roster (all Fighter), so they are golden-safe by
+construction, not by audit.
+
+**The model:** the refueling step is tick step **7b** — after the physics (the positions
+are the ones just flown), before the weapons (a jet that tops off does not flame out
+mid-engagement on the same tick): same-faction tankers above their own `FuelReserve`
+transfer `RateKgPerSecond × dt` (30 kg/s — a full F-16 tank in ~100 s, the KC-135 boom's
+published ballpark), shared evenly among the receivers inside the 150 m `Envelope`, each
+capped by headroom + offloadable, clamping exactly to `FuelCapacity`. The tanker flies a
+**racetrack**, not a loiter circle: 40 km legs joined by 180° turns at π/75 — re-derived
+from measurement: the standard-rate π/60 resolves to n = 1.46 at the KC-135's cruise,
+above its full-power sustained limit (1.44), so the turn floor saturates against the
+reversed speed command and the tanker bleeds to a stall; π/75 (n = 1.32) holds 198–200 m/s
+through the whole 75 s turn. The pilot diversion: a Fighter-role jet below the
+distance-aware bingo level (`BingoFuel` = dist/speed × MilitaryFuelFlow + FuelReserve)
+diverts to the nearest friendly tanker inside the 150 km `DiversionRange` instead of
+returning to base — `PilotState.Refuel`, `PendingKind.Refuel`, between RTB and
+attack/disengage in the urgency ladder; support roles never divert. The approach is a
+two-phase formation law: a braking-curve dash outside a derived gate (the 0.9 m/s²
+deceleration the speed plan assumes — conservative against the measured idle bleed, so
+arrivals are matched or slightly cold, never hot; the first design's proportional margin
+demanded ~2.0 m/s², above the airframe's whole authority, and the jet arrived hot and
+orbited), a terminal distance P-loop inside it (gain 0.02, closure cap 8 m/s, hold point
+80 m astern — the boom position in effect), with a turn-energy throttle so the jet can
+turn with the tanker. Exit is idempotent: leaving Refuel re-arms the same decision only,
+never resets the reaction timer — the frozen-jet/RTB-rearm churn the first design hit.
+
+**Acceptance (all met, measured on seed 1003):** (1) the AWACS extends the faction picture
+measurably — the `AewTests` fixture (F-16 + MiG-29 + E-3, 500×500 km): at 200 km the F-16
+receives the E-3's shared MiG track (quality 0.38, the range ramp) at tick 0 while the E-3's
+own detection of the same MiG is 0.75; without the E-3 the F-16's contacts stay zero for
+the whole window; the E-3 under Engage stays `Loiter` with no `TargetId` (detection is not
+latching). (2) A tanker refuels a receiver measurably — the full sequence on the dash-in
+fixture (a fuel-critical F-16, 500 kg, twelve kilometres astern of a cruising KC-135R):
+diverts on the first seconds (measured 2.2 s — the reaction gate), closes the braking-curve
+dash, arrives matched at the hold point (envelope entry ~690 s), tops the tank off to
+capacity (~908 s; 2 557 kg transferred), and resumes its Engage mission (~910 s) —
+conserving fuel (the tanker's loss exceeds the jet's gain by the combined burn, ~150 kg over
+the transfer window; the pure-unit `Refueling.Step` tests pin the per-tick conservation
+exactly). The hold geometry is measured on the straight legs (40.6–150.0 m, mean 95.1 — the
+transfer runs on the legs): a leg-end turn can throw the receiver out of the envelope — the
+bearing P-loop chatters at close range (23–26 m) while the tanker turns, opening dist to
+473 m and pausing the transfer at 2 795 kg — and the approach law re-intercepts, completing
+the top-off a turn later (~130 s re-acquisition). That is a measured mechanism, deterministic
+and recovering, and the test bands the milestone *times* around it (the full-tank/resume
+times are turn-phase artifacts — a 0.3 s divert shift flipped the top-off from beating the
+turn to missing it) rather than pinning exact figures; a turn-hold fix would be a
+deliberate model change, a new unit with its own re-validation, not a band to fudge. (3)
+Canonical baselines unchanged.
+
+**The pins are re-measured, never hand-edited — and the stale ones are stale for a reason.**
+The first trace (pre-role-gate-fix) pinned divert 1.9 s / full 777.0 s; the role-gate fix
+removed the tanker's `weaponsExpended` RTB churn that drew battle RNG ~every 1.8 s, shifting
+the jet's reaction-variance draw — the re-measurement under current code (2.2 / 690.6 /
+907.8 / 909.7) supersedes it, and the test's bands were re-derived from the new run. The
+envelope-entry time is stable across code versions (691.4 vs 690.6); the divert time is
+RNG-sensitive (reaction variance) and banded loosely; the full-tank/resume times are
+knife-edge and banded around the mechanism.
+
+**Verification:** full build 0 warnings / 0 errors; the fast suite green (Core 1 058 →
+1 069 = +3 `AewTests` +7 `TankerTests` + the `TuningRegistryTests` K1 pin / Terminal 141 /
+Web 73 / MapGen 37; the golden unchanged); the Slow PR gate green (the canaries incl. the
+golden + the 20-seed matrix subset — 18 tests, no leg drifted; the Core leg at 8 m 03 s,
+inside J5's ~10-minute budget). The 100-seed baseline and the mutation checks are nightly,
+untouched by K1 — no canonical scenario fields the support airframes, so their RNG streams
+are unchanged.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

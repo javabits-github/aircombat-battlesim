@@ -12,14 +12,16 @@
 > Last updated: 2026-12-13 — created by J3; updated by E4 (versioning), E1 (release
 > binaries + tool), J5 (CI cadences), J4 (CI legs; decision 3 adopted), F5 (the
 > Phase 5 epoch boundary; decision 2 resolved), I1 (subsystem damage — the Track I
-> epoch), I2 (armed, damageable ships; decision 6 resolved), and I3 (IFF / ROE /
-> civilian traffic — the opt-in identification model).
+> epoch), I2 (armed, damageable ships; decision 6 resolved), I3 (IFF / ROE /
+> civilian traffic — the opt-in identification model), H2/H3 (3D weather + the
+> seeker–weather coupling — Phase 7), and K1 (AWACS + tanker + aerial refueling —
+> decision 7 resolved, Phase 8 opens).
 
 ## What this is
 
 A headless air-combat battle simulation in plain .NET 10 (C# 14) with **zero NuGet
 dependencies in the core**: deterministic 0.1 s ticks from a seeded RNG, data-driven
-entities (34 aircraft across three eras, 30 missile types, 9 maps), honest sensing —
+entities (36 aircraft across three eras + the K1 support class, 30 missile types, 9 maps), honest sensing —
 pilots act only on what their own sensors and the data link give them — and two front-ends
 (an isometric ASCII terminal, a Blazor WASM web viewer) over one shared core. No game
 engine, no async in the core, no god view anywhere.
@@ -155,6 +157,56 @@ decision).
   conventional jets' 0.5/1.5/0.8 model) and 9/34 (the WWII props + the fictional Fencer) are
   explicitly `generic` (G1); 17/34 define IRST range (G2).
 
+## Support aircraft: AWACS & aerial refueling (K1, landed)
+
+The first Phase 8 unit — airborne C2 and logistics, modeled the way decision 7 said: a
+**role-tagged `Aircraft` first**, no new entity kind, no new C2 system. `AirframeRole`
+(`Fighter` / `Aew` / `Tanker` — the loader's optional `"role"` field, `Fighter` the
+default, so all 34 pre-K1 airframes are unchanged) gates what the airframe *does*, not
+what it *is*. Two new data files, published figures, `"generic": true`: the **E-3 Sentry**
+(450 km radar + the faction data link, weaponless) and the **KC-135R Stratotanker**
+(90.7 t fuel, 8 t reserve, weaponless).
+
+- **AWACS = a big radar + the link that already exists.** The data link is faction-wide,
+  so an E-3's tracks ride the same share path as any fighter's — no C2 entity, no new
+  system. Measured (seed 1003): at 200 km an F-16 receives the E-3's shared MiG track
+  (quality 0.38, the range ramp) at tick 0 while the E-3's own detection is 0.75;
+  without the E-3 the F-16's contacts stay zero all window. The E-3 under Engage stays
+  `Loiter` with no target — detection is not latching (the acquisition discipline gate);
+  its `weaponsExpended` RTB trigger and leader-resume are Fighter-only role gates.
+- **Refueling is pure state.** `Refueling.Step` is tick step **7b** — after the physics
+  (the positions are the ones just flown), before the weapons (a jet that tops off does
+  not flame out mid-engagement on the same tick): same-faction tankers above their own
+  `FuelReserve` transfer `RateKgPerSecond × dt` (30 kg/s — a full F-16 tank in ~100 s,
+  a real commitment), shared evenly among the receivers inside the 150 m `Envelope`,
+  each capped by headroom + offloadable, clamping exactly to `FuelCapacity`. No RNG, no
+  events — the transfer conserves fuel exactly (the tanker's loss exceeds the jet's gain
+  by the combined burn).
+- **The tanker flies a racetrack**, not a loiter circle: 40 km legs joined by 180° turns
+  at π/75 (2.4°/s) — re-derived from measurement: the standard-rate π/60 saturates the
+  KC-135's sustained-turn floor at cruise (n = 1.46 > 1.44) and bleeds it to a stall;
+  π/75 (n = 1.32) holds 198–200 m/s through the whole 75 s turn.
+- **The diversion is a formation act.** A Fighter-role jet below the distance-aware bingo
+  level (`BingoFuel` = dist/speed × MilitaryFuelFlow + FuelReserve) diverts to the
+  nearest friendly tanker inside the 150 km `DiversionRange` instead of returning to base
+  (`PilotState.Refuel`, between RTB and attack in the urgency ladder; support roles never
+  divert). The approach is a two-phase law: a braking-curve dash outside a derived gate
+  (the 0.9 m/s² deceleration the speed plan assumes — conservative against the measured
+  idle bleed, so the jet arrives matched or slightly cold, never hot), a terminal distance
+  P-loop inside it (80 m hold point astern — the boom position in effect), with a
+  turn-energy throttle so the jet can turn with the tanker. Exit is idempotent (re-arms
+  the same decision only, never resets the reaction timer). The 150 m envelope is a
+  **documented playability divergence** — a real boom connection is a ~10–30 m formation
+  act, but in-sim aircraft fly at combat speeds.
+- **Golden preserved by construction:** no canonical scenario fields support airframes,
+  no pk data moves, the tick step is inert without a tanker — `cb99fcb5…` holds. Scenario
+  fielding of the E-3 / KC-135R is a deliberate follow-up unit (it would move the golden).
+  Measured end to end (the `TankerTests` dash-in fixture): a fuel-critical F-16 (500 kg)
+  12 km astern diverts in ~2 s, arrives matched at ~690 s, tops off (~2 557 kg) by ~908 s,
+  and resumes Engage by ~910 s; a leg-end turn can throw the receiver out of the envelope
+  (the approach law re-intercepts and the top-off completes a turn later — a measured
+  behavior, banded in the test, not a defect to chase here).
+
 ## Validation posture
 
 Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
@@ -210,6 +262,17 @@ the scenarios can turn on: same-coalition / civilian detection, the contact
 identification, the squadron ROE gates, and the `RoeViolation` / `Fratricide` events —
 pinned by `IffRoeTests` (15 units, including the acceptance fixture: a WeaponsFree
 squadron producing a measured fratricide on seed 1003).
+
+K1 (AWACS + tanker + aerial refueling, 2026-12-13) is likewise **not a validation
+event**: no canonical scenario fields the support airframes, the refueling tick step
+is inert without a tanker in the battle, and no pk data moves — the golden holds
+**by construction** (`cb99fcb5…`, verified by the Slow gate's golden canary), and no
+band, pin, anchor, or baseline moves. What K1 adds is capability the scenarios can
+field: the E-3's shared picture (measured: an F-16 at 200 km receives the E-3's track
+at tick 0; without it, zero contacts), and the tanker/refueling sequence (measured end
+to end on the `TankerTests` dash-in fixture: divert → matched arrival → full tank →
+resume, conserving fuel). Scenario fielding of either is a deliberate follow-up unit —
+it would move the golden, so it is its own unit, not a K1 side effect.
 
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap
@@ -395,6 +458,24 @@ each marked as such; `TuningRegistryTests` pins the values:
   altitude band, m — the dive to a sea-skimmer stays within its energy budget). Editing
   one re-runs the validation matrix; the golden is unaffected (ModernBattle fields no
   ships).
+- `Refueling.*` — the K1 aerial-refueling knobs (**new model values**, not B3 moves):
+  `Envelope` 150.0 (the station-keeping radius — a **documented playability divergence**
+  from the real ~10–30 m boom connection: in-sim aircraft fly at combat speeds and the
+  nav granularity is hundreds of metres), `RateKgPerSecond` 30.0 (the shared pump — a
+  full F-16 tank in ~100 s, the KC-135 boom's published ballpark), `DiversionRange`
+  150 000.0 (the doctrine range within which a fuel-critical fighter diverts instead of
+  RTB), `BrakeDecel` 0.9 (the braking-curve deceleration the approach's speed plan
+  assumes — conservative against the measured idle bleed, so arrivals are matched or
+  slightly cold, never hot), `StationKeepSpeed` 40.0 (the dash-margin cap over the
+  tanker's speed), `StationKeepClosure` 8.0 (the terminal closure cap — the join's
+  closing figure) + `StationKeepGain` 0.02 (the terminal range P-loop), `HoldDistance`
+  80.0 (the boom position astern, inside the envelope with 70 m of margin),
+  `TrackLegLength` 40 000.0 (the racetrack leg — a full top-off fits inside one leg) +
+  `TrackTurnRate` π/75 (the turn rate, **re-derived from measurement**: the standard-rate
+  π/60 saturates the KC-135's sustained-turn floor at cruise and bleeds it to a stall;
+  π/75 needs n = 1.32 and holds 198–200 m/s through the whole 75 s turn). Editing one
+  re-runs the validation matrix if the scenarios field tankers; the golden is unaffected
+  today (no canonical scenario fields them).
 
 Constants that live with one mechanism stay there, documented in place: the flight
 model's, `GuidanceLaw`'s (N = 4, floor 0.05), the B2-era pilot collaborators'.
@@ -425,7 +506,11 @@ Eight decision points in the plan — resolve before the unit that needs them:
    **Resolved 2026-12-13 (approved): arm and damage.** Landed in I2 (`6ad85c3`): hull
    integrity + area-defence SAMs + sea-contact detection + the AGM-84D anti-ship weapon;
    the fifth canonical engagement (`Fa18FvSurfaceGroup`) measures the naval strike.
-7. **AWACS/tanker modeling** — a role-tagged `Aircraft` first. Open; gates K1.
+7. **AWACS/tanker modeling** — a role-tagged `Aircraft` first.
+   **Resolved 2026-12-13 (approved): a role-tagged `Aircraft` — no split needed.**
+   `AirframeRole` (Fighter / Aew / Tanker) gates what the airframe does, not what it
+   is; the data link is already faction-wide, so the AWACS is a big radar + the link.
+   Landed in K1 (`c60f30e`).
 8. **Multiplayer timing** — after K3. Open; gates K5.
 
 ## Where the work is
@@ -526,5 +611,14 @@ clear weather, so the golden holds by construction. → H3 (seeker–weather cou
 (`8b37de9`) — the cloud geometry reaches the weapon: an IR seeker's own track is gated by
 the same `OpticallyBlocked` predicate, a cloud-blocked missile coasts through the existing
 fallback and re-acquires when the ray clears, radar seekers pass through; the golden holds
-by construction again. **Phase 7 is complete (H2 + H3).** The plan's next open work is
-Phase 8's features (K1–K4).
+by construction again. **Phase 7 is complete (H2 + H3).** → K1 (AWACS + tanker + aerial
+refueling) landed (`c60f30e`) — decision 7 resolved: a role-tagged `Aircraft`
+(`AirframeRole` — Fighter / Aew / Tanker, the loader's optional `"role"` field), no new
+entity kind; the E-3's big radar rides the faction data link that already exists (an F-16
+at 200 km receives its track at tick 0; without it, zero contacts), and `Refueling.Step`
+(tick 7b, pure state — no RNG) offloads fuel to the receivers holding station inside the
+envelope while a fuel-critical fighter diverts to a tanker instead of RTB, tops off, and
+resumes its mission (measured end to end on the `TankerTests` dash-in fixture); the golden
+holds by construction (no canonical scenario fields the support airframes).
+**Phase 8 is under way (K1).** The plan's next open work is Phase 8's remaining features
+(K2–K4).

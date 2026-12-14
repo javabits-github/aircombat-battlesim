@@ -52,7 +52,7 @@ source of truth for "does it compile".
 | `tests/AirCombat.MapGen.Tests` | xunit tests for the map generator's pure logic (CLI parsing, cell geometry, grid→JSON round-trip, elevation sources, preview). |
 | `tests/browser` | Node/Playwright smoke (E5/J4, opt-in): boots the **published** WASM viewer in headless Chromium — HUD frame advances, console clean. Not a .NET project; `dotnet test` never touches it. Runs mirror-only in CI. |
 | `tools/AirCombat.MapGen` | Console tool: generate a `data/maps/*.json` map (real SRTM elevation via OpenTopoData, or a local grid file) + an elevation-shaded SVG preview. References Core; no NuGet deps. |
-| `data/aircraft/` | 34 aircraft model JSON files across three eras: the Fencer + 17 modern (F-35C/A, F-22, F-15EX, F-16, F/A-18F, Typhoon, Rafale, Gripen, Su-35, Su-30SM, Su-34, MiG-29, MiG-31, MiG-35, J-20, J-10C), 8 WWII props (P-51D, Spitfire, Corsair, Yak-9, Bf 109, Fw 190, Zero, Bf 110), 8 cold-war jets (F-86F, F-4C, F-5E, F-104S, MiG-15, MiG-21, Su-15, MiG-23). Each names its default missiles. |
+| `data/aircraft/` | 36 aircraft model JSON files across four classes: the Fencer + 17 modern (F-35C/A, F-22, F-15EX, F-16, F/A-18F, Typhoon, Rafale, Gripen, Su-35, Su-30SM, Su-34, MiG-29, MiG-31, MiG-35, J-20, J-10C), 8 WWII props (P-51D, Spitfire, Corsair, Yak-9, Bf 109, Fw 190, Zero, Bf 110), 8 cold-war jets (F-86F, F-4C, F-5E, F-104S, MiG-15, MiG-21, Su-15, MiG-23), + the 2 K1 support airframes (E-3 Sentry AWACS, KC-135R Stratotanker tanker — role-tagged, weaponless). Fighters name their default missiles. |
 | `data/missiles/` | 30 missile type JSON files (four generics — IR, SARH, ARH, SAM — + twenty-six named real-world weapons, incl. the cold-war AIM-9B/AIM-7B/AIM-4C/R-3/R-5, the C5 named ARM family AGM-88C/AGM-88E/Kh-31P + the CBU-87/Mk-82 bombs, `isBomb`-flagged, and the I2 AGM-84D anti-ship missile, `isAntiShip`-flagged). A new missile is a new file here. |
 
 ## Core architecture
@@ -63,7 +63,8 @@ model, the determinism contract, and the front-end contract) is in
 
 - **`BattleSimulation`** is the authoritative state + fixed-timestep loop (0.1 s ticks,
   seeded RNG → deterministic). Tick order matters: air sensors → ground sensors → data
-  link → EW → ground AI/movement → ships → pilots → physics → weapons (missiles + bullets).
+  link → EW → ground AI/movement → ships → pilots → physics → refueling (K1) → weapons
+  (missiles + bullets).
 - **Data-driven, no per-type classes.** `AircraftModel`, `MissileType`, `MapFile`,
   `Weather` are plain data. New aircraft/weapons/maps are added as data or JSON, not
   subclasses. `Aircraft` is runtime state; `AircraftModel` is the static definition.

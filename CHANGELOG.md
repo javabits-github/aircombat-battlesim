@@ -3,6 +3,66 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **K1 — AWACS + tanker entities + aerial refueling** (2026-12-13, code
+      `c60f30e`). The first unit of Phase 8 (Track K), and decision 7 resolved
+      as recommended: a **role-tagged `Aircraft` first** — no new entity kind,
+      no new C2 system. The data link is already faction-wide, so an AWACS is
+      just an aircraft with a big radar and the link: `AirframeRole`
+      (Fighter / Aew / Tanker — the loader's optional `"role"` field, Fighter
+      the default, so all 34 pre-K1 airframes are unchanged) gates what the
+      airframe *does*, not what it *is*. Two new data files, published figures,
+      `"generic": true`: the **E-3 Sentry** (450 km radar + datalink,
+      weaponless) and the **KC-135R Stratotanker** (90.7 t fuel, 8 t reserve,
+      weaponless). **The refueling model:** `Refueling.Step` is tick step 7b —
+      after the physics (the positions are the ones just flown), before the
+      weapons (a jet that tops off does not flame out mid-engagement on the
+      same tick): same-faction tankers above their own `FuelReserve` transfer
+      `RateKgPerSecond × dt`, shared evenly among the receivers inside the
+      150 m `Envelope`, each capped by headroom + offloadable (clamping exactly
+      to `FuelCapacity`). Pure state — no RNG, no events. The tanker flies a
+      **racetrack**, not a loiter circle: 40 km legs joined by 180° turns at
+      π/75 — re-derived from measurement (the standard-rate π/60 saturates the
+      KC-135's sustained-turn floor at cruise and bleeds it to a stall; π/75
+      needs n = 1.32 and holds 198–200 m/s through the whole 75 s turn).
+      **The pilot diversion:** a Fighter-role jet below the distance-aware
+      bingo level (`BingoFuel` = dist/speed × MilitaryFuelFlow + FuelReserve)
+      diverts to the nearest friendly tanker inside the 150 km `DiversionRange`
+      instead of returning to base — `PilotState.Refuel`, `PendingKind.Refuel`,
+      between RTB and attack/disengage in the urgency ladder. The approach is a
+      two-phase formation law (`RefuelApproach`): a braking-curve dash outside
+      a derived gate (the 0.9 m/s² deceleration the speed plan assumes, capped
+      40 m/s over the tanker's speed), a terminal distance P-loop inside it
+      (gain 0.02, closure cap 8 m/s, hold point 80 m astern — the boom position
+      in effect), with a turn-energy throttle. Exit is idempotent (leaving
+      Refuel re-arms the same decision only, never resets the reaction timer —
+      the frozen-jet/RTB-rearm churn the first design hit). Two role gates come
+      with it: the `weaponsExpended` RTB trigger and the Loiter leader-resume
+      are Fighter-only (an E-3 under Engage stays Loiter with no target —
+      acquisition discipline); both change nothing for the pre-K1 roster, so
+      the golden is safe by construction. **Golden preserved by construction:**
+      no canonical scenario fields support airframes, no pk data moves, the new
+      tick step is inert without a tanker (`cb99fcb5…` holds — the Slow gate's
+      golden canary). Scenario fielding is a deliberate follow-up unit (it
+      would move the golden). **Acceptance met (seed 1003, measured):** (1) the
+      AWACS extends the faction picture measurably — at 200 km the F-16
+      receives the E-3's shared track (q 0.38, the range ramp) at tick 0, the
+      E-3's own detection of the same MiG is 0.75; without the E-3 the F-16's
+      contacts stay zero all window; the E-3 stays Loiter (detection is not
+      latching). (2) A tanker refuels a receiver measurably — the full sequence
+      on the dash-in fixture: a fuel-critical F-16 (500 kg) 12 km astern diverts
+      on the first seconds (2.2 s, the reaction gate), closes the braking-curve
+      dash, arrives matched at the hold point (envelope entry ~690 s), tops the
+      tank to capacity (~908 s, 2 557 kg transferred), and resumes Engage
+      (~910 s) — conserving fuel (the tanker's loss exceeds the jet's gain by
+      the combined burn, ~150 kg). A leg-end turn can throw the receiver out of
+      the envelope; the approach law re-intercepts and the top-off completes a
+      turn later — the milestone times are banded, the mechanism pinned. (3)
+      Canonical baselines unchanged. Tests: `AewTests` (3) + `TankerTests`
+      (9 — three diversion decisions, three pure `Refueling.Step` guards, the
+      1 000 s determinism twin, the racetrack + full-sequence top-off Slow) +
+      the `TuningRegistryTests` K1 pin; Core fast 1 058 → 1 069. Details: the
+      validation-history chronicle.
+
 - [x] **H3 — Seeker–weather coupling: cloud cells blind the missile seeker in
       flight** (2026-12-13, code `8b37de9`). The second unit of Phase 7, and the
       weapon-side counterpart to H2: a missile could fly through a cumulonimbus
