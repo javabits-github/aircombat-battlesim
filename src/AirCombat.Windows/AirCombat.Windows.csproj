@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- WindowsDX (DirectX 11) — the stack locked by the plan (windows-cockpit-takeover.md).
+         net10.0-windows with EnableWindowsTargeting builds on any host with the .NET SDK
+         (reference assemblies — the Linux CI covers it); the app itself runs on Windows.
+         No MGCB content builds — no asset pipeline (frontend-shared-core.md § Shared
+         conventions): graphics are procedural, sound is synthesized, data ships as the
+         repo's JSON beside the exe. -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AirCombat.Windows</RootNamespace>
+    <AssemblyName>AirCombat.Windows</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.6.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AirCombat.Core\AirCombat.Core.csproj" />
+    <ProjectReference Include="..\AirCombat.Frontend.Shared\AirCombat.Frontend.Shared.csproj" />
+  </ItemGroup>
+
+</Project>

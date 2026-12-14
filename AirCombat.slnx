@@ -1,11 +1,14 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/AirCombat.Core/AirCombat.Core.csproj" />
+    <Project Path="src/AirCombat.Frontend.Shared/AirCombat.Frontend.Shared.csproj" />
     <Project Path="src/AirCombat.Terminal/AirCombat.Terminal.csproj" />
     <Project Path="src/AirCombat.Web/AirCombat.Web.csproj" />
+    <Project Path="src/AirCombat.Windows/AirCombat.Windows.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AirCombat.Core.Tests/AirCombat.Core.Tests.csproj" />
+    <Project Path="tests/AirCombat.Frontend.Shared.Tests/AirCombat.Frontend.Shared.Tests.csproj" />
     <Project Path="tests/AirCombat.Terminal.Tests/AirCombat.Terminal.Tests.csproj" />
     <Project Path="tests/AirCombat.Web.Tests/AirCombat.Web.Tests.csproj" />
     <Project Path="tests/AirCombat.MapGen.Tests/AirCombat.MapGen.Tests.csproj" />

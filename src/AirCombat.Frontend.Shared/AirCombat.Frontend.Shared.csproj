@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- net10.0 to match the rest of the solution: a plain library (no platform
+         types) so it builds and is CI-covered on Linux, and both cockpit front-ends
+         (Windows/MonoGame, iOS/UIKit) consume it (frontend-shared-core.md — the
+         library contract + the two-consumer rule). -->
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AirCombat.Core\AirCombat.Core.csproj" />
+  </ItemGroup>
+
+</Project>
