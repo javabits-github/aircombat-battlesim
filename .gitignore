@@ -63,3 +63,7 @@ tests/browser/playwright-report/
 
 # The published web bundle (the Pages deploy and the browser job write it locally)
 /bundle/
+
+# W3 audio endpoint spike (decision #6) — scratch verification project, not in AirCombat.slnx;
+# see TODO.md "Audio endpoint selection" for the verdict + the wiring follow-up.
+src/AudioSpike/

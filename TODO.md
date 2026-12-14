@@ -1243,6 +1243,24 @@ reshuffle any behavior change causes.
       src/AirCombat.Web`.
 - [x] Web frontend **interactivity** — send squadron orders (select + engage/hold/rtb) back into the
       sim from the browser. **Done 2026-11-25** (milestone 2; see [CHANGELOG.md](CHANGELOG.md)).
+- [ ] **Audio endpoint selection (decision #6) — wire NAudio into the Windows cockpit.** The W3
+      follow-up spike (2026-12-14) verdict: **NAudio 2.4.0**, API compile-verified against the
+      shared `WaveformSynth` (spike program: `src/AudioSpike`, gitignored scratch — enumerates the
+      active render endpoints, plays a synth buffer to the default device, to each endpoint, and
+      to two at once — decision #6's "optionally both", the W5 TV + desktop case):
+      `MMDeviceEnumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)` +
+      `WasapiOut(MMDevice, AudioClientShareMode.Shared, false, 200)` do enumeration + per-endpoint
+      playback in a few lines; `MMDevice.ID` (a GUID string) round-trips through
+      `MMDeviceEnumerator.GetDevice(string)`, so the settings dropdown persists the choice.
+      Hand-rolled COM (`IMMDeviceEnumerator` + a WASAPI client) is ~200+ lines of interop for the
+      same result — and the front-end dependency rule allows NAudio (zero-NuGet is Core-only).
+      **Runtime verification is pending:** the dev host's Smart App Control blocks newly built
+      binaries (known-hash binaries still run — `dotnet test` and the unchanged front-ends are
+      fine), so the spike must run on a host where new binaries execute; the dev host has three
+      active endpoints ready (2× HDMI-to-LG + Realtek digital). Then: `CockpitAudio` moves off
+      MonoGame's default device onto NAudio WASAPI on the chosen endpoint(s) + the settings
+      dropdown (the pure endpoint-choice logic in `Frontend.Shared` per the two-consumer rule —
+      W5's viewport placement builds on it).
 - [ ] **Unity 3D front-end** consuming AirCombat.Core (a separate effort from the web one; the
       terminal's `IScreen`/`IInput` seam from R12 is console-specific — a second front-end consumes
       the unified `AllEntities` view directly, as the web viewer does).
