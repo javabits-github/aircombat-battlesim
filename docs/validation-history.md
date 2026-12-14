@@ -1953,6 +1953,83 @@ shape.
 141 / MapGen 37); the golden re-checked once (unchanged). The Slow PR gate (canaries +
 the 20-seed matrix subset) runs on the push as usual — untouched by K2 by construction.
 
+## K3 — Campaign/attrition persistence (2026-12-13)
+
+**Unit:** Track K, K3 — the third unit of Phase 8: missions that remember. A campaign is
+an ordered list of missions plus the squadron state that persists across them, and the
+model is **hard attrition** (the decision for this unit): everything carries as-is —
+composition, fuel burn, stores, structural + subsystem damage, pilot skill — airframes
+destroyed are lost for good, landed survivors return exactly as they landed. Core-only:
+the campaign file is the shareable artifact decision 8 gates K5 on; terminal / web play
+is a follow-up unit.
+
+**Not a validation event — golden preservation by construction.** The campaign overlay is
+an optional `Scenario.Build` parameter every existing caller leaves null (the fresh-spawn
+branch is unchanged — the build with no campaign is byte-for-byte the pre-K3 one), no
+canonical scenario, tick step, or pk datum moves, so the golden `cb99fcb5…` holds by
+construction — re-checked once (the golden canary `ModernBattle_Hashes_To_The_Golden`,
+unchanged), and no band, pin, anchor, or baseline moves. The 100-seed baseline and the
+mutation checks (nightly) are untouched.
+
+**The model:** `Campaign` (name + missions + squadron records) / `CampaignSquadron` (the
+key — faction + name — the survivors, and the cumulative loss counter) / `CampaignAircraft`
+(the per-airframe state: callsign, model, fuel, guns/missiles/flares/chaff, integrity, the
+four subsystem channels, skill) / `CampaignMission` (the factory name + seed + map + the
+bound `Scenario`). `Campaign.Capture(sim)` is the capture side: every squadron in the
+battle is replaced by its surviving aircraft with the state they carry as-is, destroyed
+airframes add to the squadron's cumulative counter, and squadrons that did not fly keep
+their previous state untouched. Ground units, ships, and civilian traffic are not campaign
+assets — base deployments that field fresh every mission. The overlay is
+`Scenario.Build(Campaign?)`: the record's presence is the switch (an empty survivor list =
+the squadron was wiped and stays wiped — no respawn), the spawn convention (start +
+formation offset, heading at the enemy, cruise speed) stays the scenario's, and the spec's
+Count / Loadout / Skill yield to the record; a squadron the campaign has no state for
+fields a fresh formation (the reinforcement path). The post-spawn processing (pilots, EW
+suites, roles, the scenario's initial order) is branch-agnostic, so a persisted squadron
+integrates exactly as a fresh one.
+
+**The format:** `CampaignLoader` in the `ScenarioLoader` family's style — `CampaignFile` +
+nested `*File` types, `LoadJson` parses and structurally validates (name-free; the
+mission/scenario/squadron/airframe fields and the numeric ranges fail with a descriptive
+error), `Resolve` binds the mission factories (the same names the terminal's `--scenario`
+takes: skirmish / modern / wwii / coldwar — the skirmish factory needs the Fencer, the era
+factories the roster) and the airframe/missile/map names against the caller's rosters (a
+null loadout materializes as the airframe default — the K2 semantics), `ToJson` writes
+camelCase with enums as strings and nulls omitted. The missions export by their factory
+identity (name + seed + map) and the state explicitly — a campaign file is a state record,
+not a diff: every carried value is written, so re-resolving it and replaying the missions
+rebuilds the same trajectory. Three `ScenarioLoader` helpers (`FindAircraft` /
+`ResolveLoadout` / `ValidateLoadout`) went `internal` so the two loaders share one
+resolution path — no duplicated binding logic.
+
+**The runner:** `CampaignRunner.Run` flies the missions in order — each built with the
+campaign's current state, flown to `BattleOver` or a per-mission tick cap (45 000 = the
+validation harness's longest canonical engagement, a runaway-battle guard, not a
+semantic), captured back into the campaign — and returns one result per mission (ticks
+run, end-by, the survivor tallies). Deterministic: the same campaign file + rosters +
+catalog + maps rebuild the same trajectory, mission for mission — the campaign's replay
+record. The runner mutates the campaign in place (the campaign is the carried state);
+replay re-resolves the file fresh, and the save/load loop continues from a re-resolved
+save.
+
+**Acceptance (all met):** (1) persisted survivors replace the fresh formation — callsigns,
+fuel, stores, wounds, skill carry exactly, and the spawn convention stays the scenario's;
+squadrons without a record field fresh. (2) Losses persist — a destroyed jet never returns
+to the next mission, the counter is cumulative. (3) A wiped squadron stays wiped (the
+record's presence, not its contents, is the switch). (4) Fuel burns persist across
+missions — every survivor of a captured battle carries less fuel than a fresh airframe,
+and the air conservation holds (survivors + losses = the fielded complement). (5) The file
+round-trips exactly — write → parse → resolve → state equal field for field, the write
+stable (re-resolving and writing again yields the same bytes). (6) The runner replays
+deterministically — two runs of the same file produce identical per-mission results and
+an identical final state.
+
+**Verification:** full build 0 warnings / 0 errors; the fast suite green (Core 1 088 →
+1 098 = +10 `CampaignTests` / Web 88 / Terminal 141 / MapGen 37); the golden re-checked
+once (unchanged). The Slow PR gate (canaries + the 20-seed matrix subset) runs on the
+push as usual — untouched by K3 by construction (no campaign is flown by any existing
+test or scenario).
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

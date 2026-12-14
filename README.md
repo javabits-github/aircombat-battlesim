@@ -33,6 +33,11 @@ The repository lives on Gitea and is mirrored to
   leader replacement, flat or heightmap terrain, and a weather model that can vary over the
   battle (gusting wind, building cloud, swinging visibility) — deterministic, a pure function
   of the sim clock.
+- **Campaigns** — missions that remember: an ordered mission list plus the squadron state
+  that persists across it under **hard attrition** (composition, fuel burn, stores, wounds,
+  pilot skill carry as-is; destroyed airframes are lost for good; squadrons with no record
+  field fresh). The campaign is a JSON file — a shareable, deterministically replayable
+  record (K3).
 
 ## Quick start
 

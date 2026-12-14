@@ -15,8 +15,10 @@
 > epoch), I2 (armed, damageable ships; decision 6 resolved), I3 (IFF / ROE /
 > civilian traffic — the opt-in identification model), H2/H3 (3D weather + the
 > seeker–weather coupling — Phase 7), K1 (AWACS + tanker + aerial refueling —
-> decision 7 resolved, Phase 8 opens), and K2 (scenario editor in the web UI —
-> `ScenarioLoader` + the editor; additive, golden safe by construction).
+> decision 7 resolved, Phase 8 opens), K2 (scenario editor in the web UI —
+> `ScenarioLoader` + the editor; additive, golden safe by construction), and K3
+> (campaign/attrition persistence — hard attrition across missions; the campaign
+> file is decision 8's shareable artifact).
 
 ## What this is
 
@@ -231,6 +233,33 @@ ModernBattle, a hand-built full-surface scenario, and the editor's own state; an
 scenario runs in the viewer through the same `BattleRunner`/`MapRenderer` path (the
 preview frame is synthesized from the editor state, never a second rendering path).
 
+## Campaign persistence (K3, landed)
+
+The third Phase 8 unit — missions that remember. A **campaign** is an ordered list of
+missions plus the squadron state that persists across them, and the model is **hard
+attrition** (the decision for this unit): everything carries as-is — composition, fuel
+burn, stores, structural + subsystem damage, pilot skill — airframes destroyed are lost
+for good, landed survivors return exactly as they landed; squadrons with no record field
+fresh (the reinforcement path), and ground units / ships / civilians are base deployments
+that field fresh every mission. **The model** is `Campaign` (name + missions + squadron
+records) / `CampaignSquadron` (the key — faction + name — the survivors + the cumulative
+loss counter) / `CampaignAircraft` (the per-airframe state) / `CampaignMission` (the
+factory name + seed + map + the bound `Scenario`); `Campaign.Capture(sim)` replaces every
+squadron in the battle with its survivors. The overlay is `Scenario.Build`'s optional
+campaign parameter: the record's presence is the switch (an empty survivor list = wiped,
+stays wiped), the spawn convention (start + formation offset, heading at the enemy, cruise
+speed) stays the scenario's, and the spec's Count / Loadout / Skill yield to the record —
+with no campaign the build is byte-for-byte the pre-K3 one. **The format** is
+`CampaignLoader` in the `ScenarioLoader` family's style (LoadJson / Resolve / ToJson; the
+mission factories are the same names the terminal's `--scenario` takes; a null loadout
+materializes as the airframe default — the K2 semantics). **The runner** is
+`CampaignRunner.Run`: missions flown in order, each built with the campaign's current
+state, flown to `BattleOver` or a 45 000-tick cap (the validation harness's longest),
+captured back into the campaign — deterministic: the same file + rosters + catalog + maps
+rebuild the same trajectory, mission for mission (the campaign's replay record). Core-only
+this unit: the campaign file is the shareable artifact decision 8 gates K5 on; terminal /
+web play is a follow-up.
+
 ## Validation posture
 
 Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
@@ -306,6 +335,17 @@ the `Scenario` JSON gains a round-trip guarantee (export → parse → resolve �
 the same `BattleFingerprint.Of`, pinned for Skirmish, ModernBattle, a hand-built
 full-surface scenario, and the editor's own state) — the format is now a tested
 contract, not an ad-hoc file shape.
+
+K3 (campaign/attrition persistence, 2026-12-13) is **not a validation event either**:
+the campaign overlay is an optional `Scenario.Build` parameter every existing caller
+leaves null (the fresh-spawn branch is unchanged, so the golden holds **by
+construction** — re-checked once: unchanged), and no canonical scenario, tick step, or
+pk datum moves. What K3 adds is persistence: squadron state (composition, fuel, stores,
+wounds, skill), losses, and fuel burn carry across missions (hard attrition), the
+campaign file round-trips exactly (write → parse → resolve → state equal), and the
+runner's trajectory is deterministic (the same file + rosters rebuild it, mission for
+mission). The air conservation invariant (survivors + losses = the fielded complement)
+is pinned by the tests.
 
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap
@@ -544,7 +584,9 @@ Eight decision points in the plan — resolve before the unit that needs them:
    `AirframeRole` (Fighter / Aew / Tanker) gates what the airframe does, not what it
    is; the data link is already faction-wide, so the AWACS is a big radar + the link.
    Landed in K1 (`c60f30e`).
-8. **Multiplayer timing** — after K3. Open; gates K5.
+8. **Multiplayer timing** — after K3 (a campaign is the thing worth sharing).
+   **K3 ✅ (`3643106`) delivered the shareable campaign file** (the
+   `CampaignLoader` JSON round-trip + the deterministic runner); K5 itself stays open.
 
 ## Where the work is
 
@@ -658,5 +700,5 @@ run or export the edited scenario as the same `Scenario` JSON (`ScenarioLoader` 
 parse/resolve/write split; the round-trip → the same `BattleFingerprint` pinned for
 Skirmish, ModernBattle, a hand-built full-surface scenario, and the editor's own state);
 web-only and additive, the golden holds by construction.
-**Phase 8 is under way (K1 + K2).** The plan's next open work is Phase 8's remaining
-features (K3–K4).
+**Phase 8 is under way (K1 + K2 + K3).** The plan's next open work is Phase 8's remaining
+features (K4).

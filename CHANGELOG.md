@@ -3,6 +3,55 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **K3 — Campaign/attrition persistence** (2026-12-13, code
+      `3643106`). The third unit of Phase 8 (Track K): a campaign is an
+      ordered list of missions plus the squadron state that persists
+      across them — **hard attrition** (the decision for this unit):
+      everything carries as-is (composition, fuel burn, stores,
+      structural + subsystem damage, pilot skill), airframes destroyed
+      are lost for good, landed survivors return exactly as they landed;
+      squadrons with no record field fresh (reinforcements), and ground
+      units / ships / civilians are base deployments that field fresh
+      every mission. Core-only this unit — the campaign file is the
+      shareable artifact decision 8 gates K5 on; front-end play is a
+      follow-up. **The model:** `Campaign` (name + missions + squadron
+      records) / `CampaignSquadron` (the key — faction + name — the
+      survivors + the cumulative loss counter) / `CampaignAircraft`
+      (callsign, model, fuel, guns/missiles/flares/chaff, integrity, the
+      four subsystem channels, skill) / `CampaignMission` (factory name +
+      seed + map + the bound `Scenario`); `Campaign.Capture(sim)` replaces
+      every squadron in the battle with its survivors.
+      `Scenario.Build` gains an optional campaign parameter — the
+      record's presence is the switch (an empty survivor list = wiped,
+      stays wiped), the spawn convention stays the scenario's, and the
+      spec's Count / Loadout / Skill yield to the record; with no
+      campaign the build is byte-for-byte the pre-K3 one. **The format:**
+      `CampaignLoader` in the `ScenarioLoader` family's style —
+      `LoadJson` (parse + structural validation, name-free), `Resolve`
+      (binds the mission factories — the same names the terminal's
+      `--scenario` takes — and the airframe/missile/map names; a null
+      loadout materializes as the airframe default, the K2 semantics),
+      `ToJson` (missions export by factory identity, the state
+      explicitly — a campaign file is a state record, not a diff). Three
+      `ScenarioLoader` helpers went `internal` so the two loaders share
+      one resolution path. **The runner:** `CampaignRunner.Run` flies the
+      missions in order (each built with the campaign's current state,
+      flown to `BattleOver` or a 45 000-tick cap — the validation
+      harness's longest — captured back into the campaign) and returns
+      one result per mission; deterministic: the same file + rosters +
+      catalog + maps rebuild the same trajectory, mission for mission —
+      the campaign's replay record. **Acceptance:** persisted survivors
+      replace the fresh formation (state carries exactly); losses persist
+      (a destroyed jet never returns); a wiped squadron stays wiped; fuel
+      burns persist across missions (air conservation holds: survivors +
+      losses = the fielded complement); the file round-trips exactly
+      (write → parse → resolve → state equal, the write stable); the
+      runner replays deterministically and the save/load loop continues
+      from a re-resolved save. Tests: `CampaignTests` (10); Core fast
+      1 088 → 1 098, Web 88, Terminal 141, MapGen 37; the golden
+      re-checked once (`cb99fcb5…` holds). Details: the validation-history
+      chronicle.
+
 - [x] **K2 — Scenario editor in the web UI** (2026-12-13, code
       `1e8c20e`). The second unit of Phase 8 (Track K): drag units on the
       isometric map, set loadouts and waypoints, then run the edited

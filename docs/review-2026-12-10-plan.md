@@ -849,7 +849,7 @@ the 100-seed sets are unchanged. See the CHANGELOG.
 |---|---|---|---|
 | K1 | AWACS + tanker entities + aerial refueling | L | ✅ DONE 2026-12-13 (`c60f30e`) — role-tagged `Aircraft` (decision 7), no new entity kind; `Refueling.Step` tick 7b + the pilot diversion; golden preserved by construction. |
 | K2 | Scenario editor in the web UI | M | ✅ DONE 2026-12-13 (`1e8c20e`) — drag units, loadouts/waypoints, export the same `Scenario` JSON; `ScenarioLoader` in Core (parse/resolve/write split), round-trip → the same `BattleFingerprint`; web-only, golden safe by construction. |
-| K3 | Campaign/attrition persistence | M | Squadron state, losses, fuel across missions. |
+| K3 | Campaign/attrition persistence | M | ✅ DONE 2026-12-13 (`3643106`) — hard attrition: squadron state, losses, fuel across missions; `Campaign` + `CampaignLoader` + `CampaignRunner` in Core (the campaign file is decision 8's shareable artifact); golden safe by construction. |
 | K4 | After-action review timeline | M | Already in the frontend backlog; the event stream + ACMI export make it cheap. |
 | K5 | Multiplayer lockstep | XL | Already scoped in `frontend-shared-core.md`; after K3 (decision 8). |
 | K6 | 3D cockpit (Windows/MonoGame, then iOS) | XL | Not this plan — `windows-cockpit-takeover.md` / `ios-cockpit-takeover.md`. |
@@ -926,7 +926,8 @@ the 100-seed sets are unchanged. See the CHANGELOG.
    link is already faction-wide, so an AWACS is just a big radar + the link, and a
    tanker is a fuel state machine + a racetrack. Landed in K1 (`c60f30e`).
 8. **Multiplayer timing.** *Recommend after K3* (a campaign is the thing worth sharing).
-   Affects K5.
+   Affects K5. **K3 ✅ (`3643106`) delivered the shareable campaign file** (the
+   `CampaignLoader` JSON round-trip + the deterministic runner); K5 itself stays open.
 
 ## Recommended execution order
 
@@ -950,7 +951,7 @@ F3 lethality → F4 countermeasures → epoch re-measure → **F5 close-or-re-an
 (decision 2).
 **Phase 6 — depth (weeks 15–18):** I1 subsystems → I2 ships → I3 IFF/ROE.
 **Phase 7 — environment (weeks 19–23):** H2 3D weather ✅ `22621ba` → H3 seeker coupling ✅ `8b37de9`. **Phase 7 is complete.**
-**Phase 8 — features:** K1 AWACS + tanker + refueling ✅ `c60f30e` → K2 scenario editor ✅ `1e8c20e` → K3–K4; K5/K6 under their own plans.
+**Phase 8 — features:** K1 AWACS + tanker + refueling ✅ `c60f30e` → K2 scenario editor ✅ `1e8c20e` → K3 campaign/attrition persistence ✅ `3643106` → K4; K5/K6 under their own plans.
 
 Sizes are estimates, not commitments; the ordering is the actual recommendation. Phases 0
 and 1 are behavior-preserving, so they can interleave with anything and should not wait.

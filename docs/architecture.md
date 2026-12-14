@@ -36,7 +36,9 @@ app, a Blazor web viewer, a TacView exporter) consume it without touching the si
 
 The core is the single source of truth. Every front-end does exactly three things:
 
-1. **Build** a `BattleSimulation` from a `Scenario` (plus a `MissileCatalog` and a map).
+1. **Build** a `BattleSimulation` from a `Scenario` (plus a `MissileCatalog` and a map;
+   optionally a `Campaign` — K3's attrition overlay, where persisted squadron survivors
+   replace the fresh spawn).
 2. **Advance** it one fixed step at a time with `Tick(dt)` (0.1 s).
 3. **Read** its state (`Aircraft`, `Missiles`, `GroundUnits`, `Ships`, `AllEntities`,
    `Events`) to render a frame.
@@ -537,6 +539,12 @@ a single collection and render *everything* without special-casing each kind. `G
 
 A battle is a pure function of its **scenario + seed**. The guarantees, and what upholds
 them:
+
+- **Campaign state (K3).** A campaign battle is a pure function of **scenario + seed +
+  campaign state** — the attrition overlay is a build-time input (`Scenario.Build`'s
+  optional parameter), and a build without one is byte-for-byte identical (the golden
+  holds by construction). A campaign replay is deterministic: the same campaign file +
+  rosters + catalog + maps rebuild the same trajectory, mission for mission.
 
 - **Seeded RNG.** One `System.Random` per battle, seeded from the scenario. Every
   stochastic decision (sensor noise, seeker error, Pk rolls, per-pilot skill spread) draws
