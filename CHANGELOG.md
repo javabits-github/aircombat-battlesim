@@ -3,6 +3,52 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **W2 — Windows cockpit controls: the shared input mapper + the
+      gamepad + the remap screen** (2026-12-13, code `c1bc1b1`,
+      `b627197`, `0f8df96`). The second unit of the Windows cockpit track
+      (`windows-cockpit-takeover.md`), in three commits: **the shared input
+      mapper** (`c1bc1b1` — `src/AirCombat.Frontend.Shared`: `ControlSlot`
+      the device-neutral slot vocabulary, `InputSample` the per-frame
+      snapshot, `ManualAction` the action vocabulary + kind helpers,
+      `InputBinding` / `BindingProfile` the binding model with the
+      `XInputDefault` preset and the strict hand-editable JSON
+      round-trip, `AxisFilter` the center/gain/clamp/dead-zone/smoothing
+      shaping, and `InputMapper` — the source-agnostic `ManualInput`
+      producer the two-consumer rule names: gamepad first, CoreMotion tilt
+      later; pure, no sim or `Pilot` types, 58 tests pinning the contract
+      both front-ends build on). Axis full-scale is the sim's own
+      constants (`BfmController.MaxTurn` / `MaxClimb` / `MaxRoll` — one
+      source of truth; calibration scales the command, not the ceilings).
+      **The Windows glue** (`b627197` — `GamepadInput` the thin XInput
+      polling — the only place a MonoGame input type is touched; MonoGame's
+      sticks are already +1 = up/right, matching the slot convention, so
+      the raw values pass through with no inversion — `CockpitGame` with
+      gamepad-priority / keyboard-fallback source selection, both routes
+      riding the same M1 seam and the attached `ManualInput` following the
+      active source so an unplugged pad hands the jet to the keyboard, and
+      `VibrationController` — gun rumble, launch transient, directional
+      MAW buzz off the HUD's honest EW bearing, kill/crash confirmation;
+      provisional platform-side, W3 canonicalizes the event→cue mapping).
+      **The remap screen** (`0f8df96` — `RemapState` + `RemapStore`: the
+      editable binding-profile settings screen the plan names as W2's first
+      UI — a cancel-safe working clone of the live profile, the
+      "press any control" capture through the raw press edges, reset-to-
+      defaults, and the per-user JSON in `%LOCALAPPDATA%\AirCombat`
+      (broken file fails loudly; missing file is the normal first run)).
+      **The decisions for this unit:** keyboard stays platform-side (the
+      shared mapper targets the two-consumer rule's named sources; W1's
+      `CockpitInput` remains the out-of-the-box fallback); the sign
+      convention is platform-glue-normalized (+1 = the action's positive
+      direction, triggers 0..1) with the binding's `Invert` flag owning any
+      flip; vibration is provisional pending W3's shared cue mapping.
+      **Verification:** build green on Linux (0 warnings under
+      `TreatWarningsAsErrors`); 58 new shared-library tests (112 project
+      total); the fast suite green (Core 1123 / Terminal 142 / Web 90 /
+      MapGen 37 unchanged); the golden `cb99fcb5…` holds — no Core code
+      touched (re-checked before push: unchanged). The runtime — the
+      window, XInput, the motors, the settings file — is a Windows-host
+      concern, as with W1.
+
 - [x] **W1 — Windows cockpit skeleton: the shared frontend library + the
       MonoGame app with HUD v1** (2026-12-13, code `dc82361`). The first unit
       of the Windows cockpit track (`windows-cockpit-takeover.md`): the app

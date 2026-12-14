@@ -153,7 +153,40 @@ don't ship unverifiable export).
   ready. Windows-first sequencing (2026-12-10): W1 builds the shared HUD
   math first; the iOS plan's M2 adopts this implementation as its reference.
 
-### W2 — Gamepad + keyboard controls (~1–2 days)
+### W2 — Gamepad + keyboard controls (~1–2 days) — ✅ LANDED 2026-12-13 (`c1bc1b1`, `b627197`, `0f8df96`)
+
+**Landed 2026-12-13** in three commits: the shared input mapper (`c1bc1b1` —
+`ControlSlot` / `InputSample` / `ManualAction` / `InputBinding` /
+`BindingProfile` + the `XInputDefault` preset + the strict JSON
+round-trip / `AxisFilter` / `InputMapper`; 58 tests — the source-agnostic
+`ManualInput` producer the two-consumer rule names, pure, no sim types),
+the Windows glue (`b627197` — `GamepadInput` the thin XInput polling,
+gamepad-priority / keyboard-fallback source selection in `CockpitGame`
+with both routes riding the same M1 seam, and `VibrationController`), and
+the remap screen (`0f8df96` — `RemapState` + `RemapStore`: the editable
+binding-profile settings screen, the plan's "first UI"). **The decisions
+for this unit:** axis full-scale is the sim's own constants
+(`BfmController.MaxTurn` / `MaxClimb` / `MaxRoll` — one source of truth;
+W1's 0.5 / 60 / 2.0 keyboard values stay as the digital fallback's
+conservative deflections, and calibration scales the command, not the
+ceilings); the keyboard stays platform-side (the mapper targets the
+rule's named sources — gamepad now, CoreMotion tilt later — and W1's
+`CockpitInput` remains the out-of-the-box fallback); the sign convention
+is platform-glue-normalized (+1 = the action's positive direction,
+triggers 0..1) with the binding's `Invert` flag owning any flip (MonoGame's
+sticks are already +1 = up/right — verified against the docs — so the raw
+values pass through); the mapper never touches the sim or `Pilot` (it
+produces `ManualInput` + command/app edges per frame; the front-end
+applies them — gun discipline holds: one `FireGun` per tick while the
+trigger is held, queued inside the tick loop); vibration is provisional
+platform-side (the mechanism + a first-cut mapping now; W3 canonicalizes
+the event→cue mapping into the shared library); profiles persist as
+hand-editable JSON in `%LOCALAPPDATA%\AirCombat` (the read-only asset tree
+stays discovered beside the exe — the standard settings split), and a
+broken file fails loudly on the settings screen instead of silently
+dropping bindings. Same honest verification limit as W1: compile-verified
+on Linux, 0 warnings; the runtime (window, XInput, motors, settings file)
+is a Windows-host concern.
 
 - **XInput gamepad** (MonoGame `GamePad`) as primary: left stick = turn/climb
   (the same ±120 m/s range the AI uses), right stick or triggers = throttle /

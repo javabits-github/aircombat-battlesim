@@ -22,9 +22,10 @@
 > report in Core + the review panel in the web viewer; an observer, golden safe by
 > construction), M1 (the manual-flight seam — `ManualInput` / `ManualCommandKind` on
 > `Pilot`, the per-tick input log, `.acrep` format 2; the Windows W0 prerequisite, golden
-> safe by construction), and W1 (the Windows cockpit skeleton — the `Frontend.Shared`
+> safe by construction), W1 (the Windows cockpit skeleton — the `Frontend.Shared`
 > library + the MonoGame app with HUD v1; front-end only, no Core code touched, golden
-> safe by construction).
+> safe by construction), and W2 (the Windows cockpit controls — the shared input mapper +
+> the XInput gamepad + the remap screen; front-end only, golden safe by construction).
 
 ## What this is
 
@@ -33,7 +34,7 @@ dependencies in the core**: deterministic 0.1 s ticks from a seeded RNG, data-dr
 entities (36 aircraft across three eras + the K1 support class, 30 missile types, 9 maps), honest sensing —
 pilots act only on what their own sensors and the data link give them — and three front-ends
 (an isometric ASCII terminal, a Blazor WASM web viewer, and the MonoGame Windows cockpit —
-W1, HUD only so far) over one shared core. No game engine and no async in the core, no
+W2, gamepad-flyable with HUD v1) over one shared core. No game engine and no async in the core, no
 god view anywhere.
 
 ## The missile model
@@ -358,6 +359,40 @@ the M1 input log records automatically; the export/verify UI is a later mileston
 assemblies, 0 warnings); its runtime — the window, the DirectX backend, the pixels — is
 a Windows-host concern. No Core code touched: the golden holds by construction.
 
+## Windows cockpit controls (W2, landed)
+
+The second unit of the Windows cockpit track (`windows-cockpit-takeover.md`) — the shared
+input mapper, the XInput gamepad, and the remap screen, in three commits. **The shared
+mapper** (`src/AirCombat.Frontend.Shared`, 58 new tests): `ControlSlot` (the device-neutral
+slot vocabulary — no MonoGame/UIKit/key types), `InputSample`, `ManualAction` (+ the
+axis/hold/press/rate kind helpers), `InputBinding` / `BindingProfile` (the binding model,
+the `XInputDefault` preset, the strict hand-editable JSON round-trip — malformed or unknown
+names throw), `AxisFilter` (center/gain/clamp/dead-zone/smoothing shaping — stateful,
+dt-aware), and `InputMapper`: the source-agnostic `ManualInput` producer the two-consumer
+rule names (gamepad first, CoreMotion tilt later — iOS adopts the same slots). The mapper
+is pure — it never touches the sim or `Pilot`, producing `ManualInput` + command/app edges
+per frame for the front-end to apply. **Axis full-scale is the sim's own constants**
+(`BfmController.MaxTurn` / `MaxClimb` / `MaxRoll` — one source of truth; W1's keyboard
+values stay as the digital fallback's conservative deflections), and calibration scales the
+command, not the ceilings. **The Windows glue:** `GamepadInput` (the thin XInput polling —
+the only place a MonoGame input type is touched; MonoGame's sticks are already +1 = up/
+right, matching the slot convention, so the raw values pass through with no inversion),
+`CockpitGame` with gamepad-priority / keyboard-fallback source selection (both routes ride
+the same M1 seam; the attached `ManualInput` follows the active source, so an unplugged pad
+hands the jet to the keyboard rather than flying it hands-off), and `VibrationController`
+(gun rumble, launch transient, directional MAW buzz off the HUD's honest EW bearing,
+kill/crash confirmation — provisional platform-side; W3 canonicalizes the event→cue mapping
+into the shared library). **The remap screen** (`RemapState` + `RemapStore`): the editable
+binding-profile settings screen — a cancel-safe working clone of the live profile, the
+"press any control" capture, reset-to-defaults, and the per-user JSON in
+`%LOCALAPPDATA%\AirCombat` (the read-only asset tree stays discovered beside the exe; a
+broken file fails loudly on the screen instead of silently dropping bindings). **The
+decisions:** keyboard stays platform-side (the mapper targets the rule's named sources);
+the sign convention is platform-glue-normalized with the binding's `Invert` flag owning any
+flip. Same honest verification limit as W1: compile-verified on Linux (0 warnings); the
+runtime — window, XInput, motors, settings file — is a Windows-host concern. No Core code
+touched: the golden holds by construction.
+
 ## Validation posture
 
 Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
@@ -473,6 +508,15 @@ re-checked once: unchanged) — so no canonical scenario, tick step, or pk datum
 What W1 adds is a front-end: the `Frontend.Shared` library (the tick accumulator, the HUD
 math, the frame builder, the procedural font — 54 tests) and the first playable cockpit
 (app skeleton + HUD v1 on the M1 seam).
+
+W2 (the Windows cockpit controls, 2026-12-13) is **not a validation event either**: the
+unit touches no Core code — the input mapper is new `Frontend.Shared` code (58 tests) and
+the gamepad / remap glue is new `AirCombat.Windows` code, both reading Core's public
+surface (the golden holds **by construction**, re-checked before push: unchanged). The one
+Core constant the mapper *reads* (`BfmController.MaxTurn` / `MaxClimb` / `MaxRoll` as the
+axis full-scale) is read, not moved. What W2 adds is a player channel: the gamepad flies
+through the same M1 seam and the same honest weapon gates as the keyboard (and the AI's
+shots) did.
 
 **The gate is red by design, and that is the honest signal.** The failing set is pinned as
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap

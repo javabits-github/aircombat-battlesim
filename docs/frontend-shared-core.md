@@ -101,9 +101,23 @@ Core work, built first on the Windows track (its W0); the iOS plan consumes it.)
 > (the HUD v1 spec below — the frame builder is a pure observer, the
 > TacView-exporter pattern), and `GlyphFont` (the procedural 5×7 HUD face —
 > no asset pipeline; the glyph data + layout math shared, each platform
-> rasterizes with its own primitives). Still pending per the plans: input
-> mapping (W2 — gamepad first), `WaveformSynth` + event→cue mapping (W3),
-> viewport placement (W5), `TerrainSurface` (W4).
+> rasterizes with its own primitives).
+>
+> **Landed (2026-12-13, `c1bc1b1` — Windows W2): the input mapping.** The
+> source-agnostic `ManualInput` producer below now exists: `ControlSlot`
+> (the device-neutral slot vocabulary — no MonoGame/UIKit/key types),
+> `InputSample` (the per-frame snapshot), `ManualAction` (the action
+> vocabulary + axis/hold/press/rate kind helpers), `InputBinding` /
+> `BindingProfile` (the binding model, the `XInputDefault` preset, the
+> strict hand-editable JSON round-trip), `AxisFilter` (the
+> center/gain/clamp/dead-zone/smoothing shaping — stateful, dt-aware), and
+> `InputMapper` (pure: `ManualInput` + command/app edges per frame; never
+> touches the sim or `Pilot` — the front-end applies the edges). Axis
+> full-scale is the sim's own `BfmController` constants (one source of
+> truth); calibration scales the command, not the ceilings. 58 tests pin
+> the contract both front-ends build on (iOS adopts: CoreMotion tilt fills
+> the same slots). Still pending per the plans: `WaveformSynth` +
+> event→cue mapping (W3), viewport placement (W5), `TerrainSurface` (W4).
 
 - **Location:** `src/AirCombat.Frontend.Shared` — a plain `net10.0` library,
   in `AirCombat.slnx`, Linux-CI-covered, built under `TreatWarningsAsErrors`
@@ -273,9 +287,13 @@ is the reference; a change to this list applies to both frontends.
   change with validation-matrix implications — document the boundary.
   Shared: sun-position math. Platform: render.
 - **Controller remapping UI** — editable binding profiles on top of the
-  shared input mapping (dead zones/smoothing are already there; bindings
-  are the missing piece). Shared: binding model + presets. Platform: W2 /
-  M3 settings UI.
+  shared input mapping. **Landed (2026-12-13, `c1bc1b1` + `0f8df96`):**
+  the shared half is the binding model + presets (`InputBinding` /
+  `BindingProfile` with the `XInputDefault` preset and the strict JSON
+  round-trip — Windows W2), and the first platform UI shipped with it
+  (the Windows cockpit's controls screen: a cancel-safe working clone,
+  "press any control" capture, per-user JSON persistence). M3's iOS
+  settings UI adopts the same model.
 
 ### Tier B — medium (new features, small Core touch)
 
