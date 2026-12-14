@@ -9,13 +9,13 @@ namespace AirCombat.Windows;
 
 /// <summary>
 /// The Windows cockpit's game (W1 skeleton + W2 controls): a MonoGame window running the deterministic
-/// sim through the canonical tick loop (<c>frontend-shared-core.md</c> § Tick-loop contract — fixed
+/// sim through the canonical tick loop (<c>frontend-shared-core.md</c> section Tick-loop contract  -  fixed
 /// 0.1 s <see cref="BattleSimulation.Tick"/> steps driven by a display-link accumulator; rendering never
 /// drives the sim), the menu (seed picker + the airframe picker over the roster), the controls
 /// remap screen (the editable binding profile), the take-controls seam (the M1 manual flight +
 /// weapon commands), and the HUD v1 renderer.
 ///
-/// <para><b>W2 input:</b> an XInput gamepad is the primary source — <see cref="GamepadInput"/> fills a
+/// <para><b>W2 input:</b> an XInput gamepad is the primary source  -  <see cref="GamepadInput"/> fills a
 /// shared <see cref="InputSample"/> and the shared <see cref="InputMapper"/> turns it into the M1
 /// <see cref="ManualInput"/> + command edges (dead zones, smoothing, calibration, remapping all live in
 /// the shared library). The W1 keyboard mapping (<see cref="CockpitInput"/>) stays as the out-of-the-box
@@ -23,8 +23,8 @@ namespace AirCombat.Windows;
 /// routes ride the same M1 seam, and the gamepad's motors carry the haptic cues (see
 /// <see cref="VibrationController"/>).</para>
 ///
-/// <para>The assembly stays thin by the two-consumer rule: every piece of testable logic — the tick
-/// accumulator, the HUD math, the frame builder, the font, the input mapper — lives in
+/// <para>The assembly stays thin by the two-consumer rule: every piece of testable logic  -  the tick
+/// accumulator, the HUD math, the frame builder, the font, the input mapper  -  lives in
 /// <c>AirCombat.Frontend.Shared</c>; this file is the platform glue (the window, the device polling,
 /// the draw calls).</para>
 /// </summary>
@@ -44,8 +44,10 @@ internal sealed class CockpitGame : Game
     private readonly TickLoop _ticks = new();
     private readonly CockpitInput _input = new();      // the keyboard fallback (W1)
     private readonly GamepadInput _gamepad = new();    // the XInput glue (W2)
-    private readonly InputMapper _mapper = new();      // the shared mapper (W2) — XInput default profile
-    private readonly VibrationController _vibration;   // the gamepad's haptics (W2)
+    private readonly InputMapper _mapper = new();      // the shared mapper (W2)  -  XInput default profile
+    private readonly CockpitCueMapper _cueMapper = new(); // the canonical event->cue mapping (W3)
+    private readonly VibrationController _vibration;   // the gamepad's haptics bridge (W2/W3)
+    private readonly CockpitAudio _audio = new();      // the synth playback bridge (W3)
     private readonly MenuState _menu = new();
 
     private HudRenderer _hud = null!;
@@ -66,7 +68,7 @@ internal sealed class CockpitGame : Game
         _graphics.PreferredBackBufferWidth = WindowWidth;
         _graphics.PreferredBackBufferHeight = WindowHeight;
         _graphics.IsFullScreen = false; // W1 ships windowed; borderless-fullscreen is a viewport toggle later
-        Window.Title = "AirCombat — Windows cockpit";
+        Window.Title = "AirCombat  -  Windows cockpit";
         IsFixedTimeStep = false; // the tick loop owns the fixed steps; Update runs per render frame
         _vibration = new(_gamepad);
     }
@@ -76,7 +78,7 @@ internal sealed class CockpitGame : Game
         base.Initialize();
         _hud = new HudRenderer(GraphicsDevice);
 
-        // The roster loads once at startup (the data ships beside the exe — the terminal's
+        // The roster loads once at startup (the data ships beside the exe  -  the terminal's
         // discovery pattern). A missing / broken data tree lands as the menu's error, not a crash.
         try
         {
@@ -88,7 +90,7 @@ internal sealed class CockpitGame : Game
         }
 
         // The saved control profile (W2): the per-user file when it exists, else the XInput
-        // default. A broken file fails loudly — the settings screen surfaces it instead of
+        // default. A broken file fails loudly  -  the settings screen surfaces it instead of
         // silently dropping bindings; a missing file is the normal first run (no note).
         try
         {
@@ -135,6 +137,7 @@ internal sealed class CockpitGame : Game
     private void UpdateMenu(KeyboardState keys)
     {
         _vibration.Stop();
+        _audio.StopAll();
 
         if (Pressed(keys, Keys.Escape) || _gamepad.JustPressed(ControlSlot.Select))
         {
@@ -142,7 +145,7 @@ internal sealed class CockpitGame : Game
             return;
         }
 
-        // The controls screen is orthogonal to the battle data — reachable even when the roster
+        // The controls screen is orthogonal to the battle data  -  reachable even when the roster
         // is broken (fix the bindings, then the menu's error is the only thing left).
         if (Pressed(keys, Keys.S) || _gamepad.JustPressed(ControlSlot.ButtonY))
         {
@@ -202,18 +205,20 @@ internal sealed class CockpitGame : Game
         _pilot = _battle.Sim.GetPilot(_battle.PlayerJet.Id);
         _ticks.Reset();
         _mapper.Reset();
-        _vibration.Reset();
+        _cueMapper.Reset();
+        _vibration.Stop();
         _paused = false;
         _battleOver = false;
         _frame = null;
         _state = State.Flying;
+        _audio.Start();
     }
 
     // --- The settings screen (W2 remap) ----------------------------------------------------------
 
     private void OpenSettings()
     {
-        // The working copy is a clone — editing it is cancel-safe: leaving without saving leaves
+        // The working copy is a clone  -  editing it is cancel-safe: leaving without saving leaves
         // the live profile untouched.
         _remap = new RemapState
         {
@@ -229,6 +234,7 @@ internal sealed class CockpitGame : Game
     private void UpdateSettings(KeyboardState keys)
     {
         _vibration.Stop();
+        _audio.StopAll();
 
         var remap = _remap;
         if (remap is null)
@@ -255,7 +261,7 @@ internal sealed class CockpitGame : Game
 
         if (Pressed(keys, Keys.Escape) || _gamepad.JustPressed(ControlSlot.Select))
         {
-            CloseSettings(); // no save — the working clone is dropped, the live profile untouched
+            CloseSettings(); // no save  -  the working clone is dropped, the live profile untouched
             return;
         }
 
@@ -303,7 +309,7 @@ internal sealed class CockpitGame : Game
         {
             RemapStore.Save(remap.Working);
 
-            // The mapper takes ownership of what it's handed — pass it a clone so later edits on
+            // The mapper takes ownership of what it's handed  -  pass it a clone so later edits on
             // the settings screen stay cancel-safe until the next save.
             _mapper.SetProfile(remap.Working.Clone());
             remap.LoadedFromDisk = true;
@@ -346,7 +352,7 @@ internal sealed class CockpitGame : Game
             _mapper.Update(_gamepad.Sample, dt);
         }
 
-        // Pause / release / take controls (the M1 seam's directions) — from the active source.
+        // Pause / release / take controls (the M1 seam's directions)  -  from the active source.
         var pauseEdge = useGamepad ? _mapper.PauseEdge : Pressed(keys, Keys.P) || Pressed(keys, Keys.Escape);
         var takeEdge = useGamepad ? _mapper.TakeEdge : Pressed(keys, Keys.T);
         var releaseEdge = useGamepad ? _mapper.ReleaseEdge : Pressed(keys, Keys.Y);
@@ -354,6 +360,16 @@ internal sealed class CockpitGame : Game
         if (pauseEdge)
         {
             _paused = !_paused;
+            if (_paused)
+            {
+                _vibration.Stop();
+                _audio.StopAll();
+            }
+            else
+            {
+                // Resume the continuous layers; the cue mapper keeps its cursor/timers.
+                _audio.Start();
+            }
         }
 
         if (pilot is not null)
@@ -361,12 +377,12 @@ internal sealed class CockpitGame : Game
             var activeManual = useGamepad ? _mapper.Manual : _input.Manual;
             if (takeEdge && pilot.Manual is null && jet.Alive && !jet.Landed)
             {
-                pilot.Manual = activeManual; // take the stick — the AI path steps aside
+                pilot.Manual = activeManual; // take the stick  -  the AI path steps aside
             }
 
             if (releaseEdge && pilot.Manual is not null)
             {
-                pilot.Manual = null; // release — the AI adopts the jet again
+                pilot.Manual = null; // release  -  the AI adopts the jet again
             }
 
             // Keep the attached Manual on the active source (a gamepad unplugged mid-flight hands the
@@ -379,13 +395,13 @@ internal sealed class CockpitGame : Game
 
         if (_paused)
         {
-            _vibration.Stop();
-            return; // the battle holds; the frame keeps rendering
+            return; // the battle holds; the frame keeps rendering (audio/vibration already silenced)
         }
 
         if (_battleOver)
         {
             _vibration.Stop();
+            _audio.StopAll();
 
             // The battle is decided: the frame freezes, Enter / A returns to the menu.
             if (Pressed(keys, Keys.Enter) || _gamepad.JustPressed(ControlSlot.ButtonA))
@@ -399,7 +415,7 @@ internal sealed class CockpitGame : Game
             return;
         }
 
-        // Flight commands + discrete intents — written every frame; the sim reads them at the tick
+        // Flight commands + discrete intents  -  written every frame; the sim reads them at the tick
         // boundary. Only the active source drives the jet.
         var gunHeld = false;
         IReadOnlyList<ManualCommandKind> queued = Array.Empty<ManualCommandKind>();
@@ -424,7 +440,7 @@ internal sealed class CockpitGame : Game
         }
 
         // The canonical tick loop: fixed 0.1 s steps from the display-link accumulator. The gun is a
-        // held trigger — one command per tick it stays held (the M1 discipline).
+        // held trigger  -  one command per tick it stays held (the M1 discipline).
         var steps = _ticks.Advance(dt);
         for (var i = 0; i < steps; i++)
         {
@@ -444,11 +460,14 @@ internal sealed class CockpitGame : Game
 
         _frame = HudModel.Build(jet, sim);
 
-        // Haptics after the ticks, so the newest events are folded into this frame's rumble.
-        _vibration.Update(dt, gunHeld, queued, _frame, sim);
+        // Cues after the ticks, so the newest events are folded in. One mapping drives both
+        // haptics and audio (the W3 canonical event->cue contract).
+        var cues = _cueMapper.Update(dt, gunHeld, queued, _frame, sim.Events);
+        _vibration.Apply(cues);
+        _audio.Update(cues, dt);
     }
 
-    /// <summary>Whether the key went down this frame (a press edge — not a hold).</summary>
+    /// <summary>Whether the key went down this frame (a press edge  -  not a hold).</summary>
     private bool Pressed(KeyboardState keys, Keys key) =>
         keys.IsKeyDown(key) && !_previousKeys.IsKeyDown(key);
 
@@ -486,6 +505,7 @@ internal sealed class CockpitGame : Game
     {
         if (disposing)
         {
+            _audio.Dispose();
             _hud?.Dispose();
         }
 
