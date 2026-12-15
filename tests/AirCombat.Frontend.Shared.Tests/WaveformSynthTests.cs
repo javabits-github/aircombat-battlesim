@@ -22,6 +22,58 @@ public class WaveformSynthTests
     }
 
     [Fact]
+    public void EngineRoar_IsDeterministic_AndSeedShaped()
+    {
+        var a = WaveformSynth.EngineRoar(sampleRate: 8000, durationSeconds: 0.25, seed: 42);
+        var b = WaveformSynth.EngineRoar(sampleRate: 8000, durationSeconds: 0.25, seed: 42);
+        var c = WaveformSynth.EngineRoar(sampleRate: 8000, durationSeconds: 0.25, seed: 99);
+
+        Assert.Equal(a, b); // deterministic
+        Assert.NotEqual(a, c); // the seed shapes the noise bed
+        Assert.Equal(2000, a.Length); // 0.25 s at 8 kHz
+        Assert.Contains(a, s => Math.Abs((int)s) > 500); // audible, not silence
+        Assert.All(a, s => Assert.InRange(s, short.MinValue, short.MaxValue));
+    }
+
+    [Fact]
+    public void EngineWhine_IsDeterministic_AndLoopsOneCycle()
+    {
+        var a = WaveformSynth.EngineWhine(sampleRate: 44100, frequencyHz: 2000.0);
+        var b = WaveformSynth.EngineWhine(sampleRate: 44100, frequencyHz: 2000.0);
+
+        Assert.Equal(a, b); // deterministic
+        Assert.Equal(22, a.Length); // one cycle at 44100/2000, rounded
+        Assert.Contains(a, s => Math.Abs((int)s) > 1000); // actually audible, not silence
+        Assert.All(a, s => Assert.InRange(s, short.MinValue, short.MaxValue));
+    }
+
+    [Fact]
+    public void EngineWhine_DominantFrequencyIsHigh_NotAHum()
+    {
+        // The "not a WWII hum" pin: loop the one-cycle buffer many times (so the seam crossings
+        // count too) and read the dominant frequency off the zero-crossing rate - it must sit
+        // near the 2 kHz native, far above any engine-hum territory.
+        var buf = WaveformSynth.EngineWhine(sampleRate: 44100, frequencyHz: 2000.0);
+        var dominantHz = EquivalentToneHz(Repeat(buf, 16), 44100);
+        Assert.InRange(dominantHz, 1500.0, 2600.0);
+    }
+
+    [Fact]
+    public void EngineRoar_IsBassDominant_UnderTheWhine()
+    {
+        // The character pair, measured spectrally (zero-crossing rate is a tone proxy only - on
+        // filtered noise the residual ripple overstates it): the roar keeps most of its energy
+        // below 500 Hz (the combustion body), the whine keeps almost none (the turbine tone).
+        var roar = WaveformSynth.EngineRoar(sampleRate: 44100, durationSeconds: 0.5);
+        var whine = WaveformSynth.EngineWhine(sampleRate: 44100, frequencyHz: 2000.0);
+        var roarLow = LowBandEnergyFraction(roar, 44100);
+        var whineLow = LowBandEnergyFraction(whine, 44100);
+        Assert.InRange(roarLow, 0.75, 1.0);
+        Assert.InRange(whineLow, 0.0, 0.25);
+        Assert.True(roarLow > whineLow);
+    }
+
+    [Fact]
     public void Wind_IsDeterministic_AndFadesEdges()
     {
         var a = WaveformSynth.Wind(sampleRate: 8000, durationSeconds: 0.2, seed: 123);
@@ -88,6 +140,8 @@ public class WaveformSynthTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.Engine(sampleRate: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.Engine(frequencyHz: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.EngineRoar(durationSeconds: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.EngineWhine(frequencyHz: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.Gun(durationSeconds: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.WarningTone(frequencyHz: double.NaN));
     }
@@ -112,5 +166,57 @@ public class WaveformSynthTests
         }
 
         return peak;
+    }
+
+    private static short[] Repeat(short[] buffer, int times)
+    {
+        var looped = new short[buffer.Length * times];
+        for (var i = 0; i < looped.Length; i++)
+        {
+            looped[i] = buffer[i % buffer.Length];
+        }
+
+        return looped;
+    }
+
+    private static double ZeroCrossingRate(short[] buffer)
+    {
+        var crossings = 0;
+        for (var i = 0; i < buffer.Length - 1; i++)
+        {
+            if ((buffer[i] >= 0) != (buffer[i + 1] >= 0))
+            {
+                crossings++;
+            }
+        }
+
+        return (double)crossings / Math.Max(1, buffer.Length - 1);
+    }
+
+    /// <summary>The zero-crossing rate read as a tone frequency (Hz) - a dominant-frequency proxy
+    /// for clean tones only (on filtered noise the residual ripple overstates it).</summary>
+    private static double EquivalentToneHz(short[] buffer, int sampleRate)
+    {
+        return ZeroCrossingRate(buffer) * sampleRate / 2.0;
+    }
+
+    /// <summary>The fraction of a buffer's energy below <paramref name="cutoffHz"/> (a one-pole
+    /// analysis low-pass) - a simple spectral-character measure: bass beds keep most of it,
+    /// tonal highs keep little.</summary>
+    private static double LowBandEnergyFraction(short[] buffer, int sampleRate, double cutoffHz = 500.0)
+    {
+        var alpha = 1.0 - Math.Exp(-2.0 * Math.PI * cutoffHz / sampleRate);
+        var total = 0.0;
+        var passed = 0.0;
+        double y = 0.0;
+        foreach (var s in buffer)
+        {
+            var x = (double)s / 32768.0;
+            y += (x - y) * alpha;
+            total += x * x;
+            passed += y * y;
+        }
+
+        return total > 0 ? passed / total : 0.0;
     }
 }

@@ -19,6 +19,16 @@ public static class WaveformSynth
 
     private const double TwoPi = 2.0 * Math.PI;
 
+    // The engine bed (Track A): the jet's roar + whine pair and the prop bed. The level
+    // constants are the buffers' raw peak (the mixer's per-layer gain curves scale them at
+    // playback); the noise beds peak-normalize, so the balance between beds is the weights'
+    // job, not the filters'.
+    private const double RoarCutoffHz = 140.0;     // the roar's low-pass (one pole, applied twice)
+    private const double RoarUndulationHz = 4.0;   // the combustion-instability wobble (whole cycles per second -> loopable)
+    private const double RoarUndulation = 0.18;    // its depth (fraction of the bed's level)
+    private const double RoarLevel = 0.5;          // the roar's peak level
+    private const double WhineLevel = 0.4;         // the whine's peak level
+
     /// <summary>Clamps a normalized amplitude (-1..1) to a 16-bit PCM sample.</summary>
     public static short ToSample(double value)
     {
@@ -47,6 +57,54 @@ public static class WaveformSynth
         }
 
         return buffer;
+    }
+
+    /// <summary>
+    /// The jet engine's low body (Track A): deterministic noise low-passed into a ~50-250 Hz
+    /// rumble with a slow combustion-instability wobble. Loop this buffer and drive pitch/volume
+    /// from throttle + afterburner at playback (the reactive layer - the buffer itself is a
+    /// neutral, loopable timbre). Paired with <see cref="EngineWhine"/>: the roar is the
+    /// combustion body, the whine the turbine character.
+    /// </summary>
+    public static short[] EngineRoar(int sampleRate = DefaultSampleRate, double durationSeconds = 1.0, int seed = 0x524F4152)
+    {
+        Validate(sampleRate, 1.0);
+        var count = CountForDuration(sampleRate, durationSeconds);
+        var bed = LoopedNoise(sampleRate, count, FadeFor(sampleRate, count), seed, RoarCutoffHz);
+
+        // Combustion instability: a slow amplitude undulation. Whole cycles per second at the
+        // default one-second block, so the loop stays seamless.
+        for (var i = 0; i < count; i++)
+        {
+            var t = (double)i / sampleRate;
+            bed[i] *= 1.0 + RoarUndulation * Math.Sin(TwoPi * RoarUndulationHz * t);
+        }
+
+        NormalizeToPeak(bed, RoarLevel);
+        return ToShorts(bed);
+    }
+
+    /// <summary>
+    /// The jet engine's turbine character (Track A): the blade-passing tone - a ~2 kHz harmonic
+    /// stack with a fast AM "buzz". Exactly one loopable cycle (the harmonics are zero-phase, so
+    /// the cycle closes on zero); the bridge plays it at a rate that scales with RPM, so the
+    /// whine rises and grows with power while the roar barely moves.
+    /// </summary>
+    public static short[] EngineWhine(int sampleRate = DefaultSampleRate, double frequencyHz = 2000.0)
+    {
+        Validate(sampleRate, frequencyHz);
+        var samples = SamplesForOneCycle(sampleRate, frequencyHz);
+        var raw = new double[samples];
+        for (var i = 0; i < samples; i++)
+        {
+            var phi = TwoPi * i / samples;
+            var tone = Math.Sin(phi) + 0.30 * Math.Sin(2.0 * phi) + 0.12 * Math.Sin(3.0 * phi);
+            var buzz = 1.0 + 0.12 * Math.Sin(3.0 * phi);
+            raw[i] = tone * buzz;
+        }
+
+        NormalizeToPeak(raw, WhineLevel);
+        return ToShorts(raw);
     }
 
     /// <summary>
@@ -212,6 +270,81 @@ public static class WaveformSynth
         // that approximates one cycle closely (round to the nearest sample).
         var one = Math.Max(1, (int)Math.Round(sampleRate / frequencyHz));
         return one;
+    }
+
+    /// <summary>The crossfade length for a noise loop block: ~50 ms, capped at a quarter of the block.</summary>
+    private static int FadeFor(int sampleRate, int count)
+    {
+        return Math.Min(count / 4, sampleRate / 20);
+    }
+
+    /// <summary>
+    /// A loopable low-passed noise block: <paramref name="count"/> + <paramref name="fade"/>
+    /// samples are generated and the extra tail crossfaded into the head, so the loop point is
+    /// seamless with no silence dip (a fade-to-zero edge would throb once per loop on a loud
+    /// bed). The low-pass is one pole at <paramref name="cutoffHz"/>, alpha from the RC constant.
+    /// </summary>
+    private static double[] LoopedNoise(int sampleRate, int count, int fade, int seed, double cutoffHz)
+    {
+        var alpha = 1.0 - Math.Exp(-TwoPi * cutoffHz / sampleRate);
+        var rng = (uint)seed;
+        var generated = new double[count + fade];
+        double y = 0.0;
+        for (var i = 0; i < generated.Length; i++)
+        {
+            rng = rng * 1664525u + 1013904223u;
+            var white = ((rng >> 9) / (double)(1u << 23) * 2.0) - 1.0; // -1..1
+            y += (white - y) * alpha;
+            generated[i] = y;
+        }
+
+        var block = new double[count];
+        for (var i = 0; i < count; i++)
+        {
+            if (i < fade)
+            {
+                var w = (double)i / fade;
+                block[i] = generated[i] * w + generated[i + count] * (1.0 - w);
+            }
+            else
+            {
+                block[i] = generated[i];
+            }
+        }
+
+        return block;
+    }
+
+    /// <summary>Scales a float block so its loudest sample lands at <paramref name="level"/>.</summary>
+    private static void NormalizeToPeak(double[] buffer, double level)
+    {
+        var peak = 0.0;
+        foreach (var s in buffer)
+        {
+            peak = Math.Max(peak, Math.Abs(s));
+        }
+
+        if (peak <= 0.0)
+        {
+            return;
+        }
+
+        var scale = level / peak;
+        for (var i = 0; i < buffer.Length; i++)
+        {
+            buffer[i] *= scale;
+        }
+    }
+
+    private static short[] ToShorts(double[] buffer)
+    {
+        var samples = new short[buffer.Length];
+        for (var i = 0; i < buffer.Length; i++)
+        {
+            samples[i] = ToSample(buffer[i]);
+        }
+
+        return samples;
     }
 
     private static int CountForDuration(int sampleRate, double durationSeconds)
