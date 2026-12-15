@@ -206,8 +206,13 @@ it per the W6 convention).
       ~176 KB per second of mono 44.1 kHz per bed against the Pages bundle budget); **(3) the
       rate-scaling timbre** (the spool rides playback rate, which chipmunks a recording at high
       rates — likely need narrow rate ranges, per-RPM-band layers, or a hybrid: sample base bed +
-      synth spool/AB transitions). Determinism is safe (static data). See the plan's revisit
-      backlog for the full note.
+      synth spool/AB transitions). Determinism is safe (static data). **Follow-up (same day):**
+      per-airframe samples are feasible and cheap at runtime (the cockpit voices one jet — load
+      that airframe's bed at battle start); the honest unit is the *engine type* (F4U + F6F share
+      an R-2800), so the catalog is per-engine and airframes name their sound like they name their
+      missiles — open question is whether the mapping lives in `AircraftModel` (a Core touch,
+      audio-inert + null-defaulting) or frontend-side. See the plan's revisit backlog for the
+      full note.
 - [ ] **Track B — graphics tier 1** (next: sun + per-vertex normals, MSAA, vertex-color fog, sky
       gradient + sun disk, terrain water/snow — all renderer-internal in `View3D`/`CockpitGame`).
       D4–D6 still carry recommendations, unconfirmed — start at the plan's decision points.

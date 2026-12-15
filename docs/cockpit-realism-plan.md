@@ -287,6 +287,25 @@ gate). No Core code touched — the golden holds by construction.
   spool/AB transitions (the likely landing spot: the synth earns its keep
   exactly where recordings can't follow). Size the effort as a Track-A-scale
   unit once the licensing question is answered.
+- **Per-airframe (really: per-engine) samples (2026-12-14, the user's
+  follow-up).** Today one bed fits a whole class: all 8 props share `EngineProp`,
+  all 28 jets the roar + whine pair — selected off the existing `Propeller`
+  field. Per-airframe sound is feasible and cheap at runtime (the cockpit
+  voices exactly one jet: load that airframe's bed(s) at battle start, class
+  default stays the fallback — no all-fleet layering, memory is trivial). The
+  refinement: the honest unit is the **engine type**, not the airframe — an
+  F4U and an F6F share one R-2800 and should sound alike, so the catalog is
+  per-engine (a `data/sounds/` family in the missiles'-as-data spirit) and
+  airframes *name* their engine's sound, the way they name their missiles.
+  Two delivery shapes: (a) an optional `EngineSound` field on `AircraftModel`
+  (the consistent data-driven home — but a Core touch; the field is audio-inert
+  and null-defaults, so the golden holds by construction, yet it crosses the
+  "frontend-only" line this track has kept); (b) a frontend-side airframe→sound
+  catalog (zero Core changes, but the mapping lives away from the airframe
+  data). The asset math improves with the engine grouping (distinct engines
+  ≪ 36 airframes); the Web bundle concern stays (ship a subset, or skip
+  samples on the web front-end). The rate-scaling gate applies per bed as
+  before — the hybrid shape survives intact.
 
 ## Track B — Graphics tier 1: lighting + atmosphere (renderer-internal; M, medium risk)
 
