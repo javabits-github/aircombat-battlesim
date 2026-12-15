@@ -3,6 +3,29 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **FL350-450 BVR measurement leg** (2026-12-14, `HighAltitudeBvrTests`). The question
+      that named it — "did the BVR tests run at 35,000-45,000 feet?" — answered **no**: the
+      canonical matrix deploys at 8,000/10,000 m with a 9,000 m engage point (~26-33k ft).
+      The new leg re-runs the F-16 vs MiG-29 matchup inside the band — 11,000 m (FL361) /
+      13,000 m (FL427) deployment, 12,000 m (FL394) engage point — deliberately *outside*
+      the canonical-matrix machinery (adding a sixth leg would re-derive every pin for a
+      measurement question): three Slow+Nightly tests (the PR gate stays lean; the nightly
+      run is the measurement loop) — same-seed determinism, the altitude-sensitivity
+      canary (the 8-10 km baseline vs the FL350-450 leg must fingerprint differently — the
+      radar-horizon / missile-energy / jet-drag couplings staying live at battle level),
+      and the exchange measurement. **First read (5 seeds, seed 1000):** the jets do not
+      hold the band to the first shot (the launcher sits at 8,441 m / ~27,700 ft — the
+      height trades for the launch geometry); Blue 16 / Red 3 kills (ratio 5.33, 5W/0L/0T,
+      2/5 decisive, median TTFK 348.3 s), gun kills dominate (12 of 16); AIM-120D Pk
+      0.09615 (52 shots — just under the 0.1 floor the canonical leg closes at 100 seeds),
+      AIM-9X 0.0625, R-27 dead at the band (37 shots, 0 damaging), R-73 1 damaging of 40.
+      The F-16's edge reads larger at altitude than the canonical 4.23, but n=5 is scatter
+      territory — a band would need the nightly seed count. Docs: validation.md's pointer +
+      TODO.md's backlog entry (the F-22 extension; the graduation question). **Verification:**
+      build 0 warnings; the three tests green — first run captured the measurements above,
+      and the final file state re-verified 3/3 (40 s) after the doc/assertion polish (a
+      mid-edit rebuild hit the host's SAC block, the known constraint; it cleared on retry).
+
 - [x] **W4 — Windows cockpit 3D chase view + terrain: the shared 3D-view kit + the
       MonoGame renderer** (2026-12-14). Phase 1 of the canonical 3D-view concept
       (`frontend-shared-core.md`), the shared library first per the two-consumer rule.

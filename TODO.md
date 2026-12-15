@@ -1267,6 +1267,14 @@ reshuffle any behavior change causes.
       settings screen grew an audio output picker (menu `O` / gamepad `B`, `audio.json` beside
       `bindings.json`); a device that dies mid-flight is rebuilt chosen→default, and no
       endpoint at all = a silent flight, not a crash. Fast suite 1,554 green; build 0 warnings.
+- [ ] **FL350-450 BVR measurement legs** — the F-16 vs MiG-29 leg landed 2026-12-14
+      (`HighAltitudeBvrTests`: 11,000/13,000 m deployment, 12,000 m engage point, Slow+Nightly —
+      the canonical matrix deploys at 8-10 km, ~26-33k ft, so the FL350-450 band was unmeasured).
+      First read (5 seeds): the F-16's edge reads 5.33 vs the canonical leg's 4.23 (n=5 scatter —
+      a band needs the nightly seed count), gun kills still dominate, the R-27 is dead at the band.
+      Natural extension: the F-22 vs Su-35 stealth-BVR leg at the same band (same shape, airframes
+      swap); then, if the character holds at the full seed count, derive bands and decide whether
+      it graduates into the matrix (a sixth leg = an epoch-boundary re-derivation).
 - [ ] **Unity 3D front-end** consuming AirCombat.Core (a separate effort from the web one; the
       terminal's `IScreen`/`IInput` seam from R12 is console-specific — a second front-end consumes
       the unified `AllEntities` view directly, as the web viewer does).

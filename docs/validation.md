@@ -36,6 +36,13 @@ loss mechanism is the ships' area-defence SAMs, and the mission metric is the
 ships-sunk rate). Definitions:
 `src/AirCombat.Core/Validation/CanonicalEngagements.cs`.
 
+> **Beyond the matrix:** the BVR legs deploy at 8,000/10,000 m (~26,000-33,000 ft) with a
+> 9,000 m engage point — the FL350-450 band is *not* what the matrix measures. A
+> non-canonical measurement leg does (`HighAltitudeBvrTests`, 2026-12-14: the F-16 vs
+> MiG-29 matchup at 11,000/13,000 m deployment + a 12,000 m engage point, Slow+Nightly,
+> structure-asserting + measuring, no bands/pins — a sixth matrix leg would be an
+> epoch-boundary re-derivation). Its first read and the F-22 extension are in TODO.md.
+
 ## Method
 
 - **Seeds.** Each engagement is run over 100 seeds (1000–1099); every battle is capped
