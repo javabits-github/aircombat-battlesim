@@ -24,7 +24,7 @@ noise stream stays honest, the golden moves only through the documented re-pin
 path, and anything that changes battle outcomes rides the review plan's epoch
 rules.
 
-**Status (2026-12-15): in progress — P0 landed, P1 next.** The user approved the
+**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 next.** The user approved the
 plan and the G-LOC fold-in (same day). **P0 (the twitch meter) landed:** the
 baseline is measured and pinned (table under P0) — CRR 58.28, saturation 22.1%,
 throttle/AB toggles 26.3/min, state transitions 1.04/min, lead jitter 90,006 m/s,
@@ -293,7 +293,7 @@ meter still shows ≥11 g flight after both.
 Sizing: XS ≤ 1 h, S ≤ half a day, M ≤ a day, L > a day. Hashes fill in as units
 land (the as-landed convention).
 
-### P0 — The twitch meter (test instrument) — S — **landed**
+### P0 — The twitch meter (test instrument) — S — **landed `64538a5`**
 
 A deterministic, test-only instrument that makes "twitchy" measurable — the same
 move the validation harness made for missile lethality. Pure observer: it changes
