@@ -84,13 +84,16 @@ The engine bed is the whole story; every other cue is era-neutral:
   more enum member if so).
 - **D3 — A prop bed for WWII airframes.** The roster spans 8 WWII props + 8
   cold-war jets + 20 modern; a jet bed under a Zero is as anachronistic as a
-  prop bed under an F-16. (a) Defer — jet bed only (this plan); (b) a
-  platform-side era-hint table (airframe name → prop/jet), the bridge loads the
-  matching bed at battle start — zero Core changes; (c) an optional
-  `engineClass` field on the `AircraftModel` JSON schema (data-driven, but
-  touches Core data). **Recommend (a) here; (b) is the natural follow-up unit
-  if you want era-correct props later** — (c) only if the hint table proves
-  brittle.
+  prop bed under an F-16. **Resolved 2026-12-14 (user: yes) — and better than
+  any sketch option: the field already exists.** `AircraftModel.Propeller`
+  (bool, added with T4.2a for the constant-power thrust branch) already marks
+  the airframe propeller- vs jet-driven, and the roster splits perfectly on it:
+  **8 props (all WWII) / 28 jets** — verified across `data/aircraft`. The
+  bridge reads the player's airframe's existing field at battle start: zero new
+  data, zero name tables, zero Core changes (the no-Core-code principle
+  survives — it only reads what the sim already carries). Props fold into
+  Track A as A2/A3; the old 110 Hz `Engine` buffer turns out to have been a
+  prop timbre all along — the new prop bed is its rightful descendant.
 - **D4 — MSAA + device reset.** 4× via `PresentationParameters.MultiSampleCount`;
   W5's `ApplyChanges` (TV toggle, menu↔flight) recreates the back buffer — GPU
   buffers may be invalidated on a device reset. **Recommend: implement, then
@@ -108,11 +111,12 @@ The engine bed is the whole story; every other cue is era-neutral:
   Track B first, then decide whether the geometry work is wanted (or whether
   different knobs — sun angle, fog density, palette — get most of the way).
 
-## Track A — Audio: the modern-jet engine bed (shared-first; S–M, low risk)
+## Track A — Audio: the engine bed — modern jet + era-correct props (shared-first; M, low risk)
 
-### A1 — The synth: roar + whine (`WaveformSynth`) — S
+### A1 — The synth: jet roar + whine (`WaveformSynth`) — S
 
-Two new loop buffers replacing `Engine` (retired — both callers are in-repo):
+Two new loop buffers replacing `Engine` (retired as the *jet* bed — both
+callers are in-repo; its timbre lives on in the prop bed, A2):
 
 - **`EngineRoar(sampleRate, seed)`** — the low body: deterministic LCG white
   noise (the `Wind` pattern) low-passed into a ~50–250 Hz rumble, with a slow
@@ -129,32 +133,53 @@ Two new loop buffers replacing `Engine` (retired — both callers are in-repo):
   frequency (zero-crossing rate ≈ 2·f/sampleRate), and the whine's dominant
   frequency is **> 1 kHz** — the explicit "not a WWII hum" pin.
 
-### A2 — The layers: enum + bridge curves (`CockpitAudioLayer`, `CockpitAudio`) — S–M
+### A2 — The synth: the prop bed (`WaveformSynth`) — S
 
-- **`CockpitAudioLayer.Engine` splits into `EngineRoar` + `EngineWhine`**
-  (both looped; `IsLoopLayer` updated; `CockpitMixer` itself is unchanged —
-  the loop machinery is generic). `CockpitCues` / `CockpitCueMapper`:
-  unchanged — `EngineThrottle` + `Afterburner` already carry everything the
-  curves need.
-- **`CockpitAudio`:** the ctor loads both buffers; `ApplyEngine` drives them
-  on two curves — roar: rate ≈ 0.85 → 1.25, gain 0.15 → 0.9 (+ the AB boost,
-  D2); whine: rate ≈ 0.7 → 1.6 (the steeper curve — the whine scales with RPM
-  while the roar doesn't), gain faint at idle → prominent at power. The exact
-  constants are tuning knobs, finalized by ear on real hardware (the plan's
-  hand-verification step).
+- **`EngineProp(sampleRate, seed)`** — the WWII piston + prop character, baked
+  into one loop buffer (the chop is timbre, not a playback parameter): the
+  low drone lineage of the old `Engine` buffer (a ~100 Hz saw/triangle body)
+  **plus** amplitude-modulated propeller chop (a ~10–20 Hz envelope over a
+  band-limited noise component — the piston-firing/blade-passing "putt-putt")
+  and a touch of exhaust roughness. One loopable buffer, edge-faded.
+- **Tests:** determinism, non-silence, loopable length, bounded samples — plus
+  the **chop pin**: a slow amplitude envelope of the buffer varies measurably
+  across its length (the AM is really in there), and the spectrum stays
+  low-dominant (a prop, not a whine).
+
+### A3 — The layers + per-airframe selection (`CockpitAudioLayer`, `CockpitAudio`) — S–M
+
+- **`CockpitAudioLayer.Engine` splits into `EngineRoar` + `EngineWhine` +
+  `EngineProp`** (all looped; `IsLoopLayer` updated; `CockpitMixer` itself is
+  unchanged — the loop machinery is generic). `CockpitCues` /
+  `CockpitCueMapper`: unchanged — `EngineThrottle` + `Afterburner` already
+  carry everything the curves need (props never light the AB cue — no AB in
+  the era-appropriate flight model).
+- **Selection (D3's payoff):** the bridge loads all three buffers at ctor; a
+  battle-start hook sets the engine class from the player's airframe's
+  **existing** `AircraftModel.Propeller` field (`CockpitGame` passes it where
+  it already calls `CockpitAudio.Start`). Zero new data, zero Core changes.
+- **`ApplyEngine` drives two curve sets:** jets — roar: rate ≈ 0.85 → 1.25,
+  gain 0.15 → 0.9 (+ the AB boost, D2); whine: rate ≈ 0.7 → 1.6 (the steeper
+  curve — the whine scales with RPM while the roar doesn't), gain faint at
+  idle → prominent at power. Props — the single bed: rate ≈ 0.85 → 1.35 (RPM),
+  gain 0.2 → 0.95, no AB branch. The exact constants are tuning knobs,
+  finalized by ear on real hardware (the plan's hand-verification step).
 - **Tests (`CockpitMixerTests`):** the new layers enforce the loop kind; the
   existing loop/one-shot contract is unchanged.
 
-### A3 — Docs + hand-verification — XS
+### A4 — Docs + hand-verification — XS
 
 CHANGELOG, `docs/status.md`, `frontend-shared-core.md` (the audio section),
 AGENTS.md (the shared-library row's synth description), this plan marked.
-**Hand-verification (yours):** idle → takeoff → AB sweep on the throttle —
-the spool should be audible (whine rising and growing), the AB should land as
-a deeper roar, and the RWR/wind layers should still sit correctly on top.
+**Hand-verification (yours), both eras:** (1) a modern jet — idle → takeoff →
+AB sweep on the throttle: the spool should be audible (whine rising and
+growing), the AB should land as a deeper roar, and the RWR/wind layers should
+still sit correctly on top; (2) a WWII scenario (the Zero or Bf 109) — the
+chug should read as a prop, distinct from the jet bed.
 
-**Verification:** build 0 warnings; fast suite green (+~10 tests); no Core
-code touched — the golden holds by construction.
+**Verification:** build 0 warnings; fast suite green (+~14 tests across the
+two synths + the layer contract); no Core code touched — the golden holds by
+construction.
 
 ## Track B — Graphics tier 1: lighting + atmosphere (renderer-internal; M, medium risk)
 
@@ -236,7 +261,8 @@ codebase's shape — the honest ceiling here is "good stylized".
 
 ## Execution order
 
-**A1 → A2 → A3** (audio first — the active complaint, contained, CI-coverable)
+**A1 → A2 → A3 → A4** (audio first — the active complaint, contained,
+CI-coverable; the hand-verification flies both eras)
 **→ B1 → B2 → B3 → B4 → B5 → B6** (graphics) **→ hand-verify → C?** (D6).
 
 A and B touch disjoint files and could land in either order or in parallel;
