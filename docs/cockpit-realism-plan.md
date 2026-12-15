@@ -200,6 +200,13 @@ hiss); the chop noise rides 0.35→0.40. Pins re-measured: chop swing 4.87→
 4.96×, low-band fraction 0.90→0.89 (still far above the 0.6 pin — the rasp's
 weight is the point).
 
+*Slow-chug amendment (hand-verification, 2026-12-14):* the chop read too fast —
+baked at 12 Hz, the bridge's rate scaling (0.85→1.35) put the perceived chug at
+10.2→16.2 Hz, a flutter where a piston's putt-putt reads slower and heavier.
+`PropChopHz` 12→8 (whole cycles per second — loop + envelope stay seamless;
+perceived range 6.8→10.8 Hz). The chop pin's shape is unchanged (the 20 ms
+window still sits inside one ~125 ms period); swing 4.96→5.00×.
+
 ### A3 — The layers + per-airframe selection (`CockpitAudioLayer`, `CockpitAudio`) — S–M — **landed 2026-12-14 (`826a10f`)**
 
 - **`CockpitAudioLayer.Engine` splits into `EngineRoar` + `EngineWhine` +

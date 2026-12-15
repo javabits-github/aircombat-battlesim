@@ -31,7 +31,7 @@ public static class WaveformSynth
     private const double RoarLevel = 0.5;          // the roar's peak level
     private const double WhineLevel = 0.4;         // the whine's peak level
     private const double PropBodyHz = 100.0;        // the prop drone's fundamental (a 50 Hz sub rides under it)
-    private const double PropChopHz = 12.0;         // the propeller's chop rate (whole cycles per second -> loopable)
+    private const double PropChopHz = 8.0;          // the propeller's chop rate (whole cycles per second -> loopable; hand-verification: 12 Hz read too fast, the bridge's rate scaling put the perceived chug at 10-16 Hz)
     private const double PropChopFloor = 0.2;       // the chop envelope's floor ...
     private const double PropChopDepth = 0.8;       // ... and depth (a sin-squared envelope spans 0.2..1.0 - a deep "putt-putt")
     private const double PropChopCutoffHz = 400.0;  // the chop noise's low-pass

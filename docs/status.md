@@ -473,6 +473,12 @@ sub 0.28, saw 0.40, triangle 0.24, throat 0.18 + 0.10); the **exhaust rasp doubl
 The 12 Hz putt-putt is unchanged. Pins re-measured: chop swing 4.87→4.96×, low-band 0.90→0.89
 (far above the 0.6 pin). Frontend.Shared 247 green; build 0 warnings.
 
+**The slower chug (landed 2026-12-14 — hand-verification feedback).** The prop noise cycle read
+too fast: the chop was baked at 12 Hz and the bridge's rate scaling (0.85→1.35) put the perceived
+chug at 10.2→16.2 Hz — a fast flutter. `PropChopHz` 12→8 (whole cycles per second — loop + envelope
+stay seamless; perceived range 6.8→10.8 Hz). The chop pin's shape is unchanged (20 ms window still
+inside one ~125 ms period); swing 4.96→5.00×. Frontend.Shared 247 green.
+
 ## Windows cockpit 3D chase view (W4, landed)
 
 The fourth unit of the Windows cockpit track (`windows-cockpit-takeover.md`, 2026-12-14) —

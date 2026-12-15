@@ -78,12 +78,12 @@ public class WaveformSynthTests
     [Fact]
     public void EngineProp_ChopsAudibly_AndStaysBassDominant()
     {
-        // The prop's character, both halves: the ~12 Hz chop envelope really modulates the bed's
+        // The prop's character, both halves: the ~8 Hz chop envelope really modulates the bed's
         // loudness (a windowed-RMS swing across the block - the window is deliberately well
         // inside one chop period so it can't average the envelope away), and the spectrum stays
         // bass-dominant (a prop drone, not a whine).
         var buf = WaveformSynth.EngineProp(sampleRate: 44100, durationSeconds: 1.0);
-        var swing = WindowedRmsSwing(buf, 882); // 20 ms windows; the chop period is ~83 ms
+        var swing = WindowedRmsSwing(buf, 882); // 20 ms windows; the chop period is ~125 ms
         Assert.True(swing > 2.5, $"the chop should modulate loudness (measured {swing:F2}x)");
         Assert.InRange(LowBandEnergyFraction(buf, 44100), 0.6, 1.0);
     }

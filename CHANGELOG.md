@@ -3,6 +3,14 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Track A follow-up — the slower prop chug (hand-verification)** (2026-12-14).
+      Third piece of flight feedback: the prop noise cycle read too fast. The chop was baked
+      at 12 Hz and the bridge's rate scaling (0.85→1.35) put the perceived chug at 10.2→16.2 Hz —
+      a fast flutter where a piston engine's putt-putt reads slower and heavier. `PropChopHz`
+      12→8 (whole cycles per second, so the loop + envelope stay seamless; perceived range now
+      6.8→10.8 Hz). The chop pin is unchanged in shape (the 20 ms window still sits well inside
+      one ~125 ms period); re-measured: swing 4.96→5.00×, low-band 0.89 unchanged. Build 0
+      warnings; Frontend.Shared 247 green. Frontend-only; no Core code touched.
 - [x] **Track A follow-up — the throaty prop bed (hand-verification)** (2026-12-14).
       Second piece of flight feedback: the props "should sound more throaty". The bed was a
       fairly clean 100 Hz drone + noise; throatiness lives in the exhaust's low-mids. Recipe

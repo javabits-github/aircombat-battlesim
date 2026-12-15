@@ -193,7 +193,9 @@ it per the W6 convention).
       the "choo choo" chug (wind's fade-to-zero loop seam + the crossfade's power dip + the roar's
       periodic sine → power-preserving crossfade, aperiodic wander, `ApplyEdgeFade` deleted) + the
       whine's demotion (gain 0.03→0.22, base 1.6 kHz) + the **throaty prop** (200/300 Hz throat
-      harmonics + a doubled, darker exhaust rasp). **Hand-verification iteration 2 is the
+      harmonics + a doubled, darker exhaust rasp) + the **slower chug** (PropChopHz 12→8 — the
+      bridge's rate scaling had put the perceived chug at 10-16 Hz, a flutter).
+      **Hand-verification iteration 2 is the
       user's:** the throttle sweep in a modern jet (spool audible, AB lands as a deeper roar) + the
       chug in a Zero/Bf 109 (now with throat).
 - [ ] **Track B — graphics tier 1** (next: sun + per-vertex normals, MSAA, vertex-color fog, sky

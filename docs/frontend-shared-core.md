@@ -152,7 +152,7 @@ Core work, built first on the Windows track (its W0); the iOS plan consumes it.)
 > amplitude wander, looped via a power-preserving tail-into-head crossfade) + `EngineWhine` (~2 kHz
 > blade-passing stack, zero-phase harmonics so the one-cycle buffer closes on zero — the tests pin
 > its dominant frequency > 1 kHz, the "not a WWII hum" pin) for jets, and `EngineProp` (a 100 Hz
-> drone + a baked-in ~12 Hz prop chop, later re-voiced throaty — 200/300 Hz throat harmonics +
+> drone + a baked-in prop chop (slowed 12→8 Hz on hand-verification feedback), re-voiced throaty — 200/300 Hz throat harmonics +
 > a doubled, darker exhaust rasp (hand-verification) — the era-correct bed, D3) for props; the noise beds
 > peak-normalize, so the bed balance is the mix weights' job. `CockpitAudioLayer` splits `Engine`
 > into the three (all looped; the mixer's machinery is generic and untouched); the Windows bridge
