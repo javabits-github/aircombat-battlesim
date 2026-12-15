@@ -24,9 +24,12 @@ noise stream stays honest, the golden moves only through the documented re-pin
 path, and anything that changes battle outcomes rides the review plan's epoch
 rules.
 
-**Status (2026-12-15): in progress — P0 building.** The user approved the plan and
-the G-LOC fold-in (same day). D1–D5 stand as recommended (no overrides — flag any
-before P1 lands; P0 needs none). D6 recommends leaving the 13 g ceiling alone
+**Status (2026-12-15): in progress — P0 landed, P1 next.** The user approved the
+plan and the G-LOC fold-in (same day). **P0 (the twitch meter) landed:** the
+baseline is measured and pinned (table under P0) — CRR 58.28, saturation 22.1%,
+throttle/AB toggles 26.3/min, state transitions 1.04/min, lead jitter 90,006 m/s,
+G-LOC 54.1/100 aircraft-min. D1–D5 stand as recommended (no overrides — flag any
+before P1 lands; P0 needed none). D6 recommends leaving the 13 g ceiling alone
 until P2+P6 are measured. The G-LOC findings below came from a per-tick instrumented
 probe over 15 canonical battles (scratch harness, reproducible on request).
 
@@ -290,20 +293,21 @@ meter still shows ≥11 g flight after both.
 Sizing: XS ≤ 1 h, S ≤ half a day, M ≤ a day, L > a day. Hashes fill in as units
 land (the as-landed convention).
 
-### P0 — The twitch meter (test instrument) — S — **building**
+### P0 — The twitch meter (test instrument) — S — **landed**
 
 A deterministic, test-only instrument that makes "twitchy" measurable — the same
 move the validation harness made for missile lethality. Pure observer: it changes
 no behavior, so **the golden does not move** and this lands immediately, before
 anything else.
 
-- **Where:** `tests/AirCombat.Core.Tests/PilotTwitchTests.cs` (+ a small meter
-  helper in the test project). Fast category — it must run on every commit for
-  per-unit attribution (target: the canonical Modern matchup, ~8k ticks, seconds
-  of wall time; if the timing is tight, drop the tick count rather than tag it
-  Slow).
+- **Where:** `tests/AirCombat.Core.Tests/PilotTwitchTests.cs` + the meter helper
+  `tests/AirCombat.Core.Tests/PilotTwitchMeter.cs`. Fast category — it runs on
+  every commit for per-unit attribution (the canonical Modern matchup, 3 seeds ×
+  8k ticks; as landed it measures ~32 s wall — heavier than the "seconds" target,
+  so if the suite timing ever becomes the bottleneck, the tick count is the knob,
+  not the category).
 - **Metrics, sampled per tick from the live pilots** (`Pilot.TurnCommand` /
-  `ClimbCommand` / `State` are publicly readable; the throttle/AB are on the
+  `State` / `TargetId` are publicly readable; the throttle/AB are on the
   aircraft):
   - **CRR — command reversal rate:** sign changes of `TurnCommand` per
     aircraft-minute, ignoring |cmd| < 0.05 rad/s (near-zero chatter is not twitch).
@@ -313,25 +317,36 @@ anything else.
   - **State-transition rate:** `Pilot.State` changes per aircraft-minute.
   - **Lead jitter:** RMS tick-to-tick movement of a harness-computed intercept
     point (same formula as `InterceptPoint`, off the public contact estimates),
-    in m/s — the L3 symptom, measured from outside.
+    in m/s — the L3 symptom, measured from outside; only consecutive samples of
+    the *same* held target count (a target switch is a decision, not a twitch).
   - **G-LOC rate:** blackouts per battle and per 100 aircraft-minutes (counted
     from the sim's own "blacks out (G-LOC)" events) — the felt metric the G-LOC
-    probe established (38/100 aircraft-min in the Modern leg at baseline). The
-    probe's exposure reconstruction stays a scratch tool; the meter counts events.
-- **Output:** the baseline numbers are recorded in this document (a table under
-  P0 below, filled at landing) and pinned as ceilings with headroom, so every
-  later unit's commit shows the meter falling — and can't regress it silently.
-- **Verification:** build 0 warnings; fast suite green; golden byte-identical
-  (observer by construction — a moved golden here is a leak).
+    probe established. The probe's exposure reconstruction stays a scratch tool;
+    the meter counts events.
+- **Output:** the baseline numbers are recorded below and pinned as ceilings in
+  `PilotTwitchTests.Ceilings` with a few percent of headroom — the metrics are
+  deterministic, so the ceilings are true upper bounds: a unit that improves the
+  twitch stays under, one that regresses fails. Each behavior-changing unit
+  tightens the ceilings it moves, from the measured value, in the same commit.
+- **Verification (as landed):** build 0 warnings; fast suite green; golden
+  byte-identical (observer by construction — a moved golden here is a leak).
 
-| Metric (baseline, canonical Modern matchup) | Value |
+| Metric (baseline: canonical Modern matchup, seeds 1000–1002, 8k ticks each, 819 aircraft-min) | Value |
 |---|---|
-| CRR (reversals / aircraft-minute) | *(filled at landing)* |
-| Saturation rate | *(filled at landing)* |
-| Throttle/AB toggles per aircraft-minute | *(filled at landing)* |
-| State transitions per aircraft-minute | *(filled at landing)* |
-| Lead jitter (m/s RMS) | *(filled at landing)* |
-| G-LOC blackouts per battle / per 100 aircraft-min | *(filled at landing)* |
+| CRR (reversals / aircraft-minute) | **58.28** (~1 reversal per second) |
+| Saturation rate | **22.11%** of airborne ticks at the MaxTurn rail |
+| Throttle/AB toggles per aircraft-minute | **26.27** (a pop every ~2.3 s) |
+| State transitions per aircraft-minute | **1.036** (the state machine is calm — L5 is minor) |
+| Lead jitter (m/s RMS) | **90,006** (the lead point jumps ~9 km *per tick* — L3's noise amplification, measured) |
+| G-LOC blackouts per battle / per 100 aircraft-min | **~148 / battle; 54.08** per 100 aircraft-min (443 blackouts in 3 battles) |
+
+Reading of the baseline: the two load-bearing symptoms are CRR + saturation (the
+limit cycle is real and large — a fifth of all airborne time is a saturated
+command) and lead jitter (the setpoint is noise amplified by tens of seconds).
+State transitions are near 1/min — the reaction gate already holds the decisions,
+so P4's conditional scope stays conditional. G-LOC at 54/100 aircraft-min in the
+combat-focused window (the probe's wider full-battle window measured 38) — the
+meter's tighter window is the conservative guard.
 
 ### P1 — Track filter stabilization (L2; D1, D5) — M — **proposed**
 
@@ -477,9 +492,10 @@ informational until P5 closes the boundary.
   escalation path (D1b, P3, P4) is evidence-based, not optional); saturation rate
   near zero in pursuit; throttle/AB toggles near zero; lead jitter down an order
   of magnitude.
-- **G-LOC:** blackouts per 100 aircraft-minutes down from the 38 baseline by a
-  large factor (P2+P6; the meter's counter is the guard); no meter-set battle
-  above a pinned ceiling.
+- **G-LOC:** blackouts per 100 aircraft-minutes down from the meter's pinned
+  baseline (54.08/100 aircraft-min on the combat-focused window; the wider probe
+  read 38) by a large factor (P2+P6; the meter's counter is the guard); no
+  meter-set battle above a pinned ceiling.
 - **Responsiveness held:** weapon-on-target time in the canonical matchup stays
   inside its band (the matrix says so at P5 — smoother is not the same as
   slower).
