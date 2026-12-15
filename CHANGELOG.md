@@ -3,6 +3,37 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **W6 — Windows cockpit interior: first-person view, chase ↔ cockpit switchable** (2026-12-14).
+      The M5b analogue, shared library first per the two-consumer rule (13 new tests, 228 → 241
+      project total): `JetBasis` + `JetAttitude.FromAngles` — the jet's attitude basis lifted out
+      of the W4 renderer (one derivation both views ride, and iOS M5a/M5b will need the identical
+      basis) — and `CockpitPose` + `CockpitCamera.Pose`, the rigid first-person attachment (the
+      eye rides the jet's basis: sight line = the nose, up axis = the canopy, so the view rolls
+      with the jet; the shared `EyeOffsetLocal` (0, 0.8, 3.0) is the one constant both frontends
+      frame their interior around). **The latent W4 bug found + fixed** while lifting the math:
+      `ChaseCamera.ForwardFrom` (and the renderer's local copy) had the forward vector's Y and Z
+      components **swapped** — level north flight pointed the nose straight *up* (`Aircraft.
+      Velocity` is the ground truth: `FromHeading(heading) * speed + (0, 0, climb)`, so level
+      north is +Y). The view had never been runtime-verified (SAC), so nothing else rode the
+      wrong numbers; the corrected formula now lives at the single source both the basis and the
+      chase camera ride, pinned by the shared tests. **The renderer:** `View3D.DrawCockpit` — the
+      eye + rolled sight line + a 0.3 m near plane (the chase view's 2 m would clip the interior),
+      the procedural cockpit interior (instrument panel with three MFD screens + the HUD combing
+      glass, glareshield, canopy bow + side rails, consoles, stick + throttle, floor — open quads
+      in a fixed palette, built once in jet-local space, placed by the jet's world matrix; the
+      no-asset-pipeline convention holds: no textures, no 3D text), the terrain patch + contact
+      darts + streaks unchanged, and the exterior jet model dropped (the camera is inside it).
+      `RasterizerState` is now explicitly `CullMode.None` — the W4 "both sides read" comment was
+      never real (MonoGame culls back faces by default) and the open-quads interior needs it.
+      **The wiring:** **F** / **Select** toggles chase ↔ cockpit in-flight (both free — Select is
+      unbound in the XInput default profile); like TV mode it forces the 3D view on, **V** still
+      toggles the whole view, and the mode is **not** gated on TV mode — the TV picture is
+      switchable chase ↔ cockpit (the plan's "W5's TV view becomes switchable"; the second-screen
+      plumbing is untouched). **Verification:** build 0 warnings; the fast suite 1,633 green (the
+      13 new shared tests included); the cockpit framing + the corrected basis are the
+      hand-verification (launch, press **F**, roll) — not runnable on this host (SAC), so the
+      platform glue stands compile-verified like W1–W5. No Core code touched: the golden holds by
+      construction.
 - [x] **W5 — Windows cockpit second screen: 3D on the TV, HUD on the desktop** (2026-12-14).
       Decision #5's mechanism, exactly as scoped: one **borderless window spanning desktop+TV**
       with two viewports — the HUD holds the desktop monitor's region, the 3D chase view the TV's,

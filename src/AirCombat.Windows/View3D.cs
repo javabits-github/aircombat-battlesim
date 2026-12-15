@@ -26,11 +26,15 @@ namespace AirCombat.Windows;
 /// <para><b>Coordinates:</b> the sim is right-handed (X = east, Y = north, Z = up, heading 0 =
 /// north clockwise); MonoGame is left-handed with +Y up and +Z forward. The mapping is
 /// <c>(simX, simY, simZ) -> (mgX = east, mgY = up, mgZ = north)</c>, so north is "into the
-/// screen" and east is "right" - the chase camera looks where the jet flies. Roll sign: the
-/// sim's + roll is right-wing-down; the basis below swings the right wing toward -up with +
-/// roll (verified against the level-flight case: a 90° roll points the right wing straight
-/// down and the canopy to the right - this host cannot render, so the sign is pinned by the
-/// derivation in <see cref="JetBasis"/>).</para>
+/// screen" and east is "right" - the chase camera looks where the jet flies. The jet's attitude
+/// basis (roll + = right-wing-down, canopy swings right; W6: the shared <see
+/// cref="JetAttitude"/> owns the derivation, which corrected the W4 local copy's swapped Y/Z
+/// forward) is mapped to MG space by <see cref="JetBasis"/>.</para>
+///
+/// <para><b>The two cameras (W6):</b> <see cref="Draw"/> is the external chase view (the world-up
+/// camera, the W4 picture); <see cref="DrawCockpit"/> is the first-person view (the eye rides the
+/// jet's attitude - the view rolls with the jet - over the procedural cockpit interior). Both
+/// draw the same honest picture: the terrain patch, the contact darts, the streaks.</para>
 /// </summary>
 internal sealed class View3D : IDisposable
 {
@@ -45,7 +49,9 @@ internal sealed class View3D : IDisposable
     private const double DartRadius = 18.0;     // the contact dart's half-size (m) - a readable dot at a few km
     private const float FieldOfView = 1.05f;    // ~60 degrees
     private const float NearPlane = 2.0f;
+    private const float CockpitNearPlane = 0.3f; // the cockpit geometry sits 0.5-1.6 m from the eye (W6)
     private const float FarPlane = 40_000.0f;   // covers the patch (24 km out) with margin
+    private const int CockpitMaxVertices = 256; // the procedural interior (built once, local space)
 
     private static readonly Color JetBlue = new(120, 150, 200);
     private static readonly Color JetRed = new(200, 120, 110);
@@ -58,10 +64,20 @@ internal sealed class View3D : IDisposable
     private static readonly Color UnknownMark = new(255, 200, 90);
     private static readonly Color NeutralMark = new(235, 235, 235);
 
+    // The cockpit interior (W6): a fixed palette - the interior is the same airframe whichever
+    // faction flies it (no per-faction tinting inside the cockpit).
+    private static readonly Color CockpitPanel = new(40, 44, 52);
+    private static readonly Color CockpitShell = new(52, 55, 64);
+    private static readonly Color CockpitStrut = new(78, 82, 92);
+    private static readonly Color CockpitStick = new(64, 66, 76);
+    private static readonly Color MfdGlow = new(88, 155, 108);
+    private static readonly Color HudGlass = new(128, 188, 198);
+
     // --- The device state -----------------------------------------------------------------------
 
     private readonly GraphicsDevice _device;
     private readonly BasicEffect _effect;
+    private readonly RasterizerState _cullNone;   // both sides read: the flat panels + the cockpit interior (W6)
 
     private readonly VertexBuffer _terrainBuffer;   // rebuilt when the patch origin moves (world-anchored)
     private readonly IndexBuffer _terrainIndices;   // static: the patch's triangle topology never changes
@@ -73,6 +89,10 @@ internal sealed class View3D : IDisposable
 
     private readonly VertexBuffer _streakBuffer;    // rebuilt every frame: tracers / missiles in view
     private readonly VertexPositionColor[] _streakVerts;
+
+    private readonly VertexBuffer _cockpitBuffer;   // built once (W6): the cockpit interior, jet-local space
+    private readonly VertexPositionColor[] _cockpitVerts;
+    private int _cockpitVertexCount;
 
     private double _patchOriginX = double.NaN;      // the snapped patch origin (NaN = never built)
     private double _patchOriginY;
@@ -88,6 +108,12 @@ internal sealed class View3D : IDisposable
             TextureEnabled = false,
         };
 
+        // Both sides read: the interior is open quads (panel, shelf, rails, consoles) and the W4
+        // airframe is flat panels - the device default (CullCounterClockwiseFace) would eat half
+        // of them depending on winding. The scene is small; the extra fill is noise. Set per
+        // frame (a redundant set is a no-op) so any device state reset cannot lose it.
+        _cullNone = new RasterizerState { CullMode = CullMode.None, FillMode = FillMode.Solid };
+
         var terrainCount = (PatchCells + 1) * (PatchCells + 1);
         _terrainVerts = new VertexPositionColor[terrainCount];
         _terrainBuffer = new VertexBuffer(device, typeof(VertexPositionColor), terrainCount, BufferUsage.WriteOnly);
@@ -100,6 +126,10 @@ internal sealed class View3D : IDisposable
 
         _streakVerts = new VertexPositionColor[512];
         _streakBuffer = new VertexBuffer(device, typeof(VertexPositionColor), _streakVerts.Length, BufferUsage.WriteOnly);
+
+        _cockpitVerts = new VertexPositionColor[CockpitMaxVertices];
+        _cockpitBuffer = new VertexBuffer(device, typeof(VertexPositionColor), _cockpitVerts.Length, BufferUsage.WriteOnly);
+        BuildCockpitModel();
     }
 
     // --- The frame ------------------------------------------------------------------------------
@@ -118,6 +148,8 @@ internal sealed class View3D : IDisposable
         _effect.View = view;
         _effect.Projection = projection;
         _effect.World = Matrix.Identity; // every buffer carries world-space vertices
+
+        _device.RasterizerState = _cullNone; // both sides read (the W4 convention, now real)
 
         EnsureTerrain(sim, cameraPos);
 
@@ -148,6 +180,87 @@ internal sealed class View3D : IDisposable
                 _device.SetVertexBuffer(_streakBuffer);
                 _device.DrawPrimitives(PrimitiveType.LineList, 0, streakCount / 2);
             }
+        }
+    }
+
+    /// <summary>
+    /// Draws one cockpit frame (W6 - the first-person view): the camera rides the jet's attitude
+    /// (the shared <see cref="CockpitCamera"/>: the eye sits at <see
+    /// cref="CockpitCamera.EyeOffsetLocal"/>, the sight line is the nose, the up axis is the
+    /// canopy - the view rolls with the jet, the chase camera's world-up design aside), over the
+    /// same terrain patch + honest contact darts + streaks the chase view draws. The player jet's
+    /// exterior model is not drawn (the camera is inside it): the procedural cockpit interior
+    /// takes its place - instrument panel, canopy bow + rails, consoles, stick + throttle - all
+    /// jet-local geometry placed by the jet's world matrix (the basis maps local -> world; the
+    /// buffer is built once, no per-frame rebuild). The near plane drops to <see
+    /// cref="CockpitNearPlane"/> (the chase view's 2 m would clip the interior).
+    /// </summary>
+    public void DrawCockpit(ViewFrame frame, BattleSimulation sim, float aspectRatio)
+    {
+        var basis = JetAttitude.FromAngles(frame.HeadingRad, frame.PitchRad, frame.RollRad);
+        var pose = CockpitCamera.Pose(frame.PlayerPos, frame.HeadingRad, frame.PitchRad, frame.RollRad);
+
+        var eye = ToMG(pose.Position);
+        var view = Matrix.CreateLookAt(eye, eye + ToMG(pose.Forward), ToMG(pose.Up));
+        var projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, aspectRatio, CockpitNearPlane, FarPlane);
+
+        _effect.View = view;
+        _effect.Projection = projection;
+
+        // The jet's world matrix: the basis vectors are the matrix's rows (MonoGame's row-vector
+        // convention - Vector3.Transform(v, world) maps jet-local -> world), the last row the
+        // jet's position. The interior's vertices are local; the world matrix places them.
+        var r = ToMG(basis.Right);
+        var u = ToMG(basis.Up);
+        var f = ToMG(basis.Forward);
+        var p = ToMG(frame.PlayerPos);
+        var jetWorld = new Matrix(
+            r.X, r.Y, r.Z, 0.0f,
+            u.X, u.Y, u.Z, 0.0f,
+            f.X, f.Y, f.Z, 0.0f,
+            p.X, p.Y, p.Z, 1.0f);
+
+        _device.RasterizerState = _cullNone; // both sides read (the interior is open quads)
+
+        EnsureTerrain(sim, frame.PlayerPos); // the patch anchors on the jet (the camera rides it)
+
+        var dartCount = BuildDarts(frame);
+        var streakCount = BuildStreaks(sim, frame.PlayerPos);
+
+        // The world-space geometry first (terrain, darts, streaks), then the interior under the
+        // jet's world matrix - each group re-applies the pass with its own matrix (BasicEffect
+        // pushes the matrices on Apply; the depth buffer sorts the rest).
+        _effect.World = Matrix.Identity;
+        foreach (var pass in _effect.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+
+            _device.SetVertexBuffer(_terrainBuffer);
+            _device.Indices = _terrainIndices;
+            _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, PatchCells * PatchCells * 2);
+
+            if (dartCount > 0)
+            {
+                _modelBuffer.SetData(_modelVerts, 0, dartCount);
+                _device.SetVertexBuffer(_modelBuffer);
+                _device.DrawPrimitives(PrimitiveType.TriangleList, 0, dartCount / 3);
+            }
+
+            if (streakCount > 0)
+            {
+                _streakBuffer.SetData(_streakVerts, 0, streakCount);
+                _device.SetVertexBuffer(_streakBuffer);
+                _device.DrawPrimitives(PrimitiveType.LineList, 0, streakCount / 2);
+            }
+        }
+
+        _effect.World = jetWorld;
+        foreach (var pass in _effect.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+
+            _device.SetVertexBuffer(_cockpitBuffer);
+            _device.DrawPrimitives(PrimitiveType.TriangleList, 0, _cockpitVertexCount / 3);
         }
     }
 
@@ -238,7 +351,16 @@ internal sealed class View3D : IDisposable
     private int BuildModels(ViewFrame frame, Faction playerFaction)
     {
         var count = AppendJet(0, frame, playerFaction);
+        return AppendDarts(count, frame);
+    }
 
+    /// <summary>The darts alone (W6's cockpit view: the player jet's exterior is not drawn - the
+    /// camera is inside it - so the contact picture stands on its own).</summary>
+    private int BuildDarts(ViewFrame frame) => AppendDarts(0, frame);
+
+    private int AppendDarts(int start, ViewFrame frame)
+    {
+        var count = start;
         foreach (var contact in frame.Contacts)
         {
             if (count + DartVertices > _modelVerts.Length)
@@ -406,34 +528,120 @@ internal sealed class View3D : IDisposable
         }
     }
 
+    // --- The cockpit interior (W6) -------------------------------------------------------------------------
+
+    /// <summary>
+    /// Builds the cockpit interior once, in jet-local space (+X = right, +Y = canopy up, +Z =
+    /// nose - the same frame <see cref="JetBasis"/> maps): the instrument panel (tilted toward
+    /// the pilot, three MFD screens + the HUD combing glass on it), the glareshield, the canopy
+    /// bow + side rails, the side consoles with the stick (right) + throttle (left), and the
+    /// floor. All open quads in a fixed palette (the no-asset-pipeline convention: no textures,
+    /// no 3D text - the MFDs are glow rectangles, not readouts), drawn under the jet's world
+    /// matrix. The eye sits at <see cref="CockpitCamera.EyeOffsetLocal"/> (0, 0.8, 3.0) - the
+    /// panel reads at the bottom of the frame, the canopy bow above the sight line, the rails at
+    /// the frame's edges.
+    /// </summary>
+    private void BuildCockpitModel()
+    {
+        var count = 0;
+
+        // The instrument panel: tilted back toward the pilot (bottom edge farther forward).
+        Quad(new Vector3(-0.55f, -0.30f, 4.60f), new Vector3(0.55f, -0.30f, 4.60f),
+             new Vector3(0.55f, 0.35f, 4.30f), new Vector3(-0.55f, 0.35f, 4.30f), CockpitPanel);
+
+        // The three MFD screens, sitting on the panel's tilt.
+        Mfd(-0.48f, -0.16f);
+        Mfd(-0.13f, 0.13f);
+        Mfd(0.16f, 0.48f);
+
+        // The HUD combing glass: the pale strip above the panel's center (the real HUD picture
+        // stays on the HUD view - this is the glass it would project onto).
+        Quad(new Vector3(-0.10f, 0.32f, 4.32f), new Vector3(0.10f, 0.32f, 4.32f),
+             new Vector3(0.10f, 0.55f, 4.18f), new Vector3(-0.10f, 0.55f, 4.18f), HudGlass);
+
+        // The glareshield: the shelf over the panel (shades the screens, reads as a dark band).
+        Quad(new Vector3(-0.55f, 0.42f, 4.28f), new Vector3(0.55f, 0.42f, 4.28f),
+             new Vector3(0.55f, 0.42f, 4.62f), new Vector3(-0.55f, 0.42f, 4.62f), CockpitPanel);
+
+        // The canopy bow: the center strut (shelf to crown) + the two side bows.
+        Quad(new Vector3(-0.03f, 0.42f, 4.30f), new Vector3(0.03f, 0.42f, 4.30f),
+             new Vector3(0.03f, 1.32f, 4.05f), new Vector3(-0.03f, 1.32f, 4.05f), CockpitStrut);
+        SideBow(0.52f);
+        SideBow(-0.52f);
+
+        // The canopy side rails: the sills running aft from the bow (they pass the eye and frame
+        // the picture at the edges).
+        SideRail(0.55f);
+        SideRail(-0.55f);
+
+        // The side consoles (top faces) + the stick (right) + the throttle (left).
+        Console(0.50f, 0.80f);
+        Console(-0.80f, -0.50f);
+        Quad(new Vector3(0.395f, -0.38f, 3.45f), new Vector3(0.445f, -0.38f, 3.45f),
+             new Vector3(0.445f, -0.02f, 3.52f), new Vector3(0.395f, -0.02f, 3.52f), CockpitStick);
+        Quad(new Vector3(0.375f, -0.02f, 3.50f), new Vector3(0.465f, -0.02f, 3.50f),
+             new Vector3(0.465f, 0.18f, 3.58f), new Vector3(0.375f, 0.18f, 3.58f), CockpitStick);
+        Quad(new Vector3(-0.445f, -0.38f, 3.35f), new Vector3(-0.395f, -0.38f, 3.35f),
+             new Vector3(-0.395f, -0.05f, 3.42f), new Vector3(-0.445f, -0.05f, 3.42f), CockpitStick);
+        Quad(new Vector3(-0.465f, -0.05f, 3.40f), new Vector3(-0.375f, -0.05f, 3.40f),
+             new Vector3(-0.375f, 0.12f, 3.46f), new Vector3(-0.465f, 0.12f, 3.46f), CockpitStick);
+
+        // The floor (1.55 m below the eye - reads at the bottom of the frame).
+        Quad(new Vector3(-0.60f, -0.80f, 2.20f), new Vector3(0.60f, -0.80f, 2.20f),
+             new Vector3(0.60f, -0.80f, 4.60f), new Vector3(-0.60f, -0.80f, 4.60f), CockpitShell);
+
+        _cockpitVertexCount = count;
+        _cockpitBuffer.SetData(_cockpitVerts, 0, count);
+
+        void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
+        {
+            _cockpitVerts[count++] = new VertexPositionColor(a, color);
+            _cockpitVerts[count++] = new VertexPositionColor(b, color);
+            _cockpitVerts[count++] = new VertexPositionColor(c, color);
+            _cockpitVerts[count++] = new VertexPositionColor(a, color);
+            _cockpitVerts[count++] = new VertexPositionColor(c, color);
+            _cockpitVerts[count++] = new VertexPositionColor(d, color);
+        }
+
+        void Mfd(float x0, float x1) =>
+            Quad(new Vector3(x0, -0.22f, 4.56f), new Vector3(x1, -0.22f, 4.56f),
+                 new Vector3(x1, 0.27f, 4.26f), new Vector3(x0, 0.27f, 4.26f), MfdGlow);
+
+        void SideBow(float xb)
+        {
+            var xt = xb + Math.Sign(xb) * 0.20f;
+            Quad(new Vector3(xb - 0.02f, 0.42f, 4.28f), new Vector3(xb + 0.02f, 0.42f, 4.28f),
+                 new Vector3(xt + 0.02f, 1.08f, 4.00f), new Vector3(xt - 0.02f, 1.08f, 4.00f),
+                 CockpitStrut);
+        }
+
+        void SideRail(float x)
+        {
+            var o = Math.Sign(x) * 0.05f;
+            Quad(new Vector3(x, 0.30f, 4.30f), new Vector3(x + o, 0.30f, 4.30f),
+                 new Vector3(x + o * 2.4f, 0.48f, 2.30f), new Vector3(x + o * 1.4f, 0.48f, 2.30f),
+                 CockpitStrut);
+        }
+
+        void Console(float x0, float x1) =>
+            Quad(new Vector3(x0, -0.38f, 2.30f), new Vector3(x1, -0.38f, 2.30f),
+                 new Vector3(x1, -0.38f, 4.55f), new Vector3(x0, -0.38f, 4.55f),
+                 CockpitShell);
+    }
+
     // --- The orientation + color math -----------------------------------------------------------
 
     /// <summary>
-    /// The jet's attitude as an MG-space basis. Sim space is right-handed (X = east, Y = north,
-    /// Z = up); the forward vector rides heading (0 = north, clockwise) + pitch (+ = nose up),
-    /// the level right wing is (cos h, -sin h, 0), and up = right x forward. Roll (+ = right
-    /// wing down, the sim's Bank + RollAttitude convention) rotates both about the flight axis
-    /// by Rodrigues' formula: right' = right cos r + (f x right) sin r, and f x right = -up, so
-    /// + roll swings the right wing toward -up - right wing down, as the sim means it. The
-    /// result maps to MG space (east, up, north).
+    /// The jet's attitude as an MG-space basis: the shared <see cref="JetAttitude"/> owns the
+    /// derivation (W6 - one source for both views; it carries the corrected forward formula, the
+    /// W4 local copy having had its Y and Z components swapped), and the mapping to MG space
+    /// (east, up, north) is the platform's.
     /// </summary>
     private static (Vector3 Right, Vector3 Up, Vector3 Forward) JetBasis(double heading, double pitch, double roll)
     {
-        var cosPitch = Math.Cos(pitch);
-        var forward = new Vec3(Math.Sin(heading) * cosPitch, Math.Sin(pitch), Math.Cos(heading) * cosPitch);
-        var right = new Vec3(Math.Cos(heading), -Math.Sin(heading), 0);
-        var up = Cross(right, forward); // east x north = up at heading 0, level
-
-        var cosRoll = Math.Cos(roll);
-        var sinRoll = Math.Sin(roll);
-        var rolledRight = right * cosRoll + Cross(forward, right) * sinRoll; // f x r = -up: the wing drops with + roll
-        var rolledUp = up * cosRoll + Cross(forward, up) * sinRoll;
-
-        return (ToMG(rolledRight), ToMG(rolledUp), ToMG(forward));
+        var basis = JetAttitude.FromAngles(heading, pitch, roll);
+        return (ToMG(basis.Right), ToMG(basis.Up), ToMG(basis.Forward));
     }
-
-    private static Vec3 Cross(Vec3 a, Vec3 b) =>
-        new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
 
     /// <summary>The sim's (east, north, up) -> MonoGame's (east, up, north).</summary>
     private static Vector3 ToMG(Vec3 v) => new((float)v.X, (float)v.Z, (float)v.Y);
@@ -455,10 +663,12 @@ internal sealed class View3D : IDisposable
     public void Dispose()
     {
         _effect.Dispose();
+        _cullNone.Dispose();
         _terrainBuffer.Dispose();
         _terrainIndices.Dispose();
         _modelBuffer.Dispose();
         _streakBuffer.Dispose();
+        _cockpitBuffer.Dispose();
         GC.SuppressFinalize(this);
     }
 }

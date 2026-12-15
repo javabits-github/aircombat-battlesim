@@ -93,12 +93,17 @@ public sealed class ChaseCamera
     /// <summary>
     /// The jet's flight-direction vector from its heading + pitch (radians; heading 0 = north,
     /// clockwise; pitch + = nose up). The single source for "where the nose points" - the
-    /// camera's lead point and the 3D view's model orientation both ride it.
+    /// camera's lead point, the 3D view's model orientation, and the shared <see
+    /// cref="JetAttitude"/> basis all ride it. The formula matches <see
+    /// cref="AirCombat.Core.Air.Aircraft.Velocity"/> (horizontal (sin h, cos h, 0) scaled by
+    /// cos pitch, vertical sin pitch): X = east, Y = north, Z = up - level north flight points
+    /// straight north (+Y). (W6 fixed the latent W4 bug: the Y and Z components were swapped,
+    /// so level flight pointed the nose straight up.)
     /// </summary>
     public static Vec3 ForwardFrom(double headingRad, double pitchRad)
     {
         var cosPitch = Math.Cos(pitchRad);
-        return new Vec3(Math.Sin(headingRad) * cosPitch, Math.Sin(pitchRad), Math.Cos(headingRad) * cosPitch);
+        return new Vec3(Math.Sin(headingRad) * cosPitch, Math.Cos(headingRad) * cosPitch, Math.Sin(pitchRad));
     }
 
     // --- The slot geometry ---------------------------------------------------------------------

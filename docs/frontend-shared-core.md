@@ -136,7 +136,16 @@ Core work, built first on the Windows track (its W0); the iOS plan consumes it.)
 > system default — decision #6; 27 tests, 201 → 228). The Windows glue applies the plan (one
 > borderless window spanning desktop+TV, two viewports — decision #5's mechanism); an iOS bridge
 > would ride the same core (M6's AirPlay route is the remaining second-screen milestone).
-> Still pending per the plans: `TerrainSurface` (the heightmap rendering math).
+> **Landed (2026-12-14 — Windows W6): the 3D kit's camera pair.** `JetBasis` + `JetAttitude.
+> FromAngles` — the jet's attitude basis lifted out of the W4 renderer (one derivation both views
+> ride; it carries the corrected forward formula — the W4 local copy had its Y and Z components
+> swapped, level north flight pointed the nose straight up; `ChaseCamera.ForwardFrom` is fixed to
+> match `Aircraft.Velocity`) — and `CockpitPose` + `CockpitCamera.Pose`, the rigid first-person
+> attachment (the eye rides the jet's basis, so the view rolls with the jet; the shared
+> `EyeOffsetLocal` is the one constant both frontends frame their interior around; 13 tests,
+> 228 → 241). Windows renders the interior (`View3D.DrawCockpit`, **F** / **Select** toggles
+> chase ↔ cockpit); iOS M5b rides the same basis + eye offset (the 3D-view concept section above
+> carries the full record).
 
 - **Location:** `src/AirCombat.Frontend.Shared` — a plain `net10.0` library,
   in `AirCombat.slnx`, Linux-CI-covered, built under `TreatWarningsAsErrors`
@@ -238,7 +247,21 @@ is the reference; a change to this list applies to both frontends.
 - **Phase 2:** cockpit interior (canopy/instruments, first-person). The view
   becomes switchable (chase ↔ cockpit); nothing downstream — the iOS stream
   pipeline or the Windows second-screen plumbing — cares which camera feeds
-  it.
+  it. **Landed 2026-12-14 (Windows W6):** the shared side is `JetBasis` +
+  `JetAttitude.FromAngles` — the jet's attitude basis lifted out of the W4
+  renderer (one derivation both views ride; it also carries the corrected
+  forward formula — the W4 local copy had its Y and Z components swapped, so
+  level north flight pointed the nose straight up; `ChaseCamera.ForwardFrom`,
+  the single source for "where the nose points", is fixed to match
+  `Aircraft.Velocity`) — and `CockpitPose` + `CockpitCamera.Pose`, the rigid
+  first-person attachment (the eye rides the jet's basis: sight line = the
+  nose, up = the canopy, so the view rolls with the jet; the shared
+  `EyeOffsetLocal` is the one constant both frontends frame their interior
+  around). Windows renders it with `View3D.DrawCockpit` — the procedural
+  interior (panel + MFD screens + combing glass, canopy bow + rails,
+  consoles, stick + throttle), placed by the jet's world matrix, near plane
+  0.3 m; **F** / **Select** toggles chase ↔ cockpit (the mode is not gated
+  on TV mode — the TV picture is switchable too).
 - **Camera modes beyond the two phases (added 2026-12-10 review):** orbit,
   tower, and cinematic-slew spectator modes come cheap once the view exists
   and feed the kill cam + battle-video export; the camera math (smooth

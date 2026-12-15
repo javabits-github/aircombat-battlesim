@@ -31,6 +31,11 @@ namespace AirCombat.Windows;
 /// The shared <see cref="TvMode"/> + <see cref="TvLayout"/> own the decisions (CI-covered);
 /// <see cref="MonitorSource"/> enumerates the displays and the window glue applies the plan.</para>
 ///
+/// <para><b>W6 cockpit interior:</b> <b>F</b> / <b>Select</b> swaps the 3D view's camera between
+/// chase (external, world-up) and cockpit (first-person, rolls with the jet) - the shared <see
+/// cref="JetAttitude"/> + <see cref="CockpitCamera"/> own the math (CI-covered); the TV picture
+/// is switchable the same way (the second-screen plumbing is untouched).</para>
+///
 /// <para>The assembly stays thin by the two-consumer rule: every piece of testable logic  -  the tick
 /// accumulator, the HUD math, the frame builder, the font, the input mapper  -  lives in
 /// <c>AirCombat.Frontend.Shared</c>; this file is the platform glue (the window, the device polling,
@@ -84,6 +89,13 @@ internal sealed class CockpitGame : Game
     private ViewFrame? _viewFrame;
     private bool _view3DEnabled;
     private bool _chaseNeedsSnap; // the next 3D frame snaps the camera to the jet (a launch)
+
+    // The cockpit view (W6): the first-person camera mode - F / Select swaps the 3D view's
+    // camera between chase (external, world-up) and cockpit (first-person, rolls with the jet).
+    // The mode forces the 3D view on (the TV-mode pattern); V still toggles the whole view, and
+    // the mode persists across that toggle and across battles (the camera is stateless - the
+    // shared CockpitCamera is a pure function of the jet's state).
+    private bool _cockpitView;
 
     // The second screen (W5): the shared TV-mode state machine + the window it spans. The mode
     // is in-flight only (the menu always shows the single-window layout); the topology poll keeps
@@ -536,6 +548,29 @@ internal sealed class CockpitGame : Game
             }
         }
 
+        // The cockpit view toggle (W6): F on the keyboard, Select on the gamepad - both free in
+        // flight (the XInput default profile binds Select only on the menu / settings / audio
+        // screens). The mode swaps the camera: chase (external, world-up) <-> cockpit
+        // (first-person, rolls with the jet). Like TV mode it forces the 3D view on (the mode is
+        // only visible with it); V still toggles the whole view and the mode persists across it.
+        // Returning to chase snaps the camera (the V-toggle pattern: the first frame must not
+        // ease in from a stale slot). Works while paused too (the scene is frozen). Unlike the
+        // V toggle it is NOT gated on TV mode - the TV picture is switchable chase <-> cockpit
+        // (the plan: "W5's TV view becomes switchable").
+        if (Pressed(keys, Keys.F) || _gamepad.JustPressed(ControlSlot.Select))
+        {
+            _cockpitView = !_cockpitView;
+            if (_cockpitView)
+            {
+                _view3DEnabled = true;
+            }
+            else
+            {
+                _chase.Snap(jet.Pos, ChaseCamera.ForwardFrom(jet.Heading, jet.Pitch), jet.Airspeed);
+                _chaseNeedsSnap = false;
+            }
+        }
+
         // The second-screen toggle (W5): M on the keyboard, DPadRight on the gamepad - both free
         // in flight (the XInput default profile's flight d-pad uses are Up/Down/Left; DPadRight
         // only steers the menu's seed / the settings' slot cursor). TV mode spans the borderless
@@ -846,9 +881,15 @@ internal sealed class CockpitGame : Game
                 if (_view3DEnabled && _viewFrame is { } view && _battle is { } battle)
                 {
                     // Phase 1: pure 3D - the HUD is the other view, not an overlay (the plan).
-                    _view3D!.Draw(
-                        view, _chase.Position, _chase.LookAt, battle.Sim, battle.PlayerJet.Faction,
-                        _graphics.PreferredBackBufferWidth / (float)_graphics.PreferredBackBufferHeight);
+                    var aspect = _graphics.PreferredBackBufferWidth / (float)_graphics.PreferredBackBufferHeight;
+                    if (_cockpitView)
+                    {
+                        _view3D!.DrawCockpit(view, battle.Sim, aspect); // W6: first-person
+                    }
+                    else
+                    {
+                        _view3D!.Draw(view, _chase.Position, _chase.LookAt, battle.Sim, battle.PlayerJet.Faction, aspect);
+                    }
                 }
                 else if (_frame is { } frame)
                 {
@@ -884,9 +925,10 @@ internal sealed class CockpitGame : Game
     /// The split draw (W5, decision #5): one back buffer spanning both monitors, two regions, no
     /// RenderTarget2D and no encode pipeline. The whole spanning buffer clears to sky, then:
     /// <list type="bullet">
-    /// <item><description>the <b>3D chase view</b> takes the TV region - the device viewport is set
+    /// <item><description>the <b>3D view</b> takes the TV region - the device viewport is set
     /// to the region's rectangle (the D3D11 rasterizer's viewport transform clips every draw to
-    /// it - a guaranteed contract, not a hope), with the region's own aspect for the projection;</description></item>
+    /// it - a guaranteed contract, not a hope), with the region's own aspect for the projection;
+    /// the camera is whichever mode is active (chase or cockpit, W6);</description></item>
     /// <item><description>the <b>HUD</b> takes the desktop region - the full-back-buffer viewport
     /// is restored first (the sprite batch's projection rides the device viewport at Begin), then
     /// the batch's transform matrix scales the 1600x900 design picture into the region and paints
@@ -902,14 +944,21 @@ internal sealed class CockpitGame : Game
 
         GraphicsDevice.Clear(View3D.SkyColor); // the whole spanning back buffer
 
-        // The 3D picture in the TV region: viewport-clipped draws, no render target.
+        // The 3D picture in the TV region: viewport-clipped draws, no render target. The camera
+        // mode is the player's here too (W6): chase or cockpit, the TV shows whichever is active.
         var view = ToNative(plan.ViewRegion, window);
         if (_viewFrame is { } frame3D && _battle is { } battle)
         {
             GraphicsDevice.Viewport = new Viewport(view.X, view.Y, view.Width, view.Height);
-            _view3D!.Draw(
-                frame3D, _chase.Position, _chase.LookAt, battle.Sim, battle.PlayerJet.Faction,
-                view.Width / (float)view.Height);
+            var aspect = view.Width / (float)view.Height;
+            if (_cockpitView)
+            {
+                _view3D!.DrawCockpit(frame3D, battle.Sim, aspect);
+            }
+            else
+            {
+                _view3D!.Draw(frame3D, _chase.Position, _chase.LookAt, battle.Sim, battle.PlayerJet.Faction, aspect);
+            }
         }
 
         // The HUD in the desktop region: restore the full-back-buffer viewport first (the batch's

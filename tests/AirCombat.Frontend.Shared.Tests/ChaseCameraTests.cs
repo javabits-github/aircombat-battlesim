@@ -175,11 +175,15 @@ public class ChaseCameraTests
         Assert.Equal(0.0, east.Y, 9);
         Assert.Equal(0.0, east.Z, 9); // cos(pi/2) ~ 6e-17, not exact zero
 
-        // North, 30 degrees up: no east component, half up, cos(30) north.
+        // North, 30 degrees up: no east component, cos(30) north (+Y), half up (+Z) - the
+        // formula matches Aircraft.Velocity (FromHeading(heading) * speed: heading 0 = +Y).
         var f = ChaseCamera.ForwardFrom(0.0, Math.PI / 6);
         Assert.Equal(0.0, f.X, 9);
-        Assert.Equal(0.5, f.Y, 9);
-        Assert.Equal(Math.Cos(Math.PI / 6), f.Z, 9);
+        Assert.Equal(Math.Cos(Math.PI / 6), f.Y, 9);
+        Assert.Equal(0.5, f.Z, 9);
+
+        // Level north is straight north: the nose rides the jet's actual flight direction.
+        Assert.Equal(new Vec3(0.0, 1.0, 0.0), ChaseCamera.ForwardFrom(0.0, 0.0));
 
         // The result is a unit vector at every heading/pitch.
         Assert.Equal(1.0, ChaseCamera.ForwardFrom(1.0, -0.3).Length, 9);

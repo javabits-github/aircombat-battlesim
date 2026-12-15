@@ -32,7 +32,9 @@
 > the shared 3D-view kit + the MonoGame renderer; front-end only, golden safe by
 > construction), and W5 (the Windows cockpit second screen — the shared `TvLayout` /
 > `TvMode` split + the borderless spanning window: 3D on the TV, HUD on the desktop;
-> front-end only, golden safe by construction).
+> front-end only, golden safe by construction) and W6 (the Windows cockpit interior —
+> the shared `JetAttitude` / `CockpitCamera` + the first-person view, chase ↔ cockpit
+> switchable; front-end only, golden safe by construction).
 
 ## What this is
 
@@ -41,7 +43,8 @@ dependencies in the core**: deterministic 0.1 s ticks from a seeded RNG, data-dr
 entities (36 aircraft across three eras + the K1 support class, 30 missile types, 9 maps), honest sensing —
 pilots act only on what their own sensors and the data link give them — and three front-ends
 (an isometric ASCII terminal, a Blazor WASM web viewer, and the MonoGame Windows cockpit —
-W5, gamepad-flyable with HUD v1 + the 3D chase view + the TV second screen) over one shared core. No game engine and no async in the core, no
+W6, gamepad-flyable with HUD v1 + the 3D chase view + the first-person cockpit + the TV second
+screen) over one shared core. No game engine and no async in the core, no
 god view anywhere.
 
 ## The missile model
@@ -500,6 +503,42 @@ the wireless TV is just another display. Fast suite 1,620 green; build 0 warning
 multi-monitor behavior is the plan's hand-verification (a test TV — HDMI/Miracast both
 covered) — not runnable on this host (SAC blocks freshly built exes), so the platform glue
 stands compile-verified like W1–W4; no Core code touched: the golden holds by construction.
+
+## Windows cockpit interior (W6, landed)
+
+The sixth unit of the Windows cockpit track (`windows-cockpit-takeover.md`, 2026-12-14) —
+the M5b analogue, phase 2 of the shared 3D-view concept, shared library first per the
+two-consumer rule (13 new tests, 228 → 241 project total): `JetBasis` + `JetAttitude.
+FromAngles` — the jet's attitude basis lifted out of the W4 renderer (one derivation both
+views ride, and iOS M5a/M5b will need the identical basis) — and `CockpitPose` +
+`CockpitCamera.Pose`, the rigid first-person attachment (the eye rides the jet's basis:
+sight line = the nose, up axis = the canopy, so the view rolls with the jet — the
+difference from the chase camera's world-up design; the shared `EyeOffsetLocal`
+(0, 0.8, 3.0) is the one constant both frontends frame their interior around). **The
+latent W4 bug found + fixed** while lifting the math: `ChaseCamera.ForwardFrom` (and the
+renderer's local copy) had the forward vector's Y and Z components **swapped** — level
+north flight pointed the nose straight *up* (`Aircraft.Velocity` is the ground truth:
+`FromHeading(heading) * speed + (0, 0, climb)`, so level north is +Y). The view had never
+been runtime-verified (SAC), so nothing else rode the wrong numbers; the corrected formula
+now lives at the single source both the basis and the chase camera ride, pinned by the
+shared tests. **The renderer:** `View3D.DrawCockpit` — the eye + rolled sight line + a
+0.3 m near plane (the chase view's 2 m would clip the interior), the procedural cockpit
+interior (instrument panel with three MFD screens + the HUD combing glass, glareshield,
+canopy bow + side rails, consoles, stick + throttle, floor — open quads in a fixed
+palette, built once in jet-local space, placed by the jet's world matrix; the
+no-asset-pipeline convention holds: no textures, no 3D text), the terrain patch + contact
+darts + streaks unchanged, and the exterior jet model dropped (the camera is inside it).
+`RasterizerState` is now explicitly `CullMode.None` — the W4 "both sides read" comment
+was never real (MonoGame culls back faces by default) and the open-quads interior needs
+it. **The wiring:** **F** / **Select** toggles chase ↔ cockpit in-flight (both free —
+Select is unbound in the XInput default profile); like TV mode it forces the 3D view on,
+**V** still toggles the whole view, and the mode is **not** gated on TV mode — the TV
+picture is switchable chase ↔ cockpit (the plan's "W5's TV view becomes switchable"; the
+second-screen plumbing is untouched). Fast suite 1,633 green; build 0 warnings; the
+cockpit framing + the corrected basis are the hand-verification (launch, press **F**,
+roll) — not runnable on this host (SAC blocks freshly built exes), so the platform glue
+stands compile-verified like W1–W5; no Core code touched: the golden holds by
+construction.
 
 ## Validation posture
 
