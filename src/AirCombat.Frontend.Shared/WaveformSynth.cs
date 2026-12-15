@@ -28,6 +28,13 @@ public static class WaveformSynth
     private const double RoarUndulation = 0.18;    // its depth (fraction of the bed's level)
     private const double RoarLevel = 0.5;          // the roar's peak level
     private const double WhineLevel = 0.4;         // the whine's peak level
+    private const double PropBodyHz = 100.0;        // the prop drone's fundamental (a 50 Hz sub rides under it)
+    private const double PropChopHz = 12.0;         // the propeller's chop rate (whole cycles per second -> loopable)
+    private const double PropChopFloor = 0.2;       // the chop envelope's floor ...
+    private const double PropChopDepth = 0.8;       // ... and depth (a sin-squared envelope spans 0.2..1.0 - a deep "putt-putt")
+    private const double PropChopCutoffHz = 400.0;  // the chop noise's low-pass
+    private const double PropRoughCutoffHz = 900.0; // the exhaust-roughness noise's low-pass
+    private const double PropLevel = 0.45;          // the prop bed's peak level
 
     /// <summary>Clamps a normalized amplitude (-1..1) to a 16-bit PCM sample.</summary>
     public static short ToSample(double value)
@@ -105,6 +112,39 @@ public static class WaveformSynth
 
         NormalizeToPeak(raw, WhineLevel);
         return ToShorts(raw);
+    }
+
+    /// <summary>
+    /// The WWII piston + propeller bed (Track A, D3): the low drone lineage of the old engine
+    /// hum (a 100 Hz saw/triangle body over a 50 Hz sub) plus a deep ~12 Hz amplitude chop - the
+    /// piston-firing/blade-passing "putt-putt", baked into the timbre (the chop is the character,
+    /// not a playback parameter) - and a touch of exhaust roughness. Loop it and drive pitch/
+    /// volume from RPM at playback. The bridge picks this bed over the jet pair from the
+    /// airframe's existing <c>Propeller</c> field.
+    /// </summary>
+    public static short[] EngineProp(int sampleRate = DefaultSampleRate, double durationSeconds = 1.0, int seed = 0x50524F50)
+    {
+        Validate(sampleRate, 1.0);
+        var count = CountForDuration(sampleRate, durationSeconds);
+        var fade = FadeFor(sampleRate, count);
+        var chop = LoopedNoise(sampleRate, count, fade, seed, PropChopCutoffHz);
+        var rough = LoopedNoise(sampleRate, count, fade, seed + 7777, PropRoughCutoffHz);
+        var bed = new double[count];
+        for (var i = 0; i < count; i++)
+        {
+            var t = (double)i / sampleRate;
+            var phase = t * PropBodyHz; // whole cycles per second at the default block
+            var saw = 2.0 * (phase % 1.0) - 1.0;
+            var body = 0.30 * Math.Sin(TwoPi * 0.5 * PropBodyHz * t)
+                     + 0.40 * saw
+                     + 0.30 * (2.0 * Math.Abs(saw) - 1.0);
+            var s = Math.Sin(Math.PI * PropChopHz * t);
+            var env = PropChopFloor + PropChopDepth * s * s; // 0.2..1.0, whole chop cycles -> loopable
+            bed[i] = (body * 0.6 + chop[i] * 0.35 + rough[i] * 0.10) * env;
+        }
+
+        NormalizeToPeak(bed, PropLevel);
+        return ToShorts(bed);
     }
 
     /// <summary>

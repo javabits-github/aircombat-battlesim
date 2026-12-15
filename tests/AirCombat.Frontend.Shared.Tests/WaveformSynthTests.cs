@@ -74,6 +74,33 @@ public class WaveformSynthTests
     }
 
     [Fact]
+    public void EngineProp_IsDeterministic_AndSeedShaped()
+    {
+        var a = WaveformSynth.EngineProp(sampleRate: 8000, durationSeconds: 0.25, seed: 7);
+        var b = WaveformSynth.EngineProp(sampleRate: 8000, durationSeconds: 0.25, seed: 7);
+        var c = WaveformSynth.EngineProp(sampleRate: 8000, durationSeconds: 0.25, seed: 88);
+
+        Assert.Equal(a, b); // deterministic
+        Assert.NotEqual(a, c); // the seed shapes the noise beds
+        Assert.Equal(2000, a.Length); // 0.25 s at 8 kHz
+        Assert.Contains(a, s => Math.Abs((int)s) > 500); // audible, not silence
+        Assert.All(a, s => Assert.InRange(s, short.MinValue, short.MaxValue));
+    }
+
+    [Fact]
+    public void EngineProp_ChopsAudibly_AndStaysBassDominant()
+    {
+        // The prop's character, both halves: the ~12 Hz chop envelope really modulates the bed's
+        // loudness (a windowed-RMS swing across the block - the window is deliberately well
+        // inside one chop period so it can't average the envelope away), and the spectrum stays
+        // bass-dominant (a prop drone, not a whine).
+        var buf = WaveformSynth.EngineProp(sampleRate: 44100, durationSeconds: 1.0);
+        var swing = WindowedRmsSwing(buf, 882); // 20 ms windows; the chop period is ~83 ms
+        Assert.True(swing > 2.5, $"the chop should modulate loudness (measured {swing:F2}x)");
+        Assert.InRange(LowBandEnergyFraction(buf, 44100), 0.6, 1.0);
+    }
+
+    [Fact]
     public void Wind_IsDeterministic_AndFadesEdges()
     {
         var a = WaveformSynth.Wind(sampleRate: 8000, durationSeconds: 0.2, seed: 123);
@@ -142,6 +169,7 @@ public class WaveformSynthTests
         Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.Engine(frequencyHz: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.EngineRoar(durationSeconds: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.EngineWhine(frequencyHz: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.EngineProp(durationSeconds: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.Gun(durationSeconds: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.WarningTone(frequencyHz: double.NaN));
     }
@@ -218,5 +246,27 @@ public class WaveformSynthTests
         }
 
         return total > 0 ? passed / total : 0.0;
+    }
+
+    /// <summary>The loudest-to-quietest windowed-RMS ratio across the buffer - how much the
+    /// bed's loudness swings (the prop's chop envelope shows up here).</summary>
+    private static double WindowedRmsSwing(short[] buffer, int window)
+    {
+        var max = double.MinValue;
+        var min = double.MaxValue;
+        for (var s = 0; s + window <= buffer.Length; s += window)
+        {
+            var sum = 0.0;
+            for (var i = s; i < s + window; i++)
+            {
+                sum += (double)buffer[i] * buffer[i];
+            }
+
+            var rms = Math.Sqrt(sum / window);
+            max = Math.Max(max, rms);
+            min = Math.Min(min, rms);
+        }
+
+        return min > 0 ? max / min : double.PositiveInfinity;
     }
 }
