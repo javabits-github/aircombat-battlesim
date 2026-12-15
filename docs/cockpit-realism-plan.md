@@ -15,7 +15,9 @@ Track C gated on flying Track B.
 `826a10f`; A4's docs landed with the same day's edits. Hand-verification
 iteration 1 ran (two faults: the "choo choo" chug + a too-prominent whine —
 both fixed, see the de-chug amendment under A1); iteration 2 is the user's.
-Track B is next; D4–D6 still carry recommendations, unconfirmed.
+**Track B in progress** — B1 (sun + per-vertex normals) and B2 (MSAA) landed;
+D4 applied as recommended (the TV-toggle hand-verification with MSAA on stays,
+B6), D5–D6 still carry recommendations, unconfirmed.
 
 ## Findings (the diagnosis)
 
@@ -109,7 +111,13 @@ The engine bed is the whole story; every other cue is era-neutral:
   hand-verify the TV toggle with MSAA on; fall back to `PreferMultiSampling`
   or drop MSAA if the reset interaction is unstable.** (`View3D` may gain a
   rebuild hook — the buffers are already all rebuildable from their source
-  data.)
+  data.) *Applied as recommended — landed (B2): 4× through the manager's
+  `PreparingDeviceSettings` override (`PreferMultiSampling` would ask for the
+  platform maximum, not 4×); the device clamps the request to the adapter's
+  supported count. The source (GraphicsDevice.DirectX) shows the reset
+  interaction is safe — the swap chain resizes in place while the sample
+  description is constant and the D3D device is never recreated on a reset —
+  so no rebuild hook was needed; the TV-toggle hand-verification stays (B6).*
 - **D5 — Terrain water/snow placement.** `TerrainPalette` is **shared** — the
   web viewer rides it byte-identical and its tests pin the output. (a)
   Windows-side modulation in `View3D` on top of the sampled palette color — no
@@ -372,6 +380,31 @@ hand-verification grades them by eye.
 gracefully), applied through the existing `ApplyChanges` paths. The
 device-reset interaction (W5's TV toggle) is the risk — `View3D` gains a
 rebuild hook if needed (all its buffers are rebuildable from source data).
+
+*As landed (2026-12-14):* the count rides the manager's documented override
+path — a `PreparingDeviceSettings` handler sets
+`GraphicsDeviceInformation.PresentationParameters.MultiSampleCount = 4`
+(`MsaaSampleCount`), and the event fires at device creation *and* on every
+`ApplyChanges`, so the existing W5 paths carry it with no new plumbing.
+`PreferMultiSampling` is the wrong knob for the plan's 4×: the manager source
+shows it asks for the **platform maximum** (32 at creation, clamped later),
+not a fixed count. The graceful fallback is the device's own:
+`CreateSizeDependentResources` clamps through `GetClampedMultisampleCount`
+(power-of-two round-down, capped at `CheckMultisampleQualityLevels`' max) —
+an adapter that cannot do 4× gets the highest count it supports.
+
+The D4 device-reset risk resolves from the WindowsDX source
+(`GraphicsDevice.DirectX.cs`): `ApplyChanges` → `GraphicsDevice.Reset` →
+`CreateSizeDependentResources` rebuilds the swap chain **only when the sample
+description changes** — otherwise `ResizeBuffers` runs in place — and the D3D11
+device itself is never recreated on a reset, so device-resident resources
+(View3D's buffers + effects, the HUD batch) survive either branch. MSAA is
+constant across resets (the handler re-asks for 4 every time; the clamp is
+idempotent), so the TV toggle always takes the in-place branch — **no rebuild
+hook needed**. Nothing in the app creates render targets (the HUD is a
+SpriteBatch, View3D draws direct), so the MSAA back buffer is transparent to
+both. Hand-verification of the TV toggle with MSAA on stays the user's (D4 +
+B6).
 
 ### B3 — Fog baked into vertex colors — S
 

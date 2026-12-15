@@ -45,6 +45,7 @@ internal sealed class CockpitGame : Game
 {
     private const int WindowWidth = 1600;
     private const int WindowHeight = 900; // windowed 16:9 (the plan: windowed 16:9+, borderless-fullscreen ready)
+    private const int MsaaSampleCount = 4; // B2 (D4): the back buffer's multisample count - the device clamps it to the adapter's max
 
     private enum State
     {
@@ -116,10 +117,27 @@ internal sealed class CockpitGame : Game
         _graphics.PreferredBackBufferWidth = WindowWidth;
         _graphics.PreferredBackBufferHeight = WindowHeight;
         _graphics.IsFullScreen = false; // W1 ships windowed; borderless-fullscreen is a viewport toggle later
+
+        // B2 (D4): 4x MSAA on the back buffer. The manager's own PreferMultiSampling would ask
+        // for the platform maximum (not 4x), so the count rides the documented override path:
+        // PreparingDeviceSettings fires at device creation and again on every ApplyChanges (the
+        // W5 TV toggle), and the device clamps the request to the adapter's supported count
+        // (power of two, via CheckMultisampleQualityLevels) - an adapter that cannot do 4x
+        // falls back gracefully instead of failing. The swap chain's sample description is then
+        // constant across resets, so the TV toggle resizes it in place (ResizeBuffers) and the
+        // device-resident resources survive (GraphicsDevice.DirectX: CreateSizeDependentResources).
+        _graphics.PreparingDeviceSettings += OnPreparingDeviceSettings;
+
         Window.Title = "AirCombat  -  Windows cockpit";
         IsFixedTimeStep = false; // the tick loop owns the fixed steps; Update runs per render frame
         _vibration = new(_gamepad);
     }
+
+    /// <summary>The MSAA override (B2): the device settings event fires before every device
+    /// creation and reset, so the back buffer always asks for <see cref="MsaaSampleCount"/> x -
+    /// the device clamps the count to what the adapter supports (0 when it supports none).</summary>
+    private static void OnPreparingDeviceSettings(object? sender, PreparingDeviceSettingsEventArgs e) =>
+        e.GraphicsDeviceInformation.PresentationParameters.MultiSampleCount = MsaaSampleCount;
 
     protected override void Initialize()
     {
