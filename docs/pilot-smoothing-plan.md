@@ -24,7 +24,7 @@ noise stream stays honest, the golden moves only through the documented re-pin
 path, and anything that changes battle outcomes rides the review plan's epoch
 rules.
 
-**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed, P3 next.** The user approved the
+**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed (`4ed9f02`), P3 next.** The user approved the
 plan and the G-LOC fold-in (same day). **P0 (the twitch meter) landed:** the
 baseline is measured and pinned (table under P0) — CRR 58.28, saturation 22.1%,
 throttle/AB toggles 26.3/min, state transitions 1.04/min, lead jitter 90,006 m/s,
@@ -413,7 +413,7 @@ swept seeds, the terminal Pk roll's draw moved with the retuned tracks riding th
 pilots' decision paths). The residual lead jitter (78 km/s — the track is clean, the
 L3 arithmetic still amplifies) is exactly P3's trigger; D1b stays the fallback.
 
-### P2 — Pilot control shaping (L4; D2) — M — **landed**
+### P2 — Pilot control shaping (L4; D2) — M — **landed `4ed9f02`**
 
 A `PilotControlShaper` collaborator (D2a) on the navigation/engagement command
 paths — `NavigateTo`, the DoEngage/DoAttack pursuit (both ride `NavigateTo`), and
