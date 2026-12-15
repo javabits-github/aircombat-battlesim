@@ -1,9 +1,10 @@
 namespace AirCombat.Frontend.Shared;
 
 /// <summary>
-/// The cockpit's audio layers (W3's endpoint-selection follow-up): the three looped beds the
-/// reactive layers ride (engine, wind, the RWR warning) and the five one-shot transients
-/// (the gun crack, a launch, a hit, a kill/crash explosion, the radio blip). The kind is part
+/// The cockpit's audio layers (W3's endpoint-selection follow-up): the looped beds the reactive
+/// layers ride (the engine bed - the jet's roar + whine pair or the prop bed, picked per airframe
+/// - wind, and the RWR warning) and the five one-shot transients (the gun crack, a launch, a hit,
+/// a kill/crash explosion, the radio blip). The kind is part
 /// of the contract: loops resample + wrap, one-shots play once and retire -
 /// <see cref="CockpitMixer.LoadLoop"/> and <see cref="CockpitMixer.LoadOneShot"/> enforce it.
 /// </summary>
@@ -11,8 +12,17 @@ public enum CockpitAudioLayer
 {
     // --- Looped beds ----------------------------------------------------------------------------
 
-    /// <summary>The engine hum (rate + gain follow throttle / afterburner).</summary>
-    Engine,
+    /// <summary>The jet engine's low roar (rate + gain follow throttle / afterburner; the
+    /// combustion body of the jet bed).</summary>
+    EngineRoar,
+
+    /// <summary>The jet engine's turbine whine (rate scales with RPM, gain with power; the
+    /// blade-passing character of the jet bed - silent under a propeller airframe).</summary>
+    EngineWhine,
+
+    /// <summary>The propeller engine bed (rate + gain follow RPM; the whole engine under a
+    /// propeller airframe - the jet pair is silent instead).</summary>
+    EngineProp,
 
     /// <summary>The wind hiss (rate + gain follow airspeed).</summary>
     Wind,
@@ -79,7 +89,7 @@ public sealed class CockpitMixer
         }
     }
 
-    /// <summary>Loads a looped layer's PCM (engine / wind / warning). Replaces any prior source;
+    /// <summary>Loads a looped layer's PCM (the engine beds / wind / warning). Replaces any prior source;
     /// the layer starts at rate 1.0, gain 0 (the frame driver sets both every frame). Throws
     /// <see cref="ArgumentException"/> when the layer is not a loop.</summary>
     public void LoadLoop(CockpitAudioLayer layer, short[] pcm) => Load(layer, pcm, isLoop: true);
@@ -277,7 +287,8 @@ public sealed class CockpitMixer
     }
 
     private static bool IsLoopLayer(CockpitAudioLayer layer) =>
-        layer is CockpitAudioLayer.Engine or CockpitAudioLayer.Wind or CockpitAudioLayer.Warning;
+        layer is CockpitAudioLayer.EngineRoar or CockpitAudioLayer.EngineWhine or CockpitAudioLayer.EngineProp
+            or CockpitAudioLayer.Wind or CockpitAudioLayer.Warning;
 
     private static void RequireLoop(CockpitAudioLayer layer)
     {

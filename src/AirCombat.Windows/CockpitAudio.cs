@@ -14,7 +14,9 @@ namespace AirCombat.Windows;
 /// <c>AirCombat.Frontend.Shared</c> (CI-tested, two-consumer); this class only owns the WASAPI
 /// plumbing and the device lifecycle.
 ///
-/// <para>Layers: a looped engine hum (rate/volume follow throttle + afterburner), a looped wind
+/// <para>Layers: the engine bed - the jet's roar + whine pair (rate/volume follow throttle +
+/// afterburner) or the prop bed (rate/volume follow RPM), picked per airframe at battle start
+/// from its existing <c>Propeller</c> field (Track A, D3) - plus a looped wind
 /// hiss (rate/volume follow airspeed), a looped warning tone while the RWR is alerting, and
 /// one-shot transients for the gun, a missile launch, a hit, and a kill/crash. Gun fire is a
 /// sustained trigger, so the gun one-shot is retriggered at a fixed cadence while held (the feel
@@ -32,9 +34,24 @@ internal sealed class CockpitAudio : IDisposable
     private const int SampleRate = WaveformSynth.DefaultSampleRate;
     private const int LatencyMilliseconds = 200; // the WASAPI latency buffer (the spike's verified value)
     private const double GunRetriggerSeconds = 0.09; // the gun cue's burst cadence (audio feel, not sim rate)
-    private const double MinEnginePitch = -0.5; // semitones - the same pitch curve the XAudio2 bridge used
-    private const double MaxEnginePitch = 0.6;
     private const double WatchdogGraceSeconds = 0.5; // a fresh output gets this long before the watchdog judges it
+
+    // The engine bed curves (Track A): the jet's roar + whine spool independently (the whine's
+    // rate curve is steeper - it scales with RPM while the roar doesn't) and the prop bed rides a
+    // single RPM curve. Tuning knobs, finalized by ear on real hardware (the plan's A4 step).
+    private const double RoarRateIdle = 0.85;
+    private const double RoarRatePower = 1.25;
+    private const double RoarGainIdle = 0.15;
+    private const double RoarGainPower = 0.9;
+    private const double AfterburnerRoarBoost = 0.25; // D2: gain-only first pass - the AB lands as a louder, deeper bed
+    private const double WhineRateIdle = 0.7;
+    private const double WhineRatePower = 1.6;
+    private const double WhineGainIdle = 0.06;
+    private const double WhineGainPower = 0.56;
+    private const double PropRateIdle = 0.85;
+    private const double PropRatePower = 1.35;
+    private const double PropGainIdle = 0.2;
+    private const double PropGainPower = 0.95;
 
     private readonly CockpitMixer _mixer = new(SampleRate);
 
@@ -42,6 +59,7 @@ internal sealed class CockpitAudio : IDisposable
     private MMDevice? _device;
     private AudioEndpointSettings _settings = new(); // the last choice applied (re-resolved on every start)
     private string? _tvFallbackId; // W5: the TV endpoint the sound follows while TV mode routes the picture there (null = no hint)
+    private bool _engineIsProp;    // Track A, D3: the player's airframe is propeller-driven (the prop bed, not the jet pair)
     private double _playUptime;
 
     private double _gunCooldown;
@@ -52,8 +70,11 @@ internal sealed class CockpitAudio : IDisposable
 
     public CockpitAudio()
     {
-        // The same buffer set the XAudio2 bridge played (the synth is the shared library's).
-        _mixer.LoadLoop(CockpitAudioLayer.Engine, WaveformSynth.Engine(SampleRate));
+        // The engine bed set (Track A): the jet's roar + whine pair and the prop bed - the bridge
+        // picks per airframe at battle start (SetEngineClass); the synth is the shared library's.
+        _mixer.LoadLoop(CockpitAudioLayer.EngineRoar, WaveformSynth.EngineRoar(SampleRate));
+        _mixer.LoadLoop(CockpitAudioLayer.EngineWhine, WaveformSynth.EngineWhine(SampleRate));
+        _mixer.LoadLoop(CockpitAudioLayer.EngineProp, WaveformSynth.EngineProp(SampleRate));
         _mixer.LoadLoop(CockpitAudioLayer.Wind, WaveformSynth.Wind(SampleRate));
         _mixer.LoadLoop(CockpitAudioLayer.Warning, WaveformSynth.WarningTone(SampleRate));
         _mixer.LoadOneShot(CockpitAudioLayer.Gun, WaveformSynth.Gun(SampleRate));
@@ -93,6 +114,12 @@ internal sealed class CockpitAudio : IDisposable
     /// system default; an explicit choice still wins (the shared resolve chain owns the rule).
     /// Call before <see cref="Start"/> to re-resolve on the new chain.</summary>
     public void SetTvFallback(string? endpointId) => _tvFallbackId = endpointId;
+
+    /// <summary>Sets the engine bed for the coming battle (Track A, D3): true when the player's
+    /// airframe is propeller-driven (the WWII piston + prop bed), false for the jet's roar +
+    /// whine pair (the default). Call once at battle start, before <see cref="Start"/>; the
+    /// selection reads the airframe's existing <c>Propeller</c> field - no new data anywhere.</summary>
+    public void SetEngineClass(bool propellerDriven) => _engineIsProp = propellerDriven;
 
     /// <summary>
     /// Applies one frame of cues: updates the continuous layers and fires any one-shot
@@ -200,10 +227,29 @@ internal sealed class CockpitAudio : IDisposable
     private void ApplyEngine(CockpitCues cues)
     {
         var throttle = Math.Clamp(cues.EngineThrottle, 0.0, 1.0);
-        var ab = cues.Afterburner ? 0.12 : 0.0;
-        var semitones = Math.Clamp(MinEnginePitch + throttle * (MaxEnginePitch - MinEnginePitch) + ab, -1.0, 1.0);
-        var gain = (float)Math.Clamp(0.08 + throttle * 0.55 + ab, 0.0, 1.0);
-        _mixer.SetLoopParameters(CockpitAudioLayer.Engine, SemitoneRate(semitones), gain);
+        if (_engineIsProp)
+        {
+            // The prop bed: one layer on an RPM curve - no afterburner branch (the era-appropriate
+            // flight model never lights the AB cue for a prop).
+            _mixer.SetLoopParameters(
+                CockpitAudioLayer.EngineProp,
+                PropRateIdle + throttle * (PropRatePower - PropRateIdle),
+                (float)(PropGainIdle + throttle * (PropGainPower - PropGainIdle)));
+            return;
+        }
+
+        // The jet bed: the roar (combustion body) and the whine (turbine character) spool
+        // independently - the whine's rate curve is steeper (it scales with RPM while the roar
+        // doesn't) - and the afterburner lands as a gain-only roar boost (D2's first pass).
+        var ab = cues.Afterburner ? AfterburnerRoarBoost : 0.0;
+        _mixer.SetLoopParameters(
+            CockpitAudioLayer.EngineRoar,
+            RoarRateIdle + throttle * (RoarRatePower - RoarRateIdle),
+            (float)Math.Clamp(RoarGainIdle + throttle * (RoarGainPower - RoarGainIdle) + ab, 0.0, 1.0));
+        _mixer.SetLoopParameters(
+            CockpitAudioLayer.EngineWhine,
+            WhineRateIdle + throttle * (WhineRatePower - WhineRateIdle),
+            (float)(WhineGainIdle + throttle * (WhineGainPower - WhineGainIdle)));
     }
 
     private void ApplyWind(CockpitCues cues)

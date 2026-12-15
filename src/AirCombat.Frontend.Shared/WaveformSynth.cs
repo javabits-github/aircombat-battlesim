@@ -45,28 +45,6 @@ public static class WaveformSynth
     }
 
     /// <summary>
-    /// A loopable engine layer: a low saw/triangle mix whose character reads as a turbine hum.
-    /// Loop this buffer and drive pitch/volume from throttle + afterburner at playback (the
-    /// reactive layer  -  the buffer itself is a neutral, loopable timbre).
-    /// </summary>
-    public static short[] Engine(int sampleRate = DefaultSampleRate, double frequencyHz = 110.0)
-    {
-        Validate(sampleRate, frequencyHz);
-        var samples = SamplesForOneCycle(sampleRate, frequencyHz);
-        var buffer = new short[samples];
-        for (var i = 0; i < samples; i++)
-        {
-            var t = (double)i / samples; // 0..1 over one cycle
-            var saw = 2.0 * t - 1.0;
-            var tri = 2.0 * Math.Abs(saw) - 1.0;
-            // A warm hum: mostly triangle, a little saw for edge, softened.
-            buffer[i] = ToSample((tri * 0.75 + saw * 0.25) * 0.55);
-        }
-
-        return buffer;
-    }
-
-    /// <summary>
     /// The jet engine's low body (Track A): deterministic noise low-passed into a ~50-250 Hz
     /// rumble with a slow combustion-instability wobble. Loop this buffer and drive pitch/volume
     /// from throttle + afterburner at playback (the reactive layer - the buffer itself is a

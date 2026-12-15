@@ -10,18 +10,6 @@ namespace AirCombat.Frontend.Shared.Tests;
 public class WaveformSynthTests
 {
     [Fact]
-    public void Engine_IsLoopableAndNonSilent()
-    {
-        var a = WaveformSynth.Engine(sampleRate: 8000, frequencyHz: 110.0);
-        var b = WaveformSynth.Engine(sampleRate: 8000, frequencyHz: 110.0);
-
-        Assert.Equal(a, b); // deterministic
-        Assert.Equal(73, a.Length); // one cycle at 8000/110, rounded
-        Assert.Contains(a, s => s != 0);
-        Assert.All(a, s => Assert.InRange(s, short.MinValue, short.MaxValue));
-    }
-
-    [Fact]
     public void EngineRoar_IsDeterministic_AndSeedShaped()
     {
         var a = WaveformSynth.EngineRoar(sampleRate: 8000, durationSeconds: 0.25, seed: 42);
@@ -165,8 +153,6 @@ public class WaveformSynthTests
     [Fact]
     public void InvalidArguments_Throw()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.Engine(sampleRate: 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.Engine(frequencyHz: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.EngineRoar(durationSeconds: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.EngineWhine(frequencyHz: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => WaveformSynth.EngineProp(durationSeconds: 0));

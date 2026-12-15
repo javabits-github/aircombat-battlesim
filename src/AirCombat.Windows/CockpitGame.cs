@@ -290,6 +290,7 @@ internal sealed class CockpitGame : Game
         _viewFrame = null;
         _chaseNeedsSnap = true; // the first 3D frame of the new battle snaps to the jet
         _state = State.Flying;
+        _audio.SetEngineClass(_battle.PlayerJet.Model.Propeller); // Track A, D3: the engine bed follows the airframe
         _audio.Start(_audioSettings); // the endpoint resolves here (the saved choice, else the system default)
     }
 

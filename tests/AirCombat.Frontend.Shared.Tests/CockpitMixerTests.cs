@@ -39,8 +39,8 @@ public class CockpitMixerTests
     private static CockpitMixer MixerWithLoop(short[] pcm, double rate = 1.0, float gain = 1.0f)
     {
         var mixer = new CockpitMixer(Rate);
-        mixer.LoadLoop(CockpitAudioLayer.Engine, pcm);
-        mixer.SetLoopParameters(CockpitAudioLayer.Engine, rate, gain);
+        mixer.LoadLoop(CockpitAudioLayer.EngineRoar, pcm);
+        mixer.SetLoopParameters(CockpitAudioLayer.EngineRoar, rate, gain);
         return mixer;
     }
 
@@ -128,12 +128,28 @@ public class CockpitMixerTests
     public void SetLoopParameters_RejectsABadRateOrAWrongLayerKind()
     {
         var mixer = new CockpitMixer(Rate);
-        mixer.LoadLoop(CockpitAudioLayer.Engine, Ramp(4));
+        mixer.LoadLoop(CockpitAudioLayer.EngineRoar, Ramp(4));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => mixer.SetLoopParameters(CockpitAudioLayer.Engine, double.NaN, 1.0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => mixer.SetLoopParameters(CockpitAudioLayer.Engine, -0.5, 1.0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => mixer.SetLoopParameters(CockpitAudioLayer.Engine, 100.0, 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => mixer.SetLoopParameters(CockpitAudioLayer.EngineRoar, double.NaN, 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => mixer.SetLoopParameters(CockpitAudioLayer.EngineRoar, -0.5, 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => mixer.SetLoopParameters(CockpitAudioLayer.EngineRoar, 100.0, 1.0f));
         Assert.Throws<ArgumentException>(() => mixer.SetLoopParameters(CockpitAudioLayer.Gun, 1.0, 1.0f)); // a one-shot has no loop parameters
+    }
+
+    [Fact]
+    public void EngineBeds_AreAllLoopLayers()
+    {
+        var mixer = new CockpitMixer(Rate);
+
+        // Track A split the single engine hum into the jet's roar + whine pair and the prop bed:
+        // all three are looped layers - the kind contract covers them like wind/warning always did.
+        foreach (var layer in new[] { CockpitAudioLayer.EngineRoar, CockpitAudioLayer.EngineWhine, CockpitAudioLayer.EngineProp })
+        {
+            mixer.LoadLoop(layer, Ramp(4));
+            mixer.SetLoopParameters(layer, 1.0, 0.5f);
+            Assert.Throws<ArgumentException>(() => mixer.LoadOneShot(layer, Ramp(4)));
+            Assert.Throws<ArgumentException>(() => mixer.TriggerOneShot(layer, 0.5f));
+        }
     }
 
     [Fact]
@@ -142,8 +158,8 @@ public class CockpitMixerTests
         var mixer = new CockpitMixer(Rate);
 
         Assert.Throws<ArgumentException>(() => mixer.LoadLoop(CockpitAudioLayer.Gun, Ramp(4)));
-        Assert.Throws<ArgumentException>(() => mixer.LoadOneShot(CockpitAudioLayer.Engine, Ramp(4)));
-        Assert.Throws<ArgumentException>(() => mixer.LoadLoop(CockpitAudioLayer.Engine, []));
+        Assert.Throws<ArgumentException>(() => mixer.LoadOneShot(CockpitAudioLayer.EngineRoar, Ramp(4)));
+        Assert.Throws<ArgumentException>(() => mixer.LoadLoop(CockpitAudioLayer.EngineRoar, []));
         Assert.Throws<ArgumentNullException>(() => mixer.LoadOneShot(CockpitAudioLayer.Gun, null!));
     }
 
@@ -213,8 +229,8 @@ public class CockpitMixerTests
         full[1] = short.MaxValue;
         full[2] = short.MaxValue;
         full[3] = short.MaxValue;
-        mixer.LoadLoop(CockpitAudioLayer.Engine, full);
-        mixer.SetLoopParameters(CockpitAudioLayer.Engine, 1.0, 1.0f);
+        mixer.LoadLoop(CockpitAudioLayer.EngineRoar, full);
+        mixer.SetLoopParameters(CockpitAudioLayer.EngineRoar, 1.0, 1.0f);
         mixer.LoadLoop(CockpitAudioLayer.Wind, full);
         mixer.SetLoopParameters(CockpitAudioLayer.Wind, 1.0, 1.0f);
 
@@ -243,8 +259,8 @@ public class CockpitMixerTests
         static byte[] Render()
         {
             var mixer = new CockpitMixer(Rate);
-            mixer.LoadLoop(CockpitAudioLayer.Engine, WaveformSynth.Engine(Rate));
-            mixer.SetLoopParameters(CockpitAudioLayer.Engine, 1.2, 0.6f);
+            mixer.LoadLoop(CockpitAudioLayer.EngineRoar, WaveformSynth.EngineRoar(Rate));
+            mixer.SetLoopParameters(CockpitAudioLayer.EngineRoar, 1.2, 0.6f);
             mixer.LoadOneShot(CockpitAudioLayer.Launch, WaveformSynth.Launch(Rate));
             mixer.TriggerOneShot(CockpitAudioLayer.Launch, 0.7f);
             var bytes = new byte[2048];
