@@ -15,9 +15,10 @@ Track C gated on flying Track B.
 `826a10f`; A4's docs landed with the same day's edits. Hand-verification
 iteration 1 ran (two faults: the "choo choo" chug + a too-prominent whine —
 both fixed, see the de-chug amendment under A1); iteration 2 is the user's.
-**Track B in progress** — B1 (sun + per-vertex normals), B2 (MSAA) and B3 (fog)
-landed; D4 applied as recommended (the TV-toggle hand-verification with MSAA on
-stays, B6), D5–D6 still carry recommendations, unconfirmed.
+**Track B in progress** — B1 (sun + per-vertex normals), B2 (MSAA), B3 (fog)
+and B4 (sky dome + sun disk) landed; D4 applied as recommended (the
+TV-toggle hand-verification with MSAA on stays, B6), D5–D6 still carry
+recommendations, unconfirmed.
 
 ## Findings (the diagnosis)
 
@@ -451,6 +452,31 @@ A zenith→horizon gradient dome (a few triangles, vertex colors, drawn first)
 replaces the flat clear; an optional sun disk aligned with B1's sun direction.
 The horizon line finally reads.
 
+*As landed (2026-12-14):* both pieces ride existing machinery — no blend
+states, no shaders, `BasicEffect` stays. The dome is a UV sphere around the
+camera (35 km radius, inside the 40 km far plane so it never clips; 32×16
+segments, 561 vertices), vertex colors the gradient, drawn first on the
+unlit effect under a per-frame translation world matrix (built once, local
+space). The sun disk is a two-ring fan (hot core → warm glow → the dome's own
+color at the sun's elevation — a seamless rim) in the plane perpendicular to
+B1's fixed `SunDirection`, at 0.9 × the dome radius — inside the shell, so
+the depth test keeps it in front with no blend state. Angular radius 1.5°
+(`SunDiskAngularRadiusDeg`); the horizon stays `SkyColor` and the gradient
+deepens to `SkyZenith` — both named knobs, B6 grades them by eye.
+
+One coupling B4 forced, honestly: with a gradient sky, B3's flat-`SkyColor`
+fog target would leave fully-fogged darts as visible pale blobs against the
+deeper blue behind them. `Fogged` now takes the object's direction and targets
+`SkyAt(direction)` — the dome's own color at that elevation — so a fully hazed
+object matches the sky behind it exactly. At the horizon `SkyAt` is
+`SkyColor`, so B3's picture and the terrain/sky seam are unchanged; the fog's
+shape (the squared knee, the camera anchor) is untouched.
+
+The cockpit view rides the same dome from the eye (`CockpitCamera`'s pose),
+so the horizon rolls and pitches with the jet; the interior + its emissive
+screens draw over it by depth, exactly as W6 had them. The clear color stays
+as a guard under the dome (and the menu's picture is untouched).
+
 ### B5 — Terrain character (D5) — S
 
 Windows-side modulation in `View3D` on top of the sampled `TerrainPalette`
@@ -462,7 +488,8 @@ Islands read as islands, mountains read as mountains — with the shared palette
 
 Same doc set as A3. **Hand-verification (yours):** chase + cockpit + TV split
 (MSAA + the reset interaction), terrain character visible on a heightmap map,
-the sun angle/fog density judged by eye (they're named constants).
+the sun angle/fog density/sky gradient + sun disk judged by eye (they're named
+constants).
 
 **Verification:** build 0 warnings; fast suite green; the renderer stands
 compile-verified per the W1–W6 precedent (no Windows test project exists —

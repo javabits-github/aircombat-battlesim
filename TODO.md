@@ -214,9 +214,9 @@ it per the W6 convention).
       audio-inert + null-defaulting) or frontend-side. See the plan's revisit backlog for the
       full note.
 - [ ] **Track B — graphics tier 1** (B1 — sun + per-vertex normals — landed 2026-12-14;
-      B2 — MSAA — landed 2026-12-14; B3 — vertex-color fog — landed 2026-12-14; next:
-      sky gradient + sun disk, terrain water/snow — all renderer-internal in
-      `View3D`/`CockpitGame`).
+      B2 — MSAA — landed 2026-12-14; B3 — vertex-color fog — landed 2026-12-14;
+      B4 — sky gradient + sun disk — landed 2026-12-14; next: terrain water/snow (D5) —
+      renderer-internal in `View3D`/`CockpitGame`).
       D4 applied as recommended; D5–D6 still carry recommendations, unconfirmed — start at the plan's decision points.
       Track C (tier 2 geometry) stays deferred, gated on flying B.
 

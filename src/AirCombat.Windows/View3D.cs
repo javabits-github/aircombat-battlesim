@@ -15,7 +15,8 @@ namespace AirCombat.Windows;
 /// streaks. Everything it draws comes from the <see cref="ViewFrame"/> the shared library
 /// assembled - the renderer is pure pixels (the no-asset-pipeline convention: procedural
 /// geometry, <c>BasicEffect</c> lighting over vertex-color albedo (B1) + camera-anchored
-/// vertex-color fog (B3), no content builds, no textures).
+/// vertex-color fog (B3) under a gradient sky dome + sun disk (B4), no content builds, no
+/// textures).
 ///
 /// <para><b>Honest sensing holds at the pixel level:</b> the camera rides the player's own
 /// jet, the contact darts are the jet's own picture (<see cref="Aircraft.Contacts"/> via the
@@ -41,8 +42,10 @@ internal sealed class View3D : IDisposable
 {
     // --- The picture's constants ---------------------------------------------------------------
 
-    /// <summary>The sky the view clears to - and B3's fog target: every per-frame builder fades
-    /// distant geometry's albedo into it, so distance melts into the horizon.</summary>
+    /// <summary>The sky the view clears to (the guard under the dome), the dome's horizon color
+    /// (B4's gradient deepens from it to the zenith), and the fog's horizon target - distant
+    /// geometry fades into the sky in its own direction (B4), so distance melts into the
+    /// horizon.</summary>
     public static readonly Color SkyColor = new(126, 168, 210);
 
     private const int PatchCells = 48;          // terrain patch: 48 x 48 cells ...
@@ -100,6 +103,24 @@ internal sealed class View3D : IDisposable
     /// terrain turning wet.</summary>
     private static readonly Vector3 Sheen = new(0.12f, 0.12f, 0.12f);
 
+    // --- The sky (B4): the dome + the disk's named knobs (B6 grades them by eye) -------------------
+
+    private const double SkyDomeRadius = 35_000.0; // ... inside the far plane (40 km) - never clipped
+    private const int SkyDomeSegments = 32;        // around the horizon
+    private const int SkyDomeRings = 16;           // zenith -> nadir
+    private const int SunDiskSegments = 16;        // the disk's fan
+    private const double SunDiskDistance = SkyDomeRadius * 0.9; // inside the dome shell, so the depth test keeps it in front
+    private const float SunDiskAngularRadiusDeg = 1.5f;         // the disk's angular radius - a readable sun, not a pixel
+
+    /// <summary>The zenith's deep blue - the gradient's top. The horizon stays
+    /// <see cref="SkyColor"/> (the fog's horizon target), so the terrain/sky seam B3 hid stays
+    /// hidden.</summary>
+    private static readonly Color SkyZenith = new(62, 116, 190);
+
+    /// <summary>The sun's core + glow - warm, against the cool sky.</summary>
+    private static readonly Color SunCore = new(255, 250, 236);
+    private static readonly Color SunGlow = new(255, 232, 186);
+
     // --- The device state -----------------------------------------------------------------------
 
     private readonly GraphicsDevice _device;
@@ -117,6 +138,13 @@ internal sealed class View3D : IDisposable
 
     private readonly VertexBuffer _streakBuffer;    // rebuilt every frame: tracers / missiles in view
     private readonly VertexPositionColor[] _streakVerts;
+
+    private readonly VertexBuffer _skyBuffer;       // built once (B4): the dome, camera-local space
+    private readonly IndexBuffer _skyIndices;       // static: the dome's triangle topology never changes
+    private readonly VertexPositionColor[] _skyVerts;
+
+    private readonly VertexBuffer _sunBuffer;       // built once (B4): the sun disk fan, sun-plane-local space
+    private readonly VertexPositionColor[] _sunVerts;
 
     private readonly VertexBuffer _cockpitBuffer;   // built once (W6): the cockpit interior, jet-local space
     private readonly VertexPositionColorNormal[] _cockpitVerts;
@@ -186,6 +214,17 @@ internal sealed class View3D : IDisposable
         _streakVerts = new VertexPositionColor[512];
         _streakBuffer = new VertexBuffer(device, typeof(VertexPositionColor), _streakVerts.Length, BufferUsage.WriteOnly);
 
+        var skyCount = (SkyDomeRings + 1) * (SkyDomeSegments + 1);
+        _skyVerts = new VertexPositionColor[skyCount];
+        _skyBuffer = new VertexBuffer(device, typeof(VertexPositionColor), skyCount, BufferUsage.WriteOnly);
+        _skyIndices = new IndexBuffer(device, IndexElementSize.SixteenBits, SkyDomeRings * SkyDomeSegments * 6, BufferUsage.WriteOnly);
+        _skyIndices.SetData(BuildSkyIndices());
+        BuildSkyDome();
+
+        _sunVerts = new VertexPositionColor[SunDiskSegments * 9]; // 3 verts x (core fan + 2 ring quads) per segment
+        _sunBuffer = new VertexBuffer(device, typeof(VertexPositionColor), _sunVerts.Length, BufferUsage.WriteOnly);
+        BuildSunDisk();
+
         _cockpitVerts = new VertexPositionColorNormal[CockpitMaxVertices];
         _cockpitBuffer = new VertexBuffer(device, typeof(VertexPositionColorNormal), _cockpitVerts.Length, BufferUsage.WriteOnly);
         _cockpitGlowVerts = new VertexPositionColor[CockpitGlowMaxVertices];
@@ -216,6 +255,21 @@ internal sealed class View3D : IDisposable
 
         var modelCount = BuildModels(frame, playerFaction, cameraPos);
         var streakCount = BuildStreaks(sim, frame.PlayerPos, cameraPos);
+
+        // The sky (B4) first: the dome + the sun disk are the background - unlit vertex colors
+        // under everything; the depth buffer sorts the rest (the disk sits inside the dome
+        // shell, so it stays in front of it).
+        var cam = ToMG(cameraPos);
+        _unlitEffect.View = view;
+        _unlitEffect.Projection = projection;
+        _unlitEffect.World = Matrix.CreateTranslation(cam);
+        _device.SetVertexBuffer(_skyBuffer);
+        _device.Indices = _skyIndices;
+        _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, SkyDomeRings * SkyDomeSegments * 2);
+
+        _unlitEffect.World = Matrix.CreateTranslation(cam + SunDirection * (float)SunDiskDistance);
+        _device.SetVertexBuffer(_sunBuffer);
+        _device.DrawPrimitives(PrimitiveType.TriangleList, 0, _sunVerts.Length / 3);
 
         // The lit pass: the terrain patch + the jet and the contact darts (the sun + ambient light
         // the vertex-color albedo).
@@ -297,6 +351,19 @@ internal sealed class View3D : IDisposable
         var dartCount = BuildDarts(frame, pose.Position); // the eye is the fog's anchor in the cockpit view
         var streakCount = BuildStreaks(sim, frame.PlayerPos, pose.Position);
 
+        // The sky (B4): the same dome + sun the chase view shows, now through the canopy - the
+        // dome rides the eye, so the horizon rolls and pitches with the jet.
+        _unlitEffect.View = view;
+        _unlitEffect.Projection = projection;
+        _unlitEffect.World = Matrix.CreateTranslation(eye);
+        _device.SetVertexBuffer(_skyBuffer);
+        _device.Indices = _skyIndices;
+        _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, SkyDomeRings * SkyDomeSegments * 2);
+
+        _unlitEffect.World = Matrix.CreateTranslation(eye + SunDirection * (float)SunDiskDistance);
+        _device.SetVertexBuffer(_sunBuffer);
+        _device.DrawPrimitives(PrimitiveType.TriangleList, 0, _sunVerts.Length / 3);
+
         // The world-space geometry first, then the interior under the jet's world matrix - each
         // group re-applies the pass with its own matrix (BasicEffect pushes the matrices on Apply;
         // the depth buffer sorts the rest). The terrain + darts are lit; the emissive streaks ride
@@ -366,29 +433,137 @@ internal sealed class View3D : IDisposable
     // camera rides the patch's corner, not its center. Anchored on the camera the haze completes
     // at the patch's half-extent, which is exactly where the rim must be fully sky for the hard
     // patch edge to stay hidden. The cockpit interior is exempt (it sits < 2 m from the eye).
+    // B4: the fade's target is the sky dome's own color at the object's elevation (SkyAt), so a
+    // fully hazed object matches the sky behind it exactly - at the horizon that color is
+    // SkyColor, B3's picture unchanged.
 
-    /// <summary>The fog factor (0 = clear, 1 = full haze) at a world-space position: the squared
-    /// knee of the distance over <see cref="FogFarM"/>, clamped.</summary>
-    private static float FogFactor(Vector3 worldPos, Vector3 cameraPos)
+    /// <summary>The fog factor (0 = clear, 1 = full haze) at a world-space offset from the
+    /// camera: the squared knee of the offset's length over <see cref="FogFarM"/>, clamped.</summary>
+    private static float FogFactor(Vector3 offsetFromCamera)
     {
-        var d = Vector3.Distance(worldPos, cameraPos) / (float)FogFarM;
+        var d = offsetFromCamera.Length() / (float)FogFarM;
         return d >= 1.0f ? 1.0f : d * d;
     }
 
-    /// <summary>The fog blend: the albedo lerped toward the sky by the fog factor.</summary>
-    private static Color Fogged(Color color, float fog)
+    /// <summary>The fog blend: the albedo lerped toward the sky in the object's direction
+    /// (B4: the dome's own color at that elevation - <see cref="SkyAt"/> - so the haze fades
+    /// into whatever sky is actually behind the object).</summary>
+    private static Color Fogged(Color color, float fog, Vector3 directionFromCamera)
     {
-        if (fog <= 0.0f)
+        return fog <= 0.0f ? color : LerpColor(color, SkyAt(directionFromCamera), fog);
+    }
+
+    // --- The sky (B4): a gradient dome + the sun disk ------------------------------------------------
+    //
+    // The flat clear becomes a real sky: a UV sphere around the camera (vertex colors ride the
+    // zenith->horizon gradient, unlit, drawn first) and a soft sun disk aligned with B1's fixed
+    // sun. The dome's radius sits inside the far plane so it never clips; the disk sits inside
+    // the dome shell, so the depth test keeps it in front without a blend state. Both are built
+    // once in local space - the per-frame world matrix is a plain translation to the camera -
+    // and both ride the unlit effect (the sky is not lit by the rig; it is the rig's source).
+
+    /// <summary>The sky color at a direction from the camera - the dome's own gradient: the
+    /// horizon color (<see cref="SkyColor"/>) at or below the horizon, deepening to the zenith
+    /// overhead. The fog (B3) targets this, so a fully hazed object matches the sky behind it
+    /// exactly.</summary>
+    private static Color SkyAt(Vector3 direction)
+    {
+        var len = direction.Length();
+        var t = len <= 0f ? 0f : Math.Clamp(direction.Y / len, 0f, 1f);
+        return LerpColor(SkyColor, SkyZenith, t);
+    }
+
+    private static Color LerpColor(Color a, Color b, float t)
+    {
+        var av = a.ToVector3();
+        var bv = b.ToVector3();
+        return new Color(
+            (byte)(av.X + (bv.X - av.X) * t),
+            (byte)(av.Y + (bv.Y - av.Y) * t),
+            (byte)(av.Z + (bv.Z - av.Z) * t));
+    }
+
+    /// <summary>Builds the dome once: a UV sphere around the camera, vertex colors the sky
+    /// gradient (horizon color at/below the horizon - the terrain fog targets the same colors,
+    /// so the seam stays hidden - deepening to the zenith overhead). Winding is arbitrary (the
+    /// W4 convention: both sides read).</summary>
+    private void BuildSkyDome()
+    {
+        var i = 0;
+        for (var ring = 0; ring <= SkyDomeRings; ring++)
         {
-            return color;
+            var phi = MathF.PI * ring / SkyDomeRings; // 0 = zenith, PI = nadir
+            var y = MathF.Cos(phi) * (float)SkyDomeRadius;
+            var ringRadius = MathF.Sin(phi) * (float)SkyDomeRadius;
+            var color = LerpColor(SkyColor, SkyZenith, Math.Clamp(y / (float)SkyDomeRadius, 0f, 1f));
+            for (var seg = 0; seg <= SkyDomeSegments; seg++)
+            {
+                var theta = 2f * MathF.PI * seg / SkyDomeSegments;
+                _skyVerts[i++] = new VertexPositionColor(
+                    new Vector3(MathF.Cos(theta) * ringRadius, y, MathF.Sin(theta) * ringRadius), color);
+            }
+        }
+    }
+
+    private static short[] BuildSkyIndices()
+    {
+        var indices = new short[SkyDomeRings * SkyDomeSegments * 6];
+        var k = 0;
+        for (var ring = 0; ring < SkyDomeRings; ring++)
+        {
+            for (var seg = 0; seg < SkyDomeSegments; seg++)
+            {
+                var v0 = ring * (SkyDomeSegments + 1) + seg;
+                var v1 = v0 + 1;
+                var v2 = v0 + SkyDomeSegments + 1;
+                var v3 = v2 + 1;
+                indices[k++] = (short)v0;
+                indices[k++] = (short)v2;
+                indices[k++] = (short)v1;
+                indices[k++] = (short)v1;
+                indices[k++] = (short)v2;
+                indices[k++] = (short)v3;
+            }
         }
 
-        var sky = SkyColor.ToVector3();
-        var c = color.ToVector3();
-        return new Color(
-            (byte)(c.X + (sky.X - c.X) * fog),
-            (byte)(c.Y + (sky.Y - c.Y) * fog),
-            (byte)(c.Z + (sky.Z - c.Z) * fog));
+        return indices;
+    }
+
+    /// <summary>Builds the sun disk once: a two-ring fan (hot core, warm glow, then the dome's
+    /// own color at the sun's elevation - a seamless rim) in the plane perpendicular to the sun
+    /// direction. Local space is centered on the disk's middle; the per-frame world matrix
+    /// translates it to camera + sun direction x <see cref="SunDiskDistance"/>.</summary>
+    private void BuildSunDisk()
+    {
+        var right = Vector3.Normalize(Vector3.Cross(SunDirection, Vector3.UnitY));
+        var up = Vector3.Cross(right, SunDirection);
+        var ang = SunDiskAngularRadiusDeg * MathF.PI / 180f;
+        var rMid = (float)(SunDiskDistance * Math.Tan(ang * 0.5));
+        var rOuter = (float)(SunDiskDistance * Math.Tan(ang));
+        var rim = SkyAt(SunDirection); // the dome's color at the sun's elevation
+
+        Vector3 Ring(float radius, int s)
+        {
+            var theta = 2f * MathF.PI * s / SunDiskSegments;
+            return right * (MathF.Cos(theta) * radius) + up * (MathF.Sin(theta) * radius);
+        }
+
+        var i = 0;
+        for (var s = 0; s < SunDiskSegments; s++)
+        {
+            // The core fan: center -> mid ring.
+            _sunVerts[i++] = new VertexPositionColor(Vector3.Zero, SunCore);
+            _sunVerts[i++] = new VertexPositionColor(Ring(rMid, s), SunGlow);
+            _sunVerts[i++] = new VertexPositionColor(Ring(rMid, s + 1), SunGlow);
+
+            // The glow ring: mid -> outer (two triangles per segment).
+            _sunVerts[i++] = new VertexPositionColor(Ring(rMid, s), SunGlow);
+            _sunVerts[i++] = new VertexPositionColor(Ring(rOuter, s), rim);
+            _sunVerts[i++] = new VertexPositionColor(Ring(rOuter, s + 1), rim);
+            _sunVerts[i++] = new VertexPositionColor(Ring(rMid, s), SunGlow);
+            _sunVerts[i++] = new VertexPositionColor(Ring(rOuter, s + 1), rim);
+            _sunVerts[i++] = new VertexPositionColor(Ring(rMid, s + 1), SunGlow);
+        }
     }
 
     // --- The terrain patch ----------------------------------------------------------------------
@@ -429,13 +604,14 @@ internal sealed class View3D : IDisposable
 
                 // The fog (B3): the squared knee anchored on the camera - the haze completes at
                 // the patch's half-extent, so the rim is always fully sky.
-                var fog = FogFactor(new Vector3((float)x, (float)h, (float)y), cam);
-                var color = Fogged(new Color(r, g, b), fog);
+                var world = new Vector3((float)x, (float)h, (float)y);
+                var delta = world - cam;
+                var color = Fogged(new Color(r, g, b), FogFactor(delta), delta);
 
                 // The sim's (east, north, up) -> MonoGame's (east, up, north). The normal rides the
                 // same HeightAt the physics does - central differences over one cell (B1).
                 _terrainVerts[i++] = new VertexPositionColorNormal(
-                    new Vector3((float)x, (float)h, (float)y), color, TerrainNormal(terrain, x, y));
+                    world, color, TerrainNormal(terrain, x, y));
             }
         }
 
@@ -522,9 +698,10 @@ internal sealed class View3D : IDisposable
         // The fog (B3): the airframe is ~15 m across, so one factor covers the whole jet - and
         // the chase camera rides ~30 m behind it, so the player's own jet stays essentially
         // unfogged (the haze is for the distance, not the aircraft under the eye).
-        var fog = FogFactor(origin, ToMG(cameraPos));
-        var body = Fogged(FactionColor(playerFaction), fog);
-        var canopyColor = Fogged(Canopy, fog);
+        var offset = origin - ToMG(cameraPos);
+        var fog = FogFactor(offset);
+        var body = Fogged(FactionColor(playerFaction), fog, offset);
+        var canopyColor = Fogged(Canopy, fog, offset);
 
         foreach (var (local, normal, canopy) in _jetModel)
         {
@@ -545,8 +722,10 @@ internal sealed class View3D : IDisposable
         var center = ToMG(contact.Pos);
 
         // The fog (B3): one factor per dart (it is ~18 m across - the haze is uniform over it).
-        // A contact past the haze's reach melts into the sky; the HUD keeps the tactical picture.
-        var color = Fogged(IdentificationColor(contact.Identification), FogFactor(center, ToMG(cameraPos)));
+        // A contact past the haze's reach melts into the sky at its own elevation (B4); the HUD
+        // keeps the tactical picture.
+        var offset = center - ToMG(cameraPos);
+        var color = Fogged(IdentificationColor(contact.Identification), FogFactor(offset), offset);
         var s = (float)DartRadius;
 
         // The octahedron: 6 vertices (the axes), 8 triangles. Fixed size - a readable dot at a
@@ -613,8 +792,10 @@ internal sealed class View3D : IDisposable
             var color = bullet.Faction == Faction.Blue ? TracerBlue : TracerRed;
             var head = ToMG(bullet.Pos);
             var tailMg = ToMG(tail);
-            _streakVerts[count++] = new VertexPositionColor(head, Fogged(color, FogFactor(head, fogCam)));
-            _streakVerts[count++] = new VertexPositionColor(tailMg, Fogged(color, FogFactor(tailMg, fogCam)));
+            var headOff = head - fogCam;
+            var tailOff = tailMg - fogCam;
+            _streakVerts[count++] = new VertexPositionColor(head, Fogged(color, FogFactor(headOff), headOff));
+            _streakVerts[count++] = new VertexPositionColor(tailMg, Fogged(color, FogFactor(tailOff), tailOff));
         }
 
         foreach (var missile in sim.Missiles)
@@ -632,8 +813,10 @@ internal sealed class View3D : IDisposable
             var tail = missile.Pos - missile.Vel * 0.08; // a longer plume than a tracer's burn
             var head = ToMG(missile.Pos);
             var tailMg = ToMG(tail);
-            _streakVerts[count++] = new VertexPositionColor(head, Fogged(MissileStreak, FogFactor(head, fogCam)));
-            _streakVerts[count++] = new VertexPositionColor(tailMg, Fogged(MissileStreak, FogFactor(tailMg, fogCam)));
+            var headOff = head - fogCam;
+            var tailOff = tailMg - fogCam;
+            _streakVerts[count++] = new VertexPositionColor(head, Fogged(MissileStreak, FogFactor(headOff), headOff));
+            _streakVerts[count++] = new VertexPositionColor(tailMg, Fogged(MissileStreak, FogFactor(tailOff), tailOff));
         }
 
         return count;
@@ -894,6 +1077,9 @@ internal sealed class View3D : IDisposable
         _terrainIndices.Dispose();
         _modelBuffer.Dispose();
         _streakBuffer.Dispose();
+        _skyBuffer.Dispose();
+        _skyIndices.Dispose();
+        _sunBuffer.Dispose();
         _cockpitBuffer.Dispose();
         _cockpitGlowBuffer.Dispose();
         GC.SuppressFinalize(this);
