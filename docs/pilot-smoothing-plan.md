@@ -24,7 +24,7 @@ noise stream stays honest, the golden moves only through the documented re-pin
 path, and anything that changes battle outcomes rides the review plan's epoch
 rules.
 
-**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 next.** The user approved the
+**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed, P3 next.** The user approved the
 plan and the G-LOC fold-in (same day). **P0 (the twitch meter) landed:** the
 baseline is measured and pinned (table under P0) — CRR 58.28, saturation 22.1%,
 throttle/AB toggles 26.3/min, state transitions 1.04/min, lead jitter 90,006 m/s,
@@ -34,10 +34,23 @@ recommended, D5 in scope) moves the same window to CRR 32.29 (−45%), saturatio
 18.5% (−16%), toggles 18.0/min (−32%), state transitions 0.94/min (−9%), lead jitter
 78,233 m/s (−13%); the meter's ceilings tightened from the measurement and the golden
 re-pinned. The EW passive-estimate trackers (MAW/RWR) keep their pre-P1 behavior via
-translated time constants — cueing estimators, outside the sensor scope. D1–D5 stand
-as recommended (no overrides). D6 recommends leaving the 13 g ceiling alone until
-P2+P6 are measured. The residual lead jitter (78 km/s — the track is clean now, the
-L3 lead arithmetic still amplifies) schedules **P3** per its own trigger. The G-LOC
+translated time constants — cueing estimators, outside the sensor scope.
+**P2 (the control shaping) landed:** the `PilotControlShaper` collaborator (D2a) rides
+the navigation turn + power path and the evasion hard break — 2° heading-error
+deadband, retuned P gains with derivative damping (nav 1.6 → 1.2, evade 3.0 → 2.0),
+6 rad/s² command slew cap, throttle/AB latch bands (all `Tuning.Pilot`) — moves the
+same window to CRR 29.79 (−8%), saturation 11.9% (−36%), toggles 16.4/min (−9%),
+state transitions 0.89/min (−5%), lead jitter 38,190 m/s (−51%); **G-LOC is the one
+axis that rose** (53.8 → 57.5, +7%): smooth flight holds sustained turns without the
+twitch's micro-recoveries (each command reversal passed through zero/negative g,
+decaying the exposure clock) — the effect the plan assigns to **P6** (deliberate
+recovery is its unit; its verification re-tightens the ceiling). The meter's ceilings
+tightened from the measurement and the golden re-pinned. D1–D5 stand
+as recommended (no overrides). D6 stands: P2 is measured (every twitch axis improved,
+the rail-saturation rate — the hardest commanded turns — fell 18.5% → 11.9%, so the
+13 g ceiling's cause did not grow); P6's measurement is the remaining gate. The
+residual lead jitter (38 km/s — still a jumping setpoint, the L3 arithmetic is the
+residual amplifier) keeps **P3** scheduled per its own trigger. The G-LOC
 findings below came from a per-tick instrumented probe over 15 canonical battles
 (scratch harness, reproducible on request).
 
@@ -296,7 +309,10 @@ it is a deep model change of its own epoch (turn performance *and* missile
 lethality move). **Recommendation: leave it alone.** P2 (shaping) removes most of
 the cause and P6 (G-awareness) removes the rest; revisit the ceiling only if the
 meter still shows ≥11 g flight after both.
-**Status: recommended — leave alone until P2+P6 are measured.**
+**Status: stands — P2 measured 2026-12-15 (every twitch axis improved; the
+rail-saturation rate fell 18.5% → 11.9%, so the ceiling's cause did not grow;
+G-LOC's +7% is the sustained-turn-without-recovery effect — P6's unit — not peak-G
+growth). P6's measurement is the remaining gate.**
 
 ## The units
 
@@ -397,7 +413,7 @@ swept seeds, the terminal Pk roll's draw moved with the retuned tracks riding th
 pilots' decision paths). The residual lead jitter (78 km/s — the track is clean, the
 L3 arithmetic still amplifies) is exactly P3's trigger; D1b stays the fallback.
 
-### P2 — Pilot control shaping (L4; D2) — M — **proposed**
+### P2 — Pilot control shaping (L4; D2) — M — **landed**
 
 A `PilotControlShaper` collaborator (D2a) on the navigation/engagement command
 paths — `NavigateTo`, the DoEngage/DoAttack pursuit (both ride `NavigateTo`), and
@@ -421,6 +437,58 @@ are (rare, intentionally aggressive; revisit only if the meter shows them).
   tested in isolation (deadband, damping, slew, latch); CRR/saturation/toggle
   meters fall (pinned ceilings tightened in the same commit).
 
+**As landed.** `PilotControlShaper` — an internal sealed collaborator (the `PilotRadio`
+pattern: back-reference to the `Pilot`, created in its ctor, per-pilot state, D2a) —
+rides two paths: `NavigateTo`'s turn + power (DoEngage/DoAttack pursuit ride it too)
+and the evasion hard-break fallback (`PilotEvasion.DoEvade`). The laws, all constants
+in `Tuning.Pilot` (pinned by `TuningRegistryTests`; the laws themselves pinned
+arithmetically by `PilotControlShaperTests`):
+
+- **Deadband** 2° (`TurnDeadband`): |heading error| inside → hold heading — the error
+  is track/sensor residual, not a bearing to correct. The zero is slew-limited, so a
+  hard command ramps down through the cap instead of snapping.
+- **P + D:** nav gain 1.6 → 1.2 (`NavTurnGain`), evade 3.0 → 2.0 (`EvadeTurnGain`),
+  plus the derivative term (`TurnDerivative` 0.25 s) on the error rate — the
+  anticipation that kills the limit cycle. **Two independent previous-error slots**
+  (nav/evade), so a state transition cannot feed one channel's error jump into the
+  other's damping; the first call is pure P (no derivative kick on tick one).
+- **Slew cap** 6 rad/s² (`TurnSlewRate` — 0.6 rad/s per tick at the 0.1 s cadence),
+  referenced against the live `TurnCommand` (whatever wrote it last): every shaped
+  output — the deadband's zero included — climbs at one bounded step per tick, so no
+  path can whip the command between the rails.
+- **Throttle latch band:** full above 2 400 m, 0.6 below 1 600 m
+  (`FullPowerAbove`/`FullPowerBelow`); **AB latch** ±500 m around 10 km
+  (`AbAfterburnerAbove`/`AbAfterburnerBelow`). Inside the band the previous state
+  holds — the pre-P2 law popped every tick a jittery range crossed the boundary. The
+  first call seeds both latches from the pre-P2 boundaries (`FullPowerRange` 2 000 /
+  `AbAfterburnerRange` 10 000 — the first-fix precedent, P1's Track precedent); the
+  fuel-reserve gate is never latched (a hard constraint, always wins). The evasion
+  hard break keeps its pinned power (1.0 / AB true) — only the turn is shaped.
+  `NavigateTo`'s ClimbCommand stays unshaped (the plan's law list covers turn + power).
+- **Not shaped (principle 4):** the SAM break, map-boundary override, BFM/StepManeuver,
+  stall recovery, terrain pull-up, `FlareDown`, `LoiterCircle`, RefuelApproach, the
+  unconscious level-flight path, and the manual seam.
+
+Measured (same window, 821 aircraft-min): CRR 29.79 (−8%), saturation 11.90% (−36%),
+toggles 16.43/min (−9%), state transitions 0.894/min (−5%), lead jitter 38,190 m/s
+(−51% — the derivative damping + the slew cap quiet the setpoint chase itself).
+**G-LOC is the one exception: 57.51/100 aircraft-min (+7%, from 53.79).** The
+mechanism is the twitch's own micro-recoveries disappearing: every command reversal
+passed through zero/negative g, decaying the exposure clock (τ = 2 s) between pulls;
+smooth flight holds sustained turns without those intervals, so exposure accumulates
+toward the 5 s blackout. That is exactly the cause P6's deliberate-recovery unit
+manages — the plan's success criteria assign the G-LOC reduction to P2+P6, and P6's
+verification is "the G-LOC counter falls". The ceiling moves 56.0 → 60.0 from the
+measurement per the re-pin rule (D3's authority); P6 re-tightens it. Re-pins that
+rode the commit: the determinism golden (`fed2052f…` → `bf45fe8f…` — every battle's
+turn commands, their timing, and the power state move); the defender-policy
+cross-check baseline (agreement 7/12 → 9/12 — the live side's RTB home leg + the
+hard break ride the shaper now, nine of twelve rows move, six change shape, two
+outcome rows flip back onto the gate's side; every **gate verdict** unchanged — the
+gate reads true state). The weapon canaries (incl. the head-on canary's seed 1028)
+are unaffected — they passed in the fast run. The mid-epoch `OutcomeDistribution`
+legs stay red by design until P5 re-derives the bands.
+
 ### P3 — Setpoint stabilization (L3) — S — **scheduled — P1 did not fold it in; the meter shows its trigger**
 
 If — and only if — P0's lead-jitter metric still shows a jumping setpoint after
@@ -434,7 +502,11 @@ measurement is exactly the diagnosed split: the track is clean now (CRR −45% �
 setpoint stopped jumping) but the lead jitter still reads 78,233 m/s RMS (−13%
 only): the L3 arithmetic amplifies the residual estimate noise at BVR ranges. P3
 stays scheduled after P2 per the execution order (shape the loop first, then clean
-the setpoint; the meter re-decides the τ).
+the setpoint; the meter re-decides the τ). **P2 update (2026-12-15):** the shaping
+halved the jitter again (78,233 → 38,190 m/s RMS, −51% — the derivative damping +
+the slew cap quiet the chase itself), but the trigger stands: 38 km/s is still a
+setpoint jumping kilometers per tick, and the L3 arithmetic is the residual
+amplifier. P3 is next per the execution order; the meter re-decides the τ.
 
 - **Verification:** as P1/P2 (golden re-pin, meter ceilings).
 

@@ -154,7 +154,10 @@ public static class Tuning
         public const int ScanPoints = 8;
     }
 
-    /// <summary>The pilot weapon-employment constants.</summary>
+    /// <summary>
+    /// The pilot's control constants: the weapon-employment window (T2.1c) and the
+    /// control-shaping laws (pilot smoothing P2).
+    /// </summary>
     public static class Pilot
     {
         /// <summary>
@@ -166,6 +169,95 @@ public static class Tuning
         /// DoAttack reads it (with its own fuel-reserve gate) to keep the afterburner on.
         /// </summary>
         public const double PostLaunchCrankDuration = 15.0;
+
+        // --- Pilot smoothing P2: the control-shaping laws -------------------------------
+        // The shaping constants (the PilotControlShaper collaborator): the steering laws
+        // that ride the navigation and evasion paths - a deadband, a retuned proportional
+        // gain with derivative damping, a command slew cap - and the throttle/afterburner
+        // latch bands that replace the per-tick range comparisons. They are *new* model
+        // values (a deliberate P2 model change, not a B3 same-valued move): the pre-P2
+        // laws were a bare P loop at gain 1.6 (navigation) / 3.0 (the hard break) with
+        // no deadband, no damping, and no cap - the saturated, twitchy command channel
+        // the twitch meter measures. Editing a value re-runs the validation matrix and
+        // re-pins the golden.
+
+        /// <summary>
+        /// The navigation path's proportional steering gain (1/s): <b>1.2</b>, down from
+        /// the inline 1.6. The command is <c>gain * heading error</c> (clamped to the
+        /// airframe's turn authority); the lower gain trades a little convergence speed
+        /// for a command that sits further from the rails on the same error - the
+        /// saturation the meter measures.
+        /// </summary>
+        public const double NavTurnGain = 1.2;
+
+        /// <summary>
+        /// The evasion path's proportional steering gain (1/s): <b>2.0</b>, down from the
+        /// inline 3.0 (the hard-break fallback). The break stays the harder of the two -
+        /// it is the emergency channel - but it keeps the same laws (deadband, damping,
+        /// slew), so the last-degree chatter goes too.
+        /// </summary>
+        public const double EvadeTurnGain = 2.0;
+
+        /// <summary>
+        /// The heading-error deadband (rad): <b>2°</b>. Below it the pilot holds heading
+        /// (no command) - the last degree of error is sensor/track residual, not a real
+        /// bearing to correct, and chasing it is exactly the sub-degree chatter the
+        /// meter's reversal count measures.
+        /// </summary>
+        public const double TurnDeadband = 2.0 * Math.PI / 180.0;
+
+        /// <summary>
+        /// The derivative gain (s): <b>0.25</b>. The command also carries
+        /// <c>gain * d(error)/dt</c> - damping on the error rate. Damping is what kills
+        /// the limit cycle: a command that anticipates the error closing toward zero
+        /// stops overshooting it. The first call has no previous error and runs pure P
+        /// (no spurious kick).
+        /// </summary>
+        public const double TurnDerivative = 0.25;
+
+        /// <summary>
+        /// The command slew cap (rad/s²): <b>6</b>. Each tick, the shaped command moves
+        /// at most <c>slew * dt</c> from the previous command (0.6 rad/s per tick at the
+        /// 0.1 s cadence) - even a bad setpoint cannot whip the command between the
+        /// rails in one tick. The cap rides every shaped output, the deadband's zero
+        /// included, so the whole channel is one invariant.
+        /// </summary>
+        public const double TurnSlewRate = 6.0;
+
+        /// <summary>
+        /// The full-power latch band (m): full throttle above <b>2 400</b>, 0.6 below
+        /// <b>1 600</b>, hold the previous state inside the band. The pre-P2 law was a
+        /// bare <c>dist &gt; 2 000</c> comparison - a jittery range popped the throttle
+        /// every tick across the boundary (the meter's toggle count).
+        /// </summary>
+        public const double FullPowerAbove = 2_400.0;
+
+        /// <summary>The band's lower edge (m) - see above.</summary>
+        public const double FullPowerBelow = 1_600.0;
+
+        /// <summary>
+        /// The pre-P2 full-power boundary (m): <b>2 000</b>. Kept only to seed the latch
+        /// on its first call (the same first-fix precedent as the track filter), so the
+        /// battle's first tick sees the pre-P2 power state.
+        /// </summary>
+        public const double FullPowerRange = 2_000.0;
+
+        /// <summary>
+        /// The afterburner latch band (m): a ±500 m latch around the 10 km crank boundary
+        /// - on above <b>10 500</b>, off below <b>9 500</b>, hold inside. The fuel-reserve
+        /// gate is not latched: a jet under reserve never cranks, whatever the latch
+        /// holds.
+        /// </summary>
+        public const double AbAfterburnerAbove = 10_500.0;
+
+        /// <summary>The band's lower edge (m) - see above.</summary>
+        public const double AbAfterburnerBelow = 9_500.0;
+
+        /// <summary>
+        /// The pre-P2 afterburner boundary (m): <b>10 000</b> - the first-call seed, as
+        /// above.
+        /// </summary>
+        public const double AbAfterburnerRange = 10_000.0;
     }
 
     /// <summary>

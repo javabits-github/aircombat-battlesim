@@ -128,8 +128,9 @@ internal readonly struct PendingDecision
 /// reading the pilot's live state at call time): <see cref="PilotPhysiology"/> (G-LOC,
 /// situational awareness, the reaction gate), <see cref="PilotWeaponEmployment"/> (the
 /// launch envelope, the missile choice, the cooldowns, SEAD), <see cref="PilotEvasion"/>
-/// (the missile evade, the head-on defense), and <see cref="PilotRadio"/> (the radio
-/// calls). The public surface is unchanged by the split.</para>
+/// (the missile evade, the head-on defense), <see cref="PilotControlShaper"/> (the
+/// steering laws - deadband, P+D, slew - and the throttle/AB latch bands), and
+/// <see cref="PilotRadio"/> (the radio calls). The public surface is unchanged by the split.</para>
 /// </summary>
 public sealed class Pilot
 {
@@ -140,12 +141,12 @@ public sealed class Pilot
 
     /// <summary>
     /// Create the pilot and its collaborators (Q5: the radio step; B2: the physiology,
-    /// weapon-employment, and evasion layers). Each collaborator is created here (not in a
-    /// field initializer, where <c>this</c> is unavailable) and holds a reference back to
-    /// this pilot to read its live <see cref="State"/> / <see cref="Aircraft"/> /
-    /// <see cref="Squadron"/>. The init properties are set after the constructor body runs,
-    /// but the collaborators only store the reference here - they read them at call time,
-    /// once the pilot is fully constructed.
+    /// weapon-employment, and evasion layers; P2: the control shaper). Each collaborator
+    /// is created here (not in a field initializer, where <c>this</c> is unavailable) and
+    /// holds a reference back to this pilot to read its live <see cref="State"/> /
+    /// <see cref="Aircraft"/> / <see cref="Squadron"/>. The init properties are set after
+    /// the constructor body runs, but the collaborators only store the reference here -
+    /// they read them at call time, once the pilot is fully constructed.
     /// </summary>
     public Pilot()
     {
@@ -153,6 +154,7 @@ public sealed class Pilot
         _physiology = new(this);
         _weapons = new(this);
         _evasion = new(this);
+        _shaper = new(this);
     }
 
     /// <summary>
@@ -399,6 +401,12 @@ public sealed class Pilot
     // missile-inbound branch, the gated SAM break-away, and the evade exit - and the
     // maneuver execution the layer drives.
     private readonly PilotEvasion _evasion;
+    // Control-shaping layer (pilot smoothing P2: split into <see cref="PilotControlShaper"/>).
+    // The steering laws (the heading-error deadband, the retuned proportional gain with
+    // derivative damping, the command slew cap) and the throttle/afterburner latch bands
+    // live there; the pilot keeps the thin delegates the navigation path and the evasion
+    // layer call. No RNG, so it never shifts the sim's RNG sequence.
+    private readonly PilotControlShaper _shaper;
     // The maneuver that began this tick (set in StartManeuver on the rising edge - the
     // maneuver was None before - and cleared each tick in Update). Drives the Maneuver
     // event so a maneuver is logged once when it starts, not every tick it runs. No RNG,
@@ -1752,6 +1760,17 @@ public sealed class Pilot
     // stays in the pilot: it is a gated EW side action wired to the reaction gate and the
     // re-validation, not a maneuver selection.)
 
+    // --- Control shaping (pilot smoothing P2) -------------------------------------------
+
+    /// <summary>
+    /// Shapes a turn command for the evasion layer's hard-break fallback: the shaper's
+    /// evade channel (the evade gain, deadband, derivative damping, slew cap - see
+    /// <see cref="PilotControlShaper"/>). The layer reaches it through here (the same
+    /// read-through surface the other collaborators use) rather than holding the
+    /// collaborator itself; the navigation path calls the shaper directly.
+    /// </summary>
+    internal double ShapedEvadeTurn(double err, double dt) => _shaper.ShapeEvadeTurn(err, dt);
+
     // --- Combat-maneuver execution ------------------------------------------------
 
     /// <summary>
@@ -2058,10 +2077,12 @@ public sealed class Pilot
         // (Atan2(0,0) would otherwise snap the nose to north).
         var desired = dist > 1 ? Math.Atan2(dx, dy) : a.Heading;
         var err = MathUtil.WrapAngle(desired - a.Heading);
-        TurnCommand = MathUtil.Clamp(err * 1.6, -MaxTurn, MaxTurn);
+        // P2: the steering and the power ride the shaper - the deadband + P/D + slew law
+        // and the throttle/AB latch bands (the pre-P2 laws were a bare P loop at 1.6 and
+        // per-tick range comparisons; see Tuning.Pilot).
+        TurnCommand = _shaper.ShapeNavTurn(err, dt);
         ClimbCommand = MathUtil.Clamp((dest.Z - a.Altitude) * 0.08, -120, 120);
-        a.Throttle = dist > 2_000 ? 1.0 : 0.6;
-        a.Afterburner = dist > 10_000 && a.Fuel > a.Model.FuelReserve * 3;
+        _shaper.ShapePower(dist, a.Fuel > a.Model.FuelReserve * 3);
     }
 
     /// <summary>

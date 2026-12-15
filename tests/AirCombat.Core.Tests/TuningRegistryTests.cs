@@ -54,6 +54,28 @@ public class TuningRegistryTests
     }
 
     [Fact]
+    public void The_Pilot_Shaping_Values_Are_The_P2_Model_Values()
+    {
+        // Pilot smoothing P2 (the control shaping): unlike the B3 move above, these are
+        // *new* model values - the steering laws (deadband, P+D, slew) and the throttle /
+        // afterburner latch bands that ride the navigation and evasion paths. Editing one
+        // is a deliberate model change: re-run the validation matrix and re-pin the golden
+        // (the registry's own doc). The twitch meter's ceilings are the direct behavioral
+        // guard; PilotControlShaperTests pin the laws arithmetically.
+        Assert.Equal(1.2, Tuning.Pilot.NavTurnGain);           // the nav P gain (1/s; was the inline 1.6)
+        Assert.Equal(2.0, Tuning.Pilot.EvadeTurnGain);         // the evade P gain (1/s; was the inline 3.0)
+        Assert.Equal(2.0 * Math.PI / 180.0, Tuning.Pilot.TurnDeadband); // the deadband (2 deg)
+        Assert.Equal(0.25, Tuning.Pilot.TurnDerivative);       // the derivative gain (s)
+        Assert.Equal(6.0, Tuning.Pilot.TurnSlewRate);          // the command slew cap (rad/s^2)
+        Assert.Equal(2_400.0, Tuning.Pilot.FullPowerAbove);    // the full-power band's upper edge (m)
+        Assert.Equal(1_600.0, Tuning.Pilot.FullPowerBelow);    // the full-power band's lower edge (m)
+        Assert.Equal(2_000.0, Tuning.Pilot.FullPowerRange);    // the pre-P2 boundary (the first-call seed)
+        Assert.Equal(10_500.0, Tuning.Pilot.AbAfterburnerAbove); // the AB band's upper edge (m)
+        Assert.Equal(9_500.0, Tuning.Pilot.AbAfterburnerBelow);  // the AB band's lower edge (m)
+        Assert.Equal(10_000.0, Tuning.Pilot.AbAfterburnerRange); // the pre-P2 boundary (the first-call seed)
+    }
+
+    [Fact]
     public void The_Guidance_Values_Are_The_F2_Model_Values()
     {
         // F2 (endgame guidance completion): unlike the B3 move above, these are *new* model

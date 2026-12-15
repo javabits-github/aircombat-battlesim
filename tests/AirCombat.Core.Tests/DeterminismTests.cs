@@ -247,8 +247,22 @@ public class DeterminismTests
     /// window) and deterministic - the new law is pure IEEE-754 arithmetic, platform-stable
     /// like the rest, and the same-seed determinism canary still passes - so the new golden
     /// is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-15 for P2 (pilot smoothing - the control shaping): the pilot's
+    /// steering and power commands now ride the <c>PilotControlShaper</c> - a heading-error
+    /// deadband, retuned proportional gains with derivative damping (nav 1.6 -> 1.2, evade
+    /// 3.0 -> 2.0), a command slew cap, and throttle/afterburner latch bands (<c>Tuning.Pilot</c>)
+    /// - on the navigation path and the evasion hard break. Every battle's turn commands, their
+    /// timing, and the power state move: the launch geometry, the evasion reactions, the RTB home
+    /// legs, and the end state all shift, and the fingerprint moved. The unshaped paths are
+    /// deliberately untouched (the SAM break, the map boundary, the BFM maneuvers, the stall/terrain
+    /// safety, the landing flare, the loiter, the unconscious level flight, the manual seam), and
+    /// the laws are pure arithmetic over the error history - no RNG, so the noise stream is intact.
+    /// The change is intended (the twitch meter reads CRR -8%, saturation -36%, toggles -9%, lead
+    /// jitter -51% on the same window; G-LOC +7% is the sustained-turn-without-recovery effect the
+    /// plan assigns to P6) and deterministic - platform-stable like the rest, and the same-seed
+    /// determinism canary still passes - so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "fed2052f70bf47178d0d566b9d20472b5d12b006376ae2fac5d21b7681bf28bd";
+    private const string ModernBattleGolden = "bf45fe8f405e6ed67a18544cfac5cc9c8b875b68d0975688a5e637687d3a7ad6";
 
     [Fact]
     [Trait("Category", "Slow")]

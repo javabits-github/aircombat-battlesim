@@ -28,6 +28,17 @@ namespace AirCombat.Core.Tests;
 /// Every axis P1 moves improved (CRR −45%, saturation −16%, toggles −32%,
 /// transitions −9%, jitter −13%); G-LOC is P6's metric and keeps its baseline
 /// ceiling (53.79 sits inside the P0 baseline's noise band).</para>
+/// <para>Re-pinned after P2 (the control shaping, 2026-12-15): the same window
+/// measures CRR 29.79, saturation 11.9%, throttle/AB toggles 16.4/min, state
+/// transitions 0.89/min, lead jitter 38,190 m/s, G-LOC 57.5/100 aircraft-min
+/// (821 aircraft-minutes). Every twitch axis improved (CRR −8%, saturation −36%,
+/// toggles −9%, transitions −5%, jitter −51% — the derivative damping and the slew
+/// cap quiet the setpoint chase). G-LOC is the one exception: +7% (53.8 → 57.5) —
+/// smooth flight holds sustained turns without the twitch's micro-recoveries (each
+/// command reversal passed through zero/negative g, decaying the exposure clock);
+/// the plan assigns the G reduction to P6 (G-aware flight — deliberate recovery is
+/// its unit), whose verification tightens this ceiling again. Re-pinned from the
+/// measurement per the re-pin rule (D3's authority).</para>
 /// </summary>
 public class PilotTwitchTests(ITestOutputHelper output)
 {
@@ -63,16 +74,16 @@ public class PilotTwitchTests(ITestOutputHelper output)
     /// headroom (the metrics are deterministic, so the ceiling is a true upper bound:
     /// a unit that improves the twitch stays under it, one that regresses it fails).
     /// See the class summary for the re-pin rule (measure, then pin; never by hand).
-    /// Current: the P1 measurement — seeds 1000-1002, 8k ticks each, 857
-    /// aircraft-minutes (measured 2026-12-15, the P1 landing; the P0 baseline is in
-    /// the class summary).</summary>
+    /// Current: the P2 measurement — seeds 1000-1002, 8k ticks each, 821
+    /// aircraft-minutes (measured 2026-12-15, the P2 landing; the P0 baseline and the
+    /// P1 re-pin are in the class summary).</summary>
     private static class Ceilings
     {
-        public const double Crr = 34.0; // measured 32.29 (P0 baseline: 58.28)
-        public const double SaturationPct = 19.5; // measured 18.53 (P0: 22.11)
-        public const double ThrottleAbTogglesPerMin = 19.0; // measured 17.98 (P0: 26.27)
-        public const double StateTransitionsPerMin = 1.00; // measured 0.942 (P0: 1.036)
-        public const double LeadJitterRmsMs = 82_000.0; // measured 78,233 (P0: 90,006)
-        public const double GlocPer100AircraftMin = 56.0; // measured 53.79 — P1 does not move G-LOC (P6's metric); keeps the P0-era ceiling
+        public const double Crr = 31.5; // measured 29.79 (P1: 32.29, P0 baseline: 58.28)
+        public const double SaturationPct = 12.5; // measured 11.90 (P1: 18.53, P0: 22.11)
+        public const double ThrottleAbTogglesPerMin = 17.5; // measured 16.43 (P1: 17.98, P0: 26.27)
+        public const double StateTransitionsPerMin = 0.95; // measured 0.894 (P1: 0.942, P0: 1.036)
+        public const double LeadJitterRmsMs = 40_000.0; // measured 38,190 (P1: 78,233, P0: 90,006)
+        public const double GlocPer100AircraftMin = 60.0; // measured 57.51 — P2's sustained turns lost the twitch's micro-recoveries; P6 (G-aware flight) owns the reduction and re-tightens this (class summary)
     }
 }

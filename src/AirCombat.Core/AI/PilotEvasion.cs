@@ -98,10 +98,13 @@ internal sealed class PilotEvasion
         }
         if (_pilot.ActiveManeuver != ManeuverKind.None && _pilot.StepManeuver(threatPos, threatVel, dt))
             return;
-        // Fallback: the classic hard break away from the threat.
+        // Fallback: the classic hard break away from the threat. P2: the turn rides the
+        // shaper's evade channel (the evade gain, deadband, damping, slew - the same
+        // disease as the navigation path, the same laws); the power stays pinned (a break
+        // is full power, full afterburner - there is no boundary to latch).
         var away = Vec3.HeadingOf(a.Pos - threatPos);
         var err = MathUtil.WrapAngle(away - a.Heading);
-        _pilot.TurnCommand = MathUtil.Clamp(err * 3.0, -Pilot.MaxTurn, Pilot.MaxTurn);
+        _pilot.TurnCommand = _pilot.ShapedEvadeTurn(err, dt);
         _pilot.ClimbCommand = (a.Altitude > threatPos.Z ? -80 : 80) * (0.5 + a.Skill * 0.5);
         a.Throttle = 1.0;
         a.Afterburner = true;

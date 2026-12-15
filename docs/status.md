@@ -115,6 +115,22 @@ decision).
   constants 0.4 s / 1.5 s (`Tuning.Tracking`, pilot smoothing P1) — motion-dominated
   estimates where the pre-P1 fixed per-tick gains were noise-dominated (the twitch
   meter: CRR −45%, lead jitter −13% on the same window).
+- **Pilot control shaping (pilot smoothing P2, landed).** The other half of the same
+  twitch chain: the AI pilot's steering and power commands ride the
+  `PilotControlShaper` collaborator on the navigation path and the evasion hard
+  break — a 2° heading-error deadband, retuned proportional gains with derivative
+  damping (nav 1.6 → 1.2, evade 3.0 → 2.0), a command slew cap (6 rad/s²), and
+  throttle/afterburner latch bands (`Tuning.Pilot`); the bare high-gain P loop +
+  per-tick range comparisons the meter measured (CRR 58 reversals/aircraft-min, 22%
+  of airborne ticks saturated) are gone from those paths. The same window measures
+  CRR 29.79, saturation 11.9%, toggles 16.4/min, lead jitter 38,190 m/s (−51% from
+  P1); **G-LOC rose +7%** (53.8 → 57.5/100 aircraft-min) — smooth flight holds
+  sustained turns without the twitch's micro-recoveries (each command reversal
+  passed through zero/negative g, decaying the exposure clock) — the effect the
+  smoothing plan assigns to its G-aware-flight unit (deliberate recovery). The
+  deliberately aggressive overrides (SAM break, map boundary), the BFM maneuvers,
+  the stall/terrain safety pull-ups, the landing flare, the loiter circle, the
+  unconscious level flight, and the manual seam stay unshaped.
 - **Identification & ROE (I3, landed — opt-in).** With the IFF model on (`Scenario.Iff`,
   default off), every contact also carries the **identification** the observer derives —
   `SensorSystem.Identify`, a pure, RNG-free, sensor-source-independent function of the
@@ -963,6 +979,15 @@ each marked as such; `TuningRegistryTests` pins the values:
   β 0.2) that were noise-dominated at the 0.1 s tick. The EW passive-estimate trackers
   (MAW/RWR) pass their own translated constants and keep the pre-P1 behavior. Editing one
   re-runs the validation matrix and re-pins the golden.
+- `Pilot.*` (the shaping block) — the pilot control laws (pilot smoothing P2; **new model
+  values**): `NavTurnGain` 1.2 / `EvadeTurnGain` 2.0 (the retuned proportional gains —
+  were the inline 1.6 / 3.0), `TurnDeadband` 2°, `TurnDerivative` 0.25 s, `TurnSlewRate`
+  6 rad/s² (the `PilotControlShaper`'s turn laws on the navigation + evasion-hard-break
+  paths), and the throttle/AB latch bands (`FullPowerAbove` 2 400 / `FullPowerBelow`
+  1 600 m; `AbAfterburnerAbove` 10 500 / `AbAfterburnerBelow` 9 500 m — the `*Range`
+  constants 2 000 / 10 000 m seed the first call from the pre-P2 boundary). Editing one
+  re-runs the validation matrix and re-pins the golden; `PilotControlShaperTests` pin the
+  laws arithmetically, the twitch meter's ceilings guard the behavior.
 
 Constants that live with one mechanism stay there, documented in place: the flight
 model's, `GuidanceLaw`'s (N = 4, floor 0.05), the B2-era pilot collaborators'.
