@@ -11,14 +11,17 @@ The tracks are independent and touch disjoint files; Track A lands first (it's
 the active complaint, it's contained, and it's CI-coverable), Track B second,
 Track C gated on flying Track B.
 
-**Status (2026-12-14): Track A landed** — A1 `40766f3`, A2 `8b8cc2c`, A3
-`826a10f`; A4's docs landed with the same day's edits. Hand-verification
-iteration 1 ran (two faults: the "choo choo" chug + a too-prominent whine —
-both fixed, see the de-chug amendment under A1); iteration 2 is the user's.
-**Track B in progress** — B1 (sun + per-vertex normals), B2 (MSAA), B3 (fog),
-B4 (sky dome + sun disk) and B5 (terrain water/snow) landed; D4–D5 applied as
-recommended, D6 still carries a recommendation, unconfirmed. B6 (docs + the
-whole-track hand-verification, incl. the MSAA TV toggle) is next.
+**Status (2026-12-15): Tracks A + B landed; the hand-verification is the user's.**
+Track A: A1 `40766f3`, A2 `8b8cc2c`, A3 `826a10f`; A4's docs landed with the same
+day's edits. Hand-verification iteration 1 ran (two faults: the "choo choo" chug +
+a too-prominent whine — both fixed, see the de-chug amendment under A1); iteration
+2 is the user's. Track B: B1 `9fe5ed2`, B2 `1cc2369`, B3 `ed3e75e`, B4 `831cae1`,
+B5 `7412905`, B6 = these docs; D4–D5 applied as recommended. Hand-verification
+iteration 1 ran the same day: switching to the 3D view (or the cockpit) crashed
+the app — B4's sky draws never applied their effect's pass (fixed `bcba061`, see
+B6). The full picture grading — the knobs by eye, the MSAA + TV-toggle interaction,
+the terrain character on a heightmap map — is the user's; D6 (Track C geometry vs.
+knob tuning) is decided after that flight.
 
 ## Findings (the diagnosis)
 
@@ -323,7 +326,7 @@ gate). No Core code touched — the golden holds by construction.
 All of it lives in `View3D.cs` + a line or two in `CockpitGame.cs`. The shared
 library, the sim, the HUD, and the web viewer are untouched.
 
-### B1 — Normals + the sun (`BasicEffect` lighting) — M
+### B1 — Normals + the sun (`BasicEffect` lighting) — M — **landed 2026-12-14 (`9fe5ed2`)**
 
 - Terrain normals from finite differences of `HeightAt` (the same bilinear
   math the physics rides); jet + cockpit face normals (flat quads — trivial).
@@ -377,7 +380,7 @@ path (a small `_cockpitGlowBuffer`, drawn under the same jet world matrix). The
 named knobs: `SunDirection` / `SunColor` / `AmbientColor` / `Sheen` — B6's
 hand-verification grades them by eye.
 
-### B2 — MSAA (D4) — XS
+### B2 — MSAA (D4) — XS — **landed 2026-12-14 (`1cc2369`)**
 
 `PresentationParameters.MultiSampleCount = 4` (the supported count falls back
 gracefully), applied through the existing `ApplyChanges` paths. The
@@ -409,7 +412,7 @@ SpriteBatch, View3D draws direct), so the MSAA back buffer is transparent to
 both. Hand-verification of the TV toggle with MSAA on stays the user's (D4 +
 B6).
 
-### B3 — Fog baked into vertex colors — S
+### B3 — Fog baked into vertex colors — S — **landed 2026-12-14 (`ed3e75e`)**
 
 Distance → `SkyColor` lerp in every per-frame builder (terrain patch, jet +
 darts, streaks): the patch's existing rim-haze extends to everything, so
@@ -448,7 +451,7 @@ the haze picks up the face's shading. Darts past the reach melt fully out —
 the HUD keeps the tactical picture (fog is a rendering convention; the frame
 it reads is untouched, so honest sensing holds by construction).
 
-### B4 — Sky gradient + sun disk — S
+### B4 — Sky gradient + sun disk — S — **landed 2026-12-14 (`831cae1`)**
 
 A zenith→horizon gradient dome (a few triangles, vertex colors, drawn first)
 replaces the flat clear; an optional sun disk aligned with B1's sun direction.
@@ -479,7 +482,13 @@ so the horizon rolls and pitches with the jet; the interior + its emissive
 screens draw over it by depth, exactly as W6 had them. The clear color stays
 as a guard under the dome (and the menu's picture is untouched).
 
-### B5 — Terrain character (D5) — S
+*Amendment (2026-12-15):* the dome + disk draws as landed never applied their
+effect's pass — the first flight crashed the app on either view's first 3D frame
+(the device kept the previous frame's shader bound; the sky buffers carry no
+normals, so the input-layout match failed). Fixed `bcba061` — see B6's
+iteration-1 note.
+
+### B5 — Terrain character (D5) — S — **landed 2026-12-15 (`7412905`)**
 
 Windows-side modulation in `View3D` on top of the sampled `TerrainPalette`
 color: water tint below sea level, snow desaturation at high elevation.
@@ -517,12 +526,26 @@ no integer assumption anywhere.
 Named knobs for B6's eye: `SnowLineM`, `SnowFadeM`, `WaterFullDepthM`,
 `WaterShallow`/`WaterDeep`/`SnowColor`.
 
-### B6 — Docs + hand-verification — XS
+### B6 — Docs + hand-verification — XS — **docs landed 2026-12-15; the whole-track hand-verification is the user's**
 
 Same doc set as A3. **Hand-verification (yours):** chase + cockpit + TV split
 (MSAA + the reset interaction), terrain character visible on a heightmap map,
 the sun angle/fog density/sky gradient + sun disk/terrain water + snow judged
 by eye (they're named constants).
+
+*Hand-verification iteration 1 (2026-12-15):* the first flight crashed the app —
+switching to the 3D view (V) or the cockpit (F) died immediately, on both. B4's
+fault: the sky dome + sun disk were the only draws in `View3D` that set the
+effect's matrices without calling `pass.Apply()` — and `Apply()` is what binds
+the effect's shaders (BasicEffect pushes its matrices there too). The device kept
+the previous frame's shader bound — the HUD's sprite shader on the first 3D frame,
+B1's lit rig from the second on — while the sky buffers carry no normals: MonoGame
+derives the D3D11 input layout at draw time from (current vertex shader, current
+vertex buffer), the signature mismatch fails `D3D11CreateInputLayout`, and the
+resulting `InvalidOperationException` was unhandled. Fixed `bcba061`: every draw
+applies its effect's pass (the sun re-applies after its World change, the W6
+pattern). Even without the crash, the missing Apply would have drawn the dome +
+disk under stale matrices. The rest of the checklist is the user's.
 
 **Verification:** build 0 warnings; fast suite green; the renderer stands
 compile-verified per the W1–W6 precedent (no Windows test project exists —

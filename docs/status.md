@@ -583,6 +583,48 @@ roll) — not runnable on this host (SAC blocks freshly built exes), so the plat
 stands compile-verified like W1–W5; no Core code touched: the golden holds by
 construction.
 
+## Windows cockpit 3D picture (Track B, landed 2026-12-15)
+
+The cockpit-realism plan's graphics track (`docs/cockpit-realism-plan.md`, B1–B5
+landed `9fe5ed2` / `1cc2369` / `ed3e75e` / `831cae1` / `7412905`): the 3D picture
+read flat — unlit vertex colors, hard edges, no atmosphere. All of it is
+renderer-internal (`View3D` + the MSAA handler in `CockpitGame`; the shared
+library, the sim, the HUD, and the web viewer are untouched):
+
+- **Lighting (B1):** the buffers carry real normals (`VertexPositionColorNormal`)
+  under one `DirectionalLight0` sun + a sky ambient — BasicEffect carries only
+  directional lights (no point light; verified against the shipped assembly), so
+  the cockpit's "light at the eye" is the ambient fill. Tracers / missile streaks /
+  the MFD screens / the HUD combing glass stay self-lit on a second unlit effect.
+  Knobs: `SunDirection` / `SunColor` / `AmbientColor` / `Sheen`.
+- **MSAA (B2, D4):** 4× on the back buffer through the manager's
+  `PreparingDeviceSettings` override; the device clamps to the adapter's max, and
+  the swap chain resizes in place on reset — the TV toggle needs no rebuild hook.
+- **Fog (B3):** baked into the vertex colors (BasicEffect has no fog stage),
+  anchored on the viewer's eye — the squared knee completes at the patch's
+  half-extent (24 km), so the hard patch edge stays hidden. It fixed an inherited
+  W4 fault honestly: the old edge fade measured from the patch center while the
+  camera rides the patch corner — inverted fog. Knob: `FogFarM`.
+- **Sky (B4):** a gradient dome (UV sphere around the camera) + a two-ring sun
+  disk; the fog targets the dome's own color at each object's elevation
+  (`SkyAt`), so a fully hazed object matches the sky behind it. Knobs:
+  `SkyZenith` / `SunCore` / `SunGlow` / `SunDiskAngularRadiusDeg` / `SkyDomeRadius`.
+- **Terrain character (B5, D5(a)):** water (h ≤ 0: shallow → deep blue) + snow
+  (above `SnowLineM` = 1500 m over a `SnowFadeM` = 800 m knee) modulated
+  Windows-side over the shared palette — `TerrainPalette` + the web viewer are
+  untouched (byte-identical, pins intact). Knobs: `WaterShallow` / `WaterDeep` /
+  `WaterFullDepthM` / `SnowLineM` / `SnowFadeM` / `SnowColor`.
+
+Hand-verification iteration 1 (2026-12-15) caught a real fault: B4's sky draws
+were the only ones that never applied their effect's pass — the device kept the
+previous frame's shader bound, and the sky buffers carry no normals, so the
+input-layout match failed and the app crashed on the first 3D frame in either
+view (fixed `bcba061` — every draw applies its pass; even without the crash the
+missing Apply would have drawn the dome under stale matrices). The full picture
+grading (the knobs by eye, the MSAA + TV-toggle interaction, the terrain
+character on a heightmap map) is the user's — D6 (Track C geometry vs. knob
+tuning) is decided after that flight.
+
 ## Validation posture
 
 Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,

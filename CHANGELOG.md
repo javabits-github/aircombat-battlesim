@@ -3,6 +3,44 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Track B follow-up — the 3D view's sky draws apply their pass (hand-verification crash)** (2026-12-15).
+      The first flight of Track B's hand-verification: switching to the 3D view (V) — or to
+      the cockpit (F) — crashed the app immediately, on both. B4's sky blocks were the only
+      draws in `View3D` that set the effect's matrices without calling `pass.Apply()` — and
+      `Apply()` is what binds the effect's shaders (BasicEffect pushes its matrices there
+      too). Without it the device kept the previous frame's shader bound — the HUD's sprite
+      shader on the first 3D frame, B1's lit rig from the second on — while the sky/sun
+      buffers carry no normals: MonoGame derives the D3D11 input layout at draw time from
+      (current vertex shader, current vertex buffer), the signature mismatch fails
+      `D3D11CreateInputLayout` (E_INVALIDARG), and MonoGame's `InvalidOperationException`
+      ("the current vertex declaration does not include all the elements required by the
+      current vertex shader" — read off the shipped 3.8.6.1 assembly) was unhandled. Fixed
+      `bcba061`: every draw applies its effect's pass (the sun re-applies after its World
+      change, the pattern W6's cockpit already uses); even without the crash the missing
+      Apply would have drawn the dome + disk under stale matrices. Build 0 warnings; fast
+      suite 1,639 green. Frontend-only; no Core code touched.
+- [x] **Track B — cockpit graphics: tier 1 lighting + atmosphere (B1–B6)** (2026-12-15).
+      The cockpit-realism plan's second track (`docs/cockpit-realism-plan.md`, B1–B5 landed
+      `9fe5ed2` / `1cc2369` / `ed3e75e` / `831cae1` / `7412905`, B6 = the docs). The 3D
+      picture read flat — unlit vertex colors, hard edges, no atmosphere — and the fix stayed
+      renderer-internal (`View3D` + the MSAA handler in `CockpitGame`): **B1** moved the
+      buffers to `VertexPositionColorNormal` under one `DirectionalLight0` sun + a sky
+      ambient (BasicEffect carries only directional lights — no point light, verified against
+      the shipped assembly — so the cockpit's "light at the eye" became the ambient fill),
+      real normals replacing the baked fake shade, tracers/MFD screens/HUD glass keeping
+      their look on a second unlit effect; **B2** asked the back buffer for 4× MSAA through
+      the manager's `PreparingDeviceSettings` override (the device clamps; the swap chain
+      resizes in place, so the TV toggle needs no rebuild hook — D4); **B3** baked
+      camera-anchored fog into the vertex colors (the squared knee over the patch's
+      half-extent — and it fixed an inherited W4 fault honestly: the old edge fade measured
+      from the patch center while the camera rides the patch corner, inverting the fog);
+      **B4** added a gradient sky dome + a sun disk (the fog now targets the dome's own color
+      at each object's elevation, so a fully hazed object matches the sky behind it); **B5**
+      gave the terrain water + snow (D5(a): a Windows-side modulation over the shared palette
+      — `TerrainPalette` + the web viewer untouched, pins intact). The hand-verification's
+      first flight caught B4's crash (the entry above — fixed `bcba061`); the full picture
+      grading is the user's. Frontend-only throughout; no Core code touched, the golden holds
+      by construction. Build 0 warnings; fast suite green per unit.
 - [x] **Track A follow-up — the slower prop chug (hand-verification)** (2026-12-14).
       Third piece of flight feedback: the prop noise cycle read too fast. The chop was baked
       at 12 Hz and the bridge's rate scaling (0.85→1.35) put the perceived chug at 10.2→16.2 Hz —

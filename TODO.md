@@ -213,12 +213,14 @@ it per the W6 convention).
       missiles — open question is whether the mapping lives in `AircraftModel` (a Core touch,
       audio-inert + null-defaulting) or frontend-side. See the plan's revisit backlog for the
       full note.
-- [ ] **Track B — graphics tier 1** (B1 — sun + per-vertex normals — landed 2026-12-14;
+- [x] **Track B — graphics tier 1** (B1 — sun + per-vertex normals — landed 2026-12-14;
       B2 — MSAA — landed 2026-12-14; B3 — vertex-color fog — landed 2026-12-14;
       B4 — sky gradient + sun disk — landed 2026-12-14; B5 — terrain water/snow —
-      landed 2026-12-15; next: B6 — docs + the whole-track hand-verification).
-      D4–D5 applied as recommended; D6 still carries a recommendation, unconfirmed.
-      Track C (tier 2 geometry) stays deferred, gated on flying B.
+      landed 2026-12-15; B6 — docs landed 2026-12-15): D4–D5 applied as recommended.
+      The hand-verification's first flight caught B4's sky-draw crash (the draws never
+      applied their effect's pass — fixed `bcba061`); **the whole-track hand-verification
+      is the user's** (the knobs by eye, the MSAA + TV-toggle interaction, the terrain
+      character). D6 (Track C geometry vs. knob tuning) is decided after that flight.
 
 ## Code review findings (2026-11-17)
 > Full-project review (physics, AI, sensors, EW, ground, weapons, battle core, terminal, tests,
