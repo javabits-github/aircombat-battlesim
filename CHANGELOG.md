@@ -3,6 +3,17 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Track A follow-up — the throaty prop bed (hand-verification)** (2026-12-14).
+      Second piece of flight feedback: the props "should sound more throaty". The bed was a
+      fairly clean 100 Hz drone + noise; throatiness lives in the exhaust's low-mids. Recipe
+      (every harmonic stays whole cycles per second — loopability + the chop envelope untouched):
+      a **200/300 Hz throat** (the 2nd/3rd harmonics) joins the body (rebalanced: sub 0.28, saw
+      0.40, triangle 0.24, throat 0.18 + 0.10, body weight 0.6→0.55); the **exhaust rasp doubles**
+      (weight 0.10→0.20) with its low-pass dropped 900→600 Hz (rasp, not hiss); the chop noise
+      rides 0.35→0.40. The 12 Hz putt-putt envelope is unchanged. Pins re-measured: chop swing
+      4.87→4.96×, low-band fraction 0.90→0.89 (the rasp's weight is the point — still far above
+      the 0.6 pin); determinism/seed/length/audibility unchanged. Build 0 warnings;
+      Frontend.Shared 247 green. Frontend-only; no Core code touched.
 - [x] **Track A follow-up — de-chugging the jet bed (hand-verification iteration 1)** (2026-12-14).
       The first hand-verification on real hardware caught two character faults: the jet bed
       "sounds like a choo choo train", plus "a high pitch that didn't seem to belong". Both

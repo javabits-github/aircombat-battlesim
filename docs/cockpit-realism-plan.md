@@ -190,6 +190,16 @@ the chop pin's analysis window is **20 ms — well inside one ~83 ms chop
 period** (a 40 ms window would average half the envelope away and read no
 chop); the low-dominance pin is the A1 low-band energy fraction, ≥ 60%.
 
+*Throatiness amendment (hand-verification, 2026-12-14):* the bed read too
+clean — "more throaty" asked. Throatiness lives in the exhaust's low-mids:
+a **200/300 Hz throat** (2nd/3rd harmonics, whole cycles per second so the
+loop + chop stay untouched) joins the body (rebalanced: sub 0.28, saw 0.40,
+triangle 0.24, throat 0.18 + 0.10, body weight 0.6→0.55); the **exhaust rasp
+doubles** (weight 0.10→0.20) with its low-pass dropped 900→600 Hz (rasp, not
+hiss); the chop noise rides 0.35→0.40. Pins re-measured: chop swing 4.87→
+4.96×, low-band fraction 0.90→0.89 (still far above the 0.6 pin — the rasp's
+weight is the point).
+
 ### A3 — The layers + per-airframe selection (`CockpitAudioLayer`, `CockpitAudio`) — S–M — **landed 2026-12-14 (`826a10f`)**
 
 - **`CockpitAudioLayer.Engine` splits into `EngineRoar` + `EngineWhine` +

@@ -465,6 +465,14 @@ assertion becomes a no-seam-dropout pin (old buffer 0.54, new 0.91, threshold 0.
 247 green; the Core/MapGen/Terminal/Web legs are host-blocked here (SAC, assemblies untouched by
 the fix) — CI is the gate.
 
+**The throaty prop (landed 2026-12-14 — hand-verification feedback).** The props read too clean.
+Throatiness lives in the exhaust's low-mids: a **200/300 Hz throat** (2nd/3rd harmonics — whole
+cycles per second, so the loop + chop envelope stay untouched) joins the 100 Hz body (rebalanced:
+sub 0.28, saw 0.40, triangle 0.24, throat 0.18 + 0.10); the **exhaust rasp doubles** (weight
+0.10→0.20) with its low-pass dropped 900→600 Hz (rasp, not hiss); the chop noise rides 0.35→0.40.
+The 12 Hz putt-putt is unchanged. Pins re-measured: chop swing 4.87→4.96×, low-band 0.90→0.89
+(far above the 0.6 pin). Frontend.Shared 247 green; build 0 warnings.
+
 ## Windows cockpit 3D chase view (W4, landed)
 
 The fourth unit of the Windows cockpit track (`windows-cockpit-takeover.md`, 2026-12-14) —
