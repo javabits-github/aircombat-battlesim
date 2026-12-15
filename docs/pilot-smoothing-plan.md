@@ -24,7 +24,7 @@ noise stream stays honest, the golden moves only through the documented re-pin
 path, and anything that changes battle outcomes rides the review plan's epoch
 rules.
 
-**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed (`4ed9f02`), P3 landed, P4/P6 next.** The user approved the
+**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed (`4ed9f02`), P3 landed (`975893b`), P4/P6 next.** The user approved the
 plan and the G-LOC fold-in (same day). **P0 (the twitch meter) landed:** the
 baseline is measured and pinned (table under P0) — CRR 58.28, saturation 22.1%,
 throttle/AB toggles 26.3/min, state transitions 1.04/min, lead jitter 90,006 m/s,
@@ -518,7 +518,7 @@ gate reads true state). The weapon canaries (incl. the head-on canary's seed 102
 are unaffected — they passed in the fast run. The mid-epoch `OutcomeDistribution`
 legs stay red by design until P5 re-derives the bands.
 
-### P3 — Setpoint stabilization (L3) — S — **landed**
+### P3 — Setpoint stabilization (L3) — S — **landed `975893b`**
 
 If — and only if — P0's lead-jitter metric still shows a jumping setpoint after
 P1 (i.e. the track is clean but the lead arithmetic itself amplifies): a
