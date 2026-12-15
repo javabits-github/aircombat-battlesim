@@ -258,18 +258,29 @@ internal sealed class View3D : IDisposable
 
         // The sky (B4) first: the dome + the sun disk are the background - unlit vertex colors
         // under everything; the depth buffer sorts the rest (the disk sits inside the dome
-        // shell, so it stays in front of it).
+        // shell, so it stays in front of it). Each draw applies its pass: BasicEffect pushes
+        // the matrices on Apply, and without it the device keeps the previous frame's shader -
+        // the sky buffers carry no normals, so they cannot draw under the lit rig (or the HUD's
+        // sprite shader) at all (the input layout would fail the shader's input signature).
         var cam = ToMG(cameraPos);
         _unlitEffect.View = view;
         _unlitEffect.Projection = projection;
         _unlitEffect.World = Matrix.CreateTranslation(cam);
-        _device.SetVertexBuffer(_skyBuffer);
-        _device.Indices = _skyIndices;
-        _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, SkyDomeRings * SkyDomeSegments * 2);
+        foreach (var pass in _unlitEffect.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+            _device.SetVertexBuffer(_skyBuffer);
+            _device.Indices = _skyIndices;
+            _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, SkyDomeRings * SkyDomeSegments * 2);
+        }
 
         _unlitEffect.World = Matrix.CreateTranslation(cam + SunDirection * (float)SunDiskDistance);
-        _device.SetVertexBuffer(_sunBuffer);
-        _device.DrawPrimitives(PrimitiveType.TriangleList, 0, _sunVerts.Length / 3);
+        foreach (var pass in _unlitEffect.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+            _device.SetVertexBuffer(_sunBuffer);
+            _device.DrawPrimitives(PrimitiveType.TriangleList, 0, _sunVerts.Length / 3);
+        }
 
         // The lit pass: the terrain patch + the jet and the contact darts (the sun + ambient light
         // the vertex-color albedo).
@@ -352,17 +363,26 @@ internal sealed class View3D : IDisposable
         var streakCount = BuildStreaks(sim, frame.PlayerPos, pose.Position);
 
         // The sky (B4): the same dome + sun the chase view shows, now through the canopy - the
-        // dome rides the eye, so the horizon rolls and pitches with the jet.
+        // dome rides the eye, so the horizon rolls and pitches with the jet. Each draw applies
+        // its pass (the chase view's reason above: the sky buffers carry no normals).
         _unlitEffect.View = view;
         _unlitEffect.Projection = projection;
         _unlitEffect.World = Matrix.CreateTranslation(eye);
-        _device.SetVertexBuffer(_skyBuffer);
-        _device.Indices = _skyIndices;
-        _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, SkyDomeRings * SkyDomeSegments * 2);
+        foreach (var pass in _unlitEffect.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+            _device.SetVertexBuffer(_skyBuffer);
+            _device.Indices = _skyIndices;
+            _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, SkyDomeRings * SkyDomeSegments * 2);
+        }
 
         _unlitEffect.World = Matrix.CreateTranslation(eye + SunDirection * (float)SunDiskDistance);
-        _device.SetVertexBuffer(_sunBuffer);
-        _device.DrawPrimitives(PrimitiveType.TriangleList, 0, _sunVerts.Length / 3);
+        foreach (var pass in _unlitEffect.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+            _device.SetVertexBuffer(_sunBuffer);
+            _device.DrawPrimitives(PrimitiveType.TriangleList, 0, _sunVerts.Length / 3);
+        }
 
         // The world-space geometry first, then the interior under the jet's world matrix - each
         // group re-applies the pass with its own matrix (BasicEffect pushes the matrices on Apply;
