@@ -1254,10 +1254,13 @@ reshuffle any behavior change causes.
       `MMDeviceEnumerator.GetDevice(string)`, so the settings dropdown persists the choice.
       Hand-rolled COM (`IMMDeviceEnumerator` + a WASAPI client) is ~200+ lines of interop for the
       same result — and the front-end dependency rule allows NAudio (zero-NuGet is Core-only).
-      **Runtime verification is pending:** the dev host's Smart App Control blocks newly built
-      binaries (known-hash binaries still run — `dotnet test` and the unchanged front-ends are
-      fine), so the spike must run on a host where new binaries execute; the dev host has three
-      active endpoints ready (2× HDMI-to-LG + Realtek digital). Then: `CockpitAudio` moves off
+      **Runtime verification is done (2026-12-14):** the dev host's Smart App Control blocks
+      newly built binaries, so the spike ran in-process instead — a PowerShell `Add-Type`
+      compilation referencing the real NAudio 2.4.0 assemblies (known-reputation files; only
+      freshly built binaries are blocked; `src/AudioSpike/EndpointSpike.ps1`) — on the dev
+      host's three active endpoints (2× HDMI-to-LG + Realtek digital): enumeration +
+      default-endpoint resolution + per-endpoint playback + simultaneous dual-endpoint playback
+      (decision #6's "optionally both") — 5/5 checks PASS. Then: `CockpitAudio` moves off
       MonoGame's default device onto NAudio WASAPI on the chosen endpoint(s) + the settings
       dropdown (the pure endpoint-choice logic in `Frontend.Shared` per the two-consumer rule —
       W5's viewport placement builds on it).

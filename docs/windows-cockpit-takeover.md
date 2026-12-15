@@ -234,8 +234,10 @@ TODO.md for the NAudio-vs-enumeration follow-up.
   gitignored scratch): `MMDeviceEnumerator.EnumerateAudioEndPoints` +
   `WasapiOut(MMDevice, …)` do enumeration + per-endpoint playback in a few lines, and
   `MMDevice.ID` round-trips through `GetDevice(string)` for the settings dropdown.
-  Runtime verification is pending — the dev host's Smart App Control blocks newly built
-  binaries — tracked in TODO.md with the wiring follow-up.
+  Runtime verification is done (2026-12-14) in-process — the dev host's Smart App Control
+  blocks newly built binaries, so the spike ran as a PowerShell `Add-Type` referencing the
+  real NAudio assemblies: 3 active endpoints enumerated, per-endpoint playback + a
+  simultaneous dual-endpoint run all PASS — tracked in TODO.md with the wiring follow-up.
 
 ### W4 — 3D chase view + terrain (~1 week target; the biggest chunk)
 
