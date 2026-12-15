@@ -3,6 +3,7 @@ using AirCombat.Core.Air;
 using AirCombat.Core.Entities;
 using AirCombat.Core.Squadrons;
 using AirCombat.Core.Vectors;
+using AirCombat.Frontend.Shared;
 using AirCombat.Web;
 
 namespace AirCombat.Web.Tests;

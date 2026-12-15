@@ -28,6 +28,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AirCombat.Core\AirCombat.Core.csproj" />
+    <!-- W4: the shared frontend library (the two-consumer rule - the terrain math the 3D
+         cockpit view lifts started here; the sampler and the color ramp now live in
+         AirCombat.Frontend.Shared and this viewer formats from them). -->
+    <ProjectReference Include="..\AirCombat.Frontend.Shared\AirCombat.Frontend.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>

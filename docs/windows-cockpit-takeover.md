@@ -247,13 +247,38 @@ bullet below).
 
 ### W4 — 3D chase view + terrain (~1 week target; the biggest chunk)
 
-- Implements phase 1 of the shared 3D-view concept (canonical in
-  `frontend-shared-core.md`) in MonoGame: external chase camera on the
-  player's jet, jet models (procedural primitives first, real meshes later),
-  heightmap terrain (the web viewer's `TerrainSurface` math lifted into
-  `Frontend.Shared`), tracers/missiles.
-- Scoped small — W5 renders whatever W4 produces, and W6 can swap the camera
-  without touching anything else.
+**Landed 2026-12-14:** phase 1 of the shared 3D-view concept, exactly as
+scoped — and the shared library went first per the two-consumer rule. **The
+shared library** (39 new tests, 162 → 201 project total): `TerrainSampler`
+(the web viewer's bilinear `HeightAt` lifted byte-for-byte — the square-grid
+assumption is the original contract), `TerrainPalette` (the elevation ramp as
+RGB bytes, byte-identical to the web's `TerrainColor` — pinned by the
+existing Web tests), `ChaseCamera` (exponential smooth-follow with
+speed-scaled back-off/height/look-ahead + `ClampAbove`/`Snap`/`ForwardFrom`),
+and `ViewFrame`/`ViewFrameBuilder` — the honest 3D picture: the player jet
+blends the sim's `PrevPos`/`Pos` by the tick loop's `Alpha` (the factor was
+carried for exactly this), contacts keep two time-stamped generations of
+sensor estimates with a freshness rule (a generation rolls over only if
+observed within 1.5 ticks, so dropout/reacquisition snaps to the fresh fix
+instead of sliding from a stale estimate). **The Web switch-over:** Web
+references Frontend.Shared, its local `TerrainSampler` deleted,
+`TerrainSurface.TerrainColor` now formats from the shared palette —
+byte-identical output, pinned by the existing Web tests. **The Windows
+glue:** `View3D` (MonoGame `BasicEffect`, no content builds — vertex colors
+only; the camera-snapped world-anchored terrain patch mesh sampled from the
+sim's own `ITerrain` + the shared palette; the procedural jet — diamond
+fuselage, swept wings, canopy; contact darts colored by the track's
+`Identification`; tracer/missile streaks within visual range of the player —
+a physical-visibility convention, not a track feed; sky clear + edge fade)
+wired into `CockpitGame`: **V** / **DPadLeft** toggles the view mid-flight
+(both free in the XInput default profile), the camera snaps on toggle/launch,
+clamped above the sim's terrain, and the HUD stays the default view (phase 1
+is pure 3D — no overlay). Runtime verification = compile-verify (the host's
+Smart App Control blocks freshly built exes — the W1–W3 precedent); all
+shared math is testable here and fully covered. **Terrain reality check:**
+`Scenarios.ModernBattle` maps to `FlatTerrain`, so the cockpit's battle is
+flat until a map with elevation loads — the machinery + tests cover the
+loaded-map path; the map picker stays backlog.
 
 ### W5 — Second screen: 3D on the TV, HUD on the desktop (~2–3 days)
 

@@ -28,7 +28,9 @@
 > the XInput gamepad + the remap screen; front-end only, golden safe by construction),
 > and W3 (the Windows cockpit sound — the shared `WaveformSynth` + the canonical
 > `CockpitCues`/`CockpitCueMapper` event→cue mapping + the XAudio2 bridge; front-end
-> only, golden safe by construction).
+> only, golden safe by construction) and W4 (the Windows cockpit 3D chase view —
+> the shared 3D-view kit + the MonoGame renderer; front-end only, golden safe by
+> construction).
 
 ## What this is
 
@@ -37,7 +39,7 @@ dependencies in the core**: deterministic 0.1 s ticks from a seeded RNG, data-dr
 entities (36 aircraft across three eras + the K1 support class, 30 missile types, 9 maps), honest sensing —
 pilots act only on what their own sensors and the data link give them — and three front-ends
 (an isometric ASCII terminal, a Blazor WASM web viewer, and the MonoGame Windows cockpit —
-W2, gamepad-flyable with HUD v1) over one shared core. No game engine and no async in the core, no
+W4, gamepad-flyable with HUD v1 + the 3D chase view) over one shared core. No game engine and no async in the core, no
 god view anywhere.
 
 ## The missile model
@@ -428,6 +430,38 @@ dogpile guard + the clamped sum; 19 tests) — and the choice + fallback rule wi
 screen grew an audio output picker (menu `O` / gamepad `B`; `audio.json` beside `bindings.json`);
 a device that dies mid-flight is rebuilt chosen→default, and no endpoint at all = a silent
 flight, not a crash. Fast suite 1,554 green; build 0 warnings; no Core code touched.
+
+## Windows cockpit 3D chase view (W4, landed)
+
+The fourth unit of the Windows cockpit track (`windows-cockpit-takeover.md`, 2026-12-14) —
+phase 1 of the shared 3D-view concept (`frontend-shared-core.md`), the shared library first
+per the two-consumer rule. **The shared library** (39 new tests, 162 → 201 project total):
+`TerrainSampler` (the web viewer's bilinear `HeightAt` lifted byte-for-byte — the square-grid
+assumption is the original contract), `TerrainPalette` (the elevation ramp as RGB bytes,
+byte-identical to the web's `TerrainColor`), `ChaseCamera` (exponential smooth-follow with
+speed-scaled back-off/height/look-ahead + `ClampAbove`/`Snap`), and `ViewFrame`/
+`ViewFrameBuilder` — the honest 3D picture: the player jet blends the sim's `PrevPos`/`Pos`
+by the tick loop's `Alpha` (the factor was carried for exactly this), contacts keep two
+time-stamped generations of sensor estimates with a freshness rule (a generation rolls over
+only if observed within 1.5 ticks — dropout/reacquisition snaps to the fresh fix instead of
+sliding from a stale estimate). **The Web switch-over:** Web references Frontend.Shared, its
+local `TerrainSampler` deleted, `TerrainSurface.TerrainColor` now formats from the shared
+palette — byte-identical output, pinned by the existing Web tests. **The Windows glue:**
+`View3D` (MonoGame `BasicEffect`, no content builds — vertex colors only, the
+no-asset-pipeline rule holds in 3D too): the camera-snapped world-anchored terrain patch
+sampled from the sim's own `ITerrain` + the shared palette, the procedural jet (diamond
+fuselage, swept wings, canopy), contact darts colored by the track's `Identification`, and
+tracer/missile streaks within visual range of the player (a physical-visibility convention,
+not a track feed — the tactical picture stays strictly the sensor's). Wired into
+`CockpitGame`: **V** / **DPadLeft** toggles the view mid-flight (both free in the XInput
+default profile), the camera snaps on toggle/launch and clamps above the sim's terrain, and
+the HUD stays the default view (phase 1 is pure 3D — no overlay). Honest sensing holds at
+the pixel level: the camera rides the player's own jet, the darts are the jet's own picture.
+**Terrain reality check:** `Scenarios.ModernBattle` maps to `FlatTerrain`, so the cockpit's
+battle is flat until a map with elevation loads — the machinery + tests cover the
+loaded-map path; the map picker stays backlog. Fast suite 1,593 green; build 0 warnings;
+runtime verification = compile-verify (the host's Smart App Control blocks freshly built
+exes — the W1–W3 precedent); no Core code touched: the golden holds by construction.
 
 ## Validation posture
 

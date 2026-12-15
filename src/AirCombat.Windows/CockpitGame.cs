@@ -67,6 +67,16 @@ internal sealed class CockpitGame : Game
     private bool _paused;
     private bool _battleOver;
 
+    // The 3D chase view (W4): the shared frame builder + chase camera, the platform renderer,
+    // and the toggle state (V / DPadLeft; the HUD stays the default view).
+    private const double GroundClearance = 8.0; // m the camera is kept clear of the terrain
+    private readonly ViewFrameBuilder _viewBuilder = new();
+    private readonly ChaseCamera _chase = new();
+    private View3D? _view3D;
+    private ViewFrame? _viewFrame;
+    private bool _view3DEnabled;
+    private bool _chaseNeedsSnap; // the next 3D frame snaps the camera to the jet (a launch)
+
     public CockpitGame()
     {
         _graphics = new GraphicsDeviceManager(this);
@@ -82,6 +92,7 @@ internal sealed class CockpitGame : Game
     {
         base.Initialize();
         _hud = new HudRenderer(GraphicsDevice);
+        _view3D = new View3D(GraphicsDevice);
 
         // The roster loads once at startup (the data ships beside the exe  -  the terminal's
         // discovery pattern). A missing / broken data tree lands as the menu's error, not a crash.
@@ -242,6 +253,9 @@ internal sealed class CockpitGame : Game
         _paused = false;
         _battleOver = false;
         _frame = null;
+        _viewBuilder.Reset();   // W4: the 3D view's contact generations start clean
+        _viewFrame = null;
+        _chaseNeedsSnap = true; // the first 3D frame of the new battle snaps to the jet
         _state = State.Flying;
         _audio.Start(_audioSettings); // the endpoint resolves here (the saved choice, else the system default)
     }
@@ -485,6 +499,21 @@ internal sealed class CockpitGame : Game
             }
         }
 
+        // The 3D chase view toggle (W4): V on the keyboard, DPadLeft on the gamepad - both free
+        // in the XInput default profile (Start is pause; the face buttons / bumpers / triggers
+        // are flight commands). The HUD stays the default view; phase 1 is pure 3D (no HUD
+        // overlay). Toggling on snaps the camera to the jet's current state, so the first frame
+        // never eases in from a stale slot - works while paused too (the scene is frozen).
+        if (Pressed(keys, Keys.V) || _gamepad.JustPressed(ControlSlot.DPadLeft))
+        {
+            _view3DEnabled = !_view3DEnabled;
+            if (_view3DEnabled)
+            {
+                _chase.Snap(jet.Pos, ChaseCamera.ForwardFrom(jet.Heading, jet.Pitch), jet.Airspeed);
+                _chaseNeedsSnap = false;
+            }
+        }
+
         if (pilot is not null)
         {
             var activeManual = useGamepad ? _mapper.Manual : _input.Manual;
@@ -522,6 +551,7 @@ internal sealed class CockpitGame : Game
                 _battle = null;
                 _pilot = null;
                 _frame = null;
+                _viewFrame = null;
                 _state = State.Menu;
             }
 
@@ -573,6 +603,27 @@ internal sealed class CockpitGame : Game
 
         _frame = HudModel.Build(jet, sim);
 
+        // The 3D view's frame (W4): the same honest picture, interpolated between ticks by the
+        // tick loop's Alpha; the chase camera rides it. Only built while the view is on - the
+        // HUD view pays nothing for it.
+        if (_view3DEnabled)
+        {
+            _viewFrame = _viewBuilder.Update(jet, sim, _ticks.Alpha);
+            if (_chaseNeedsSnap)
+            {
+                _chase.Snap(_viewFrame.PlayerPos, _viewFrame.PlayerForward, _viewFrame.SpeedMs);
+                _chaseNeedsSnap = false;
+            }
+            else
+            {
+                _chase.Update(_viewFrame.PlayerPos, _viewFrame.PlayerForward, _viewFrame.SpeedMs, dt);
+            }
+
+            // The platform's ground clearance: the sim's own terrain query (the shared camera
+            // stays pure - the clamp is the platform's job).
+            _chase.ClampAbove(sim.Area.Terrain.HeightAt(_chase.Position.X, _chase.Position.Y) + GroundClearance);
+        }
+
         // Cues after the ticks, so the newest events are folded in. One mapping drives both
         // haptics and audio (the W3 canonical event->cue contract).
         var cues = _cueMapper.Update(dt, gunHeld, queued, _frame, sim.Events);
@@ -588,7 +639,8 @@ internal sealed class CockpitGame : Game
 
     protected override void Draw(GameTime gameTime)
     {
-        GraphicsDevice.Clear(Color.Black);
+        // The 3D view (W4) clears to the sky; every other state clears to black.
+        GraphicsDevice.Clear(_state == State.Flying && _view3DEnabled ? View3D.SkyColor : Color.Black);
 
         switch (_state)
         {
@@ -596,7 +648,14 @@ internal sealed class CockpitGame : Game
                 _hud.DrawMenu(_menu);
                 break;
             case State.Flying:
-                if (_frame is { } frame)
+                if (_view3DEnabled && _viewFrame is { } view && _battle is { } battle)
+                {
+                    // Phase 1: pure 3D - the HUD is the other view, not an overlay (the plan).
+                    _view3D!.Draw(
+                        view, _chase.Position, _chase.LookAt, battle.Sim, battle.PlayerJet.Faction,
+                        _graphics.PreferredBackBufferWidth / (float)_graphics.PreferredBackBufferHeight);
+                }
+                else if (_frame is { } frame)
                 {
                     _hud.DrawHud(frame, (float)gameTime.TotalGameTime.TotalSeconds, _paused, _battleOver);
                 }
@@ -627,6 +686,7 @@ internal sealed class CockpitGame : Game
         {
             _audio.Dispose();
             _hud?.Dispose();
+            _view3D?.Dispose();
         }
 
         base.Dispose(disposing);

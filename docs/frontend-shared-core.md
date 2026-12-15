@@ -192,7 +192,9 @@ is the reference; a change to this list applies to both frontends.
 
 > **Implemented (2026-12-13, `dc82361` — Windows W1).** `TickLoop` in the
 > shared library: the fixed 0.1 s accumulator with the sub-tick interpolation
-> factor (`Alpha`, carried for W4's 3D position interpolation — the HUD
+> factor (`Alpha` — carried for W4's 3D position interpolation, and now
+> consumed there: `ViewFrameBuilder` blends the player's position by it; the
+> HUD
 > instruments render at tick resolution), the backlog-drop death-spiral
 > guard (a stalled window must not fast-forward the battle into a freeze),
 > and the NaN/negative/zero guards. The Windows app drives it per render
@@ -209,7 +211,19 @@ is the reference; a change to this list applies to both frontends.
 - **Phase 1 (the streamable minimum):** external chase camera on the player's
   jet, jet models (procedural primitives first, real meshes later), heightmap
   terrain (the web viewer's `TerrainSurface` math lifted into
-  `Frontend.Shared`), tracers/missiles.
+  `Frontend.Shared`), tracers/missiles. **Landed 2026-12-14 (Windows W4):**
+  the shared side is `TerrainSampler` (the web's bilinear `HeightAt`,
+  lifted byte-for-byte — the square-grid assumption is the original
+  contract), `TerrainPalette` (the elevation ramp, byte-identical to the
+  web's `TerrainColor`), `ChaseCamera` (smooth-follow + `ClampAbove`/`Snap`),
+  and `ViewFrame`/`ViewFrameBuilder` — the honest picture with sub-tick
+  interpolation (the player blends the sim's `PrevPos`/`Pos` by `Alpha`;
+  contacts keep two generations of sensor estimates with a freshness rule —
+  a stale generation snaps to the fresh fix instead of sliding). The web
+  viewer was switched onto the shared sampler/palette in the same unit
+  (byte-identical output, pinned by its existing tests). Windows renders it
+  with `BasicEffect` vertex colors — no content builds, no textures (the
+  no-asset-pipeline rule holds in 3D too).
 - **Phase 2:** cockpit interior (canopy/instruments, first-person). The view
   becomes switchable (chase ↔ cockpit); nothing downstream — the iOS stream
   pipeline or the Windows second-screen plumbing — cares which camera feeds

@@ -135,8 +135,10 @@ public static class HudModel
     /// What the HUD calls a track: the target's callsign when the jet's picture carries a
     /// known entity, else <c>TRACK n</c> - the honest stand-in for a contact the jet has no
     /// name for (the picture, not the battle's full registry, is what the pilot knows).
+    /// Internal so the 3D view's frame builder (W4) labels tracks the same way - the player
+    /// reads one name per track, HUD and 3D view alike.
     /// </summary>
-    private static string LabelFor(BattleSimulation sim, int targetId)
+    internal static string LabelFor(BattleSimulation sim, int targetId)
     {
         foreach (var a in sim.Aircraft)
         {

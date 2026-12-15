@@ -86,7 +86,7 @@ internal sealed class HudRenderer : IDisposable
 
             TextCenter("ENTER : LAUNCH BATTLE", ScreenCenterX, 580, 2.0, Green);
             TextCenter("ESC : QUIT      S : CONTROLS      O : AUDIO", ScreenCenterX, 620, 2.0, Dim);
-            TextCenter("IN FLIGHT : T TAKE CONTROLS   Y RELEASE   P PAUSE", ScreenCenterX, 700, 2.0, Dim);
+            TextCenter("IN FLIGHT : T TAKE CONTROLS   Y RELEASE   P PAUSE   V 3D VIEW", ScreenCenterX, 700, 2.0, Dim);
         }
 
         _batch.End();

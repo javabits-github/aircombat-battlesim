@@ -3,6 +3,42 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **W4 — Windows cockpit 3D chase view + terrain: the shared 3D-view kit + the
+      MonoGame renderer** (2026-12-14). Phase 1 of the canonical 3D-view concept
+      (`frontend-shared-core.md`), the shared library first per the two-consumer rule.
+      **The shared library** (39 new tests, 162 → 201 project total): `TerrainSampler` —
+      the web viewer's bilinear `HeightAt` lifted byte-for-byte (the square-grid assumption
+      is the original contract) — and `TerrainPalette` (the elevation ramp as RGB bytes,
+      byte-identical to the web's `TerrainColor`); `ChaseCamera` (exponential smooth-follow
+      with speed-scaled back-off/height/look-ahead + `ClampAbove`/`Snap`/`ForwardFrom`); and
+      `ViewFrame`/`ViewFrameBuilder` — the honest 3D picture: the player jet blends the sim's
+      `PrevPos`/`Pos` by the tick loop's `Alpha` (the factor was carried for exactly this),
+      contact tracks keep two time-stamped generations of sensor estimates with a freshness
+      rule (a generation rolls over only if observed within 1.5 ticks, so dropout/
+      reacquisition snaps to the fresh fix instead of sliding from a stale estimate).
+      **The Web switch-over:** Web references Frontend.Shared, its local `TerrainSampler`
+      deleted, `TerrainSurface.TerrainColor` reformats from the shared palette —
+      byte-identical output, pinned by the existing Web tests. **The Windows glue:**
+      `View3D` — MonoGame `BasicEffect`, no content builds (vertex colors only; the
+      no-asset-pipeline rule holds in 3D too): the camera-snapped, world-anchored terrain
+      patch mesh sampled from the sim's own `ITerrain` + the shared palette with a sky-edge
+      fade; the procedural jet (diamond fuselage, swept wings, canopy — fake-light shading,
+      no light rig); contact darts colored by the track's `Identification`; tracer/missile
+      streaks within visual range of the player (a physical-visibility convention, not a
+      track feed — the tactical picture stays strictly the sensor's). Wired into
+      `CockpitGame`: **V** / **DPadLeft** toggles the view mid-flight (both free in the
+      XInput default profile), the camera snaps on toggle/launch and clamps above the sim's
+      terrain, and the HUD stays the default view (phase 1 is pure 3D — no overlay). Honest
+      sensing holds at the pixel level: the camera rides the player's own jet, the darts are
+      the jet's own picture (`Aircraft.Contacts` via the frame), the labels are the HUD's.
+      **Terrain reality check:** `Scenarios.ModernBattle` maps to `FlatTerrain`, so the
+      cockpit's battle is flat until a map with elevation loads — the machinery + tests
+      cover the loaded-map path; the map picker stays backlog. **Verification:** build green
+      (0 warnings, solution-wide); the fast suite 1,593 green (the 39 new shared tests run
+      on this host; no Core code touched — the golden holds by construction); runtime
+      verification = compile-verify (the host's Smart App Control blocks freshly built exes —
+      the W1–W3 precedent); all shared math is testable here and fully covered.
+
 - [x] **Audio endpoint selection (decision #6) — NAudio WASAPI backend + endpoint picker**
       (2026-12-14, the W3 follow-up). The deferred endpoint spike's verdict became the backend:
       `CockpitAudio` moved off MonoGame's default device onto one NAudio 2.4.0 WASAPI output on

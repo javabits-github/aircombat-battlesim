@@ -1,3 +1,4 @@
+using AirCombat.Frontend.Shared;
 using AirCombat.Web;
 
 namespace AirCombat.Web.Tests;

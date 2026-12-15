@@ -1,4 +1,5 @@
 using System.Globalization;
+using AirCombat.Frontend.Shared;
 
 namespace AirCombat.Web;
 
@@ -12,39 +13,18 @@ namespace AirCombat.Web;
 /// </summary>
 public static class TerrainSurface
 {
-    // The elevation color ramp: (height, r, g, b) stops. Absolute (not relative) so a real
-    // map shows snow on high peaks and green in the lowlands; the 0->1 m sea/land step makes
-    // the coastline a sharp edge.
-    private static readonly (double H, int R, int G, int B)[] ColorStops =
-    {
-        (0, 0x0e, 0x18, 0x30),    // sea (matches .map-ground)
-        (1, 0x2d, 0x4a, 0x35),    // lowland
-        (300, 0x5a, 0x52, 0x38),  // mid
-        (800, 0x7a, 0x72, 0x68),  // high
-        (1500, 0xc9, 0xc9, 0xc2), // peak
-    };
-
     // T3.4(f): the point coordinates are SVG attributes - invariant culture, so a
     // comma-decimal browser renders the same geometry.
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    /// <summary>The elevation color for a height (meters): sea, then the ramp above.</summary>
+    /// <summary>The elevation color for a height (meters): sea, then the ramp above. The ramp
+    /// itself lives in the shared library (<see cref="TerrainPalette"/> - W4 lifted it here
+    /// from this viewer so the 3D cockpit view colors its terrain mesh with the exact same
+    /// stops); this formats it into an SVG fill, byte-identical to the original output.</summary>
     public static string TerrainColor(double h)
     {
-        if (h <= 0) return "rgb(14,24,48)";
-        var last = ColorStops[^1];
-        if (h >= last.H) return $"rgb({last.R},{last.G},{last.B})";
-        for (var i = 0; i < ColorStops.Length - 1; i++)
-        {
-            var (h0, r0, g0, b0) = ColorStops[i];
-            var (h1, r1, g1, b1) = ColorStops[i + 1];
-            if (h <= h1)
-            {
-                var t = (h - h0) / (h1 - h0);
-                return $"rgb({(int)(r0 + (r1 - r0) * t)},{(int)(g0 + (g1 - g0) * t)},{(int)(b0 + (b1 - b0) * t)})";
-            }
-        }
-        return $"rgb({last.R},{last.G},{last.B})";
+        var (r, g, b) = TerrainPalette.ColorAt(h);
+        return $"rgb({r},{g},{b})";
     }
 
     /// <summary>
