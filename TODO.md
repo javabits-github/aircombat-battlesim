@@ -215,9 +215,9 @@ it per the W6 convention).
       full note.
 - [ ] **Track B — graphics tier 1** (B1 — sun + per-vertex normals — landed 2026-12-14;
       B2 — MSAA — landed 2026-12-14; B3 — vertex-color fog — landed 2026-12-14;
-      B4 — sky gradient + sun disk — landed 2026-12-14; next: terrain water/snow (D5) —
-      renderer-internal in `View3D`/`CockpitGame`).
-      D4 applied as recommended; D5–D6 still carry recommendations, unconfirmed — start at the plan's decision points.
+      B4 — sky gradient + sun disk — landed 2026-12-14; B5 — terrain water/snow —
+      landed 2026-12-15; next: B6 — docs + the whole-track hand-verification).
+      D4–D5 applied as recommended; D6 still carries a recommendation, unconfirmed.
       Track C (tier 2 geometry) stays deferred, gated on flying B.
 
 ## Code review findings (2026-11-17)

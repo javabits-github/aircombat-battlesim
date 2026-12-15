@@ -566,6 +566,49 @@ internal sealed class View3D : IDisposable
         }
     }
 
+    // --- The terrain character (B5 / D5): water + snow, Windows-side, over the shared palette ------
+    //
+    // D5(a): the shared TerrainPalette is untouched - the web viewer rides it byte-identical, and
+    // its stylized stops are a separate conversation. The 3D view modulates the sampled color:
+    // water where the ramp says "sea" (its near-black navy stop reads as a void from the air -
+    // water gets a real blue, shallow at the coast and deepening with depth), and snow where the
+    // ramp's peak stop takes over (above the snow line the palette is flat; the knee extends it
+    // into a cool snow white). The 0 < h < snow line band is the shared ramp, untouched - the
+    // palette's own mountain transition stays. Islands read as islands, mountains read as
+    // mountains.
+
+    private const double SnowLineM = 1500.0;  // where the palette's peak stop takes over - snow extends from here
+    private const double SnowFadeM = 800.0;   // the knee: full snow this far above the line (2300 m)
+    private const double WaterFullDepthM = 100.0; // shallow -> deep water over this depth (the real maps' seas are 0-9 m deep - the ramp is for robustness)
+
+    /// <summary>Shallow + deep water - the sea's own blue, against the sky's pale horizon.</summary>
+    private static readonly Color WaterShallow = new(58, 116, 156);
+    private static readonly Color WaterDeep = new(24, 68, 108);
+
+    /// <summary>The snow cap - a cool white, brightening + desaturating the palette's peak gray.</summary>
+    private static readonly Color SnowColor = new(236, 240, 246);
+
+    /// <summary>The character modulation over a sampled palette color: water below sea level,
+    /// snow above the line, the shared ramp's band between untouched.</summary>
+    private static Color TerrainCharacter(Color ramp, double h)
+    {
+        if (h <= 0)
+        {
+            // Water: the ramp's sea stop is the web viewer's stylization; the 3D view paints
+            // water its own way - shallow near the coast, deepening with depth.
+            var depth = Math.Clamp(-h / WaterFullDepthM, 0.0, 1.0);
+            return LerpColor(WaterShallow, WaterDeep, (float)depth);
+        }
+
+        if (h < SnowLineM)
+        {
+            return ramp; // the shared ramp, untouched
+        }
+
+        var snow = Math.Clamp((h - SnowLineM) / SnowFadeM, 0.0, 1.0);
+        return LerpColor(ramp, SnowColor, (float)snow);
+    }
+
     // --- The terrain patch ----------------------------------------------------------------------
 
     /// <summary>
@@ -573,9 +616,10 @@ internal sealed class View3D : IDisposable
     /// world-anchored (vertices at absolute grid points, so it never jitters against the camera),
     /// centered on the camera's cell, sampled from the sim's own terrain model (the authoritative
     /// ground - <see cref="ITerrain.HeightAt"/>, the same bilinear math the physics rides), and
-    /// colored with the shared elevation ramp, then hazed by B3's camera-anchored fog: the rim
-    /// always fades fully into the sky color, so the hard patch edge never shows against the
-    /// clear at altitude.
+    /// colored with the shared elevation ramp, modulated by B5's Windows-side water/snow
+    /// character (D5(a) - the shared ramp + the web viewer untouched), then hazed by B3's
+    /// camera-anchored fog: the rim always fades fully into the sky color, so the hard patch
+    /// edge never shows against the clear at altitude.
     /// </summary>
     private void EnsureTerrain(BattleSimulation sim, Vec3 cameraPos)
     {
@@ -603,10 +647,11 @@ internal sealed class View3D : IDisposable
                 var (r, g, b) = TerrainPalette.ColorAt(h);
 
                 // The fog (B3): the squared knee anchored on the camera - the haze completes at
-                // the patch's half-extent, so the rim is always fully sky.
+                // the patch's half-extent, so the rim is always fully sky. B5's character
+                // (water / snow, D5) modulates the sampled ramp first, then the fog rides it.
                 var world = new Vector3((float)x, (float)h, (float)y);
                 var delta = world - cam;
-                var color = Fogged(new Color(r, g, b), FogFactor(delta), delta);
+                var color = Fogged(TerrainCharacter(new Color(r, g, b), h), FogFactor(delta), delta);
 
                 // The sim's (east, north, up) -> MonoGame's (east, up, north). The normal rides the
                 // same HeightAt the physics does - central differences over one cell (B1).

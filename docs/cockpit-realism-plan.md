@@ -15,10 +15,10 @@ Track C gated on flying Track B.
 `826a10f`; A4's docs landed with the same day's edits. Hand-verification
 iteration 1 ran (two faults: the "choo choo" chug + a too-prominent whine —
 both fixed, see the de-chug amendment under A1); iteration 2 is the user's.
-**Track B in progress** — B1 (sun + per-vertex normals), B2 (MSAA), B3 (fog)
-and B4 (sky dome + sun disk) landed; D4 applied as recommended (the
-TV-toggle hand-verification with MSAA on stays, B6), D5–D6 still carry
-recommendations, unconfirmed.
+**Track B in progress** — B1 (sun + per-vertex normals), B2 (MSAA), B3 (fog),
+B4 (sky dome + sun disk) and B5 (terrain water/snow) landed; D4–D5 applied as
+recommended, D6 still carries a recommendation, unconfirmed. B6 (docs + the
+whole-track hand-verification, incl. the MSAA TV toggle) is next.
 
 ## Findings (the diagnosis)
 
@@ -125,6 +125,8 @@ The engine bed is the whole story; every other cue is era-neutral:
   shared change, web untouched; (b) a shared palette change (the web viewer
   changes too + its pins re-pinned). **Recommend (a)** — the web viewer is a
   stylized isometric map; water/snow there is a separate conversation.
+  *Applied as recommended — landed (B5): the water/snow modulation lives in
+  `View3D` (`TerrainCharacter`); the shared palette is untouched.*
 - **D6 — Track C now or after hand-verification.** **Recommend after:** fly
   Track B first, then decide whether the geometry work is wanted (or whether
   different knobs — sun angle, fog density, palette — get most of the way).
@@ -484,12 +486,43 @@ color: water tint below sea level, snow desaturation at high elevation.
 Islands read as islands, mountains read as mountains — with the shared palette
 (and the web viewer) untouched.
 
+*As landed (2026-12-15):* D5(a) applied as recommended — `TerrainCharacter`
+modulates the sampled ramp inside `View3D`; `TerrainPalette` and the web viewer
+are untouched (byte-identical, pins intact). Order in the builder: ramp →
+character → fog (the fog rides the modulated albedo); normals unchanged, so
+snow slopes still catch the sun and the flat seabed reads as a flat water
+sheet.
+
+**Water** (h ≤ 0): the ramp's near-black navy sea stop (the web viewer's
+stylization) reads as a void from the air — the 3D view paints water its own
+blue instead: `WaterShallow` (58, 116, 156) → `WaterDeep` (24, 68, 108) over
+`WaterFullDepthM` (100 m). The real maps' seas are 0 to −9 m deep (SRTM clamps
+the seabed), so they read near-uniform shallow — the depth ramp is for
+robustness on deeper generated maps. The h = 0 shoreline cells (Stockholm /
+Incheon clamp the sea to exactly 0) get water too; the palette's sharp 0→1 m
+coastline step survives as the land/water boundary.
+
+**Snow** (h ≥ `SnowLineM` = 1500 — the palette's own peak stop): a knee over
+`SnowFadeM` (800 m — full snow at 2300 m) blends the peak gray toward a cool
+snow white (236, 240, 246). The plan's "desaturation" lands as that blend —
+brightening + desaturating the peak gray, the standard snow read. The
+0 < h < 1500 band is the shared ramp, untouched (the palette's own mountain
+transition stays). What lights up on the data: venice-lagoon (1,107 cells over
+1500, max 3,506 — a full white cap), gibraltar-strait (69 cells, max 3,218),
+gulf-of-corinth (42 cells, max 2,102 — ~75% snow); english-channel / incheon /
+stockholm / hills / samos have no snow band, and ridge touches exactly 1500
+(t = 0 — no visible change). Float-elevation maps (samos) ride the same path —
+no integer assumption anywhere.
+
+Named knobs for B6's eye: `SnowLineM`, `SnowFadeM`, `WaterFullDepthM`,
+`WaterShallow`/`WaterDeep`/`SnowColor`.
+
 ### B6 — Docs + hand-verification — XS
 
 Same doc set as A3. **Hand-verification (yours):** chase + cockpit + TV split
 (MSAA + the reset interaction), terrain character visible on a heightmap map,
-the sun angle/fog density/sky gradient + sun disk judged by eye (they're named
-constants).
+the sun angle/fog density/sky gradient + sun disk/terrain water + snow judged
+by eye (they're named constants).
 
 **Verification:** build 0 warnings; fast suite green; the renderer stands
 compile-verified per the W1–W6 precedent (no Windows test project exists —
