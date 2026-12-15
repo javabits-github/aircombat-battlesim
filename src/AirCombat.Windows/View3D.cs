@@ -14,7 +14,8 @@ namespace AirCombat.Windows;
 /// patch, with procedural jet models for the honest contact picture and tracer / missile
 /// streaks. Everything it draws comes from the <see cref="ViewFrame"/> the shared library
 /// assembled - the renderer is pure pixels (the no-asset-pipeline convention: procedural
-/// geometry, <c>BasicEffect</c> vertex colors, no content builds, no textures).
+/// geometry, <c>BasicEffect</c> lighting over vertex-color albedo (B1), no content builds, no
+/// textures).
 ///
 /// <para><b>Honest sensing holds at the pixel level:</b> the camera rides the player's own
 /// jet, the contact darts are the jet's own picture (<see cref="Aircraft.Contacts"/> via the
@@ -52,6 +53,7 @@ internal sealed class View3D : IDisposable
     private const float CockpitNearPlane = 0.3f; // the cockpit geometry sits 0.5-1.6 m from the eye (W6)
     private const float FarPlane = 40_000.0f;   // covers the patch (24 km out) with margin
     private const int CockpitMaxVertices = 256; // the procedural interior (built once, local space)
+    private const int CockpitGlowMaxVertices = 64; // the emissive screens + glass (built once, local space)
 
     private static readonly Color JetBlue = new(120, 150, 200);
     private static readonly Color JetRed = new(200, 120, 110);
@@ -73,26 +75,54 @@ internal sealed class View3D : IDisposable
     private static readonly Color MfdGlow = new(88, 155, 108);
     private static readonly Color HudGlass = new(128, 188, 198);
 
+    // --- The light rig (B1): one fixed sun + a sky ambient ----------------------------------------
+    //
+    // BasicEffect carries only directional lights (no point/spot), so the rig is a single sun
+    // (DirectionalLight0) + an ambient fill - the cockpit's "light at the eye" is the ambient,
+    // there being no point light to hang at it. The sun direction and the colors are the named
+    // tuning knobs; hand-verification judges them by eye (the plan's B6).
+
+    /// <summary>The sun's direction <em>toward</em> the sun (unit vector): high, off the west-south.
+    /// BasicEffect's <c>DirectionalLight.Direction</c> wants the opposite - the way the light
+    /// travels, from the light toward the scene - so the rig feeds it <c>-SunDirection</c>.</summary>
+    private static readonly Vector3 SunDirection = Vector3.Normalize(new Vector3(-0.45f, 0.77f, -0.45f));
+
+    /// <summary>The sun's diffuse + specular color - warm daylight.</summary>
+    private static readonly Vector3 SunColor = new(0.98f, 0.94f, 0.86f);
+
+    /// <summary>The ambient sky fill - a cool blue that keeps shadowed faces (and the cockpit
+    /// interior, which has no light of its own) readable instead of black.</summary>
+    private static readonly Vector3 AmbientColor = new(0.28f, 0.31f, 0.40f);
+
+    /// <summary>The material specular - a faint sheen so the jets read as solid without the
+    /// terrain turning wet.</summary>
+    private static readonly Vector3 Sheen = new(0.12f, 0.12f, 0.12f);
+
     // --- The device state -----------------------------------------------------------------------
 
     private readonly GraphicsDevice _device;
-    private readonly BasicEffect _effect;
+    private readonly BasicEffect _effect;        // B1's lit rig: one sun + sky ambient over the vertex-color albedo
+    private readonly BasicEffect _unlitEffect;   // the emissive pass: streaks + the MFD screens / HUD glass draw at full color
     private readonly RasterizerState _cullNone;   // both sides read: the flat panels + the cockpit interior (W6)
 
     private readonly VertexBuffer _terrainBuffer;   // rebuilt when the patch origin moves (world-anchored)
     private readonly IndexBuffer _terrainIndices;   // static: the patch's triangle topology never changes
-    private readonly VertexPositionColor[] _terrainVerts;
+    private readonly VertexPositionColorNormal[] _terrainVerts;
 
     private readonly VertexBuffer _modelBuffer;     // rebuilt every frame: the jet + the contact darts
-    private readonly VertexPositionColor[] _modelVerts;
-    private readonly List<(Vector3 Local, float Shade, bool Canopy)> _jetModel = new(); // the procedural airframe (local space)
+    private readonly VertexPositionColorNormal[] _modelVerts;
+    private readonly List<(Vector3 Local, Vector3 Normal, bool Canopy)> _jetModel = new(); // the procedural airframe (local space + face normal)
 
     private readonly VertexBuffer _streakBuffer;    // rebuilt every frame: tracers / missiles in view
     private readonly VertexPositionColor[] _streakVerts;
 
     private readonly VertexBuffer _cockpitBuffer;   // built once (W6): the cockpit interior, jet-local space
-    private readonly VertexPositionColor[] _cockpitVerts;
+    private readonly VertexPositionColorNormal[] _cockpitVerts;
     private int _cockpitVertexCount;
+
+    private readonly VertexBuffer _cockpitGlowBuffer; // built once (B1): the emissive screens + glass, jet-local space
+    private readonly VertexPositionColor[] _cockpitGlowVerts;
+    private int _cockpitGlowVertexCount;
 
     private double _patchOriginX = double.NaN;      // the snapped patch origin (NaN = never built)
     private double _patchOriginY;
@@ -101,9 +131,36 @@ internal sealed class View3D : IDisposable
     public View3D(GraphicsDevice device)
     {
         _device = device;
+        // B1 lighting: one fixed sun (DirectionalLight0) + a sky ambient. BasicEffect carries only
+        // directional lights (no point/spot), so the cockpit's "light at the eye" is the ambient
+        // fill instead - the interior reads without the sun, and the sun still shapes the terrain
+        // through the canopy. The properties are set directly (no EnableDefaultLighting - it would
+        // install a three-light rig to narrow back down); lights 1/2 stay off, pinning the cheap
+        // one-light shader path.
         _effect = new BasicEffect(device)
         {
-            VertexColorEnabled = true, // the picture is vertex colors only (no textures, no lights)
+            VertexColorEnabled = true, // the vertex color is the albedo; the sun + ambient light it
+            LightingEnabled = true,
+            TextureEnabled = false,
+            DiffuseColor = Vector3.One, // the material albedo multiplier stays white (the color rides the vertices)
+            SpecularColor = Sheen,
+            SpecularPower = 24f,
+            AmbientLightColor = AmbientColor,
+        };
+        _effect.DirectionalLight0.Enabled = true;
+        _effect.DirectionalLight0.Direction = -SunDirection; // light travels from the sun toward the scene
+        _effect.DirectionalLight0.DiffuseColor = SunColor;
+        _effect.DirectionalLight0.SpecularColor = SunColor;
+        _effect.DirectionalLight1.Enabled = false; // one sun, not the default three-light rig
+        _effect.DirectionalLight2.Enabled = false;
+
+        // The emissive pass: gun tracers / missile plumes / the MFD screens / the HUD combing
+        // glass are self-lit - they draw at full vertex color, unlit (the lit rig's input layout
+        // needs normals these line / screen buffers don't carry, and the screens would read as
+        // muddy ambient-only albedo under the lights).
+        _unlitEffect = new BasicEffect(device)
+        {
+            VertexColorEnabled = true,
             LightingEnabled = false,
             TextureEnabled = false,
         };
@@ -115,20 +172,22 @@ internal sealed class View3D : IDisposable
         _cullNone = new RasterizerState { CullMode = CullMode.None, FillMode = FillMode.Solid };
 
         var terrainCount = (PatchCells + 1) * (PatchCells + 1);
-        _terrainVerts = new VertexPositionColor[terrainCount];
-        _terrainBuffer = new VertexBuffer(device, typeof(VertexPositionColor), terrainCount, BufferUsage.WriteOnly);
+        _terrainVerts = new VertexPositionColorNormal[terrainCount];
+        _terrainBuffer = new VertexBuffer(device, typeof(VertexPositionColorNormal), terrainCount, BufferUsage.WriteOnly);
         _terrainIndices = new IndexBuffer(device, IndexElementSize.SixteenBits, PatchCells * PatchCells * 6, BufferUsage.WriteOnly);
         _terrainIndices.SetData(BuildTerrainIndices());
 
-        _modelVerts = new VertexPositionColor[4096]; // the jet (48 verts) + darts; plenty of headroom
-        _modelBuffer = new VertexBuffer(device, typeof(VertexPositionColor), _modelVerts.Length, BufferUsage.WriteOnly);
+        _modelVerts = new VertexPositionColorNormal[4096]; // the jet (48 verts) + darts; plenty of headroom
+        _modelBuffer = new VertexBuffer(device, typeof(VertexPositionColorNormal), _modelVerts.Length, BufferUsage.WriteOnly);
         BuildJetModel();
 
         _streakVerts = new VertexPositionColor[512];
         _streakBuffer = new VertexBuffer(device, typeof(VertexPositionColor), _streakVerts.Length, BufferUsage.WriteOnly);
 
-        _cockpitVerts = new VertexPositionColor[CockpitMaxVertices];
-        _cockpitBuffer = new VertexBuffer(device, typeof(VertexPositionColor), _cockpitVerts.Length, BufferUsage.WriteOnly);
+        _cockpitVerts = new VertexPositionColorNormal[CockpitMaxVertices];
+        _cockpitBuffer = new VertexBuffer(device, typeof(VertexPositionColorNormal), _cockpitVerts.Length, BufferUsage.WriteOnly);
+        _cockpitGlowVerts = new VertexPositionColor[CockpitGlowMaxVertices];
+        _cockpitGlowBuffer = new VertexBuffer(device, typeof(VertexPositionColor), _cockpitGlowVerts.Length, BufferUsage.WriteOnly);
         BuildCockpitModel();
     }
 
@@ -156,6 +215,8 @@ internal sealed class View3D : IDisposable
         var modelCount = BuildModels(frame, playerFaction);
         var streakCount = BuildStreaks(sim, frame.PlayerPos);
 
+        // The lit pass: the terrain patch + the jet and the contact darts (the sun + ambient light
+        // the vertex-color albedo).
         foreach (var pass in _effect.CurrentTechnique.Passes)
         {
             pass.Apply();
@@ -172,11 +233,18 @@ internal sealed class View3D : IDisposable
                 _device.SetVertexBuffer(_modelBuffer);
                 _device.DrawPrimitives(PrimitiveType.TriangleList, 0, modelCount / 3);
             }
+        }
 
-            // The tracer / missile streaks.
-            if (streakCount > 0)
+        // The unlit pass: the tracer / missile streaks are emissive - full vertex color, no lights.
+        if (streakCount > 0)
+        {
+            _streakBuffer.SetData(_streakVerts, 0, streakCount);
+            _unlitEffect.View = view;
+            _unlitEffect.Projection = projection;
+            _unlitEffect.World = Matrix.Identity;
+            foreach (var pass in _unlitEffect.CurrentTechnique.Passes)
             {
-                _streakBuffer.SetData(_streakVerts, 0, streakCount);
+                pass.Apply();
                 _device.SetVertexBuffer(_streakBuffer);
                 _device.DrawPrimitives(PrimitiveType.LineList, 0, streakCount / 2);
             }
@@ -227,9 +295,10 @@ internal sealed class View3D : IDisposable
         var dartCount = BuildDarts(frame);
         var streakCount = BuildStreaks(sim, frame.PlayerPos);
 
-        // The world-space geometry first (terrain, darts, streaks), then the interior under the
-        // jet's world matrix - each group re-applies the pass with its own matrix (BasicEffect
-        // pushes the matrices on Apply; the depth buffer sorts the rest).
+        // The world-space geometry first, then the interior under the jet's world matrix - each
+        // group re-applies the pass with its own matrix (BasicEffect pushes the matrices on Apply;
+        // the depth buffer sorts the rest). The terrain + darts are lit; the emissive streaks ride
+        // the unlit effect.
         _effect.World = Matrix.Identity;
         foreach (var pass in _effect.CurrentTechnique.Passes)
         {
@@ -245,10 +314,17 @@ internal sealed class View3D : IDisposable
                 _device.SetVertexBuffer(_modelBuffer);
                 _device.DrawPrimitives(PrimitiveType.TriangleList, 0, dartCount / 3);
             }
+        }
 
-            if (streakCount > 0)
+        if (streakCount > 0)
+        {
+            _streakBuffer.SetData(_streakVerts, 0, streakCount);
+            _unlitEffect.View = view;
+            _unlitEffect.Projection = projection;
+            _unlitEffect.World = Matrix.Identity;
+            foreach (var pass in _unlitEffect.CurrentTechnique.Passes)
             {
-                _streakBuffer.SetData(_streakVerts, 0, streakCount);
+                pass.Apply();
                 _device.SetVertexBuffer(_streakBuffer);
                 _device.DrawPrimitives(PrimitiveType.LineList, 0, streakCount / 2);
             }
@@ -261,6 +337,21 @@ internal sealed class View3D : IDisposable
 
             _device.SetVertexBuffer(_cockpitBuffer);
             _device.DrawPrimitives(PrimitiveType.TriangleList, 0, _cockpitVertexCount / 3);
+        }
+
+        // The emissive screens + glass (B1): the unlit effect under the same world matrix - they
+        // sit a few mm in front of the panel, so the depth buffer keeps W6's picture exactly.
+        if (_cockpitGlowVertexCount > 0)
+        {
+            _unlitEffect.View = view;
+            _unlitEffect.Projection = projection;
+            _unlitEffect.World = jetWorld;
+            foreach (var pass in _unlitEffect.CurrentTechnique.Passes)
+            {
+                pass.Apply();
+                _device.SetVertexBuffer(_cockpitGlowBuffer);
+                _device.DrawPrimitives(PrimitiveType.TriangleList, 0, _cockpitGlowVertexCount / 3);
+            }
         }
     }
 
@@ -309,12 +400,26 @@ internal sealed class View3D : IDisposable
                     (byte)(g + (sky.Y - g) * f),
                     (byte)(b + (sky.Z - b) * f));
 
-                // The sim's (east, north, up) -> MonoGame's (east, up, north).
-                _terrainVerts[i++] = new VertexPositionColor(new Vector3((float)x, (float)h, (float)y), color);
+                // The sim's (east, north, up) -> MonoGame's (east, up, north). The normal rides the
+                // same HeightAt the physics does - central differences over one cell (B1).
+                _terrainVerts[i++] = new VertexPositionColorNormal(
+                    new Vector3((float)x, (float)h, (float)y), color, TerrainNormal(terrain, x, y));
             }
         }
 
         _terrainBuffer.SetData(_terrainVerts);
+    }
+
+    /// <summary>The terrain's surface normal at a grid point, from central finite differences of the
+    /// sim's own <see cref="ITerrain.HeightAt"/> (the same bilinear ground the physics rides): the
+    /// height gradient over one cell gives the slope. The heightfield is z = H(east, north), its sim
+    /// normal (-dH/dx, -dH/dy, 1); <see cref="ToMG"/> maps (X, Y, Z) -> (X, Z, Y), so it lands in
+    /// MonoGame's (east, up, north) as (-dx, 1, -dy).</summary>
+    private static Vector3 TerrainNormal(ITerrain terrain, double x, double y)
+    {
+        var dx = (terrain.HeightAt(x + CellSize, y) - terrain.HeightAt(x - CellSize, y)) / (2.0 * CellSize);
+        var dy = (terrain.HeightAt(x, y + CellSize) - terrain.HeightAt(x, y - CellSize)) / (2.0 * CellSize);
+        return Vector3.Normalize(new Vector3((float)-dx, 1.0f, (float)-dy));
     }
 
     private static short[] BuildTerrainIndices()
@@ -382,11 +487,15 @@ internal sealed class View3D : IDisposable
         var origin = ToMG(frame.PlayerPos);
         var body = FactionColor(playerFaction);
 
-        foreach (var (local, shade, canopy) in _jetModel)
+        foreach (var (local, normal, canopy) in _jetModel)
         {
+            // The airframe rides the attitude basis: the local vertex and its local face normal both
+            // rotate by (right, up, forward) - an orthonormal basis, so the normal stays unit. B1: the
+            // real sun + ambient shade the faces now, in place of the old baked fake shade.
             var world = origin + right * local.X + up * local.Y + forward * local.Z;
-            var color = canopy ? Canopy : Scale(body, shade);
-            _modelVerts[start++] = new VertexPositionColor(world, color);
+            var worldNormal = right * normal.X + up * normal.Y + forward * normal.Z;
+            var color = canopy ? Canopy : body;
+            _modelVerts[start++] = new VertexPositionColorNormal(world, color, worldNormal);
         }
 
         return start;
@@ -413,9 +522,20 @@ internal sealed class View3D : IDisposable
                      (px, pz, py), (pz, nx, py), (nx, pz, ny), (pz, px, ny),
                  })
         {
-            _modelVerts[start++] = new VertexPositionColor(tri.Item1, color);
-            _modelVerts[start++] = new VertexPositionColor(tri.Item2, color);
-            _modelVerts[start++] = new VertexPositionColor(tri.Item3, color);
+            // The flat-shaded octahedron: the face normal is shared by the triangle's three vertices
+            // (B1). The winding is arbitrary (the W4 model was authored culling-off), so the normal
+            // is flipped to face outward - away from the dart's center (a triangle's centroid is
+            // the outward direction for a convex hull). The dart is axis-aligned in world space, so
+            // the normal needs no rotation.
+            var n = Vector3.Normalize(Vector3.Cross(tri.Item2 - tri.Item1, tri.Item3 - tri.Item1));
+            if (Vector3.Dot(n, (tri.Item1 + tri.Item2 + tri.Item3) / 3f - center) < 0)
+            {
+                n = -n;
+            }
+
+            _modelVerts[start++] = new VertexPositionColorNormal(tri.Item1, color, n);
+            _modelVerts[start++] = new VertexPositionColorNormal(tri.Item2, color, n);
+            _modelVerts[start++] = new VertexPositionColorNormal(tri.Item3, color, n);
         }
 
         return start;
@@ -473,8 +593,10 @@ internal sealed class View3D : IDisposable
 
     /// <summary>Builds the jet model once: a diamond fuselage, swept wings, tail surfaces and a
     /// canopy in local space (+Z = nose, +Y = canopy up, +X = right wing - MonoGame's forward /
-    /// up / right), each triangle with a fake-light shade (top surfaces bright, undersides dark)
-    /// so the shape reads without a light rig.</summary>
+    /// up / right). Each triangle carries a flat face normal (B1) for the sun + ambient to light;
+    /// the model's winding is arbitrary (it was authored culling-off), so every normal is flipped to
+    /// face outward - radially off the fuselage axis for the diamond surfaces, up for the flat
+    /// panels (wings, tailplanes, canopy). The real light replaces the old fake-light shade.</summary>
     private void BuildJetModel()
     {
         // The fuselage diamond: nose, tail, and the four mid-ring points.
@@ -485,46 +607,72 @@ internal sealed class View3D : IDisposable
         var top = new Vector3(0, 0.95f, 0.5f);
         var bottom = new Vector3(0, -0.75f, 0.5f);
 
-        Tri(nose, top, right, 0.95f); // front, upper right
-        Tri(nose, right, bottom, 0.6f); // front, lower right
-        Tri(nose, bottom, left, 0.6f); // front, lower left
-        Tri(nose, left, top, 0.85f); // front, upper left
-        Tri(tail, top, right, 0.9f); // rear, upper right
-        Tri(tail, right, bottom, 0.55f); // rear, lower right
-        Tri(tail, bottom, left, 0.55f); // rear, lower left
-        Tri(tail, left, top, 0.8f); // rear, upper left
+        TriRadial(nose, top, right); // front, upper right
+        TriRadial(nose, right, bottom); // front, lower right
+        TriRadial(nose, bottom, left); // front, lower left
+        TriRadial(nose, left, top); // front, upper left
+        TriRadial(tail, top, right); // rear, upper right
+        TriRadial(tail, right, bottom); // rear, lower right
+        TriRadial(tail, bottom, left); // rear, lower left
+        TriRadial(tail, left, top); // rear, upper left
 
         // The wings (slightly below the centerline, swept back).
         var wingRootF = new Vector3(0.9f, -0.15f, 1.8f);
         var wingTip = new Vector3(6.8f, -0.15f, -2.6f);
         var wingRootR = new Vector3(0.9f, -0.15f, -3.4f);
-        Tri(wingRootF, wingTip, wingRootR, 0.8f);
-        Tri(wingRootF, new Vector3(-wingTip.X, wingTip.Y, wingTip.Z), new Vector3(-wingRootR.X, wingRootR.Y, wingRootR.Z), 0.8f);
+        TriUp(wingRootF, wingTip, wingRootR);
+        TriUp(wingRootF, new Vector3(-wingTip.X, wingTip.Y, wingTip.Z), new Vector3(-wingRootR.X, wingRootR.Y, wingRootR.Z));
 
         // The tailplanes.
         var stabRootF = new Vector3(0.5f, -0.15f, -4.8f);
         var stabTip = new Vector3(2.9f, -0.15f, -6.8f);
         var stabRootR = new Vector3(0.5f, -0.15f, -6.4f);
-        Tri(stabRootF, stabTip, stabRootR, 0.75f);
-        Tri(stabRootF, new Vector3(-stabTip.X, stabTip.Y, stabTip.Z), new Vector3(-stabRootR.X, stabRootR.Y, stabRootR.Z), 0.75f);
+        TriUp(stabRootF, stabTip, stabRootR);
+        TriUp(stabRootF, new Vector3(-stabTip.X, stabTip.Y, stabTip.Z), new Vector3(-stabRootR.X, stabRootR.Y, stabRootR.Z));
 
-        // The fin (flat, in the Y-Z plane; no culling, so both sides read).
-        Tri(new Vector3(0, 0.4f, -4.6f), new Vector3(0, 0.4f, -6.9f), new Vector3(0, 3.1f, -6.9f), 0.9f);
+        // The fin (flat, in the Y-Z plane; its two faces are the +/-x sides, no culling so both read).
+        AddTri(new Vector3(0, 0.4f, -4.6f), new Vector3(0, 0.4f, -6.9f), new Vector3(0, 3.1f, -6.9f), new Vector3(1, 0, 0));
 
         // The canopy (a small diamond on the spine; the whole canopy carries the canopy color).
         var canopyApex = new Vector3(0, 1.3f, 3.4f);
         var canopyLeft = new Vector3(-0.5f, 0.92f, 2.3f);
         var canopyRight = new Vector3(0.5f, 0.92f, 2.3f);
         var canopyRear = new Vector3(0, 0.95f, 4.4f);
-        Tri(canopyApex, canopyLeft, canopyRight, 1.0f, true);
-        Tri(canopyApex, canopyRight, canopyRear, 1.0f, true);
-        Tri(canopyApex, canopyRear, canopyLeft, 1.0f, true);
+        TriUp(canopyApex, canopyLeft, canopyRight, true);
+        TriUp(canopyApex, canopyRight, canopyRear, true);
+        TriUp(canopyApex, canopyRear, canopyLeft, true);
 
-        void Tri(Vector3 a, Vector3 b, Vector3 c, float shade, bool canopy = false)
+        // The fuselage's diamond faces: the outward normal is radial off the fuselage axis (the
+        // z-axis) - the triangle's centroid pushed off the axis.
+        void TriRadial(Vector3 a, Vector3 b, Vector3 c)
         {
-            _jetModel.Add((a, shade, canopy));
-            _jetModel.Add((b, shade, canopy));
-            _jetModel.Add((c, shade, canopy));
+            var centroid = (a + b + c) / 3f;
+            var outward = new Vector3(centroid.X, centroid.Y, 0);
+            if (outward.LengthSquared() < 1e-6f)
+            {
+                outward = new Vector3(0, 1, 0); // degenerate: fall back to up
+            }
+
+            AddTri(a, b, c, outward);
+        }
+
+        // The flat panels (wings, tailplanes, canopy): the outward normal is up.
+        void TriUp(Vector3 a, Vector3 b, Vector3 c, bool canopy = false) =>
+            AddTri(a, b, c, new Vector3(0, 1, 0), canopy);
+
+        void AddTri(Vector3 a, Vector3 b, Vector3 c, Vector3 outward, bool canopy = false)
+        {
+            // The face normal, flipped to face outward: the winding is arbitrary (authored with
+            // culling off), so cross(b - a, c - a) can point either way.
+            var n = Vector3.Normalize(Vector3.Cross(b - a, c - a));
+            if (Vector3.Dot(n, outward) < 0)
+            {
+                n = -n;
+            }
+
+            _jetModel.Add((a, n, canopy));
+            _jetModel.Add((b, n, canopy));
+            _jetModel.Add((c, n, canopy));
         }
     }
 
@@ -533,31 +681,43 @@ internal sealed class View3D : IDisposable
     /// <summary>
     /// Builds the cockpit interior once, in jet-local space (+X = right, +Y = canopy up, +Z =
     /// nose - the same frame <see cref="JetBasis"/> maps): the instrument panel (tilted toward
-    /// the pilot, three MFD screens + the HUD combing glass on it), the glareshield, the canopy
-    /// bow + side rails, the side consoles with the stick (right) + throttle (left), and the
-    /// floor. All open quads in a fixed palette (the no-asset-pipeline convention: no textures,
-    /// no 3D text - the MFDs are glow rectangles, not readouts), drawn under the jet's world
-    /// matrix. The eye sits at <see cref="CockpitCamera.EyeOffsetLocal"/> (0, 0.8, 3.0) - the
-    /// panel reads at the bottom of the frame, the canopy bow above the sight line, the rails at
-    /// the frame's edges.
+    /// the pilot, the HUD combing glass on it), the glareshield, the canopy bow + side rails,
+    /// the side consoles with the stick (right) + throttle (left), and the floor. All open quads
+    /// in a fixed palette (the no-asset-pipeline convention: no textures, no 3D text - the MFDs
+    /// are glow rectangles, not readouts), drawn under the jet's world matrix. The eye sits at
+    /// <see cref="CockpitCamera.EyeOffsetLocal"/> (0, 0.8, 3.0) - the panel reads at the bottom
+    /// of the frame, the canopy bow above the sight line, the rails at the frame's edges.
+    ///
+    /// <para>B1 splits the interior by emission: the structure (panel, shelf, bows, rails,
+    /// consoles, stick, floor) carries face normals and rides the lit rig - each quad's normal is
+    /// flipped toward the eye, so every surface the pilot sees faces the sun + ambient; the
+    /// screens and the combing glass are self-lit and go to the unlit buffer (under lights they
+    /// would read as muddy ambient-only albedo). W6's look is preserved exactly on the emissive
+    /// parts; the structure gains the sun through the canopy.</para>
     /// </summary>
     private void BuildCockpitModel()
     {
         var count = 0;
+        var glow = 0;
+        var eye = new Vector3((float)CockpitCamera.EyeOffsetLocal.X, (float)CockpitCamera.EyeOffsetLocal.Y,
+                              (float)CockpitCamera.EyeOffsetLocal.Z);
 
         // The instrument panel: tilted back toward the pilot (bottom edge farther forward).
         Quad(new Vector3(-0.55f, -0.30f, 4.60f), new Vector3(0.55f, -0.30f, 4.60f),
              new Vector3(0.55f, 0.35f, 4.30f), new Vector3(-0.55f, 0.35f, 4.30f), CockpitPanel);
 
-        // The three MFD screens, sitting on the panel's tilt.
-        Mfd(-0.48f, -0.16f);
-        Mfd(-0.13f, 0.13f);
-        Mfd(0.16f, 0.48f);
+        // The three MFD screens, sitting on the panel's tilt (emissive - the unlit buffer).
+        GlowQuad(new Vector3(-0.48f, -0.22f, 4.56f), new Vector3(-0.16f, -0.22f, 4.56f),
+                 new Vector3(-0.16f, 0.27f, 4.26f), new Vector3(-0.48f, 0.27f, 4.26f), MfdGlow);
+        GlowQuad(new Vector3(-0.13f, -0.22f, 4.56f), new Vector3(0.13f, -0.22f, 4.56f),
+                 new Vector3(0.13f, 0.27f, 4.26f), new Vector3(-0.13f, 0.27f, 4.26f), MfdGlow);
+        GlowQuad(new Vector3(0.16f, -0.22f, 4.56f), new Vector3(0.48f, -0.22f, 4.56f),
+                 new Vector3(0.48f, 0.27f, 4.26f), new Vector3(0.16f, 0.27f, 4.26f), MfdGlow);
 
         // The HUD combing glass: the pale strip above the panel's center (the real HUD picture
-        // stays on the HUD view - this is the glass it would project onto).
-        Quad(new Vector3(-0.10f, 0.32f, 4.32f), new Vector3(0.10f, 0.32f, 4.32f),
-             new Vector3(0.10f, 0.55f, 4.18f), new Vector3(-0.10f, 0.55f, 4.18f), HudGlass);
+        // stays on the HUD view - this is the glass it would project onto). Emissive too.
+        GlowQuad(new Vector3(-0.10f, 0.32f, 4.32f), new Vector3(0.10f, 0.32f, 4.32f),
+                 new Vector3(0.10f, 0.55f, 4.18f), new Vector3(-0.10f, 0.55f, 4.18f), HudGlass);
 
         // The glareshield: the shelf over the panel (shades the screens, reads as a dark band).
         Quad(new Vector3(-0.55f, 0.42f, 4.28f), new Vector3(0.55f, 0.42f, 4.28f),
@@ -592,20 +752,38 @@ internal sealed class View3D : IDisposable
 
         _cockpitVertexCount = count;
         _cockpitBuffer.SetData(_cockpitVerts, 0, count);
+        _cockpitGlowVertexCount = glow;
+        _cockpitGlowBuffer.SetData(_cockpitGlowVerts, 0, glow);
 
+        // The lit structure quad: the face normal is the triangle's cross product, flipped toward
+        // the eye - the winding is arbitrary (culling is off), but the side the pilot sees must be
+        // the side the sun + ambient light (B1).
         void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
         {
-            _cockpitVerts[count++] = new VertexPositionColor(a, color);
-            _cockpitVerts[count++] = new VertexPositionColor(b, color);
-            _cockpitVerts[count++] = new VertexPositionColor(c, color);
-            _cockpitVerts[count++] = new VertexPositionColor(a, color);
-            _cockpitVerts[count++] = new VertexPositionColor(c, color);
-            _cockpitVerts[count++] = new VertexPositionColor(d, color);
+            var n = Vector3.Normalize(Vector3.Cross(b - a, c - a));
+            if (Vector3.Dot(n, eye - a) < 0)
+            {
+                n = -n;
+            }
+
+            _cockpitVerts[count++] = new VertexPositionColorNormal(a, color, n);
+            _cockpitVerts[count++] = new VertexPositionColorNormal(b, color, n);
+            _cockpitVerts[count++] = new VertexPositionColorNormal(c, color, n);
+            _cockpitVerts[count++] = new VertexPositionColorNormal(a, color, n);
+            _cockpitVerts[count++] = new VertexPositionColorNormal(c, color, n);
+            _cockpitVerts[count++] = new VertexPositionColorNormal(d, color, n);
         }
 
-        void Mfd(float x0, float x1) =>
-            Quad(new Vector3(x0, -0.22f, 4.56f), new Vector3(x1, -0.22f, 4.56f),
-                 new Vector3(x1, 0.27f, 4.26f), new Vector3(x0, 0.27f, 4.26f), MfdGlow);
+        // The emissive quad (the screens + the glass): no normal - it rides the unlit effect.
+        void GlowQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
+        {
+            _cockpitGlowVerts[glow++] = new VertexPositionColor(a, color);
+            _cockpitGlowVerts[glow++] = new VertexPositionColor(b, color);
+            _cockpitGlowVerts[glow++] = new VertexPositionColor(c, color);
+            _cockpitGlowVerts[glow++] = new VertexPositionColor(a, color);
+            _cockpitGlowVerts[glow++] = new VertexPositionColor(c, color);
+            _cockpitGlowVerts[glow++] = new VertexPositionColor(d, color);
+        }
 
         void SideBow(float xb)
         {
@@ -657,18 +835,17 @@ internal sealed class View3D : IDisposable
         _ => UnknownMark,
     };
 
-    private static Color Scale(Color c, float shade) =>
-        new((byte)(c.R * shade), (byte)(c.G * shade), (byte)(c.B * shade));
-
     public void Dispose()
     {
         _effect.Dispose();
+        _unlitEffect.Dispose();
         _cullNone.Dispose();
         _terrainBuffer.Dispose();
         _terrainIndices.Dispose();
         _modelBuffer.Dispose();
         _streakBuffer.Dispose();
         _cockpitBuffer.Dispose();
+        _cockpitGlowBuffer.Dispose();
         GC.SuppressFinalize(this);
     }
 }

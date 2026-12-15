@@ -325,6 +325,47 @@ library, the sim, the HUD, and the web viewer are untouched.
 - Result: slopes catch light and shadow, jets get volume, the scene stops
   reading as cutouts. This is the biggest single realism jump available.
 
+*As landed (2026-12-14):* the rig is one `DirectionalLight0` sun + a sky
+ambient, but the plan's two load-bearing assumptions did not survive
+MonoGame 3.8.6 (verified by reflection against the shipped assembly + the
+`BasicEffect` shader source):
+
+- **There is no point light.** `BasicEffect` carries exactly three *directional*
+  lights (`DirectionalLight0/1/2` — no point/spot in the type or the shaders),
+  so the cockpit's "point light at the eye" is impossible. The substitute is the
+  ambient: `AmbientLightColor` a cool sky blue that keeps the interior and
+  shadowed faces readable; the sun still shapes the terrain through the canopy.
+  Interior readability becomes an eye judgment — B6's hand-verification grades
+  the ambient value.
+- **The vertex type is `VertexPositionColorNormal`** (position + color + normal,
+  28 B) — the plan's `VertexPositionNormalColor` does not exist.
+
+The lit+vertex-color shader multiplies the computed light by the vertex color
+(albedo), so the jet's baked fake shade is retired (`Scale` deleted): vertex
+colors are pure albedo, real normals do the shading. `EnableDefaultLighting()`
+is skipped — it installs a three-light key/fill/back rig to narrow back down;
+the properties are set directly and lights 1/2 stay off, pinning the cheap
+`oneLight` shader path. `DirectionalLight.Direction` points *from the light
+toward the scene* (the shader computes `dot(-Direction, N)`), so the rig feeds
+it `-SunDirection`.
+
+Normals: terrain = central finite differences of `HeightAt` over one cell (the
+bilinear ground the physics rides); jet / darts / cockpit = flat face normals.
+The jet model's winding is arbitrary (authored culling-off), so its face normals
+are flipped to face outward (radially off the fuselage axis for the diamond, up
+for the panels); the dart octahedron likewise flips outward off its center; the
+cockpit quads flip toward the eye (`CockpitCamera.EyeOffsetLocal`) — every
+surface the pilot sees is the side that gets lit.
+
+**The emissive path** (not in the plan): tracers / missile streaks *and* the
+cockpit's MFD screens + HUD combing glass are self-lit and draw unlit on a
+second `BasicEffect` (lighting off) — the lit rig's input layout needs normals
+the line buffers don't carry, and under the lights the screens would read as
+muddy ambient-only albedo. The screens keep their exact W6 look on the unlit
+path (a small `_cockpitGlowBuffer`, drawn under the same jet world matrix). The
+named knobs: `SunDirection` / `SunColor` / `AmbientColor` / `Sheen` — B6's
+hand-verification grades them by eye.
+
 ### B2 — MSAA (D4) — XS
 
 `PresentationParameters.MultiSampleCount = 4` (the supported count falls back

@@ -213,8 +213,9 @@ it per the W6 convention).
       missiles — open question is whether the mapping lives in `AircraftModel` (a Core touch,
       audio-inert + null-defaulting) or frontend-side. See the plan's revisit backlog for the
       full note.
-- [ ] **Track B — graphics tier 1** (next: sun + per-vertex normals, MSAA, vertex-color fog, sky
-      gradient + sun disk, terrain water/snow — all renderer-internal in `View3D`/`CockpitGame`).
+- [ ] **Track B — graphics tier 1** (B1 — sun + per-vertex normals — landed 2026-12-14;
+      next: MSAA, vertex-color fog, sky gradient + sun disk, terrain water/snow — all
+      renderer-internal in `View3D`/`CockpitGame`).
       D4–D6 still carry recommendations, unconfirmed — start at the plan's decision points.
       Track C (tier 2 geometry) stays deferred, gated on flying B.
 
