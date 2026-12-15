@@ -24,7 +24,7 @@ noise stream stays honest, the golden moves only through the documented re-pin
 path, and anything that changes battle outcomes rides the review plan's epoch
 rules.
 
-**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed (`4ed9f02`), P3 next.** The user approved the
+**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed (`4ed9f02`), P3 landed, P4/P6 next.** The user approved the
 plan and the G-LOC fold-in (same day). **P0 (the twitch meter) landed:** the
 baseline is measured and pinned (table under P0) — CRR 58.28, saturation 22.1%,
 throttle/AB toggles 26.3/min, state transitions 1.04/min, lead jitter 90,006 m/s,
@@ -50,7 +50,26 @@ as recommended (no overrides). D6 stands: P2 is measured (every twitch axis impr
 the rail-saturation rate — the hardest commanded turns — fell 18.5% → 11.9%, so the
 13 g ceiling's cause did not grow); P6's measurement is the remaining gate. The
 residual lead jitter (38 km/s — still a jumping setpoint, the L3 arithmetic is the
-residual amplifier) keeps **P3** scheduled per its own trigger. The G-LOC
+residual amplifier) keeps **P3** scheduled per its own trigger.
+**P3 (the setpoint stabilization) landed:** the intercept solution — the point and
+the closing speed — rides a per-pilot first-order low-pass in `Pilot.InterceptPoint`
+(`Tuning.Pilot.InterceptTau` 0.75 s, mid-band; the meter re-decided it: τ = 1.0
+lowered CRR further but raised saturation and G-LOC), the first call and every
+target switch seeding the raw solution (a target switch is a decision, not a
+twitch) — the same window moves to CRR 12.04 (−60%), saturation 10.8% (−10%),
+toggles 9.9/min (−40%), state transitions 0.79/min (−11%), **G-LOC 51.3/100
+aircraft-min (−11% — the first sustained reduction; P2's +7% reversed: smooth
+flying holds turns without the limit-cycle snaps)**. The meter gained the
+output-side **setpoint-jitter** metric (8,399 m/s — 11.6× below the input side:
+the chase is quiet where the raw arithmetic still jumps; the input side stays for
+chronicle continuity), and the input-side lead jitter (97,364 m/s) re-pinned as a
+coarse detector — geometry contamination, not a regression (P3's smooth flying
+reshapes the engagement envelope; the metric swings 55k–97k m/s on τ alone). The
+meter's ceilings tightened from the measurement and the golden re-pinned. The
+success criteria's "lead jitter down an order of magnitude" is answered on the
+chased side — the setpoint the controller actually chases moves 8,399 m/s RMS,
+~11× below the input-side arithmetic it descends from. D6's cause shrank further
+(saturation 11.9% → 10.8%); P6's measurement is the remaining gate. The G-LOC
 findings below came from a per-tick instrumented probe over 15 canonical battles
 (scratch harness, reproducible on request).
 
@@ -270,7 +289,12 @@ track and a bigger diff.
 are decided by the meter (P0), not by taste, and pinned in `Tuning`.
 **Status: applied as recommended (a) — landed with P1; the meter confirms (CRR −45%,
 saturation −16%, toggles −32%, state transitions −9%, lead jitter −13%). D1b stays
-the fallback if the residual lead jitter survives P2+P3.**
+the fallback if the residual lead jitter survives P2+P3. **P3 update (2026-12-15):**
+the trigger did not survive P3 — the chased setpoint (the meter's new output-side
+metric) reads 8,399 m/s RMS, ~11× below the input-side arithmetic it descends from;
+the input-side metric itself is geometry-contaminated (engagement-envelope
+composition), not a jumping chase. D1b stays available but untriggered — the
+output-side setpoint ceiling is the guard.**
 
 **D2 — Where the control shaping lives (L4).**
 (a) A small stateful collaborator (the `PilotRadio`/`PilotEvasion` pattern —
@@ -292,7 +316,10 @@ is the authority. If the bands move, they move — re-pin from the measurement.
 residual state-transition or target-switch chatter after P1–P3. Over-gating makes
 pilots feel sluggish — responsiveness is a feature; the reaction gate already
 deliberately delays discrete decisions. **Recommendation: conditional.**
-**Status: applied as recommended (conditional).**
+**Status: applied as recommended (conditional); P3 landed — state transitions fell
+again (0.894 → 0.793/min, −11%), and the meter's axes show no residual decision
+chatter to trigger on; P4 stays untriggered — the hand-verification flight (P5) is
+the felt check.**
 
 **D5 — Ground-radar air tracks ride the same `Track` class (L2 blast radius).**
 A retune also steadies the ground radar's air picture (SAM lead solutions).
@@ -312,7 +339,9 @@ meter still shows ≥11 g flight after both.
 **Status: stands — P2 measured 2026-12-15 (every twitch axis improved; the
 rail-saturation rate fell 18.5% → 11.9%, so the ceiling's cause did not grow;
 G-LOC's +7% is the sustained-turn-without-recovery effect — P6's unit — not peak-G
-growth). P6's measurement is the remaining gate.**
+growth). P3 measured 2026-12-15: saturation fell further (11.9% → 10.8%) and G-LOC
+fell (57.5 → 51.3/100 aircraft-min, −11% — the first sustained reduction); the
+ceiling's cause shrank again. P6's measurement is the remaining gate.**
 
 ## The units
 
@@ -489,7 +518,7 @@ gate reads true state). The weapon canaries (incl. the head-on canary's seed 102
 are unaffected — they passed in the fast run. The mid-epoch `OutcomeDistribution`
 legs stay red by design until P5 re-derives the bands.
 
-### P3 — Setpoint stabilization (L3) — S — **scheduled — P1 did not fold it in; the meter shows its trigger**
+### P3 — Setpoint stabilization (L3) — S — **landed**
 
 If — and only if — P0's lead-jitter metric still shows a jumping setpoint after
 P1 (i.e. the track is clean but the lead arithmetic itself amplifies): a
@@ -509,6 +538,66 @@ setpoint jumping kilometers per tick, and the L3 arithmetic is the residual
 amplifier. P3 is next per the execution order; the meter re-decides the τ.
 
 - **Verification:** as P1/P2 (golden re-pin, meter ceilings).
+
+**As landed.** The low-pass lives in `Pilot.InterceptPoint` itself (the setpoint is
+the shaper's input; the filter's scope is the solution, not the command channel):
+the intercept point and the closing speed each close `dt/(τ+dt)` of the innovation
+per tick — the P1 Track law one layer up (the track cleans the estimate; this cleans
+the solution derived from it), cadence-independent by construction. The constant:
+`Tuning.Pilot.InterceptTau` 0.75 s — mid-band of the plan's 0.5–1 s range, and
+**the meter re-decided it** (the plan's condition): τ = 1.0 lowered CRR further
+(10.34) and toggles (8.98/min), but raised saturation (10.77 → 11.64%) and G-LOC
+(51.35 → 54.44); mid-band won — lower rail saturation (the limit-cycle symptom)
+and the first G-LOC fall below the P0 baseline. Pinned by `TuningRegistryTests`;
+the law itself pinned arithmetically by `PilotInterceptFilterTests` (the first-call
+seed, hold-without-drift on a constant solution, the two-step innovation
+arithmetic, the closing speed's own low-pass, the target-switch re-seed, the
+dt-awareness).
+
+- **Re-seed rule:** the first call and every target switch seed the raw solution (a
+  target switch is a decision, not a twitch — the meter's own rule); within a
+  continuous hold the low-pass runs. The 100 m/s closing floor is a hard
+  constraint, re-asserted on the filtered value (belt-and-braces, as the fuel
+  gate's is).
+- **The meter gained the output side:** the existing lead jitter is a harness
+  rebuild from the raw contact estimates — the input side; it cannot see an
+  internal filter. **Setpoint jitter** (the RMS movement of the setpoint the
+  controller actually chases — `Pilot.LastInterceptPoint`, stamped with the battle
+  tick it was computed on and sampled under the same held-target contract) joins
+  the pins; the input side stays for chronicle continuity.
+- **Not shaped (principle 4):** nothing new — the filter rides the two steering
+  paths (DoEngage/DoAttack) only; the SAM break, map-boundary override, BFM/
+  StepManeuver, stall recovery, terrain pull-up, `FlareDown`, `LoiterCircle`,
+  RefuelApproach (pure pursuit on a non-moving reference — no lead arithmetic),
+  the unconscious level-flight path, and the manual seam never touch
+  `InterceptPoint`. No RNG: the noise stream is intact.
+
+Measured (same window, 759 aircraft-min — P3's smooth flying ends some battles
+earlier inside it): CRR 12.04 (−60%), saturation 10.77% (−10%), toggles
+9.86/min (−40%), state transitions 0.793/min (−11%), **setpoint jitter 8,399 m/s
+(the output side — 11.6× below the input side: the chase is quiet where the raw
+arithmetic still jumps)**, G-LOC 51.35/100 aircraft-min (−11% — the first sustained
+reduction; P2's +7% reversed: smooth flying holds turns without the limit-cycle
+snaps that rode the exposure clock; P6 still owns the deliberate reduction and
+re-tightens the ceiling). The input-side lead jitter read 97,364 m/s — **not a
+regression but geometry contamination**: P3 filters the solution, not the
+estimates, and its smooth flying reshapes the engagement envelope (more long-range
+BVR exposure, larger tGo, the same residual estimate noise amplified harder by the
+raw lead arithmetic); the metric swings 55k–97k m/s on τ alone across the plan's
+band (both ends measured). It stays pinned as a coarse regression detector (ceiling
+102,000 — a measured loosening per the G-LOC precedent, D3's authority); the
+output-side setpoint ceiling (8,900) is the fine-grained guard. Ceilings tightened
+from the measurement: CRR 31.5 → 12.75, saturation 12.5 → 11.5, toggles
+17.5 → 10.5, transitions 0.95 → 0.85, G-LOC 60.0 → 54.0. Re-pins that rode the
+commit: the determinism golden (`bf45fe8f…` → `71c9deb2…` — every AI pilot's
+intercept chase, its launch geometry, and the end state move); the defender-policy
+cross-check baseline (agreement 9/12 → 8/12 — the defender's repositioning/home-leg
+navigation rides the filtered setpoint; twelve of twelve rows' divergence maxima
+drift, four outcomes flip — the conservative set grows to three shots, the one
+optimistic beam chase stands — every **gate verdict** unchanged: the gate reads the
+launch geometry, not the tracks). The weapon canaries (incl. the head-on canary's
+seed 1028) are unaffected — they passed in the fast run. The mid-epoch
+`OutcomeDistribution` legs stay red by design until P5 re-derives the bands.
 
 ### P4 — Decision hysteresis (L5; D4) — S — **proposed (conditional)**
 

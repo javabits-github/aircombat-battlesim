@@ -131,6 +131,22 @@ decision).
   deliberately aggressive overrides (SAM break, map boundary), the BFM maneuvers,
   the stall/terrain safety pull-ups, the landing flare, the loiter circle, the
   unconscious level flight, and the manual seam stay unshaped.
+- **Pilot setpoint stabilization (pilot smoothing P3, landed).** The solution layer
+  of the same twitch chain: the AI pilot's intercept point and closing speed ride a
+  per-pilot first-order low-pass (`Pilot.InterceptPoint`, `Tuning.Pilot.InterceptTau`
+  0.75 s — mid-band; the meter re-decided it: τ = 1.0 lowered CRR further but raised
+  saturation and G-LOC), the first call and every target switch seeding the raw
+  solution — the P1 track-filter law one layer up (the track cleans the estimate;
+  this cleans the solution derived from it). The same window measures CRR 12.04
+  (−60% from P2; −79% from the P0 baseline), saturation 10.8%, toggles 9.9/min,
+  state transitions 0.79/min; the meter's new output-side setpoint-jitter metric
+  reads 8,399 m/s — 11.6× below the input-side lead jitter (97,364 m/s,
+  geometry-contaminated: P3's smooth flying reshapes the engagement envelope), so
+  the chase is quiet where the raw arithmetic still jumps. **G-LOC fell −11%**
+  (57.5 → 51.3/100 aircraft-min — the first sustained reduction; P2's +7%
+  reversed). The deliberately aggressive overrides, the BFM maneuvers, the
+  stall/terrain safety, the landing flare, the loiter, the refuel track, the
+  unconscious level flight, and the manual seam never touch the filter; no RNG.
 - **Identification & ROE (I3, landed — opt-in).** With the IFF model on (`Scenario.Iff`,
   default off), every contact also carries the **identification** the observer derives —
   `SensorSystem.Identify`, a pure, RNG-free, sensor-source-independent function of the
@@ -988,6 +1004,14 @@ each marked as such; `TuningRegistryTests` pins the values:
   constants 2 000 / 10 000 m seed the first call from the pre-P2 boundary). Editing one
   re-runs the validation matrix and re-pins the golden; `PilotControlShaperTests` pin the
   laws arithmetically, the twitch meter's ceilings guard the behavior.
+- `Pilot.InterceptTau` — the intercept solution's low-pass time constant (pilot
+  smoothing P3; **new model value**): 0.75 s — the intercept point and the closing
+  speed each close `dt/(τ+dt)` of the innovation per tick (`Pilot.InterceptPoint`;
+  the first call and every target switch seed the raw solution — a target switch is
+  a decision, not a twitch). The pre-P3 solution was the raw lead arithmetic,
+  recomputed from the noisy estimates every tick. Editing it re-runs the validation
+  matrix and re-pins the golden; `PilotInterceptFilterTests` pin the law
+  arithmetically, the twitch meter's setpoint-jitter ceiling guards the behavior.
 
 Constants that live with one mechanism stay there, documented in place: the flight
 model's, `GuidanceLaw`'s (N = 4, floor 0.05), the B2-era pilot collaborators'.

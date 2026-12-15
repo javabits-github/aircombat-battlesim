@@ -155,8 +155,9 @@ public static class Tuning
     }
 
     /// <summary>
-    /// The pilot's control constants: the weapon-employment window (T2.1c) and the
-    /// control-shaping laws (pilot smoothing P2).
+    /// The pilot's control constants: the weapon-employment window (T2.1c), the
+    /// control-shaping laws (pilot smoothing P2), and the intercept-solution low-pass
+    /// (pilot smoothing P3).
     /// </summary>
     public static class Pilot
     {
@@ -258,6 +259,29 @@ public static class Tuning
         /// above.
         /// </summary>
         public const double AbAfterburnerRange = 10_000.0;
+
+        // --- Pilot smoothing P3: the setpoint stabilization -----------------------------
+        // The intercept solution's low-pass (the L3 setpoint the navigation chases): the
+        // lead arithmetic amplifies the residual estimate noise at BVR ranges (the meter's
+        // lead jitter read 38 km/s RMS after P1+P2 - the track is clean, the setpoint
+        // still jumps kilometers per tick), so the intercept point and the closing speed
+        // ride a per-pilot first-order low-pass (the P1 precedent: each step closes
+        // dt/(tau+dt) of the innovation, cadence-independent). A *new* model value: the
+        // pre-P3 solution was the raw arithmetic, recomputed from the noisy estimates
+        // every tick. Editing the value re-runs the validation matrix and re-pins the
+        // golden; the twitch meter's setpoint-jitter ceiling guards the behavior.
+
+        /// <summary>
+        /// The intercept-solution low-pass time constant (s): <b>0.75</b> (mid-band of the
+        /// plan's 0.5-1 s range - the meter re-decides it). Each tick, the filtered
+        /// intercept point and closing speed close <c>dt/(tau+dt)</c> of the innovation
+        /// (0.1/0.85 ~= 0.118 at the 0.1 s cadence) - the same first-order law as the
+        /// track filter (<see cref="Tracking.PositionTau"/>), one layer up: the track is
+        /// the estimate, this is the solution derived from it. The first call and every
+        /// target switch seed the raw solution (a target switch is a decision, not a
+        /// twitch - the meter's own rule); within a continuous hold the low-pass runs.
+        /// </summary>
+        public const double InterceptTau = 0.75;
     }
 
     /// <summary>

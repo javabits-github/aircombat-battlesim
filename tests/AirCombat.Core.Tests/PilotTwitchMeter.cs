@@ -15,13 +15,16 @@ namespace AirCombat.Core.Tests;
 /// fingerprint does not move (a moved golden here is a leak).
 /// <para>The metrics (per the plan): CRR (TurnCommand sign reversals per
 /// aircraft-minute), saturation rate (ticks at the |MaxTurn| rail — the
-/// limit-cycle symptom), throttle/AB toggle rate, state-transition rate, lead
-/// jitter (RMS tick-to-tick movement of a harness-computed intercept point, the
-/// same formula as <c>Pilot.InterceptPoint</c>, off the public contact
-/// estimates), and the G-LOC rate (blackouts per battle / per 100 aircraft-
-/// minutes, counted from the sim's own events — the felt metric the G-LOC probe
-/// established). Everything is a pure function of the seeded battle: same seed
-/// => same numbers, on every platform.</para>
+/// limit-cycle symptom), throttle/AB toggle rate, state-transition rate, two
+/// jitter metrics — <b>lead jitter</b> (RMS tick-to-tick movement of a
+/// harness-computed intercept point, the raw lead arithmetic off the public
+/// contact estimates — the <i>input</i>-side symptom, the L3 noise amplification
+/// made visible) and, since P3, <b>setpoint jitter</b> (the same RMS over the
+/// <i>filtered</i> setpoint the pilot actually chases — <c>Pilot.LastInterceptPoint</c>,
+/// sampled on the tick it was computed) — and the G-LOC rate (blackouts per battle /
+/// per 100 aircraft-minutes, counted from the sim's own events — the felt metric the
+/// G-LOC probe established). Everything is a pure function of the seeded battle: same
+/// seed => same numbers, on every platform.</para>
 /// </summary>
 internal static class PilotTwitchMeter
 {
@@ -39,12 +42,20 @@ internal static class PilotTwitchMeter
         public PilotState? PrevState;
         public Vec3? PrevLead;
         public int? PrevTargetId;
+        // P3: the output-side pair - the pilot's actual chased setpoint (the filtered
+        // intercept solution) and the target it belonged to; a skipped tick (no
+        // computation: evade, maneuver, RTB) resets both, so only consecutive
+        // samples of a continuous hold count - the same contract as the lead pair.
+        public Vec3? PrevSetpoint;
+        public int? PrevSetpointTargetId;
         public long Reversals;
         public long Saturated;
         public long Toggles;
         public long StateChanges;
         public double LeadSumSq;
         public long LeadSamples;
+        public double SetpointSumSq;
+        public long SetpointSamples;
     }
 
     /// <summary>The meter's output: one row of numbers per measurement run.</summary>
@@ -59,6 +70,7 @@ internal static class PilotTwitchMeter
         double ThrottleAbTogglesPerMin,
         double StateTransitionsPerMin,
         double LeadJitterRmsMs,
+        double SetpointJitterRmsMs,
         int GlocBlackouts,
         double GlocPer100AircraftMin);
 
@@ -152,6 +164,31 @@ internal static class PilotTwitchMeter
                         s.PrevLead = null;
                         s.PrevTargetId = null;
                     }
+
+                    // Setpoint jitter (P3): the pilot's actual chased setpoint - the
+                    // filtered intercept solution (Pilot.LastInterceptPoint), sampled
+                    // only on the tick it was computed (the stamp), while the target is
+                    // held continuously. The lead metric above measures the input side
+                    // (the raw lead arithmetic over the track); this measures the output
+                    // side - what the controller actually chases after the low-pass.
+                    if (p.TargetId is int sid &&
+                        p.LastInterceptTick == sim.TickCount &&
+                        p.LastInterceptPoint is Vec3 sp)
+                    {
+                        if (s.PrevSetpoint is Vec3 prevSp && s.PrevSetpointTargetId == sid)
+                        {
+                            var moveMs = (sp - prevSp).Length / Tick; // m per tick -> m/s
+                            s.SetpointSumSq += moveMs * moveMs;
+                            s.SetpointSamples++;
+                        }
+                        s.PrevSetpoint = sp;
+                        s.PrevSetpointTargetId = sid;
+                    }
+                    else
+                    {
+                        s.PrevSetpoint = null;
+                        s.PrevSetpointTargetId = null;
+                    }
                 }
             }
 
@@ -164,6 +201,8 @@ internal static class PilotTwitchMeter
                 totals.StateChanges += s.StateChanges;
                 totals.LeadSumSq += s.LeadSumSq;
                 totals.LeadSamples += s.LeadSamples;
+                totals.SetpointSumSq += s.SetpointSumSq;
+                totals.SetpointSamples += s.SetpointSamples;
             }
             aircraftSeen += perAc.Count;
 
@@ -172,6 +211,9 @@ internal static class PilotTwitchMeter
 
         var aircraftMinutes = totals.Ticks * Tick / 60.0;
         var leadRms = totals.LeadSamples > 0 ? Math.Sqrt(totals.LeadSumSq / totals.LeadSamples) : 0.0;
+        var setpointRms = totals.SetpointSamples > 0
+            ? Math.Sqrt(totals.SetpointSumSq / totals.SetpointSamples)
+            : 0.0;
         return new Report(
             Seeds: seeds.Length,
             TicksRun: ticksRun,
@@ -183,13 +225,17 @@ internal static class PilotTwitchMeter
             ThrottleAbTogglesPerMin: aircraftMinutes > 0 ? totals.Toggles / aircraftMinutes : 0.0,
             StateTransitionsPerMin: aircraftMinutes > 0 ? totals.StateChanges / aircraftMinutes : 0.0,
             LeadJitterRmsMs: leadRms,
+            SetpointJitterRmsMs: setpointRms,
             GlocBlackouts: gloc,
             GlocPer100AircraftMin: aircraftMinutes > 0 ? 100.0 * gloc / aircraftMinutes : 0.0);
     }
 
-    /// <summary>The harness-side intercept point — the same arithmetic as
-    /// <c>Pilot.InterceptPoint</c>, rebuilt from the public contact estimates so
-    /// the meter measures what the pilot's controller actually chases.</summary>
+    /// <summary>The harness-side intercept point — the raw lead arithmetic (the
+    /// pre-P3 <c>Pilot.InterceptPoint</c> solution) rebuilt from the public contact
+    /// estimates: the <i>input</i>-side symptom — how much the lead computation
+    /// amplifies the track's residual noise. P3's low-pass lives in the pilot, so this
+    /// reconstruction does not see it; the setpoint-jitter metric below measures the
+    /// <i>output</i> side (the setpoint the controller actually chases).</summary>
     private static Vec3 LeadPoint(Contact c, Aircraft a)
     {
         var dist = (c.EstimatedPosition - a.Pos).Length;

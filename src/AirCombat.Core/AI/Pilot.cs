@@ -407,6 +407,20 @@ public sealed class Pilot
     // live there; the pilot keeps the thin delegates the navigation path and the evasion
     // layer call. No RNG, so it never shifts the sim's RNG sequence.
     private readonly PilotControlShaper _shaper;
+    // Setpoint stabilization (pilot smoothing P3): the intercept solution's per-pilot
+    // first-order low-pass (InterceptPoint). The track filter (P1) cleans the estimate;
+    // this cleans the solution derived from it - the lead arithmetic amplifies the
+    // residual noise at BVR ranges (the meter's lead jitter: 38 km/s RMS after P2), so
+    // the intercept point and the closing speed each close dt/(tau+dt) of the innovation
+    // per tick. The first call and every target switch seed the raw solution (a target
+    // switch is a decision, not a twitch - the meter's own rule). No RNG.
+    private Vec3 _interceptFiltered;
+    private double _closingFiltered;
+    private int? _interceptTargetId;
+    // The battle tick of the last computed setpoint - the twitch meter samples the
+    // filtered point only on the tick it was computed (a stale sample would measure
+    // the pilot's memory, not its chase). Stamped from UpdateBody's sim.
+    private int _battleTick;
     // The maneuver that began this tick (set in StartManeuver on the rising edge - the
     // maneuver was None before - and cleared each tick in Update). Drives the Maneuver
     // event so a maneuver is logged once when it starts, not every tick it runs. No RNG,
@@ -934,6 +948,7 @@ public sealed class Pilot
     private void UpdateBody(BattleSimulation sim, double dt)
     {
         var a = Aircraft;
+        _battleTick = sim.TickCount; // P3: the tick the intercept low-pass stamps its setpoint with
 
         StateTime += dt;
         _weapons.TickCooldowns(dt); // launch + post-launch-crank windows (weapon employment, B2)
@@ -1662,7 +1677,7 @@ public sealed class Pilot
         _wasInVisualRange = wvr; // remember for next tick's pre-engagement spread edge
         if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, contact.EstimatedVelocity, dt))
             return;
-        NavigateTo(InterceptPoint(contact), dt);
+        NavigateTo(InterceptPoint(contact, dt), dt);
     }
 
     private void DoAttack(BattleSimulation sim, double dt)
@@ -1742,7 +1757,7 @@ public sealed class Pilot
         if (_maneuver != ManeuverKind.None && StepManeuver(contact.EstimatedPosition, contact.EstimatedVelocity, dt))
             return;
 
-        NavigateTo(InterceptPoint(contact), dt);
+        NavigateTo(InterceptPoint(contact, dt), dt);
 
         // Post-launch crank (T2.1c): after a launch the pilot cranks (afterburner) for a
         // short window to gain the speed/energy to out-run a counter-attack. NavigateTo
@@ -2345,16 +2360,66 @@ public sealed class Pilot
     }
 
     /// <summary>
+    /// The last intercept setpoint the pilot actually chased (pilot smoothing P3): the
+    /// low-passed solution, or null before the first computation. Stamped with the battle
+    /// tick it was computed on (<see cref="LastInterceptTick"/>) - the twitch meter
+    /// samples it to measure what the controller chases, and only on that tick (a stale
+    /// sample would measure the pilot's memory, not its chase). Test-only read surface;
+    /// no production code reads it.
+    /// </summary>
+    internal Vec3? LastInterceptPoint { get; private set; }
+
+    /// <summary>The battle tick <see cref="LastInterceptPoint"/> was computed on - see above.</summary>
+    internal int LastInterceptTick { get; private set; } = -1;
+
+    /// <summary>
     /// Lead the (estimated) target to an intercept point. Uses only the sensor contact
     /// (estimated position + velocity) - no god view of the target's true state.
+    /// <para>P3 (setpoint stabilization): the solution rides a per-pilot first-order
+    /// low-pass (the P1 track-filter law, one layer up): the point and the closing speed
+    /// each close <c>dt/(τ+dt)</c> of the innovation per tick (<see
+    /// cref="Tuning.Pilot.InterceptTau"/>). The track filter cleans the estimate; this
+    /// cleans the solution derived from it - the lead arithmetic amplifies the residual
+    /// estimate noise at BVR ranges (the meter's lead jitter: 38 km/s RMS after P1+P2).
+    /// The first call and every target switch seed the raw solution: a target switch is
+    /// a decision, not a twitch (the meter's own rule), and the pilot should not drag
+    /// across a geometry change it chose. Internal (not private) so the law's arithmetic
+    /// is unit-testable in isolation; the two steering call sites are the production
+    /// path.</para>
     /// </summary>
-    private Vec3 InterceptPoint(Contact c)
+    internal Vec3 InterceptPoint(Contact c, double dt)
     {
         var a = Aircraft;
         var dist = (c.EstimatedPosition - a.Pos).Length;
         var closing = Math.Max(100, a.Speed + c.EstimatedVelocity.Length * 0.5);
-        var tGo = dist / closing;
-        return c.EstimatedPosition + c.EstimatedVelocity * tGo;
+
+        if (_interceptTargetId != c.TargetId)
+        {
+            // First call or target switch: seed the raw solution (no transient - the
+            // filter's memory belongs to the old target).
+            _closingFiltered = closing;
+            _interceptFiltered = c.EstimatedPosition + c.EstimatedVelocity * (dist / closing);
+            _interceptTargetId = c.TargetId;
+        }
+        else
+        {
+            // The first-order law (the P1 precedent): each step closes dt/(τ+dt) of the
+            // innovation - the same convergence at any cadence. The closing speed is
+            // filtered too (its noise rides tGo: the lead offset is velocity * tGo, and
+            // at BVR tGo is tens of seconds, so a closing jitter of tens of m/s whips
+            // the point by hundreds of meters); the 100 m/s floor is a hard constraint,
+            // re-asserted on the filtered value (a low-pass of values >= 100 stays
+            // >= 100 - the floor is belt-and-braces, as the fuel gate's is).
+            var alpha = dt / (Tuning.Pilot.InterceptTau + dt);
+            _closingFiltered += alpha * (closing - _closingFiltered);
+            var tGo = dist / Math.Max(100, _closingFiltered);
+            _interceptFiltered += alpha *
+                ((c.EstimatedPosition + c.EstimatedVelocity * tGo) - _interceptFiltered);
+        }
+
+        LastInterceptPoint = _interceptFiltered;
+        LastInterceptTick = _battleTick;
+        return _interceptFiltered;
     }
 
     private bool CloseEnough(Vec3 p, double r)

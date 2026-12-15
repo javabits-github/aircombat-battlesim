@@ -76,6 +76,17 @@ public class TuningRegistryTests
     }
 
     [Fact]
+    public void The_Intercept_LowPass_Value_Is_The_P3_Model_Value()
+    {
+        // Pilot smoothing P3 (the setpoint stabilization): the intercept solution's
+        // first-order low-pass time constant (the plan's 0.5-1 s band, mid-band start -
+        // the meter's setpoint-jitter metric re-decides it). A *new* model value: the
+        // pre-P3 solution was the raw arithmetic, recomputed from the noisy estimates
+        // every tick. Editing it re-runs the validation matrix and re-pins the golden.
+        Assert.Equal(0.75, Tuning.Pilot.InterceptTau);
+    }
+
+    [Fact]
     public void The_Guidance_Values_Are_The_F2_Model_Values()
     {
         // F2 (endgame guidance completion): unlike the B3 move above, these are *new* model

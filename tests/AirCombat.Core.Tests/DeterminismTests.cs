@@ -261,8 +261,26 @@ public class DeterminismTests
     /// jitter -51% on the same window; G-LOC +7% is the sustained-turn-without-recovery effect the
     /// plan assigns to P6) and deterministic - platform-stable like the rest, and the same-seed
     /// determinism canary still passes - so the new golden is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-15 for P3 (pilot smoothing - the setpoint stabilization): the
+    /// intercept solution now rides a per-pilot first-order low-pass - the intercept point and
+    /// the closing speed each close <c>dt/(τ+dt)</c> of the innovation per tick
+    /// (<see cref="Tuning.Pilot.InterceptTau"/>, 0.75 s, the P1 track-filter law one layer up:
+    /// the track cleans the estimate, this cleans the solution derived from it). The first call
+    /// and every target switch seed the raw solution (a target switch is a decision, not a
+    /// twitch). It rides the two steering paths (<c>DoEngage</c>/<c>DoAttack</c>) of every AI
+    /// pilot, both sides: every intercept chase, its launch geometry, the evasion repositioning,
+    /// and the RTB home legs shift, and the end state moves with them. The unshaped paths are
+    /// untouched (the SAM break, the map boundary, the BFM maneuvers, the stall/terrain safety,
+    /// the landing flare, the loiter, the refuel track, the unconscious level flight, the manual
+    /// seam - none of them rides <c>InterceptPoint</c>), and the law is pure arithmetic over
+    /// existing state - no RNG, so the noise stream is intact. The change is intended (the
+    /// twitch meter reads CRR -60%, saturation -10%, toggles -40%, transitions -11%, G-LOC -11%
+    /// on the same window, and the new output-side setpoint-jitter metric reads 11.6x below the
+    /// input-side lead jitter - the chase is quiet where the raw arithmetic still jumps) and
+    /// deterministic - platform-stable like the rest, and the same-seed determinism canary
+    /// still passes - so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "bf45fe8f405e6ed67a18544cfac5cc9c8b875b68d0975688a5e637687d3a7ad6";
+    private const string ModernBattleGolden = "71c9deb26488f067c777001292d614e355c59859df3219930e9cf31cdff8df9e";
 
     [Fact]
     [Trait("Category", "Slow")]
