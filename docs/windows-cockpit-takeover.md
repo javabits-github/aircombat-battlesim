@@ -220,7 +220,8 @@ layers driven by throttle/airspeed/EW state, the gun burst cadence, launch/hit/k
 one-shots). Radio chatter = the W1 ticker + a blip cue; TTS stays backlog. **The decision:**
 endpoint selection (decision #6) deferred to a spike — the bridge rides MonoGame's default
 device, which follows the OS default (so the W5 TV/HDMI route works out of the box); see
-TODO.md for the NAudio-vs-enumeration follow-up.
+TODO.md for the NAudio-vs-enumeration follow-up (landed the same day — see the endpoint
+bullet below).
 
 - The shared `WaveformSynth` PCM buffers (engine, wind, guns, whoosh,
   explosions, warning tones) play through MonoGame/XAudio2 — the synth math
@@ -237,7 +238,12 @@ TODO.md for the NAudio-vs-enumeration follow-up.
   Runtime verification is done (2026-12-14) in-process — the dev host's Smart App Control
   blocks newly built binaries, so the spike ran as a PowerShell `Add-Type` referencing the
   real NAudio assemblies: 3 active endpoints enumerated, per-endpoint playback + a
-  simultaneous dual-endpoint run all PASS — tracked in TODO.md with the wiring follow-up.
+  simultaneous dual-endpoint run all PASS. **The wiring landed (2026-12-14):** `CockpitAudio`
+  plays through one NAudio WASAPI output on the chosen endpoint (the shared `CockpitMixer`
+  feeds it — looped/one-shot DSP; the shared `AudioEndpointSettings` owns the choice + the
+  saved→default fallback rule); the settings screen grew an audio output picker (menu `O` /
+  gamepad `B`; `audio.json` beside `bindings.json`); a device that dies mid-flight is rebuilt
+  chosen→default, and no endpoint at all = a silent flight, not a crash.
 
 ### W4 — 3D chase view + terrain (~1 week target; the biggest chunk)
 

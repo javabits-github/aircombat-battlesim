@@ -18,6 +18,10 @@
 
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.6.1" />
+    <!-- W3's endpoint-selection follow-up (decision #6): the WASAPI playback backend + the
+         render-endpoint enumeration. The front-end dependency rule allows it (zero-NuGet is
+         Core-only); the API is the spike-verified NAudio 2.4.0 path (src/AudioSpike). -->
+    <PackageReference Include="NAudio" Version="2.4.0" />
   </ItemGroup>
 
   <ItemGroup>

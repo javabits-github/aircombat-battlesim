@@ -85,7 +85,7 @@ internal sealed class HudRenderer : IDisposable
             TextCenter($"AIRFRAME  {airframe}{counter}      UP/DOWN : CYCLE", ScreenCenterX, 480, 2.0, Green);
 
             TextCenter("ENTER : LAUNCH BATTLE", ScreenCenterX, 580, 2.0, Green);
-            TextCenter("ESC : QUIT      S : CONTROLS", ScreenCenterX, 620, 2.0, Dim);
+            TextCenter("ESC : QUIT      S : CONTROLS      O : AUDIO", ScreenCenterX, 620, 2.0, Dim);
             TextCenter("IN FLIGHT : T TAKE CONTROLS   Y RELEASE   P PAUSE", ScreenCenterX, 700, 2.0, Dim);
         }
 
@@ -137,6 +137,49 @@ internal sealed class HudRenderer : IDisposable
 
         TextCenter("UP/DOWN : SELECT    LEFT/RIGHT : CYCLE SLOT    ENTER / A : REMAP", ScreenCenterX, 800, 2.0, Dim);
         TextCenter("R / X : DEFAULTS    S / B : SAVE    ESC / BACK : MENU", ScreenCenterX, 836, 2.0, Dim);
+
+        _batch.End();
+    }
+
+    // --- The audio output screen (W3's endpoint-selection follow-up) ---------------------------------
+
+    /// <summary>Draws the audio output screen: the system-default row, one row per active render
+    /// endpoint (the device manager's order), the selected row boxed, the status line, and the key
+    /// hints - the remap screen's layout, one list. The rows come from <see cref="AudioState"/> -
+    /// the renderer is pure layout, like the rest of the picture.</summary>
+    public void DrawAudio(AudioState audio)
+    {
+        _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+
+        TextCenter("AUDIO OUTPUT", ScreenCenterX, 80, 4.0, Green);
+
+        var source = audio.LoadedFromDisk ? "SAVED FILE" : "FOLLOWS SYSTEM DEFAULT";
+        TextCenter($"ENDPOINT  ({source})", ScreenCenterX, 140, 2.0, Dim);
+
+        if (audio.Endpoints.Count == 0)
+        {
+            TextCenter("NO ACTIVE RENDER ENDPOINTS FOUND", ScreenCenterX, 200, 2.0, Amber);
+        }
+
+        var rowY = 240;
+        for (var row = 0; row < audio.RowCount; row++)
+        {
+            if (row == audio.Cursor)
+            {
+                Box(360, rowY - 10, 880, 32, Green);
+            }
+
+            Text(Trunc(audio.RowLabel(row), 44), 380, rowY, 2.0, row == audio.Cursor ? White : Dim);
+            rowY += 34;
+        }
+
+        if (audio.Message is { } message)
+        {
+            TextCenter(Trunc(message.ToUpperInvariant(), 70), ScreenCenterX, 700, 2.0, White);
+        }
+
+        TextCenter("UP/DOWN : SELECT    S / B : SAVE    ESC / BACK : MENU", ScreenCenterX, 800, 2.0, Dim);
+        TextCenter("THE CHOICE APPLIES ON THE NEXT LAUNCH / RESUME", ScreenCenterX, 836, 2.0, Dim);
 
         _batch.End();
     }

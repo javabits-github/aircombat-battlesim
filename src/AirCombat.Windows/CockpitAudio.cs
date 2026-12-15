@@ -1,53 +1,49 @@
+using System.Runtime.InteropServices;
 using AirCombat.Frontend.Shared;
-using Microsoft.Xna.Framework.Audio;
+using NAudio.CoreAudioApi;
+using NAudio.Wave;
 
 namespace AirCombat.Windows;
 
 /// <summary>
-/// The cockpit's audio bridge (W3): plays the shared <see cref="WaveformSynth"/> PCM buffers
-/// through MonoGame/XAudio2 and drives them from the canonical <see cref="CockpitCues"/>. This is
-/// the thin platform half  -  the synth math and the event->cue mapping live in
-/// <c>AirCombat.Frontend.Shared</c> (CI-tested, two-consumer); this class only owns the
-/// <see cref="DynamicSoundEffectInstance"/> plumbing.
+/// The cockpit's audio bridge (W3 + the endpoint-selection follow-up, decision #6): plays the
+/// shared <see cref="WaveformSynth"/> PCM buffers through one NAudio WASAPI output on the
+/// user's chosen render endpoint, driven from the canonical <see cref="CockpitCues"/> via the
+/// shared <see cref="CockpitMixer"/>. This is the thin platform half - the synth math, the
+/// event->cue mapping, the mix DSP, and the choice + fallback rules live in
+/// <c>AirCombat.Frontend.Shared</c> (CI-tested, two-consumer); this class only owns the WASAPI
+/// plumbing and the device lifecycle.
 ///
-/// <para>Layers: a looped engine hum (pitch/volume follow throttle + afterburner), a looped wind
-/// hiss (volume follows airspeed), a looped warning tone while the RWR is alerting, and one-shot
-/// transients for the gun, a missile launch, a hit, and a kill/crash. Gun fire is a sustained
-/// trigger, so the gun one-shot is retriggered at a fixed cadence while held (the feel of a burst)
-///  -  the actual shot rate is metered by the sim; this is the audio cue.</para>
+/// <para>Layers: a looped engine hum (rate/volume follow throttle + afterburner), a looped wind
+/// hiss (rate/volume follow airspeed), a looped warning tone while the RWR is alerting, and
+/// one-shot transients for the gun, a missile launch, a hit, and a kill/crash. Gun fire is a
+/// sustained trigger, so the gun one-shot is retriggered at a fixed cadence while held (the feel
+/// of a burst) - the actual shot rate is metered by the sim; this is the audio cue.</para>
 ///
-/// <para>Endpoint selection (decision #6) is intentionally deferred to a spike: this bridge plays
-/// through MonoGame's default audio device, which follows the OS default (and so follows the TV /
-/// HDMI route the W5 split will rely on). A device-picker would enumerate endpoints (NAudio or
-/// XAudio2) and recreate the instances  -  a contained follow-up, not W3's core.</para>
+/// <para><b>Endpoint selection:</b> the bridge plays on the endpoint the settings screen chose;
+/// a null / vanished choice falls back to the system default (the pre-follow-up behavior, and
+/// what the W5 TV / HDMI route relies on); with no endpoint at all it plays silently rather than
+/// failing. A device that dies mid-flight is rebuilt on the chosen -> default path (after a short
+/// grace, so a freshly started output is never mistaken for a dead one); a silent start stays
+/// silent until the next start re-resolves.</para>
 /// </summary>
 internal sealed class CockpitAudio : IDisposable
 {
     private const int SampleRate = WaveformSynth.DefaultSampleRate;
+    private const int LatencyMilliseconds = 200; // the WASAPI latency buffer (the spike's verified value)
     private const double GunRetriggerSeconds = 0.09; // the gun cue's burst cadence (audio feel, not sim rate)
-    private const float MinEnginePitch = -0.5f;
-    private const float MaxEnginePitch = 0.6f;
+    private const double MinEnginePitch = -0.5; // semitones - the same pitch curve the XAudio2 bridge used
+    private const double MaxEnginePitch = 0.6;
+    private const double WatchdogGraceSeconds = 0.5; // a fresh output gets this long before the watchdog judges it
 
-    private readonly byte[] _engineBuffer;
-    private readonly byte[] _windBuffer;
-    private readonly byte[] _warningBuffer;
-    private readonly byte[] _gunBuffer;
-    private readonly byte[] _launchBuffer;
-    private readonly byte[] _hitBuffer;
-    private readonly byte[] _explosionBuffer;
-    private readonly byte[] _radioBuffer;
+    private readonly CockpitMixer _mixer = new(SampleRate);
 
-    private readonly DynamicSoundEffectInstance _engine;
-    private readonly DynamicSoundEffectInstance _wind;
-    private readonly DynamicSoundEffectInstance _warning;
-    private readonly DynamicSoundEffectInstance _gun;
-    private readonly DynamicSoundEffectInstance _launch;
-    private readonly DynamicSoundEffectInstance _hit;
-    private readonly DynamicSoundEffectInstance _explosion;
-    private readonly DynamicSoundEffectInstance _radio;
+    private WasapiOut? _output;
+    private MMDevice? _device;
+    private AudioEndpointSettings _settings = new(); // the last choice applied (re-resolved on every start)
+    private double _playUptime;
 
     private double _gunCooldown;
-    private bool _wasRwrAlert;
     private bool _wasLaunch;
     private bool _wasHit;
     private bool _wasKill;
@@ -55,43 +51,47 @@ internal sealed class CockpitAudio : IDisposable
 
     public CockpitAudio()
     {
-        _engineBuffer = ToBytes(WaveformSynth.Engine(SampleRate));
-        _windBuffer = ToBytes(WaveformSynth.Wind(SampleRate));
-        _warningBuffer = ToBytes(WaveformSynth.WarningTone(SampleRate));
-        _gunBuffer = ToBytes(WaveformSynth.Gun(SampleRate));
-        _launchBuffer = ToBytes(WaveformSynth.Launch(SampleRate));
-        _hitBuffer = ToBytes(WaveformSynth.Hit(SampleRate));
-        _explosionBuffer = ToBytes(WaveformSynth.Explosion(SampleRate));
-        _radioBuffer = ToBytes(WaveformSynth.WarningTone(SampleRate, frequencyHz: 660.0, durationSeconds: 0.06));
-
-        _engine = new DynamicSoundEffectInstance(SampleRate, AudioChannels.Mono);
-        _wind = new DynamicSoundEffectInstance(SampleRate, AudioChannels.Mono);
-        _warning = new DynamicSoundEffectInstance(SampleRate, AudioChannels.Mono);
-        _gun = new DynamicSoundEffectInstance(SampleRate, AudioChannels.Mono);
-        _launch = new DynamicSoundEffectInstance(SampleRate, AudioChannels.Mono);
-        _hit = new DynamicSoundEffectInstance(SampleRate, AudioChannels.Mono);
-        _explosion = new DynamicSoundEffectInstance(SampleRate, AudioChannels.Mono);
-        _radio = new DynamicSoundEffectInstance(SampleRate, AudioChannels.Mono);
+        // The same buffer set the XAudio2 bridge played (the synth is the shared library's).
+        _mixer.LoadLoop(CockpitAudioLayer.Engine, WaveformSynth.Engine(SampleRate));
+        _mixer.LoadLoop(CockpitAudioLayer.Wind, WaveformSynth.Wind(SampleRate));
+        _mixer.LoadLoop(CockpitAudioLayer.Warning, WaveformSynth.WarningTone(SampleRate));
+        _mixer.LoadOneShot(CockpitAudioLayer.Gun, WaveformSynth.Gun(SampleRate));
+        _mixer.LoadOneShot(CockpitAudioLayer.Launch, WaveformSynth.Launch(SampleRate));
+        _mixer.LoadOneShot(CockpitAudioLayer.Hit, WaveformSynth.Hit(SampleRate));
+        _mixer.LoadOneShot(CockpitAudioLayer.Explosion, WaveformSynth.Explosion(SampleRate));
+        _mixer.LoadOneShot(CockpitAudioLayer.Radio, WaveformSynth.WarningTone(SampleRate, frequencyHz: 660.0, durationSeconds: 0.06));
     }
 
-    /// <summary>Starts the continuous layers (engine + wind). Call once when a battle begins.</summary>
-    public void Start()
+    /// <summary>Starts playback on the chosen endpoint (the device resolves here: the saved
+    /// choice when present, else the system default; silent when there is no endpoint at all).
+    /// Call once when a battle begins / resumes - a settings-screen endpoint change applies on
+    /// the next call.</summary>
+    public void Start(AudioEndpointSettings settings)
     {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        TearDown(); // a fresh output per start (the pause/resume cycle recreates it)
+        _settings = settings;
+        _mixer.Reset();
         _gunCooldown = 0.0;
-        _wasRwrAlert = false;
         _wasLaunch = false;
         _wasHit = false;
         _wasKill = false;
         _wasRadio = false;
-        PrimeLoop(_engine, _engineBuffer);
-        PrimeLoop(_wind, _windBuffer);
-        _engine.Play();
-        _wind.Play();
+
+        if (TryOpenOutput())
+        {
+            _output!.Play();
+        }
+
+        // No endpoint: a silent flight, not a crash (the next Start re-resolves).
     }
 
     /// <summary>
-    /// Applies one frame of cues: updates the continuous layers and fires any one-shot transients.
-    /// Call once per frame after the tick loop.
+    /// Applies one frame of cues: updates the continuous layers and fires any one-shot
+    /// transients. Call once per frame after the tick loop. Also the device watchdog: an output
+    /// that stopped on its own (the endpoint died mid-flight) is rebuilt on the chosen ->
+    /// default path, after the start grace.
     /// </summary>
     public void Update(CockpitCues cues, double dtSeconds)
     {
@@ -100,67 +100,154 @@ internal sealed class CockpitAudio : IDisposable
             dtSeconds = 0.0;
         }
 
-        // Engine: pitch rises with throttle (+ a bump for afterburner), volume follows throttle.
-        var throttle = (float)Math.Clamp(cues.EngineThrottle, 0.0, 1.0);
-        var ab = cues.Afterburner ? 0.12f : 0.0f;
-        _engine.Pitch = Math.Clamp(MinEnginePitch + throttle * (MaxEnginePitch - MinEnginePitch) + ab, -1.0f, 1.0f);
-        _engine.Volume = Math.Clamp(0.08f + throttle * 0.55f + ab, 0.0f, 1.0f);
-        KeepLooping(_engine, _engineBuffer);
-
-        // Wind: volume follows airspeed (silent on the ramp).
-        var speed = (float)Math.Clamp(cues.AirspeedFraction, 0.0, 1.0);
-        _wind.Volume = Math.Clamp(speed * 0.35f, 0.0f, 1.0f);
-        _wind.Pitch = Math.Clamp(-0.2f + speed * 0.4f, -1.0f, 1.0f);
-        KeepLooping(_wind, _windBuffer);
-
-        // RWR: loop the warning tone while alerting; stop when it clears.
-        if (cues.RwrAlert)
+        _playUptime += dtSeconds;
+        if (_output is not null && _playUptime >= WatchdogGraceSeconds && _output.PlaybackState != PlaybackState.Playing)
         {
-            KeepLooping(_warning, _warningBuffer);
-            if (_warning.State != SoundState.Playing)
+            TearDown();
+            if (TryOpenOutput())
             {
-                _warning.Volume = 0.35f;
-                _warning.Play();
+                _output!.Play();
             }
         }
-        else if (_wasRwrAlert)
+
+        ApplyEngine(cues);
+        ApplyWind(cues);
+        ApplyWarning(cues);
+        ApplyGun(cues, dtSeconds);
+        ApplyTransients(cues);
+    }
+
+    /// <summary>Silences everything (pause / menu / battle over) and releases the device - the
+    /// next <see cref="Start"/> re-resolves (so a settings-screen endpoint change applies then).</summary>
+    public void StopAll()
+    {
+        TearDown();
+        _mixer.Reset();
+        _gunCooldown = 0.0;
+        _wasLaunch = false;
+        _wasHit = false;
+        _wasKill = false;
+        _wasRadio = false;
+    }
+
+    public void Dispose()
+    {
+        TearDown(); // the mixer is pure state - nothing to release
+    }
+
+    // --- The device lifecycle ---------------------------------------------------------------------
+
+    /// <summary>Resolves + opens the output device (the chosen endpoint, else the system
+    /// default). True when an output is live; false when there is no endpoint (silent).</summary>
+    private bool TryOpenOutput()
+    {
+        try
         {
-            _warning.Stop();
+            var available = AudioEndpointSource.EnumerateRenderEndpoints();
+            var chosen = _settings.Resolve(available, AudioEndpointSource.GetDefaultRenderEndpoint());
+            if (chosen is null)
+            {
+                return false;
+            }
+
+            _device = AudioEndpointSource.TryOpen(chosen.Id);
+            if (_device is null)
+            {
+                return false; // the endpoint vanished between resolve and open
+            }
+
+            _output = new WasapiOut(_device, AudioClientShareMode.Shared, useEventSync: false, LatencyMilliseconds);
+            _output.Init(new MixerProvider(_mixer));
+            return true;
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException)
+        {
+            TearDown(); // a COM hiccup: silent, not a crash
+            return false;
+        }
+    }
+
+    private void TearDown()
+    {
+        if (_output is not null)
+        {
+            try
+            {
+                _output.Dispose(); // stops playback + releases the audio client
+            }
+            catch (Exception ex) when (ex is COMException or InvalidOperationException)
+            {
+                // the device is already gone: nothing left to stop
+            }
+
+            _output = null;
         }
 
-        _wasRwrAlert = cues.RwrAlert;
+        _device?.Dispose();
+        _device = null;
+        _playUptime = 0.0;
+    }
 
-        // Gun: retrigger the crack at a fixed cadence while the trigger is held.
+    // --- The cue -> layer mapping (the same curves the XAudio2 bridge used) -------------------------
+
+    private void ApplyEngine(CockpitCues cues)
+    {
+        var throttle = Math.Clamp(cues.EngineThrottle, 0.0, 1.0);
+        var ab = cues.Afterburner ? 0.12 : 0.0;
+        var semitones = Math.Clamp(MinEnginePitch + throttle * (MaxEnginePitch - MinEnginePitch) + ab, -1.0, 1.0);
+        var gain = (float)Math.Clamp(0.08 + throttle * 0.55 + ab, 0.0, 1.0);
+        _mixer.SetLoopParameters(CockpitAudioLayer.Engine, SemitoneRate(semitones), gain);
+    }
+
+    private void ApplyWind(CockpitCues cues)
+    {
+        var speed = Math.Clamp(cues.AirspeedFraction, 0.0, 1.0);
+        _mixer.SetLoopParameters(CockpitAudioLayer.Wind, SemitoneRate(-0.2 + speed * 0.4), (float)(speed * 0.35));
+    }
+
+    private void ApplyWarning(CockpitCues cues)
+    {
+        // The gain gate replaces the old stop/start edge: silent while the RWR is clear.
+        _mixer.SetLoopParameters(CockpitAudioLayer.Warning, 1.0, cues.RwrAlert ? 0.35f : 0.0f);
+    }
+
+    private void ApplyGun(CockpitCues cues, double dtSeconds)
+    {
         _gunCooldown = Math.Max(0.0, _gunCooldown - dtSeconds);
         if (cues.GunFiring && _gunCooldown <= 0.0)
         {
-            PlayOneShot(_gun, _gunBuffer, 0.45f);
+            // The mixer's dogpile guard skips the retrigger while a crack is in flight (the
+            // cadence gate below decides when a retrigger is allowed - the same split as before).
+            _mixer.TriggerOneShot(CockpitAudioLayer.Gun, 0.45f);
             _gunCooldown = GunRetriggerSeconds;
         }
         else if (!cues.GunFiring)
         {
             _gunCooldown = 0.0;
         }
+    }
 
-        // Transients: fire on the cue's rising edge (the cue frame holds the transient true for
-        // its duration; the sound itself is a one-shot buffer).
+    private void ApplyTransients(CockpitCues cues)
+    {
+        // Fire on the cue's rising edge (the cue frame holds the transient true for its
+        // duration; the sound itself is a one-shot buffer).
         if (cues.Launch && !_wasLaunch)
         {
-            PlayOneShot(_launch, _launchBuffer, 0.7f);
+            _mixer.TriggerOneShot(CockpitAudioLayer.Launch, 0.7f);
         }
 
         if (cues.KillConfirm && !_wasKill)
         {
-            PlayOneShot(_explosion, _explosionBuffer, 0.8f);
+            _mixer.TriggerOneShot(CockpitAudioLayer.Explosion, 0.8f);
         }
         else if (cues.HitConfirm && !_wasHit)
         {
-            PlayOneShot(_hit, _hitBuffer, 0.6f);
+            _mixer.TriggerOneShot(CockpitAudioLayer.Hit, 0.6f);
         }
 
         if (cues.RadioBlip && !_wasRadio)
         {
-            PlayOneShot(_radio, _radioBuffer, 0.25f);
+            _mixer.TriggerOneShot(CockpitAudioLayer.Radio, 0.25f);
         }
 
         _wasLaunch = cues.Launch;
@@ -169,94 +256,25 @@ internal sealed class CockpitAudio : IDisposable
         _wasRadio = cues.RadioBlip;
     }
 
-    /// <summary>Silences everything (pause / menu / battle over).</summary>
-    /// <summary>Silences everything (pause / menu / battle over).</summary>
-    public void StopAll()
-    {
-        StopInstance(_engine);
-        StopInstance(_wind);
-        StopInstance(_warning);
-        StopInstance(_gun);
-        StopInstance(_launch);
-        StopInstance(_hit);
-        StopInstance(_explosion);
-        StopInstance(_radio);
-        _gunCooldown = 0.0;
-        _wasRwrAlert = false;
-        _wasLaunch = false;
-        _wasHit = false;
-        _wasKill = false;
-        _wasRadio = false;
-    }
+    /// <summary>A semitone shift as a resampling rate (1.0 = native; the mixer's pitch axis -
+    /// the XAudio2 bridge's pitch in the same units).</summary>
+    private static double SemitoneRate(double semitones) => Math.Pow(2.0, semitones / 12.0);
 
-    private static void StopInstance(DynamicSoundEffectInstance instance)
+    /// <summary>The WASAPI pull adapter: NAudio's <see cref="IWaveProvider"/> over the shared
+    /// mixer - the mix DSP and every rule live there; this is the few-line bridge.</summary>
+    private sealed class MixerProvider : IWaveProvider
     {
-        if (instance.IsDisposed)
+        private readonly CockpitMixer _mixer;
+        private readonly WaveFormat _format;
+
+        public MixerProvider(CockpitMixer mixer)
         {
-            return;
+            _mixer = mixer;
+            _format = new WaveFormat(mixer.SampleRate, 16, 1);
         }
 
-        instance.Stop();
-        // Drain any queued buffers by re-submitting nothing: Stop() halts playback;
-        // pending buffers are discarded on the next Play/Submit cycle. There is no
-        // Clear() on MonoGame's DynamicSoundEffectInstance, so we rely on Stop().
-    }
+        public WaveFormat WaveFormat => _format;
 
-    public void Dispose()
-    {
-        StopAll();
-        _engine.Dispose();
-        _wind.Dispose();
-        _warning.Dispose();
-        _gun.Dispose();
-        _launch.Dispose();
-        _hit.Dispose();
-        _explosion.Dispose();
-        _radio.Dispose();
-    }
-
-    private static void PrimeLoop(DynamicSoundEffectInstance instance, byte[] buffer)
-    {
-        if (instance.State == SoundState.Playing)
-        {
-            instance.Stop();
-        }
-
-        // Queue a couple of buffers so the loop has runway before the first frame tick.
-        instance.SubmitBuffer(buffer);
-        instance.SubmitBuffer(buffer);
-    }
-
-    private static void KeepLooping(DynamicSoundEffectInstance instance, byte[] buffer)
-    {
-        // Top up so the instance never starves (it plays submitted buffers in order).
-        while (instance.PendingBufferCount < 2)
-        {
-            instance.SubmitBuffer(buffer);
-        }
-    }
-
-    private static void PlayOneShot(DynamicSoundEffectInstance instance, byte[] buffer, float volume)
-    {
-        // Don't dogpile the same one-shot every frame while its cue is still active; let an
-        // in-flight transient finish, except the gun which is cadence-gated by the caller.
-        if (instance.PendingBufferCount > 1)
-        {
-            return;
-        }
-
-        instance.Volume = Math.Clamp(volume, 0.0f, 1.0f);
-        instance.SubmitBuffer(buffer);
-        if (instance.State != SoundState.Playing)
-        {
-            instance.Play();
-        }
-    }
-
-    private static byte[] ToBytes(short[] samples)
-    {
-        var bytes = new byte[samples.Length * 2];
-        Buffer.BlockCopy(samples, 0, bytes, 0, bytes.Length);
-        return bytes;
+        public int Read(byte[] buffer, int offset, int count) => _mixer.Read(buffer, offset, count);
     }
 }

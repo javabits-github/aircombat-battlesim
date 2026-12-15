@@ -8,12 +8,12 @@ using Microsoft.Xna.Framework.Input;
 namespace AirCombat.Windows;
 
 /// <summary>
-/// The Windows cockpit's game (W1 skeleton + W2 controls): a MonoGame window running the deterministic
+/// The Windows cockpit's game (W1 skeleton + W2 controls + W3 sound): a MonoGame window running the deterministic
 /// sim through the canonical tick loop (<c>frontend-shared-core.md</c> section Tick-loop contract  -  fixed
 /// 0.1 s <see cref="BattleSimulation.Tick"/> steps driven by a display-link accumulator; rendering never
 /// drives the sim), the menu (seed picker + the airframe picker over the roster), the controls
-/// remap screen (the editable binding profile), the take-controls seam (the M1 manual flight +
-/// weapon commands), and the HUD v1 renderer.
+/// remap screen (the editable binding profile), the audio output screen (the endpoint picker -
+/// decision #6), the take-controls seam (the M1 manual flight + weapon commands), and the HUD v1 renderer.
 ///
 /// <para><b>W2 input:</b> an XInput gamepad is the primary source  -  <see cref="GamepadInput"/> fills a
 /// shared <see cref="InputSample"/> and the shared <see cref="InputMapper"/> turns it into the M1
@@ -38,6 +38,7 @@ internal sealed class CockpitGame : Game
         Menu,
         Flying,
         Settings,
+        Audio,
     }
 
     private readonly GraphicsDeviceManager _graphics;
@@ -47,7 +48,7 @@ internal sealed class CockpitGame : Game
     private readonly InputMapper _mapper = new();      // the shared mapper (W2)  -  XInput default profile
     private readonly CockpitCueMapper _cueMapper = new(); // the canonical event->cue mapping (W3)
     private readonly VibrationController _vibration;   // the gamepad's haptics bridge (W2/W3)
-    private readonly CockpitAudio _audio = new();      // the synth playback bridge (W3)
+    private readonly CockpitAudio _audio = new();      // the synth playback bridge (W3 + endpoint selection)
     private readonly MenuState _menu = new();
 
     private HudRenderer _hud = null!;
@@ -59,6 +60,10 @@ internal sealed class CockpitGame : Game
     private RemapState? _remap;
     private bool _profileFromDisk;   // whether the live profile came from the saved file (vs. the default)
     private string? _profileNote;    // a load problem to surface on the settings screen (null when clean)
+    private AudioEndpointSettings _audioSettings = new(); // the live endpoint choice (the follow-up's; the system default until saved)
+    private bool _audioFromDisk;     // whether the live choice came from the saved file
+    private string? _audioNote;      // a load problem to surface on the audio screen (null when clean)
+    private AudioState? _audioScreen;
     private bool _paused;
     private bool _battleOver;
 
@@ -106,6 +111,23 @@ internal sealed class CockpitGame : Game
             _profileNote = $"saved controls unreadable: {ex.Message}";
         }
 
+        // The saved audio endpoint choice (W3's follow-up): the per-user file when it exists,
+        // else the system default (the pre-follow-up behavior the W5 TV / HDMI route relies on).
+        // A broken file fails loudly on the audio screen; a missing file is the normal first run.
+        try
+        {
+            var savedAudio = AudioStore.Load();
+            if (savedAudio is not null)
+            {
+                _audioSettings = savedAudio;
+                _audioFromDisk = true;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _audioNote = $"saved audio settings unreadable: {ex.Message}";
+        }
+
         _previousKeys = Keyboard.GetState();
     }
 
@@ -125,6 +147,9 @@ internal sealed class CockpitGame : Game
                 break;
             case State.Settings:
                 UpdateSettings(keys);
+                break;
+            case State.Audio:
+                UpdateAudio(keys);
                 break;
         }
 
@@ -150,6 +175,13 @@ internal sealed class CockpitGame : Game
         if (Pressed(keys, Keys.S) || _gamepad.JustPressed(ControlSlot.ButtonY))
         {
             OpenSettings();
+            return;
+        }
+
+        // The audio output screen (decision #6): pick the render endpoint the cockpit plays on.
+        if (Pressed(keys, Keys.O) || _gamepad.JustPressed(ControlSlot.ButtonB))
+        {
+            OpenAudio();
             return;
         }
 
@@ -211,7 +243,7 @@ internal sealed class CockpitGame : Game
         _battleOver = false;
         _frame = null;
         _state = State.Flying;
-        _audio.Start();
+        _audio.Start(_audioSettings); // the endpoint resolves here (the saved choice, else the system default)
     }
 
     // --- The settings screen (W2 remap) ----------------------------------------------------------
@@ -329,6 +361,87 @@ internal sealed class CockpitGame : Game
         _state = State.Menu;
     }
 
+    // --- The audio output screen (W3's endpoint-selection follow-up) ---------------------------------
+
+    private void OpenAudio()
+    {
+        // The working copy is a clone  -  editing it is cancel-safe (the settings screen's pattern).
+        _audioScreen = new AudioState
+        {
+            Working = _audioSettings.Clone(),
+            LoadedFromDisk = _audioFromDisk,
+            Endpoints = AudioEndpointSource.EnumerateRenderEndpoints(),
+            Message = _audioNote,
+        };
+        _audioScreen.Refresh(); // park the cursor on the live choice
+        _state = State.Audio;
+        _vibration.Stop();
+    }
+
+    private void UpdateAudio(KeyboardState keys)
+    {
+        _vibration.Stop();
+        _audio.StopAll();
+
+        var screen = _audioScreen;
+        if (screen is null)
+        {
+            _state = State.Menu;
+            return;
+        }
+
+        if (Pressed(keys, Keys.Escape) || _gamepad.JustPressed(ControlSlot.Select))
+        {
+            CloseAudio(); // no save  -  the working clone is dropped, the live choice untouched
+            return;
+        }
+
+        if (Pressed(keys, Keys.S) || _gamepad.JustPressed(ControlSlot.ButtonB))
+        {
+            SaveAudio(screen);
+            return;
+        }
+
+        if (Pressed(keys, Keys.Up) || _gamepad.JustPressed(ControlSlot.DPadUp))
+        {
+            screen.MoveCursor(-1);
+        }
+
+        if (Pressed(keys, Keys.Down) || _gamepad.JustPressed(ControlSlot.DPadDown))
+        {
+            screen.MoveCursor(1);
+        }
+    }
+
+    private void SaveAudio(AudioState screen)
+    {
+        try
+        {
+            var selected = screen.SelectedEndpoint;
+            screen.Working.SelectedEndpointId = selected?.Id;
+            screen.Working.SelectedEndpointName = selected?.Name;
+            AudioStore.Save(screen.Working);
+
+            // The bridge picks the choice up on the next start / resume (StopAll already ran
+            // this frame, so nothing is playing through the old endpoint).
+            _audioSettings = screen.Working.Clone();
+            screen.LoadedFromDisk = true;
+            screen.Message = "saved - applies on the next launch / resume";
+            _audioFromDisk = true;
+            _audioNote = null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            screen.Message = $"save failed: {ex.Message}";
+        }
+    }
+
+    private void CloseAudio()
+    {
+        _audioScreen = null;
+        _state = State.Menu;
+    }
+
     // --- The flight ----------------------------------------------------------------------------
 
     private void UpdateFlying(KeyboardState keys, double dt, bool gamepadConnected)
@@ -368,7 +481,7 @@ internal sealed class CockpitGame : Game
             else
             {
                 // Resume the continuous layers; the cue mapper keeps its cursor/timers.
-                _audio.Start();
+                _audio.Start(_audioSettings);
             }
         }
 
@@ -493,6 +606,13 @@ internal sealed class CockpitGame : Game
                 if (_remap is { } remap)
                 {
                     _hud.DrawRemap(remap);
+                }
+
+                break;
+            case State.Audio:
+                if (_audioScreen is { } audioScreen)
+                {
+                    _hud.DrawAudio(audioScreen);
                 }
 
                 break;

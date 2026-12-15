@@ -9,10 +9,13 @@
 | Project | Type | Role |
 |---|---|---|
 | `src/AirCombat.Core` | classlib | Headless battle simulation: flight physics, AI pilots, sensors, EW, squadrons, weapons, maps, weather, ground defenses, ships |
+| `src/AirCombat.Frontend.Shared` | classlib | The shared front-end library (W1–W3): the tick loop, HUD math + frame, glyph font, input mapping, `WaveformSynth` + cue mapping + `CockpitMixer`, the audio endpoint choice — plain `net10.0`, both frontends build on it |
 | `src/AirCombat.Terminal` | console | Isometric ASCII renderer + keyboard command input + game loop |
 | `src/AirCombat.Web` | Blazor WASM | In-browser sim + isometric SVG map (diamond ground plane, altitude drop-lines) + HUD |
+| `src/AirCombat.Windows` | WinExe | The Windows cockpit (W1–W3 + the endpoint follow-up): MonoGame window + HUD v1, XInput gamepad + remap screen, NAudio WASAPI audio + the endpoint picker — runs on Windows, builds anywhere |
 | `tools/AirCombat.MapGen` | console | Map generator: real SRTM elevation (OpenTopoData) or a local grid file → `data/maps/*.json` + elevation-shaded SVG preview |
 | `tests/AirCombat.Core.Tests` | xunit | Unit + integration tests (incl. full-battle determinism/smoke) |
+| `tests/AirCombat.Frontend.Shared.Tests` | xunit | The shared front-end library's contract tests (tick loop, HUD, font, input mapping, synth, mix, endpoint choice) |
 | `tests/AirCombat.Terminal.Tests` | xunit | Terminal renderer + game-loop tests |
 | `tests/AirCombat.Web.Tests` | xunit | Web front-end C# logic (embedded data loading, projection, rendering rules, sim→frame bridge) |
 | `tests/AirCombat.MapGen.Tests` | xunit | Map generator pure logic (CLI parsing, cell geometry, grid→JSON round-trip, elevation sources, preview) |
@@ -20,8 +23,10 @@
 
 ## Dependencies
 - **AirCombat.Core: zero NuGet dependencies.** BCL only — `System.Text.Json` (maps, aircraft models), `System.Random` (determinism).
+- **AirCombat.Frontend.Shared: zero NuGet dependencies.** Plain `net10.0`, no platform types — the two-consumer library (W1–W3).
 - **AirCombat.Terminal:** references Core only.
-- **AirCombat.Web:** references Core + `Microsoft.AspNetCore.Components.WebAssembly` (the only NuGet package in the solution). The `data/aircraft`, `data/missiles` and `data/maps` JSON ship as embedded resources — a browser has no filesystem.
+- **AirCombat.Web:** references Core + `Microsoft.AspNetCore.Components.WebAssembly`. The `data/aircraft`, `data/missiles` and `data/maps` JSON ship as embedded resources — a browser has no filesystem.
+- **AirCombat.Windows:** references Core + `AirCombat.Frontend.Shared` + `MonoGame.Framework.WindowsDX` (the window / HUD / XInput glue) + `NAudio` 2.4.0 (the WASAPI audio backend + render-endpoint enumeration — W3's endpoint-selection follow-up, decision #6). Front-end dependencies are allowed; the zero-NuGet rule is Core-only.
 - **AirCombat.MapGen:** references Core only; no NuGet dependencies.
 - **Tests:** xunit + Microsoft.NET.Test.Sdk.
 - **Browser smoke (E5/J4):** `tests/browser` — Playwright (`@playwright/test` pinned,

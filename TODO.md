@@ -1243,27 +1243,30 @@ reshuffle any behavior change causes.
       src/AirCombat.Web`.
 - [x] Web frontend **interactivity** — send squadron orders (select + engage/hold/rtb) back into the
       sim from the browser. **Done 2026-11-25** (milestone 2; see [CHANGELOG.md](CHANGELOG.md)).
-- [ ] **Audio endpoint selection (decision #6) — wire NAudio into the Windows cockpit.** The W3
-      follow-up spike (2026-12-14) verdict: **NAudio 2.4.0**, API compile-verified against the
-      shared `WaveformSynth` (spike program: `src/AudioSpike`, gitignored scratch — enumerates the
-      active render endpoints, plays a synth buffer to the default device, to each endpoint, and
-      to two at once — decision #6's "optionally both", the W5 TV + desktop case):
-      `MMDeviceEnumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)` +
-      `WasapiOut(MMDevice, AudioClientShareMode.Shared, false, 200)` do enumeration + per-endpoint
-      playback in a few lines; `MMDevice.ID` (a GUID string) round-trips through
-      `MMDeviceEnumerator.GetDevice(string)`, so the settings dropdown persists the choice.
-      Hand-rolled COM (`IMMDeviceEnumerator` + a WASAPI client) is ~200+ lines of interop for the
-      same result — and the front-end dependency rule allows NAudio (zero-NuGet is Core-only).
-      **Runtime verification is done (2026-12-14):** the dev host's Smart App Control blocks
-      newly built binaries, so the spike ran in-process instead — a PowerShell `Add-Type`
-      compilation referencing the real NAudio 2.4.0 assemblies (known-reputation files; only
-      freshly built binaries are blocked; `src/AudioSpike/EndpointSpike.ps1`) — on the dev
-      host's three active endpoints (2× HDMI-to-LG + Realtek digital): enumeration +
-      default-endpoint resolution + per-endpoint playback + simultaneous dual-endpoint playback
-      (decision #6's "optionally both") — 5/5 checks PASS. Then: `CockpitAudio` moves off
-      MonoGame's default device onto NAudio WASAPI on the chosen endpoint(s) + the settings
-      dropdown (the pure endpoint-choice logic in `Frontend.Shared` per the two-consumer rule —
-      W5's viewport placement builds on it).
+- [x] **Audio endpoint selection (decision #6) — NAudio WASAPI backend + endpoint picker
+      (W3 follow-up; landed 2026-12-14).** The spike (2026-12-14) verdict: **NAudio 2.4.0**,
+      API compile-verified against the shared `WaveformSynth` (spike program: `src/AudioSpike`,
+      gitignored scratch — enumerates the active render endpoints, plays a synth buffer to the
+      default device, to each endpoint, and to two at once — decision #6's "optionally both",
+      the W5 TV + desktop case): `MMDeviceEnumerator.EnumerateAudioEndPoints(DataFlow.Render,
+      DeviceState.Active)` + `WasapiOut(MMDevice, AudioClientShareMode.Shared, false, 200)` do
+      enumeration + per-endpoint playback in a few lines; `MMDevice.ID` (a GUID string)
+      round-trips through `MMDeviceEnumerator.GetDevice(string)`, so the settings dropdown
+      persists the choice. Hand-rolled COM (`IMMDeviceEnumerator` + a WASAPI client) is ~200+
+      lines of interop for the same result — and the front-end dependency rule allows NAudio
+      (zero-NuGet is Core-only). Runtime verification is done (2026-12-14): the dev host's
+      Smart App Control blocks newly built binaries, so the spike ran in-process instead — a
+      PowerShell `Add-Type` compilation referencing the real NAudio 2.4.0 assemblies
+      (known-reputation files; only freshly built binaries are blocked;
+      `src/AudioSpike/EndpointSpike.ps1`) — on the dev host's three active endpoints
+      (2× HDMI-to-LG + Realtek digital): enumeration + default-endpoint resolution +
+      per-endpoint playback + simultaneous dual-endpoint playback — 5/5 checks PASS.
+      **Landed:** `CockpitAudio` plays through one NAudio WASAPI output on the chosen endpoint
+      (the shared `CockpitMixer` — looped/one-shot DSP, 19 tests — feeds it; the shared
+      `AudioEndpointSettings` owns the choice + the saved→default fallback rule, 11 tests); the
+      settings screen grew an audio output picker (menu `O` / gamepad `B`, `audio.json` beside
+      `bindings.json`); a device that dies mid-flight is rebuilt chosen→default, and no
+      endpoint at all = a silent flight, not a crash. Fast suite 1,554 green; build 0 warnings.
 - [ ] **Unity 3D front-end** consuming AirCombat.Core (a separate effort from the web one; the
       terminal's `IScreen`/`IInput` seam from R12 is console-specific — a second front-end consumes
       the unified `AllEntities` view directly, as the web viewer does).

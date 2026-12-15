@@ -3,6 +3,30 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Audio endpoint selection (decision #6) — NAudio WASAPI backend + endpoint picker**
+      (2026-12-14, the W3 follow-up). The deferred endpoint spike's verdict became the backend:
+      `CockpitAudio` moved off MonoGame's default device onto one NAudio 2.4.0 WASAPI output on
+      the user's chosen render endpoint. **The shared library** (30 new tests, 162 project
+      total): `CockpitMixer` — the mix DSP (looped engine/wind/warning layers with resampling +
+      per-layer gain, one-shot transients with the dogpile guard, the clamped 16-bit sum; the
+      WaveformSynth split — synthesis shared, plumbing platform; iOS's future bridge rides the
+      same core) — and `AudioEndpointSettings` / `AudioEndpointInfo` — the output choice + the
+      resolve rule (the saved endpoint when present, the system default when not or gone; strict
+      JSON in the `BindingProfile` family). **The Windows glue:** `AudioEndpointSource` (the
+      NAudio device-manager surface: enumerate / default / open), `AudioStore` (`audio.json`
+      beside `bindings.json` — the same per-user settings split), `AudioState` + the audio
+      output screen (menu `O` / gamepad `B`: the system-default row + every active render
+      endpoint; the cancel-safe clone pattern; the choice applies on the next launch/resume),
+      and `CockpitAudio` rebuilt on a `WasapiOut` + the mixer adapter — the same cue-driven
+      layers, curves, and gun cadence the XAudio2 bridge had. A device that dies mid-flight is
+      rebuilt chosen→default (after a start grace, so a fresh output is never mistaken for a
+      dead one); no endpoint at all = a silent flight, not a crash. **Verification:** build
+      green (0 warnings, solution-wide); the fast suite 1,554 green (the 30 new shared tests
+      run on this host; no Core code touched — the golden holds by construction); the NAudio
+      mechanics themselves were runtime-verified by the decision #6 spike (3 endpoints
+      enumerated; per-endpoint + simultaneous dual-endpoint playback all PASS — the W5
+      TV + desktop case).
+
 - [x] **W3 — Windows cockpit sound: shared synth + canonical event→cue mapping +
       XAudio2 playback bridge** (2026-12-14, code `859d193`, `9d0afc0`). The third unit of
       the Windows cockpit track (`windows-cockpit-takeover.md`). **The shared library**

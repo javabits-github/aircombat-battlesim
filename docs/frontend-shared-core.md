@@ -120,8 +120,13 @@ Core work, built first on the Windows track (its W0); the iOS plan consumes it.)
 > cue mapping.** `WaveformSynth` (procedural 16-bit mono PCM — engine, wind, guns,
 > whoosh, explosions, warning tones; deterministic, platform-agnostic) + `CockpitCues` /
 > `CockpitCueMapper` (the canonical event→cue mapping — one frame feeds the haptic motors
-> and the audio bridge, so they stay in lockstep; 20 tests). Still pending per the plans:
-> viewport placement (W5), `TerrainSurface` (W4).
+> and the audio bridge, so they stay in lockstep; 20 tests). **Landed (2026-12-14 — the
+> W3 endpoint-selection follow-up): the mix + the endpoint choice.** `CockpitMixer`
+> (the looped/one-shot mix DSP — resampling loops, the dogpile guard, the clamped 16-bit
+> sum; 19 tests) + `AudioEndpointSettings` / `AudioEndpointInfo` (the output choice + the
+> resolve/fallback rule, strict JSON in the `BindingProfile` family; 11 tests) — the Windows
+> bridge plays through them (NAudio WASAPI); an iOS bridge would ride the same core.
+> Still pending per the plans: viewport placement (W5), `TerrainSurface` (W4).
 
 - **Location:** `src/AirCombat.Frontend.Shared` — a plain `net10.0` library,
   in `AirCombat.slnx`, Linux-CI-covered, built under `TreatWarningsAsErrors`
@@ -146,7 +151,8 @@ Core work, built first on the Windows track (its W0); the iOS plan consumes it.)
 - **Contents (v1):** input mapping (dead zones, smoothing, calibration), HUD
   math, `WaveformSynth` (procedural PCM — engine, wind, guns, whoosh,
   explosions, warning tones; deterministic, unit-testable), event→cue
-  mapping, input-log format (`.acrep` v2).
+  mapping, the audio mix (`CockpitMixer`), the audio endpoint choice
+  (`AudioEndpointSettings`), input-log format (`.acrep` v2).
 - **Contents (second-screen milestones):** the iOS AirPlay route state
   machine + TV-mode layout decisions (M6) and the Windows viewport
   placement + mode decisions (W5) — pure logic, CI-covered; the mechanisms

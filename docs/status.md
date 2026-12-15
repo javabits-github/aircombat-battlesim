@@ -418,6 +418,17 @@ blip cue; TTS is backlog. Same honest verification limit as W1/W2: compile-verif
 runtime (XAudio2 playback, devices) is a Windows-host concern. No Core code touched: the
 golden holds by construction.
 
+**The follow-up (landed 2026-12-14): endpoint selection (decision #6) wired.** The spike's
+verdict (NAudio 2.4.0; runtime-verified on the dev host — 3 endpoints enumerated, per-endpoint
++ simultaneous dual-endpoint playback all PASS) became the backend: `CockpitAudio` now plays
+through one NAudio WASAPI output on the user's chosen render endpoint. The mix DSP moved to the
+shared library too — `CockpitMixer` (looped layers with resampling + one-shots with the
+dogpile guard + the clamped sum; 19 tests) — and the choice + fallback rule with it
+(`AudioEndpointSettings`: the saved endpoint, else the system default; 11 tests). The settings
+screen grew an audio output picker (menu `O` / gamepad `B`; `audio.json` beside `bindings.json`);
+a device that dies mid-flight is rebuilt chosen→default, and no endpoint at all = a silent
+flight, not a crash. Fast suite 1,554 green; build 0 warnings; no Core code touched.
+
 ## Validation posture
 
 Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
