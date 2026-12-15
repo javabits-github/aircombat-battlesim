@@ -41,6 +41,7 @@ internal sealed class CockpitAudio : IDisposable
     private WasapiOut? _output;
     private MMDevice? _device;
     private AudioEndpointSettings _settings = new(); // the last choice applied (re-resolved on every start)
+    private string? _tvFallbackId; // W5: the TV endpoint the sound follows while TV mode routes the picture there (null = no hint)
     private double _playUptime;
 
     private double _gunCooldown;
@@ -86,6 +87,12 @@ internal sealed class CockpitAudio : IDisposable
 
         // No endpoint: a silent flight, not a crash (the next Start re-resolves).
     }
+
+    /// <summary>Sets or clears the TV endpoint hint (W5's audio-follows-the-picture default):
+    /// while set, a run with no explicit settings-screen choice resolves to it ahead of the
+    /// system default; an explicit choice still wins (the shared resolve chain owns the rule).
+    /// Call before <see cref="Start"/> to re-resolve on the new chain.</summary>
+    public void SetTvFallback(string? endpointId) => _tvFallbackId = endpointId;
 
     /// <summary>
     /// Applies one frame of cues: updates the continuous layers and fires any one-shot
@@ -144,7 +151,7 @@ internal sealed class CockpitAudio : IDisposable
         try
         {
             var available = AudioEndpointSource.EnumerateRenderEndpoints();
-            var chosen = _settings.Resolve(available, AudioEndpointSource.GetDefaultRenderEndpoint());
+            var chosen = _settings.Resolve(available, AudioEndpointSource.GetDefaultRenderEndpoint(), _tvFallbackId);
             if (chosen is null)
             {
                 return false;

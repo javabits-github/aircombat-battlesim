@@ -10,11 +10,23 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- W5 (the second screen): Screen.AllScreens - the OS's monitor enumeration (the plan's
+         "MonoGame Display / WinForms Screen.AllScreens"; MonoGame 3.8.6 ships no usable Display
+         API). Only the Screen class is used - no WinForms UI, no Application pipeline. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AirCombat.Windows</RootNamespace>
     <AssemblyName>AirCombat.Windows</AssemblyName>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The WinForms flag injects System.Drawing + System.Windows.Forms into the implicit usings;
+         both collide with MonoGame types across the project (Color, Keys). MonitorSource names
+         Screen fully-qualified, so neither namespace is needed in the global set. -->
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.6.1" />

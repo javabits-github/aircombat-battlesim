@@ -32,6 +32,10 @@ internal sealed class HudRenderer : IDisposable
     private static readonly Color White = new(235, 235, 235);
 
     // The layout constants (1600x900 window; the renderer is windowed 16:9 per the plan).
+    // The design size is the coordinate space every draw below speaks; W5's TV mode scales it
+    // into the desktop monitor's rectangle of the spanning window (the region transform).
+    private const int DesignWidth = 1600;
+    private const int DesignHeight = 900;
     private const int ScreenCenterX = 800;
     private const int ScreenCenterY = 470;
     private const double HorizonPitchPxPerDeg = 3.0;
@@ -86,7 +90,7 @@ internal sealed class HudRenderer : IDisposable
 
             TextCenter("ENTER : LAUNCH BATTLE", ScreenCenterX, 580, 2.0, Green);
             TextCenter("ESC : QUIT      S : CONTROLS      O : AUDIO", ScreenCenterX, 620, 2.0, Dim);
-            TextCenter("IN FLIGHT : T TAKE CONTROLS   Y RELEASE   P PAUSE   V 3D VIEW", ScreenCenterX, 700, 2.0, Dim);
+            TextCenter("IN FLIGHT : T TAKE CONTROLS   Y RELEASE   P PAUSE   V 3D VIEW   M TV MODE", ScreenCenterX, 700, 2.0, Dim);
         }
 
         _batch.End();
@@ -186,12 +190,27 @@ internal sealed class HudRenderer : IDisposable
 
     // --- The HUD --------------------------------------------------------------------------------
 
-    /// <summary>Draws one HUD frame - the canonical v1 list, in the plan's layout: tapes at the
-    /// edges, the horizon + gunsight at the center, the scope bottom-left, the stores bottom-right,
-    /// the warning lamps top-left, the ticker bottom-center.</summary>
-    public void DrawHud(HudFrame frame, float timeSeconds, bool paused, bool battleOver)
+    /// <summary>
+    /// Draws one HUD frame - the canonical v1 list, in the plan's layout: tapes at the edges, the
+    /// horizon + gunsight at the center, the scope bottom-left, the stores bottom-right, the
+    /// warning lamps top-left, the ticker bottom-center. <paramref name="region"/> (W5's TV mode)
+    /// places the picture in the desktop monitor's rectangle of the spanning window: the 1600x900
+    /// design is scaled into the rectangle by the batch's transform matrix (applied to every
+    /// sprite's pixel coordinates before the projection - the batch's own contract), over a black
+    /// backing so it reads the same as over a black clear. Null region: the W1-W4 full-window
+    /// behavior, byte-identical (no transform).
+    /// </summary>
+    public void DrawHud(HudFrame frame, float timeSeconds, bool paused, bool battleOver, LayoutRect? region = null)
     {
-        _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+        _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, transformMatrix: RegionTransform(region));
+
+        if (region is not null)
+        {
+            // The region's own background: the design rectangle filled black in native
+            // coordinates (the transform carries it into the region) - the HUD never reads over
+            // the spanning window's sky clear.
+            Rect(0, 0, DesignWidth, DesignHeight, Color.Black);
+        }
 
         DrawTitle();
         DrawStatus(frame);
@@ -219,6 +238,35 @@ internal sealed class HudRenderer : IDisposable
 
         _batch.End();
     }
+
+    /// <summary>
+    /// Draws a transient notice (W5's TV-mode feedback - "needs a second display", "the TV went
+    /// away"): amber, centered near the bottom, over an opaque backing so it reads over the
+    /// event ticker while it lasts. <paramref name="region"/> places it like <see cref="DrawHud"/>'s
+    /// (the desktop monitor's rectangle of the spanning window); null: the full window.
+    /// </summary>
+    public void DrawNotice(string notice, LayoutRect? region = null)
+    {
+        var text = notice.ToUpperInvariant();
+        var width = (int)GlyphFont.TextWidth(text, 2.0);
+
+        _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, transformMatrix: RegionTransform(region));
+        Rect(ScreenCenterX - width / 2 - 12, 838, width + 24, 34, Color.Black);
+        TextCenter(text, ScreenCenterX, 846, 2.0, Amber);
+        _batch.End();
+    }
+
+    /// <summary>
+    /// The region transform (W5): scale the design picture into the rectangle, then place it -
+    /// XNA's row-vector composition applies the leftmost matrix first, so scale-then-translate is
+    /// <c>CreateScale * CreateTranslation</c> (the same shape the batch's own text path builds:
+    /// M11/M22 scale, M41/M42 translation). Null region: null transform (the identity default).
+    /// </summary>
+    private static Matrix? RegionTransform(LayoutRect? region) =>
+        region is not { } r
+            ? null
+            : Matrix.CreateScale(r.Width / (float)DesignWidth, r.Height / (float)DesignHeight, 1.0f)
+              * Matrix.CreateTranslation(r.X, r.Y, 0.0f);
 
     // --- The picture's pieces --------------------------------------------------------------------
 

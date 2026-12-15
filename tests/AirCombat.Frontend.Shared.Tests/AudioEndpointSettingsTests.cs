@@ -112,6 +112,57 @@ public class AudioEndpointSettingsTests
         Assert.Same(SystemDefault, settings.Resolve([Tv], SystemDefault)); // ids are GUIDs: case is not cosmetic
     }
 
+    // --- The W5 TV fallback ("the sound follows the picture to the TV") -------------------------------
+
+    [Fact]
+    public void Resolve_TvFallback_NoChoice_ResolvesToTheTv()
+    {
+        var settings = new AudioEndpointSettings(); // no explicit choice: the first-run state
+
+        var resolved = settings.Resolve([Speakers, Tv], SystemDefault, Tv.Id);
+
+        Assert.Same(Tv, resolved); // the picture's endpoint wins over the system default
+    }
+
+    [Fact]
+    public void Resolve_TvFallback_ExplicitChoiceStillWins()
+    {
+        var settings = new AudioEndpointSettings { SelectedEndpointId = Speakers.Id }; // "desktop speakers stay an option"
+
+        var resolved = settings.Resolve([Speakers, Tv], SystemDefault, Tv.Id);
+
+        Assert.Same(Speakers, resolved);
+    }
+
+    [Fact]
+    public void Resolve_TvFallback_StaleChoice_FallsThroughToTheTv()
+    {
+        var settings = new AudioEndpointSettings { SelectedEndpointId = "{gone-unplugged}" };
+
+        var resolved = settings.Resolve([Tv], SystemDefault, Tv.Id);
+
+        Assert.Same(Tv, resolved); // the saved endpoint is gone: the chain continues, not straight to the default
+    }
+
+    [Fact]
+    public void Resolve_TvFallback_UnknownId_FallsThroughToTheSystemDefault()
+    {
+        var settings = new AudioEndpointSettings();
+
+        var resolved = settings.Resolve([Speakers], SystemDefault, "{tv-gone-to-sleep}");
+
+        Assert.Same(SystemDefault, resolved); // the hint must be present to win
+    }
+
+    [Fact]
+    public void Resolve_TvFallback_NullId_KeepsTheW3Behavior()
+    {
+        var settings = new AudioEndpointSettings();
+
+        Assert.Same(SystemDefault, settings.Resolve([Tv], SystemDefault, tvFallbackEndpointId: null));
+        Assert.Same(SystemDefault, settings.Resolve([Tv], SystemDefault)); // the parameter is optional: old callers unchanged
+    }
+
     // --- Clone ------------------------------------------------------------------------------------
 
     [Fact]

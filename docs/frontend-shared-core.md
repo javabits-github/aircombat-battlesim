@@ -126,7 +126,17 @@ Core work, built first on the Windows track (its W0); the iOS plan consumes it.)
 > sum; 19 tests) + `AudioEndpointSettings` / `AudioEndpointInfo` (the output choice + the
 > resolve/fallback rule, strict JSON in the `BindingProfile` family; 11 tests) — the Windows
 > bridge plays through them (NAudio WASAPI); an iOS bridge would ride the same core.
-> Still pending per the plans: viewport placement (W5), `TerrainSurface` (W4).
+> **Landed (2026-12-14 — Windows W5): the second-screen split.** `DisplayInfo` /
+> `LayoutRect` / `CockpitLayout` + `TvLayout.Plan` — the split's planning rule (the HUD takes the
+> **primary** display, the 3D view the **largest non-primary**; fewer than two displays plans
+> nothing: the single-monitor fallback) — plus `TvMode`, the state machine (the toggle is the
+> user's; a topology poll re-plans in place when the desktop moves, auto-deactivates with a
+> one-shot notice when the TV goes away, and never re-activates on its own), and
+> `AudioEndpointSettings.Resolve` gained the optional TV-fallback step (saved choice → TV hint →
+> system default — decision #6; 27 tests, 201 → 228). The Windows glue applies the plan (one
+> borderless window spanning desktop+TV, two viewports — decision #5's mechanism); an iOS bridge
+> would ride the same core (M6's AirPlay route is the remaining second-screen milestone).
+> Still pending per the plans: `TerrainSurface` (the heightmap rendering math).
 
 - **Location:** `src/AirCombat.Frontend.Shared` — a plain `net10.0` library,
   in `AirCombat.slnx`, Linux-CI-covered, built under `TreatWarningsAsErrors`
@@ -154,8 +164,9 @@ Core work, built first on the Windows track (its W0); the iOS plan consumes it.)
   mapping, the audio mix (`CockpitMixer`), the audio endpoint choice
   (`AudioEndpointSettings`), input-log format (`.acrep` v2).
 - **Contents (second-screen milestones):** the iOS AirPlay route state
-  machine + TV-mode layout decisions (M6) and the Windows viewport
-  placement + mode decisions (W5) — pure logic, CI-covered; the mechanisms
+  machine + TV-mode layout decisions (M6 — pending) and the Windows viewport
+  placement + mode decisions (W5 — landed 2026-12-14: `TvLayout` / `TvMode`,
+  see the Shared-library note above) — pure logic, CI-covered; the mechanisms
   diverge (AirPlay video-out vs. monitor viewports — see "Divergences").
 - **Contents (as the shared backlog grows):** replay/ghost playback logic,
   encyclopedia data assembly, ACMI parse + frame interpolation, engagement

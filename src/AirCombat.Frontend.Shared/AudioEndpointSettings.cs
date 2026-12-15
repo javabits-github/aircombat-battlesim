@@ -40,8 +40,9 @@ public sealed class AudioEndpointInfo
 ///
 /// <para>Loading is strict: malformed JSON throws <see cref="InvalidDataException"/> so a broken
 /// file fails loudly at the settings screen instead of silently routing somewhere unexpected.
-/// A saved endpoint that is no longer present (an unplugged TV, a sleep state) resolves to the
-/// system default rather than failing - the rule lives here, once, where it is tested.</para>
+/// A saved endpoint that is no longer present (an unplugged TV, a sleep state) falls through
+/// the resolve chain (W5's TV fallback, then the system default) rather than failing - the rule
+/// lives here, once, where it is tested.</para>
 /// </summary>
 public sealed class AudioEndpointSettings
 {
@@ -67,28 +68,51 @@ public sealed class AudioEndpointSettings
     };
 
     /// <summary>
-    /// Resolves the choice against the endpoints the platform reports: the selected endpoint
-    /// when its id is present, otherwise <paramref name="systemDefault"/> (null when there is
-    /// none - the caller then plays silently rather than failing).
+    /// Resolves the choice against the endpoints the platform reports, in a three-step chain
+    /// (W5 amends the rule - "the sound follows the picture to the TV"):
+    /// <list type="number">
+    /// <item><description>the <b>selected</b> endpoint when its id is present - an explicit
+    /// settings-screen choice always wins (desktop speakers stay an option);</description></item>
+    /// <item>the <b>TV fallback</b> (<paramref name="tvFallbackEndpointId"/>) when the mode is
+    /// running and the id is present - W5's audio-follows-the-picture default for the
+    /// no-explicit-choice case;</description></item>
+    /// <item>the <b>system default</b> (<paramref name="systemDefault"/>, null when there is
+    /// none - the caller then plays silently rather than failing).</description></item>
+    /// </list>
+    /// A saved endpoint that is no longer present (an unplugged TV, a sleep state) falls through
+    /// to the next step rather than failing - the chain lives here, once, where it is tested.
     /// </summary>
-    public AudioEndpointInfo? Resolve(IReadOnlyList<AudioEndpointInfo> available, AudioEndpointInfo? systemDefault)
+    public AudioEndpointInfo? Resolve(
+        IReadOnlyList<AudioEndpointInfo> available,
+        AudioEndpointInfo? systemDefault,
+        string? tvFallbackEndpointId = null)
     {
         ArgumentNullException.ThrowIfNull(available);
 
-        if (string.IsNullOrWhiteSpace(SelectedEndpointId))
+        if (!string.IsNullOrWhiteSpace(SelectedEndpointId))
         {
-            return systemDefault; // no explicit choice: follow the OS default
+            foreach (var endpoint in available)
+            {
+                if (string.Equals(endpoint.Id, SelectedEndpointId, StringComparison.Ordinal))
+                {
+                    return endpoint; // the explicit choice: it wins over everything below
+                }
+            }
+            // The saved endpoint is gone (unplugged / asleep): fall through the chain.
         }
 
-        foreach (var endpoint in available)
+        if (!string.IsNullOrWhiteSpace(tvFallbackEndpointId))
         {
-            if (string.Equals(endpoint.Id, SelectedEndpointId, StringComparison.Ordinal))
+            foreach (var endpoint in available)
             {
-                return endpoint;
+                if (string.Equals(endpoint.Id, tvFallbackEndpointId, StringComparison.Ordinal))
+                {
+                    return endpoint; // W5: no explicit choice + the TV is there -> the picture's sound
+                }
             }
         }
 
-        return systemDefault; // the saved endpoint is gone (unplugged / asleep): fall back
+        return systemDefault;
     }
 
     // --- JSON ---------------------------------------------------------------------------------

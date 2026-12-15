@@ -1,5 +1,6 @@
 using AirCombat.Core;
 using AirCombat.Core.AI;
+using AirCombat.Core.Air;
 using AirCombat.Frontend.Shared;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -22,6 +23,13 @@ namespace AirCombat.Windows;
 /// fallback: the gamepad wins whenever a controller is connected, otherwise the keyboard flies. Both
 /// routes ride the same M1 seam, and the gamepad's motors carry the haptic cues (see
 /// <see cref="VibrationController"/>).</para>
+///
+/// <para><b>W5 second screen:</b> the TV-mode split (decision #5) - <b>M</b> / <b>DPadRight</b>
+/// toggles a borderless window spanning desktop+TV: the HUD holds the desktop monitor's region,
+/// the 3D chase view the TV's (both render every frame, same GPU, no encode pipeline); the audio
+/// resolve chain follows the picture to the TV (an explicit settings-screen choice still wins).
+/// The shared <see cref="TvMode"/> + <see cref="TvLayout"/> own the decisions (CI-covered);
+/// <see cref="MonitorSource"/> enumerates the displays and the window glue applies the plan.</para>
 ///
 /// <para>The assembly stays thin by the two-consumer rule: every piece of testable logic  -  the tick
 /// accumulator, the HUD math, the frame builder, the font, the input mapper  -  lives in
@@ -76,6 +84,19 @@ internal sealed class CockpitGame : Game
     private ViewFrame? _viewFrame;
     private bool _view3DEnabled;
     private bool _chaseNeedsSnap; // the next 3D frame snaps the camera to the jet (a launch)
+
+    // The second screen (W5): the shared TV-mode state machine + the window it spans. The mode
+    // is in-flight only (the menu always shows the single-window layout); the topology poll keeps
+    // the split honest (an unplugged TV auto-deactivates, a rearranged desktop re-spans).
+    private const int TopologyPollFrames = 15; // the display poll's cadence (~4 Hz at 60 fps)
+    private const double NoticeSeconds = 4.0;  // a TV-mode notice's lifetime on the HUD
+    private readonly TvMode _tvMode = new();
+    private CockpitLayout? _appliedLayout;     // the layout the window currently spans (null = single-screen)
+    private Point _savedWindowPosition;        // where the single-screen window sat before the span (restore target)
+    private bool _view3DBeforeTv;              // the V-toggle state the mode suspended (restore on deactivate)
+    private int _frameCounter;
+    private string? _noticeText;
+    private double _noticeRemaining;
 
     public CockpitGame()
     {
@@ -504,7 +525,8 @@ internal sealed class CockpitGame : Game
         // are flight commands). The HUD stays the default view; phase 1 is pure 3D (no HUD
         // overlay). Toggling on snaps the camera to the jet's current state, so the first frame
         // never eases in from a stale slot - works while paused too (the scene is frozen).
-        if (Pressed(keys, Keys.V) || _gamepad.JustPressed(ControlSlot.DPadLeft))
+        // Ignored while TV mode runs (the 3D view is the mode's picture, not a toggle there).
+        if (!_tvMode.IsActive && (Pressed(keys, Keys.V) || _gamepad.JustPressed(ControlSlot.DPadLeft)))
         {
             _view3DEnabled = !_view3DEnabled;
             if (_view3DEnabled)
@@ -512,6 +534,62 @@ internal sealed class CockpitGame : Game
                 _chase.Snap(jet.Pos, ChaseCamera.ForwardFrom(jet.Heading, jet.Pitch), jet.Airspeed);
                 _chaseNeedsSnap = false;
             }
+        }
+
+        // The second-screen toggle (W5): M on the keyboard, DPadRight on the gamepad - both free
+        // in flight (the XInput default profile's flight d-pad uses are Up/Down/Left; DPadRight
+        // only steers the menu's seed / the settings' slot cursor). TV mode spans the borderless
+        // window over desktop+TV: the HUD holds the desktop monitor's region, the 3D chase view
+        // the TV's. Without a second display the activation fails and the shared machine's notice
+        // explains why (the single-monitor fallback keeps the W1-W4 layout).
+        if (Pressed(keys, Keys.M) || _gamepad.JustPressed(ControlSlot.DPadRight))
+        {
+            if (_tvMode.IsActive)
+            {
+                DeactivateTvMode();
+            }
+            else
+            {
+                ActivateTvMode(jet);
+            }
+        }
+
+        // The topology watch (W5): a few-hertz poll while the mode runs - the shared machine
+        // decides what a change means (a rearranged desktop re-spans the window; an unplugged TV
+        // auto-deactivates with a notice; a TV coming back never re-activates on its own). The
+        // poll runs even while paused (the window stays honest through a freeze).
+        if (++_frameCounter % TopologyPollFrames == 0)
+        {
+            if (_tvMode.Refresh(MonitorSource.EnumerateDisplays()))
+            {
+                if (_tvMode.IsActive)
+                {
+                    ApplyTvLayout(_tvMode.Layout);
+                }
+                else
+                {
+                    RestoreSingleScreen();
+                    _audio.SetTvFallback(null); // the picture is back on the desktop: no TV hint
+                    if (!_paused)
+                    {
+                        _audio.Start(_audioSettings); // re-resolve on the cleared chain
+                    }
+                }
+            }
+        }
+
+        // The mode's feedback (W5): one-shot notices surface once on the HUD for a few seconds
+        // (consumed here, counted down everywhere - pause included).
+        if (_tvMode.Notice is { } notice)
+        {
+            _noticeText = notice;
+            _noticeRemaining = NoticeSeconds;
+            _tvMode.ConsumeNotice();
+        }
+
+        if (_noticeRemaining > 0)
+        {
+            _noticeRemaining -= dt;
         }
 
         if (pilot is not null)
@@ -548,6 +626,16 @@ internal sealed class CockpitGame : Game
             // The battle is decided: the frame freezes, Enter / A returns to the menu.
             if (Pressed(keys, Keys.Enter) || _gamepad.JustPressed(ControlSlot.ButtonA))
             {
+                if (_tvMode.IsActive)
+                {
+                    // The mode is in-flight only: the menu shows the single-window layout again
+                    // (audio is already stopped here; the next launch resolves the cleared chain).
+                    _tvMode.Deactivate();
+                    _view3DEnabled = _view3DBeforeTv;
+                    _audio.SetTvFallback(null);
+                    RestoreSingleScreen();
+                }
+
                 _battle = null;
                 _pilot = null;
                 _frame = null;
@@ -631,6 +719,106 @@ internal sealed class CockpitGame : Game
         _audio.Update(cues, dt);
     }
 
+    // --- The second screen (W5) ----------------------------------------------------------------------
+
+    /// <summary>
+    /// Activates TV mode against the current topology (the shared machine owns the decision):
+    /// the borderless window spans desktop+TV, the 3D chase view is forced on (the mode's reason
+    /// to exist - the camera snaps so the first frame is honest), and the audio resolve chain
+    /// gains the TV endpoint hint ahead of the system default (an explicit settings-screen choice
+    /// still wins - decision #6). A topology with no second display fails the activation and the
+    /// machine's notice explains why; nothing else changes (the single-monitor fallback).
+    /// </summary>
+    private void ActivateTvMode(Aircraft jet)
+    {
+        if (!_tvMode.TryActivate(MonitorSource.EnumerateDisplays()))
+        {
+            return; // the queued notice surfaces on the HUD; the window stays as-is
+        }
+
+        _view3DBeforeTv = _view3DEnabled;
+        _view3DEnabled = true;
+        _chase.Snap(jet.Pos, ChaseCamera.ForwardFrom(jet.Heading, jet.Pitch), jet.Airspeed);
+        _chaseNeedsSnap = false;
+        ApplyTvLayout(_tvMode.Layout);
+
+        // The sound follows the picture: the hint is a best-effort name match over the live
+        // endpoints (the TV just connected / Miracast paired - enumerate now, not at startup);
+        // the bridge re-resolves on the next start (a fresh output per start is its contract).
+        _audio.SetTvFallback(FindTvEndpointHint());
+        if (!_paused)
+        {
+            _audio.Start(_audioSettings);
+        }
+    }
+
+    /// <summary>Deactivates TV mode (the user toggled it off): the window restores itself to the
+    /// single-screen layout, the V-toggle state the mode suspended comes back, and the audio
+    /// chain drops the TV hint (re-resolved on the next start).</summary>
+    private void DeactivateTvMode()
+    {
+        _tvMode.Deactivate();
+        _view3DEnabled = _view3DBeforeTv;
+        _audio.SetTvFallback(null);
+        RestoreSingleScreen();
+        if (!_paused)
+        {
+            _audio.Start(_audioSettings);
+        }
+    }
+
+    /// <summary>
+    /// Applies a planned layout to the window (decision #5's mechanism): a borderless window at
+    /// the span's origin, sized to the bounding rectangle of both monitors - the back buffer's
+    /// pixels then equal the virtual-desktop pixels the regions speak, so the draw routing maps
+    /// region -> viewport -> region transform with no extra math. Windowed-mode ApplyChanges:
+    /// the swap chain resizes, the device-resident resources (vertex buffers, textures, the
+    /// batch, the effects) survive - no fullscreen transitions anywhere.
+    /// </summary>
+    private void ApplyTvLayout(CockpitLayout? layout)
+    {
+        if (layout is not { } plan)
+        {
+            return;
+        }
+
+        if (_appliedLayout is null)
+        {
+            _savedWindowPosition = Window.Position; // the restore target (virtual-desktop coords)
+        }
+
+        _appliedLayout = plan;
+        var bounds = plan.WindowBounds;
+        Window.IsBorderless = true; // the span reads as one cockpit surface, no chrome over the TV
+        Window.Position = new Point(bounds.X, bounds.Y);
+        _graphics.PreferredBackBufferWidth = bounds.Width;
+        _graphics.PreferredBackBufferHeight = bounds.Height;
+        _graphics.ApplyChanges();
+    }
+
+    /// <summary>Restores the single-screen window (the W1-W4 layout): the border is back, the
+    /// window returns where it sat before the span, the back buffer returns to 1600x900.</summary>
+    private void RestoreSingleScreen()
+    {
+        _appliedLayout = null;
+        Window.IsBorderless = false;
+        Window.Position = _savedWindowPosition;
+        _graphics.PreferredBackBufferWidth = WindowWidth;
+        _graphics.PreferredBackBufferHeight = WindowHeight;
+        _graphics.ApplyChanges();
+    }
+
+    /// <summary>A planned region in the spanning window's native pixels (the back buffer's
+    /// coordinate space): the region's desktop position minus the window's origin.</summary>
+    private static LayoutRect ToNative(LayoutRect region, LayoutRect window) =>
+        new(region.X - window.X, region.Y - window.Y, region.Width, region.Height);
+
+    /// <summary>The TV endpoint hint for the audio chain (decision #6's best-effort default):
+    /// the name-marker match over the live render endpoints; null when nothing matches (the
+    /// chain then falls to the system default - and an explicit settings choice always wins).</summary>
+    private static string? FindTvEndpointHint() =>
+        AudioEndpointSource.FindTvEndpointHint(AudioEndpointSource.EnumerateRenderEndpoints());
+
     /// <summary>Whether the key went down this frame (a press edge  -  not a hold).</summary>
     private bool Pressed(KeyboardState keys, Keys key) =>
         keys.IsKeyDown(key) && !_previousKeys.IsKeyDown(key);
@@ -639,6 +827,13 @@ internal sealed class CockpitGame : Game
 
     protected override void Draw(GameTime gameTime)
     {
+        if (_tvMode.IsActive && _state == State.Flying && _tvMode.Layout is { } plan)
+        {
+            DrawSplitView(plan, gameTime);
+            base.Draw(gameTime);
+            return;
+        }
+
         // The 3D view (W4) clears to the sky; every other state clears to black.
         GraphicsDevice.Clear(_state == State.Flying && _view3DEnabled ? View3D.SkyColor : Color.Black);
 
@@ -660,6 +855,11 @@ internal sealed class CockpitGame : Game
                     _hud.DrawHud(frame, (float)gameTime.TotalGameTime.TotalSeconds, _paused, _battleOver);
                 }
 
+                if (_noticeRemaining > 0 && _noticeText is { } notice)
+                {
+                    _hud.DrawNotice(notice);
+                }
+
                 break;
             case State.Settings:
                 if (_remap is { } remap)
@@ -678,6 +878,54 @@ internal sealed class CockpitGame : Game
         }
 
         base.Draw(gameTime);
+    }
+
+    /// <summary>
+    /// The split draw (W5, decision #5): one back buffer spanning both monitors, two regions, no
+    /// RenderTarget2D and no encode pipeline. The whole spanning buffer clears to sky, then:
+    /// <list type="bullet">
+    /// <item><description>the <b>3D chase view</b> takes the TV region - the device viewport is set
+    /// to the region's rectangle (the D3D11 rasterizer's viewport transform clips every draw to
+    /// it - a guaranteed contract, not a hope), with the region's own aspect for the projection;</description></item>
+    /// <item><description>the <b>HUD</b> takes the desktop region - the full-back-buffer viewport
+    /// is restored first (the sprite batch's projection rides the device viewport at Begin), then
+    /// the batch's transform matrix scales the 1600x900 design picture into the region and paints
+    /// its own black backing; in windowed mode the back-buffer pixels equal the virtual-desktop
+    /// pixels, so pixel space is region space under any batch semantics.</description></item>
+    /// </list>
+    /// Any gap between the monitors keeps the sky (cosmetic). Both views render every frame -
+    /// the HUD is never hidden by the 3D picture; they live side by side.
+    /// </summary>
+    private void DrawSplitView(CockpitLayout plan, GameTime gameTime)
+    {
+        var window = plan.WindowBounds;
+
+        GraphicsDevice.Clear(View3D.SkyColor); // the whole spanning back buffer
+
+        // The 3D picture in the TV region: viewport-clipped draws, no render target.
+        var view = ToNative(plan.ViewRegion, window);
+        if (_viewFrame is { } frame3D && _battle is { } battle)
+        {
+            GraphicsDevice.Viewport = new Viewport(view.X, view.Y, view.Width, view.Height);
+            _view3D!.Draw(
+                frame3D, _chase.Position, _chase.LookAt, battle.Sim, battle.PlayerJet.Faction,
+                view.Width / (float)view.Height);
+        }
+
+        // The HUD in the desktop region: restore the full-back-buffer viewport first (the batch's
+        // projection is viewport-derived), then place the picture through the region transform.
+        GraphicsDevice.Viewport = new Viewport(
+            0, 0, _graphics.PreferredBackBufferWidth, _graphics.PreferredBackBufferHeight);
+        var hudRegion = ToNative(plan.HudRegion, window);
+        if (_frame is { } frame)
+        {
+            _hud.DrawHud(frame, (float)gameTime.TotalGameTime.TotalSeconds, _paused, _battleOver, hudRegion);
+        }
+
+        if (_noticeRemaining > 0 && _noticeText is { } notice)
+        {
+            _hud.DrawNotice(notice, hudRegion);
+        }
     }
 
     protected override void Dispose(bool disposing)

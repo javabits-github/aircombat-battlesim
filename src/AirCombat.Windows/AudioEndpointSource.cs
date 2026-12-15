@@ -48,6 +48,47 @@ internal static class AudioEndpointSource
         return new AudioEndpointInfo(device.ID, device.FriendlyName);
     }
 
+    /// <summary>
+    /// Best-effort: the id of the render endpoint most likely carrying the TV's speakers (W5's
+    /// audio-follows-the-picture default - decision #6). The OS exposes no display-to-endpoint
+    /// mapping; the endpoint names carry the markers instead - a TV over HDMI/DP/Miracast shows
+    /// up as an HDMI / "High Definition Audio" / Miracast / wireless endpoint. Preference order:
+    /// wireless first, then HDMI, then the GPU's HD-audio endpoints (the most common carriers).
+    /// <para>Null when nothing matches - the caller then follows the system default. The guess is
+    /// safe by construction: an explicit settings-screen choice always wins over any hint, so a
+    /// wrong guess only ever affects the no-explicit-choice case.</para>
+    /// </summary>
+    public static string? FindTvEndpointHint(IReadOnlyList<AudioEndpointInfo> endpoints)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+
+        foreach (var marker in TvEndpointMarkers)
+        {
+            foreach (var endpoint in endpoints)
+            {
+                if (endpoint.Name.Contains(marker, StringComparison.OrdinalIgnoreCase))
+                {
+                    return endpoint.Id;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    // The name markers, most specific first: a Miracast/wireless panel, then an HDMI/DP endpoint,
+    // then the GPU HD-audio endpoints (NVIDIA/AMD/Intel) a TV's speakers ride.
+    private static readonly string[] TvEndpointMarkers =
+    [
+        "miracast",
+        "wireless display",
+        "wi-fi",
+        "wifi",
+        "hdmi",
+        "display audio",
+        "high definition audio",
+    ];
+
     /// <summary>Opens the endpoint with the given id as a live device, or null when it is
     /// unknown or no longer active (an unplugged TV, a sleep state). The caller owns the
     /// returned device (dispose it when playback tears down).</summary>

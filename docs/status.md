@@ -30,7 +30,9 @@
 > `CockpitCues`/`CockpitCueMapper` event→cue mapping + the XAudio2 bridge; front-end
 > only, golden safe by construction) and W4 (the Windows cockpit 3D chase view —
 > the shared 3D-view kit + the MonoGame renderer; front-end only, golden safe by
-> construction).
+> construction), and W5 (the Windows cockpit second screen — the shared `TvLayout` /
+> `TvMode` split + the borderless spanning window: 3D on the TV, HUD on the desktop;
+> front-end only, golden safe by construction).
 
 ## What this is
 
@@ -39,7 +41,7 @@ dependencies in the core**: deterministic 0.1 s ticks from a seeded RNG, data-dr
 entities (36 aircraft across three eras + the K1 support class, 30 missile types, 9 maps), honest sensing —
 pilots act only on what their own sensors and the data link give them — and three front-ends
 (an isometric ASCII terminal, a Blazor WASM web viewer, and the MonoGame Windows cockpit —
-W4, gamepad-flyable with HUD v1 + the 3D chase view) over one shared core. No game engine and no async in the core, no
+W5, gamepad-flyable with HUD v1 + the 3D chase view + the TV second screen) over one shared core. No game engine and no async in the core, no
 god view anywhere.
 
 ## The missile model
@@ -462,6 +464,42 @@ battle is flat until a map with elevation loads — the machinery + tests cover 
 loaded-map path; the map picker stays backlog. Fast suite 1,593 green; build 0 warnings;
 runtime verification = compile-verify (the host's Smart App Control blocks freshly built
 exes — the W1–W3 precedent); no Core code touched: the golden holds by construction.
+
+## Windows cockpit second screen (W5, landed)
+
+The fifth unit of the Windows cockpit track (`windows-cockpit-takeover.md`, 2026-12-14) —
+decision #5's mechanism: one **borderless window spanning desktop+TV** with two viewports,
+the HUD on the desktop monitor, the 3D chase view on the TV, both rendering every frame side
+by side (no either/or, no `RenderTarget2D`, no encode pipeline). **The shared library** went
+first per the two-consumer rule (27 new tests, 201 → 228 project total): `DisplayInfo` /
+`LayoutRect` / `CockpitLayout` + `TvLayout.Plan` — the split's planning rule (the HUD takes
+the **primary** display, the 3D view the **largest non-primary**; ties fall to list order;
+fewer than two displays plans nothing: the single-monitor fallback keeps the W1–W4 layout) —
+and `TvMode`, the state machine (activation needs a plannable topology; a topology poll
+re-plans in place when the desktop moves, auto-deactivates with a one-shot notice when the TV
+goes away, never re-activates on its own); `AudioEndpointSettings.Resolve` gained the
+optional TV-fallback step — saved choice → TV hint → system default (decision #6: the sound
+follows the picture, an explicit settings-screen choice always wins). **The Windows glue**
+(thin, compile-verified per the W1–W4 precedent): `MonitorSource` (WinForms
+`Screen.AllScreens` → the shared vocabulary; the WinForms flag's injected
+`System.Drawing`/`System.Windows.Forms` usings are removed from the implicit set — they
+collide with MonoGame's `Color`/`Keys`), `AudioEndpointSource.FindTvEndpointHint` (the
+best-effort name-marker match for the TV's audio endpoint — the OS exposes no
+display→endpoint mapping, and a wrong guess only ever affects the no-explicit-choice case),
+`CockpitAudio.SetTvFallback` + a re-`Start` on toggle. **The wiring:** **M** / **DPadRight**
+toggles TV mode in-flight (both free — the flight d-pad uses are Up/Down/Left), a ~4 Hz
+topology poll keeps the split honest, windowed-mode `ApplyChanges` only (the swap chain
+resizes, the device-resident resources survive — no fullscreen transitions). **The draw
+routing:** the spanning buffer clears to sky; the 3D view takes the TV region via the device
+viewport (the D3D11 rasterizer's viewport transform clips every draw — a guaranteed contract),
+with the region's own aspect for the projection; the HUD takes the desktop region via the
+SpriteBatch transform matrix (the batch source confirms `Begin` never reads the viewport — the
+matrix rides the sprite effect's pixel space; the region path scales the 1600×900 design
+picture into the rectangle over its own black backing). Miracast (Win+K) rides the same path —
+the wireless TV is just another display. Fast suite 1,620 green; build 0 warnings;
+multi-monitor behavior is the plan's hand-verification (a test TV — HDMI/Miracast both
+covered) — not runnable on this host (SAC blocks freshly built exes), so the platform glue
+stands compile-verified like W1–W4; no Core code touched: the golden holds by construction.
 
 ## Validation posture
 

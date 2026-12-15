@@ -280,7 +280,51 @@ shared math is testable here and fully covered. **Terrain reality check:**
 flat until a map with elevation loads — the machinery + tests cover the
 loaded-map path; the map picker stays backlog.
 
-### W5 — Second screen: 3D on the TV, HUD on the desktop (~2–3 days)
+### W5 — Second screen: 3D on the TV, HUD on the desktop (~2–3 days) — ✅ LANDED 2026-12-14
+
+**Landed 2026-12-14:** the split exactly as scoped — and the shared library
+went first per the two-consumer rule. **The shared library** (27 new tests,
+201 → 228 project total): `DisplayInfo` / `LayoutRect` / `CockpitLayout` +
+`TvLayout.Plan` — the split's planning rule (the HUD takes the **primary**
+display, the 3D view the **largest non-primary** — the TV is typically the
+biggest secondary; ties fall to list order; fewer than two displays plans
+nothing: the single-monitor fallback) — and `TvMode`, the state machine (the
+toggle is the user's; the topology poll re-plans in place when the desktop
+moves, auto-deactivates with a one-shot notice when the TV goes away, and
+never re-activates on its own); `AudioEndpointSettings.Resolve` gained the
+optional `tvFallbackEndpointId` step (saved choice → TV hint → system
+default — an explicit settings-screen choice always wins, decision #6).
+**The Windows glue** (compile-verified, the W1–W4 precedent): `MonitorSource`
+(WinForms `Screen.AllScreens` → the shared `DisplayInfo` vocabulary — the
+flag's injected `System.Drawing`/`System.Windows.Forms` usings are removed
+from the implicit set, they collide with MonoGame's `Color`/`Keys`);
+`AudioEndpointSource.FindTvEndpointHint` (the best-effort name-marker match
+— Miracast/wireless first, then HDMI/DP/"High Definition Audio" — the OS
+exposes no display→endpoint mapping, and a wrong guess only ever affects the
+no-explicit-choice case); `CockpitAudio.SetTvFallback` + a re-`Start` on
+toggle (the bridge's fresh-output-per-start contract re-resolves the chain).
+**The wiring** (`CockpitGame`): **M** / **DPadRight** toggles TV mode
+in-flight (both free — the flight d-pad uses are Up/Down/Left); a ~4 Hz
+topology poll keeps the split honest; decision #5's mechanism lands as
+specified — one **borderless window spanning desktop+TV** (windowed-mode
+`ApplyChanges` only: the swap chain resizes, the device-resident resources
+survive — no fullscreen transitions), sized to the bounding rectangle of both
+monitors so back-buffer pixels = virtual-desktop pixels. **The draw routing**
+(no `RenderTarget2D`, no encode pipeline): the spanning buffer clears to sky;
+the 3D chase view takes the TV region via the **device viewport** (the D3D11
+rasterizer's viewport transform clips every draw to the rectangle — a
+guaranteed contract), with the region's own aspect for the projection; the
+HUD takes the desktop region via the **SpriteBatch transform matrix** (the
+source confirms `Begin` never reads the viewport — the matrix rides the
+sprite effect's pixel space; `DrawHud`'s region path scales the 1600×900
+design picture into the rectangle over its own black backing). Both views
+render every frame — side by side, never either/or. Miracast (Win+K) rides
+the same path: the wireless TV is just another display. **Verification:**
+build 0 warnings; the fast suite 1,620 green (the 27 new shared tests
+included); multi-monitor behavior is the hand-verification the plan names (a
+test TV — HDMI/Miracast both covered) — not runnable on this host (SAC
+blocks freshly built exes), so the platform glue stands compile-verified like
+W1–W4 and every decision CI covers.
 
 - The M6 analogue, minus the encode pipeline: monitor detection (MonoGame
   `Display` / WinForms `Screen.AllScreens`), viewport placement (3D region on
