@@ -14,8 +14,8 @@ namespace AirCombat.Windows;
 /// patch, with procedural jet models for the honest contact picture and tracer / missile
 /// streaks. Everything it draws comes from the <see cref="ViewFrame"/> the shared library
 /// assembled - the renderer is pure pixels (the no-asset-pipeline convention: procedural
-/// geometry, <c>BasicEffect</c> lighting over vertex-color albedo (B1), no content builds, no
-/// textures).
+/// geometry, <c>BasicEffect</c> lighting over vertex-color albedo (B1) + camera-anchored
+/// vertex-color fog (B3), no content builds, no textures).
 ///
 /// <para><b>Honest sensing holds at the pixel level:</b> the camera rides the player's own
 /// jet, the contact darts are the jet's own picture (<see cref="Aircraft.Contacts"/> via the
@@ -41,13 +41,15 @@ internal sealed class View3D : IDisposable
 {
     // --- The picture's constants ---------------------------------------------------------------
 
-    /// <summary>The sky the view clears to (also the haze the terrain patch fades into).</summary>
+    /// <summary>The sky the view clears to - and B3's fog target: every per-frame builder fades
+    /// distant geometry's albedo into it, so distance melts into the horizon.</summary>
     public static readonly Color SkyColor = new(126, 168, 210);
 
     private const int PatchCells = 48;          // terrain patch: 48 x 48 cells ...
     private const double CellSize = 1_000.0;    // ... 1 km per cell -> a 48 km patch around the camera
     private const double VisualRadius = 10_000.0; // tracers / missiles within this range draw (physical visibility)
     private const double DartRadius = 18.0;     // the contact dart's half-size (m) - a readable dot at a few km
+    private const double FogFarM = PatchCells / 2 * CellSize; // B3: where the haze completes - the patch's half-extent (24 km)
     private const float FieldOfView = 1.05f;    // ~60 degrees
     private const float NearPlane = 2.0f;
     private const float CockpitNearPlane = 0.3f; // the cockpit geometry sits 0.5-1.6 m from the eye (W6)
@@ -212,8 +214,8 @@ internal sealed class View3D : IDisposable
 
         EnsureTerrain(sim, cameraPos);
 
-        var modelCount = BuildModels(frame, playerFaction);
-        var streakCount = BuildStreaks(sim, frame.PlayerPos);
+        var modelCount = BuildModels(frame, playerFaction, cameraPos);
+        var streakCount = BuildStreaks(sim, frame.PlayerPos, cameraPos);
 
         // The lit pass: the terrain patch + the jet and the contact darts (the sun + ambient light
         // the vertex-color albedo).
@@ -290,10 +292,10 @@ internal sealed class View3D : IDisposable
 
         _device.RasterizerState = _cullNone; // both sides read (the interior is open quads)
 
-        EnsureTerrain(sim, frame.PlayerPos); // the patch anchors on the jet (the camera rides it)
+        EnsureTerrain(sim, pose.Position); // the patch anchors on the jet (the camera rides it)
 
-        var dartCount = BuildDarts(frame);
-        var streakCount = BuildStreaks(sim, frame.PlayerPos);
+        var dartCount = BuildDarts(frame, pose.Position); // the eye is the fog's anchor in the cockpit view
+        var streakCount = BuildStreaks(sim, frame.PlayerPos, pose.Position);
 
         // The world-space geometry first, then the interior under the jet's world matrix - each
         // group re-applies the pass with its own matrix (BasicEffect pushes the matrices on Apply;
@@ -355,6 +357,40 @@ internal sealed class View3D : IDisposable
         }
     }
 
+    // --- The fog (B3) ------------------------------------------------------------------------------
+    //
+    // BasicEffect has no fog stage, so the haze is baked into the vertex colors: every per-frame
+    // builder lerps distant geometry's albedo toward the sky before the light rig shades it. The
+    // knee is the one the W4 terrain edge fade rode (distance squared), but anchored on the
+    // camera - fog is a viewer effect, and the patch origin snaps to the camera's cell, so the
+    // camera rides the patch's corner, not its center. Anchored on the camera the haze completes
+    // at the patch's half-extent, which is exactly where the rim must be fully sky for the hard
+    // patch edge to stay hidden. The cockpit interior is exempt (it sits < 2 m from the eye).
+
+    /// <summary>The fog factor (0 = clear, 1 = full haze) at a world-space position: the squared
+    /// knee of the distance over <see cref="FogFarM"/>, clamped.</summary>
+    private static float FogFactor(Vector3 worldPos, Vector3 cameraPos)
+    {
+        var d = Vector3.Distance(worldPos, cameraPos) / (float)FogFarM;
+        return d >= 1.0f ? 1.0f : d * d;
+    }
+
+    /// <summary>The fog blend: the albedo lerped toward the sky by the fog factor.</summary>
+    private static Color Fogged(Color color, float fog)
+    {
+        if (fog <= 0.0f)
+        {
+            return color;
+        }
+
+        var sky = SkyColor.ToVector3();
+        var c = color.ToVector3();
+        return new Color(
+            (byte)(c.X + (sky.X - c.X) * fog),
+            (byte)(c.Y + (sky.Y - c.Y) * fog),
+            (byte)(c.Z + (sky.Z - c.Z) * fog));
+    }
+
     // --- The terrain patch ----------------------------------------------------------------------
 
     /// <summary>
@@ -362,9 +398,9 @@ internal sealed class View3D : IDisposable
     /// world-anchored (vertices at absolute grid points, so it never jitters against the camera),
     /// centered on the camera's cell, sampled from the sim's own terrain model (the authoritative
     /// ground - <see cref="ITerrain.HeightAt"/>, the same bilinear math the physics rides), and
-    /// colored with the shared elevation ramp. The patch edge fades into the sky color: at
-    /// altitude the patch ends inside the view, and the fade reads as haze instead of a hard
-    /// edge against the clear.
+    /// colored with the shared elevation ramp, then hazed by B3's camera-anchored fog: the rim
+    /// always fades fully into the sky color, so the hard patch edge never shows against the
+    /// clear at altitude.
     /// </summary>
     private void EnsureTerrain(BattleSimulation sim, Vec3 cameraPos)
     {
@@ -380,8 +416,7 @@ internal sealed class View3D : IDisposable
         _terrainBuilt = true;
 
         var terrain = sim.Area.Terrain;
-        var half = PatchCells / 2;
-        var sky = SkyColor.ToVector3();
+        var cam = ToMG(cameraPos);
         var i = 0;
         for (var j = 0; j <= PatchCells; j++)
         {
@@ -392,13 +427,10 @@ internal sealed class View3D : IDisposable
                 var h = terrain.HeightAt(x, y);
                 var (r, g, b) = TerrainPalette.ColorAt(h);
 
-                // The edge fade: Chebyshev distance from the patch center, squared for a soft knee.
-                var d = Math.Max(Math.Abs(c - half), Math.Abs(j - half)) / (double)half;
-                var f = (float)(d * d);
-                var color = new Color(
-                    (byte)(r + (sky.X - r) * f),
-                    (byte)(g + (sky.Y - g) * f),
-                    (byte)(b + (sky.Z - b) * f));
+                // The fog (B3): the squared knee anchored on the camera - the haze completes at
+                // the patch's half-extent, so the rim is always fully sky.
+                var fog = FogFactor(new Vector3((float)x, (float)h, (float)y), cam);
+                var color = Fogged(new Color(r, g, b), fog);
 
                 // The sim's (east, north, up) -> MonoGame's (east, up, north). The normal rides the
                 // same HeightAt the physics does - central differences over one cell (B1).
@@ -452,18 +484,19 @@ internal sealed class View3D : IDisposable
     /// returns the vertex count. The jet is the procedural airframe (built once, local space)
     /// placed by the frame's attitude; the darts are fixed-size octahedra colored by the
     /// identification the track carries - the picture's own labels ride the frame, phase 1
-    /// draws no text in 3D.</summary>
-    private int BuildModels(ViewFrame frame, Faction playerFaction)
+    /// draws no text in 3D. The fog (B3) anchors on <paramref name="cameraPos"/> - the viewer's
+    /// eye - so both views haze the contacts consistently.</summary>
+    private int BuildModels(ViewFrame frame, Faction playerFaction, Vec3 cameraPos)
     {
-        var count = AppendJet(0, frame, playerFaction);
-        return AppendDarts(count, frame);
+        var count = AppendJet(0, frame, playerFaction, cameraPos);
+        return AppendDarts(count, frame, cameraPos);
     }
 
     /// <summary>The darts alone (W6's cockpit view: the player jet's exterior is not drawn - the
     /// camera is inside it - so the contact picture stands on its own).</summary>
-    private int BuildDarts(ViewFrame frame) => AppendDarts(0, frame);
+    private int BuildDarts(ViewFrame frame, Vec3 cameraPos) => AppendDarts(0, frame, cameraPos);
 
-    private int AppendDarts(int start, ViewFrame frame)
+    private int AppendDarts(int start, ViewFrame frame, Vec3 cameraPos)
     {
         var count = start;
         foreach (var contact in frame.Contacts)
@@ -473,7 +506,7 @@ internal sealed class View3D : IDisposable
                 break; // the buffer is full: the picture outranks the tail of the track list
             }
 
-            count = AppendDart(count, contact);
+            count = AppendDart(count, contact, cameraPos);
         }
 
         return count;
@@ -481,11 +514,17 @@ internal sealed class View3D : IDisposable
 
     private const int DartVertices = 24; // the octahedron: 8 triangles x 3 vertices
 
-    private int AppendJet(int start, ViewFrame frame, Faction playerFaction)
+    private int AppendJet(int start, ViewFrame frame, Faction playerFaction, Vec3 cameraPos)
     {
         var (right, up, forward) = JetBasis(frame.HeadingRad, frame.PitchRad, frame.RollRad);
         var origin = ToMG(frame.PlayerPos);
-        var body = FactionColor(playerFaction);
+
+        // The fog (B3): the airframe is ~15 m across, so one factor covers the whole jet - and
+        // the chase camera rides ~30 m behind it, so the player's own jet stays essentially
+        // unfogged (the haze is for the distance, not the aircraft under the eye).
+        var fog = FogFactor(origin, ToMG(cameraPos));
+        var body = Fogged(FactionColor(playerFaction), fog);
+        var canopyColor = Fogged(Canopy, fog);
 
         foreach (var (local, normal, canopy) in _jetModel)
         {
@@ -494,17 +533,20 @@ internal sealed class View3D : IDisposable
             // real sun + ambient shade the faces now, in place of the old baked fake shade.
             var world = origin + right * local.X + up * local.Y + forward * local.Z;
             var worldNormal = right * normal.X + up * normal.Y + forward * normal.Z;
-            var color = canopy ? Canopy : body;
+            var color = canopy ? canopyColor : body;
             _modelVerts[start++] = new VertexPositionColorNormal(world, color, worldNormal);
         }
 
         return start;
     }
 
-    private int AppendDart(int start, ViewContactFrame contact)
+    private int AppendDart(int start, ViewContactFrame contact, Vec3 cameraPos)
     {
-        var color = IdentificationColor(contact.Identification);
         var center = ToMG(contact.Pos);
+
+        // The fog (B3): one factor per dart (it is ~18 m across - the haze is uniform over it).
+        // A contact past the haze's reach melts into the sky; the HUD keeps the tactical picture.
+        var color = Fogged(IdentificationColor(contact.Identification), FogFactor(center, ToMG(cameraPos)));
         var s = (float)DartRadius;
 
         // The octahedron: 6 vertices (the axes), 8 triangles. Fixed size - a readable dot at a
@@ -546,10 +588,14 @@ internal sealed class View3D : IDisposable
     /// <summary>Tracer and missile streaks within <see cref="VisualRadius"/> of the player: a
     /// short line from the round's position back along its velocity (the burn / the plume's
     /// length), colored by faction (tracers) or warm white (missile plumes). A rendering
-    /// convention for what the eye would physically show - not a track feed.</summary>
-    private int BuildStreaks(BattleSimulation sim, Vec3 playerPos)
+    /// convention for what the eye would physically show - not a track feed. The draw gate stays
+    /// player-anchored (physical visibility from the jet); the fog (B3) anchors on the camera
+    /// and rides each streak's own vertices - the haze eats the burn's contrast with distance
+    /// like everything else.</summary>
+    private int BuildStreaks(BattleSimulation sim, Vec3 playerPos, Vec3 fogCameraPos)
     {
         var count = 0;
+        var fogCam = ToMG(fogCameraPos);
 
         foreach (var bullet in sim.Bullets)
         {
@@ -565,8 +611,10 @@ internal sealed class View3D : IDisposable
 
             var tail = bullet.Pos - bullet.Vel * 0.05; // ~50 m of burn at gun speed
             var color = bullet.Faction == Faction.Blue ? TracerBlue : TracerRed;
-            _streakVerts[count++] = new VertexPositionColor(ToMG(bullet.Pos), color);
-            _streakVerts[count++] = new VertexPositionColor(ToMG(tail), color);
+            var head = ToMG(bullet.Pos);
+            var tailMg = ToMG(tail);
+            _streakVerts[count++] = new VertexPositionColor(head, Fogged(color, FogFactor(head, fogCam)));
+            _streakVerts[count++] = new VertexPositionColor(tailMg, Fogged(color, FogFactor(tailMg, fogCam)));
         }
 
         foreach (var missile in sim.Missiles)
@@ -582,8 +630,10 @@ internal sealed class View3D : IDisposable
             }
 
             var tail = missile.Pos - missile.Vel * 0.08; // a longer plume than a tracer's burn
-            _streakVerts[count++] = new VertexPositionColor(ToMG(missile.Pos), MissileStreak);
-            _streakVerts[count++] = new VertexPositionColor(ToMG(tail), MissileStreak);
+            var head = ToMG(missile.Pos);
+            var tailMg = ToMG(tail);
+            _streakVerts[count++] = new VertexPositionColor(head, Fogged(MissileStreak, FogFactor(head, fogCam)));
+            _streakVerts[count++] = new VertexPositionColor(tailMg, Fogged(MissileStreak, FogFactor(tailMg, fogCam)));
         }
 
         return count;

@@ -15,9 +15,9 @@ Track C gated on flying Track B.
 `826a10f`; A4's docs landed with the same day's edits. Hand-verification
 iteration 1 ran (two faults: the "choo choo" chug + a too-prominent whine —
 both fixed, see the de-chug amendment under A1); iteration 2 is the user's.
-**Track B in progress** — B1 (sun + per-vertex normals) and B2 (MSAA) landed;
-D4 applied as recommended (the TV-toggle hand-verification with MSAA on stays,
-B6), D5–D6 still carry recommendations, unconfirmed.
+**Track B in progress** — B1 (sun + per-vertex normals), B2 (MSAA) and B3 (fog)
+landed; D4 applied as recommended (the TV-toggle hand-verification with MSAA on
+stays, B6), D5–D6 still carry recommendations, unconfirmed.
 
 ## Findings (the diagnosis)
 
@@ -414,6 +414,36 @@ distant jets melt into the horizon instead of popping at full contrast.
 Caveat noted honestly: BasicEffect has no fog stage, so fog is modulated by
 the lighting — with a gentle sun that's invisible. The cockpit interior is
 exempt (it sits < 2 m from the eye).
+
+*As landed (2026-12-14):* two helpers carry the haze — `FogFactor` (the
+squared knee of distance over `FogFarM`, clamped; `FogFarM` = the patch's
+half-extent, 24 km — tied to the geometry because that is where the rim must
+be fully sky for the hard patch edge to stay hidden) and `Fogged` (the albedo
+lerped toward `SkyColor`). Every per-frame builder rides it: the terrain patch
+per vertex, the jet + each dart one factor per object (they are ~15–18 m —
+the haze is uniform over them), the streaks per vertex. The cockpit interior
++ its emissive screens stay exempt, per the plan.
+
+The anchor is the **viewer's eye**, not the player: the chase view fogs from
+the chase camera, the cockpit view from the eye (`CockpitCamera`'s
+`pose.Position`); the streaks' *draw gate* stays player-anchored (physical
+visibility from the jet — a rendering convention from W4, unchanged).
+
+One correction rides along, honestly: the W4 edge fade measured Chebyshev
+distance from the **patch center** — but the patch origin snaps to the
+camera's cell, so the camera rides the patch's **corner**, and the old fade
+hazed the ground near the camera while clearing the mid-distance, inverted
+from real fog. Camera-anchored, the knee points the right way (sharp near,
+hazy far) and the rim — ≥ 48 km out from the corner — clamps to fully fogged
+everywhere, so the seam stays hidden exactly as W4 intended.
+
+The plan's caveat stands and grades B6's hand-verification: with no fog stage
+in `BasicEffect` the haze modulates the albedo and the lit result inherits the
+light rig — on flat ground B1's rig sums to ≈ white (ambient 0.28–0.40 + sun
+diffuse ≈ 1.0), so a fully hazed rim reads ≈ the clear sky; on sloped faces
+the haze picks up the face's shading. Darts past the reach melt fully out —
+the HUD keeps the tactical picture (fog is a rendering convention; the frame
+it reads is untouched, so honest sensing holds by construction).
 
 ### B4 — Sky gradient + sun disk — S
 
