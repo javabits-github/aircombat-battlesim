@@ -38,16 +38,21 @@ internal sealed class CockpitAudio : IDisposable
 
     // The engine bed curves (Track A): the jet's roar + whine spool independently (the whine's
     // rate curve is steeper - it scales with RPM while the roar doesn't) and the prop bed rides a
-    // single RPM curve. Tuning knobs, finalized by ear on real hardware (the plan's A4 step).
+    // single RPM curve. Tuning knobs, finalized by ear on real hardware (the plan's A4 step) -
+    // the whine's numbers are the post-hand-verification ones: the first pass (0.06 -> 0.56,
+    // 2 kHz base) read as a shrill co-lead ("a high pitch that didn't belong"), so it's demoted
+    // to a faint character under the roar and its base dropped to 1.6 kHz (the spool peaks
+    // ~2.6 kHz at power instead of ~3.2 kHz).
     private const double RoarRateIdle = 0.85;
     private const double RoarRatePower = 1.25;
     private const double RoarGainIdle = 0.15;
     private const double RoarGainPower = 0.9;
     private const double AfterburnerRoarBoost = 0.25; // D2: gain-only first pass - the AB lands as a louder, deeper bed
+    private const double WhineBaseHz = 1600.0;        // the whine's native frequency (the synth's neutral default stays 2 kHz)
     private const double WhineRateIdle = 0.7;
     private const double WhineRatePower = 1.6;
-    private const double WhineGainIdle = 0.06;
-    private const double WhineGainPower = 0.56;
+    private const double WhineGainIdle = 0.03;
+    private const double WhineGainPower = 0.22;
     private const double PropRateIdle = 0.85;
     private const double PropRatePower = 1.35;
     private const double PropGainIdle = 0.2;
@@ -73,7 +78,7 @@ internal sealed class CockpitAudio : IDisposable
         // The engine bed set (Track A): the jet's roar + whine pair and the prop bed - the bridge
         // picks per airframe at battle start (SetEngineClass); the synth is the shared library's.
         _mixer.LoadLoop(CockpitAudioLayer.EngineRoar, WaveformSynth.EngineRoar(SampleRate));
-        _mixer.LoadLoop(CockpitAudioLayer.EngineWhine, WaveformSynth.EngineWhine(SampleRate));
+        _mixer.LoadLoop(CockpitAudioLayer.EngineWhine, WaveformSynth.EngineWhine(SampleRate, WhineBaseHz));
         _mixer.LoadLoop(CockpitAudioLayer.EngineProp, WaveformSynth.EngineProp(SampleRate));
         _mixer.LoadLoop(CockpitAudioLayer.Wind, WaveformSynth.Wind(SampleRate));
         _mixer.LoadLoop(CockpitAudioLayer.Warning, WaveformSynth.WarningTone(SampleRate));

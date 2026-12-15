@@ -3,6 +3,35 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Track A follow-up — de-chugging the jet bed (hand-verification iteration 1)** (2026-12-14).
+      The first hand-verification on real hardware caught two character faults: the jet bed
+      "sounds like a choo choo train", plus "a high pitch that didn't seem to belong". Both
+      turned out to be structural, not balance:
+      **(1) The chug — periodic amplitude dips in the looped beds.** The wind layer (W3, untouched
+      by Track A) still looped with fade-to-zero edges: every loop dropped the hiss toward
+      silence (measured: quietest 10 ms window at 54% of the middle window's level) — a ~2 Hz
+      periodic dropout, a textbook chuff. Measurement also exposed a sibling defect in the shared
+      `LoopedNoise` crossfade: blending two independent noise realizations halves the power at
+      w=0.5, so every noise bed carried a once-per-loop amplitude dip in its fade region. Fixes:
+      `LoopedNoise`'s crossfade is now **power-preserving** (the blend is divided by its own RMS
+      factor), and `Wind` is rebuilt on it (RC-derived 2 kHz cutoff — sample-rate-consistent,
+      unlike the old fixed-alpha filter); the roar's periodic 4 Hz sine undulation (±18%) is
+      replaced by an **aperiodic noise-driven wander** (2 Hz-lowpassed noise mapped to ±6% —
+      nothing regular for the ear to lock onto), and the roar's low-pass now actually applies the
+      two cascaded poles its comment always promised. The fade-to-zero helper `ApplyEdgeFade` is
+      deleted — it's a demonstrated defect for loops, and the iOS bridge shouldn't inherit it.
+      **(2) The high pitch — the whine layer too prominent.** A clean ~2 kHz tone spooling to
+      ~3.2 kHz at gain 0.56 — a co-lead where a real turbine whine is a faint character under the
+      roar. The bridge demotes it: gain curve 0.03→0.22 (was 0.06→0.56), base 1.6 kHz (was 2 kHz —
+      the spool peaks ~2.6 kHz at power instead of ~3.2 kHz). The synth's neutral 2 kHz default is
+      untouched (the "not a WWII hum" pin still measures it).
+      **Tests:** the wind test's old edge-fade assertion is replaced by a no-seam-dropout pin
+      (quietest 10 ms window > 0.7× the middle window's — the old buffer measured 0.54, the new
+      0.91); every spectral/chop pin re-measured (roar low-band 0.95, whine dominant ~1.9 kHz /
+      ~1.5 kHz at the two bases, prop chop 4.9×). **Verification:** build 0 warnings;
+      Frontend.Shared 247 green (the rewritten wind test among them); the Core/MapGen/Terminal/Web
+      legs are host-blocked here (SAC on freshly rebuilt assemblies — none of them touched by this
+      fix); CI's clean runner is the gate. Frontend-only; no Core code touched.
 - [x] **Track A — cockpit audio: the engine bed revoiced (modern jet + era-correct props)** (2026-12-14).
       The cockpit-realism plan's first track (`docs/cockpit-realism-plan.md`, A1–A3 landed
       `40766f3` / `8b8cc2c` / `826a10f`). The WWII feel had a precise diagnosis: the single

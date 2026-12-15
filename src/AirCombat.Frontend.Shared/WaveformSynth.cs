@@ -23,9 +23,11 @@ public static class WaveformSynth
     // constants are the buffers' raw peak (the mixer's per-layer gain curves scale them at
     // playback); the noise beds peak-normalize, so the balance between beds is the weights'
     // job, not the filters'.
-    private const double RoarCutoffHz = 140.0;     // the roar's low-pass (one pole, applied twice)
-    private const double RoarUndulationHz = 4.0;   // the combustion-instability wobble (whole cycles per second -> loopable)
-    private const double RoarUndulation = 0.18;    // its depth (fraction of the bed's level)
+    private const double RoarCutoffHz = 140.0;     // the roar's low-pass (one pole, applied RoarPoles times)
+    private const int RoarPoles = 2;               // cascaded one-poles: a single 6 dB/oct pole leaves too much hiss above the band
+    private const double RoarWanderCutoffHz = 2.0; // the amplitude wander's one-pole (slow drift - no pulse for the ear to lock onto)
+    private const double RoarWanderDepth = 0.06;   // the wander's depth (fraction of the bed's level)
+    private const int RoarWanderSeedDelta = 7331;  // the wander's own LCG stream (distinct from the bed's)
     private const double RoarLevel = 0.5;          // the roar's peak level
     private const double WhineLevel = 0.4;         // the whine's peak level
     private const double PropBodyHz = 100.0;        // the prop drone's fundamental (a 50 Hz sub rides under it)
@@ -35,6 +37,7 @@ public static class WaveformSynth
     private const double PropChopCutoffHz = 400.0;  // the chop noise's low-pass
     private const double PropRoughCutoffHz = 900.0; // the exhaust-roughness noise's low-pass
     private const double PropLevel = 0.45;          // the prop bed's peak level
+    private const double WindCutoffHz = 2000.0;     // the wind hiss's one-pole (the old fixed 0.25 alpha's equivalent at 44.1 kHz; RC-derived so the timbre follows the sample rate)
 
     /// <summary>Clamps a normalized amplitude (-1..1) to a 16-bit PCM sample.</summary>
     public static short ToSample(double value)
@@ -46,23 +49,39 @@ public static class WaveformSynth
 
     /// <summary>
     /// The jet engine's low body (Track A): deterministic noise low-passed into a ~50-250 Hz
-    /// rumble with a slow combustion-instability wobble. Loop this buffer and drive pitch/volume
-    /// from throttle + afterburner at playback (the reactive layer - the buffer itself is a
-    /// neutral, loopable timbre). Paired with <see cref="EngineWhine"/>: the roar is the
-    /// combustion body, the whine the turbine character.
+    /// rumble with a slow, non-rhythmic amplitude wander (combustion texture). Loop this buffer
+    /// and drive pitch/volume from throttle + afterburner at playback (the reactive layer - the
+    /// buffer itself is a neutral, loopable timbre). Paired with <see cref="EngineWhine"/>: the
+    /// roar is the combustion body, the whine the turbine character.
     /// </summary>
     public static short[] EngineRoar(int sampleRate = DefaultSampleRate, double durationSeconds = 1.0, int seed = 0x524F4152)
     {
         Validate(sampleRate, 1.0);
         var count = CountForDuration(sampleRate, durationSeconds);
-        var bed = LoopedNoise(sampleRate, count, FadeFor(sampleRate, count), seed, RoarCutoffHz);
+        var fade = FadeFor(sampleRate, count);
+        var bed = LoopedNoise(sampleRate, count, fade, seed, RoarCutoffHz, RoarPoles);
 
-        // Combustion instability: a slow amplitude undulation. Whole cycles per second at the
-        // default one-second block, so the loop stays seamless.
-        for (var i = 0; i < count; i++)
+        // Combustion texture: a slow, NON-rhythmic amplitude wander - heavily low-passed noise
+        // mapped to a gentle gain band. Hand-verification (2026-12-14) killed the first pass's
+        // periodic 4 Hz sine undulation: a regular pulse on a low bed reads as a "choo-choo"
+        // rhythm, not engine texture - noise-driven wander has nothing regular to lock onto.
+        var wander = LoopedNoise(sampleRate, count, fade, seed + RoarWanderSeedDelta, RoarWanderCutoffHz);
+        var lo = double.MaxValue;
+        var hi = double.MinValue;
+        foreach (var s in wander)
         {
-            var t = (double)i / sampleRate;
-            bed[i] *= 1.0 + RoarUndulation * Math.Sin(TwoPi * RoarUndulationHz * t);
+            lo = Math.Min(lo, s);
+            hi = Math.Max(hi, s);
+        }
+
+        var mid = 0.5 * (lo + hi);
+        var span = 0.5 * (hi - lo);
+        if (span > 0.0)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                bed[i] *= 1.0 + RoarWanderDepth * (wander[i] - mid) / span;
+            }
         }
 
         NormalizeToPeak(bed, RoarLevel);
@@ -127,7 +146,11 @@ public static class WaveformSynth
 
     /// <summary>
     /// A loopable wind/air-rush layer: deterministic white noise shaped to a soft hiss. Loop it
-    /// and drive volume from airspeed at playback.
+    /// and drive volume from airspeed at playback. The loop is crossfade-shaped (the
+    /// <c>LoopedNoise</c> pattern, power-preserving) - the old fade-to-zero edges dropped the
+    /// layer toward silence once per loop, a periodic "chuff" the ear reads as a rhythm
+    /// (hand-verification, 2026-12-14). The cutoff is RC-derived, so the timbre is
+    /// sample-rate-consistent (the old fixed-alpha filter was not).
     /// </summary>
     public static short[] Wind(int sampleRate = DefaultSampleRate, double durationSeconds = 0.5, int seed = 0x57494E44)
     {
@@ -138,20 +161,14 @@ public static class WaveformSynth
         }
 
         var count = Math.Max(1, (int)(sampleRate * durationSeconds));
+        var fade = FadeFor(sampleRate, count);
+        var block = LoopedNoise(sampleRate, count, fade, seed, WindCutoffHz);
         var buffer = new short[count];
-        var rng = (uint)seed;
-        double prev = 0.0;
         for (var i = 0; i < count; i++)
         {
-            // Deterministic LCG noise, then a simple one-pole low-pass to soften it into a hiss.
-            rng = rng * 1664525u + 1013904223u;
-            var white = ((rng >> 9) / (double)(1u << 23) * 2.0) - 1.0; // -1..1
-            prev += (white - prev) * 0.25;
-            buffer[i] = ToSample(prev * 0.6);
+            buffer[i] = ToSample(block[i] * 0.6);
         }
 
-        // Ease the edges so the loop doesn't click.
-        ApplyEdgeFade(buffer, Math.Min(count / 10, sampleRate / 100));
         return buffer;
     }
 
@@ -263,25 +280,6 @@ public static class WaveformSynth
         return buffer;
     }
 
-    /// <summary>Fades the first/last <paramref name="samples"/> of a buffer to silence (click-free loop edges).</summary>
-    public static void ApplyEdgeFade(short[] buffer, int samples)
-    {
-        ArgumentNullException.ThrowIfNull(buffer);
-        if (samples <= 0)
-        {
-            return;
-        }
-
-        samples = Math.Min(samples, buffer.Length / 2);
-        for (var i = 0; i < samples; i++)
-        {
-            var g = (double)i / samples;
-            buffer[i] = (short)Math.Round(buffer[i] * g);
-            var j = buffer.Length - 1 - i;
-            buffer[j] = (short)Math.Round(buffer[j] * g);
-        }
-    }
-
     private static int SamplesForOneCycle(int sampleRate, double frequencyHz)
     {
         // At least a few hundred samples so the loop is smooth, and a whole number of samples
@@ -300,20 +298,31 @@ public static class WaveformSynth
     /// A loopable low-passed noise block: <paramref name="count"/> + <paramref name="fade"/>
     /// samples are generated and the extra tail crossfaded into the head, so the loop point is
     /// seamless with no silence dip (a fade-to-zero edge would throb once per loop on a loud
-    /// bed). The low-pass is one pole at <paramref name="cutoffHz"/>, alpha from the RC constant.
+    /// bed). The crossfade is power-preserving: blending two independent noise realizations
+    /// halves the power at w=0.5, so the blend is divided by its own RMS factor
+    /// (sqrt(w^2 + (1-w)^2)) - without that, every block carries a once-per-loop amplitude
+    /// dip in the fade region (hand-verification, 2026-12-14: the wind's edge-fade chuff, and
+    /// the noise beds' residual swing, both traced to it). The low-pass is
+    /// <paramref name="poles"/> cascaded one poles at <paramref name="cutoffHz"/>, alpha from
+    /// the RC constant.
     /// </summary>
-    private static double[] LoopedNoise(int sampleRate, int count, int fade, int seed, double cutoffHz)
+    private static double[] LoopedNoise(int sampleRate, int count, int fade, int seed, double cutoffHz, int poles = 1)
     {
         var alpha = 1.0 - Math.Exp(-TwoPi * cutoffHz / sampleRate);
         var rng = (uint)seed;
         var generated = new double[count + fade];
-        double y = 0.0;
+        var state = new double[poles];
         for (var i = 0; i < generated.Length; i++)
         {
             rng = rng * 1664525u + 1013904223u;
-            var white = ((rng >> 9) / (double)(1u << 23) * 2.0) - 1.0; // -1..1
-            y += (white - y) * alpha;
-            generated[i] = y;
+            var input = ((rng >> 9) / (double)(1u << 23) * 2.0) - 1.0; // -1..1
+            for (var p = 0; p < poles; p++)
+            {
+                state[p] += (input - state[p]) * alpha;
+                input = state[p];
+            }
+
+            generated[i] = input;
         }
 
         var block = new double[count];
@@ -322,7 +331,8 @@ public static class WaveformSynth
             if (i < fade)
             {
                 var w = (double)i / fade;
-                block[i] = generated[i] * w + generated[i + count] * (1.0 - w);
+                var norm = Math.Sqrt(w * w + (1.0 - w) * (1.0 - w)); // the blend's RMS factor
+                block[i] = (generated[i] * w + generated[i + count] * (1.0 - w)) / norm;
             }
             else
             {

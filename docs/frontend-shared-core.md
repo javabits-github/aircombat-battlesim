@@ -148,15 +148,26 @@ Core work, built first on the Windows track (its W0); the iOS plan consumes it.)
 > carries the full record).
 > **Landed (2026-12-14 — Track A of the cockpit-realism plan): the engine bed revoice.** The
 > single `WaveformSynth.Engine` hum (a pure 110 Hz tone, ±0.5 semitones of pitch — the WWII feel's
-> whole diagnosis) is retired for three beds: `EngineRoar` (low-passed noise rumble + a 4 Hz
-> combustion wobble, looped via a tail-into-head crossfade — no silence dip at the seam) +
-> `EngineWhine` (~2 kHz blade-passing stack, zero-phase harmonics so the one-cycle buffer closes
-> on zero — the tests pin its dominant frequency > 1 kHz, the "not a WWII hum" pin) for jets, and
-> `EngineProp` (a 100 Hz drone + a baked-in ~12 Hz prop chop — the era-correct bed, D3) for props;
-> the noise beds peak-normalize, so the bed balance is the mix weights' job. `CockpitAudioLayer`
-> splits `Engine` into the three (all looped; the mixer's machinery is generic and untouched);
-> the Windows bridge picks per airframe off the existing `AircraftModel.Propeller` field at battle
-> start (zero new data); iOS adopts the same selection (6 tests, 241 → 247).
+> whole diagnosis) is retired for three beds: `EngineRoar` (low-passed noise rumble + an aperiodic
+> amplitude wander, looped via a power-preserving tail-into-head crossfade) + `EngineWhine` (~2 kHz
+> blade-passing stack, zero-phase harmonics so the one-cycle buffer closes on zero — the tests pin
+> its dominant frequency > 1 kHz, the "not a WWII hum" pin) for jets, and `EngineProp` (a 100 Hz
+> drone + a baked-in ~12 Hz prop chop — the era-correct bed, D3) for props; the noise beds
+> peak-normalize, so the bed balance is the mix weights' job. `CockpitAudioLayer` splits `Engine`
+> into the three (all looped; the mixer's machinery is generic and untouched); the Windows bridge
+> picks per airframe off the existing `AircraftModel.Propeller` field at battle start (zero new
+> data); iOS adopts the same selection (6 tests, 241 → 247).
+> **Landed (2026-12-14 — hand-verification iteration 1): the de-chug.** The first flight caught a
+> "choo choo train" rhythm + a too-prominent whine. Root causes: the wind layer still looped with
+> W3's fade-to-zero edges (a ~2 Hz dropout toward silence every loop — measured quietest window at
+> 54% of the middle's level), and the shared `LoopedNoise` crossfade halved the power at its
+> midpoint (two independent noise realizations blended), putting a once-per-loop dip in every noise
+> bed. Fixes: the crossfade is now **power-preserving** (the blend divided by its own RMS factor);
+> `Wind` is rebuilt on it (RC-derived cutoff — sample-rate-consistent); the roar's periodic 4 Hz
+> sine undulation becomes an **aperiodic noise wander** (±6%) with its two cascaded poles actually
+> applied; `ApplyEdgeFade` is deleted (a demonstrated loop defect — the iOS bridge must not
+> inherit it; the wind test's edge-fade assertion becomes a no-seam-dropout pin, 0.54 → 0.91 vs a
+> 0.7 threshold). The whine's demotion (gain 0.03→0.22, base 1.6 kHz) is Windows-side tuning.
 
 - **Location:** `src/AirCombat.Frontend.Shared` — a plain `net10.0` library,
   in `AirCombat.slnx`, Linux-CI-covered, built under `TreatWarningsAsErrors`

@@ -439,17 +439,31 @@ flight, not a crash. Fast suite 1,554 green; build 0 warnings; no Core code touc
 **The revoice (landed 2026-12-14 — Track A of the cockpit-realism plan): the engine bed.** The
 WWII feel had a precise diagnosis: the single `WaveformSynth.Engine` bed was a pure 110 Hz
 triangle+saw hum with ±0.5-semitone pitch across the whole throttle — no spool, nothing above
-~500 Hz. It's retired for three shared synths: `EngineRoar` (low-passed noise rumble + a 4 Hz
-combustion wobble, crossfade-looped), `EngineWhine` (~2 kHz blade-passing stack — the turbine
-character; the tests pin its dominant frequency > 1 kHz, the explicit "not a WWII hum" pin), and
-`EngineProp` (the old hum's descendant: a 100 Hz drone + a baked-in ~12 Hz prop chop — D3's
-era-correct bed). `CockpitAudioLayer` splits `Engine` into the three; the bridge picks per airframe
-off the existing `AircraftModel.Propeller` field at battle start (8 props / 28 jets — zero new
-data, zero Core changes); jets spool the whine steeper than the roar (rate 0.7→1.6 vs 0.85→1.25)
-with a gain-only AB roar boost (D2), props ride one RPM curve (no AB branch). Frontend.Shared
-241 → 247; build 0 warnings; no Core code touched — the golden holds by construction. The
-throttle-sweep + prop-chug hand-verification is the user's (SAC blocks the runtime here; the
-Terminal + Web test legs are host-blocked too — CI is the gate).
+~500 Hz. It's retired for three shared synths: `EngineRoar` (low-passed noise rumble + an
+aperiodic amplitude wander, crossfade-looped), `EngineWhine` (~2 kHz blade-passing stack — the
+turbine character; the tests pin its dominant frequency > 1 kHz, the explicit "not a WWII hum"
+pin), and `EngineProp` (the old hum's descendant: a 100 Hz drone + a baked-in ~12 Hz prop chop —
+D3's era-correct bed). `CockpitAudioLayer` splits `Engine` into the three; the bridge picks per
+airframe off the existing `AircraftModel.Propeller` field at battle start (8 props / 28 jets —
+zero new data, zero Core changes); jets spool the whine steeper than the roar (rate 0.7→1.6 vs
+0.85→1.25) with a gain-only AB roar boost (D2), props ride one RPM curve (no AB branch).
+Frontend.Shared 241 → 247; build 0 warnings; no Core code touched — the golden holds by
+construction.
+
+**The de-chug (landed 2026-12-14 — hand-verification iteration 1).** The first flight caught two
+faults: a "choo choo train" rhythm and a high pitch that didn't belong. The chug was structural:
+the wind layer still looped with W3's fade-to-zero edges — a ~2 Hz dropout toward silence every
+loop (measured: quietest 10 ms window at 54% of the middle's level) — and the shared `LoopedNoise`
+crossfade halved the power at its midpoint (blending two independent noise realizations), putting
+a once-per-loop dip in every noise bed. Fixes: a **power-preserving crossfade** in `LoopedNoise`
+(the blend divided by its own RMS factor), `Wind` rebuilt on it (RC-derived cutoff), the roar's
+periodic 4 Hz sine undulation replaced by an **aperiodic noise wander** (±6%), the roar's two
+cascaded poles actually applied, and the whine demoted (gain 0.03→0.22, base 1.6 kHz — the "high
+pitch" was a co-lead tone where a turbine character belongs). `ApplyEdgeFade` is deleted (a
+demonstrated loop defect — the iOS bridge shouldn't inherit it); the wind test's edge-fade
+assertion becomes a no-seam-dropout pin (old buffer 0.54, new 0.91, threshold 0.7). Frontend.Shared
+247 green; the Core/MapGen/Terminal/Web legs are host-blocked here (SAC, assemblies untouched by
+the fix) — CI is the gate.
 
 ## Windows cockpit 3D chase view (W4, landed)
 

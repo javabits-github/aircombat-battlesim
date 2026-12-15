@@ -12,7 +12,9 @@ the active complaint, it's contained, and it's CI-coverable), Track B second,
 Track C gated on flying Track B.
 
 **Status (2026-12-14): Track A landed** — A1 `40766f3`, A2 `8b8cc2c`, A3
-`826a10f`; A4's docs land with this edit, its hand-verification is the user's.
+`826a10f`; A4's docs landed with the same day's edits. Hand-verification
+iteration 1 ran (two faults: the "choo choo" chug + a too-prominent whine —
+both fixed, see the de-chug amendment under A1); iteration 2 is the user's.
 Track B is next; D4–D6 still carry recommendations, unconfirmed.
 
 ## Findings (the diagnosis)
@@ -151,6 +153,24 @@ The whine's pin stays ZCR-based (a clean tone's crossings are exact): looped
 16×, the dominant frequency reads ≈ 1.9 kHz, pinned to > 1 kHz. Both beds
 peak-normalize, so the bed balance is the mix weights' job, not the filters'.
 
+*De-chug amendment (hand-verification iteration 1, 2026-12-14):* the first
+flight heard a "choo choo train" rhythm in the jet bed. Two structural causes,
+both fixed: the roar's **periodic 4 Hz sine undulation (±18%)** is replaced by
+an **aperiodic noise-driven wander** (2 Hz-lowpassed noise min/max-mapped to
+±6% — nothing regular for the ear to lock onto), and the shared crossfade is
+now **power-preserving** (blending two independent noise realizations halves
+the power at w=0.5 — every noise bed carried a once-per-loop dip; the blend is
+divided by its own RMS factor). The roar's low-pass now actually applies the
+two cascaded poles its constant's comment always promised. The bigger chuff
+source was **Wind**: W3's fade-to-zero edges looped it with a ~2 Hz dropout
+toward silence (measured: quietest 10 ms window at 54% of the middle's level)
+— Wind is rebuilt on the power-preserving crossfade (RC-derived cutoff),
+`ApplyEdgeFade` is deleted (a demonstrated loop defect — the iOS bridge must
+not inherit it), and the wind test's edge-fade assertion becomes a
+no-seam-dropout pin (old buffer 0.54, new 0.91, threshold 0.7). The whine's
+"high pitch that didn't belong" is the Windows-side demotion (gain 0.03→0.22,
+base 1.6 kHz — a co-lead tone where a faint character belongs).
+
 ### A2 — The synth: the prop bed (`WaveformSynth`) — S — **landed 2026-12-14 (`8b8cc2c`)**
 
 - **`EngineProp(sampleRate, seed)`** — the WWII piston + prop character, baked
@@ -196,7 +216,7 @@ chop); the low-dominance pin is the A1 low-band energy fraction, ≥ 60%.
 boost is the +0.25 gain constant (D2); the curve constants are named consts in
 `CockpitAudio` (the tuning knobs the hand-verification finalizes by ear).
 
-### A4 — Docs + hand-verification — XS — **docs landed 2026-12-14; hand-verification is the user's**
+### A4 — Docs + hand-verification — XS — **docs landed; hand-verification iteration 1 done (2026-12-14), iteration 2 is the user's**
 
 CHANGELOG, `docs/status.md`, `frontend-shared-core.md` (the audio section),
 AGENTS.md (the shared-library row's synth description), this plan marked.
@@ -208,6 +228,16 @@ chug should read as a prop, distinct from the jet bed.
 
 *As landed:* AGENTS.md needed no change — its shared-library row describes the
 synth era-neutrally ("synthesis"), still accurate.
+
+*Hand-verification iteration 1 (2026-12-14, the user's first flight):* two
+faults reported — the jet bed "sounds like a choo choo train" + "a high pitch
+that didn't seem to belong". Both diagnosed and fixed the same day (the
+de-chug amendment under A1 above; the whine's Windows-side demotion): the
+chug was the wind layer's fade-to-zero loop seam (~2 Hz dropout) + the shared
+crossfade's midpoint power dip + the roar's periodic 4 Hz sine; the high pitch
+was the whine spooling to ~3.2 kHz as a co-lead. **Iteration 2 (yours):** the
+same two-era sweep on the de-chugged bed — the throttle spool + AB depth in a
+modern jet, the chug in a Zero/Bf 109.
 
 **Verification (as landed):** build 0 warnings; **+6 tests** (Frontend.Shared
 241 → 247 — the character pins came out leaner than the estimate: determinism

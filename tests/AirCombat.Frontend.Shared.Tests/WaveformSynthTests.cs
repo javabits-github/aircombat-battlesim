@@ -89,7 +89,7 @@ public class WaveformSynthTests
     }
 
     [Fact]
-    public void Wind_IsDeterministic_AndFadesEdges()
+    public void Wind_IsDeterministic_AndHasNoSeamDropout()
     {
         var a = WaveformSynth.Wind(sampleRate: 8000, durationSeconds: 0.2, seed: 123);
         var b = WaveformSynth.Wind(sampleRate: 8000, durationSeconds: 0.2, seed: 123);
@@ -98,8 +98,14 @@ public class WaveformSynthTests
         Assert.Equal(a, b);
         Assert.NotEqual(a, c);
         Assert.Equal(1600, a.Length);
-        // Edge fade: the very first sample is attenuated to (near) silence.
-        Assert.InRange(Math.Abs((int)a[0]), 0, Math.Abs((int)a[a.Length / 2]) + 50);
+        Assert.Contains(a, s => Math.Abs((int)s) > 500); // audible, not silence
+
+        // No seam dropout: the quietest 10 ms window must stay near the middle window's level.
+        // The old fade-to-zero edges dropped the loop toward silence once per period (~54% -
+        // a "choo-choo" chuff at the wind's playback rate, hand-verification 2026-12-14); the
+        // power-preserving crossfade loop leaves only the hiss's own fluctuation (~0.85+).
+        var ratio = QuietestToMiddleRms(a, 80); // 10 ms windows at 8 kHz
+        Assert.True(ratio > 0.7, $"the loop must not dip at its seam (quietest/middle = {ratio:F2})");
     }
 
     [Fact]
@@ -232,6 +238,35 @@ public class WaveformSynthTests
         }
 
         return total > 0 ? passed / total : 0.0;
+    }
+
+    /// <summary>The quietest window's RMS relative to the middle window's - how much the buffer
+    /// dips in its seam region (the old wind's fade-to-zero edges read ~0.5; a power-preserving
+    /// crossfade loop reads ~0.85+, leaving only the noise's own fluctuation).</summary>
+    private static double QuietestToMiddleRms(short[] buffer, int window)
+    {
+        var min = double.MaxValue;
+        for (var s = 0; s + window <= buffer.Length; s += window)
+        {
+            var sum = 0.0;
+            for (var i = s; i < s + window; i++)
+            {
+                sum += (double)buffer[i] * buffer[i];
+            }
+
+            var rms = Math.Sqrt(sum / window);
+            min = Math.Min(min, rms);
+        }
+
+        var midStart = buffer.Length / 2 - window / 2;
+        var midSum = 0.0;
+        for (var i = midStart; i < midStart + window; i++)
+        {
+            midSum += (double)buffer[i] * buffer[i];
+        }
+
+        var mid = Math.Sqrt(midSum / window);
+        return mid > 0 ? min / mid : 0.0;
     }
 
     /// <summary>The loudest-to-quietest windowed-RMS ratio across the buffer - how much the

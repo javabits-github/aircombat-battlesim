@@ -189,8 +189,12 @@ it per the W6 convention).
       `EngineRoar` + `EngineWhine` (the jet pair — the whine's dominant frequency > 1 kHz is the
       "not a WWII hum" pin) + `EngineProp` (the era-correct bed, selected off the airframe's
       existing `Propeller` field — D3), per-airframe at battle start; the old 110 Hz `Engine` hum
-      is retired. Frontend.Shared 241 → 247. **The hand-verification is the user's:** the throttle
-      sweep in a modern jet (spool audible, AB lands as a deeper roar) + the chug in a Zero/Bf 109.
+      is retired. Frontend.Shared 241 → 247. **Hand-verification iteration 1 landed the same day:**
+      the "choo choo" chug (wind's fade-to-zero loop seam + the crossfade's power dip + the roar's
+      periodic sine → power-preserving crossfade, aperiodic wander, `ApplyEdgeFade` deleted) + the
+      whine's demotion (gain 0.03→0.22, base 1.6 kHz). **Hand-verification iteration 2 is the
+      user's:** the throttle sweep in a modern jet (spool audible, AB lands as a deeper roar) + the
+      chug in a Zero/Bf 109.
 - [ ] **Track B — graphics tier 1** (next: sun + per-vertex normals, MSAA, vertex-color fog, sky
       gradient + sun disk, terrain water/snow — all renderer-internal in `View3D`/`CockpitGame`).
       D4–D6 still carry recommendations, unconfirmed — start at the plan's decision points.
