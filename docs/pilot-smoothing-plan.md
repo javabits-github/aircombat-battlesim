@@ -24,7 +24,7 @@ noise stream stays honest, the golden moves only through the documented re-pin
 path, and anything that changes battle outcomes rides the review plan's epoch
 rules.
 
-**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed, P2 next.** The user approved the
+**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 next.** The user approved the
 plan and the G-LOC fold-in (same day). **P0 (the twitch meter) landed:** the
 baseline is measured and pinned (table under P0) — CRR 58.28, saturation 22.1%,
 throttle/AB toggles 26.3/min, state transitions 1.04/min, lead jitter 90,006 m/s,
@@ -358,7 +358,7 @@ so P4's conditional scope stays conditional. G-LOC at 54/100 aircraft-min in the
 combat-focused window (the probe's wider full-battle window measured 38) — the
 meter's tighter window is the conservative guard.
 
-### P1 — Track filter stabilization (L2; D1, D5) — M — **landed**
+### P1 — Track filter stabilization (L2; D1, D5) — M — **landed `6b41465`**
 
 Retune `Track.Update` (D1a): position α down (~0.2), velocity law dt-aware with a
 time constant in the 1–2 s range — the exact numbers tuned against P0's lead-jitter
