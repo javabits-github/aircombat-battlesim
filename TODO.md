@@ -197,7 +197,17 @@ it per the W6 convention).
       bridge's rate scaling had put the perceived chug at 10-16 Hz, a flutter).
       **Hand-verification iteration 2 is the
       user's:** the throttle sweep in a modern jet (spool audible, AB lands as a deeper roar) + the
-      chug in a Zero/Bf 109 (now with throat).
+      chug in a Zero/Bf 109 (now with throat). "It will do for now."
+- [ ] **Revisit — real engine sound samples** (2026-12-14, user's question). The mixer is generic
+      (`LoadLoop` takes any `short[]`), so recorded beds slot in without code surgery — but three
+      gates come first: **(1) licensing** (recordings are copyrighted; only CC0/public-domain
+      sources or self-made recordings qualify — the BBC library's non-commercial term does not);
+      **(2) delivery** (Windows: files beside the exe like the data JSON; Web: embedded resources —
+      ~176 KB per second of mono 44.1 kHz per bed against the Pages bundle budget); **(3) the
+      rate-scaling timbre** (the spool rides playback rate, which chipmunks a recording at high
+      rates — likely need narrow rate ranges, per-RPM-band layers, or a hybrid: sample base bed +
+      synth spool/AB transitions). Determinism is safe (static data). See the plan's revisit
+      backlog for the full note.
 - [ ] **Track B — graphics tier 1** (next: sun + per-vertex normals, MSAA, vertex-color fog, sky
       gradient + sun disk, terrain water/snow — all renderer-internal in `View3D`/`CockpitGame`).
       D4–D6 still carry recommendations, unconfirmed — start at the plan's decision points.

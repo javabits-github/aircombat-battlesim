@@ -264,6 +264,30 @@ modern jet, the chug in a Zero/Bf 109.
 environmental, fails identically on the clean tree; CI's clean runner is the
 gate). No Core code touched — the golden holds by construction.
 
+## Revisit backlog (open questions, not scheduled)
+
+- **Real engine sound samples (2026-12-14, the user's question).** Could the
+  beds be actual recordings instead of synthesis? Technically yes with no code
+  surgery — `CockpitMixer.LoadLoop` takes any `short[]`, and the synth beds are
+  just one source among equals. Three gates decide whether it's worth it:
+  **(1) Licensing — the hard gate.** Recordings are copyrighted; only
+  CC0/public-domain sources (some Freesound engine/propeller recordings) or
+  self-made recordings qualify. CC-BY works with a credits line; the BBC
+  sound-effects library's non-commercial term does not. **(2) Delivery.**
+  Windows: files beside the exe (the data-JSON pattern — raw PCM or WAV, no
+  MGCB content builds needed); Web: embedded resources against the Pages
+  bundle budget (~176 KB per second of mono 44.1 kHz 16-bit per bed). The
+  loader itself could live in the shared library (pure net10.0 over byte
+  arrays); only the byte source differs per frontend. Determinism is safe —
+  samples are static data, so the golden contract is untouched.
+  **(3) The rate-scaling timbre.** The spool/AB ride playback rate; resampling
+  a recording shifts its timbre (chipmunk at high rates). Realistic options:
+  narrow the rate range, layer several samples per RPM band with crossfades,
+  or a **hybrid** — a sample base bed for character + the synth layers for the
+  spool/AB transitions (the likely landing spot: the synth earns its keep
+  exactly where recordings can't follow). Size the effort as a Track-A-scale
+  unit once the licensing question is answered.
+
 ## Track B — Graphics tier 1: lighting + atmosphere (renderer-internal; M, medium risk)
 
 All of it lives in `View3D.cs` + a line or two in `CockpitGame.cs`. The shared
