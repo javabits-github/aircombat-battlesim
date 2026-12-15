@@ -38,6 +38,48 @@ public static class Tuning
     }
 
     /// <summary>
+    /// The air-track filter constants (pilot smoothing P1): the <see cref="Sensors.Track"/>
+    /// filter's two time constants. They are <i>new</i> model values (a deliberate P1 model
+    /// change, not a B3 same-valued move): the pre-P1 filter was a fixed per-update gain
+    /// (position α = 0.5, velocity β = 0.2) tuned for no particular fix cadence - at the
+    /// sim's 0.1 s tick it passed half of each fix's sensor noise straight into the
+    /// position estimate and chased the innovation-derived velocity at an effective ~0.4 s
+    /// loop, so at combat ranges the reported velocity estimate swung at the scale of
+    /// hundreds of m/s per tick and the pilot steered on a jumping setpoint (measured: the
+    /// twitch meter's lead jitter, 90 km/s RMS). The retune makes the filter <b>dt-aware</b>
+    /// - the time constants, not per-update gains, are the model, so the same filter
+    /// behaves the same at any fix cadence - and slows both loops so the estimate is
+    /// motion-dominated instead of noise-dominated. Editing a value re-runs the validation
+    /// matrix and re-pins the golden.
+    /// </summary>
+    public static class Tracking
+    {
+        /// <summary>
+        /// The position time constant (s): <b>0.4</b>. Per fix, the position closes
+        /// <c>gap/(PositionTau + gap)</c> of the innovation - at the 0.1 s tick that is
+        /// α ≈ 0.2, down from the fixed 0.5. A first-order lag's τ is the honest knob: a
+        /// 0.4 s position loop averages ~10 independent fixes (the sensor's per-tick error
+        /// draws), cutting the position-estimate noise to ~1/3 of the old filter's while
+        /// staying fast enough that a crossing target's track does not visibly lag.
+        /// </summary>
+        public const double PositionTau = 0.4;
+
+        /// <summary>
+        /// The velocity time constant (s): <b>1.5</b>. The innovation-derived velocity
+        /// (<c>innovation/gap</c>) is chased at <c>gap/(VelocityTau + gap)</c> per fix -
+        /// at the 0.1 s tick a ~3.2x softer gain than the old fixed 0.2, which was an
+        /// effective ~0.4 s loop (noise-dominated: successive fixes are independent draws,
+        /// so a fast velocity loop reports the noise differences as target motion). 1.5 s
+        /// is mid-band of the P1 plan's 1-2 s candidate range: slow enough that the
+        /// velocity estimate is motion-dominated at radar ranges, fast enough that a
+        /// maneuvering target's lead converges within the engagement geometry's patience
+        /// (the twitch meter's lead jitter + CRR are the tuning authority; the P5 matrix
+        /// the responsiveness check).
+        /// </summary>
+        public const double VelocityTau = 1.5;
+    }
+
+    /// <summary>
     /// The no-escape gate's approximation constants (<see cref="Weapons.MissileKinematics"/>):
     /// the geometry-class quantization bands (the memo key and the canonical inputs share
     /// them - the single source of truth for both), the two-body integration steps, and the

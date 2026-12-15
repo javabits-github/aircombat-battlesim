@@ -21,6 +21,13 @@ namespace AirCombat.Core.Tests;
 /// (The wider G-LOC probe — 15 battles, all three eras, run to battle end — put
 /// the Modern leg at 38 per 100 over a longer window; the meter's tighter
 /// combat-focused window is the higher, more conservative guard.)</para>
+/// <para>Re-pinned after P1 (the track-filter retune, 2026-12-15): the same window
+/// measures CRR 32.29, saturation 18.5%, throttle/AB toggles 18.0/min, state
+/// transitions 0.94/min, lead jitter 78,233 m/s, G-LOC 53.8/100 aircraft-min
+/// (857 aircraft-minutes — the retuned tracks keep more aircraft in the window).
+/// Every axis P1 moves improved (CRR −45%, saturation −16%, toggles −32%,
+/// transitions −9%, jitter −13%); G-LOC is P6's metric and keeps its baseline
+/// ceiling (53.79 sits inside the P0 baseline's noise band).</para>
 /// </summary>
 public class PilotTwitchTests(ITestOutputHelper output)
 {
@@ -52,19 +59,20 @@ public class PilotTwitchTests(ITestOutputHelper output)
         Assert.True(r.GlocPer100AircraftMin <= Ceilings.GlocPer100AircraftMin, $"G-LOC rate {r.GlocPer100AircraftMin:F2}/100 aircraft-min exceeds the pinned ceiling {Ceilings.GlocPer100AircraftMin:F2}");
     }
 
-    /// <summary>The pinned ceilings — the measured baseline plus a few percent of
+    /// <summary>The pinned ceilings — the measured values plus a few percent of
     /// headroom (the metrics are deterministic, so the ceiling is a true upper bound:
     /// a unit that improves the twitch stays under it, one that regresses it fails).
     /// See the class summary for the re-pin rule (measure, then pin; never by hand).
-    /// Baseline: seeds 1000-1002, 8k ticks each, 819 aircraft-minutes (measured
-    /// 2026-12-15, the P0 landing).</summary>
+    /// Current: the P1 measurement — seeds 1000-1002, 8k ticks each, 857
+    /// aircraft-minutes (measured 2026-12-15, the P1 landing; the P0 baseline is in
+    /// the class summary).</summary>
     private static class Ceilings
     {
-        public const double Crr = 60.0; // measured 58.28
-        public const double SaturationPct = 23.0; // measured 22.11
-        public const double ThrottleAbTogglesPerMin = 27.0; // measured 26.27
-        public const double StateTransitionsPerMin = 1.10; // measured 1.036
-        public const double LeadJitterRmsMs = 95_000.0; // measured 90,006
-        public const double GlocPer100AircraftMin = 56.0; // measured 54.08
+        public const double Crr = 34.0; // measured 32.29 (P0 baseline: 58.28)
+        public const double SaturationPct = 19.5; // measured 18.53 (P0: 22.11)
+        public const double ThrottleAbTogglesPerMin = 19.0; // measured 17.98 (P0: 26.27)
+        public const double StateTransitionsPerMin = 1.00; // measured 0.942 (P0: 1.036)
+        public const double LeadJitterRmsMs = 82_000.0; // measured 78,233 (P0: 90,006)
+        public const double GlocPer100AircraftMin = 56.0; // measured 53.79 — P1 does not move G-LOC (P6's metric); keeps the P0-era ceiling
     }
 }

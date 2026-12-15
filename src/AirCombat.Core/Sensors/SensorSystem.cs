@@ -136,15 +136,31 @@ public sealed class Contact
 /// independently every tick; this lightweight constant-velocity tracker (a first-order
 /// approximation of a Kalman filter) yields a stable position and a usable velocity
 /// estimate.
+/// <para><b>The P1 retune.</b> The filter is dt-aware: the position and velocity
+/// <i>time constants</i> (<see cref="Tuning.Tracking"/>), not per-update gains, are the
+/// model, so the same filter behaves the same at any fix cadence. The pre-P1 fixed gains
+/// (position α = 0.5, velocity β = 0.2) were tuned for no particular cadence - at the
+/// sim's 0.1 s tick they passed half of each fix's sensor noise straight into the
+/// position estimate and chased the innovation-derived velocity at an effective ~0.4 s
+/// loop, so at combat ranges the reported velocity was noise-dominated (the pilot
+/// steered on a jumping setpoint - the twitch meter's lead jitter, 90 km/s RMS). The
+/// retuned constants make the estimates motion-dominated. The EW passive-estimate
+/// trackers (MAW/RWR) build their own time constants to keep their pre-P1 behavior -
+/// they are cueing estimators, outside P1's sensor scope.</para>
 /// </summary>
 public sealed class Track
 {
     /// <summary>
-    /// How aggressively the track updates its velocity from position innovations (0..1).
-    /// Lower = steadier but slower to converge; higher = faster but noisier. Sensors use
-    /// the default 0.2; a missile seeker uses a lower value for a steadier lead point.
+    /// The position filter's first-order time constant (s): each fix closes
+    /// <c>gap/(PositionTau + gap)</c> of the innovation.
     /// </summary>
-    private readonly double _velocityGain;
+    private readonly double _positionTau;
+
+    /// <summary>
+    /// The velocity filter's first-order time constant (s): each fix chases the
+    /// innovation-derived velocity at <c>gap/(VelocityTau + gap)</c>.
+    /// </summary>
+    private readonly double _velocityTau;
 
     /// <summary>Smoothed estimated target position (meters).</summary>
     public Vec3 Position;
@@ -182,8 +198,19 @@ public sealed class Track
     /// </summary>
     public double HeldSeconds;
 
-    /// <summary>Create a track with the given velocity smoothing gain (0..1).</summary>
-    public Track(double velocityGain = 0.2) => _velocityGain = velocityGain;
+    /// <summary>
+    /// Create a track with the given filter time constants (seconds). The defaults are
+    /// the sensor track retune (<see cref="Tuning.Tracking"/>); a consumer with a
+    /// deliberately different convergence (the EW passive-estimate trackers) passes its
+    /// own.
+    /// </summary>
+    public Track(
+        double positionTau = Tuning.Tracking.PositionTau,
+        double velocityTau = Tuning.Tracking.VelocityTau)
+    {
+        _positionTau = positionTau;
+        _velocityTau = velocityTau;
+    }
 
     /// <summary>Fold a new raw measurement into the track (predict, then smooth).</summary>
     public void Update(Vec3 measurement, double time)
@@ -208,8 +235,14 @@ public sealed class Track
 
         var predicted = Position + Velocity * gap;
         var innovation = measurement - predicted;
-        Position = predicted + innovation * 0.5;
-        Velocity = Velocity + (innovation / gap) * _velocityGain;
+
+        // P1: the dt-aware first-order gains - the time constants are the model. Each fix
+        // closes gap/(tau + gap) of its innovation: at the 0.1 s tick the sensor defaults
+        // resolve to position α ~ 0.2 and a velocity gain ~ 0.06 (the pre-P1 fixed 0.5 /
+        // 0.2 were noise-dominated at combat ranges). A sparser fix cadence (a bigger
+        // gap) closes proportionally more per fix, so convergence is cadence-independent.
+        Position = predicted + innovation * (gap / (_positionTau + gap));
+        Velocity = Velocity + (innovation / gap) * (gap / (_velocityTau + gap));
     }
 }
 

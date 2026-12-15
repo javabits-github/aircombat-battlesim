@@ -26,7 +26,12 @@ public class KalmanTrackTests
         var center = new Vec3(20_000, 20_000, 8_000);
 
         var kalman = new KalmanTrack(measSigma: 15);
-        var cv = new Track(velocityGain: 0.1);
+        // The CV baseline, at the comparison constants the test has always used: the
+        // pre-P1 filter shape (position α = 0.5, velocity β = 0.1) translated to the
+        // dt-aware time constants at the 0.1 s tick - τ = gap·(1 − gain)/gain: 0.1 s and
+        // 0.1·0.9/0.1 = 0.9 s. (P1 retuned the sensor tracks; this comparison pins that
+        // the adaptive Kalman still beats a plain CV filter on a turn.)
+        var cv = new Track(positionTau: 0.1, velocityTau: 0.9);
 
         var rng = new Random(42);
         var ticks = 100; // 10 s

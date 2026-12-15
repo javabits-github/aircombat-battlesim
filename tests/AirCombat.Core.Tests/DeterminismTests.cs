@@ -231,8 +231,24 @@ public class DeterminismTests
     /// moved. The change is intended (a hit now damages <i>something</i> specific, and the
     /// log names it) and deterministic - the same-seed determinism canary still passes - so
     /// the new golden is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-15 for P1 (pilot smoothing - the track-filter retune): the
+    /// sensor <see cref="Sensors.Track"/> is now a dt-aware first-order filter - the position
+    /// and velocity <b>time constants</b> (0.4 s and 1.5 s, <see cref="Tuning.Tracking"/>),
+    /// not the fixed per-update gains (alpha 0.5 / beta 0.2) that were noise-dominated at the
+    /// 0.1 s tick. Every air target's estimated position/velocity - which every pilot steers
+    /// on, which the envelope gates and gun lead read, and which the data link and the ground
+    /// radars share - is now motion-dominated instead of noise-dominated, so the launch
+    /// timing, the evasion reactions, the merge geometry, and the end state all move, and the
+    /// fingerprint moved. The EW passive-estimate trackers (MAW/RWR) are deliberately
+    /// unchanged - their translated time constants reproduce the old per-tick gains exactly -
+    /// and the missile seekers ride <see cref="Sensors.KalmanTrack"/>, which P1 does not touch.
+    /// The change is intended (the pilot steers on a stable setpoint instead of the sensor
+    /// noise - the twitch meter reads CRR -45%, saturation -16%, toggles -32% on the same
+    /// window) and deterministic - the new law is pure IEEE-754 arithmetic, platform-stable
+    /// like the rest, and the same-seed determinism canary still passes - so the new golden
+    /// is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "cb99fcb59fc28c53dc3559d6f43df01f8ab3b5e5799724018feb238e2c74e430";
+    private const string ModernBattleGolden = "fed2052f70bf47178d0d566b9d20472b5d12b006376ae2fac5d21b7681bf28bd";
 
     [Fact]
     [Trait("Category", "Slow")]

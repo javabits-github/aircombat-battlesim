@@ -40,7 +40,9 @@ public class WeaponCanaryTests
     private const double Tick = 0.1;
 
     /// <summary>
-    /// The seed where both canary shots hit. The pin is intentionally stochastic: the
+    /// The seed where the tail-chase AIM-9X canary hits (the head-on AIM-120D carried the
+    /// same seed until P1 moved its Pk roll's draw off it - it now pins its own seed; see
+    /// its test). The pin is intentionally stochastic: the
     /// terminal Pk roll is part of the flyout, so a model change (the T4.1(b) R-27 motor
     /// fix and SARH illumination gate shifted the RNG stream) can move the seed - and the
     /// T4.3(a) proportional-navigation guidance did again, re-aiming every missile fly-out
@@ -70,10 +72,23 @@ public class WeaponCanaryTests
     {
         // 40 km apart, facing each other, both level at 250 m/s. The acceptance shot:
         // "a 40 km BVR shot against a non-maneuvering target hits".
+        //
+        // Seed history (the class constant is the tail-chase's; this shot carries its own
+        // pin since P1): the fly-out never depended on the seed - every one of the 32
+        // seeds swept (1000-1031) fuzes inside the proximity gate (closest approach
+        // 2.7-11.7 m) - the outcome rides the terminal Pk roll, and P1 (the track-filter
+        // retune, 2026-12-15) shifted the stream it draws on (the retuned tracks ride the
+        // two pilots' decision paths - the target's return fire, the contact pictures
+        // they draw through - which re-times the stream). Seed 1003 flipped to a Miss
+        // (the fuze still fired, ~7 m; the target's return fire then killed the pinned
+        // launcher - the class doc's "the battle can end first" failure mode). The
+        // re-pin (1028) sits mid-run of eight consecutive hitting seeds (1024-1031, all
+        // Kills at t=41 s: the acceptance shot kills the target before its return fire
+        // matters), so the pin rides the fly-out, not a lone stream artifact.
         var (sim, blue, red, type) = BuildCanary(
             blueStart: new Vec3(200_000, 180_000, 9_000), blueHeading: 0.0,
             redStart: new Vec3(200_000, 220_000, 9_000), redHeading: Math.PI,
-            speed: 250.0, weapon: "AIM-120D", maxTicks: 1200);
+            speed: 250.0, weapon: "AIM-120D", maxTicks: 1200, seed: 1028);
         AssertHit(sim, blue, red, type);
     }
 

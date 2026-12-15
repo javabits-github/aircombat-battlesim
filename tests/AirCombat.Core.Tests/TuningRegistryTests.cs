@@ -19,6 +19,18 @@ public class TuningRegistryTests
     }
 
     [Fact]
+    public void The_Tracking_Values_Are_The_P1_Model_Values()
+    {
+        // Pilot smoothing P1 (the track-filter retune): unlike the B3 move, these are
+        // *new* model values - the dt-aware first-order time constants that replace the
+        // fixed per-update gains (α = 0.5, β = 0.2). Editing one is a deliberate model
+        // change: re-run the validation matrix and re-pin the golden (the registry's own
+        // doc). The twitch meter's ceilings are the direct behavioral guard.
+        Assert.Equal(0.4, Tuning.Tracking.PositionTau); // the position lag (α ~ 0.2 at the 0.1 s tick)
+        Assert.Equal(1.5, Tuning.Tracking.VelocityTau); // the velocity lag (mid-band of the 1-2 s candidate range)
+    }
+
+    [Fact]
     public void The_Gate_Values_Are_The_PreB3_Values()
     {
         // The geometry-class quantization bands.

@@ -24,14 +24,22 @@ noise stream stays honest, the golden moves only through the documented re-pin
 path, and anything that changes battle outcomes rides the review plan's epoch
 rules.
 
-**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 next.** The user approved the
+**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed, P2 next.** The user approved the
 plan and the G-LOC fold-in (same day). **P0 (the twitch meter) landed:** the
 baseline is measured and pinned (table under P0) — CRR 58.28, saturation 22.1%,
 throttle/AB toggles 26.3/min, state transitions 1.04/min, lead jitter 90,006 m/s,
-G-LOC 54.1/100 aircraft-min. D1–D5 stand as recommended (no overrides — flag any
-before P1 lands; P0 needed none). D6 recommends leaving the 13 g ceiling alone
-until P2+P6 are measured. The G-LOC findings below came from a per-tick instrumented
-probe over 15 canonical battles (scratch harness, reproducible on request).
+G-LOC 54.1/100 aircraft-min. **P1 (the track-filter retune) landed:** the dt-aware
+first-order filter (`Tuning.Tracking`: position τ 0.4 s, velocity τ 1.5 s — D1a as
+recommended, D5 in scope) moves the same window to CRR 32.29 (−45%), saturation
+18.5% (−16%), toggles 18.0/min (−32%), state transitions 0.94/min (−9%), lead jitter
+78,233 m/s (−13%); the meter's ceilings tightened from the measurement and the golden
+re-pinned. The EW passive-estimate trackers (MAW/RWR) keep their pre-P1 behavior via
+translated time constants — cueing estimators, outside the sensor scope. D1–D5 stand
+as recommended (no overrides). D6 recommends leaving the 13 g ceiling alone until
+P2+P6 are measured. The residual lead jitter (78 km/s — the track is clean now, the
+L3 lead arithmetic still amplifies) schedules **P3** per its own trigger. The G-LOC
+findings below came from a per-tick instrumented probe over 15 canonical battles
+(scratch harness, reproducible on request).
 
 ## Findings (the diagnosis)
 
@@ -247,7 +255,9 @@ track and a bigger diff.
 (c) Both — (a) now, (b) as a follow-up if the meter shows residual lead jitter.
 **Recommendation: (a) first**; escalate to (b) only on evidence. The tuned numbers
 are decided by the meter (P0), not by taste, and pinned in `Tuning`.
-**Status: applied as recommended (a), pending the meter's evidence.**
+**Status: applied as recommended (a) — landed with P1; the meter confirms (CRR −45%,
+saturation −16%, toggles −32%, state transitions −9%, lead jitter −13%). D1b stays
+the fallback if the residual lead jitter survives P2+P3.**
 
 **D2 — Where the control shaping lives (L4).**
 (a) A small stateful collaborator (the `PilotRadio`/`PilotEvasion` pattern —
@@ -348,7 +358,7 @@ so P4's conditional scope stays conditional. G-LOC at 54/100 aircraft-min in the
 combat-focused window (the probe's wider full-battle window measured 38) — the
 meter's tighter window is the conservative guard.
 
-### P1 — Track filter stabilization (L2; D1, D5) — M — **proposed**
+### P1 — Track filter stabilization (L2; D1, D5) — M — **landed**
 
 Retune `Track.Update` (D1a): position α down (~0.2), velocity law dt-aware with a
 time constant in the 1–2 s range — the exact numbers tuned against P0's lead-jitter
@@ -364,6 +374,28 @@ doc comment updated to record the retune and why (the 0.1 s cadence).
   retune isn't enough, D1b (KalmanTrack escalation) is the fallback.
 - **Verification:** fast suite green; golden re-pinned in the same commit;
   `TrackTests`/sensor tests updated; canaries green.
+
+**As landed.** `Tuning.Tracking` gains `PositionTau` 0.4 s + `VelocityTau` 1.5 s
+(mid-band of the 1–2 s candidate range): `Track.Update` is now dt-aware — each fix
+closes `gap/(τ+gap)` of its innovation, so the filter behaves the same at any fix
+cadence (at the 0.1 s tick that is α ≈ 0.2 and a ~3.2× softer velocity gain than the
+old fixed 0.5 / 0.2). The first-fix branch is unchanged. The EW MAW/RWR trackers —
+a third `Track` consumer the plan's blast radius had not named — build their own
+time constants (0.1 s / 7/30 s) that reproduce the old α 0.5 / β 0.3 gains *exactly*
+at the tick cadence: deliberate, they are cueing estimators outside P1's sensor
+scope. `KalmanTrackTests`' CV baseline took the same translation (τ 0.1 s / 0.9 s =
+the old α 0.5 / β 0.1), so the Kalman-beats-CV comparison pins what it always did.
+Measured (same window, 857 aircraft-min): CRR 32.29 (−45%), saturation 18.53%
+(−16%), toggles 17.98/min (−32%), state transitions 0.942/min (−9%), lead jitter
+78,233 m/s (−13%), G-LOC 53.79/100 aircraft-min (unchanged — P6's axis); the meter's
+ceilings tightened from the measurement (34.0 / 19.5 / 19.0 / 1.00 / 82,000 / 56.0).
+Re-pins that rode the commit: the determinism golden; the defender-policy
+cross-check baseline (agreement 8/12 → 7/12 — the AIM-120D tail 25 km now reaches,
+the Pk rolls flip four rows, every gate verdict unchanged since the gate reads true
+state); the head-on canary's seed (1003 → 1028 — the fly-out is intact on all 32
+swept seeds, the terminal Pk roll's draw moved with the retuned tracks riding the
+pilots' decision paths). The residual lead jitter (78 km/s — the track is clean, the
+L3 arithmetic still amplifies) is exactly P3's trigger; D1b stays the fallback.
 
 ### P2 — Pilot control shaping (L4; D2) — M — **proposed**
 
@@ -389,13 +421,20 @@ are (rare, intentionally aggressive; revisit only if the meter shows them).
   tested in isolation (deadband, damping, slew, latch); CRR/saturation/toggle
   meters fall (pinned ceilings tightened in the same commit).
 
-### P3 — Setpoint stabilization (L3) — S — **proposed (may fold into P1)**
+### P3 — Setpoint stabilization (L3) — S — **scheduled — P1 did not fold it in; the meter shows its trigger**
 
 If — and only if — P0's lead-jitter metric still shows a jumping setpoint after
 P1 (i.e. the track is clean but the lead arithmetic itself amplifies): a
 per-pilot first-order low-pass on the intercept point (τ ≈ 0.5–1 s) and a smoothed
 closing speed in `InterceptPoint`. If P1's filter fix cleans the velocity estimate,
 the lead cleans up for free and this unit is dropped — the meter decides.
+
+**Status: the trigger is met.** P1 landed standalone (not folded in) and its
+measurement is exactly the diagnosed split: the track is clean now (CRR −45% — the
+setpoint stopped jumping) but the lead jitter still reads 78,233 m/s RMS (−13%
+only): the L3 arithmetic amplifies the residual estimate noise at BVR ranges. P3
+stays scheduled after P2 per the execution order (shape the loop first, then clean
+the setpoint; the meter re-decides the τ).
 
 - **Verification:** as P1/P2 (golden re-pin, meter ceilings).
 

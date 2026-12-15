@@ -70,6 +70,18 @@ public sealed class ElectronicWarfareSuite
     private Sensors.Track? _mawTrack;
     private Sensors.Track? _rwrTrack;
 
+    // The passive-estimate trackers keep their pre-P1 filter behavior: P1 retuned the
+    // sensor air tracks (Tuning.Tracking), not these cueing estimators - the MAW feeds
+    // the pilot's missile-evasion geometry and the RWR the SAM-site avoidance, and both
+    // want the fast, lightly-smoothed solution a closing threat needs. The old per-update
+    // gains (position α = 0.5, velocity β = 0.3) translate to these first-order time
+    // constants at the 0.1 s tick - τ = gap·(1 − gain)/gain: 0.1·0.5/0.5 = 0.1 s and
+    // 0.1·0.7/0.3 = 7/30 s - so at the tick cadence the filter's per-fix gains are
+    // exactly what they were before the retune. Internal so the test suite pins the
+    // translation itself (TrackFilterTests), not a copy of the literals.
+    internal const double PassiveEstimatePositionTau = 0.1;
+    internal const double PassiveEstimateVelocityTau = 7.0 / 30.0;
+
     /// <summary>
     /// Countermeasures per burst. A real dispenser pops a small burst of flares/chaff, not
     /// a single round, so a burst is a few countermeasures. Internal so the test suite can
@@ -115,7 +127,7 @@ public sealed class ElectronicWarfareSuite
         // threat starts from a fresh fix.
         if (InboundMissile is { } inbound)
         {
-            _mawTrack ??= new Track(velocityGain: 0.3);
+            _mawTrack ??= new Track(PassiveEstimatePositionTau, PassiveEstimateVelocityTau);
             _mawTrack.Update(EstimateInboundMissile(sim, inbound, a), sim.Time);
             InboundMissileEstimate = _mawTrack.Position;
             InboundMissileVelocity = _mawTrack.Velocity;
@@ -154,7 +166,7 @@ public sealed class ElectronicWarfareSuite
             var emitter = sim.GetGroundUnit(gtId);
             if (emitter is { Alive: true })
             {
-                _rwrTrack ??= new Track(velocityGain: 0.3);
+                _rwrTrack ??= new Track(PassiveEstimatePositionTau, PassiveEstimateVelocityTau);
                 _rwrTrack.Update(EstimateGroundEmitter(sim, emitter, a), sim.Time);
                 GroundRwrEstimate = _rwrTrack.Position;
             }

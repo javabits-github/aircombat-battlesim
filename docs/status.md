@@ -110,7 +110,11 @@ decision).
 - **Honest sensing, end to end.** Pilots act only on `Aircraft.Contacts` (own sensors +
   data-link shares); RWR reads `OwnContacts`. Air radars (`Sensors/RadarPhysics`) and IR
   (`Sensors/IrPhysics`) with Kalman tracking (`Sensors/KalmanTrack`); the squadron data
-  link shares tracks. No god view anywhere.
+  link shares tracks. No god view anywhere. The shared `Sensors.Track` (the air + the
+  ground-radar air tracks) is a dt-aware first-order filter — position/velocity time
+  constants 0.4 s / 1.5 s (`Tuning.Tracking`, pilot smoothing P1) — motion-dominated
+  estimates where the pre-P1 fixed per-tick gains were noise-dominated (the twitch
+  meter: CRR −45%, lead jitter −13% on the same window).
 - **Identification & ROE (I3, landed — opt-in).** With the IFF model on (`Scenario.Iff`,
   default off), every contact also carries the **identification** the observer derives —
   `SensorSystem.Identify`, a pure, RNG-free, sensor-source-independent function of the
@@ -952,6 +956,13 @@ each marked as such; `TuningRegistryTests` pins the values:
   π/75 needs n = 1.32 and holds 198–200 m/s through the whole 75 s turn). Editing one
   re-runs the validation matrix if the scenarios field tankers; the golden is unaffected
   today (no canonical scenario fields them).
+- `Tracking.*` — the air-track filter's time constants (pilot smoothing P1; **new model
+  values**, not B3 moves): `PositionTau` 0.4 s + `VelocityTau` 1.5 s — the dt-aware
+  first-order gains of `Sensors.Track` (each fix closes `gap/(τ+gap)` of its innovation,
+  so convergence is cadence-independent) replace the fixed per-update gains (α 0.5 /
+  β 0.2) that were noise-dominated at the 0.1 s tick. The EW passive-estimate trackers
+  (MAW/RWR) pass their own translated constants and keep the pre-P1 behavior. Editing one
+  re-runs the validation matrix and re-pins the golden.
 
 Constants that live with one mechanism stay there, documented in place: the flight
 model's, `GuidanceLaw`'s (N = 4, floor 0.05), the B2-era pilot collaborators'.
