@@ -3,6 +3,38 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Track A — cockpit audio: the engine bed revoiced (modern jet + era-correct props)** (2026-12-14).
+      The cockpit-realism plan's first track (`docs/cockpit-realism-plan.md`, A1–A3 landed
+      `40766f3` / `8b8cc2c` / `826a10f`). The WWII feel had a precise diagnosis: the single
+      `WaveformSynth.Engine` bed was a pure 110 Hz triangle+saw hum with ±0.5-semitone pitch across
+      the whole throttle range — no spool-up, nothing above ~500 Hz (exactly a piston drone's
+      timbre). The fix, shared-first: **`EngineRoar`** (deterministic noise low-passed into a
+      ~50–250 Hz rumble + a 4 Hz combustion-instability wobble; looped via a tail-into-head
+      crossfade — no silence dip at the seam) + **`EngineWhine`** (~2 kHz blade-passing harmonic
+      stack, zero-phase harmonics so the one-cycle buffer closes on zero, fast AM buzz — the
+      turbine character), both peak-normalized so the bed balance is the weights' job; and
+      **`EngineProp`** (D3 — the old hum's timbre descendant: a 100 Hz saw/triangle body over a
+      50 Hz sub + a deep ~12 Hz amplitude chop baked into the timbre — the putt-putt — + exhaust
+      roughness). **The selection was free:** `AircraftModel.Propeller` (added with T4.2a) already
+      splits the roster 8 props / 28 jets — `CockpitGame.LaunchBattle` reads the player's airframe's
+      existing field at battle start: zero new data, zero Core changes. The bridge (`CockpitAudio`)
+      loads all three beds and drives two curve sets: jets — roar rate 0.85→1.25 / gain 0.15→0.9 +
+      the AB roar boost (D2, gain-only first pass), whine rate 0.7→1.6 (the steeper curve — it
+      scales with RPM while the roar doesn't) / gain faint-idle → prominent-power; props — the
+      single bed, rate 0.85→1.35 / gain 0.2→0.95, no AB branch (the era-appropriate flight model
+      never lights the AB cue for a prop). `CockpitAudioLayer.Engine` splits into the three (all
+      looped; the mixer's loop machinery is generic and untouched); the old `Engine` synth is
+      retired. The tests pin the spectral character — the whine's dominant frequency > 1 kHz (the
+      explicit "not a WWII hum" pin, read off a looped buffer's zero-crossing rate), the roar/prop
+      keep ≥ 75% / ≥ 60% of their energy below 500 Hz (a one-pole analysis filter — ZCR proved the
+      wrong proxy on filtered noise: the residual ripple overstates it), and the prop's windowed-RMS
+      swing (window inside one chop period) proves the chop is really in there. **Verification:**
+      build 0 warnings; Frontend.Shared 241 → 247 (6 new); Core 1,123 + MapGen 37 green; the
+      Terminal + Web test legs are red on this host for an environmental reason (Smart App Control
+      blocks loading freshly rebuilt unsigned test assemblies — `0x800711C7`, fails identically on
+      the clean tree; CI's clean runner is the gate). **Hand-verification (the user's), both eras:**
+      the throttle sweep in a modern jet (spool audible, AB lands as a deeper roar) + the chug in a
+      Zero or Bf 109. No Core code touched: the golden holds by construction.
 - [x] **W6 — Windows cockpit interior: first-person view, chase ↔ cockpit switchable** (2026-12-14).
       The M5b analogue, shared library first per the two-consumer rule (13 new tests, 228 → 241
       project total): `JetBasis` + `JetAttitude.FromAngles` — the jet's attitude basis lifted out

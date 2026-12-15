@@ -185,15 +185,16 @@ it per the W6 convention).
 
 ## Cockpit realism (2026-12-14)
 
-- [ ] **The cockpit realism plan** — [`docs/cockpit-realism-plan.md`](docs/cockpit-realism-plan.md):
-      Track A (audio: the engine bed revoiced — modern-jet roar + whine pair, plus an
-      era-correct prop bed selected off the airframe's existing `Propeller` field; the
-      "WWII feel" diagnosis: a pure 110 Hz hum with ±0.5-semitone pitch), Track B
-      (graphics tier 1: sun + normals, MSAA, fog, sky gradient, terrain water/snow),
-      Track C (tier 2 geometry — deferred, gated on flying B). Frontend-only — the
-      golden holds by construction; shaders/textures explicitly out of scope. D1–D6:
-      D3 resolved (props in, via the existing field); the rest carry recommendations —
-      start at the plan's decision points.
+- [x] **Track A — the engine bed revoice** (landed 2026-12-14: `40766f3` + `8b8cc2c` + `826a10f`):
+      `EngineRoar` + `EngineWhine` (the jet pair — the whine's dominant frequency > 1 kHz is the
+      "not a WWII hum" pin) + `EngineProp` (the era-correct bed, selected off the airframe's
+      existing `Propeller` field — D3), per-airframe at battle start; the old 110 Hz `Engine` hum
+      is retired. Frontend.Shared 241 → 247. **The hand-verification is the user's:** the throttle
+      sweep in a modern jet (spool audible, AB lands as a deeper roar) + the chug in a Zero/Bf 109.
+- [ ] **Track B — graphics tier 1** (next: sun + per-vertex normals, MSAA, vertex-color fog, sky
+      gradient + sun disk, terrain water/snow — all renderer-internal in `View3D`/`CockpitGame`).
+      D4–D6 still carry recommendations, unconfirmed — start at the plan's decision points.
+      Track C (tier 2 geometry) stays deferred, gated on flying B.
 
 ## Code review findings (2026-11-17)
 > Full-project review (physics, AI, sensors, EW, ground, weapons, battle core, terminal, tests,

@@ -11,6 +11,10 @@ The tracks are independent and touch disjoint files; Track A lands first (it's
 the active complaint, it's contained, and it's CI-coverable), Track B second,
 Track C gated on flying Track B.
 
+**Status (2026-12-14): Track A landed** — A1 `40766f3`, A2 `8b8cc2c`, A3
+`826a10f`; A4's docs land with this edit, its hand-verification is the user's.
+Track B is next; D4–D6 still carry recommendations, unconfirmed.
+
 ## Findings (the diagnosis)
 
 ### Audio — why it sounds WWII
@@ -77,11 +81,14 @@ The engine bed is the whole story; every other cue is era-neutral:
   spool-up feel (the whine scales ~linearly with RPM while the roar scales
   less; the whine fades in with power). The mixer already models looped layers
   generically (per-layer rate + gain), so (b) costs an enum extension + bridge
-  curves, nothing structural. **Recommend (b).**
+  curves, nothing structural. **Recommend (b).** *Applied as recommended —
+  landed (A1/A3): two loop layers, independent rate + gain curves.*
 - **D2 — Afterburner treatment.** Gain-only boost on the roar (+ a slight rate
   deepening) vs a third "AB crackle" layer. **Recommend gain-only first; add a
   crackle layer only if the AB feels flat by ear** (one more loop buffer + one
-  more enum member if so).
+  more enum member if so). *Applied as recommended — landed (A3): a gain-only
+  roar boost (+0.25, clamped); no rate deepening in the first pass — if the AB
+  feels flat by ear, the crackle layer (or a rate dip) is the follow-up.*
 - **D3 — A prop bed for WWII airframes.** The roster spans 8 WWII props + 8
   cold-war jets + 20 modern; a jet bed under a Zero is as anachronistic as a
   prop bed under an F-16. **Resolved 2026-12-14 (user: yes) — and better than
@@ -113,7 +120,7 @@ The engine bed is the whole story; every other cue is era-neutral:
 
 ## Track A — Audio: the engine bed — modern jet + era-correct props (shared-first; M, low risk)
 
-### A1 — The synth: jet roar + whine (`WaveformSynth`) — S
+### A1 — The synth: jet roar + whine (`WaveformSynth`) — S — **landed 2026-12-14 (`40766f3`)**
 
 Two new loop buffers replacing `Engine` (retired as the *jet* bed — both
 callers are in-repo; its timbre lives on in the prop bed, A2):
@@ -133,7 +140,18 @@ callers are in-repo; its timbre lives on in the prop bed, A2):
   frequency (zero-crossing rate ≈ 2·f/sampleRate), and the whine's dominant
   frequency is **> 1 kHz** — the explicit "not a WWII hum" pin.
 
-### A2 — The synth: the prop bed (`WaveformSynth`) — S
+*As landed:* the noise beds loop via a **tail-into-head crossfade** (generate
+count+fade samples, crossfade the extra tail into the head) rather than the
+edge-fade helper — a fade-to-zero edge throbs once per loop on a loud bed. And
+the roar's spectral pin is a one-pole analysis filter's **low-band energy
+fraction** (≥ 75% below 500 Hz), not a zero-crossing rate: ZCR is a tone proxy
+only — on filtered noise the residual ripple (loud after peak-normalization)
+overstates it (the measured "equivalent tone" read ~1.5 kHz on a 140 Hz bed).
+The whine's pin stays ZCR-based (a clean tone's crossings are exact): looped
+16×, the dominant frequency reads ≈ 1.9 kHz, pinned to > 1 kHz. Both beds
+peak-normalize, so the bed balance is the mix weights' job, not the filters'.
+
+### A2 — The synth: the prop bed (`WaveformSynth`) — S — **landed 2026-12-14 (`8b8cc2c`)**
 
 - **`EngineProp(sampleRate, seed)`** — the WWII piston + prop character, baked
   into one loop buffer (the chop is timbre, not a playback parameter): the
@@ -146,7 +164,13 @@ callers are in-repo; its timbre lives on in the prop bed, A2):
   across its length (the AM is really in there), and the spectrum stays
   low-dominant (a prop, not a whine).
 
-### A3 — The layers + per-airframe selection (`CockpitAudioLayer`, `CockpitAudio`) — S–M
+*As landed:* the chop envelope is a sin-squared at 12 Hz spanning 0.2..1.0 (a
+deep putt-putt; whole chop cycles per second, so the loop stays seamless), and
+the chop pin's analysis window is **20 ms — well inside one ~83 ms chop
+period** (a 40 ms window would average half the envelope away and read no
+chop); the low-dominance pin is the A1 low-band energy fraction, ≥ 60%.
+
+### A3 — The layers + per-airframe selection (`CockpitAudioLayer`, `CockpitAudio`) — S–M — **landed 2026-12-14 (`826a10f`)**
 
 - **`CockpitAudioLayer.Engine` splits into `EngineRoar` + `EngineWhine` +
   `EngineProp`** (all looped; `IsLoopLayer` updated; `CockpitMixer` itself is
@@ -167,7 +191,12 @@ callers are in-repo; its timbre lives on in the prop bed, A2):
 - **Tests (`CockpitMixerTests`):** the new layers enforce the loop kind; the
   existing loop/one-shot contract is unchanged.
 
-### A4 — Docs + hand-verification — XS
+*As landed:* the selection hook is `CockpitAudio.SetEngineClass`, called from
+`CockpitGame.LaunchBattle` with `_battle.PlayerJet.Model.Propeller`; the AB
+boost is the +0.25 gain constant (D2); the curve constants are named consts in
+`CockpitAudio` (the tuning knobs the hand-verification finalizes by ear).
+
+### A4 — Docs + hand-verification — XS — **docs landed 2026-12-14; hand-verification is the user's**
 
 CHANGELOG, `docs/status.md`, `frontend-shared-core.md` (the audio section),
 AGENTS.md (the shared-library row's synth description), this plan marked.
@@ -177,9 +206,16 @@ growing), the AB should land as a deeper roar, and the RWR/wind layers should
 still sit correctly on top; (2) a WWII scenario (the Zero or Bf 109) — the
 chug should read as a prop, distinct from the jet bed.
 
-**Verification:** build 0 warnings; fast suite green (+~14 tests across the
-two synths + the layer contract); no Core code touched — the golden holds by
-construction.
+*As landed:* AGENTS.md needed no change — its shared-library row describes the
+synth era-neutrally ("synthesis"), still accurate.
+
+**Verification (as landed):** build 0 warnings; **+6 tests** (Frontend.Shared
+241 → 247 — the character pins came out leaner than the estimate: determinism
++ length + spectral character per bed, one loop-kind test for the trio); Core
+1,123 + MapGen 37 green; the Terminal + Web test legs are **host-blocked**
+(Smart App Control `0x800711C7` on freshly rebuilt unsigned assemblies —
+environmental, fails identically on the clean tree; CI's clean runner is the
+gate). No Core code touched — the golden holds by construction.
 
 ## Track B — Graphics tier 1: lighting + atmosphere (renderer-internal; M, medium risk)
 

@@ -436,6 +436,21 @@ screen grew an audio output picker (menu `O` / gamepad `B`; `audio.json` beside 
 a device that dies mid-flight is rebuilt chosen→default, and no endpoint at all = a silent
 flight, not a crash. Fast suite 1,554 green; build 0 warnings; no Core code touched.
 
+**The revoice (landed 2026-12-14 — Track A of the cockpit-realism plan): the engine bed.** The
+WWII feel had a precise diagnosis: the single `WaveformSynth.Engine` bed was a pure 110 Hz
+triangle+saw hum with ±0.5-semitone pitch across the whole throttle — no spool, nothing above
+~500 Hz. It's retired for three shared synths: `EngineRoar` (low-passed noise rumble + a 4 Hz
+combustion wobble, crossfade-looped), `EngineWhine` (~2 kHz blade-passing stack — the turbine
+character; the tests pin its dominant frequency > 1 kHz, the explicit "not a WWII hum" pin), and
+`EngineProp` (the old hum's descendant: a 100 Hz drone + a baked-in ~12 Hz prop chop — D3's
+era-correct bed). `CockpitAudioLayer` splits `Engine` into the three; the bridge picks per airframe
+off the existing `AircraftModel.Propeller` field at battle start (8 props / 28 jets — zero new
+data, zero Core changes); jets spool the whine steeper than the roar (rate 0.7→1.6 vs 0.85→1.25)
+with a gain-only AB roar boost (D2), props ride one RPM curve (no AB branch). Frontend.Shared
+241 → 247; build 0 warnings; no Core code touched — the golden holds by construction. The
+throttle-sweep + prop-chug hand-verification is the user's (SAC blocks the runtime here; the
+Terminal + Web test legs are host-blocked too — CI is the gate).
+
 ## Windows cockpit 3D chase view (W4, landed)
 
 The fourth unit of the Windows cockpit track (`windows-cockpit-takeover.md`, 2026-12-14) —
