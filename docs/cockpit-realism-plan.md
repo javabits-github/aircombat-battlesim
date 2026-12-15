@@ -1,0 +1,246 @@
+# Cockpit realism plan (graphics + audio, 2026-12-14)
+
+The first flight of the W1–W6 cockpit surfaced two felt gaps: the 3D picture
+reads **flat** (unlit vertex colors, no anti-aliasing, no atmosphere), and the
+audio reads **WWII-era** in a modern jet. This plan closes both, in repo
+discipline: frontend-only (the golden holds by construction), no new
+dependencies, no content builds, shared-first where the math is shared, and
+hand-verification on real hardware for anything a host can't run (SAC).
+
+The tracks are independent and touch disjoint files; Track A lands first (it's
+the active complaint, it's contained, and it's CI-coverable), Track B second,
+Track C gated on flying Track B.
+
+## Findings (the diagnosis)
+
+### Audio — why it sounds WWII
+
+The engine bed is the whole story; every other cue is era-neutral:
+
+- **`WaveformSynth.Engine` is a pure 110 Hz triangle+saw "warm hum"** — one
+  clean low harmonic series, no noise component, nothing above ~500 Hz. That
+  timbre is a piston/radial drone. A modern turbofan is a **broadband low roar**
+  (combustion + exhaust noise, ~50–250 Hz) **plus a high turbine whine**
+  (blade-passing frequency, ~1–4 kHz). The current bed has neither character.
+- **The pitch range is ±0.5 semitones across full throttle**
+  (`CockpitAudio.MinEnginePitch`/`MaxEnginePitch`) — the bed is effectively
+  constant-pitched. A real spool-up is a several-fold frequency rise, and the
+  whine's *prominence* grows with power (compressor tip speed drives both the
+  blade-passing frequency and its amplitude).
+- **Afterburner is +0.12 gain** — barely audible. A real AB is a dramatic deep
+  roar + crackle.
+- The wind hiss, gun crack, explosion, launch whoosh, and radio blip all read
+  fine for any era — **the engine bed is the sole culprit**.
+
+### Graphics — why it reads flat
+
+- **Unlit:** `BasicEffect` runs `LightingEnabled = false`; every surface is one
+  baked `Scale(color, shade)` float. No light direction → no volume; terrain
+  slopes and jet panels read as paper cutouts.
+- **No MSAA:** no anti-aliasing anywhere — every terrain edge, jet silhouette,
+  and canopy strut is a staircase. Usually the loudest "unfinished" cue.
+- **No atmospheric depth cueing:** only the terrain patch's outer ring fades
+  into haze; jets at 10 km render at full contrast against the sky.
+- **Flat sky:** a single `SkyColor` clear, no gradient, no horizon band.
+- **Boxy geometry:** the player jet is ~48 vertices of boxes; the cockpit is 18
+  flat quads (Track C's territory — not this plan's first pass).
+
+## Principles (what doesn't move)
+
+- **No Core code touched** — both tracks are frontend-only; the golden is
+  byte-identical by construction, no re-pin.
+- **No new NuGet dependencies** — MonoGame + NAudio already ship in the
+  Windows project; everything below builds on what's there.
+- **No content builds, no textures** — `BasicEffect` stays. Custom HLSL
+  shaders and real textures are **explicitly out of scope** (they break the
+  no-asset-pipeline convention the W4/W6 renderer was scoped under — a separate
+  decision, see Track C's footer).
+- **Shared-first, two-consumer rule** — the audio work lands in
+  `AirCombat.Frontend.Shared` (synth + mixer contract, CI-tested once); the
+  Windows bridge stays thin glue. The graphics work is renderer-internal
+  (`View3D` is Windows-only; the web viewer's SVG renderer is untouched).
+- **Honest sensing holds at the pixel level** — lighting and fog are physical
+  effects, not information; contact darts and labels stay strictly the
+  sensor's picture.
+- **Verification precedent (W1–W6):** build 0 warnings + fast suite green +
+  hand-verification on real hardware (this host's SAC blocks freshly built
+  exes — the platform half is compile-verified, the feel is yours to judge).
+
+## Decision points
+
+- **D1 — Engine-bed shape.** (a) Rebuild the single `Engine` buffer as a
+  multi-component timbre (roar + whine baked together), pitched on the one
+  rate axis; (b) split into **two loop layers** — `EngineRoar` (low-passed
+  noise) + `EngineWhine` (blade-passing tone) — each with its own rate + gain
+  curve. (a) cannot vary the components' relative prominence: resampling
+  scales the whole spectrum proportionally. (b) is the only way to get a real
+  spool-up feel (the whine scales ~linearly with RPM while the roar scales
+  less; the whine fades in with power). The mixer already models looped layers
+  generically (per-layer rate + gain), so (b) costs an enum extension + bridge
+  curves, nothing structural. **Recommend (b).**
+- **D2 — Afterburner treatment.** Gain-only boost on the roar (+ a slight rate
+  deepening) vs a third "AB crackle" layer. **Recommend gain-only first; add a
+  crackle layer only if the AB feels flat by ear** (one more loop buffer + one
+  more enum member if so).
+- **D3 — A prop bed for WWII airframes.** The roster spans 8 WWII props + 8
+  cold-war jets + 20 modern; a jet bed under a Zero is as anachronistic as a
+  prop bed under an F-16. (a) Defer — jet bed only (this plan); (b) a
+  platform-side era-hint table (airframe name → prop/jet), the bridge loads the
+  matching bed at battle start — zero Core changes; (c) an optional
+  `engineClass` field on the `AircraftModel` JSON schema (data-driven, but
+  touches Core data). **Recommend (a) here; (b) is the natural follow-up unit
+  if you want era-correct props later** — (c) only if the hint table proves
+  brittle.
+- **D4 — MSAA + device reset.** 4× via `PresentationParameters.MultiSampleCount`;
+  W5's `ApplyChanges` (TV toggle, menu↔flight) recreates the back buffer — GPU
+  buffers may be invalidated on a device reset. **Recommend: implement, then
+  hand-verify the TV toggle with MSAA on; fall back to `PreferMultiSampling`
+  or drop MSAA if the reset interaction is unstable.** (`View3D` may gain a
+  rebuild hook — the buffers are already all rebuildable from their source
+  data.)
+- **D5 — Terrain water/snow placement.** `TerrainPalette` is **shared** — the
+  web viewer rides it byte-identical and its tests pin the output. (a)
+  Windows-side modulation in `View3D` on top of the sampled palette color — no
+  shared change, web untouched; (b) a shared palette change (the web viewer
+  changes too + its pins re-pinned). **Recommend (a)** — the web viewer is a
+  stylized isometric map; water/snow there is a separate conversation.
+- **D6 — Track C now or after hand-verification.** **Recommend after:** fly
+  Track B first, then decide whether the geometry work is wanted (or whether
+  different knobs — sun angle, fog density, palette — get most of the way).
+
+## Track A — Audio: the modern-jet engine bed (shared-first; S–M, low risk)
+
+### A1 — The synth: roar + whine (`WaveformSynth`) — S
+
+Two new loop buffers replacing `Engine` (retired — both callers are in-repo):
+
+- **`EngineRoar(sampleRate, seed)`** — the low body: deterministic LCG white
+  noise (the `Wind` pattern) low-passed into a ~50–250 Hz rumble, with a slow
+  amplitude undulation (combustion instability texture, a few Hz). Loopable via
+  the existing edge-fade helper.
+- **`EngineWhine(sampleRate, frequencyHz ≈ 2000)`** the turbine character:
+  the blade-passing tone — fundamental + a quiet higher harmonic, slight
+  amplitude modulation for the "buzz". One loopable cycle (the `Engine`
+  pattern's mechanics, different timbre).
+- **Tests (`WaveformSynthTests`):** determinism, non-silence, loop lengths,
+  bounded samples — plus the **spectral-character pins** that keep this from
+  regressing back to a hum: the roar is low-frequency-dominant (low
+  zero-crossing rate), the whine's energy concentrates near its native
+  frequency (zero-crossing rate ≈ 2·f/sampleRate), and the whine's dominant
+  frequency is **> 1 kHz** — the explicit "not a WWII hum" pin.
+
+### A2 — The layers: enum + bridge curves (`CockpitAudioLayer`, `CockpitAudio`) — S–M
+
+- **`CockpitAudioLayer.Engine` splits into `EngineRoar` + `EngineWhine`**
+  (both looped; `IsLoopLayer` updated; `CockpitMixer` itself is unchanged —
+  the loop machinery is generic). `CockpitCues` / `CockpitCueMapper`:
+  unchanged — `EngineThrottle` + `Afterburner` already carry everything the
+  curves need.
+- **`CockpitAudio`:** the ctor loads both buffers; `ApplyEngine` drives them
+  on two curves — roar: rate ≈ 0.85 → 1.25, gain 0.15 → 0.9 (+ the AB boost,
+  D2); whine: rate ≈ 0.7 → 1.6 (the steeper curve — the whine scales with RPM
+  while the roar doesn't), gain faint at idle → prominent at power. The exact
+  constants are tuning knobs, finalized by ear on real hardware (the plan's
+  hand-verification step).
+- **Tests (`CockpitMixerTests`):** the new layers enforce the loop kind; the
+  existing loop/one-shot contract is unchanged.
+
+### A3 — Docs + hand-verification — XS
+
+CHANGELOG, `docs/status.md`, `frontend-shared-core.md` (the audio section),
+AGENTS.md (the shared-library row's synth description), this plan marked.
+**Hand-verification (yours):** idle → takeoff → AB sweep on the throttle —
+the spool should be audible (whine rising and growing), the AB should land as
+a deeper roar, and the RWR/wind layers should still sit correctly on top.
+
+**Verification:** build 0 warnings; fast suite green (+~10 tests); no Core
+code touched — the golden holds by construction.
+
+## Track B — Graphics tier 1: lighting + atmosphere (renderer-internal; M, medium risk)
+
+All of it lives in `View3D.cs` + a line or two in `CockpitGame.cs`. The shared
+library, the sim, the HUD, and the web viewer are untouched.
+
+### B1 — Normals + the sun (`BasicEffect` lighting) — M
+
+- Terrain normals from finite differences of `HeightAt` (the same bilinear
+  math the physics rides); jet + cockpit face normals (flat quads — trivial).
+- Buffers move `VertexPositionColor` → `VertexPositionNormalColor`;
+  `EnableDefaultLighting()` + one `DirectionalLight0` (a fixed sun — direction
+  and color are named constants, the tuning knobs) + `AmbientLightColor`.
+- **Cockpit mode:** a point light at the eye (BasicEffect carries one) — the
+  interior reads without the sun; the sun still shapes the terrain through the
+  canopy.
+- Result: slopes catch light and shadow, jets get volume, the scene stops
+  reading as cutouts. This is the biggest single realism jump available.
+
+### B2 — MSAA (D4) — XS
+
+`PresentationParameters.MultiSampleCount = 4` (the supported count falls back
+gracefully), applied through the existing `ApplyChanges` paths. The
+device-reset interaction (W5's TV toggle) is the risk — `View3D` gains a
+rebuild hook if needed (all its buffers are rebuildable from source data).
+
+### B3 — Fog baked into vertex colors — S
+
+Distance → `SkyColor` lerp in every per-frame builder (terrain patch, jet +
+darts, streaks): the patch's existing rim-haze extends to everything, so
+distant jets melt into the horizon instead of popping at full contrast.
+Caveat noted honestly: BasicEffect has no fog stage, so fog is modulated by
+the lighting — with a gentle sun that's invisible. The cockpit interior is
+exempt (it sits < 2 m from the eye).
+
+### B4 — Sky gradient + sun disk — S
+
+A zenith→horizon gradient dome (a few triangles, vertex colors, drawn first)
+replaces the flat clear; an optional sun disk aligned with B1's sun direction.
+The horizon line finally reads.
+
+### B5 — Terrain character (D5) — S
+
+Windows-side modulation in `View3D` on top of the sampled `TerrainPalette`
+color: water tint below sea level, snow desaturation at high elevation.
+Islands read as islands, mountains read as mountains — with the shared palette
+(and the web viewer) untouched.
+
+### B6 — Docs + hand-verification — XS
+
+Same doc set as A3. **Hand-verification (yours):** chase + cockpit + TV split
+(MSAA + the reset interaction), terrain character visible on a heightmap map,
+the sun angle/fog density judged by eye (they're named constants).
+
+**Verification:** build 0 warnings; fast suite green; the renderer stands
+compile-verified per the W1–W6 precedent (no Windows test project exists —
+pure helpers like normal-from-heights could gain a test home if one ever
+wants it, but the precedent is compile + hand). Honest sensing untouched.
+
+## Track C — Graphics tier 2: geometry (deferred; L, optional — gated on B + hand-verification, D6)
+
+- **C1 — Sculpted player jet:** tapered fuselage cross-sections, swept
+  dihedral wings, twin tails, canopy bubble. Cheap in practice — only the
+  *player* jet gets the full model (contacts stay 18 m darts), and only in
+  chase view.
+- **C2 — Cockpit detail:** thicker canopy frame, throttle quadrant, instrument
+  bezels, a faint MFD glow pulse.
+- **C3 — Plumes:** afterburner quads behind the player jet + a contrail ribbon
+  from renderer-local position history.
+
+**Out of scope (a separate decision, not this plan):** custom HLSL shaders
+(per-pixel lighting, atmospheric scattering) and textures (real aircraft /
+terrain imagery) — both break the no-content-builds convention and would need
+a deliberate scope change. The one texture-adjacent idea that stays
+convention-clean is **code-generated procedural textures** (noise-based detail
+generated at startup — deterministic, no pipeline, no assets); revisit only if
+tiers 1+2 prove insufficient. Photorealism (DCS-class) is not this
+codebase's shape — the honest ceiling here is "good stylized".
+
+## Execution order
+
+**A1 → A2 → A3** (audio first — the active complaint, contained, CI-coverable)
+**→ B1 → B2 → B3 → B4 → B5 → B6** (graphics) **→ hand-verify → C?** (D6).
+
+A and B touch disjoint files and could land in either order or in parallel;
+sequential keeps the hand-verification attributable — change the audio, fly;
+change the graphics, fly. Each unit lands with its docs in the same commit
+(the repo's done criterion), and the golden holds by construction throughout
+(no Core code in any unit).

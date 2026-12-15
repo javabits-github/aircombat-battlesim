@@ -183,6 +183,16 @@ it per the W6 convention).
 - [x] **Backfill the Tier-4 exit CHANGELOG entries** (`bb98279`–`5119c3a` — done 2026-12-09: one
       backfilled entry, per-commit sub-bullets from the commit log + the W6 baseline summary)
 
+## Cockpit realism (2026-12-14)
+
+- [ ] **The cockpit realism plan** — [`docs/cockpit-realism-plan.md`](docs/cockpit-realism-plan.md):
+      Track A (audio: the engine bed revoiced as a modern-jet roar + whine pair — the
+      "WWII feel" diagnosis: a pure 110 Hz hum with ±0.5-semitone pitch), Track B
+      (graphics tier 1: sun + normals, MSAA, fog, sky gradient, terrain water/snow),
+      Track C (tier 2 geometry — deferred, gated on flying B). Frontend-only — the
+      golden holds by construction; shaders/textures explicitly out of scope. Start at
+      the plan's decision points (D1–D6).
+
 ## Code review findings (2026-11-17)
 > Full-project review (physics, AI, sensors, EW, ground, weapons, battle core, terminal, tests,
 data). Work top-down by severity. Labels: **H** = high, **M** = medium, **L** = low, **X** = latent
