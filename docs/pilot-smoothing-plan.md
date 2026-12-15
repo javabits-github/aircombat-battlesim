@@ -11,14 +11,24 @@ deadband chasing it. The airframe then faithfully reproduces the jitter: nose
 whips side to side in pursuit and evade, thrust pops at range boundaries, altitude
 wobbles.
 
-This plan fixes the chain in order — measure first, then filter, then shape, then
-(the least likely need) de-chatter the decisions — in repo discipline: the sim core
-stays synchronous and dependency-free, the noise stream stays honest, the golden
-moves only through the documented re-pin path, and anything that changes battle
-outcomes rides the review plan's epoch rules.
+The same day's follow-up question — *why do pilots trigger G-LOC so often?* —
+turned out to be the **same disease measured on the other axis**: the saturated
+control loop is also what flies the jets into their G-LOC thresholds, and the
+pilot has no behavior that manages G. Both complaints are one root chain; this
+plan now carries both fixes.
 
-**Status (2026-12-15): proposed — not started.** Awaiting the user's call on the
-decision points below (D1–D5). No unit has landed; no hash exists yet.
+This plan fixes the chain in order — measure first, then filter, then shape, then
+(the least likely need) de-chatter the decisions, then teach the pilot to manage
+G — in repo discipline: the sim core stays synchronous and dependency-free, the
+noise stream stays honest, the golden moves only through the documented re-pin
+path, and anything that changes battle outcomes rides the review plan's epoch
+rules.
+
+**Status (2026-12-15): in progress — P0 building.** The user approved the plan and
+the G-LOC fold-in (same day). D1–D5 stand as recommended (no overrides — flag any
+before P1 lands; P0 needs none). D6 recommends leaving the 13 g ceiling alone
+until P2+P6 are measured. The G-LOC findings below came from a per-tick instrumented
+probe over 15 canonical battles (scratch harness, reproducible on request).
 
 ## Findings (the diagnosis)
 
@@ -132,6 +142,57 @@ survives (the error still flips sign), and the pilot loses responsiveness it
 shouldn't give up. The fix is two-sided: **give the controller a stable setpoint**
 (L2/L3) **and damp the loop** (L4). Both, or neither.
 
+### The G-LOC epidemic — the same root, seen from the G side (2026-12-15 follow-up)
+
+The follow-up question (*why do pilots trigger G-LOC so often? a good pilot would
+try to avoid it*) turned out to be the same chain measured on the G axis. A
+per-tick instrumented probe over 15 canonical battles (Modern / WWII / Cold War,
+seeds 1000–1004) found:
+
+| Metric | Value |
+|---|---|
+| Blackout events | **1,330** across 15 battles (~89 per Modern battle) |
+| Aircraft that blacked out ≥1× | **165/280 (59%)** |
+| Rate | 38 blackouts per 100 aircraft-minutes |
+| Airborne ticks above 9 g / 11 g | **7.5% / 6.2%** (max g seen: 13.0 = the structural cap) |
+| Airborne ticks above 80° bank | 11.3% |
+| Blackout : recovery events | 1330 : 1329 — pilots cycle **in and out of consciousness** |
+
+Era split: Modern jets 142–278 blackouts/battle, Cold War jets 35–101, WWII props
+only 3–6 (the lower-energy regime barely reaches the threshold). Where the
+over-threshold G goes (ticks with g above the pilot's own 7–9 g threshold):
+**Engage 42%, Attack 17%, Inbound/Reform/Rtb/Loiter 37%, Evade only 3%** — the
+snaking is not defensive flying; it is the navigation paths saturating.
+
+The mechanism, step by step:
+
+1. **The saturated P-loop requests ~89° of bank.** `atan2(turnCommand·v, g)`
+   (`FlightModel.cs:269`) at combat speed resolves a max command (±2.2 rad/s) to
+   nearly wing-vertical.
+2. **The instantaneous-turn override grants it.** Whenever there is "excess
+   energy" (afterburner on, or `v > 0.6·MaxSpeed` — common on dashes;
+   `NavigateTo` even sets AB past 10 km), the bank limit jumps from the sustained
+   limit to `acos(1/13g)` ≈ 85.6° (`FlightModel.cs:270-275`). The 1.8×
+   `HardGFactor` / 13 g `StructuralGCap` (`AI/DefenderProfile.cs:99-121`) is
+   deliberate, consistent (the no-escape gate's defender model,
+   `Aircraft.InstantaneousTurnRate`, and the flight model all share it), and
+   pinned — **not a bug**. The jets simply fly up against it: 6% of all airborne
+   time above 11 g.
+3. **The pilot has zero G-awareness.** `PilotPhysiology.UpdateGLoc` only tallies
+   exposure — nothing eases bank as exposure approaches onset, nothing gates
+   maneuver starts on exposure, nothing uses the τ=2 s tolerance decay (rolling
+   out to recover), and there is no hysteresis: a pilot who wakes up re-enters the
+   same hard turn that blacked them out. Blackout → level flight → recovery (2–4 s
+   below 4 g) → the same saturation → blackout, in a loop.
+
+The physiology model already has everything a G-aware pilot needs (skill-scaled
+thresholds 7–9 g, the exposure-decay clock, the recovery window); the *behavior*
+that uses it does not exist. That is P6. And because unconscious jets fly level
+flight and are sitting ducks, the epidemic is already baked into battle outcomes —
+fixing it moves the validation matrix (toward more decisive, less "who blacks out
+first" battles), so it rides the same epoch discipline: golden re-pin per commit,
+matrix and bands re-derived once at the P5 boundary.
+
 ### What is already in place (ruled out)
 
 - **Actuation:** the flight model filters commands — bank lag τ ≈ 0.15 s + roll
@@ -157,7 +218,9 @@ shouldn't give up. The fix is two-sided: **give the controller a stable setpoint
 4. **Deliberate aggression is not smoothed.** BFM maneuvers (`StepManeuver`),
    stall recovery, terrain pull-up, SAM break, and the landing flare write their
    own intentional commands — shaping applies to the *navigation/engagement*
-   paths only (pursuit, intercept, evade steering).
+   paths only (pursuit, intercept, evade steering). P6's maneuver gating respects
+   the same line: it gates *entry* on the exposure clock, it never alters a
+   maneuver once flying.
 5. **Golden discipline (review plan, principle 1).** These are behavior-changing
    units: every unit re-pins the golden fingerprint in the same commit and keeps
    the fast suite green. Matrix pins and `ValidationBands` are re-derived **once**
@@ -181,6 +244,7 @@ track and a bigger diff.
 (c) Both — (a) now, (b) as a follow-up if the meter shows residual lead jitter.
 **Recommendation: (a) first**; escalate to (b) only on evidence. The tuned numbers
 are decided by the meter (P0), not by taste, and pinned in `Tuning`.
+**Status: applied as recommended (a), pending the meter's evidence.**
 
 **D2 — Where the control shaping lives (L4).**
 (a) A small stateful collaborator (the `PilotRadio`/`PilotEvasion` pattern —
@@ -189,30 +253,44 @@ one place to test, per-pilot state (previous error, previous command, throttle
 latch) owned cleanly. (b) Inline fields + a private method on `Pilot`.
 **Recommendation: (a)** — it matches the B2-split precedent and keeps the laws
 unit-testable in isolation. Either way the constants go to `Tuning.Pilot`.
+**Status: applied as recommended (a).**
 
 **D3 — Aggressiveness budget.** Smoother pilots may fly slightly less effective
 intercepts (velocity lag on maneuvering targets) — outcome distribution can move.
 **Recommendation: no pre-commitment.** The meter measures both sides (reversal
 rate *and* weapon-on-target time in the harness); the matrix re-derivation at P5
 is the authority. If the bands move, they move — re-pin from the measurement.
+**Status: applied as recommended.**
 
 **D4 — P4 scope (decision hysteresis, L5).** Only scheduled if P0's meter shows
 residual state-transition or target-switch chatter after P1–P3. Over-gating makes
 pilots feel sluggish — responsiveness is a feature; the reaction gate already
 deliberately delays discrete decisions. **Recommendation: conditional.**
+**Status: applied as recommended (conditional).**
 
 **D5 — Ground-radar air tracks ride the same `Track` class (L2 blast radius).**
 A retune also steadies the ground radar's air picture (SAM lead solutions).
 **Recommendation: in scope** — same class, same disease, and the SAM side benefits
 (the same noise was making ground solutions jitter too). Ships and stationary
 ground units are pinned exact and unaffected.
+**Status: applied as recommended (in scope).**
+
+**D6 — The 13 g instantaneous ceiling (the G-LOC probe's third cause).**
+The 1.8× `HardGFactor` / 13 g `StructuralGCap` is deliberate, consistent across
+the gate's defender model / `InstantaneousTurnRate` / the flight model, and
+pinned — and it feeds no-escape lethality through the agreement rule, so changing
+it is a deep model change of its own epoch (turn performance *and* missile
+lethality move). **Recommendation: leave it alone.** P2 (shaping) removes most of
+the cause and P6 (G-awareness) removes the rest; revisit the ceiling only if the
+meter still shows ≥11 g flight after both.
+**Status: recommended — leave alone until P2+P6 are measured.**
 
 ## The units
 
 Sizing: XS ≤ 1 h, S ≤ half a day, M ≤ a day, L > a day. Hashes fill in as units
 land (the as-landed convention).
 
-### P0 — The twitch meter (test instrument) — S — **proposed**
+### P0 — The twitch meter (test instrument) — S — **building**
 
 A deterministic, test-only instrument that makes "twitchy" measurable — the same
 move the validation harness made for missile lethality. Pure observer: it changes
@@ -221,8 +299,9 @@ anything else.
 
 - **Where:** `tests/AirCombat.Core.Tests/PilotTwitchTests.cs` (+ a small meter
   helper in the test project). Fast category — it must run on every commit for
-  per-unit attribution (target: a canonical matchup, ~6k ticks, seconds of wall
-  time; if the timing is tight, drop the tick count rather than tag it Slow).
+  per-unit attribution (target: the canonical Modern matchup, ~8k ticks, seconds
+  of wall time; if the timing is tight, drop the tick count rather than tag it
+  Slow).
 - **Metrics, sampled per tick from the live pilots** (`Pilot.TurnCommand` /
   `ClimbCommand` / `State` are publicly readable; the throttle/AB are on the
   aircraft):
@@ -234,20 +313,25 @@ anything else.
   - **State-transition rate:** `Pilot.State` changes per aircraft-minute.
   - **Lead jitter:** RMS tick-to-tick movement of a harness-computed intercept
     point (same formula as `InterceptPoint`, off the public contact estimates),
-    normalized by range — the L3 symptom, measured from outside.
+    in m/s — the L3 symptom, measured from outside.
+  - **G-LOC rate:** blackouts per battle and per 100 aircraft-minutes (counted
+    from the sim's own "blacks out (G-LOC)" events) — the felt metric the G-LOC
+    probe established (38/100 aircraft-min in the Modern leg at baseline). The
+    probe's exposure reconstruction stays a scratch tool; the meter counts events.
 - **Output:** the baseline numbers are recorded in this document (a table under
   P0 below, filled at landing) and pinned as ceilings with headroom, so every
   later unit's commit shows the meter falling — and can't regress it silently.
 - **Verification:** build 0 warnings; fast suite green; golden byte-identical
   (observer by construction — a moved golden here is a leak).
 
-| Metric (baseline, seed 1000, canonical matchup) | Value |
+| Metric (baseline, canonical Modern matchup) | Value |
 |---|---|
 | CRR (reversals / aircraft-minute) | *(filled at landing)* |
 | Saturation rate | *(filled at landing)* |
 | Throttle/AB toggles per aircraft-minute | *(filled at landing)* |
 | State transitions per aircraft-minute | *(filled at landing)* |
-| Lead jitter (m/s, normalized) | *(filled at landing)* |
+| Lead jitter (m/s RMS) | *(filled at landing)* |
+| G-LOC blackouts per battle / per 100 aircraft-min | *(filled at landing)* |
 
 ### P1 — Track filter stabilization (L2; D1, D5) — M — **proposed**
 
@@ -311,6 +395,37 @@ and the `Tuning.Gate` bands — checked, not guessed).
 
 - **Verification:** as above; state-transition-rate ceiling tightened.
 
+### P6 — G-aware flight (the G side of the same root) — M — **proposed**
+
+The pilot manages G the way a real pilot does — the user's framing: *a good pilot
+would try to avoid G-LOC*. The physiology (`PilotPhysiology`) already models the
+limits; this unit adds the behavior that uses them. All constants in `Tuning.Pilot`.
+
+- **G-moderation:** as the exposure clock crosses a fraction of the blackout time
+  (or the load factor approaches threshold − margin), cap the commanded turn so
+  the resolved bank stays under the pilot's tolerance — the jet stops riding above
+  its own limit. The cap eases with exposure (a pilot at 80% of the onset clock
+  pulls noticeably softer than one at 20%).
+- **Anticipation, skill-scaled:** better pilots modulate earlier and harder (the
+  threshold is already skill-scaled — 9 g at top skill, 7 g at poor; the
+  *behavior* scales the same way: a top-skill pilot starts moderating at lower
+  exposure).
+- **Maneuver gating:** a BFM maneuver whose sustained G would black the pilot is
+  not started while exposure is elevated (the trigger check reads the exposure
+  clock; the BFM layer's own minimums are untouched — principle 4).
+- **Deliberate recovery:** when exposure is elevated and the threat allows, ease
+  off / roll out — using the τ=2 s decay the model already has — instead of riding
+  the turn to blackout.
+- **Post-blackout hysteresis:** after regaining consciousness, a brief cautious
+  window (no instant re-entry into the commit that caused the blackout).
+
+Interaction with P2: shaping removes most of the *cause* (fewer saturated 89°
+requests → fewer instantaneous-override activations); P6 manages the G that
+remains. Order: P2 first, measure, then P6.
+
+- **Verification:** fast suite green; golden re-pinned; the G-LOC counter falls
+  (ceiling tightened in the same commit); CRR/saturation unchanged or better.
+
 ### P5 — Epoch close: re-derivation + docs — M — **proposed**
 
 The review plan's epoch boundary, and a merge block:
@@ -333,16 +448,17 @@ The review plan's epoch boundary, and a merge block:
 
 ```
 P0 (meter, observer — lands now)
-  → P1 (track filter)   → measure (meter: lead jitter, CRR)
-  → P2 (control shaping) → measure (meter: CRR, saturation, toggles)
-  → P3 (setpoint)        → only if P1 left lead jitter   → measure
-  → P4 (decision hyst.)  → only if the meter shows decision chatter
+  → P1 (track filter)    → measure (meter: lead jitter, CRR)
+  → P2 (control shaping)  → measure (meter: CRR, saturation, toggles, G-LOC)
+  → P3 (setpoint)         → only if P1 left lead jitter    → measure
+  → P4 (decision hyst.)   → only if the meter shows decision chatter
+  → P6 (G-aware flight)   → measure (meter: G-LOC rate)
   → P5 (epoch close: matrix + bands re-derivation, docs, hand-verification)
 ```
 
-P1–P4 are one behavior-changing epoch (review plan principle 2): golden re-pin per
-commit, fast suite + canaries as the merge signal, slow job informational until
-P5 closes the boundary.
+P1–P4 and P6 are one behavior-changing epoch (review plan principle 2): golden
+re-pin per commit, fast suite + canaries as the merge signal, slow job
+informational until P5 closes the boundary.
 
 ## Out of scope
 
@@ -361,6 +477,9 @@ P5 closes the boundary.
   escalation path (D1b, P3, P4) is evidence-based, not optional); saturation rate
   near zero in pursuit; throttle/AB toggles near zero; lead jitter down an order
   of magnitude.
+- **G-LOC:** blackouts per 100 aircraft-minutes down from the 38 baseline by a
+  large factor (P2+P6; the meter's counter is the guard); no meter-set battle
+  above a pinned ceiling.
 - **Responsiveness held:** weapon-on-target time in the canonical matchup stays
   inside its band (the matrix says so at P5 — smoother is not the same as
   slower).
@@ -380,3 +499,7 @@ P5 closes the boundary.
   meter leg shows it (interacts with C7 + `Tuning.Gate`).
 - The SAM-break and map-boundary overrides' command shaping, if the meter ever
   catches them in the act.
+- Promoting the G-LOC probe's exposure reconstruction into the meter (near-miss
+  tracking: aircraft that live on the edge without blacking out) if the numbers
+  earn it.
+- Meter legs for the WWII / Cold War eras if cross-era attribution is needed.
