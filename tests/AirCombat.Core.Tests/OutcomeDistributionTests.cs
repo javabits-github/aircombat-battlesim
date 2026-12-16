@@ -188,6 +188,35 @@ namespace AirCombat.Core.Tests;
 /// quantity mapping is ambiguous; the C5 dropped-SAM-band precedent governs). The guard
 /// is clean at both cadences (both weapons kill - no dead-weapon trip). The fifth
 /// leg's pins are re-derived from its first measurement (never hand-edited).</para>
+///
+/// <para>The pilot-smoothing epoch (the twitch fix - <b>P0</b> the twitch meter,
+/// <b>P1</b> the dt-aware track filter, <b>P2</b> the control shaping, <b>P3</b> the
+/// setpoint stabilization, <b>P6</b> the G-aware flight; <b>P4</b> measured,
+/// untriggered) is the fourth epoch boundary and the eighteenth band re-derivation.
+/// The epoch cleans how the AI pilots fly, so every engagement's dynamics reshape
+/// (D3's budget: smoother pilots fly slightly less effective intercepts - and they
+/// do). The measured moves (100 seeds): the F-16's edge shrinks (364/86 -> 333/90,
+/// ratio 4.23 -> 3.7; decisive ends 56 -> 58) and <b>the R-27 comes back to life at
+/// 100 seeds</b> (1 kill / 735 shots - its first kill; the I1 epoch pinned it dead at
+/// 0/785 - dead again at the 20-seed subset, where the guard fires); the WWII
+/// dogfight's edge narrows (362/208 -> 322/232, ratio 1.74 -> 1.39 - still inside the
+/// near-parity anchor); the F-22's edge shrinks too (464/115 -> 441/123, ratio 4.03
+/// -> 3.59) and <b>the F-22's AIM-9X >=0.1 anchor closes</b> (0.05798 -> 0.1188 -
+/// the first known-gap closure since decision point 2); the SEAD leg keeps its
+/// stand-off-suppression character but its endgame timing moves (landings 286 -> 600 -
+/// the dry-wing RTB now completes for most jets); and the naval leg holds its
+/// character (exactly one hull per battle, the AGM-84D byte-identical 100/1600, the
+/// ship SAM 334/6125 -> 322/6264 - and the subset's 0.8% SAM-anchor open is gone).
+/// The anchor set shrinks 9 -> 8 (the F-22's AIM-9X closes; the eight remaining
+/// known-gap canaries stand - decision point 2). The guard set is <b>empty at 100
+/// seeds on every leg</b> (the epoch's four stale-band failures - the F-16's R-73 over
+/// its ceiling, the WWII gun Pk a hair over its ceiling, the F-22's R-73 under its
+/// floor and its AIM-9X far over - are all legitimate moves the +/-20% rule re-centers;
+/// the R-27's first kill silences the dead-weapon guard at this cadence). The subset
+/// carries the sampling residuals a fifth of the sample produces (the R-27's
+/// dead-weapon trip, low-count Pks swinging past the re-centered bands) - the nightly
+/// run is the authority. The bands were re-derived an eighteenth time; the pins at
+/// both cadences re-measured at the boundary.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 ///
 /// <para><b>Cadence (J5).</b> The seed count is the cadence's: 20 for the PR subset

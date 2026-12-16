@@ -159,21 +159,24 @@ public class ExternalAnchorTests
     [Fact]
     public void The_Wwii_Baseline_Keeps_Only_The_Ttfk_Anchor_Open()
     {
-        // The Spitfire dogfight's measured numbers (the Phase 5 baseline: 363 vs 208,
-        // ratio 1.75): the ratio sits inside the near-parity band [0.8, 2] (a slight
-        // Spitfire edge) and the gun Pk (0.00117 - ~857 rounds/kill) sits inside the WWII
-        // rounds-per-kill spread [1/4500, 1/600] - C2's marginal-hit gun damage closed it -
-        // so both pass. The time-to-first-kill (58.5 s) is below the 1-minute floor: the
-        // gun-lethal opening exchanges are pass-geometry limited (the C2 design-space sweep
-        // measured it), the leg's one known gap - decision point 2 keeps it as a known-gap
-        // canary (the OutcomeDistributionTests canary pins it). The synthetic
-        // representative aggregate (the canary's shape) pins all three without a battle.
-        var a = Aggregate(363, 208) with
+        // The Spitfire dogfight's measured numbers (the pilot-smoothing epoch baseline:
+        // 322 vs 232, ratio 1.39): the ratio sits inside the near-parity band [0.8, 2]
+        // (a slight Spitfire edge - the epoch narrows it from the Phase 5 1.75, still
+        // near-parity) and the gun Pk (0.00141 - ~711 rounds/kill) sits inside the WWII
+        // rounds-per-kill spread [1/4500, 1/600] - C2's marginal-hit gun damage closed it,
+        // and the epoch's stable gun platform lifts it further (0.00117 -> 0.00141)
+        // without leaving the spread - so both pass. The time-to-first-kill (54.6 s) is
+        // below the 1-minute floor: the gun-lethal opening exchanges are pass-geometry
+        // limited (the C2 design-space sweep measured it), the leg's one known gap -
+        // decision point 2 keeps it as a known-gap canary (the OutcomeDistributionTests
+        // canary pins it). The synthetic representative aggregate (the canary's shape)
+        // pins all three without a battle.
+        var a = Aggregate(322, 232) with
         {
-            MedianTimeToFirstKill = 58.5,
+            MedianTimeToFirstKill = 54.6,
             Weapons = new Dictionary<string, WeaponOutcome>
             {
-                ["gun"] = new(489_496, 571),   // Pk 0.00117
+                ["gun"] = new(394_032, 554),   // Pk 0.00141
             },
         };
         var anchors = ExternalAnchorCatalog.SpitfirevBf109;
