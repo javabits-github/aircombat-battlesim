@@ -707,6 +707,21 @@ grading (the knobs by eye, the MSAA + TV-toggle interaction, the terrain
 character on a heightmap map) is the user's — D6 (Track C geometry vs. knob
 tuning) is decided after that flight.
 
+Hand-verification iteration 2 (2026-12-16) named a fault that turned out to be
+the map, not the renderer: the flight over the default Modern battle showed sky
+and no terrain — because the Modern scenario's area is the flat prototype
+terrain (`FlatTerrain` — every cell at sea level), which B5's water rule (h ≤ 0
+→ water) paints as one uniform sheet with no relief to see. The cockpit had no
+map loading at all, though B6's checklist names a heightmap map. `CockpitScenario`
+now loads `data/maps/venice-lagoon.json` (the B5 showcase: lagoon water under the
+Alps' snow caps) and applies it with `Scenario.WithArea` — the terminal's `--map`
+call (placements scale proportionally; the map is 400×400, the era box's own
+size, so the battle's geometry is unchanged 1:1; the missile catalog rides
+through `WithArea`). Windows-side only — no Core code moves, the golden holds by
+construction; the combination smoke-ran end-to-end (modern × venice-lagoon,
+2,000 ticks). The clouds the flight also missed are by design — the sky is the
+gradient dome + the sun disk; no cloud system exists in any track.
+
 ## Validation posture
 
 Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
