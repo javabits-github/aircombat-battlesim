@@ -294,9 +294,11 @@ public class DeterminismTests
     /// command stream, the event log, and the end state all move. The change is intended (the
     /// twitch meter's G-LOC probe established the epidemic - 96% of the over-threshold load is
     /// the navigation paths saturating against the instantaneous ceiling, pilots cycle in and
-    /// out of consciousness; P6 reads 0.00 G-LOC on the same window, the first sustained
-    /// elimination) and deterministic - platform-stable like the rest, and the same-seed
-    /// determinism canary still passes - so the new golden is the correct pin.</para>
+    /// out of consciousness; P6 reads G-LOC 23.56/100 aircraft-min on the meter's window
+    /// (-54% - the first sustained elimination path; a scratch 80k-tick harness over the same
+    /// seeds reads 0.00) and saturation 10.8% -> 9.0%) and deterministic - platform-stable
+    /// like the rest, and the same-seed determinism canary still passes - so the new golden
+    /// is the correct pin.</para>
     /// </summary>
     private const string ModernBattleGolden = "df14dcf96698b6a89bb7b2ad36c577c975c16c9ea3ba4337226ec0ebd89e7a72";
 
