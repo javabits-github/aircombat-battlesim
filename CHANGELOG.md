@@ -3,6 +3,85 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The flight-behavior arc — the TacView replay's four symptoms, measured to their
+      source and fixed where they live** (2026-12-15/16, code `bbc9e98`). The user's
+      replay of the `modern` scenario named four flight behaviors that did not read
+      right: post-contact oscillation (the waggle), few BVR shots, high-yoyo stubs that
+      never climbed, and pre-merge energy bleed. The arc's discipline (L5): instrument
+      before fixing, measure first, fix second — and F4/F5 (the escalation legs) were
+      *not needed*, decided on measurement. (The arc's F-numbers are its own; the plan's
+      Track F — the endgame program — is a separate, completed one.) **F1 — the
+      launch-gate telemetry** (`8d458be` + the tally fix `86bfb92`): the "few BVR shots"
+      question answered with data — every refused missile attempt now names the gate
+      that refused it (a pure observer side-channel: no events, no ACMI record, no RNG
+      draw, the golden proven unmoved; the first run's empty-rack entries were masking
+      the distribution — the corrected tally names the longest-range *loaded*
+      candidate's first fail). The measured modern-battle distribution: AlreadyEngaged
+      4,452 (the data-link deconfliction reserving a target while a mate's missile flies
+      — the largest gate, by design), NoEscape 4,382 (the two-body envelope), Aspect
+      3,397, TrackQuality 2,728, IrLockRange 1,614, NotCarried 900 — physics and
+      doctrine, not a mis-wired gate; no gate fix needed, the diagnosis closed. **F2 —
+      the evasion hysteresis** (the waggle): two mechanisms at the source. The F-pole
+      selector now reads the stub's own exit threshold (`airspeed > StallSpeed * 1.5`):
+      a fast jet that cannot out-turn the missile flies **Break** — the geometric exit
+      (the reference swings 90° around the nose, or the range opens), never a
+      LowYoYo/UnloadedExtension stub that ends on its first check — while a slow jet
+      keeps the energy dive (the dive is already at its goal for a jet that slow); plus
+      a pilot-level **flap guard** (a maneuver that ends within 1.5× its minimum hold is
+      a stub — the same kind is refused for `Tuning.Pilot.FlapCooldownSeconds` = 3.0 s;
+      a different kind is never refused, a running maneuver is never interrupted, and
+      the evasion's hard-break fallback — not a maneuver — is never gated, so the
+      defense stays alive on the refused ticks). **F3 — the yo-yo power realism** (the
+      stubs + the bleed): the climb-shed selections now ask whether the jet can hold a
+      real climb at the power the up-leg flies — `FlightModel.ClimbAuthority` (the
+      bit-exact wings-level mirror of `Step`'s energy block) at 0.5 military throttle,
+      no AB (the YoYo law's setting), gated at `Tuning.Pilot.YoYoClimbAuthorityFloor` =
+      0.10 (≈6° sustained climb). Measured over the whole 36-airframe catalog: **no
+      airframe holds a meaningful climb in the merge-speed band at half throttle** (the
+      authority is negative for every jet at 0.8+ MaxSpeed — the measured floor is
+      −0.1…−4), so the gate binds exactly where the stub pathology lives: DoEngage's
+      HighYoYo merge climb falls through to the plain converging intercept, the evasion
+      fast-branch's HighYoYoDefense/Pitchback fall through to the scissors family
+      (FlatScissors high / RollingScissors mid). The jet no longer picks a climb it
+      cannot physically hold — the flat glide that bleeds the speed the maneuver exists
+      to manage. **The measured battle (the modern scenario, the default seed):**
+      LowYoYo starts 161 → 11, HighYoYo 8 → 0, Break 36 → 129, UnloadedExtension 20 → 6;
+      the consecutive same-kind LowYoYo runs — the stub cycle's signature — fall 28 → 1
+      with the max run 14 → 2 (the flapcheck over the ACMI event stream); the battle
+      resolves 27:13 → 23:13 (17 → 14 kills, Red wiped — the faster WVR convergence).
+      **F4/F5 decided not needed:** the stub mechanism is measurably dead; the twitch
+      meter's residual (+4% CRR) attributes to Break-boundary reversals and the faster
+      convergence, not to any surviving stub — documented in the meter's re-pin, no new
+      mechanism built. **The epoch close (the nineteenth band re-derivation):** the
+      golden re-pinned (`df14dcf9…` → `078082f1…` — every merge, every evade selection,
+      every maneuver start/stop moves; intended and deterministic, neither change
+      touches the RNG: the flap guard is timer arithmetic, the gate pure arithmetic over
+      existing state); the matrix pins re-derived at both cadences from the runs' found
+      sets (at the 100-seed authority the guard sets are empty on all five legs — the
+      R-27's dead-weapon trip stays retired on its second kill (2/752) — and the
+      failing-anchor set is decision point 2's nine known-gap canaries: the epoch
+      re-opens the F-22's AIM-9X (0.1188 → 0.07007 — a documented dynamics coupling, the
+      set growing back eight → nine) while the naval leg's ship SAM closes at both
+      cadences (0.04709 ∈ [0.009, 0.057]); at the 20-seed subset the F-16 leg carries
+      only the R-27 dead-weapon trip (147 shots, 0 damaging hits — dead at the subset
+      only), the F-22 leg only the R-73's low-count Pk swing (4/255, 0.01569 — 1.4% over
+      the re-derived ceiling), the naval leg two marginal sampling trips (the Red kill
+      rate 3.7 vs 3.672, 0.8% over; the SAM Pk 0.05679 vs 0.05651, 0.5% over), and the
+      WWII / SEAD legs are clean); the bands re-center ±20% character-preserving on all
+      five legs — the two stale-band guards that tripped (the F-16's R-27 Pk over its
+      ceiling, the F-22's AIM-9X Pk under its floor) are legitimate dynamics moves the
+      re-centering absorbs, and the SEAD leg's bands stand byte-identical (the arc never
+      reaches stand-off suppression); the twitch meter re-pinned on five axes with each
+      move's measured cause (loosened: CRR 12.75 → 14.0 — the Break-boundary reversals;
+      target switches 0.08 → 0.10 — the same; G-LOC 25.0 → 31.0 — the hard-break flying
+      is g-heavy, 28.97/100 aircraft-min; tightened: toggles 13.5 → 12.0 and setpoint
+      jitter 8,900 → 6,800 — the geometric exit is smoother than the stub flap, measured
+      11.47/min and 6,464 m/s; saturation/transitions/lead jitter held). The manual seam
+      untouched, the deliberate aggression unshaped, the RNG stream sacred. **The arc's
+      last gate is the user's:** the hand-verification flight on real Windows hardware.
+      Details: the validation-history chronicle + status.md's arc paragraph + the
+      tuning-knobs entries.
+
 - [x] **Display units: the cockpits speak feet + knots** (2026-12-15). The US/NATO
       pilot reads feet and knots, so every display surface switched — **the internals
       did not**: the sim core and the data catalog stay SI end to end (meters, m/s —

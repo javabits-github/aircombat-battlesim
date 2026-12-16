@@ -2300,6 +2300,151 @@ designed. The epoch's last gate is the user's hand-verification flight on real W
 hardware (chase + cockpit + TV) — the twitch is a *felt* property, and this host cannot
 fly it; the epoch close-out's full nightly runs via `workflow_dispatch` on origin.
 
+## The flight-behavior arc: evasion realism (F2/F3) and the nineteenth band re-derivation (2026-12-15/16)
+
+**Unit:** the flight-behavior arc — the TacView-replay follow-through on the user's four
+flight-behavior observations on the `modern` scenario (post-contact oscillation — the
+waggle; few BVR shots; high-yoyo stubs that never climbed; pre-merge energy bleed). The
+arc's F1–F3 labels are its own — the review plan's Track F (the endgame program) is a
+separate, completed one. **F1** (the launch-gate telemetry, `8d458be` + the tally fix
+`86bfb92`) answered the BVR-shot question with data — every refused missile attempt now
+names the gate that refused it (a pure observer side-channel: no events, no ACMI record,
+no RNG draw, the golden proven unmoved; the corrected tally: AlreadyEngaged 4,452 /
+NoEscape 4,382 / Aspect 3,397 / TrackQuality 2,728 — physics and doctrine, not a
+mis-wired gate; no gate fix needed). **F2** (the evasion hysteresis) + **F3** (the
+yo-yo power realism) are the one behavior-changing unit, and this boundary is its epoch
+close — the nineteenth band re-derivation; **F4/F5** (the escalation legs) were measured
+and decided not needed. The plan's own record is TODO.md's "Flight behavior" section;
+this section is the validation record — the re-measurement, the re-derivation, the pins.
+
+**The mechanisms (F2/F3, the measured causes):** F2 — the F-pole selector's energy-gain
+choices were only meaningful for a jet that is actually slow; a fast jet is already above
+the speed the dive exists to gain (the very threshold the exit rule reads:
+`airspeed > StallSpeed * 1.5`), so a LowYoYo/UnloadedExtension ended on its first check —
+the 1.1 s flap cycle of a stub start, a tick of hard-break fallback, a re-start. The
+selector now reads that same threshold: a fast jet that cannot out-turn the missile flies
+**Break** (the geometric exit — the reference swings 90° around the nose, or the range
+opens), the slow jet keeps the energy dive. Plus the pilot-level **flap guard** (a
+maneuver that ends within 1.5× its minimum hold records a stub — the same kind is refused
+for `Tuning.Pilot.FlapCooldownSeconds` = 3.0 s; a different kind is never refused, a
+running maneuver is never interrupted, and the evasion's hard-break fallback — not a
+maneuver — is never gated, so the defense stays alive on the refused ticks). F3 — the
+climb-shed selections (DoEngage's HighYoYo merge climb; the evasion fast-branch's
+HighYoYoDefense/Pitchback) now ask whether the jet can hold a real climb at the power the
+up-leg flies: `FlightModel.ClimbAuthority` (the bit-exact wings-level mirror of `Step`'s
+energy block — thrust at the given throttle, parasitic + wave + induced drag, the stores'
+drag area) at 0.5 military throttle, no AB (the YoYo law's setting), gated at
+`Tuning.Pilot.YoYoClimbAuthorityFloor` = 0.10 (≈6° sustained climb). The floor is a
+measured boundary, not a tuned fit: over the whole 36-airframe catalog no airframe reaches
+it in the merge-speed band at up-leg power (the authority is negative for every jet at
+0.8+ MaxSpeed — the measured floor is ~−0.1…−4), so the gate binds exactly where the stub
+pathology lives. Below the floor the merge climb falls through to the plain converging
+intercept; the evasion fast-branch falls through to the scissors family (the no-climb
+options).
+
+**The measured battle (the modern scenario, the default seed — the arc's acceptance
+evidence, the ACMI pair `modern_f1b` vs `modern_f2f3`):** LowYoYo starts 161 → 11,
+HighYoYo 8 → 0, Break 36 → 129, UnloadedExtension 20 → 6; the consecutive same-kind
+LowYoYo runs — the stub cycle's signature — fall 28 → 1 with the max run 14 → 2; the
+battle resolves 27:13 → 23:13 (17 → 14 kills, Red wiped — the faster WVR convergence).
+**F4/F5 stay unneeded on this measurement:** the residual CRR +4% attributes to the
+Break's geometric-exit boundary reversals and F3's faster WVR convergence, not to any
+surviving stub — no new mechanism built (the escalation legs stay unused).
+
+**The golden:** moved (`df14dcf9…` → `078082f1…`) — behavior-changing by construction:
+every merge, every evade selection, every maneuver start/stop moves the command stream,
+the event log, and the end state; intended and deterministic — **neither change touches
+the RNG** (the flap guard is timer arithmetic, the gate pure arithmetic over existing
+state), the same-seed determinism canary passes.
+
+**The re-measurement (100 seeds, the epoch authority — the un-yoyo'd merges converge
+faster on every air-to-air leg):** the F-16's edge grows (333/90 → 318/70, ratio 3.7 →
+4.54; decisive ends 58 → 54; TTFK 410.4 → 411.7 s; crashes 1/11 → 5/2, landings 489/378
+→ 509/399) and **the R-27 lands its second kill** (0.00266 — 2/752; its baseline
+re-centers on a non-zero Pk for the second time; dead again at the 20-seed subset, where
+the guard fires: 147 shots / 0 damaging hits). The WWII dogfight reshapes under F3's gate
+too (322/232 → 331/239, ratio 1.39 → 1.38 — still inside the near-parity anchor; the gun
+Pk lifts again 0.00141 → 0.00143 — ~700 rounds/kill, 570/398 934; the TTFK moves back
+54.6 → 56.1 s, still under the 1-minute floor; the attrition split reshapes again:
+crashes 321/163 → 316/154, landings 64/278 → 67/250). The F-22's edge shrinks (441/123 →
+441/146, ratio 3.59 → 3.02; decisive ends 22 → 16; TTFK 404.2 → 409.2 s) and **the F-22's
+AIM-9X ≥0.1 anchor re-opens** (0.1188 → 0.07007 — 59/842: the P5 closure was real at its
+baseline, but the un-yoyo'd merges + the reshaped evasion cost the IR fight — the shots
+still reach, the expired-short median drops to 293 m, but the terminal roll no longer
+converts; the 20-seed slice's 0.07059 foreshadowed the authority's move, not scatter — a
+documented dynamics coupling, not an anchor edit; the known-gap set grows eight → **nine**);
+the R-73's largest loss class stays the decoyed (450 flared of its 711 expired — 0.0129,
+15/1163), the R-77 stays Pk-failed-dominated (912 vs 323 expired — 0.04524, 66/1459). **The SEAD leg
+stands byte-identical** (stand-off suppression never reaches the evasion layer — the
+battery dies before the package enters its envelope: 0 kills, 100 sites, AGM-88C 97/1600,
+AGM-88E 3/1600, landings 600). **The naval leg keeps its character** (exactly one hull per
+battle, 100/100; the AGM-84D byte-identical 100/1600 — the salvo's geometry is fixed and
+the epoch does not move it, the short-expiry tail 1 454 → 1 456) while its cost side
+reshapes with the package's new evasion: the ship-SAM attrition eases 3.22 → 3.06
+jets/battle (322/6264 → 306/6498, Pk 0.0514 → 0.04709 — the Vietnam anchor stays closed
+at both cadences), crashes 18 → 22, landings 95 → 76, TTFK 398.7 → 401.8 s.
+
+**The re-derivation (the same ±20% character-preserving rule, once at the boundary — the
+nineteenth):** two stale guards tripped against the P5 bands and both are legitimate epoch
+moves the re-centering absorbs — the F-16's R-27 (0.00266 over its 0.00163 ceiling: its
+second kill) and the F-22's AIM-9X (0.07007 under its 0.09504 floor: the re-open). Every
+leg's bands re-center ±20% on the new baselines (the F-22's AIM-9X band re-centers on
+0.070071 — [0.056057, 0.084086]; the R-27's 0 floor stays, the ceiling re-centers to
+0.003191; the F-16's gun band [0.002448, 0.003671]; the naval Red-kill-rate + SAM-Pk bands
+re-center on the reshaped cost side) — the SEAD leg stands byte-identical and its bands
+are unchanged. The structural [0, 0] pins (the one-sidedness + the stand-off suppression)
+stand. `TuningRegistryTests` gains the two new knobs' pins (`Pilot.YoYoClimbAuthorityFloor`
+0.10 + `Pilot.FlapCooldownSeconds` 3.0 — new model values, marked as such, not B3 moves).
+
+**The pins (both cadences, re-derived from the runs' found sets — never hand-edited):** at
+100 seeds the guard set is **empty on every leg** (the R-27's second kill keeps the
+dead-weapon guard silent at nightly; every Pk and kill rate sits inside its re-centered
+band) and the anchor set is the 9 known-gap canaries (decision point 2's list grows by one:
+the F-16's three missile Pk anchors, the WWII TTFK, the F-22's three — AIM-9X re-opened,
+R-73, R-77 — and the SEAD AGM-88C / SAM; 12 of the 21 anchor checks pass). At the 20-seed
+subset the sampling residuals a fifth of the sample produces carry: the F-16 leg's R-27
+dead-weapon trip (147 shots, 0 damaging hits — dead at the subset only; its gun-Pk trip
+**retires** with the re-centered band — 0.00257, 43/16762, now 5% over the 0.002448 floor);
+the F-22 leg's single low-count Pk swing (the R-73 0.01569, 4/255, 1.4% over the
+re-derived 0.015477 ceiling — the AIM-9X + Red-kill-rate trips retire with the
+re-centered bands; the AIM-9X anchor stays a subset open at 0.07059, foreshadowing the
+authority); the naval leg gains two marginal trips — the Red kill rate 3.7 vs the 3.672
+ceiling (0.8% over) and the ship SAM's Pk 0.05679 (74/1303) vs the 0.05651 ceiling (0.5%
+over), both within 1% of the re-derived edges, sampling scatter (the nightly authority
+sits inside both: 3.06 and 0.04709; the SAM anchor still closes against the published
+[0.009, 0.057] Vietnam range — the band trip is the band's edge, not the anchor's); the
+WWII + SEAD legs are unchanged at both cadences (the found sets hold — re-measured, not
+assumed). The subset pins carry the sampling-residual commentary; the nightly run is the
+authority.
+
+**The twitch meter re-pin (five axes, each with its measured cause — the stub cycle's
+removal moves the meter's own baseline):** loosened CRR 12.75 → 14.0 (13.16 measured —
+the Break's geometric-exit boundary reversals), target switches 0.08 → 0.10 (0.095 — F3's
+faster convergence/overshoot cycles, 96% in-state re-targets, P4's finding holds), G-LOC
+25.0 → 31.0 (28.97 — the flap guard removed the stub cycle's micro-recoveries that decayed
+the exposure clock, and the Break substitution holds harder pulls); tightened toggles
+13.5 → 12.0 (11.47 — fewer stub cycles) and setpoint jitter 8,900 → 6,800 (6,464 — the
+smoothest chase reading yet); saturation (10.5%) / transitions (0.935, thin margin noted) /
+lead jitter (56,693) held inside their ceilings. The cross-check re-baselined with it:
+nine of the twelve rows byte-identical, every gate verdict unchanged, the agreement count
+holds at 9/12 (the AIM-9X head-on 25 km's first maneuver leaves the stub's LowYoYo for
+Break — the F-pole fix's doing).
+
+**The mutation checks stay loud** (the structural contract survives the evasion change):
+the zeroed motor catalog trips the "Dead weapon" guard, the halved motor catalog trips at
+least one Pk / kill-rate band against the re-centered bands — both assertions structural,
+no exact-value pins.
+
+**Validation posture:** full build 0 warnings / 0 errors; the fast suite green (Core 1 176
+— F1's telemetry tests landed with the diagnosis, the arc's four new evasion-realism
+tests: the climb-authority gate's both sides, the slow-jet dive preserved, the merge
+yo-yo refused without authority, the registry pin for the two new knobs); the matrices
+5/5 green at both cadences (the canaries job's subset goes green with the re-pin); the
+mutation checks fail loudly as designed. The arc's last
+gate is the user's hand-verification flight on real Windows hardware — the flight behavior
+is a *felt* property, and this host cannot fly it; the close-out's full nightly runs via
+`workflow_dispatch` on origin.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

@@ -241,6 +241,43 @@ it per the W6 convention).
       (chase + cockpit + TV). Plan: [`docs/pilot-smoothing-plan.md`](docs/pilot-smoothing-plan.md);
       chronicle: the CHANGELOG's P5 entry.
 
+## Flight behavior (2026-12-15/16)
+
+- [x] **The TacView flight-behavior arc — F1–F3 + the epoch close** (landed 2026-12-15/16:
+      F1 `8d458be` + the tally fix `86bfb92`; F2 + F3 + the close `bbc9e98`): the user's
+      `modern` TacView replay named four flight behaviors that did not read right —
+      post-contact oscillation (the waggle), few BVR shots, high-yoyo stubs that never
+      climbed, and pre-merge energy bleed. L5 discipline throughout: instrument first,
+      measure, then fix. **F1 (the launch-gate telemetry):** every refused missile attempt
+      now names the gate that refused it (a pure observer side-channel — no events, no ACMI
+      record, no RNG draw, the golden proven unmoved; the empty-rack entries that masked the
+      distribution fixed — the tally names the loaded weapon's first fail). Verdict: physics
+      + doctrine, not a mis-wired gate (AlreadyEngaged 4,452 / NoEscape 4,382 / Aspect 3,397
+      / TrackQuality 2,728 / IrLockRange 1,614 / NotCarried 900) — no gate fix needed.
+      **F2 (the evasion hysteresis):** the F-pole selector reads the stub's own exit
+      threshold (a fast jet that cannot out-turn the missile flies Break — the geometric
+      exit; a slow jet keeps the energy dive) + the pilot-level flap guard (a maneuver
+      ending within 1.5× its minimum hold is a stub — the same kind is refused for 3.0 s;
+      the hard-break fallback is never gated). **F3 (the yo-yo power realism):** the
+      climb-shed selections are gated on climb authority at the up-leg power setting
+      (`FlightModel.ClimbAuthority` at 0.5 throttle, floor 0.10 ≈ 6° sustained climb) —
+      measured over the whole 36-airframe catalog: no airframe holds a meaningful climb in
+      the merge-speed band at half throttle, so the gate binds exactly where the stub
+      pathology lives (DoEngage's HighYoYo falls through to the plain intercept; the
+      evasion fast-branch falls through to the scissors family). **F4/F5 decided not
+      needed:** the stub mechanism is measurably dead (consecutive same-kind LowYoYo runs
+      28 → 1, max run 14 → 2); the twitch meter's residual (+4% CRR) attributes to
+      Break-boundary reversals + faster WVR convergence. The measured battle: LowYoYo
+      starts 161 → 11, HighYoYo 8 → 0, Break 36 → 129; the battle resolves 27:13 → 23:13
+      (Red wiped). **The epoch close:** the golden re-pinned (`df14dcf9…` → `078082f1…`),
+      the matrix pins re-derived at both cadences from the runs' found sets, the bands
+      re-center ±20% character-preserving on all five legs for the nineteenth time (the two
+      stale-band guards that tripped — the F-16's R-27 over its ceiling, the F-22's AIM-9X
+      under its floor — are legitimate moves the re-centering absorbs; SEAD stands
+      byte-identical), the twitch meter re-pinned on five axes with each move's measured
+      cause. **The last gate is the user's:** the hand-verification flight on real Windows
+      hardware. Chronicle: the CHANGELOG entry + the validation-history chronicle.
+
 ## Code review findings (2026-11-17)
 > Full-project review (physics, AI, sensors, EW, ground, weapons, battle core, terminal, tests,
 data). Work top-down by severity. Labels: **H** = high, **M** = medium, **L** = low, **X** = latent
