@@ -3,6 +3,27 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The all-blue picture was the fog knee, not the renderer — the patch now centers on the
+      camera and the haze completes at the far plane** (2026-12-16, code `7333f81`). The flight
+      after the iteration-3 fix showed the renderer working — the gradient dome on screen at
+      last, the terrain drawing — but "everything seems to be a shade of blue". Not a rendering
+      fault: the first true eye-grading of B3's knob. The jet spawns at 8 km altitude and the
+      camera looks near-horizontal, so the ground the frame shows is 20–30+ km away — while the
+      fog completed at the patch's half-extent (24 km): every visible vertex came out 70–100%
+      sky color, the olive lowland (72.8% of the spawn patch) and the lagoon's blue blended into
+      the sky before reaching the eye, and the lagoon is flat (−6.7 .. 232.5 m over the patch) —
+      no relief to punch through the haze. Fixed: `PatchCells` 48 → 80 (the patch is 80 km wide,
+      its half-extent — and the derived `FogFarM` — 40 km, exactly the far plane; the squared
+      knee stays, so 8–25 km reads at fog 0.04–0.39, the horizon stays hazy, and the rim sits
+      exactly at the clip plane: fully hazed, never a seam, in any direction), and the patch
+      **centers on the camera** (the corner anchor left the south-west quadrant empty — flying
+      that way the ground vanished at the camera). The diagnostics' vertex samples derive from
+      `PatchCells` now (nine spread points). Note for the next flight: the spawn sits deep in
+      the lagoon — the nearest ≥ 1500 m terrain is 95.7 km off, the nearest > 300 m terrain
+      48 km — so the snow knob grades on the flight toward the Alps, not from the ramp.
+      Windows-side only — no Core code moves, the golden holds by construction. Build 0
+      warnings; fast suite green (1,695).
+
 - [x] **The black terrain was `LerpColor`'s truncation, the missing sky the buffers never
       uploaded — the diagnostics file proved both, CPU-side** (2026-12-16, code `2507d3b`).
       The flight the diagnostic build (`6a54086`) was shipped for returned the file that

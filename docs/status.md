@@ -750,6 +750,17 @@ missing — zeroed buffers, degenerate triangles): the "sky" of every flight sin
 B4 was the flat clear color, exactly what the reports described. Both builders
 now upload; the diagnostics stay for one confirmation flight, then come out.
 
+Iteration 4 (2026-12-16) graded the next screenshot — "everything seems to be a
+shade of blue": the renderer working (dome + terrain on screen), the picture
+washed. A tuning fault, the first eye-grading of B3's knob: at 8 km altitude
+the visible ground is 20–30+ km away while the fog completed at 24 km — every
+visible vertex 70–100% sky. Fixed (`7333f81`): `PatchCells` 48 → 80 (half-extent
+= `FogFarM` = 40 km = the far plane; 8–25 km reads at fog 0.04–0.39, the rim
+sits exactly at the clip plane — fully hazed, never a seam), and the patch
+centers on the camera (the corner anchor left the south-west quadrant empty).
+The spawn sits deep in the lagoon (nearest ≥ 1500 m terrain 95.7 km off) — the
+snow knob grades on the flight toward the Alps, not from the ramp.
+
 ## Validation posture
 
 Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,

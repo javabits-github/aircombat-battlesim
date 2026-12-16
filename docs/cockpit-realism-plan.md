@@ -613,6 +613,29 @@ flight (the vertex samples should now read colored), then come out; the rest of
 the checklist — the knobs by eye, the MSAA + TV-toggle interaction, the terrain
 character (now that it can be seen: water blue, snow white) — is the user's.
 
+*Hand-verification iteration 4 (2026-12-16):* the screenshot after the fix
+showed the renderer working — the gradient dome on screen at last, the terrain
+drawing — but "everything seems to be a shade of blue". Not a rendering fault:
+a **tuning** fault, and the first true eye-grading of B3's knob. The jet spawns
+at 8 km altitude and the camera looks near-horizontal, so the ground the frame
+shows is 20–30+ km away — while the fog completed at the patch's half-extent
+(24 km): every visible vertex came out 70–100% sky color. The olive lowland
+(72.8% of the spawn patch) and the lagoon's blue blended into the sky before
+reaching the eye; the lagoon is flat (−6.7 .. 232.5 m over the patch), no
+relief to punch through the haze. Fixed (`7333f81`): `PatchCells` 48 → 80 (the
+patch is 80 km wide, its half-extent — and the derived `FogFarM` — 40 km,
+exactly the far plane; the squared knee stays, so 8–25 km reads at fog
+0.04–0.39, the horizon stays hazy, and the rim sits exactly at the clip plane:
+fully hazed, never a seam, in any direction), and the patch **centers on the
+camera** (the corner anchor left the south-west quadrant empty — flying that
+way the ground vanished at the camera). The diagnostics' vertex samples derive
+from `PatchCells` now. What the eye should grade next flight: the lagoon's
+water blue near the coast, the olive lowland reading as land, the horizon
+hazing into the dome — and note the spawn sits deep in the lagoon: the nearest
+≥ 1500 m terrain is 95.7 km off (and the nearest > 300 m terrain 48 km), so
+the patch at the spawn carries water + lowland only; the snow knob grades on
+the flight toward the Alps, not from the ramp.
+
 **Verification:** build 0 warnings; fast suite green; the renderer stands
 compile-verified per the W1–W6 precedent (no Windows test project exists —
 pure helpers like normal-from-heights could gain a test home if one ever
