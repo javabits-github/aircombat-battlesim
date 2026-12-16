@@ -1,4 +1,7 @@
+using AirCombat.Core.AI;
 using AirCombat.Core.Air;
+using AirCombat.Core.Sensors;
+using AirCombat.Core.Squadrons;
 using AirCombat.Core.Vectors;
 using AirCombat.Core.Weapons;
 using Xunit;
@@ -90,6 +93,82 @@ public class LaunchGateTelemetryTests
 
         Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
         Assert.Equal(0, sim.LaunchGate.Total); // the tally is refusals only - observer discipline
+    }
+
+    // --- The pilot layer: the tally names the loaded weapon's gate, not the loadout state ---
+    //
+    // Both tests drive a real pilot through its public surface (the PilotWeaponEmploymentTests
+    // idiom): a gun solution at 1.2 km dead ahead keeps the pilot in Attack (InWeaponEnvelope's
+    // gun clause) regardless of the missile geometry, so DoAttack's firing decision runs every
+    // tick. The loadout carries an *empty* SARH entry (a type spent to zero - Consume decrements
+    // Count but the entry stays enumerated) as the longest-range candidate.
+
+    /// <summary>Builds the engagement: launcher + target + the pilot on an Engage order, then
+    /// ticks until the tally lands (or gives up).</summary>
+    private static void DriveFiringDecision(BattleSimulation sim, Aircraft launcher, Aircraft target)
+    {
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(launcher);
+        var pilot = new Pilot { Aircraft = launcher, Squadron = sq };
+        sim.AddPilot(pilot);
+        launcher.Contacts.Add(ContactOn(target, launcher.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+        for (var i = 0; i < 100 && sim.LaunchGate.Total == 0; i++)
+            pilot.Update(sim, 0.1);
+    }
+
+    [Fact]
+    public void Fully_Dry_Jet_Records_NotCarried()
+    {
+        // A jet whose only missile entry is spent (SARH x 0) and which fights on its gun:
+        // the firing decision walks the candidate list, finds nothing loaded, and the loadout
+        // IS the binding constraint - NotCarried, honestly.
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout(gunAmmo: 480).WithMissile(MissileTypes.Sarh, 0));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_200, 8_000)); // 1.2 km dead ahead
+        DriveFiringDecision(sim, launcher, target);
+
+        Assert.Equal(1, sim.LaunchGate.Counts.GetValueOrDefault(LaunchGateRejection.NotCarried));
+        Assert.Equal(1, sim.LaunchGate.Total); // one decision, one record - observer discipline
+    }
+
+    [Fact]
+    public void Spent_LongRange_Entry_Does_Not_Mask_The_Loaded_Weapon_s_Gate()
+    {
+        // The masking case (the measured 6,707 NotCarried tallies of the first F1 run): a jet
+        // carrying a spent SARH entry (longest range) + two loaded IRs, considering a shot at a
+        // low-quality track. The empty entry must not record its NotCarried over the loaded
+        // weapon's real gate - the IR's binding refusal here is the track-quality bar (0.1 < the
+        // 0.45 skill bar), which is what the tally must name.
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout(gunAmmo: 480).WithMissile(MissileTypes.Sarh, 0).WithMissile(MissileTypes.Ir, 2));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_200, 8_000));
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+        // A degraded track: 0.1 quality is below the 0.45 bar a skill-0.5 pilot holds fire on
+        // (Contact.MinQualityForSkill) - and the IR is not fire-and-forget, so no exemption.
+        launcher.Contacts.Add(new Contact
+        {
+            TargetId = target.Id,
+            EstimatedPosition = target.Pos,
+            Range = 1_200,
+            Quality = 0.1,
+            Source = SensorType.Radar,
+        });
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(launcher);
+        var pilot = new Pilot { Aircraft = launcher, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+        for (var i = 0; i < 100 && sim.LaunchGate.Total == 0; i++)
+            pilot.Update(sim, 0.1);
+
+        Assert.True(sim.LaunchGate.Counts.GetValueOrDefault(LaunchGateRejection.TrackQuality) >= 1,
+            "the loaded IR's track-quality refusal must be tallied");
+        Assert.False(sim.LaunchGate.Counts.ContainsKey(LaunchGateRejection.NotCarried),
+            "the spent SARH entry must not mask the loaded weapon's gate");
     }
 
     // --- The side-channel is deterministic ---------------------------------------------

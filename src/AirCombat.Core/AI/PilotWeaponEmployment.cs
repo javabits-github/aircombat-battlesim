@@ -464,10 +464,12 @@ internal sealed class PilotWeaponEmployment
     ///
     /// <para>F1: the loop doubles as the gate telemetry - the candidates are walked
     /// longest-range first (the doctrine), and when nothing is in envelope the
-    /// <b>longest-range candidate's</b> first-fail reason is recorded: the binding
-    /// constraint on the preferred (BVR) weapon, which is the question the tally exists
-    /// to answer. Same set and order semantics as the old filter-then-sort LINQ (the
-    /// first in-range candidate in sort order wins).</para>
+    /// <b>longest-range loaded candidate's</b> first-fail reason is recorded: the
+    /// binding constraint on the preferred (BVR) weapon the jet could still fly, which
+    /// is the question the tally exists to answer. Empty entries (types spent to zero)
+    /// are skipped for the tally - a spent rack is loadout state, not a gate; a fully
+    /// dry jet records NotCarried. Same set and order semantics as the old
+    /// filter-then-sort LINQ (the first in-range candidate in sort order wins).</para>
     /// </summary>
     private MissileType? ChooseWeapon(Contact c, double dist, LaunchGateStats gate)
     {
@@ -490,9 +492,16 @@ internal sealed class PilotWeaponEmployment
         {
             var reason = InEnvelopeReason(ml.Type, c, dist, aspect);
             if (reason is null) return ml.Type;
-            firstFail ??= reason;
+            // Tally only *loaded* candidates: an empty entry (a type spent to zero -
+            // Consume decrements Count but the entry stays enumerated) would record
+            // NotCarried and mask the real gate on the weapon the jet could still fly
+            // (e.g. a 120-expended jet considering an IR shot at 20 km binds on the
+            // IR's NoEscape reach, not on the empty 120's loadout state). Fully dry
+            // (no loaded candidate at all) falls through to NotCarried below - then
+            // the loadout IS the binding constraint.
+            if (_pilot.Aircraft.Loadout.Count(ml.Type) > 0) firstFail ??= reason;
         }
-        if (firstFail is { } fail) gate.Record(fail);
+        gate.Record(firstFail ?? LaunchGateRejection.NotCarried);
         return null;
     }
 
