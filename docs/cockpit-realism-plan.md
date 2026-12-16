@@ -547,6 +547,21 @@ applies its effect's pass (the sun re-applies after its World change, the W6
 pattern). Even without the crash, the missing Apply would have drawn the dome +
 disk under stale matrices. The rest of the checklist is the user's.
 
+*Hand-verification iteration 2 (2026-12-16):* the crash-free flight over the
+default Modern battle showed sky and no terrain — and no clouds. Neither is a
+renderer fault. The terrain: the Modern scenario's area is the flat prototype
+terrain (`FlatTerrain` — every cell at sea level), which B5's water rule paints
+as one uniform sheet — no relief, no coast, nothing to see — and the cockpit had
+no map loading at all, though this checklist names a heightmap map. The fix
+(`7484146`): `CockpitScenario` loads `data/maps/venice-lagoon.json` with
+`Scenario.WithArea` — the terminal's `--map` call; the map is 400×400, the era
+box's own size, so the placements scale 1:1 and the battle's geometry is
+unchanged. The clouds: the sky is the gradient dome + sun disk by design — no
+cloud system exists in any track (a revisit candidate, not a fault). The rest of
+the checklist — terrain character on venice-lagoon (the lagoon's water, the
+Alps' snow caps), the knobs by eye, the MSAA + TV-toggle interaction — is the
+user's, now over real terrain.
+
 **Verification:** build 0 warnings; fast suite green; the renderer stands
 compile-verified per the W1–W6 precedent (no Windows test project exists —
 pure helpers like normal-from-heights could gain a test home if one ever

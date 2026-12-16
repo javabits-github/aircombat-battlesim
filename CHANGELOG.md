@@ -3,6 +3,26 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The cockpit flies venice-lagoon: the "no terrain" flight was the flat map,
+      not the renderer** (2026-12-16, code `7484146`). The Track B hand-verification
+      flight over the default Modern battle showed sky and no terrain — and the
+      diagnosis is no fault in the renderer at all: the Modern scenario's area is the
+      flat prototype terrain (`BattleArea.ForEra` → `FlatTerrain`, every cell at sea
+      level), which B5's water rule (h ≤ 0 → water) paints as one uniform sheet with
+      no relief to see; the Windows cockpit had no map loading at all, though the
+      plan's B6 checklist names a heightmap map ("terrain character visible on a
+      heightmap map"). `CockpitScenario` now loads `data/maps/venice-lagoon.json`
+      (the B5 showcase: lagoon water under the Alps' snow caps) and applies it with
+      `Scenario.WithArea` — the terminal's `--map` call (placements scale
+      proportionally; the missile catalog rides through `WithArea`). The map is
+      400×400 km — the modern era box's own size — so the battle's placements scale
+      1:1 and its geometry is unchanged; the player squadron's placement scales to
+      the loaded area the same way. Windows-side only — no Core code moves, the
+      golden holds by construction; the combination smoke-ran end-to-end (modern ×
+      venice-lagoon, 2,000 ticks). The clouds the flight also missed are by design —
+      the sky is the gradient dome + the sun disk; no cloud system exists in any
+      track. Build 0 warnings; fast suite green (1,695).
+
 - [x] **The flight-behavior arc — the TacView replay's four symptoms, measured to their
       source and fixed where they live** (2026-12-15/16, code `bbc9e98`). The user's
       replay of the `modern` scenario named four flight behaviors that did not read
