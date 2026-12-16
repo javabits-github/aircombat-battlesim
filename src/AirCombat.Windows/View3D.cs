@@ -161,13 +161,12 @@ internal sealed class View3D : IDisposable
 
     // --- Temporary diagnostics (2026-12-16): the "black terrain" flight report ----------------------
     //
-    // The B6 hand-verification flight over venice-lagoon reported the terrain rendering black. The
-    // CPU-side chain (palette -> character -> fog -> vertex colors; normals; the rig's constants;
-    // the shader's light convention) verifies clean offline — every patch vertex computes sun-lit
-    // — so the fault, if any, lives GPU-side. These flags write one diagnostics file per run
-    // (view3d-diag.txt beside the exe) on the first frame of each view: which build the flight is
-    // (the terrain type tells), the rig as configured, the exact vertex data the GPU receives, and
-    // the device state. Removed once the fault is diagnosed.
+    // The fault is diagnosed — two CPU-side bugs in this file, both fixed the same day: LerpColor
+    // truncated its 0-1 lerp to byte (every water/snow/fogged vertex came out (0,0,0) — the black
+    // terrain), and the sky dome + sun disk buffers were never uploaded (SetData missing — the
+    // "sky" was the flat clear color). This build's file proved it: every terrain vertex read
+    // (0,0,0) while the normals + the sun term verified healthy. The diagnostics stay for one
+    // confirmation flight (the vertex samples should now read colored), then come out.
 
     private bool _diagChaseWritten;
     private bool _diagCockpitWritten;
@@ -303,24 +302,18 @@ internal sealed class View3D : IDisposable
             _device.DrawPrimitives(PrimitiveType.TriangleList, 0, _sunVerts.Length / 3);
         }
 
-        // The terrain patch first — on the unlit effect (B6 diagnostic build): the rig's sun +
-        // ambient bake into its vertex colors (EnsureTerrain), so it draws at full color,
-        // device-independent of the lighting permutation.
-        _unlitEffect.View = view;
-        _unlitEffect.Projection = projection;
-        _unlitEffect.World = Matrix.Identity;
-        foreach (var pass in _unlitEffect.CurrentTechnique.Passes)
-        {
-            pass.Apply();
-            _device.SetVertexBuffer(_terrainBuffer);
-            _device.Indices = _terrainIndices;
-            _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, PatchCells * PatchCells * 2);
-        }
-
-        // The lit pass: the jet and the contact darts (the sun + ambient light the albedo).
+        // The lit pass: the terrain patch + the jet and the contact darts (the sun + ambient light
+        // the vertex-color albedo).
         foreach (var pass in _effect.CurrentTechnique.Passes)
         {
             pass.Apply();
+
+            // The terrain patch (the big one first).
+            _device.SetVertexBuffer(_terrainBuffer);
+            _device.Indices = _terrainIndices;
+            _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, PatchCells * PatchCells * 2);
+
+            // The jet + the contact darts.
             if (modelCount > 0)
             {
                 _modelBuffer.SetData(_modelVerts, 0, modelCount);
@@ -413,21 +406,8 @@ internal sealed class View3D : IDisposable
 
         // The world-space geometry first, then the interior under the jet's world matrix - each
         // group re-applies the pass with its own matrix (BasicEffect pushes the matrices on Apply;
-        // the depth buffer sorts the rest). The terrain draws baked-lit on the unlit effect; the
-        // darts ride the lit rig; the emissive streaks the unlit effect.
-        // The terrain patch on the unlit effect (the baked sun + ambient — see Draw's reason).
-        _unlitEffect.View = view;
-        _unlitEffect.Projection = projection;
-        _unlitEffect.World = Matrix.Identity;
-        foreach (var pass in _unlitEffect.CurrentTechnique.Passes)
-        {
-            pass.Apply();
-            _device.SetVertexBuffer(_terrainBuffer);
-            _device.Indices = _terrainIndices;
-            _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, PatchCells * PatchCells * 2);
-        }
-
-        // The lit pass: the contact darts.
+        // the depth buffer sorts the rest). The terrain + darts are lit; the emissive streaks ride
+        // the unlit effect.
         _effect.World = Matrix.Identity;
         if (!_diagCockpitWritten)
         {
@@ -437,6 +417,11 @@ internal sealed class View3D : IDisposable
         foreach (var pass in _effect.CurrentTechnique.Passes)
         {
             pass.Apply();
+
+            _device.SetVertexBuffer(_terrainBuffer);
+            _device.Indices = _terrainIndices;
+            _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, PatchCells * PatchCells * 2);
+
             if (dartCount > 0)
             {
                 _modelBuffer.SetData(_modelVerts, 0, dartCount);
@@ -535,12 +520,15 @@ internal sealed class View3D : IDisposable
 
     private static Color LerpColor(Color a, Color b, float t)
     {
-        var av = a.ToVector3();
-        var bv = b.ToVector3();
+        // Byte-space lerp — the shared palette's own arithmetic (truncates toward zero). The
+        // first version lerped through Vector3 (ToVector3 normalizes to 0-1) and cast the 0-1
+        // result back to byte, so every call truncated to (0,0,0): the black terrain + black
+        // dome the 2026-12-16 flight reported (the diagnostics pinned it — every terrain vertex
+        // color read (0,0,0) while the normals + the sun term verified healthy).
         return new Color(
-            (byte)(av.X + (bv.X - av.X) * t),
-            (byte)(av.Y + (bv.Y - av.Y) * t),
-            (byte)(av.Z + (bv.Z - av.Z) * t));
+            (byte)(a.R + (b.R - a.R) * t),
+            (byte)(a.G + (b.G - a.G) * t),
+            (byte)(a.B + (b.B - a.B) * t));
     }
 
     /// <summary>Builds the dome once: a UV sphere around the camera, vertex colors the sky
@@ -563,6 +551,11 @@ internal sealed class View3D : IDisposable
                     new Vector3(MathF.Cos(theta) * ringRadius, y, MathF.Sin(theta) * ringRadius), color);
             }
         }
+
+        // The upload — the builder fills the CPU array only; without SetData the GPU buffer stays
+        // zeroed, every dome vertex sits at the origin, and the triangles degenerate into nothing
+        // (the 2026-12-16 flight's "sky" was the flat clear color, not the dome).
+        _skyBuffer.SetData(_skyVerts);
     }
 
     private static short[] BuildSkyIndices()
@@ -624,6 +617,8 @@ internal sealed class View3D : IDisposable
             _sunVerts[i++] = new VertexPositionColor(Ring(rOuter, s + 1), rim);
             _sunVerts[i++] = new VertexPositionColor(Ring(rMid, s + 1), SunGlow);
         }
+
+        _sunBuffer.SetData(_sunVerts); // the dome's reason: the builder fills the CPU array only
     }
 
     // --- The terrain character (B5 / D5): water + snow, Windows-side, over the shared palette ------
@@ -711,26 +706,12 @@ internal sealed class View3D : IDisposable
                 // (water / snow, D5) modulates the sampled ramp first, then the fog rides it.
                 var world = new Vector3((float)x, (float)h, (float)y);
                 var delta = world - cam;
-                var fogged = Fogged(TerrainCharacter(new Color(r, g, b), h), FogFactor(delta), delta);
+                var color = Fogged(TerrainCharacter(new Color(r, g, b), h), FogFactor(delta), delta);
 
                 // The sim's (east, north, up) -> MonoGame's (east, up, north). The normal rides the
                 // same HeightAt the physics does - central differences over one cell (B1).
-                var normal = TerrainNormal(terrain, x, y);
-
-                // B6 diagnostic build (2026-12-16): the rig's sun + ambient bake into the vertex
-                // color - the terrain draws on the unlit effect at full color (the same math the
-                // lit rig computes in the shader: albedo x (ambient + sun x max(0, N.sun)); the
-                // faint sheen drops). The black-terrain flight report points GPU-side (the CPU
-                // data verifies sun-lit offline - every patch vertex computes dotL ~ 0.77), and
-                // the bake is device-independent; if the rig turns out healthy the baked picture
-                // is visually identical (the same numbers), so it can only help.
-                var dotL = Math.Max(0f, Vector3.Dot(SunDirection, normal));
-                var color = new Color(
-                    (byte)(fogged.R * Math.Clamp(AmbientColor.X + SunColor.X * dotL, 0f, 1f)),
-                    (byte)(fogged.G * Math.Clamp(AmbientColor.Y + SunColor.Y * dotL, 0f, 1f)),
-                    (byte)(fogged.B * Math.Clamp(AmbientColor.Z + SunColor.Z * dotL, 0f, 1f)));
-
-                _terrainVerts[i++] = new VertexPositionColorNormal(world, color, normal);
+                _terrainVerts[i++] = new VertexPositionColorNormal(
+                    world, color, TerrainNormal(terrain, x, y));
             }
         }
 
