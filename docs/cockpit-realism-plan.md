@@ -562,6 +562,34 @@ the checklist — terrain character on venice-lagoon (the lagoon's water, the
 Alps' snow caps), the knobs by eye, the MSAA + TV-toggle interaction — is the
 user's, now over real terrain.
 
+*Hand-verification iteration 3 (2026-12-16):* the flight over venice-lagoon (code
+`7484146`) showed the terrain **black** — the sky "just blue". Every CPU-side link
+of the chain verifies clean, twice over: an offline repro of `EnsureTerrain`'s
+vertex math plus BasicEffect's lighting math over the real map computes all 2,401
+patch vertices sun-lit (dotL 0.71–0.80, luminance 130–200/255, zero black
+vertices); the decompiled 3.8.6.1 confirms the ambient fold (`AmbientLightColor`
+reaches the shader via `EmissiveColor` = ambient × materialDiffuse — not a
+standalone constant) and the light convention (`dotL = -Direction · N`,
+`Direction` = light→scene = `-SunDirection`, so flat ground reads +0.77);
+`EffectPass.Apply()` self-heals the technique redirect; and the D3D11 input
+layout is derived purely from the vertex buffer's declaration — a
+NORMAL-carrying buffer under an unlit effect is safe (the extra element is
+simply ignored). The fault, if any, lives GPU-side — unobservable from this
+host. The diagnostic build (`6a54086`) ships the measurement and the dominant
+fix candidate together: (1) **the bake** — `EnsureTerrain` folds the rig's sun +
+ambient into the terrain's vertex colors (albedo × clamp(ambient + sun ×
+max(0, N·sun), 0, 1) — the shader's own math; the faint sheen drops) and the
+terrain draws on the unlit effect in both views — device-independent; if the rig
+was healthy the picture is visually identical (the same numbers). The jet,
+darts, and cockpit interior stay on the lit rig. (2) **The diagnostics** —
+`view3d-diag.txt` beside the exe, one block per view on its first frame: the
+terrain type (FlatTerrain = the pre-venice-lagoon build, HeightmapTerrain = the
+current one), the patch's height range, the device + MSAA, both effects as
+configured (technique, flags, material, ambient, lights, matrices), the draw
+counts, and eight spread terrain vertices with the shader's own dotL — the exact
+data the GPU receives. The file is the next flight's first read. The rest of the
+checklist — the knobs by eye, the MSAA + TV-toggle interaction — is the user's.
+
 **Verification:** build 0 warnings; fast suite green; the renderer stands
 compile-verified per the W1–W6 precedent (no Windows test project exists —
 pure helpers like normal-from-heights could gain a test home if one ever

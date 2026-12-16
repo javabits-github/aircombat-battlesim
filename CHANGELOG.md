@@ -3,6 +3,32 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The black-terrain flight: the rig bakes into the vertex colors + a
+      diagnostics file — the measurement and the fix candidate in one flight**
+      (2026-12-16, code `6a54086`). The Track B hand-verification flight over
+      venice-lagoon reported the terrain rendering black (the sky "just blue").
+      The CPU-side chain verifies clean, twice over: an offline repro of
+      `EnsureTerrain`'s vertex math plus BasicEffect's lighting math over the
+      real map computes all 2,401 patch vertices sun-lit (dotL 0.71–0.80,
+      luminance 130–200/255, zero black vertices); the decompiled 3.8.6.1
+      confirms the ambient fold (`AmbientLightColor` reaches the shader via
+      `EmissiveColor` = ambient × materialDiffuse) and the light convention
+      (`dotL = -Direction · N`, flat ground +0.77); the D3D11 input layout is
+      derived purely from the vertex buffer's declaration. The fault, if any,
+      lives GPU-side — unobservable from this host. The diagnostic build ships
+      both halves: **the bake** (`EnsureTerrain` folds the rig's sun + ambient
+      into the terrain's vertex colors — albedo × clamp(ambient + sun ×
+      max(0, N·sun), 0, 1), the shader's own math; the terrain draws on the
+      unlit effect in both views; device-independent, and if the rig was healthy
+      the picture is visually identical — the same numbers, the faint sheen
+      drops) and **the diagnostics** (`view3d-diag.txt` beside the exe, one block
+      per view on its first frame: the terrain type — FlatTerrain = the
+      pre-venice-lagoon build, HeightmapTerrain = the current one — the patch's
+      height range, the device + MSAA, both effects as configured, and eight
+      spread terrain vertices with the shader's own dotL; removed once the fault
+      is diagnosed). Windows-side only — no Core code moves, the golden holds by
+      construction. Build 0 warnings; fast suite green (1,695).
+
 - [x] **The cockpit flies venice-lagoon: the "no terrain" flight was the flat map,
       not the renderer** (2026-12-16, code `7484146`). The Track B hand-verification
       flight over the default Modern battle showed sky and no terrain — and the

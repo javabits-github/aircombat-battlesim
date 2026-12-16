@@ -722,6 +722,22 @@ construction; the combination smoke-ran end-to-end (modern × venice-lagoon,
 2,000 ticks). The clouds the flight also missed are by design — the sky is the
 gradient dome + the sun disk; no cloud system exists in any track.
 
+Hand-verification iteration 3 (2026-12-16) reported the terrain **black** over
+venice-lagoon (the sky "just blue"). The CPU-side chain verifies clean twice
+over — an offline repro of the terrain vertex math + the BasicEffect lighting
+math computes all 2,401 patch vertices sun-lit (dotL 0.71–0.80, zero black);
+the decompiled 3.8.6.1 confirms the ambient fold (ambient → `EmissiveColor` =
+ambient × materialDiffuse) and the light convention (`dotL = -Direction · N`,
+flat ground +0.77). The fault, if any, lives GPU-side — unobservable from this
+host. The diagnostic build (`6a54086`) ships the measurement and the dominant
+fix candidate together: the rig's sun + ambient **bake into the terrain's
+vertex colors** (the shader's own math) and the terrain draws on the unlit
+effect in both views — device-independent; if the rig was healthy the picture
+is visually identical (the jet/darts/interior stay lit) — plus
+`view3d-diag.txt` beside the exe (per view, first frame: terrain type, patch
+heights, device + MSAA, both effects as configured, eight spread vertices with
+the shader's dotL), removed once the fault is diagnosed.
+
 ## Validation posture
 
 Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
