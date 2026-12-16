@@ -994,9 +994,9 @@ internal static class Program
             var (lat, lon, alt) = e.ToGeo(geo);
             Console.WriteLine(
                 $"  {kind,-14} #{e.Id,-5} {e.Name,-16} " +
-                $"lat {Inv(lat, "F5"),9}  lon {Inv(lon, "F5"),9}  alt {Inv(alt, "F0"),7} m | " +
+                $"lat {Inv(lat, "F5"),9}  lon {Inv(lon, "F5"),9}  alt {Inv(DisplayUnits.Feet(alt), "F0"),7} ft | " +
                 $"roll {Inv(e.Roll * 180 / Math.PI, "F1"),5}°  pitch {Inv(e.Pitch * 180 / Math.PI, "F1"),5}°  hdg {Inv(e.Heading * 180 / Math.PI, "F0"),5}° | " +
-                $"spd {Inv(e.Airspeed, "F0"),6}  {Inv(e.LoadFactor, "F1"),4}g  AoA {Inv(e.AngleOfAttack * 180 / Math.PI, "F1"),4}°  " +
+                $"spd {Inv(DisplayUnits.Knots(e.Airspeed), "F0"),6} kt  {Inv(e.LoadFactor, "F1"),4}g  AoA {Inv(e.AngleOfAttack * 180 / Math.PI, "F1"),4}°  " +
                 $"fuel {Inv(e.Fuel, "F0"),8}  radar {e.RadarState,-6}  hp {Inv(e.Integrity, "F2")}");
         }
     }

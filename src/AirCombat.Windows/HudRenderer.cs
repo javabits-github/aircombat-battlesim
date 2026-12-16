@@ -41,8 +41,11 @@ internal sealed class HudRenderer : IDisposable
     private const double HorizonPitchPxPerDeg = 3.0;
     private const int HorizonLength = 560;
     private const double HeadingPxPerDeg = 8.0;
-    private const double AltitudePxPerM = 0.25;
-    private const double SpeedPxPerMs = 2.0;
+    // The tapes speak the display units — feet + knots, the US/NATO cockpit convention
+    // (the shared HudUnits): the frame is SI, the conversion rides HudUnits, and the px
+    // constants keep the metric tapes' physical span (0.25 px/m -> px/ft, 2 px/m/s -> px/kt).
+    private const double AltitudePxPerFt = 0.25 / HudUnits.FeetPerMeter;
+    private const double SpeedPxPerKt = 2.0 / HudUnits.KnotsPerMs;
     private const double GunsightPxPerDeg = 10.0;
     private const int ScopeCenterX = 230;
     private const int ScopeCenterY = 700;
@@ -333,19 +336,20 @@ internal sealed class HudRenderer : IDisposable
     {
         const int lineX = 230;
         const int centerY = 450;
-        const int halfHeight = 250; // +/-1000 m at 0.25 px/m
+        const int halfHeight = 250; // +/-3280 ft at ~0.076 px/ft — the metric tape's span
 
         Line(lineX, centerY, 2, halfHeight * 2, 0.0, Dim); // the tape's vertical line (width 2, the span tall)
 
-        foreach (var tick in HudMath.TapeTicks(frame.AltitudeM, 1000, 100))
+        var altitudeFt = HudUnits.Feet(frame.AltitudeM);
+        foreach (var tick in HudMath.TapeTicks(altitudeFt, halfHeight / AltitudePxPerFt, 200))
         {
-            var y = centerY + (int)Math.Round((frame.AltitudeM - tick) * AltitudePxPerM);
+            var y = centerY + (int)Math.Round((altitudeFt - tick) * AltitudePxPerFt);
             if (Math.Abs(y - centerY) > halfHeight)
             {
                 continue;
             }
 
-            var major = Math.IEEERemainder(tick, 500) == 0;
+            var major = Math.IEEERemainder(tick, 1000) == 0;
             var length = major ? 14 : 8;
             Line(lineX - length / 2 - 1, y, length, 2, 0.0, Dim);
             if (major)
@@ -354,7 +358,7 @@ internal sealed class HudRenderer : IDisposable
             }
         }
 
-        var altitude = ((int)Math.Round(frame.AltitudeM / 10) * 10).ToString(CultureInfo.InvariantCulture);
+        var altitude = ((int)HudUnits.AltitudeReadoutFt(frame.AltitudeM)).ToString(CultureInfo.InvariantCulture);
         Box(150, centerY - 12, 74, 24, Green);
         Text(altitude, 156, centerY - 7, 2.0, Green);
     }
@@ -363,19 +367,20 @@ internal sealed class HudRenderer : IDisposable
     {
         const int lineX = 1370;
         const int centerY = 450;
-        const int halfHeight = 250; // +/-125 m/s at 2 px per m/s
+        const int halfHeight = 250; // +/-243 kt at ~1.03 px/kt — the metric tape's span
 
         Line(lineX, centerY, 2, halfHeight * 2, 0.0, Dim); // the tape's vertical line (width 2, the span tall)
 
-        foreach (var tick in HudMath.TapeTicks(frame.SpeedMs, 125, 10))
+        var speedKts = HudUnits.Knots(frame.SpeedMs);
+        foreach (var tick in HudMath.TapeTicks(speedKts, halfHeight / SpeedPxPerKt, 20))
         {
-            var y = centerY + (int)Math.Round((frame.SpeedMs - tick) * SpeedPxPerMs);
+            var y = centerY + (int)Math.Round((speedKts - tick) * SpeedPxPerKt);
             if (Math.Abs(y - centerY) > halfHeight)
             {
                 continue;
             }
 
-            var major = Math.IEEERemainder(tick, 50) == 0;
+            var major = Math.IEEERemainder(tick, 100) == 0;
             var length = major ? 14 : 8;
             Line(lineX + length / 2 + 1, y, length, 2, 0.0, Dim);
             if (major && tick >= 0)
@@ -384,7 +389,7 @@ internal sealed class HudRenderer : IDisposable
             }
         }
 
-        var speed = ((int)Math.Round(frame.SpeedMs)).ToString(CultureInfo.InvariantCulture);
+        var speed = ((int)HudUnits.SpeedReadoutKts(frame.SpeedMs)).ToString(CultureInfo.InvariantCulture);
         Box(1382, centerY - 12, 62, 24, Green);
         Text(speed, 1388, centerY - 7, 2.0, Green);
     }

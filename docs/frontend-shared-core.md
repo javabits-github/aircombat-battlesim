@@ -228,6 +228,13 @@ Core work, built first on the Windows track (its W0); the iOS plan consumes it.)
 - RWR + MAW warnings
 - Event ticker
 
+Display units: **feet + knots** (the US/NATO cockpit convention) — the `HudFrame`
+stays SI (degrees, m/s, m), and the conversion rides the shared `HudUnits` (the exact
+definitions, the instrument readouts' rounding — 10 ft, whole knots — and the Mach
+derivation from the flight model's own speed of sound, not drawn by HUD v1). The
+terminal renders ASCII without the shared library (it references Core only) and keeps
+its own copy of the two constants.
+
 Platform notes: iOS = landscape orientation; Windows = windowed 16:9+,
 borderless-fullscreen ready. Windows W1 is built first and its implementation
 is the reference; a change to this list applies to both frontends.

@@ -531,7 +531,8 @@ public class WebFrontendTests
         var d = MapRenderer.Render(frame).Single();
         Assert.Contains("Viper 1", d.Tooltip);
         Assert.Contains("Blue", d.Tooltip);
-        Assert.Contains("8000 m", d.Tooltip);
+        Assert.Contains("26247 ft", d.Tooltip); // 8000 m = 26,246.7 ft — the display speaks feet
+        Assert.Contains("486 kt", d.Tooltip);   // 250 m/s = 486 kt
         Assert.Contains("90°", d.Tooltip);
     }
 

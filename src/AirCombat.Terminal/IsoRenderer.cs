@@ -238,7 +238,7 @@ public sealed class IsoRenderer
             var leader = s.Leader;
             var sel = i - 1 == selectedSquadron ? ">" : " ";
             var stats = leader != null
-                ? $"spd {leader.Speed.ToString("F0", Inv),4}  alt {leader.Altitude.ToString("F0", Inv),5}  fuel {leader.Fuel.ToString("F0", Inv),5}  {string.Join(" ", leader.Loadout.Missiles.Select(ml => $"{ml.Count}{ml.Type.Name}"))} {leader.Loadout.GunAmmo}G"
+                ? $"spd {DisplayUnits.Knots(leader.Speed).ToString("F0", Inv),4}kt  alt {DisplayUnits.Feet(leader.Altitude).ToString("F0", Inv),5}ft  fuel {leader.Fuel.ToString("F0", Inv),5}  {string.Join(" ", leader.Loadout.Missiles.Select(ml => $"{ml.Count}{ml.Type.Name}"))} {leader.Loadout.GunAmmo}G"
                 : "— wiped out —";
             // The index is a fixed-width field ({i,2} -> "[ 1]" ... "[12]") so single- and
             // double-digit squadron numbers keep every following column aligned.

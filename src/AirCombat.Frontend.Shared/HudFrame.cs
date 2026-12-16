@@ -84,7 +84,9 @@ public readonly record struct HudWarnings(bool Rwr, bool GroundRwr, bool Inbound
 /// (a pure observer); the renderers draw it - the math and the data live here so both
 /// frontends' HUDs stay identical.
 ///
-/// <para>Units are display units: degrees, m/s, m, fractions. The frame is a snapshot - the
+/// <para>Units are the sim's own SI display units: degrees, m/s, m, fractions — the
+/// cockpit converts to feet/knots at draw time (<see cref="HudUnits"/>, the US/NATO
+/// convention), the way a PFD converts from the bus. The frame is a snapshot - the
 /// battle may tick several times between renders; the renderer draws the latest.</para>
 /// </summary>
 /// <param name="HeadingDeg">The jet's heading [0, 360).</param>

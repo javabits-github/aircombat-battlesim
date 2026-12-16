@@ -3,6 +3,24 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Display units: the cockpits speak feet + knots** (2026-12-15). The US/NATO
+      pilot reads feet and knots, so every display surface switched — **the internals
+      did not**: the sim core and the data catalog stay SI end to end (meters, m/s —
+      the whole 36-aircraft/30-missile JSON catalog speaks it), the golden is untouched
+      (no sim code moves), and the conversion happens at the display boundary the way a
+      real PFD converts from the bus. The shared `HudUnits` (Frontend.Shared) owns the
+      derivation both cockpit frontends ride — the exact definitions (1 ft = 0.3048 m,
+      1 kt = 1852 m / 3600 s), the instrument readouts' rounding (the 10 ft altimeter
+      step, whole knots), and the Mach derivation from the flight model's own
+      `SpeedOfSound` (not drawn by HUD v1 — the real cockpits put Mach on the MFDs,
+      which carry no text). The Windows HUD's tapes now tick in feet/knots (the physical
+      span unchanged: 200 ft minor / 1000 ft labels, 20 kt minor / 100 kt labels) with
+      the readout boxes at 10 ft / whole knots; the terminal's squadron line and summary
+      sample print `kt`/`ft` (its own `DisplayUnits` copy — it references Core only);
+      the web viewer's entity tooltip prints ft/kt. The web scenario editor keeps meters
+      (an authoring surface — the data catalog is SI). Pinned by `HudUnitsTests`; the
+      frame tests still pin the SI readings (the frame is unchanged).
+
 - [x] **P5 — the pilot-smoothing epoch boundary: the eighteenth band re-derivation +
       the twitch-fix arc's close** (2026-12-15, code `f5b4b84`). The review plan's fourth *epoch boundary*
       (decision point 1's rule) and the close of the twitch-fix arc

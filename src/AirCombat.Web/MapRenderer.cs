@@ -99,7 +99,7 @@ public static class MapRenderer
                         Shape = "aircraft", Size = 7 * (1 + e.Z / 15_000), HeadingDeg = headingDeg,
                         Transform = place + $" rotate({(-headingDeg).ToString("F1", Inv)})", Layer = 2,
                         Label = e.Name,
-                        Tooltip = $"{e.Name} — {factionName} — {e.Z.ToString("F0", Inv)} m — {e.Airspeed.ToString("F0", Inv)} m/s — hdg {headingDeg.ToString("F0", Inv)}°" }
+                        Tooltip = $"{e.Name} — {factionName} — {HudUnits.Feet(e.Z).ToString("F0", Inv)} ft — {HudUnits.Knots(e.Airspeed).ToString("F0", Inv)} kt — hdg {headingDeg.ToString("F0", Inv)}°" }
                     : new Drawable { Id = e.Id, Px = px, Py = py, GroundPy = groundPy, Fill = Wreck,
                         Shape = "wreck", Size = 5, Transform = place, Layer = 2,
                         Label = e.Name,
