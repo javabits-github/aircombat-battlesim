@@ -36,6 +36,14 @@ internal sealed class PilotPhysiology
     private bool _gloc;
     private double _gExposure;
     private double _glocRecovery;
+    // G-aware flight (pilot smoothing P6): the behavior state that uses the clocks above.
+    // _gCautious counts down the post-blackout cautious window (no instant re-entry into
+    // the commit that caused the blackout); _gRecovering is the deliberate-recovery flag
+    // (exposure elevated + the threat picture allowing -> the tolerance floors and the
+    // exposure decays, instead of riding the turn to blackout). Both are pure functions of
+    // the load/workload/threat history and dt - no RNG.
+    private double _gCautious;
+    private bool _gRecovering;
     // SA (T3.1b): the pilot's situational awareness (0..1, 1 = full picture). Under high
     // workload - an inbound missile (the pilot is evading) - it decays; when the threat is
     // gone it recovers. A degraded SA slows the pilot's reactions (the reaction gate,
@@ -147,6 +155,12 @@ internal sealed class PilotPhysiology
                     _gloc = false;
                     _gExposure = 0;
                     _glocRecovery = 0;
+                    // G-aware flight (P6): the post-blackout cautious window starts - a
+                    // brief reduced tolerance and no sustained-G commits, so the pilot does
+                    // not instantly re-enter the commit that caused the blackout (the
+                    // probe's loop: blackout, level flight, recovery, the same saturation,
+                    // blackout again).
+                    _gCautious = Tuning.Pilot.GlocCautiousWindow;
                     sim.RaiseEvent(SimEventType.Info, $"{a.Callsign} regains consciousness");
                 }
             }
@@ -156,6 +170,9 @@ internal sealed class PilotPhysiology
             }
             return;
         }
+        // G-aware flight (P6): the cautious window counts down while the pilot is
+        // conscious (it is stamped at the wake-up above).
+        if (_gCautious > 0) _gCautious = Math.Max(0.0, _gCautious - dt);
         if (g > GLocThreshold)
         {
             _gExposure += dt;
@@ -172,6 +189,119 @@ internal sealed class PilotPhysiology
             // not reset, so a pilot who has been pulling hard is closer to the edge when
             // the next turn comes).
             _gExposure *= Math.Exp(-dt / GLocExposureDecayTau);
+        }
+    }
+
+    // --- G-aware flight (pilot smoothing P6): the behavior that uses the clocks ---------
+    //
+    // The models above tally the exposure; these are the behaviors that act on it - the
+    // plan's "the pilot manages G the way a real pilot does". The tolerance law (what the
+    // pilot lets itself pull), the activation gate (when the law binds the command), the
+    // sustained-commit gate (which maneuver starts the exposure refuses), the deliberate
+    // recovery (the ease-off when the threat picture allows), and the post-blackout
+    // cautious window. All pure functions of the load/threat history and dt - no RNG, so
+    // the battle stays deterministic.
+
+    /// <summary>
+    /// The exposure clock as a fraction of the blackout time (0..1; 1 = the pilot blacks
+    /// out): the plan's "exposure clock crosses a fraction of the blackout time" is this
+    /// fraction against the constants below.
+    /// </summary>
+    internal double GLocExposureFraction => Math.Min(1.0, _gExposure / GLocBlackoutTime);
+
+    /// <summary>
+    /// The moderation onset for a pilot of the given skill: the plan's anticipation,
+    /// skill-scaled - the threshold is already skill-scaled (9 g top, 7 g poor), and the
+    /// behavior scales the same way: <c>onset - shift x skill</c>, so a top-skill pilot
+    /// starts moderating at 0.40 of the exposure clock and a poor one at 0.70. A pure
+    /// function of skill, no RNG.
+    /// </summary>
+    private double ModerationOnset(double skill) =>
+        Tuning.Pilot.GlocModerateOnset - Tuning.Pilot.GlocModerateOnsetShift * skill;
+
+    /// <summary>
+    /// Whether the G cap binds the commanded turn this tick: the exposure clock is at or
+    /// past the pilot's (skill-scaled) moderation onset, or the live load is within the
+    /// headroom margin of the threshold (the jet already riding near its limit), or the
+    /// deliberate recovery / the cautious window runs (both imply elevated exposure by
+    /// construction). Below the line the pilot pulls as it pleases - the T3.1a model's
+    /// "a trained pilot can ride out a single hard maneuver" stays intact, and the rails
+    /// (not the cap) bind.
+    /// </summary>
+    internal bool GLocModerationActive =>
+        _gCautious > 0 || _gRecovering
+        || GLocExposureFraction >= ModerationOnset(_pilot.Aircraft.Skill)
+        || _pilot.Aircraft.LoadFactor
+            > GLocThreshold - Tuning.Pilot.GlocHeadroomMarginG;
+
+    /// <summary>
+    /// The pilot's current G tolerance (g) - the load factor its commanded turn may resolve
+    /// to while the cap binds. The law, in order: the cautious window holds threshold minus
+    /// its margin; otherwise the moderation ramp runs linearly from the (skill-scaled)
+    /// onset (threshold) to full exposure (the floor); the deliberate recovery floors it;
+    /// and the headroom hold caps it at the load already being carried (the command cannot
+    /// deepen a pull that is already within the margin of the threshold). Floored at 1.01 g
+    /// so the bank resolution (acos(1/tolerance)) stays defined - every branch above is
+    /// >= 3.5 g by construction, so the floor is belt-and-braces.
+    /// </summary>
+    internal double GLocTolerance
+    {
+        get
+        {
+            var a = _pilot.Aircraft;
+            var threshold = GLocThreshold;
+            double g;
+            if (_gCautious > 0)
+                g = threshold - Tuning.Pilot.GlocCautiousMarginG;
+            else
+            {
+                var onset = ModerationOnset(a.Skill);
+                var mod = MathUtil.Clamp((GLocExposureFraction - onset) / (1.0 - onset),
+                    0.0, 1.0);
+                g = threshold - (threshold - Tuning.Pilot.GlocToleranceFloorG) * mod;
+            }
+            if (_gRecovering)
+                g = Math.Min(g, Tuning.Pilot.GlocToleranceFloorG);
+            if (a.LoadFactor > threshold - Tuning.Pilot.GlocHeadroomMarginG)
+                g = Math.Min(g, a.LoadFactor);
+            return Math.Max(1.01, g);
+        }
+    }
+
+    /// <summary>
+    /// Whether the sustained-G turn commits are gated this tick: the post-blackout
+    /// cautious window runs, or the exposure clock is at or past the maneuver gate. The
+    /// caller (the pilot's <c>BeginManeuver</c>) pairs it with <see
+    /// cref="Maneuvers.SustainedTurn"/> - the gate is on the start decision only; the BFM
+    /// layer's minimums and exit rules are untouched (principle 4), and a maneuver already
+    /// running finishes its committed window.
+    /// </summary>
+    internal bool GlocBlocksSustainedCommit =>
+        _gCautious > 0 || GLocExposureFraction >= Tuning.Pilot.GlocManeuverGate;
+
+    /// <summary>
+    /// Advance the deliberate-recovery flag (pilot smoothing P6): the recovery engages when
+    /// the exposure is at or past its onset and the threat picture allows (no inbound
+    /// missile) - the tolerance floors and the exposure decays (the tau = 2 s law) instead
+    /// of the pilot riding the turn to blackout. It holds until the exposure decays to the
+    /// resume fraction (hysteresis - the trigger and the resume bound a band, so the pilot
+    /// does not chatter at the edge) or a threat appears (a pilot with a missile inbound
+    /// keeps pulling what it must - the ramp and the cap still moderate). Called once per
+    /// conscious tick with the pilot's own threat read (the same honest EW picture the
+    /// evasion branch uses); no RNG.
+    /// </summary>
+    internal void UpdateGRecovering(bool threatened)
+    {
+        if (_gloc) return; // unconscious: the commands are level flight; the flag is moot
+        var f = GLocExposureFraction;
+        if (!_gRecovering)
+        {
+            if (!threatened && f >= Tuning.Pilot.GlocRecoveryOnset)
+                _gRecovering = true;
+        }
+        else if (threatened || f <= Tuning.Pilot.GlocRecoveryResume)
+        {
+            _gRecovering = false;
         }
     }
 

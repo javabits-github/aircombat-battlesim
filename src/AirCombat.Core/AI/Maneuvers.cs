@@ -237,4 +237,34 @@ public static class Maneuvers
         ManeuverKind.HighGBarrelRoll => ManeuverPurpose.Repositioning,
         _ => ManeuverPurpose.Repositioning,
     };
+
+    /// <summary>
+    /// Whether <paramref name="kind"/> is a <i>sustained-G turn commit</i> - a maneuver
+    /// whose guidance law holds a saturated (<see cref="BfmController.MaxTurn"/>) turn for
+    /// seconds at a time: the scissors family (scissors / rolling / flat / the defensive
+    /// spiral) and the 180-degree reposition family (Immelmann / Split-S / Wingover - a
+    /// hard turn plus climb/dive plus roll, full power). At combat energy these ride the
+    /// airframe's instantaneous-turn ceiling (the G-LOC probe: the over-threshold load),
+    /// i.e. the sustained load can black the pilot out - which is exactly what the P6
+    /// maneuver gate refuses to start while exposure is elevated.
+    ///
+    /// <para>The set is the sustained commits, not every hard maneuver: the short pulls
+    /// (the break, the guns defense, the lag-displacement roll, the high-G barrel roll -
+    /// the missile/guns defense reflexes, 3 s caps) are not in it (a single short pull
+    /// cannot accumulate the 5 s blackout exposure on its own, and they are the deliberate
+    /// aggressive responses the plan leaves alone - principle 4); the disengagement
+    /// spreads (combat spread, defensive split) are BreakAway roles that end on their
+    /// exits; the Thach weave is a role hybrid (the breaker's leg is a break, the
+    /// straighter's leg a proportional aim); the energy trades (the yo-yos, the pitchback,
+    /// the unloaded extension) are wings-level (Turn = 0); and the notch holds wings
+    /// straight through the beam. The gate reads this set at the start decision only -
+    /// the BFM layer's minimums and exit rules are untouched.</para>
+    /// </summary>
+    public static bool SustainedTurn(ManeuverKind kind) => kind switch
+    {
+        ManeuverKind.Scissors or ManeuverKind.RollingScissors or ManeuverKind.FlatScissors
+            or ManeuverKind.DefensiveSpiral
+            or ManeuverKind.Immelmann or ManeuverKind.SplitS or ManeuverKind.Wingover => true,
+        _ => false,
+    };
 }

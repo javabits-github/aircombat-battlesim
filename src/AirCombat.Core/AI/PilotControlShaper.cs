@@ -19,11 +19,15 @@ namespace AirCombat.Core.AI;
 /// (<see cref="ShapeNavTurn"/> / <see cref="ShapeEvadeTurn"/> - each channel keeps its own
 /// previous error for the derivative term, so a state transition cannot feed one channel's
 /// error into the other's damping) and for their power state (<see cref="ShapePower"/> -
-/// the throttle/AB latch). The unshaped paths stay as they are - the deliberately
-/// aggressive overrides (the SAM break, the map boundary), the BFM maneuver execution, the
-/// stall/terrain safety pull-ups, the landing flare, the loiter circle, the unconscious
-/// level flight, and the manual seam: they are rare or feedforward, and the plan shapes
-/// the loop the meter shows twitching, not every writer of a command.</para>
+/// the throttle/AB latch). Every shaped turn output also rides the G cap (<see
+/// cref="CapForG"/>, pilot smoothing P6): while the pilot's G-awareness line is crossed
+/// the commanded turn is bounded so the bank the flight model resolves it to stays within
+/// the pilot's G tolerance - the jet stops riding above its own limit. The unshaped paths
+/// stay as they are - the deliberately aggressive overrides (the SAM break, the map
+/// boundary), the BFM maneuver execution, the stall/terrain safety pull-ups, the landing
+/// flare, the loiter circle, the unconscious level flight, and the manual seam: they are
+/// rare or feedforward, and the plan shapes the loop the meter shows twitching, not every
+/// writer of a command.</para>
 ///
 /// <para>No RNG is used here (the laws are a pure function of the error history), so this
 /// layer never shifts the sim's RNG sequence (the battle dynamics stay deterministic).
@@ -86,7 +90,7 @@ internal sealed class PilotControlShaper
         if (Math.Abs(err) < Tuning.Pilot.TurnDeadband)
         {
             prevError = err;
-            return Slew(0.0, dt);
+            return CapForG(Slew(0.0, dt));
         }
 
         var command = gain * err;
@@ -99,7 +103,32 @@ internal sealed class PilotControlShaper
             command += Tuning.Pilot.TurnDerivative * (err - prevError) / dt;
         prevError = err;
 
-        return Slew(command, dt);
+        return CapForG(Slew(command, dt));
+    }
+
+    /// <summary>
+    /// The G cap (pilot smoothing P6): bound the commanded turn so the bank the flight
+    /// model resolves it to stays within the pilot's current G tolerance - the jet stops
+    /// riding above its own limit. The flight model resolves a turn command to a bank via
+    /// <c>atan2(cmd * v, G)</c>; the cap mirrors that arithmetic in command space -
+    /// <c>|cmd| &lt;= G * sqrt(tol^2 - 1) / v</c>, the command whose resolved bank's load
+    /// factor is the tolerance at the current speed (the same v the flight model uses,
+    /// floored at 1 m/s). It is a hard constraint re-asserted on the shaped output (the
+    /// P3 closing-floor precedent), so no shaped path rides above the tolerance - the
+    /// slew's step cap cannot whip a command back over it. Below the pilot's G-awareness
+    /// line (<see cref="Pilot.GLocModerationActive"/>) the cap lifts and the rails bind -
+    /// the T3.1a single-hard-maneuver model stays intact. The deliberately unshaped paths
+    /// (the BFM maneuver execution, the SAM break, the stall/terrain safety, ...) do not
+    /// ride the shaper and stay untouched (principle 4); the maneuver *starts* the elevated
+    /// exposure gates (<see cref="Maneuvers.SustainedTurn"/>), not this cap.
+    /// </summary>
+    private double CapForG(double command)
+    {
+        if (!_pilot.GLocModerationActive) return command;
+        var v = Math.Max(1.0, _pilot.Aircraft.Airspeed);
+        var tol = _pilot.GLocTolerance;
+        var cmdMax = Math.Sqrt(Math.Max(0.0, tol * tol - 1.0)) * FlightModel.G / v;
+        return Math.Clamp(command, -cmdMax, cmdMax);
     }
 
     /// <summary>

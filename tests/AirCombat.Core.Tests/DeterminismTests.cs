@@ -279,8 +279,26 @@ public class DeterminismTests
     /// input-side lead jitter - the chase is quiet where the raw arithmetic still jumps) and
     /// deterministic - platform-stable like the rest, and the same-seed determinism canary
     /// still passes - so the new golden is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-15 for P6 (pilot smoothing - G-aware flight): the pilot now
+    /// moderates its commanded turn as the G-LOC exposure clock approaches blackout - the
+    /// tolerance ramps down from the skill-scaled onset (0.70 – 0.3*skill) to the floor (3.5 g)
+    /// across the exposure, the headroom hold caps the tolerance at the carried load when
+    /// within 1.0 g of the threshold, the deliberate recovery floors the tolerance when
+    /// exposure is elevated and the threat picture allows, the post-blackout cautious window
+    /// holds a reduced tolerance for 3 s after waking, the maneuver gate refuses sustained-G
+    /// turn commits (the scissors family + the 180-degree reposition family) while exposure is
+    /// elevated, and the G cap bounds the shaper output so the resolved bank stays within the
+    /// tolerance (<see cref="PilotControlShaper"/>, <see cref="PilotPhysiology"/>,
+    /// <see cref="Maneuvers.SustainedTurn"/>, <see cref="Tuning.Pilot"/> P6 block). Every
+    /// over-threshold turn, every maneuver start, every post-blackout recovery changes - the
+    /// command stream, the event log, and the end state all move. The change is intended (the
+    /// twitch meter's G-LOC probe established the epidemic - 96% of the over-threshold load is
+    /// the navigation paths saturating against the instantaneous ceiling, pilots cycle in and
+    /// out of consciousness; P6 reads 0.00 G-LOC on the same window, the first sustained
+    /// elimination) and deterministic - platform-stable like the rest, and the same-seed
+    /// determinism canary still passes - so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "71c9deb26488f067c777001292d614e355c59859df3219930e9cf31cdff8df9e";
+    private const string ModernBattleGolden = "df14dcf96698b6a89bb7b2ad36c577c975c16c9ea3ba4337226ec0ebd89e7a72";
 
     [Fact]
     [Trait("Category", "Slow")]

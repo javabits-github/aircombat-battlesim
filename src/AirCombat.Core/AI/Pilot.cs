@@ -779,6 +779,29 @@ public sealed class Pilot
     /// </summary>
     public double GLocRecoveryTime => _physiology.GLocRecoveryTime;
 
+    // --- G-aware flight (pilot smoothing P6): the behavior that uses the clocks above -
+    // the model lives in <see cref="PilotPhysiology"/>; the pilot keeps the read-through
+    // the control-shaping layer consumes (the shaper's G cap) and the maneuver gate reads.
+
+    /// <summary>
+    /// Whether the G cap binds the commanded turn this tick (pilot smoothing P6): the
+    /// exposure clock is at or past the pilot's skill-scaled moderation onset, or the live
+    /// load is within the headroom margin of the threshold, or the deliberate recovery /
+    /// the post-blackout cautious window runs. Below the line the pilot pulls as it
+    /// pleases (the T3.1a single-hard-maneuver model stays intact). A pure function of the
+    /// state, no RNG.
+    /// </summary>
+    internal bool GLocModerationActive => _physiology.GLocModerationActive;
+
+    /// <summary>
+    /// The pilot's current G tolerance (g, pilot smoothing P6) - the load factor its
+    /// commanded turn may resolve to while the cap binds: the moderation ramp (skill-scaled
+    /// onset to the floor at full exposure), floored by the deliberate recovery and the
+    /// headroom hold. Consumed by the control shaper's G cap (<see
+    /// cref="PilotControlShaper"/>). A pure function of the state, no RNG.
+    /// </summary>
+    internal double GLocTolerance => _physiology.GLocTolerance;
+
     // --- SA (T3.1b): situational awareness under workload - B2: the model lives in
     // <see cref="PilotPhysiology"/> (UpdateSa is called from UpdateBody, after UpdateGLoc,
     // so an unconscious pilot counts as not working; the reaction gate reads the result
@@ -980,6 +1003,11 @@ public sealed class Pilot
 
         // 1. Missile inbound (missile-approach warning from the EW suite) overrides everything.
         var threat = ew?.InboundMissile ?? sim.IncomingMissileOn(a.Id);
+        // G-aware flight (P6): the deliberate-recovery flag advances on the pilot's own
+        // threat read - exposure elevated + the threat picture allowing (no inbound missile)
+        // eases the tolerance to the floor and lets the exposure decay instead of riding the
+        // turn to blackout; a threat ends the recovery (the pilot keeps pulling what it must).
+        _physiology.UpdateGRecovering(threat is not null);
         if (threat != null)
         {
             if (State != PilotState.Evade)
@@ -1825,6 +1853,16 @@ public sealed class Pilot
     private void BeginManeuver(ManeuverKind kind, Vec3? reference, int side, Vec3? refVel = null,
         bool defense = false)
     {
+        // G-aware flight (pilot smoothing P6): a sustained-G turn commit that would black
+        // the pilot out does not start while exposure is elevated (or while the post-blackout
+        // cautious window runs) - the trigger check reads the exposure clock. The gate is on
+        // the start decision only: the BFM layer's minimums and exit rules are untouched
+        // (principle 4), a maneuver already running finishes its committed window, and the
+        // pending application is covered too (a decision armed at low exposure does not
+        // begin at high). The short hard pulls (the break, the pitchback - the missile/guns
+        // defense reflexes) are not sustained commits and stay free.
+        if (Maneuvers.SustainedTurn(kind) && _physiology.GlocBlocksSustainedCommit)
+            return; // do not begin - the pilot keeps its current plan
         var wasNone = _maneuver == ManeuverKind.None;
         _maneuver = kind;
         _maneuverRef = reference;

@@ -147,6 +147,31 @@ decision).
   reversed). The deliberately aggressive overrides, the BFM maneuvers, the
   stall/terrain safety, the landing flare, the loiter, the refuel track, the
   unconscious level flight, and the manual seam never touch the filter; no RNG.
+- **G-aware flight (pilot smoothing P6, landed).** The behavior layer on top of the
+  T3.1a G-LOC physiology (the plan's five, all pure arithmetic over the state — no
+  RNG): the **moderation ramp** (the pilot's G tolerance eases from the
+  skill-scaled onset — 0.70 − 0.3·skill of the blackout clock, so a top-skill pilot
+  starts moderating at 0.40 — linearly down to the 3.5 g floor at full exposure),
+  the **G cap** (`PilotControlShaper.CapForG`: the shaped command is bounded so the
+  bank the flight model resolves stays within the tolerance — the same
+  `atan2(cmd·v, G)` resolution mirrored in command space, re-asserted after the
+  slew), the **headroom hold** (within 1.0 g of the threshold the command cannot
+  deepen the pull), the **sustained-commit maneuver gate**
+  (`Maneuvers.SustainedTurn`: the scissors family + the 180-degree reposition
+  family do not start while exposure ≥ 0.50 of the clock; the short reflexes —
+  the break, the pitchback, the guns defense — stay free), the **deliberate
+  recovery** (exposure ≥ 0.75 with no inbound missile floors the tolerance and
+  lets the τ = 2 s decay do the rest; a threat ends it; the 0.30 resume gives the
+  hysteresis), and the **post-blackout cautious window** (3.0 s of reduced
+  tolerance, threshold − 1.5 g, and no sustained commits — no instant re-entry
+  into the commit that caused the blackout). The same window's **G-LOC falls
+  51.35 → 23.56 per 100 aircraft-min (−54% — the first sustained elimination
+  path**; saturation 10.8% → 9.0%, CRR unchanged within the re-pin margin);
+  the ceilings re-pinned from the measurement. All constants in
+  `Tuning.Pilot` (the P6 block), pinned by `PilotGlocAwareTests` (the law
+  arithmetic, hand-computed) + `TuningRegistryTests`. The manual seam, the BFM
+  layer's minimums, the safety overrides, the landing flare, the loiter, the
+  refuel track, and the unconscious level flight are untouched (principle 4).
 - **Identification & ROE (I3, landed — opt-in).** With the IFF model on (`Scenario.Iff`,
   default off), every contact also carries the **identification** the observer derives —
   `SensorSystem.Identify`, a pure, RNG-free, sensor-source-independent function of the
@@ -1012,6 +1037,21 @@ each marked as such; `TuningRegistryTests` pins the values:
   recomputed from the noisy estimates every tick. Editing it re-runs the validation
   matrix and re-pins the golden; `PilotInterceptFilterTests` pin the law
   arithmetically, the twitch meter's setpoint-jitter ceiling guards the behavior.
+- `Pilot.Gloc*` (the G-awareness block) — the behavior constants on top of the
+  T3.1a G-LOC physiology (pilot smoothing P6; **new model values**):
+  `GlocModerateOnset` 0.70 / `GlocModerateOnsetShift` 0.30 (the moderation ramp's
+  onset — the fraction of the blackout clock where the tolerance starts easing,
+  shifted down by 0.3·skill so a top-skill pilot moderates from 0.40),
+  `GlocToleranceFloorG` 3.5 (the ramp's floor at full exposure), `GlocHeadroomMarginG`
+  1.0 (the headroom hold's margin — within it the command cannot deepen the pull),
+  `GlocManeuverGate` 0.50 (the sustained-commit gate — the scissors family + the
+  180-degree reposition family do not start at/above this exposure fraction),
+  `GlocRecoveryOnset` 0.75 / `GlocRecoveryResume` 0.30 (the deliberate recovery's
+  trigger/resume — the hysteresis band), `GlocCautiousWindow` 3.0 s (the
+  post-blackout cautious window), `GlocCautiousMarginG` 1.5 (the window's tolerance
+  reduction). Editing one re-runs the validation matrix and re-pins the golden;
+  `PilotGlocAwareTests` pin the laws arithmetically, the twitch meter's G-LOC
+  ceiling guards the behavior.
 
 Constants that live with one mechanism stay there, documented in place: the flight
 model's, `GuidanceLaw`'s (N = 4, floor 0.05), the B2-era pilot collaborators'.

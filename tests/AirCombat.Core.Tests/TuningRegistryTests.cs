@@ -87,6 +87,27 @@ public class TuningRegistryTests
     }
 
     [Fact]
+    public void The_Gloc_Awareness_Values_Are_The_P6_Model_Values()
+    {
+        // Pilot smoothing P6 (G-aware flight): the behavior constants that use the G-LOC
+        // physiology's clocks - the moderation ramp's onset + floor, the headroom margin,
+        // the maneuver gate, the deliberate-recovery trigger/resume, and the post-blackout
+        // cautious window. All are *new* model values (the pre-P6 pilot had zero G-awareness).
+        // Editing a value re-runs the validation matrix and re-pins the golden; the twitch
+        // meter's G-LOC ceiling guards the behavior (the plan's verification: the counter
+        // falls, the ceiling tightens in the same commit).
+        Assert.Equal(0.70, Tuning.Pilot.GlocModerateOnset); // the moderation onset (fraction of the blackout clock)
+        Assert.Equal(0.30, Tuning.Pilot.GlocModerateOnsetShift); // the skill shift of the onset
+        Assert.Equal(3.5, Tuning.Pilot.GlocToleranceFloorG); // the ramp's floor (g)
+        Assert.Equal(1.0, Tuning.Pilot.GlocHeadroomMarginG); // the headroom margin (g)
+        Assert.Equal(0.50, Tuning.Pilot.GlocManeuverGate); // the sustained-commit gate (fraction)
+        Assert.Equal(0.75, Tuning.Pilot.GlocRecoveryOnset); // the deliberate-recovery trigger (fraction)
+        Assert.Equal(0.30, Tuning.Pilot.GlocRecoveryResume); // the deliberate-recovery resume (fraction)
+        Assert.Equal(3.0, Tuning.Pilot.GlocCautiousWindow); // the post-blackout cautious window (s)
+        Assert.Equal(1.5, Tuning.Pilot.GlocCautiousMarginG); // the cautious window's tolerance reduction (g)
+    }
+
+    [Fact]
     public void The_Guidance_Values_Are_The_F2_Model_Values()
     {
         // F2 (endgame guidance completion): unlike the B3 move above, these are *new* model

@@ -282,6 +282,106 @@ public static class Tuning
         /// twitch - the meter's own rule); within a continuous hold the low-pass runs.
         /// </summary>
         public const double InterceptTau = 0.75;
+
+        // --- Pilot smoothing P6: G-aware flight -----------------------------------------
+        // The G side of the same root (the G-LOC probe: 96% of the over-threshold load is
+        // the navigation paths saturating against the instantaneous ceiling; pilots cycle
+        // in and out of consciousness). The physiology already models the limits; these are
+        // the *behavior* constants that use them: the moderation ramp's onset + floor, the
+        // headroom margin that activates the "do not deepen" hold, the maneuver gate, the
+        // deliberate-recovery trigger/resume, and the post-blackout cautious window. All
+        // are *new* model values (the pre-P6 pilot had zero G-awareness - nothing eased
+        // bank as exposure approached onset, nothing gated maneuver starts on exposure,
+        // nothing used the exposure decay deliberately, and there was no hysteresis).
+        // Editing a value re-runs the validation matrix and re-pins the golden; the twitch
+        // meter's G-LOC ceiling guards the behavior (the plan's verification: the counter
+        // falls, the ceiling tightens in the same commit).
+
+        /// <summary>
+        /// The moderation onset (fraction of the blackout exposure clock, <b>0.70</b>): a
+        /// zero-skill pilot starts moderating its commanded turn - the tolerance ramps down
+        /// toward the floor - once this much of the 5 s exposure has accumulated. The
+        /// G-LOC threshold is already skill-scaled (9 g at top skill, 7 g at poor); the
+        /// behavior scales the same way (the plan's anticipation): onset shifts down by
+        /// <see cref="GlocModerateOnsetShift"/> x skill, so a top-skill pilot starts
+        /// moderating at 0.40 - earlier and, the ramp being steeper, harder.
+        /// </summary>
+        public const double GlocModerateOnset = 0.70;
+
+        /// <summary>
+        /// The skill shift of the moderation onset (<b>0.30</b>): the onset fraction minus
+        /// 0.30 x skill (top skill moderates from 0.40 of the exposure clock, a poor one
+        /// from 0.70). A pure function of skill - no RNG.
+        /// </summary>
+        public const double GlocModerateOnsetShift = 0.30;
+
+        /// <summary>
+        /// The tolerance floor (g, <b>3.5</b>): where the moderation ramp bottoms out at
+        /// full exposure - the ramp is linear from the (skill-scaled) onset (tolerance =
+        /// threshold) to full exposure (tolerance = floor), so a pilot at 80% of the onset
+        /// clock pulls noticeably softer than one at 20%. The floor sits below every
+        /// skill-scaled threshold (7-9 g), so a moderated pull always lets the exposure
+        /// decay (the tau = 2 s tolerance recovery) instead of accumulating it.
+        /// </summary>
+        public const double GlocToleranceFloorG = 3.5;
+
+        /// <summary>
+        /// The headroom margin (g, <b>1.0</b>): while the live load factor is within this
+        /// margin of the pilot's threshold, the G cap activates regardless of the exposure
+        /// clock - the jet already riding near its limit does not deepen the pull (the
+        /// command cannot exceed the load it is already carrying) - and the same margin
+        /// holds the command at the current load until the ramp takes over.
+        /// </summary>
+        public const double GlocHeadroomMarginG = 1.0;
+
+        /// <summary>
+        /// The maneuver gate (fraction of the exposure clock, <b>0.50</b>): a sustained-G
+        /// turn commit (the scissors family + the 180-degree reposition family -
+        /// <see cref="AirCombat.Core.AI.Maneuvers.SustainedTurn"/>) does not start at or above this
+        /// exposure, and never during the post-blackout cautious window. The gate is on
+        /// the start decision only - the BFM layer's own minimums and exit rules are
+        /// untouched (principle 4), and a maneuver already running finishes its committed
+        /// window. The short hard pulls (the break, the pitchback, the guns defense - the
+        /// missile/guns defense reflexes) are not gated: a single short pull cannot
+        /// accumulate the 5 s blackout exposure on its own, and they are the deliberate
+        /// aggressive responses the plan leaves alone.
+        /// </summary>
+        public const double GlocManeuverGate = 0.50;
+
+        /// <summary>
+        /// The deliberate-recovery trigger (fraction of the exposure clock, <b>0.75</b>):
+        /// at or above it, with the threat picture allowing (no inbound missile), the
+        /// pilot eases off deliberately - the tolerance floors immediately - and lets the
+        /// exposure decay (the tau = 2 s law the model already has) instead of riding the
+        /// turn to blackout. A threat ends the recovery: a pilot with a missile inbound
+        /// keeps pulling what it must (the ramp + the cap still moderate).
+        /// </summary>
+        public const double GlocRecoveryOnset = 0.75;
+
+        /// <summary>
+        /// The deliberate-recovery resume (fraction of the exposure clock, <b>0.30</b>):
+        /// the recovery holds until the exposure decays to here (hysteresis - the trigger
+        /// and the resume bound a band, so the pilot does not chatter between fighting
+        /// and recovering at the edge), then the tolerance returns to the ramp.
+        /// </summary>
+        public const double GlocRecoveryResume = 0.30;
+
+        /// <summary>
+        /// The post-blackout cautious window (s, <b>3.0</b>): after regaining consciousness
+        /// the pilot holds a reduced tolerance (threshold minus
+        /// <see cref="GlocCautiousMarginG"/>) and does not start sustained-G commits -
+        /// no instant re-entry into the commit that caused the blackout (the probe's loop:
+        /// blackout, level flight, recovery, the same saturation, blackout again).
+        /// </summary>
+        public const double GlocCautiousWindow = 3.0;
+
+        /// <summary>
+        /// The cautious window's tolerance reduction (g, <b>1.5</b>): below the
+        /// skill-scaled threshold for the window's duration (a top-skill pilot wakes up
+        /// moderating at 7.5 g, a poor one at 5.5 g) - cautious, but not crippled: the
+        /// jet still flies.
+        /// </summary>
+        public const double GlocCautiousMarginG = 1.5;
     }
 
     /// <summary>

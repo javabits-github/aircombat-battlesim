@@ -24,7 +24,7 @@ noise stream stays honest, the golden moves only through the documented re-pin
 path, and anything that changes battle outcomes rides the review plan's epoch
 rules.
 
-**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed (`4ed9f02`), P3 landed (`975893b`), P4/P6 next.** The user approved the
+**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed (`4ed9f02`), P3 landed (`975893b`), P6 landed, P4/P5 next.** The user approved the
 plan and the G-LOC fold-in (same day). **P0 (the twitch meter) landed:** the
 baseline is measured and pinned (table under P0) — CRR 58.28, saturation 22.1%,
 throttle/AB toggles 26.3/min, state transitions 1.04/min, lead jitter 90,006 m/s,
@@ -72,6 +72,23 @@ chased side — the setpoint the controller actually chases moves 8,399 m/s RMS,
 (saturation 11.9% → 10.8%); P6's measurement is the remaining gate. The G-LOC
 findings below came from a per-tick instrumented probe over 15 canonical battles
 (scratch harness, reproducible on request).
+**P6 (G-aware flight) landed:** the behavior layer on top of the T3.1a physiology
+(the plan's five: the moderation ramp + the shaper's G cap, the skill-scaled
+anticipation, the sustained-commit maneuver gate, the deliberate recovery, the
+post-blackout cautious window — all `Tuning.Pilot` + `PilotPhysiology` +
+`PilotControlShaper.CapForG` + `Maneuvers.SustainedTurn` + the
+`BeginManeuver` gate; pinned by `PilotGlocAwareTests`'s hand arithmetic +
+`TuningRegistryTests`) — the same window's **G-LOC falls 51.35 → 23.56 per 100
+aircraft-min (−54%): the first sustained elimination path** (the cap replaces the
+rail-riding saturation with the moderated command; the deliberate recovery uses
+the τ=2 s decay instead of riding the turn to blackout; the cautious window
+breaks the blackout–wake–re-blackout loop; a scratch 80k-tick harness over the
+same seeds reads 0.00 — the meter's combat-focused window is the conservative
+guard). Saturation 10.8% → 9.0%, CRR unchanged within the re-pin margin; the
+golden re-pinned (`71c9deb2…` → `df14dcf9…`), the ceilings re-pinned from the
+measurement (the toggles/transitions loosened per the re-pin rule's margin —
+P6's moderated pull keeps the jet in the AB band differently). P4's trigger
+(residual decision chatter) is still unconfirmed; P5 closes the epoch.
 
 ## Findings (the diagnosis)
 
@@ -610,36 +627,57 @@ and the `Tuning.Gate` bands — checked, not guessed).
 
 - **Verification:** as above; state-transition-rate ceiling tightened.
 
-### P6 — G-aware flight (the G side of the same root) — M — **proposed**
+### P6 — G-aware flight (the G side of the same root) — M — **landed (2026-12-15, as below)**
 
-The pilot manages G the way a real pilot does — the user's framing: *a good pilot
-would try to avoid G-LOC*. The physiology (`PilotPhysiology`) already models the
-limits; this unit adds the behavior that uses them. All constants in `Tuning.Pilot`.
+**As landed** — the five behaviors, all in `Tuning.Pilot` + `PilotPhysiology` +
+`PilotControlShaper` + `Maneuvers` + `Pilot.BeginManeuver`, pinned by
+`PilotGlocAwareTests` (the law arithmetic) + `TuningRegistryTests` (the constants):
 
-- **G-moderation:** as the exposure clock crosses a fraction of the blackout time
-  (or the load factor approaches threshold − margin), cap the commanded turn so
-  the resolved bank stays under the pilot's tolerance — the jet stops riding above
-  its own limit. The cap eases with exposure (a pilot at 80% of the onset clock
-  pulls noticeably softer than one at 20%).
-- **Anticipation, skill-scaled:** better pilots modulate earlier and harder (the
-  threshold is already skill-scaled — 9 g at top skill, 7 g at poor; the
-  *behavior* scales the same way: a top-skill pilot starts moderating at lower
-  exposure).
-- **Maneuver gating:** a BFM maneuver whose sustained G would black the pilot is
-  not started while exposure is elevated (the trigger check reads the exposure
-  clock; the BFM layer's own minimums are untouched — principle 4).
-- **Deliberate recovery:** when exposure is elevated and the threat allows, ease
-  off / roll out — using the τ=2 s decay the model already has — instead of riding
-  the turn to blackout.
-- **Post-blackout hysteresis:** after regaining consciousness, a brief cautious
-  window (no instant re-entry into the commit that caused the blackout).
+- **G-moderation (the cap law):** `PilotControlShaper.CapForG` bounds the shaped
+  command so the bank the flight model resolves (`atan2(cmd·v, G)`) stays within
+  the pilot's tolerance — `cmd_max = G·sqrt(tol² − 1)/v`, the resolution mirrored
+  in command space, re-asserted after the slew as a hard constraint (the P3
+  closing-floor precedent). Activation (`PilotPhysiology.GLocModerationActive`):
+  the exposure clock at/past the skill-scaled onset, or the load within the
+  1.0 g headroom margin, or the recovery/cautious flags. The tolerance law
+  (`GLocTolerance`): linear ramp from the onset (tolerance = threshold) to full
+  exposure (floor 3.5 g), floored by the recovery flag and the headroom hold
+  (the command cannot deepen a pull already within the margin).
+- **Anticipation, skill-scaled:** the onset shifts down by 0.3·skill (top skill
+  moderates from 0.40 of the clock, a poor one from 0.70), and the ramp being
+  steeper for the better pilots, they modulate earlier *and* harder.
+- **Maneuver gating:** `Maneuvers.SustainedTurn(kind)` (the scissors family +
+  the Immelmann/Split-S/Wingover/DefensiveSpiral 180-degree family) marks the
+  sustained commits; `Pilot.BeginManeuver` declines them while
+  `GLocBlocksSustainedCommit` (exposure ≥ 0.50 of the clock, or the cautious
+  window runs). The short hard pulls (the break, the pitchback, the guns
+  defense — the reflexes) and the disengagement spreads stay free; running
+  maneuvers are never interrupted (principle 4).
+- **Deliberate recovery:** `PilotPhysiology.UpdateGRecovering(threatened)` — at
+  f ≥ 0.75 with no inbound missile (the pilot's own EW picture) the tolerance
+  floors at 3.5 g and the exposure decays via the existing τ=2 s law; a threat
+  ends the recovery immediately, and the resume fraction (0.30) gives the
+  hysteresis band so the pilot does not chatter at the edge.
+- **Post-blackout hysteresis:** the wake transition stamps a 3.0 s cautious
+  window (`_gCautious`); while it runs the tolerance holds threshold − 1.5 g and
+  the sustained commits are gated — no instant re-entry into the commit that
+  caused the blackout.
 
-Interaction with P2: shaping removes most of the *cause* (fewer saturated 89°
-requests → fewer instantaneous-override activations); P6 manages the G that
-remains. Order: P2 first, measure, then P6.
+Untouched, as specced: the manual seam, the BFM layer's own minimums, the
+unconscious level flight, the safety overrides (SAM break, map boundary), the
+landing flare, the loiter circle, the refuel track. The manual flight (M1) is
+untouched (principle 4); the RNG noise stream is intact (all laws are pure
+arithmetic over the state).
 
-- **Verification:** fast suite green; golden re-pinned; the G-LOC counter falls
-  (ceiling tightened in the same commit); CRR/saturation unchanged or better.
+- **Verification:** fast suite green ✓; golden re-pinned ✓ (
+  `71c9deb2…` → `df14dcf9…`); the G-LOC counter fell from 51.35 (the P3
+  ceiling) to **23.56** per 100 aircraft-min on the meter's window (seeds
+  1000–1002, 8k ticks — the plan's verification window; −54%, the first sustained
+  elimination path; a scratch 80k-tick harness over the same seeds reads 0.00 —
+  the longer window's battles end before the exposure re-accumulates, but the
+  meter's combat-focused window is the higher, more conservative guard);
+  CRR/saturation unchanged or better (the cap replaces the rail-pin saturation
+  with the moderated command — saturation 10.8% → 9.0%).
 
 ### P5 — Epoch close: re-derivation + docs — M — **proposed**
 

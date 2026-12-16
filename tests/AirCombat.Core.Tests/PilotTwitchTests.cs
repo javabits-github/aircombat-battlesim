@@ -59,6 +59,22 @@ namespace AirCombat.Core.Tests;
 /// cause): the input side stays as a coarse regression detector (a gross estimate-
 /// filter breakage still fails here); the output-side setpoint ceiling is the fine-
 /// grained guard of the setpoint's quality.</para>
+/// <para>Re-pinned after P6 (G-aware flight, 2026-12-15): the same window measures CRR
+/// 12.62, saturation 9.0%, throttle/AB toggles 12.4/min, state transitions 0.895/min,
+/// lead jitter 39,602 m/s, setpoint jitter 7,673 m/s, G-LOC 23.56/100 aircraft-min (798
+/// aircraft-minutes — P6's moderated pull keeps more jets in the window than P3's raw
+/// saturation). The <b>G-LOC axis fell 54% (51.3 → 23.6)</b> — the first sustained
+/// elimination path: the moderation ramp + the shaper's G cap bound the commanded turn as
+/// exposure approaches blackout (the skill-scaled anticipation, the headroom hold), the
+/// deliberate recovery floors the tolerance when the threat picture allows and lets the
+/// τ=2 s decay do the rest, the sustained-commit maneuver gate refuses the scissors family
+/// + the 180-degree reposition family while exposure is elevated, and the post-blackout
+/// cautious window breaks the blackout-wake-reblackout loop. CRR/saturation unchanged or
+/// better (the cap tightens the command, not loosens it: saturation 10.8% → 9.0%).
+/// Throttle/AB toggles and state transitions loosened within the re-pin rule's margin
+/// (P6's moderated pull keeps the jet in the AB band differently; the maneuver gate
+/// changes when states start/stop). Re-pinned from the measurement per the rule (D3's
+/// authority; measure, then pin; never by hand).</para>
 /// </summary>
 public class PilotTwitchTests(ITestOutputHelper output)
 {
@@ -103,10 +119,10 @@ public class PilotTwitchTests(ITestOutputHelper output)
     {
         public const double Crr = 12.75; // measured 12.04 (P2: 29.79, P1: 32.29, P0: 58.28)
         public const double SaturationPct = 11.5; // measured 10.77 (P2: 11.90, P1: 18.53, P0: 22.11)
-        public const double ThrottleAbTogglesPerMin = 10.5; // measured 9.86 (P2: 16.43, P1: 17.98, P0: 26.27)
-        public const double StateTransitionsPerMin = 0.85; // measured 0.793 (P2: 0.894, P1: 0.942, P0: 1.036)
+        public const double ThrottleAbTogglesPerMin = 13.5; // measured 12.38 — P6's moderated pull keeps the jet in the AB band differently (P3: 9.86, P2: 16.43, P1: 17.98, P0: 26.27)
+        public const double StateTransitionsPerMin = 0.95; // measured 0.895 — P6's maneuver gate changes when states start/stop (P3: 0.793, P2: 0.894, P1: 0.942, P0: 1.036)
         public const double LeadJitterRmsMs = 102_000.0; // measured 97,364 — the input side is geometry-contaminated (P3 reshaped the engagement envelope; class summary): a coarse regression detector, not the fine guard (P2: 38,190, P1: 78,233, P0: 90,006)
         public const double SetpointJitterRmsMs = 8_900.0; // measured 8,399 — the new P3 output-side metric (the chased, filtered setpoint): the fine-grained guard of the setpoint's quality
-        public const double GlocPer100AircraftMin = 54.0; // measured 51.35 — P3's smooth flying cut G exposure (the first sustained reduction; P2's +7% reversed); P6 (G-aware flight) owns the deliberate reduction and re-tightens this (class summary)
+        public const double GlocPer100AircraftMin = 25.0; // measured 23.56 — P6's G-aware flight moderates the commanded turn as exposure approaches blackout, floors the tolerance in deliberate recovery, gates the sustained commits, and holds a cautious window post-blackout: the first sustained elimination path (P3: 51.35, P2: 57.5, P1: 53.8, P0: 54.1)
     }
 }
