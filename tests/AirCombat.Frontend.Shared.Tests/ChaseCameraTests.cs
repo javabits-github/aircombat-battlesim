@@ -23,8 +23,8 @@ public class ChaseCameraTests
 
         cam.Snap(jet, North, speedMs: 0.0);
 
-        // At rest: 55 m astern, 12 m above, looking at the jet itself (no lead at zero speed).
-        Assert.Equal(new Vec3(1_000, 2_000 - 55.0, 8_000 + 12.0), cam.Position);
+        // At rest: 20 m astern, 6.5 m above, looking at the jet itself (no lead at zero speed).
+        Assert.Equal(new Vec3(1_000, 2_000 - 20.0, 8_000 + 6.5), cam.Position);
         Assert.Equal(jet, cam.LookAt);
     }
 
@@ -42,9 +42,9 @@ public class ChaseCameraTests
         Assert.True(fast.Position.Y < slow.Position.Y);
         Assert.True(fast.Position.Z > slow.Position.Z);
 
-        // The exact numbers: back = 55 + 0.18*v, up = 12 + 0.045*v.
-        Assert.Equal(-55.0 - 0.18 * 300.0, fast.Position.Y, 9);
-        Assert.Equal(8_000 + 12.0 + 0.045 * 300.0, fast.Position.Z, 9);
+        // The exact numbers: back = 20 + 0.055*v, up = 6.5 + 0.016*v.
+        Assert.Equal(-20.0 - 0.055 * 300.0, fast.Position.Y, 9);
+        Assert.Equal(8_000 + 6.5 + 0.016 * 300.0, fast.Position.Z, 9);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class ChaseCameraTests
         cam.Snap(new Vec3(0, 0, 8_000), new Vec3(1, 0, 0), speedMs: 200.0);
 
         Assert.True(cam.Position.X < 0.0); // behind (west of) the jet
-        Assert.Equal(200.0 * 0.30, cam.LookAt.X, 9); // the lead point: 60 m ahead of the jet
+        Assert.Equal(200.0 * 0.15, cam.LookAt.X, 9); // the lead point: 30 m ahead of the jet
         Assert.Equal(0.0, cam.LookAt.Y, 9);
     }
 
@@ -75,8 +75,8 @@ public class ChaseCameraTests
             cam.Update(target, North, speedMs: 0.0, dt: 1.0 / 60.0);
         }
 
-        // After 5 s the follow (stiffness 3/s) has all but converged: e^(-15) ~ 3e-7.
-        var desired = new Vec3(0, 1_000 - 55.0, 8_000 + 12.0);
+        // After 5 s the follow (stiffness 6/s) has all but converged: e^(-30) ~ 9e-14.
+        var desired = new Vec3(0, 1_000 - 20.0, 8_000 + 6.5);
         var d = cam.Position - desired;
         Assert.True(d.Length < 0.01, $"the camera never caught up: {cam.Position}");
     }
@@ -131,7 +131,7 @@ public class ChaseCameraTests
         // leads the turn instead of lagging it), while the camera eases around from behind.
         cam.Update(new Vec3(0, 0, 8_000), new Vec3(1, 0, 0), speedMs: 250.0, dt: 1.0 / 60.0);
 
-        Assert.Equal(250.0 * 0.30, cam.LookAt.X, 9); // 75 m of lead, east
+        Assert.Equal(250.0 * 0.15, cam.LookAt.X, 9); // 37.5 m of lead, east
         Assert.Equal(0.0, cam.LookAt.Y, 9);
     }
 
@@ -144,7 +144,7 @@ public class ChaseCameraTests
 
         cam.Snap(Vec3.Zero, Vec3.Zero, speedMs: 0.0); // no direction at all: north, never NaN
 
-        Assert.Equal(new Vec3(0, -55.0, 12.0), cam.Position);
+        Assert.Equal(new Vec3(0, -20.0, 6.5), cam.Position);
         Assert.All(new[] { cam.Position.X, cam.Position.Y, cam.Position.Z }, v => Assert.False(double.IsNaN(v)));
     }
 
@@ -152,7 +152,7 @@ public class ChaseCameraTests
     public void ClampAbove_OnlyPushesUp()
     {
         var cam = new ChaseCamera();
-        cam.Snap(new Vec3(0, 0, 10.0), North, speedMs: 0.0); // the slot sits at z = 22
+        cam.Snap(new Vec3(0, 0, 10.0), North, speedMs: 0.0); // the slot sits at z = 16.5
 
         cam.ClampAbove(50.0);
         Assert.Equal(50.0, cam.Position.Z, 9); // lifted clear of the ground

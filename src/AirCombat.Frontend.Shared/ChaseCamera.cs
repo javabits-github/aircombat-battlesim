@@ -23,15 +23,22 @@ namespace AirCombat.Frontend.Shared;
 public sealed class ChaseCamera
 {
     /// <summary>The follow stiffness (1/s): higher = the camera hugs its slot tighter.</summary>
-    public const double Stiffness = 3.0;
+    public const double Stiffness = 6.0;
 
     private static readonly Vec3 WorldUp = new(0.0, 0.0, 1.0); // the sim's Z = up
 
-    private const double BackOffBase = 55.0;   // m behind the jet at rest
-    private const double BackOffPerSpeed = 0.18; // m of extra back-off per m/s (250 m/s -> ~100 m)
-    private const double UpBase = 12.0;        // m above the jet at rest
-    private const double UpPerSpeed = 0.045;   // m of extra height per m/s
-    private const double LeadPerSpeed = 0.30;  // m of look-ahead per m/s (250 m/s -> 75 m ahead)
+    // The chase framing (B6's eye-grading, 2026-12-16): the first flight calls were "the jet is
+    // barely visible" - at 250 m/s the old slot (100 m astern) plus the follow's steady-state
+    // lag (speed / stiffness: ~83 m at 3/s) put the jet ~180 m out, and a 13.6 m wingspan read
+    // as a ~4-degree dot - ~5% of the frame. The numbers below bring the effective gap to ~75 m
+    // at cruise (the jet reads ~2.4x larger on screen). The lag rides on top of the slot at
+    // speed, so the slot stays deliberately tight and the stiffness (6/s, time constant 1/6 s)
+    // carries the smoothness.
+    private const double BackOffBase = 20.0;      // m behind the jet at rest
+    private const double BackOffPerSpeed = 0.055; // m of extra back-off per m/s (250 m/s -> ~34 m)
+    private const double UpBase = 6.5;            // m above the jet at rest
+    private const double UpPerSpeed = 0.016;      // m of extra height per m/s (250 m/s -> ~10.5 m)
+    private const double LeadPerSpeed = 0.15;     // m of look-ahead per m/s (250 m/s -> ~37.5 m ahead)
 
     private Vec3 _position;
     private Vec3 _lookAt;
