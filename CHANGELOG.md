@@ -3,6 +3,22 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The chase camera closes in — the jet was a dot because the slot AND the follow lag both
+      stacked up at speed** (2026-12-16, code `95dc391`). "Can we move the camera closer in chase
+      view, the jet is barely visible" — and the math says two factors stack at cruise: the slot
+      itself (55 + 0.18·v ≈ 100 m astern at 250 m/s) **and** the exponential follow's
+      steady-state lag — a 3/s follower trails a target moving at v by v/stiffness ≈ 83 m in
+      straight flight. The effective gap was ~180 m, where the 13.6 m wingspan reads ~4° — ~5%
+      of the frame. The tuning (shared `ChaseCamera`; the only production consumer is the Windows
+      cockpit): stiffness 3 → 6/s (the lag halves to ~42 m; 1/6 s time constant still reads
+      smooth), back-off 55 + 0.18·v → 20 + 0.055·v (~34 m at cruise), up 12 + 0.045·v →
+      6.5 + 0.016·v (~10.5 m — a low skim over the lagoon; the 8 m ground clearance still lifts
+      it over terrain), lead 0.30 → 0.15·v (~37.5 m — the jet stays framed instead of sitting
+      below a far look-at point). Effective cruise gap ~75 m: the jet reads ~2.4× larger (~11%
+      of frame width vs ~5%). Tests re-pinned to the new numbers (seven sites; the qualitative
+      contract unchanged). No Core code moves — the golden holds by construction. Build 0
+      warnings; fast suite green (1,695).
+
 - [x] **The all-blue picture was the fog knee, not the renderer — the patch now centers on the
       camera and the haze completes at the far plane** (2026-12-16, code `7333f81`). The flight
       after the iteration-3 fix showed the renderer working — the gradient dome on screen at

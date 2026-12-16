@@ -759,7 +759,13 @@ visible vertex 70–100% sky. Fixed (`7333f81`): `PatchCells` 48 → 80 (half-ex
 sits exactly at the clip plane — fully hazed, never a seam), and the patch
 centers on the camera (the corner anchor left the south-west quadrant empty).
 The spawn sits deep in the lagoon (nearest ≥ 1500 m terrain 95.7 km off) — the
-snow knob grades on the flight toward the Alps, not from the ramp.
+snow knob grades on the flight toward the Alps, not from the ramp. And "the
+jet is barely visible" in chase view graded next: at cruise the slot (~100 m
+astern) and the follow's steady-state lag (v/stiffness ≈ 83 m at 3/s) stack
+to ~180 m — a ~4° dot. The shared `ChaseCamera` tightens (stiffness 6/s,
+back-off 20 + 0.055·v, up 6.5 + 0.016·v, lead 0.15·v): the effective cruise
+gap ~75 m, the jet ~2.4× larger on screen; the five constants are the whole
+knob (`95dc391`).
 
 ## Validation posture
 

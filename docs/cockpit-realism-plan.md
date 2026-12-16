@@ -636,6 +636,16 @@ hazing into the dome — and note the spawn sits deep in the lagoon: the nearest
 the patch at the spawn carries water + lowland only; the snow knob grades on
 the flight toward the Alps, not from the ramp.
 
+*Chase framing (2026-12-16):* "the jet is barely visible" — and the math
+showed why: at cruise the slot (~100 m astern) **and** the exponential
+follow's steady-state lag (v/stiffness ≈ 83 m at 3/s) stack to ~180 m, where
+the 13.6 m wingspan is a ~4° dot (~5% of frame). The shared `ChaseCamera`
+tightens: stiffness 3 → 6/s (lag ~42 m), back-off → 20 + 0.055·v, up →
+6.5 + 0.016·v, lead → 0.15·v — effective cruise gap ~75 m, the jet ~2.4×
+larger on screen. Tests re-pinned (the qualitative contract unchanged). The
+eye grades the framing next flight; if it reads too tight or loose, these
+five constants are the whole knob (`95dc391`).
+
 **Verification:** build 0 warnings; fast suite green; the renderer stands
 compile-verified per the W1–W6 precedent (no Windows test project exists —
 pure helpers like normal-from-heights could gain a test home if one ever
