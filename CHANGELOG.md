@@ -3,6 +3,29 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The black terrain was `LerpColor`'s truncation, the missing sky the buffers never
+      uploaded — the diagnostics file proved both, CPU-side** (2026-12-16, code `2507d3b`).
+      The flight the diagnostic build (`6a54086`) was shipped for returned the file that
+      settled it — and overturned the GPU-side theory: every sampled terrain vertex read
+      color `(0,0,0)` while its normal and the shader's sun term (dotL 0.77) verified
+      healthy; the GPU was faithfully drawing black data. Two CPU-side bugs, both in
+      `View3D`: (1) **`LerpColor` truncated its own result** — it lerped through `Vector3`
+      (`Color.ToVector3` normalizes to 0–1) and cast the 0–1 components back to byte, so
+      every call truncated to `(0,0,0)`: the terrain's water + snow (B5), the fog's sky
+      target (`SkyAt`, B3/B4), and the dome's gradient were all downstream of that first
+      lerp. Fixed to a byte-space lerp — the shared palette's own truncating arithmetic —
+      and the previous build's bake comes out with it (the fault was never GPU-side: the
+      jet/darts/interior ride the same lit rig in the same flight and were never reported
+      black; B1's design stands — the terrain draws on the lit rig again). (2) **The sky
+      dome + sun disk buffers were never uploaded** — `BuildSkyDome`/`BuildSunDisk` fill
+      the CPU arrays, but no `SetData` reached the GPU buffers: they stayed zeroed, every
+      vertex sat at the origin, the triangles degenerated into nothing. The "sky" of every
+      flight since B4 was the flat clear color — exactly what the reports described ("sky
+      and no terrain", "sky is just blue": flat, no gradient, no sun disk). Both builders
+      now `SetData`. The diagnostics stay for one confirmation flight (the vertex samples
+      should now read colored), then come out. Windows-side only — no Core code moves, the
+      golden holds by construction. Build 0 warnings; fast suite green (1,695).
+
 - [x] **The black-terrain flight: the rig bakes into the vertex colors + a
       diagnostics file — the measurement and the fix candidate in one flight**
       (2026-12-16, code `6a54086`). The Track B hand-verification flight over

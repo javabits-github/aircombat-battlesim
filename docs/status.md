@@ -738,6 +738,18 @@ is visually identical (the jet/darts/interior stay lit) — plus
 heights, device + MSAA, both effects as configured, eight spread vertices with
 the shader's dotL), removed once the fault is diagnosed.
 
+The file that came back settled it — CPU-side, not GPU-side: **every sampled
+terrain vertex read color `(0,0,0)`** while its normal + the sun term verified
+healthy. Two bugs in `View3D` (`2507d3b`): (1) `LerpColor` lerped through
+`Vector3` (0–1) and cast back to byte — every call truncated to `(0,0,0)`, so
+the terrain's water/snow, the fog's sky target, and the dome gradient were all
+black (fixed to a byte-space lerp; the bake came out with it — the jet rides the
+same lit rig and was never reported black, so the rig is healthy and B1's design
+stands); (2) the sky dome + sun disk buffers were never uploaded (`SetData`
+missing — zeroed buffers, degenerate triangles): the "sky" of every flight since
+B4 was the flat clear color, exactly what the reports described. Both builders
+now upload; the diagnostics stay for one confirmation flight, then come out.
+
 ## Validation posture
 
 Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,

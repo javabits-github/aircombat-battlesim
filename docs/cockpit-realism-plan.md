@@ -590,6 +590,29 @@ counts, and eight spread terrain vertices with the shader's own dotL — the exa
 data the GPU receives. The file is the next flight's first read. The rest of the
 checklist — the knobs by eye, the MSAA + TV-toggle interaction — is the user's.
 
+*Hand-verification iteration 3, resolved (2026-12-16):* the diagnostic build's
+file came back and overturned the GPU-side theory — **every sampled terrain
+vertex read color `(0,0,0)`** while its normal and the sun term (dotL 0.77)
+verified healthy. The GPU was faithfully drawing black data; the fault was
+CPU-side after all, in two bugs: (1) **`LerpColor` truncated its own result** —
+it lerped through `Vector3` (`Color.ToVector3` normalizes to 0–1) and cast the
+0–1 components back to byte, so every call truncated to `(0,0,0)`. Everything
+downstream of that first lerp was black: the terrain's water + snow (B5), the
+fog's sky target (`SkyAt`), the dome's own gradient. Fixed to a byte-space lerp
+(the shared palette's truncating arithmetic); the iteration-3 bake comes out
+with it — the fault was never GPU-side (the jet/darts/interior ride the same lit
+rig in the same flight and were never reported black), so B1's design stands:
+the terrain draws on the lit rig again. (2) **The sky dome + sun disk buffers
+were never uploaded** — `BuildSkyDome`/`BuildSunDisk` fill the CPU arrays, but
+no `SetData` reached the GPU buffers: zeroed buffers, every vertex at the
+origin, degenerate triangles, nothing drawn. The "sky" of every flight since B4
+was the flat clear color — which is exactly what both reports described ("sky
+and no terrain", "sky is just blue": flat, no gradient, no sun disk). Both
+builders now `SetData` (`2507d3b`). The diagnostics stay for one confirmation
+flight (the vertex samples should now read colored), then come out; the rest of
+the checklist — the knobs by eye, the MSAA + TV-toggle interaction, the terrain
+character (now that it can be seen: water blue, snow white) — is the user's.
+
 **Verification:** build 0 warnings; fast suite green; the renderer stands
 compile-verified per the W1–W6 precedent (no Windows test project exists —
 pure helpers like normal-from-heights could gain a test home if one ever
