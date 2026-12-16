@@ -211,6 +211,15 @@ public sealed class BattleSimulation
         GroundSensors = new GroundSensorSystem(this);
     }
 
+    /// <summary>
+    /// F1: observer-only launch-gate telemetry (see <see cref="LaunchGateStats"/>): the
+    /// per-reason tally of every refused missile-launch attempt, across both gate layers.
+    /// A pure side-channel - it reads the gate decisions and never mutates sim state, the
+    /// event log, or the RNG, so the battle fingerprint and the replays are untouched by
+    /// it; it is never an input to a decision.
+    /// </summary>
+    public LaunchGateStats LaunchGate { get; } = new();
+
     /// <summary>Register a pilot (keyed by its aircraft's id) and return it.</summary>
     public Pilot AddPilot(Pilot p)
     {

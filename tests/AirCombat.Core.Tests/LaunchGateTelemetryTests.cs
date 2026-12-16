@@ -1,0 +1,154 @@
+using AirCombat.Core.Air;
+using AirCombat.Core.Vectors;
+using AirCombat.Core.Weapons;
+using Xunit;
+using static AirCombat.Core.Tests.SimFixture;
+
+namespace AirCombat.Core.Tests;
+
+/// <summary>
+/// F1 (2026-12-15 TacView diagnosis): the launch-gate telemetry. The tally names the
+/// first gate that refuses every launch attempt, so "why does the battle shoot at 6 km
+/// when the catalog says 90?" is answered with data instead of speculation. These tests
+/// pin (a) the tally mechanism, (b) that each weapons-layer gate records under its own
+/// name, (c) that the tally is a deterministic side-channel (same seed, same counts -
+/// the golden fingerprint hashes events and state only, and the telemetry touches
+/// neither), and (d) the no-escape probe: the canonical BVR geometry the gate actually
+/// faces, measured against the real AIM-120D catalog entry.
+/// </summary>
+public class LaunchGateTelemetryTests
+{
+    // --- The tally mechanism ---------------------------------------------------------
+
+    [Fact]
+    public void LaunchGateStats_Tallies_By_Reason()
+    {
+        var stats = new LaunchGateStats();
+        Assert.Equal(0, stats.Total);
+        Assert.Empty(stats.Counts);
+
+        stats.Record(LaunchGateRejection.NoEscape);
+        stats.Record(LaunchGateRejection.NoEscape);
+        stats.Record(LaunchGateRejection.AlreadyEngaged);
+
+        Assert.Equal(3, stats.Total);
+        Assert.Equal(2, stats.Counts[LaunchGateRejection.NoEscape]);
+        Assert.Equal(1, stats.Counts[LaunchGateRejection.AlreadyEngaged]);
+        Assert.False(stats.Counts.ContainsKey(LaunchGateRejection.TrackQuality));
+    }
+
+    // --- Weapons layer: each refused gate is named ------------------------------------
+
+    [Theory]
+    [InlineData(10_000, LaunchGateRejection.LaunchRangeCap)]  // beyond the 8 km design range
+    [InlineData(50, LaunchGateRejection.TooClose)]            // inside the 100 m launch floor
+    public void Weapons_Gate_Records_The_Refusing_Gate_Range_Family(double dist, LaunchGateRejection expected)
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, Vec3.Zero, new Loadout().WithMissile(MissileTypes.Ir, 4));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, dist, 0));
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
+        Assert.Equal(1, sim.LaunchGate.Counts.GetValueOrDefault(expected));
+        Assert.Equal(1, sim.LaunchGate.Total); // exactly one gate named for this attempt
+    }
+
+    [Fact]
+    public void Weapons_Gate_Records_Friendly_Force()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, Vec3.Zero, new Loadout().WithMissile(MissileTypes.Ir, 4));
+        var friendly = NewAircraft(sim, Faction.Blue, new Vec3(0, 2_000, 0)); // same faction, in range
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(friendly);
+
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(friendly, launcher.Pos), MissileTypes.Ir));
+        Assert.Equal(1, sim.LaunchGate.Counts.GetValueOrDefault(LaunchGateRejection.FriendlyForce));
+    }
+
+    [Fact]
+    public void Weapons_Gate_Records_Aspect()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, Vec3.Zero, new Loadout().WithMissile(MissileTypes.Ir, 4));
+        launcher.Heading = 0; // facing north
+        var target = NewAircraft(sim, Faction.Red, new Vec3(2_000, 0, 0)); // due east -> 90° off the nose
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        // 90° (1.57 rad) exceeds the IR missile's 1.2 rad aspect limit.
+        Assert.False(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
+        Assert.Equal(1, sim.LaunchGate.Counts.GetValueOrDefault(LaunchGateRejection.Aspect));
+    }
+
+    [Fact]
+    public void Successful_Launch_Records_Nothing()
+    {
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 2_500, 8_000));
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
+        Assert.Equal(0, sim.LaunchGate.Total); // the tally is refusals only - observer discipline
+    }
+
+    // --- The side-channel is deterministic ---------------------------------------------
+
+    [Fact]
+    public void LaunchGate_Tally_Is_Deterministic_Across_RunS()
+    {
+        // Same seed twice -> an identical tally (the side-channel is a pure function of
+        // the battle: it reads the gate decisions and nothing else). 300 s of the modern
+        // scenario - enough for the first engagements (and their refusals) to land.
+        static Dictionary<LaunchGateRejection, long> Run()
+        {
+            var roster = AircraftModelLoader.LoadDirectory(TestData.AircraftDataDir());
+            var sim = Scenarios.ModernBattle(roster, seed: 18)
+                .WithMissileCatalog(TestData.MissileCatalog()).Build();
+            for (var i = 0; i < 3_000 && !sim.BattleOver; i++)
+                sim.Tick(0.1);
+            return new Dictionary<LaunchGateRejection, long>(sim.LaunchGate.Counts);
+        }
+
+        Assert.Equal(Run(), Run());
+    }
+
+    // --- The no-escape probe: the canonical BVR geometry, measured ----------------------
+
+    [Fact]
+    public void NoEscapeProbe_Canonical_Bvr_Geometry_Shrinks_The_Envelope()
+    {
+        // F1's geometry question: the measured battle fires its ARH shots at a ~6 km
+        // median against a 90 km catalog entry. The gate's binding term is
+        // min(LaunchRange, noEscape) - so what does the no-escape envelope actually say
+        // at the canonical BVR geometry? This is the pure measurement (no battle, no
+        // pilot): a fast jet at 11 km, 500 m/s, and a merge target 30 km ahead.
+        var arh = TestData.MissileCatalog().Find("AIM-120D")!;
+        var weather = Weather.Clear();
+        var launchPos = new Vec3(0, 0, 11_000);
+        var launchVel = new Vec3(0, 500, 0); // the missile inherits the launcher's state
+
+        // Head-on: the target closes at 300 m/s (the classic BVR merge geometry).
+        var rneHeadOn = MissileKinematics.NoEscapeRange(arh, launchPos, launchVel,
+            new Vec3(0, 30_000, 11_000), new Vec3(0, -300, 0),
+            MissileKinematics.EvadeReactionTime, weather);
+        // Fleeing: the same target flying away (the missile must chase and turn to track).
+        var rneFlee = MissileKinematics.NoEscapeRange(arh, launchPos, launchVel,
+            new Vec3(0, 30_000, 11_000), new Vec3(0, 300, 0),
+            MissileKinematics.EvadeReactionTime, weather);
+
+        // Structural (the invariants the gate's semantics rest on - these fail loudly
+        // if the envelope model degrades, without pinning a band that moves with every
+        // model change):
+        Assert.True(rneHeadOn > 0, $"head-on no-escape must be positive (got {rneHeadOn})");
+        Assert.True(rneHeadOn < arh.LaunchRange,
+            $"an evading target must shrink the design launch range (rne={rneHeadOn}, LaunchRange={arh.LaunchRange})");
+        Assert.True(rneFlee < rneHeadOn,
+            $"a chasing geometry must be tighter than a meeting one (flee={rneFlee}, head-on={rneHeadOn})");
+        // The reach floor: a modern ARH against a fighter must retain a meaningful BVR
+        // no-escape reach - if the envelope ever collapses toward the guns range, the
+        // battle's short shots are the model's doing and this fails loudly first.
+        Assert.True(rneHeadOn > 10_000,
+            $"the AIM-120D's no-escape reach against an evading fighter must stay BVR-scale (got {rneHeadOn})");
+    }
+}

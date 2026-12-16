@@ -127,8 +127,15 @@ internal sealed class PilotWeaponEmployment
     internal MissileType? TryLaunchMissile(BattleSimulation sim, Contact contact, double dist)
     {
         var a = _pilot.Aircraft;
-        var type = ChooseWeapon(contact, dist);
-        if (type == null || _launchCooldown > 0) return null;
+        // F1: the gate telemetry rides the firing decision - ChooseWeapon names the binding
+        // refusal when nothing is in envelope, and the cooldown below names its own.
+        var type = ChooseWeapon(contact, dist, sim.LaunchGate);
+        if (type == null) return null;
+        if (_launchCooldown > 0)
+        {
+            sim.LaunchGate.Record(LaunchGateRejection.Cooldown);
+            return null;
+        }
         if (!sim.Weapons.TryLaunchMissile(a, contact, type, _pilot.LaunchRangePct)) return null;
         _launchCooldown = Math.Max(0.5, 2.0 - a.Skill * 1.5);
         _postLaunchCrank = Tuning.Pilot.PostLaunchCrankDuration; // crank to out-run the counter-attack
@@ -331,17 +338,27 @@ internal sealed class PilotWeaponEmployment
     /// aspect, and - for a missile that must close on a moving target - within its
     /// <b>no-escape zone</b>. Data-driven via the missile's own <see cref="MissileType"/>.
     /// </summary>
-    private bool InEnvelope(MissileType type, Contact c, double dist, double aspect)
+    private bool InEnvelope(MissileType type, Contact c, double dist, double aspect) =>
+        InEnvelopeReason(type, c, dist, aspect) is null;
+
+    /// <summary>
+    /// The envelope predicate with the refusing gate named (F1 telemetry): the same chain
+    /// as <see cref="InEnvelope"/>, returning the <b>first</b> gate that rejects the shot
+    /// (null = in envelope). The chain short-circuits, so the reason is the binding
+    /// constraint for this geometry - what <see cref="LaunchGateStats"/> tallies. Pure:
+    /// no state, no RNG, no event (the observer contract).
+    /// </summary>
+    private LaunchGateRejection? InEnvelopeReason(MissileType type, Contact c, double dist, double aspect)
     {
-        if (_pilot.Aircraft.Loadout.Count(type) <= 0) return false;
+        if (_pilot.Aircraft.Loadout.Count(type) <= 0) return LaunchGateRejection.NotCarried;
         // T4.3(c): a wounded jet's launch systems are dead - the gate (TryLaunchMissile)
         // refuses the shot, so the pilot does not plan it either (decision/gate agreement).
-        if (!_pilot.Aircraft.MissilesServiceable) return false;
+        if (!_pilot.Aircraft.MissilesServiceable) return LaunchGateRejection.SystemsDead;
         // I1 (subsystem damage): radar kill - no shots. A dark radar refuses the
         // radar-guided types (the gate carries the same check - decision/gate agreement);
         // the IR seeker and the gun are unaffected, so a radar-dead jet still fights.
-        if (type.IsRadarGuided && !_pilot.Aircraft.RadarServiceable) return false;
-        if (aspect > type.MaxAspect) return false;
+        if (type.IsRadarGuided && !_pilot.Aircraft.RadarServiceable) return LaunchGateRejection.RadarDead;
+        if (aspect > type.MaxAspect) return LaunchGateRejection.Aspect;
         // T4.3(b): IR launch doctrine - keep the pilot's envelope decision in step with the
         // fire gate. An IR shot beyond the aspect-scaled seeker lock range is not planned
         // (the gate would refuse it anyway): the seeker could not acquire a target whose hot
@@ -354,7 +371,7 @@ internal sealed class PilotWeaponEmployment
             var sigAspect = tv.Length < 1.0 ? Math.PI / 2
                 : IrPhysics.SignatureAspect(_pilot.Aircraft.Pos, c.EstimatedPosition, Vec3.HeadingOf(tv));
             if (dist > IrPhysics.SeekerLockRange(type.LockRange, sigAspect, _weather.MissileFactor))
-                return false;
+                return LaunchGateRejection.IrLockRange;
         }
         // Track-quality gate: a coasted (predicted) or low-quality track is not
         // launch-worthy - firing on a stale or jammed track wastes the missile. Shot
@@ -379,7 +396,7 @@ internal sealed class PilotWeaponEmployment
             // contacts never qualify (a pure prediction is not even a passive fix), and
             // non-stealth airframes are unchanged.
             if (!(_pilot.Aircraft.Model.Stealth && !c.IsCoasted))
-                return false;
+                return LaunchGateRejection.TrackQuality;
         }
         // Sensor-range gate for radar-guided missiles: a contact at the edge of the
         // sensor picture is easy to lose (a maneuvering target can leave the whole
@@ -396,7 +413,7 @@ internal sealed class PilotWeaponEmployment
             // radar subsystem's health rides it as well (a wounded radar's hold-fire
             // range shrinks with its reach; a lost one is refused outright above).
             var sensorRange = _pilot.Aircraft.Model.RadarRange * _sensorFactor * _pilot.Aircraft.EffectiveSensorFactor * _pilot.Aircraft.EffectiveRadarFactor * _pilot.SensorRangePct;
-            if (dist >= sensorRange) return false;
+            if (dist >= sensorRange) return LaunchGateRejection.SensorRange;
         }
         // Data-link fire-control coordination: a long-range (radar-guided) shot is held
         // while the target already has a live long-range missile on it, so the squadron
@@ -409,11 +426,11 @@ internal sealed class PilotWeaponEmployment
         // the missile resolves (hit, miss, or expired), so a failed shot frees the target
         // for re-engagement.
         if (type.IsRadarGuided && _pilot.Aircraft.AlliedEngagedTargets.Contains(c.TargetId))
-            return false;
+            return LaunchGateRejection.AlreadyEngaged;
         // Cheap hard-cap pre-check: the usable range is <= LaunchRange, so a contact beyond
         // it is out of envelope regardless of the no-escape range - skip the (expensive)
         // energy integration for it (the gate runs for every missile x contact every tick).
-        if (dist >= type.LaunchRange) return false;
+        if (dist >= type.LaunchRange) return LaunchGateRejection.LaunchRangeCap;
         // The no-escape zone: the range within which the missile can intercept a
         // maneuvering target before it runs out of energy. Beyond it the missile expires
         // short, so the launch is a waste of a missile. The pilot only launches inside it,
@@ -437,15 +454,22 @@ internal sealed class PilotWeaponEmployment
         // the design launch range and the physical no-escape range (a fleeing target
         // shrinks it regardless of aggressiveness).
         var maxLaunch = Math.Min(type.LaunchRange, Math.Max(0.0, noEscape)) * _pilot.LaunchRangePct;
-        return dist < maxLaunch;
+        return dist < maxLaunch ? null : LaunchGateRejection.NoEscape;
     }
 
     /// <summary>
     /// Pick the best available missile for a contact, or null. Prefers the longest-range
     /// weapon in envelope (beyond-visual-range ARH first), then medium (SARH), then short (IR)
     /// - the loadout's carried missiles sorted by launch range, first one in envelope.
+    ///
+    /// <para>F1: the loop doubles as the gate telemetry - the candidates are walked
+    /// longest-range first (the doctrine), and when nothing is in envelope the
+    /// <b>longest-range candidate's</b> first-fail reason is recorded: the binding
+    /// constraint on the preferred (BVR) weapon, which is the question the tally exists
+    /// to answer. Same set and order semantics as the old filter-then-sort LINQ (the
+    /// first in-range candidate in sort order wins).</para>
     /// </summary>
-    private MissileType? ChooseWeapon(Contact c, double dist)
+    private MissileType? ChooseWeapon(Contact c, double dist, LaunchGateStats gate)
     {
         var aspect = AspectToContact(c);
         // Anti-radiation missiles (ARMs) are SEAD weapons: they home on a ground emitter's
@@ -459,11 +483,17 @@ internal sealed class PilotWeaponEmployment
         // Anti-ship missiles (I2) are surface-attack weapons fired at ships via TryAntiShip
         // - their seeker homes on a ship's surface return, not an aircraft's, so they are
         // never a candidate here either (the same filter InWeaponEnvelope carries).
-        return _pilot.Aircraft.Loadout.Missiles
-            .Where(ml => !ml.Type.IsAntiRadiation && !ml.Type.IsBomb && !ml.Type.IsAntiShip && InEnvelope(ml.Type, c, dist, aspect))
-            .OrderByDescending(ml => ml.Type.LaunchRange)
-            .Select(ml => ml.Type)
-            .FirstOrDefault();
+        LaunchGateRejection? firstFail = null;
+        foreach (var ml in _pilot.Aircraft.Loadout.Missiles
+                     .Where(ml => !ml.Type.IsAntiRadiation && !ml.Type.IsBomb && !ml.Type.IsAntiShip)
+                     .OrderByDescending(ml => ml.Type.LaunchRange))
+        {
+            var reason = InEnvelopeReason(ml.Type, c, dist, aspect);
+            if (reason is null) return ml.Type;
+            firstFail ??= reason;
+        }
+        if (firstFail is { } fail) gate.Record(fail);
+        return null;
     }
 
     private double AspectToContact(Contact c)

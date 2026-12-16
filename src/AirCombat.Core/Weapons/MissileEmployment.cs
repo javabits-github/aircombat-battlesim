@@ -25,47 +25,50 @@ internal sealed class MissileEmployment
     /// </summary>
     public bool TryLaunchMissile(Aircraft launcher, Contact targetContact, MissileType type, double launchPct = 1.0)
     {
+        // F1: observer-only gate telemetry - every refusal below names the gate that refused it.
+        var gate = _sim.LaunchGate;
         var target = _sim.GetAircraft(targetContact.TargetId);
-        if (target is null) return false;
-        if (!target.Alive) return false;
+        if (target is null) { gate.Record(LaunchGateRejection.TargetUnavailable); return false; }
+        if (!target.Alive) { gate.Record(LaunchGateRejection.TargetUnavailable); return false; }
         // I3: with the IFF model on, the squadron's rules of engagement decide whether this shot
         // is permitted, on the identification the launcher's own picture carries (honest - no truth
         // read of the target). With it off (the default - every existing battle) the bare faction
         // gate stands, byte-for-byte the pre-I3 check.
         if (_sim.IffEnabled)
         {
-            if (!_sim.RoePermits(launcher, targetContact)) return false;
+            if (!_sim.RoePermits(launcher, targetContact)) { gate.Record(LaunchGateRejection.RoeRefused); return false; }
         }
         else if (target.Faction == launcher.Faction)
         {
+            gate.Record(LaunchGateRejection.FriendlyForce);
             return false;
         }
-        if (!launcher.Alive) return false;
-        if (launcher.Loadout.Count(type) <= 0) return false;
+        if (!launcher.Alive) { gate.Record(LaunchGateRejection.LauncherDead); return false; }
+        if (launcher.Loadout.Count(type) <= 0) { gate.Record(LaunchGateRejection.NotCarried); return false; }
         // T4.3(c): a jet hit by a missile that survives takes its launch/arming systems
         // with it - below half integrity the missiles cannot be fired at all (the gun
         // still does, at a degraded rate: Aircraft.EffectiveGunRate). The pilot's
         // InEnvelope carries the same check (the decision/gate agreement rule).
-        if (!launcher.MissilesServiceable) return false;
+        if (!launcher.MissilesServiceable) { gate.Record(LaunchGateRejection.SystemsDead); return false; }
         // I1 (subsystem damage): radar kill - no shots. A radar-guided missile is the
         // launcher's fire-control product: SARH rides the launcher's illumination, ARH
         // is cued by the radar fix, and the midcourse update needs the radar alive. A
         // dark radar (Radar subsystem lost) refuses every radar-guided type; the IR
         // seeker and the gun are passive/unguided and unaffected. The pilot's InEnvelope
         // carries the same check (the decision/gate agreement rule, as above).
-        if (type.IsRadarGuided && !launcher.RadarServiceable) return false;
+        if (type.IsRadarGuided && !launcher.RadarServiceable) { gate.Record(LaunchGateRejection.RadarDead); return false; }
 
         // Fire gate on the sensor estimate (honest), not the true position/aspect.
         var estPos = targetContact.EstimatedPosition;
         var dist = (estPos - launcher.Pos).Length;
-        if (dist < 100) return false; // too close to launch
+        if (dist < 100) { gate.Record(LaunchGateRejection.TooClose); return false; } // too close to launch
         // Cheap hard-cap pre-check: the usable range is <= LaunchRange, so a contact beyond
         // it fails the gate regardless of the no-escape range - skip the (expensive) energy
         // integration for it. This keeps the per-tick cost down at scale (the gate runs for
         // every missile x contact every tick).
-        if (dist > type.LaunchRange) return false;
+        if (dist > type.LaunchRange) { gate.Record(LaunchGateRejection.LaunchRangeCap); return false; }
         var aspect = Math.Abs(MathUtil.WrapAngle(Vec3.HeadingOf(estPos - launcher.Pos) - launcher.Heading));
-        if (aspect > type.MaxAspect) return false;
+        if (aspect > type.MaxAspect) { gate.Record(LaunchGateRejection.Aspect); return false; }
         // T4.3(b): IR launch doctrine - the seeker must see the target's hot side. The IR
         // signature aspect (the angle between the target's estimated heading and the bearing
         // from the estimated target to the launcher) scales the seeker's lock range: a tail
@@ -85,11 +88,11 @@ internal sealed class MissileEmployment
                 : IrPhysics.SignatureAspect(launcher.Pos, estPos, Vec3.HeadingOf(tv));
             var irLock = IrPhysics.SeekerLockRange(type.LockRange, sigAspect,
                 _sim.WeatherAt(launcher.Pos).MissileFactor);
-            if (dist > irLock) return false;
+            if (dist > irLock) { gate.Record(LaunchGateRejection.IrLockRange); return false; }
         }
         // T4.3(b): the minimum launch range (warhead arming + seeker acquisition distance).
         // 0 = absent; the 100 m physical floor above already applies to every missile.
-        if (dist < type.MinLaunchRange) return false;
+        if (dist < type.MinLaunchRange) { gate.Record(LaunchGateRejection.MinLaunchRange); return false; }
         // Track-quality gate (defense in depth with the pilot's InEnvelope): a coasted
         // (predicted) or low-quality track is not launch-worthy - firing on a stale or
         // jammed track wastes the missile. Shot discipline scales with skill (T3.1c):
@@ -98,7 +101,7 @@ internal sealed class MissileEmployment
         // (Fox 3) homes on its own seeker, so a fresh jamming-degraded radar fix cues
         // it; a SARH keeps the full bar. Same predicate, same flag: decision and gate
         // agree (the T4.3(c) rule).
-        if (!targetContact.IsLaunchWorthy(Contact.MinQualityForSkill(launcher.Skill), type.IsFireAndForget)) return false;
+        if (!targetContact.IsLaunchWorthy(Contact.MinQualityForSkill(launcher.Skill), type.IsFireAndForget)) { gate.Record(LaunchGateRejection.TrackQuality); return false; }
         // T2.1(b): the launch envelope from the energy model (launch altitude/speed + target
         // altitude + the target's radial velocity), not the scalar LaunchRange. The no-escape
         // range (the range within which the missile can close on a fleeing target) is the
@@ -119,7 +122,7 @@ internal sealed class MissileEmployment
         var launchVel = Vec3.FromHeading(launcher.Heading) * inheritedSpeed + new Vec3(0, 0, launcher.ClimbRate);
         var rne = MissileKinematics.NoEscapeRange(type, launcher.Pos, launchVel, estPos, targetVel, MissileKinematics.EvadeReactionTime, _sim.WeatherAt(launcher.Pos));
         var maxLaunch = Math.Min(type.LaunchRange, Math.Max(0.0, rne)) * launchPct;
-        if (dist > maxLaunch) return false;
+        if (dist > maxLaunch) { gate.Record(LaunchGateRejection.NoEscape); return false; }
 
         launcher.Loadout.Consume(type);
         // T2.1c (threshold re-tuned in T4.1a): a shot beyond a quarter of the missile's max

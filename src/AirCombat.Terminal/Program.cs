@@ -956,6 +956,18 @@ internal static class Program
         var landed = sim.Events.Count(e => e.Type == SimEventType.Landed);
         Console.WriteLine($"Kills: {kills}  Crashes: {crashes}  Ejected: {ejected}  Landed: {landed}");
 
+        // F1: the launch-gate telemetry (observer-only): which gates refused the battle's
+        // missile-launch attempts, and how often. Sorted by count (deterministic - the
+        // dictionary's enumeration order never leaks into the output). Empty in a battle
+        // where every attempt launched.
+        if (sim.LaunchGate.Total > 0)
+        {
+            Console.WriteLine("Launch gate rejections:");
+            foreach (var (reason, n) in sim.LaunchGate.Counts
+                         .OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key))
+                Console.WriteLine($"  {reason,-16} {n,7}");
+        }
+
         PrintEntityModel(sim);
     }
 
