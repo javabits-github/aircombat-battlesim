@@ -49,15 +49,15 @@ internal sealed class View3D : IDisposable
     /// horizon.</summary>
     public static readonly Color SkyColor = new(126, 168, 210);
 
-    private const int PatchCells = 48;          // terrain patch: 48 x 48 cells ...
-    private const double CellSize = 1_000.0;    // ... 1 km per cell -> a 48 km patch around the camera
+    private const int PatchCells = 80;          // terrain patch: 80 x 80 cells ...
+    private const double CellSize = 1_000.0;    // ... 1 km per cell -> an 80 km patch centered on the camera
     private const double VisualRadius = 10_000.0; // tracers / missiles within this range draw (physical visibility)
     private const double DartRadius = 18.0;     // the contact dart's half-size (m) - a readable dot at a few km
-    private const double FogFarM = PatchCells / 2 * CellSize; // B3: where the haze completes - the patch's half-extent (24 km)
+    private const double FogFarM = PatchCells / 2 * CellSize; // B3: where the haze completes - the patch's half-extent (40 km, the far plane)
     private const float FieldOfView = 1.05f;    // ~60 degrees
     private const float NearPlane = 2.0f;
     private const float CockpitNearPlane = 0.3f; // the cockpit geometry sits 0.5-1.6 m from the eye (W6)
-    private const float FarPlane = 40_000.0f;   // covers the patch (24 km out) with margin
+    private const float FarPlane = 40_000.0f;   // the patch's rim (40 km out) sits exactly here - fully hazed, never a seam
     private const int CockpitMaxVertices = 256; // the procedural interior (built once, local space)
     private const int CockpitGlowMaxVertices = 64; // the emissive screens + glass (built once, local space)
 
@@ -473,11 +473,13 @@ internal sealed class View3D : IDisposable
     //
     // BasicEffect has no fog stage, so the haze is baked into the vertex colors: every per-frame
     // builder lerps distant geometry's albedo toward the sky before the light rig shades it. The
-    // knee is the one the W4 terrain edge fade rode (distance squared), but anchored on the
-    // camera - fog is a viewer effect, and the patch origin snaps to the camera's cell, so the
-    // camera rides the patch's corner, not its center. Anchored on the camera the haze completes
-    // at the patch's half-extent, which is exactly where the rim must be fully sky for the hard
-    // patch edge to stay hidden. The cockpit interior is exempt (it sits < 2 m from the eye).
+    // knee is the one the W4 terrain edge fade rode (distance squared), anchored on the camera -
+    // fog is a viewer effect. Anchored on the camera (which rides the patch's center, B6
+    // iteration 4) the haze completes at the patch's half-extent - 40 km, the far plane - which is
+    // exactly where the rim must be fully sky for the hard patch edge to stay hidden, while the
+    // ground a cruising jet actually sees (8-25 km at 8 km altitude) stays crisp to readable
+    // (the 24 km completion of the first tuning washed the whole visible picture to sky).
+    // The cockpit interior is exempt (it sits < 2 m from the eye).
     // B4: the fade's target is the sky dome's own color at the object's elevation (SkyAt), so a
     // fully hazed object matches the sky behind it exactly - at the horizon that color is
     // SkyColor, B3's picture unchanged.
@@ -678,8 +680,14 @@ internal sealed class View3D : IDisposable
     /// </summary>
     private void EnsureTerrain(BattleSimulation sim, Vec3 cameraPos)
     {
-        var ox = Math.Floor(cameraPos.X / CellSize) * CellSize;
-        var oy = Math.Floor(cameraPos.Y / CellSize) * CellSize;
+        // The patch is CENTERED on the camera (B6 iteration 4): the rim then sits at the
+        // half-extent (40 km = the far plane) in every direction - fully hazed, never a seam,
+        // and the ground exists under every heading (the corner-anchored patch left the
+        // south-west quadrant empty). The origin still snaps to the 1 km grid, so the rebuild
+        // cadence is unchanged (one rebuild per cell crossed).
+        var half = PatchCells * CellSize / 2.0;
+        var ox = Math.Floor((cameraPos.X - half) / CellSize) * CellSize;
+        var oy = Math.Floor((cameraPos.Y - half) / CellSize) * CellSize;
         if (_terrainBuilt && ox == _patchOriginX && oy == _patchOriginY)
         {
             return; // the patch already covers the camera's cell
@@ -1224,7 +1232,8 @@ internal sealed class View3D : IDisposable
 
             sb.Append($"draw counts: models {modelCount}  streaks {streakCount}  cockpit {cockpitVerts}{Environment.NewLine}");
             sb.Append("sample terrain vertices (index | pos | color 0-255 | normal | dotL):" + Environment.NewLine);
-            foreach (var idx in new[] { 0, 24, 1176, 1200, 1224, 2352, 2376, 2400 })
+            var mid = PatchCells / 2;
+            foreach (var idx in new[] { 0, mid, PatchCells, mid * (PatchCells + 1), mid * (PatchCells + 1) + mid, mid * (PatchCells + 1) + PatchCells, PatchCells * (PatchCells + 1), PatchCells * (PatchCells + 1) + mid, PatchCells * (PatchCells + 1) + PatchCells })
             {
                 var v = _terrainVerts[idx];
                 var col = v.Color;
