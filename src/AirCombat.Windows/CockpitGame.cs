@@ -614,21 +614,31 @@ internal sealed class CockpitGame : Game
         // poll runs even while paused (the window stays honest through a freeze).
         if (++_frameCounter % TopologyPollFrames == 0)
         {
-            if (_tvMode.Refresh(MonitorSource.EnumerateDisplays()))
+            // Temporary guard (2026-12-16, the M-press crash): a topology re-plan the platform
+            // refuses must not take the flight with it - capture, keep the current window, and
+            // let the next poll retry.
+            try
             {
-                if (_tvMode.IsActive)
+                if (_tvMode.Refresh(MonitorSource.EnumerateDisplays()))
                 {
-                    ApplyTvLayout(_tvMode.Layout);
-                }
-                else
-                {
-                    RestoreSingleScreen();
-                    _audio.SetTvFallback(null); // the picture is back on the desktop: no TV hint
-                    if (!_paused)
+                    if (_tvMode.IsActive)
                     {
-                        _audio.Start(_audioSettings); // re-resolve on the cleared chain
+                        ApplyTvLayout(_tvMode.Layout);
+                    }
+                    else
+                    {
+                        RestoreSingleScreenQuiet();
+                        _audio.SetTvFallback(null); // the picture is back on the desktop: no TV hint
+                        if (!_paused)
+                        {
+                            _audio.Start(_audioSettings); // re-resolve on the cleared chain
+                        }
                     }
                 }
+            }
+            catch (Exception ex)
+            {
+                CrashCapture.Write(ex);
             }
         }
 
@@ -794,7 +804,25 @@ internal sealed class CockpitGame : Game
         _view3DEnabled = true;
         _chase.Snap(jet.Pos, ChaseCamera.ForwardFrom(jet.Heading, jet.Pitch), jet.Airspeed);
         _chaseNeedsSnap = false;
-        ApplyTvLayout(_tvMode.Layout);
+
+        // Temporary guard (2026-12-16, the M-press crash): the span is the app's most invasive
+        // operation (borderless window placement + swap-chain resize), and a platform that
+        // refuses it must not take the flight with it - capture the fault, roll the mode back,
+        // and say so on the HUD.
+        try
+        {
+            ApplyTvLayout(_tvMode.Layout);
+        }
+        catch (Exception ex)
+        {
+            CrashCapture.Write(ex);
+            _tvMode.Deactivate();
+            _view3DEnabled = _view3DBeforeTv;
+            RestoreSingleScreenQuiet();
+            _noticeText = "COULD NOT SPAN THE DISPLAYS - STAYING SINGLE-SCREEN.";
+            _noticeRemaining = NoticeSeconds;
+            return;
+        }
 
         // The sound follows the picture: the hint is a best-effort name match over the live
         // endpoints (the TV just connected / Miracast paired - enumerate now, not at startup);
@@ -814,10 +842,26 @@ internal sealed class CockpitGame : Game
         _tvMode.Deactivate();
         _view3DEnabled = _view3DBeforeTv;
         _audio.SetTvFallback(null);
-        RestoreSingleScreen();
+        RestoreSingleScreenQuiet();
         if (!_paused)
         {
             _audio.Start(_audioSettings);
+        }
+    }
+
+    /// <summary>Best-effort single-screen restore (the M-press guards' rollback): the window
+    /// geometry calls can themselves throw on a hostile topology, and a failed restore must not
+    /// crash the flight either - the fault rides to cockpit-crash.txt and the window stays
+    /// wherever it is (the draw path falls back to the single-screen picture regardless).</summary>
+    private void RestoreSingleScreenQuiet()
+    {
+        try
+        {
+            RestoreSingleScreen();
+        }
+        catch (Exception ex)
+        {
+            CrashCapture.Write(ex);
         }
     }
 
@@ -881,6 +925,16 @@ internal sealed class CockpitGame : Game
 
     protected override void Draw(GameTime gameTime)
     {
+        // Temporary crash capture (2026-12-16): the one-line state the exception alone cannot
+        // tell - refreshed every frame, so cockpit-crash.txt carries the context at the fault's
+        // moment (was the split running, where did the window sit, what did the back buffer ask
+        // for). Removed once the crash is diagnosed.
+        CrashCapture.StateLine =
+            $"state={_state} tv={_tvMode.IsActive} layout={_tvMode.Layout?.WindowBounds.ToString() ?? "(none)"} " +
+            $"view3d={_view3DEnabled} cockpit={_cockpitView} paused={_paused} " +
+            $"window=({Window.Position.X},{Window.Position.Y}) borderless={Window.IsBorderless} " +
+            $"backbuffer={_graphics.PreferredBackBufferWidth}x{_graphics.PreferredBackBufferHeight}";
+
         if (_tvMode.IsActive && _state == State.Flying && _tvMode.Layout is { } plan)
         {
             DrawSplitView(plan, gameTime);
@@ -958,6 +1012,33 @@ internal sealed class CockpitGame : Game
     /// the HUD is never hidden by the 3D picture; they live side by side.
     /// </summary>
     private void DrawSplitView(CockpitLayout plan, GameTime gameTime)
+    {
+        // Temporary guard (2026-12-16, the M-press crash): a split frame the platform refuses
+        // (viewport, transform, device-reset edge) must not crash-loop the flight - capture the
+        // fault, drop the mode (the next frame falls to the single-screen path), and let the
+        // user's next M press try the span again.
+        try
+        {
+            DrawSplitViewCore(plan, gameTime);
+        }
+        catch (Exception ex)
+        {
+            CrashCapture.Write(ex);
+            try
+            {
+                DeactivateTvMode();
+            }
+            catch (Exception ex2)
+            {
+                CrashCapture.Write(ex2);
+            }
+
+            _noticeText = "TV SPLIT FAILED - BACK TO SINGLE-SCREEN.";
+            _noticeRemaining = NoticeSeconds;
+        }
+    }
+
+    private void DrawSplitViewCore(CockpitLayout plan, GameTime gameTime)
     {
         var window = plan.WindowBounds;
 

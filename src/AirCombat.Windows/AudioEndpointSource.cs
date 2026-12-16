@@ -23,15 +23,28 @@ internal static class AudioEndpointSource
     /// system-default row alone.</summary>
     public static IReadOnlyList<AudioEndpointInfo> EnumerateRenderEndpoints()
     {
-        using var enumerator = new MMDeviceEnumerator();
-        var collection = enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
-        var endpoints = new List<AudioEndpointInfo>(collection.Count);
-        foreach (var device in collection)
+        try
         {
-            endpoints.Add(new AudioEndpointInfo(device.ID, device.FriendlyName));
-        }
+            using var enumerator = new MMDeviceEnumerator();
+            var collection = enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
+            var endpoints = new List<AudioEndpointInfo>(collection.Count);
+            foreach (var device in collection)
+            {
+                endpoints.Add(new AudioEndpointInfo(device.ID, device.FriendlyName));
+            }
 
-        return endpoints;
+            return endpoints;
+        }
+        catch (Exception ex)
+        {
+            // The class contract, now actually kept: an enumeration the device manager refuses
+            // reads as "no endpoints" (the caller shows the system-default row alone; the chain
+            // plays silently) - the flight never crashes on audio. This call rides the M-press
+            // path unguarded (the TV endpoint hint), which is exactly the kind of gap the
+            // 2026-12-16 crash hunt is closing. The fault still rides to cockpit-crash.txt.
+            CrashCapture.Write(ex);
+            return [];
+        }
     }
 
     /// <summary>The system's default render endpoint (what the pre-follow-up MonoGame bridge

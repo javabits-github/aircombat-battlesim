@@ -108,7 +108,15 @@ internal sealed class CockpitAudio : IDisposable
 
         if (TryOpenOutput())
         {
-            _output!.Play();
+            try
+            {
+                _output!.Play();
+            }
+            catch (Exception ex) when (ex is COMException or InvalidOperationException)
+            {
+                // the device died between init and play: silent, not a crash (the contract)
+                TearDown();
+            }
         }
 
         // No endpoint: a silent flight, not a crash (the next Start re-resolves).
