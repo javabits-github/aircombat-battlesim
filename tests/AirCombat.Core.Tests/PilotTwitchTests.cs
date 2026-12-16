@@ -75,6 +75,21 @@ namespace AirCombat.Core.Tests;
 /// (P6's moderated pull keeps the jet in the AB band differently; the maneuver gate
 /// changes when states start/stop). Re-pinned from the measurement per the rule (D3's
 /// authority; measure, then pin; never by hand).</para>
+/// <para>P4 (decision hysteresis, 2026-12-15) added the target-switching leg and
+/// measured: <b>not triggered</b> — no mechanism landed. The plan's P4 trigger has
+/// two halves (state-transition chatter and target-switching chatter), but the meter
+/// only ever measured the first. The new metric (net committed-target changes, reform
+/// excursions counted, the first acquisition and a same-target re-acquisition not)
+/// reads 0.073/min — the committed target is stable, so the dwell hysteresis P4 specs
+/// has nothing to fix. The full evidence (the C7 scan ripple reaches the launch gate
+/// 0.6% of the time — ConfirmationFactor already absorbs it; same-target re-attacks
+/// within 30 s are 5/124 re-engagements and the sequences are legitimate missile-evasion
+/// cycling or the 45 s timeout; the reaction gate already re-validates a pending
+/// disengage on expiry, "apply only if it is still warranted") is in the plan's P4
+/// as-landed note. All three P4 mechanisms lack measured justification; building them
+/// would add latency to legitimate disengages for zero measured benefit (D4's over-gating
+/// warning). P4 closes as measured-untriggered; the target-switch metric + its 0.08
+/// ceiling stay as the durable guard against any future target-selection churn.</para>
 /// </summary>
 public class PilotTwitchTests(ITestOutputHelper output)
 {
@@ -93,6 +108,7 @@ public class PilotTwitchTests(ITestOutputHelper output)
         output.WriteLine($"saturation (% ticks at MaxTurn)       = {r.SaturationPct:F2}");
         output.WriteLine($"throttle/AB toggles per aircraft-min  = {r.ThrottleAbTogglesPerMin:F2}");
         output.WriteLine($"state transitions per aircraft-min    = {r.StateTransitionsPerMin:F3}");
+        output.WriteLine($"target switches per aircraft-min      = {r.TargetSwitchesPerMin:F3}");
         output.WriteLine($"lead jitter (m/s RMS, input side)     = {r.LeadJitterRmsMs:F1}");
         output.WriteLine($"setpoint jitter (m/s RMS, chased)     = {r.SetpointJitterRmsMs:F1}");
         output.WriteLine($"G-LOC blackouts                       = {r.GlocBlackouts}  ({r.GlocPer100AircraftMin:F2} per 100 aircraft-min)");
@@ -103,6 +119,7 @@ public class PilotTwitchTests(ITestOutputHelper output)
         Assert.True(r.SaturationPct <= Ceilings.SaturationPct, $"saturation {r.SaturationPct:F2}% exceeds the pinned ceiling {Ceilings.SaturationPct:F2}%");
         Assert.True(r.ThrottleAbTogglesPerMin <= Ceilings.ThrottleAbTogglesPerMin, $"throttle/AB toggles {r.ThrottleAbTogglesPerMin:F2}/min exceed the pinned ceiling {Ceilings.ThrottleAbTogglesPerMin:F2}");
         Assert.True(r.StateTransitionsPerMin <= Ceilings.StateTransitionsPerMin, $"state transitions {r.StateTransitionsPerMin:F3}/min exceed the pinned ceiling {Ceilings.StateTransitionsPerMin:F3}");
+        Assert.True(r.TargetSwitchesPerMin <= Ceilings.TargetSwitchesPerMin, $"target switches {r.TargetSwitchesPerMin:F3}/min exceed the pinned ceiling {Ceilings.TargetSwitchesPerMin:F3} — the target selection got twitchier");
         Assert.True(r.LeadJitterRmsMs <= Ceilings.LeadJitterRmsMs, $"lead jitter {r.LeadJitterRmsMs:F1} m/s exceeds the pinned ceiling {Ceilings.LeadJitterRmsMs:F1}");
         Assert.True(r.SetpointJitterRmsMs <= Ceilings.SetpointJitterRmsMs, $"setpoint jitter {r.SetpointJitterRmsMs:F1} m/s exceeds the pinned ceiling {Ceilings.SetpointJitterRmsMs:F1} — the chased setpoint got jumpier");
         Assert.True(r.GlocPer100AircraftMin <= Ceilings.GlocPer100AircraftMin, $"G-LOC rate {r.GlocPer100AircraftMin:F2}/100 aircraft-min exceeds the pinned ceiling {Ceilings.GlocPer100AircraftMin:F2}");
@@ -121,6 +138,7 @@ public class PilotTwitchTests(ITestOutputHelper output)
         public const double SaturationPct = 11.5; // measured 10.77 (P2: 11.90, P1: 18.53, P0: 22.11)
         public const double ThrottleAbTogglesPerMin = 13.5; // measured 12.38 — P6's moderated pull keeps the jet in the AB band differently (P3: 9.86, P2: 16.43, P1: 17.98, P0: 26.27)
         public const double StateTransitionsPerMin = 0.95; // measured 0.895 — P6's maneuver gate changes when states start/stop (P3: 0.793, P2: 0.894, P1: 0.942, P0: 1.036)
+        public const double TargetSwitchesPerMin = 0.08; // measured 0.073 — P4's target-churn leg (new metric): the committed target is stable, so the dwell hysteresis P4 specs has no measured justification (first + only measurement; deterministic)
         public const double LeadJitterRmsMs = 102_000.0; // measured 97,364 — the input side is geometry-contaminated (P3 reshaped the engagement envelope; class summary): a coarse regression detector, not the fine guard (P2: 38,190, P1: 78,233, P0: 90,006)
         public const double SetpointJitterRmsMs = 8_900.0; // measured 8,399 — the new P3 output-side metric (the chased, filtered setpoint): the fine-grained guard of the setpoint's quality
         public const double GlocPer100AircraftMin = 25.0; // measured 23.56 — P6's G-aware flight moderates the commanded turn as exposure approaches blackout, floors the tolerance in deliberate recovery, gates the sustained commits, and holds a cautious window post-blackout: the first sustained elimination path (P3: 51.35, P2: 57.5, P1: 53.8, P0: 54.1)

@@ -24,7 +24,7 @@ noise stream stays honest, the golden moves only through the documented re-pin
 path, and anything that changes battle outcomes rides the review plan's epoch
 rules.
 
-**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed (`4ed9f02`), P3 landed (`975893b`), P6 landed (`ab6d84c`), P4/P5 next.** The user approved the
+**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed (`4ed9f02`), P3 landed (`975893b`), P6 landed (`ab6d84c`), P4 measured-untriggered, P5 next.** The user approved the
 plan and the G-LOC fold-in (same day). **P0 (the twitch meter) landed:** the
 baseline is measured and pinned (table under P0) — CRR 58.28, saturation 22.1%,
 throttle/AB toggles 26.3/min, state transitions 1.04/min, lead jitter 90,006 m/s,
@@ -87,8 +87,19 @@ same seeds reads 0.00 — the meter's combat-focused window is the conservative
 guard). Saturation 10.8% → 9.0%, CRR unchanged within the re-pin margin; the
 golden re-pinned (`71c9deb2…` → `df14dcf9…`), the ceilings re-pinned from the
 measurement (the toggles/transitions loosened per the re-pin rule's margin —
-P6's moderated pull keeps the jet in the AB band differently). P4's trigger
-(residual decision chatter) is still unconfirmed; P5 closes the epoch.
+P6's moderated pull keeps the jet in the AB band differently).
+**P4 (decision hysteresis) measured — untriggered, no mechanism landed:** the user ordered
+P4 to begin after P6 raised the transitions (0.793 → 0.895/min — the maneuver gate changes
+when states start/stop, not decision chatter); per the plan's L5 discipline (instrument
+before fixing) the meter gained the missing target-switch leg (the trigger's other half) and
+a scratch probe ran the same window. The committed target is stable (0.073 switches/aircraft-
+min), the C7 ripple reaches the launch gate 0.6% of the time (`ConfirmationFactor` absorbs
+it), and same-target re-attacks ≤ 30 s are 5/124 and legitimate — the reaction gate already
+re-validates a pending disengage on expiry, so the meter is quiet. All three mechanisms
+(target dwell, the `DisengageWarranted` hold, the quality low-pass) lack measured
+justification; building them would add disengage latency for zero benefit (D4's over-gating
+warning). P4 closes as measured-untriggered; the target-switch metric + its 0.08 ceiling stay
+as the guard; the golden does not move (the meter is a pure observer). P5 closes the epoch.
 
 ## Findings (the diagnosis)
 
@@ -193,7 +204,10 @@ quantization bands (`Tuning.Gate`), the coast tracks (X11, `SensorSystem.cs:496-
 that keep a masked target in the picture, and the skill-scaled reaction gate
 (1–3 s, `Scenario.cs:495-499`) on discrete state changes. Whether this layer
 contributes measurably is exactly what P0's meter will say — fix only what it
-shows.
+shows. **P4 measured it (2026-12-15): it does not — the ripple reaches the launch
+gate 0.6% of the time (`ConfirmationFactor` absorbs a held track), target switches
+run 0.073/aircraft-min, and same-target re-attacks are 5/124 and legitimate; P4
+closed untriggered, no mechanism landed.**
 
 ### Why lowering the gains alone would not fix it
 
@@ -333,10 +347,16 @@ is the authority. If the bands move, they move — re-pin from the measurement.
 residual state-transition or target-switch chatter after P1–P3. Over-gating makes
 pilots feel sluggish — responsiveness is a feature; the reaction gate already
 deliberately delays discrete decisions. **Recommendation: conditional.**
-**Status: applied as recommended (conditional); P3 landed — state transitions fell
-again (0.894 → 0.793/min, −11%), and the meter's axes show no residual decision
-chatter to trigger on; P4 stays untriggered — the hand-verification flight (P5) is
-the felt check.**
+**Status: applied as recommended (conditional) — and resolved by measurement. P3 landed
+with the transitions falling again (0.894 → 0.793/min, −11%) and no residual chatter; P6
+then raised them (0.793 → 0.895/min — the maneuver gate changes when states start/stop, not
+decision chatter), and the user ordered P4 to begin. Per the plan's L5 discipline the meter
+gained the missing target-switch leg (the trigger's other half) and a scratch probe ran the
+window: the committed target is stable (0.073 switches/aircraft-min), the C7 ripple reaches
+the launch gate 0.6% of the time (`ConfirmationFactor` absorbs a held track), same-target
+re-attacks ≤ 30 s are 5/124 and legitimate, and the reaction gate already re-validates a
+pending disengage on expiry. No mechanism is justified (the over-gating warning stands); P4
+closes as measured-untriggered — the hand-verification flight (P5) is the felt check.**
 
 **D5 — Ground-radar air tracks ride the same `Track` class (L2 blast radius).**
 A retune also steadies the ground radar's air picture (SAM lead solutions).
@@ -616,7 +636,7 @@ launch geometry, not the tracks). The weapon canaries (incl. the head-on canary'
 seed 1028) are unaffected — they passed in the fast run. The mid-epoch
 `OutcomeDistribution` legs stay red by design until P5 re-derives the bands.
 
-### P4 — Decision hysteresis (L5; D4) — S — **proposed (conditional)**
+### P4 — Decision hysteresis (L5; D4) — S — **measured-untriggered (2026-12-15, as below)**
 
 Only if the meter shows residual chatter after P1–P3: a target-selection dwell
 (stay on the current target unless a candidate is better by a margin for N
@@ -626,6 +646,36 @@ the reported quality feeding the launch gate (interacting with the C7 confirmati
 and the `Tuning.Gate` bands — checked, not guessed).
 
 - **Verification:** as above; state-transition-rate ceiling tightened.
+
+**As measured — untriggered; no mechanism landed.** The user ordered P4 to begin after
+P6 raised the state transitions (0.793 → 0.895/min — the maneuver gate changes when states
+start/stop, not decision chatter). The plan's L5 discipline governed the scope: instrument
+before fixing, fix only what the meter shows. The meter's trigger has two halves —
+state-transition chatter and target-switch chatter — but it only measured the first, so the
+**target-switch leg** joined it (`PilotTwitchMeter`: net committed-target changes, reform
+excursions counted, the first acquisition and a same-target re-acquisition not), pinned at a
+0.08 ceiling from the measured 0.073/aircraft-min. A scratch probe over the same window
+(seeds 1000–1002, 8k ticks, 798 aircraft-min) then checked the other two mechanisms:
+
+- **Target dwell** — target switches read **0.073/aircraft-min** (~58 over the whole battle):
+  the committed target is stable; there is nothing to dwell on.
+- **The reported-quality low-pass** ("checked, not guessed") — the C7 scan ripple reaches the
+  launch gate **0.6%** of the time (a held target's reported quality crosses the skill bar in
+  218/38,185 samples): `ConfirmationFactor` (C7's held-track confirmation) already lifts a held
+  track above the bar, so the ripple never reaches a launch decision. No low-pass.
+- **The `DisengageWarranted` hold** — same-target re-attacks within 30 s are **5/124**
+  re-engagements (4%), and their sequences are legitimate missile-evasion cycling (Evade between
+  attacks) or the 45 s timeout disengage, not premature-disengage flicker. The reaction gate
+  already supplies the hysteresis: it holds a disengage for `ReactionTime` and **re-validates on
+  expiry** ("apply only if it is still warranted"), so a flicker that reverses before expiry
+  never applies. Attack exits are dominated by the 45 s timeout (47/123, by design) and the Evade
+  reflex (deliberate, unshaped — principle 4).
+
+All three mechanisms lack measured justification; building them would add latency to legitimate
+disengages for zero measured benefit — exactly the over-gating D4 warned about. P4 closes as
+measured-untriggered; the target-switch metric + its ceiling stay as the durable guard against
+future target-selection churn. The golden does not move (the meter is a pure observer; no Core
+change). P5 closes the epoch.
 
 ### P6 — G-aware flight (the G side of the same root) — M — **landed (2026-12-15, as below)**
 
@@ -678,6 +728,12 @@ arithmetic over the state).
   meter's combat-focused window is the higher, more conservative guard);
   CRR/saturation unchanged or better (the cap replaces the rail-pin saturation
   with the moderated command — saturation 10.8% → 9.0%).
+  The cross-check re-pin P6 owed rode a separate commit on 2026-12-15 (`85ca38f`):
+  the sustained-turn gating reshapes the weapons-dry defender's evasion (ten of
+  twelve divergence maxima drift; AIM-9X head-on 25 km leaves the gated
+  DefensiveSpiral for LowYoYo and now decays OutOfEnergy/unreached), every gate
+  verdict unchanged, agreement 8/12 → 9/12 — the fast suite (and the CI fast job)
+  had been red since P6 landed; re-pinned from the measurement per the rule.
 
 ### P5 — Epoch close: re-derivation + docs — M — **proposed**
 
@@ -704,7 +760,7 @@ P0 (meter, observer — lands now)
   → P1 (track filter)    → measure (meter: lead jitter, CRR)
   → P2 (control shaping)  → measure (meter: CRR, saturation, toggles, G-LOC)
   → P3 (setpoint)         → only if P1 left lead jitter    → measure
-  → P4 (decision hyst.)   → only if the meter shows decision chatter
+  → P4 (decision hyst.)   → only if the meter shows decision chatter  [measured 2026-12-15: untriggered — no mechanism]
   → P6 (G-aware flight)   → measure (meter: G-LOC rate)
   → P5 (epoch close: matrix + bands re-derivation, docs, hand-verification)
 ```
@@ -749,8 +805,9 @@ informational until P5 closes the boundary.
 - D1b escalation: `KalmanTrack` for air tracks (adaptive, maneuvering-target aware).
 - Per-sensor filter weights (a radar fix and an IRST fix deserve different gains —
   `Track.Source` already records which sensor last fixed).
-- The reported-quality ripple (`ScanFactor`) low-pass for the launch gate, if P4's
-  meter leg shows it (interacts with C7 + `Tuning.Gate`).
+- The reported-quality ripple (`ScanFactor`) low-pass for the launch gate — **checked by
+  P4 (2026-12-15): the ripple reaches the launch gate 0.6% of the time (`ConfirmationFactor`
+  absorbs a held track), so it is not justified; dropped.**
 - The SAM-break and map-boundary overrides' command shaping, if the meter ever
   catches them in the act.
 - Promoting the G-LOC probe's exposure reconstruction into the meter (near-miss

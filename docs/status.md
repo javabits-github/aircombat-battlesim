@@ -172,6 +172,21 @@ decision).
   arithmetic, hand-computed) + `TuningRegistryTests`. The manual seam, the BFM
   layer's minimums, the safety overrides, the landing flare, the loiter, the
   refuel track, and the unconscious level flight are untouched (principle 4).
+- **Decision hysteresis (pilot smoothing P4) — measured, untriggered.** The plan's
+  last conditional unit: a target-selection dwell, a `DisengageWarranted` hold, and
+  a launch-gate quality low-pass, each gated on the meter showing decision chatter.
+  P6 raised the state transitions (0.793 → 0.895/min — the maneuver gate changes
+  when states start/stop, not decision chatter), so the meter gained the trigger's
+  missing half — a target-switch leg (net committed-target changes; reform excursions
+  counted, the first acquisition and a same-target re-acquisition not; ceiling 0.08
+  from the measured 0.073/aircraft-min) — and a scratch probe measured the other two
+  mechanisms: the C7 scan ripple reaches the launch gate 0.6% of the time
+  (`ConfirmationFactor` already absorbs a held track), same-target re-attacks ≤ 30 s
+  are 5/124 and legitimate (missile-evasion cycling or the 45 s timeout), and the
+  reaction gate already re-validates a pending disengage on expiry. No mechanism
+  landed — building all three would add disengage latency for zero measured benefit
+  (D4's over-gating warning); the target-switch metric + its ceiling stay as the
+  durable guard. Test-side only: no Core change, golden unmoved.
 - **Identification & ROE (I3, landed — opt-in).** With the IFF model on (`Scenario.Iff`,
   default off), every contact also carries the **identification** the observer derives —
   `SensorSystem.Identify`, a pure, RNG-free, sensor-source-independent function of the

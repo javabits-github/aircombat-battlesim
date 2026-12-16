@@ -52,6 +52,14 @@ internal static class PilotTwitchMeter
         public long Saturated;
         public long Toggles;
         public long StateChanges;
+        // P4 instrumentation: the target-churn leg - the last non-null TargetId the pilot
+        // held and the count of net changes away from it (a direct X->Y swap, or a reform
+        // excursion X->null->Y; an acquisition from nothing is the first target, not a
+        // switch). The decision-boundary chatter's other half: the state-transition metric
+        // sees the Attack<->Reform flips, this sees whether the pilot commits to a
+        // *different* target each time.
+        public int? LastTargetId;
+        public long TargetSwitches;
         public double LeadSumSq;
         public long LeadSamples;
         public double SetpointSumSq;
@@ -69,6 +77,7 @@ internal static class PilotTwitchMeter
         double SaturationPct,
         double ThrottleAbTogglesPerMin,
         double StateTransitionsPerMin,
+        double TargetSwitchesPerMin,
         double LeadJitterRmsMs,
         double SetpointJitterRmsMs,
         int GlocBlackouts,
@@ -135,6 +144,13 @@ internal static class PilotTwitchMeter
                     if (s.PrevState is PilotState ps && ps != p.State) s.StateChanges++;
                     s.PrevState = p.State;
 
+                    // Target switches (P4): net changes of the committed target.
+                    if (p.TargetId is int ttid)
+                    {
+                        if (s.LastTargetId is int last && last != ttid) s.TargetSwitches++;
+                        s.LastTargetId = ttid;
+                    }
+
                     // Lead jitter: the harness-side intercept point (the same
                     // formula as Pilot.InterceptPoint, off the public contact
                     // estimates), sampled while the target is held continuously.
@@ -199,6 +215,7 @@ internal static class PilotTwitchMeter
                 totals.Saturated += s.Saturated;
                 totals.Toggles += s.Toggles;
                 totals.StateChanges += s.StateChanges;
+                totals.TargetSwitches += s.TargetSwitches;
                 totals.LeadSumSq += s.LeadSumSq;
                 totals.LeadSamples += s.LeadSamples;
                 totals.SetpointSumSq += s.SetpointSumSq;
@@ -224,6 +241,7 @@ internal static class PilotTwitchMeter
             SaturationPct: totals.Ticks > 0 ? 100.0 * totals.Saturated / totals.Ticks : 0.0,
             ThrottleAbTogglesPerMin: aircraftMinutes > 0 ? totals.Toggles / aircraftMinutes : 0.0,
             StateTransitionsPerMin: aircraftMinutes > 0 ? totals.StateChanges / aircraftMinutes : 0.0,
+            TargetSwitchesPerMin: aircraftMinutes > 0 ? totals.TargetSwitches / aircraftMinutes : 0.0,
             LeadJitterRmsMs: leadRms,
             SetpointJitterRmsMs: setpointRms,
             GlocBlackouts: gloc,
