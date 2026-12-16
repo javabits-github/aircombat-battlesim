@@ -4,7 +4,7 @@ A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-2
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
 - [x] **P5 — the pilot-smoothing epoch boundary: the eighteenth band re-derivation +
-      the twitch-fix arc's close** (2026-12-15). The review plan's fourth *epoch boundary*
+      the twitch-fix arc's close** (2026-12-15, code `f5b4b84`). The review plan's fourth *epoch boundary*
       (decision point 1's rule) and the close of the twitch-fix arc
       (`docs/pilot-smoothing-plan.md`): the user's report *"the AI pilot still seems very
       twitchy"* + the G-LOC frequency question turned out to be one root chain, and the arc

@@ -24,7 +24,7 @@ noise stream stays honest, the golden moves only through the documented re-pin
 path, and anything that changes battle outcomes rides the review plan's epoch
 rules.
 
-**Status (2026-12-15): complete — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed (`4ed9f02`), P3 landed (`975893b`), P6 landed (`ab6d84c`), P4 measured-untriggered (`ae504b5`), P5 landed — the epoch closed the same day.** The user approved the
+**Status (2026-12-15): complete — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed (`4ed9f02`), P3 landed (`975893b`), P6 landed (`ab6d84c`), P4 measured-untriggered (`ae504b5`), P5 landed (`f5b4b84`) — the epoch closed the same day.** The user approved the
 plan and the G-LOC fold-in (same day). **P0 (the twitch meter) landed:** the
 baseline is measured and pinned (table under P0) — CRR 58.28, saturation 22.1%,
 throttle/AB toggles 26.3/min, state transitions 1.04/min, lead jitter 90,006 m/s,
@@ -758,7 +758,7 @@ arithmetic over the state).
   verdict unchanged, agreement 8/12 → 9/12 — the fast suite (and the CI fast job)
   had been red since P6 landed; re-pinned from the measurement per the rule.
 
-### P5 — Epoch close: re-derivation + docs — M — **landed** (2026-12-15)
+### P5 — Epoch close: re-derivation + docs — M — **landed `f5b4b84`** (2026-12-15)
 
 The review plan's epoch boundary, and a merge block:
 
