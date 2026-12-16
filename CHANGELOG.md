@@ -3,6 +3,51 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **P5 — the pilot-smoothing epoch boundary: the eighteenth band re-derivation +
+      the twitch-fix arc's close** (2026-12-15). The review plan's fourth *epoch boundary*
+      (decision point 1's rule) and the close of the twitch-fix arc
+      (`docs/pilot-smoothing-plan.md`): the user's report *"the AI pilot still seems very
+      twitchy"* + the G-LOC frequency question turned out to be one root chain, and the arc
+      fixed it layer by layer — **P0** (`64538a5`) the twitch meter (the observer that
+      pinned the baseline: CRR 58.28, saturation 22.1%, toggles 26.3/min, transitions
+      1.04/min, lead jitter 90,006 m/s, G-LOC 54.1/100 aircraft-min), **P1** (`6b41465`)
+      the dt-aware track filter (`Tuning.Tracking`: position τ 0.4 s / velocity τ 1.5 s —
+      CRR −45%), **P2** (`4ed9f02`) the control shaping (`PilotControlShaper` — deadband +
+      retuned P gains with derivative damping + command slew + throttle latch), **P3**
+      (`975893b`) the setpoint stabilization (the intercept solution rides a per-pilot
+      first-order low-pass, τ 0.75 s — CRR −60% cumulative), **P6** (`ab6d84c`) the G-aware
+      flight (the T3.1a physiology's behavior layer — moderation ramp + G cap,
+      skill-scaled anticipation, the sustained-commit gate, the deliberate recovery, the
+      post-blackout cautious window — **G-LOC −54%**, the first sustained elimination
+      path), and **P4** (decision hysteresis) **measured-untriggered** (`ae504b5` — the
+      instrumentation + probe evidence; the committed target reads 0.073
+      switches/aircraft-min, no mechanism landed; its fast-suite re-pin rode `85ca38f`).
+      The meter's spine across the arc: CRR 58.28 → 12.62 (−78%), saturation 22.1% → 9.0%,
+      G-LOC 54.1 → 23.56 per 100 aircraft-min, lead jitter 90,006 → 39,602 m/s. The golden
+      moved with each behavior-changing unit and stands at P6's `df14dcf9…`; **P5 moves it
+      no further — behavior-preserving by construction** (the measurement layer only: the
+      bands + the pins + the fixtures; no tick path, no RNG draw, no sim code). **The
+      re-measurement (100 seeds — D3's authority):** the smoothed pilots fly slightly less
+      effective intercepts (the budget the plan named): the F-16's edge 4.23 → 3.7, the
+      F-22's 4.03 → 3.59, the WWII dogfight's 1.74 → 1.39 (the stable gun platform lifts
+      the gun Pk 0.00116 → 0.00141), the SEAD landings 286 → 600 (the fuel economy lets
+      the dry-wing RTB complete), the naval leg keeps its one-hull-per-battle character
+      (the ship SAM 334 → 322, Pk 0.0545 → 0.0514). **The epoch's two headlines:** the
+      R-27's first kill (1/735 — its 0 baseline goes non-zero for the first time, retiring
+      the 0-baseline fixed-ceiling exception: the 0 floor stays, the ceiling re-centers to
+      0.001633) and the F-22's AIM-9X ≥0.1 anchor closing (0.05798 → 0.1188 — 91/766; the
+      first known-gap closure since decision point 2, the known-gap set nine → eight). The
+      bands re-center ±20% character-preserving on every leg (the eighteenth re-derivation;
+      the four stale-band guard failures against the old bands are all legitimate moves the
+      re-centering absorbs), and both cadences' pins re-pin from the runs' found sets
+      (never hand-edited — at 100 seeds the guard set is empty on all five legs; the
+      20-seed subset carries the sampling residuals, commentary included). The mutation
+      checks stay loud (the zeroed motor trips the dead-weapon guard, the halved motor
+      trips the Pk bands — structural assertions). **The epoch's last gate is the user's:**
+      the hand-verification flight on real Windows hardware (chase + cockpit + TV) — the
+      twitch is a *felt* property; the close-out's full nightly runs via `workflow_dispatch`
+      on origin. Details: the validation.md epoch update + the validation-history chronicle
+      + the plan's status block.
 - [x] **Track B follow-up — the 3D view's sky draws apply their pass (hand-verification crash)** (2026-12-15).
       The first flight of Track B's hand-verification: switching to the 3D view (V) — or to
       the cockpit (F) — crashed the app immediately, on both. B4's sky blocks were the only

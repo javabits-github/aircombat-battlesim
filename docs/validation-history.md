@@ -2200,6 +2200,106 @@ matrix subset — `AIRCOMBAT_MATRIX_SEEDS=20`, the PR gate's cadence; untouched 
 construction — no scenario, tick step, or data moves). The web bundle's Release publish is
 clean (the browser smoke is mirror-only in CI — Node is not on this host).
 
+## P5 — Pilot smoothing epoch close: the twitch fix (P0–P6) and the eighteenth band re-derivation (2026-12-15)
+
+**Unit:** the pilot-smoothing plan's epoch close (P5) — the review plan's fourth *epoch
+boundary* and the eighteenth band re-derivation. The epoch's units are one behavior-
+changing arc — the user report *"the AI pilot still seems very twitchy"* + the G-LOC
+frequency question (one root chain, measured first): **P0** the twitch meter (the
+observer that pinned the baseline), **P1** the dt-aware track filter (`Tuning.Tracking`:
+position τ 0.4 s / velocity τ 1.5 s — the noise-dominated per-tick gains out), **P2** the
+control shaping (the `PilotControlShaper`: deadband + retuned P gains with derivative
+damping + command slew + throttle latch), **P3** the setpoint stabilization (the
+intercept solution rides a per-pilot first-order low-pass, τ 0.75 s), **P6** the G-aware
+flight (the T3.1a physiology's behavior layer: moderation ramp + G cap, skill-scaled
+anticipation, the sustained-commit gate, the deliberate recovery, the post-blackout
+cautious window), and **P4** (decision hysteresis) **measured-untriggered** — the
+instrumentation went in (the target-switch leg), the probe read the committed target
+stable (0.073 switches/aircraft-min), and no mechanism landed (building one would add
+disengage latency for zero benefit). The plan's own record is
+`docs/pilot-smoothing-plan.md` (the status block + the per-unit measurement tables);
+this section is the validation record — the re-measurement, the re-derivation, the pins.
+
+**The meter (the epoch's measurement spine, the same combat-focused window):** CRR
+58.28 → 12.62 (−78%), rail saturation 22.1% → 9.0%, throttle/AB toggles 26.3 → 12.38/min,
+state transitions 1.04 → 0.895/min, lead jitter 90,006 → 39,602 m/s, setpoint jitter
+8,399 → 7,673 m/s, **G-LOC 54.1 → 23.56 per 100 aircraft-min (−54%)**, target switches
+0.073/min (P4's trigger half — stable, the mechanism stays unbuilt). The success
+criteria land: the CRR reduction beats the ≥50% target on the combined filter + shaping +
+setpoint work, the lead jitter falls 2.3× on the input side and ~11× on the chased
+setpoint, and the G-LOC rate halves — the meter's pinned ceilings guard all of it.
+
+**The golden:** moved with each behavior-changing unit (the meter's ceilings tightening
+rides the same re-pin path) and stands at `df14dcf9…` (P6's re-pin). **P5 moves it no
+further — behavior-preserving by construction**: the boundary touches the measurement
+layer only (the bands + the pins + the test fixtures; no tick path, no RNG draw, no sim
+code), the same framing F5 used. The fast suite's determinism canary passes unmodified.
+
+**The re-measurement (100 seeds, the epoch authority — the smoothed pilots fly slightly
+less effective intercepts; D3's budget, and they do):** the F-16's edge shrinks (364/86 →
+333/90, ratio 4.23 → 3.7; decisive ends 56 → 58; TTFK 406.7 → 410.4 s; the crashes ease
+6/8 → 1/11 — the G-moderated flight stops feeding the engine-loss crash path) and **the
+R-27 comes back to life at 100 seeds** (1 kill / 735 shots — its first kill in the
+chronicle; the I1 epoch pinned it dead at 0/785, C7 had restored its one damaging hit,
+and the smoothed dynamics land it on the alive side here — dead again at the 20-seed
+subset, where the guard fires: the C1/C2/C7/I1 dynamics-dependence, now cadence-
+dependent). The WWII dogfight's edge narrows (362/208 → 322/232, ratio 1.74 → 1.39 —
+still inside the near-parity anchor; TTFK 57.8 → 54.6 s, still under the 1-minute floor;
+the gun Pk lifts 0.00116 → 0.00141 — ~711 rounds/kill, inside the published spread — the
+stable gun platform's doing, and the attrition split reshapes: crashes 320/115 → 321/163,
+landings 117/268 → 64/278). The F-22's edge shrinks too (464/115 → 441/123, ratio 4.03 →
+3.59; decisive 19 → 22; TTFK 435.5 → 404.2 s) and **the F-22's AIM-9X ≥0.1 anchor closes**
+(0.05798 → 0.1188 — 91/766; the first known-gap closure since decision point 2: the
+smoothed pilots hold the launch envelope long enough for the IR fight to connect); the
+R-73's largest loss class is now the 448 decoyed (14/1099), the R-77 stays Pk-failed-
+dominated (959 vs 305 expired — 0.04127, 61/1478). The SEAD leg keeps its stand-off-
+suppression character (0 kills, 100 sites, loss-free) but its endgame timing moves (the
+landings 286 → 600 — the dry-wing RTB now completes for most jets; the AGM-88C 97/1600,
+the AGM-88E 3/1600 — three kills, the guard silent via the kills themselves). The naval
+leg holds its character exactly (one hull per battle, 100/100; the AGM-84D byte-identical
+100/1600 — the salvo's geometry is fixed and the epoch does not move it, the short-expiry
+tail 1 467 → 1 454; the ship-SAM attrition eases 3.34 → 3.22 jets/battle, 322/6264 — and
+**the subset's 0.8% SAM-anchor open is gone**: 0.0514 closes the Vietnam anchor at both
+cadences).
+
+**The re-derivation (the same ±20% character-preserving rule, once at the boundary):**
+every leg's bands re-center on the new baselines; the epoch's four stale-band guard
+failures against the old bands (the F-16's R-73 over its ceiling, the WWII gun Pk a hair
+over its ceiling, the F-22's R-73 under its floor and its AIM-9X far over) are all
+legitimate moves the re-centering absorbs. The R-27's band carries the epoch's one
+first-in-kind: its baseline is **non-zero for the first time** (0.001361 — 1/735), so the
+fixed-ceiling exception retires and the ceiling re-centers ±20% to 0.001633 while the 0
+floor stays (the dead-weapon guard's duty — a Pk of 0 is "in band"; the guard is the
+zero side's check). The structural [0, 0] pins (the one-sidedness + the stand-off
+suppression) stand; `TuningRegistryTests` needs no change (P5 adds no constants).
+
+**The pins (both cadences, re-derived from the runs' found sets — never hand-edited):**
+at 100 seeds the guard set is **empty on every leg** (the R-27's first kill silences the
+dead-weapon guard; every Pk and kill rate sits inside its re-centered band) and the
+anchor set shrinks 9 → 8 (the F-22's AIM-9X closes; the eight remaining known-gap
+canaries stand — decision point 2: the six low-Pk missiles minus the F-22's AIM-9X, the
+WWII TTFK, the SEAD AGM-88C / SAM). At the 20-seed subset the sampling residuals a fifth
+of the sample produces carry: the F-16 leg's R-27 dead-weapon trip (150 shots, 0 damaging
+hits — dead at the subset only now) + the R-73 Pk dip (1/99) + the AIM-9X swing under its
+floor (5/138); the F-22 leg's three low-count Pk swings (the AIM-120D 0.3% over its
+ceiling, the R-73 10.9% over, the AIM-9X 0.4% under); the WWII leg's guard goes clean and
+its kill-ratio anchor closes (the epoch narrows the edge; only the TTFK remains open,
+50.8 s); the naval leg's anchor set empties (the SAM closes at both cadences); the SEAD
+leg is clean at both cadences (the matrix's most stable character). The subset pins carry
+the sampling-residual commentary; the nightly run is the authority.
+
+**The mutation checks stay loud** (the structural contract survives the pilot-behavior
+change): the zeroed motor catalog trips the "Dead weapon" guard (the F16vMig29 leg × 100
+seeds), the halved motor catalog trips at least one Pk / kill-rate band against the
+re-centered bands — both assertions structural, no exact-value pins.
+
+**Validation posture:** full build 0 warnings / 0 errors; the fast suite green (the golden
+`df14dcf9…` unmoved); the matrices 5/5 green at both cadences (the canaries job's subset
+goes from informational-red to green with the re-pin); the mutation checks fail loudly as
+designed. The epoch's last gate is the user's hand-verification flight on real Windows
+hardware (chase + cockpit + TV) — the twitch is a *felt* property, and this host cannot
+fly it; the epoch close-out's full nightly runs via `workflow_dispatch` on origin.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

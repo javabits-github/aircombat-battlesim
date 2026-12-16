@@ -78,8 +78,9 @@ ships-sunk rate). Definitions:
   destroyed or all landed at base). C1 (the weapons-expended RTB + the extended 25k cap)
   gave the modern BVR engagements a reason to end: a jet that has expended its last
   air-to-air weapon flies home and lands, and the longer cap lets the ~226 km home leg
-  complete — so **56 of 100** F16vMig29 and **27 of 100** F22vSu35 battles end
-  decisively at the Phase 5 baseline (the count moves with each epoch's re-shape — C1's
+  complete — so **58 of 100** F16vMig29 and **22 of 100** F22vSu35 battles end
+  decisively at the pilot-smoothing baseline (the count moves with each epoch's re-shape —
+  the Phase 5 baseline carried 56 and 27, C1's
   own measurement was 88 and 46, and the re-measured pre-C1 truth was 4 and 2: true
   wipeouts, not the 0 the docs carried forward; the full count history is in
   [validation-history.md](validation-history.md)). The battles that do not resolve are a
@@ -93,16 +94,18 @@ ships-sunk rate). Definitions:
   wing is gone — all destroyed or all landed — or at the cap. The end label follows the d2
   kill convention: a wing that lost a jet to the defence loses outright ("Red wins"); a wing
   that came home with no losses stands down on the 0-0 kill tie ("Blue stands down"). The two
-  legs measure very differently. **C4 (SEAD):** 100 of 100 decisive — every battle is a
-  loss-free stand-down (stand-off suppression: the fixed battery dies to the first AGM-88C
-  before the package ever enters the SAM envelope, and all 8 jets fly home and land); the C4
-  baseline's 29 cap time-outs and 11 "Red wins" are gone — the C4 character (penetrate, trade
-  attrition for the kill) is replaced by the C5 stand-off character (kill from outside the
-  envelope, lose nothing). **I2 (naval):** 0W / 96L / 4T by kills — the Red "wins" are the
+  legs measure very differently. **C4 (SEAD):** 0 of 100 decisive — every battle runs to
+  the 45k cap: at least one jet is always still on station when the cap hits, so the wing
+  never fully retires; the C5 stand-off character holds untouched — the fixed battery dies
+  to the first AGM-88C before the package ever enters the SAM envelope and the package
+  loses no jet (800/800 survive; 600 fly home and land, the rest stay on station); the C4
+  baseline's 29 cap time-outs and 11 "Red wins" are long gone — the C4 character (penetrate, trade
+  attrition for the kill) was replaced by the stand-off character (kill from outside the
+  envelope, lose nothing). **I2 (naval):** 0W / 94L / 6T by kills — the Red "wins" are the
   attrition side's (the ships' SAMs killed at least one jet), and only **2 of 100 decisive
   ends**: in the other 98 battles the package is still on the station at the 45k cap, two of
   the three defended ships surviving (the salvo buys exactly one hull per battle, so the
-  surface group is never fully destroyed and the wing never fully retires). The 4 ties are
+  surface group is never fully destroyed and the wing never fully retires). The 6 ties are
   0-0 kill ties (the ships' SAMs killed no jet in those battles).
 - **Runners.** `ValidationMatrix` (Core) runs the matrix, `Check`s the aggregate
   against the guard bands, and `CheckAnchors` compares it against the external anchors;
@@ -161,8 +164,10 @@ pinned in `ExternalAnchorCatalog`.
   ~42% of the package lost to the ships' area-defence SAMs. The one anchored quantity is the
   **ship SAM**: the same generic "SAM" catalog type the ground sites carry, engaging the same
   target class (aircraft), so the published Vietnam SA-2/SA-3 effectiveness spread [0.009,
-  0.057] applies verbatim (the SEAD leg's era caveat applies with it) — and at 100 seeds the
-  leg lands inside it (0.0545), closing the anchor the C4 leg left dormant. The **AGM-84D is
+  0.057] applies verbatim (the SEAD leg's era caveat applies with it) — and the leg lands
+  inside it at 100 seeds (0.0514 — 322/6 264), closing the anchor the C4 leg left dormant;
+  the pilot-smoothing epoch pulls the 20-seed slice inside too (the I1-era 0.8% subset open
+  is gone), so the anchor now closes at **both cadences**. The **AGM-84D is
   banded, not anchored**: the closest published record — the Falklands 1982 air-launched
   Exocet record (five fired, three hits, two ships sunk: hit rate 0.6, sink rate 0.4, ~1.8
   hits per sink — USNI/migflug) — is a hit record against defended ships at n=5, and its
@@ -264,15 +269,15 @@ The sources:
   naval-strike reference — banded only).
 
 **Status against the measured baseline** (the 100-seed numbers in
-[Measured baselines](#measured-baselines-100-seeds-track-i-epoch-i1-and-i2)):
+[Measured baselines](#measured-baselines-100-seeds-pilot-smoothing-epoch)):
 
 | Engagement | Failing anchors | Passing anchors |
 |---|---|---|
-| `F16vMig29` | 3 — the three missile Pk anchors: AIM-9X (0.05114), R-73 (0.01665), R-27 (0 kills / 711 shots) below the 0.1 floor — decision-2 known-gap canaries | **AIM-120D (0.12897 ≥ 0.1 — closed at the Phase 5 epoch, the F1–F4 endgame work)**, gun (0.00302 ≤ 1/200 — closed by C2), ratio (3.63 ≥ 2.0), TTFK (408.4 s) |
-| `SpitfirevBf109` | 1 — the TTFK (58.5 s < 60 s floor: the first kill is pass-geometry limited, not damage limited — the C2 design-space sweep measured it) — decision-2 known-gap canary | gun (0.00117 in [1/4500, 1/600] — closed by C2), ratio (1.75 in [0.8, 2.0]) |
-| `F22vSu35` | 3 — the three missile Pk anchors (AIM-9X 0.05802, R-73 0.01586, R-77 0.03815: below the 0.1 floor) — decision-2 known-gap canaries | **AIM-120D (0.15633 ≥ 0.1 — closed at the Phase 5 epoch, the F1–F4 endgame work)**, gun (0.00223 ≤ 1/200), ratio (4.23 ≥ 1.5), TTFK (438 s) |
-| `F15ExvSamNetwork` | 2 — the AGM-88C Pk (0.0619, below the Desert Storm HARM floor of 0.2 — the per-shot dilution gap: salvo overkill on the re-targeted follow-ons) and the SAM Pk (never fired — stand-off suppression keeps the package outside the SAM envelope; the anchor's positive floor cannot be exercised) — decision-2 known-gap canaries | loss exchange (0.0 aircraft per site destroyed — inside [0, 0.1]; the C4 gap closed: stand-off suppression is loss-free) |
-| `Fa18FvSurfaceGroup` | 0 — none: the leg's single anchor, the ship SAM's Vietnam band, **closes at 0.0545** (I2 re-enables the anchor the C4 SEAD leg left dormant — the ship SAM is the same generic type firing; the 20-seed subset opens it by 0.8% at 0.0575, pinned subset-only as sampling scatter, nightly is the authority) | SAM (0.05453 ∈ [0.009, 0.057] — closed at the nightly cadence); the AGM-84D is banded, not anchored (the Falklands n=5 quantity ambiguity — the C5 dropped-SAM-band precedent) |
+| `F16vMig29` | 3 — the three missile Pk anchors: AIM-9X (0.05488), R-73 (0.01604), R-27 (0.00136 — 1 kill / 735 shots) below the 0.1 floor — decision-2 known-gap canaries | **AIM-120D (0.11371 ≥ 0.1 — closed at the Phase 5 epoch, with more margin than the Track I baseline's 0.10359)**, gun (0.00328 ≤ 1/200 — closed by C2), ratio (3.7 ≥ 2.0), TTFK (410.4 s) |
+| `SpitfirevBf109` | 1 — the TTFK (54.6 s < 60 s floor: the first kill is pass-geometry limited, not damage limited — the C2 design-space sweep measured it) — decision-2 known-gap canary | gun (0.00141 in [1/4500, 1/600] — closed by C2), ratio (1.39 in [0.8, 2.0]) |
+| `F22vSu35` | 2 — the two missile Pk anchors (R-73 0.01274, R-77 0.04127: below the 0.1 floor) — decision-2 known-gap canaries | **AIM-9X (0.1188 ≥ 0.1 — closed at the pilot-smoothing epoch, the first closure since decision 2)**, **AIM-120D (0.1488 ≥ 0.1 — closed at the Phase 5 epoch)**, gun (0.00244 ≤ 1/200), ratio (3.59 ≥ 1.5), TTFK (404.2 s) |
+| `F15ExvSamNetwork` | 2 — the AGM-88C Pk (0.06063, below the Desert Storm HARM floor of 0.2 — the per-shot dilution gap: salvo overkill on the re-targeted follow-ons) and the SAM Pk (never fired — stand-off suppression keeps the package outside the SAM envelope; the anchor's positive floor cannot be exercised) — decision-2 known-gap canaries | loss exchange (0.0 aircraft per site destroyed — inside [0, 0.1]; the C4 gap closed: stand-off suppression is loss-free) |
+| `Fa18FvSurfaceGroup` | 0 — none: the leg's single anchor, the ship SAM's Vietnam band, **closes at 0.0514 at both cadences** (I2 re-enabled the anchor the C4 SEAD leg left dormant; the pilot-smoothing epoch pulls the 20-seed slice inside too — the I1-era 0.8% subset open is gone) | SAM (0.0514 ∈ [0.009, 0.057] — closed); the AGM-84D is banded, not anchored (the Falklands n=5 quantity ambiguity — the C5 dropped-SAM-band precedent) |
 
 **Decision point 2 (F5, 2026-12-12 — approved): every remaining anchor gap stays a
 dated, sourced known-gap canary.** The Phase 5 epoch boundary re-measured the matrix
@@ -280,60 +285,69 @@ with the whole F-track (F1 the seeker gimbal limit, F2 the endgame guidance comp
 F3 the warhead-class lethal radius, F4 the per-seeker countermeasure discrimination)
 landed. **Both AIM-120D ≥ 0.1 anchors closed by meeting the floor** (F-16 0.0897 →
 0.12897, F-22 0.09652 → 0.15633 — the cumulative endgame work lifts them over; F3's
-F-16 carry-over, 0.10089 → 0.09645, resolved). The nine remaining gaps — the six
-low-Pk missiles (AIM-9X / R-27 / R-73 on the F-16 leg; AIM-9X / R-73 / R-77 on the
-F-22 leg), the WWII TTFK, and the SEAD AGM-88C / SAM — are **kept at their published
-floors** (no anchor range moves): re-anchoring them to a lower sourced range would
-bless the honest energy/semantics gap, which the standing rules forbid ("no anchor edit
-that merely blesses a failure"). The acceptance is met in its second form — the gate is
-green, and every remaining red is an explicitly approved, dated, sourced decision —
-recorded here per anchor with its physics argument and loss-class breakdown. The common
-thread is the **expired-short energy budget** (the finite motor running out chasing a
-defending target — the median closest approach of the expired shots sits at 430–970 m,
-outside the fuze's reach) plus the **terminal Pk roll** for the shots that do arrive:
-the kinematic limiter F0 named that Track F (F1–F4) did not own — a missile
-motor/energy unit is the candidate follow-up that would, the per-anchor records below
-say which gaps it would move.
+F-16 carry-over, 0.10089 → 0.09645, resolved). **The pilot-smoothing epoch (P5,
+2026-12-15) closes one more: the F-22's AIM-9X (0.05798 → 0.1188 — 91/766, over the
+0.1 floor; the first closure since decision point 2** — the smoothed pilots hold the
+launch envelope long enough for the IR fight to connect; the mechanism the record below
+names as the limiter — the expired-short energy budget against a defending target —
+loosens when the chase stops whipping). The remaining **eight** gaps — the five low-Pk
+missiles (AIM-9X / R-27 / R-73 on the F-16 leg; R-73 / R-77 on the F-22 leg), the WWII
+TTFK, and the SEAD AGM-88C / SAM — are **kept at their published floors** (no anchor
+range moves): re-anchoring them to a lower sourced range would bless the honest
+energy/semantics gap, which the standing rules forbid ("no anchor edit that merely
+blesses a failure"). The acceptance is met in its second form — the gate is green, and
+every remaining red is an explicitly approved, dated, sourced decision — recorded here
+per anchor with its physics argument and loss-class breakdown. The common thread is the
+**expired-short energy budget** (the finite motor running out chasing a defending target
+— the median closest approach of the expired shots sits at 430–970 m, outside the fuze's
+reach) plus the **terminal Pk roll** for the shots that do arrive: the kinematic limiter
+F0 named that Track F (F1–F4) did not own — a missile motor/energy unit is the candidate
+follow-up that would, the per-anchor records below say which gaps it would move.
 
 The failing set is the **known gap**, anchor by anchor:
 
-- **The three F-16vMig29 missile Pk anchors** (AIM-9X 0.05114, R-73 0.01665, R-27 0) —
-  below the 0.1 floor. The loss-class breakdown (the endgame report, 100 seeds): the
-  AIM-9X expires short on 465 of 743 shots (median closest approach 525 m — the IR
-  seeker's finite motor outlived only inside ~500 m of a defending MiG-29) and the
-  shots that arrive roll the fuze at a median Pk of 0.154 (26 decoyed by flares);
-  the R-73 expires on 652 of 961 (median 970 m — the shortest-range missile in the
-  catalogue still expires the most, its 3.3 m lethal radius the thinnest fuze target:
-  median Pk 0.014, 379 decoyed by flares); the R-27 expires on 587 of 711 (median
-  897 m) and loses 253 more to pitbull — the SARH guidance cut when the target leaves
-  the seeker's gimbal — plus 180 chaff decoys and 116 terrain impacts, leaving only 5
-  fuze outcomes (median Pk 0.381: the shots that *do* arrive are lethal — they just
-  don't arrive; its 99.3% gate disagreement is the highest in the catalogue). The
-  terminal turn budget against a defending target is the shared limiter, not the
-  guidance law or the launch discipline alone. The R-27 has zero kills — but its one
-  damaging hit persists at the epoch baseline (1 of 711 shots, measured directly), so
-  the dead-weapon guard stays silent at 100 seeds (the state is dynamics-dependent —
-  the R-27 is dead again at the 20-seed subset, 145 shots / 0 damaging hits — as
-  C1/C2/C7 documented). C2 closed the leg's fifth anchor: the gun (0.00518 → 0.00317
-  at C2, 0.00302 at the epoch baseline — inside the 1/200 ceiling).
-- **The three F-22vSu35 missile Pk anchors** (AIM-9X 0.05802, R-73 0.01586, R-77
-  0.03815) — below the 0.1 floor. Same expired-short + terminal-roll structure, with
-  one exception that names the mechanism: the AIM-9X expires on 605 of 1103 shots
-  (median 430 m — the closest expired-short cluster of the eight, its fuze median Pk
-  0.168), the R-73 on 798 of 1198 (median 959 m, 453 flared, fuze median Pk 0.014 —
-  the same thin-rod geometry as the F-16 leg's); but the **R-77 is Pk-failed-dominated
-  (799 vs 350 expired** — the only weapon of the eight whose residual is not the energy
-  budget): its 888 fuze outcomes roll a median Pk of 0.028 — the SARH illumination-loss
-  path (the indirect notch defeats it before the terminal phase) and the fuze lethality,
-  not the motor. The AIM-120D's chronicle is the leg's dynamics coupling in miniature:
-  closed by the Tier-4 exit (0.10009), re-opened by C2's re-shaped dynamics (0.09109),
-  held open under C7 (0.09381), closed at the 20-seed subset by G1's aspect-aware RCS —
-  re-opened by G3's re-shuffle at the Phase 4 baseline (0.09652), and **closed for good
-  at the Phase 5 epoch** (0.15633 — the F1/F2/F4 cumulative endgame work; the F-16
-  leg's parallel closure at 0.12897 resolves F3's carry-over). The R-73's gap is the
-  seeker-precision residual (its 3.3 m lethal radius is corroborated by missilery.info's
-  ~3.5 m figure); the R-77's is the SARH illumination-loss path.
-- **The WWII dogfight's TTFK anchor** — 58.5 s is below the
+- **The three F-16vMig29 missile Pk anchors** (AIM-9X 0.05488, R-73 0.01604, R-27
+  0.00136 — 1 kill / 735 shots) — below the 0.1 floor. The loss-class breakdown (the
+  endgame report, 100 seeds): the AIM-9X expires short on 366 of 656 shots (median
+  closest approach 393 m — the IR seeker's finite motor outlived only inside ~400 m of
+  a defending MiG-29) and the shots that arrive roll the fuze at a median Pk of 0.17
+  (24 decoyed by flares); the R-73 expires on 341 of 561 (median 975 m — the
+  shortest-range missile in the catalogue still expires the most, its 3.3 m lethal
+  radius the thinnest fuze target: median Pk 0.013, 220 decoyed by flares); the R-27
+  expires on 638 of 735 (median 955 m) and loses 265 more to pitbull — the SARH
+  guidance cut when the target leaves the seeker's gimbal — plus 213 chaff decoys and
+  83 terrain impacts, leaving 11 fuze outcomes (median Pk 0.206: the shots that *do*
+  arrive are lethal — they just don't arrive; its 98.5% gate disagreement is the
+  highest in the catalogue). The terminal turn budget against a defending target is the
+  shared limiter, not the guidance law or the launch discipline alone. The R-27's
+  chronicle is the epoch's one guard-state change: its **first kill lands at 100 seeds**
+  (1/735 — the C1/C2/C7 dynamics-dependence, restored by C7, killed by I1's RNG
+  reshuffle, alive again on the smoothed dynamics; dead again at the 20-seed subset,
+  150 shots / 0 damaging hits — the guard fires there and the subset's pins carry it).
+  C2 closed the leg's fifth anchor: the gun (0.00518 → 0.00317 at C2, 0.00328 at the
+  epoch baseline — inside the 1/200 ceiling).
+- **The two F-22vSu35 missile Pk anchors** (R-73 0.01274, R-77 0.04127) — below the
+  0.1 floor. Same expired-short + terminal-roll structure, with one exception that
+  names the mechanism: the R-73 expires on 680 of 1 099 shots (median 987 m, 448 flared
+  — now its largest loss class, fuze median Pk 0.018 — the same thin-rod geometry as
+  the F-16 leg's); but the **R-77 is Pk-failed-dominated (959 vs 305 expired** — the
+  only weapon of the eight whose residual is not the energy budget): its 1 068 fuze
+  outcomes roll a median Pk of 0.032 — the SARH illumination-loss path (the indirect
+  notch defeats it before the terminal phase) and the fuze lethality, not the motor.
+  **The leg's third anchor closes at the pilot-smoothing epoch**: the AIM-9X (0.05798 →
+  0.1188 — 91/766, over the 0.1 floor; its 377 expired shots' median closest approach
+  358 m, its fuze median Pk 0.23 — the smoothed pilots hold the launch envelope long
+  enough for the IR fight to connect; **the first closure since decision point 2**).
+  The AIM-120D's chronicle is the leg's dynamics coupling in miniature: closed by the
+  Tier-4 exit (0.10009), re-opened by C2's re-shaped dynamics (0.09109), held open
+  under C7 (0.09381), closed at the 20-seed subset by G1's aspect-aware RCS — re-opened
+  by G3's re-shuffle at the Phase 4 baseline (0.09652), and **closed for good at the
+  Phase 5 epoch** (0.15633 — the F1/F2/F4 cumulative endgame work; the F-16 leg's
+  parallel closure at 0.12897 resolves F3's carry-over); it holds at the pilot-smoothing
+  baseline (0.1488 — 168/1129). The R-73's gap is the seeker-precision residual (its
+  3.3 m lethal radius is corroborated by missilery.info's ~3.5 m figure); the R-77's is
+  the SARH illumination-loss path.
+- **The WWII dogfight's TTFK anchor** — 54.6 s is below the
   1-minute floor ("a dogfight's first kill typically comes within 1–5 minutes"). The
   first kill is **pass-geometry limited, not damage limited**: W5's range-degraded
   dispersion did not move it (the WWII dogfight is arc-crossing dominated — in a sustained
@@ -345,24 +359,28 @@ The failing set is the **known gap**, anchor by anchor:
   2.85, 11/100 kill-less battles). The measured first-kill miss distances cluster around the
   lethal radius (p50 ≈ 11.1 m; 33/100 inside 8 m), but the opening burst that scores the
   first kill lands enough hits — even at reduced per-round damage — within the first
-  sustained pass, so the timing is the merge dance's, not the damage grind's. The Phase 5
-  epoch leaves the leg byte-identical (guns-only — the F-track has no missile model for
-  the props to move), so the TTFK stands at its Phase 4 value unchanged; a known-gap
-  canary by decision 2.
-- **The AGM-88C Pk anchor** (0.0619 — 99 of 1600 at the epoch baseline) — below the Desert
+  sustained pass, so the timing is the merge dance's, not the damage grind's. The
+  Phase 5 epoch leaves the leg byte-identical (guns-only — the F-track has no missile
+  model for the props to move); the pilot-smoothing epoch couples it through the gun's
+  stable platform (the gun Pk lifts 0.00116 → 0.00141 — ~711 rounds/kill, inside the
+  published spread) and the opening exchanges tighten (the TTFK eases 57.8 → 54.6 s —
+  still under the floor; the pass-geometry story holds, the timing just moves a little
+  earlier); a known-gap canary by decision 2.
+- **The AGM-88C Pk anchor** (0.06063 — 97 of 1600 at the epoch baseline) — below the Desert
   Storm HARM floor of 0.2. C4's
   **reachability gap is closed** by the named HARM content (seeker range = launch range,
   Mach 2.5): the resolved shots reach the emitter (median miss 1.4 m, median fuze Pk
-  0.948 — 99 of the C's 106 fuze draws kill), so in-envelope guidance is not the limiter. The residual Pk gap
+  0.948 — 97 of the C's 105 fuze draws kill), so in-envelope guidance is not the limiter. The residual Pk gap
   is **flyout attrition on re-targeted follow-ons**: the fixed battery dies to the first
   ARM of the salvo, so the follow-on ARMs re-target the distant mobile SAM
-  (20 m/s) and either run out of motor budget en route or terrain-impact — the C's 1094
-  expired shots have a median closest approach of 34 110 m (400 more terrain-impact), the
-  E's 1175 expired shots 21 463 m (424 terrain) — salvo overkill by
-  design, not a guidance defect. At the epoch baseline the salvo economics shift one shot:
-  in one of the 100 battles the battery does not die to a C's first, and a re-targeted E
-  finds the still-live emitter and kills it (the AGM-88E's 1 kill of 1600 — the 99 + 1 = 100
-  ground kills, one site per battle either way). The Desert Storm record (0.20–0.28
+  (20 m/s) and either run out of motor budget en route or terrain-impact — the C's 1 186
+  expired shots have a median closest approach of 35 085 m (309 more terrain-impact), the
+  E's 1 373 expired shots 22 603 m (224 terrain) — salvo overkill by
+  design, not a guidance defect. At the epoch baseline the salvo economics shift three
+  shots: in three of the 100 battles the battery does not die to a C's first, and a
+  re-targeted E finds the still-live emitter and kills it (the AGM-88E's 3 kills of 1600 —
+  the 97 + 3 = 100 ground kills, one site per battle either way; the Track I baseline's
+  single E kill was one shot of the same cascade). The Desert Storm record (0.20–0.28
   sites/missile) reflects
   WILD WEASEL tactics (multiple ARMs per active emitter, hits that often disable rather than
   destroy); the model's one-site-per-battle, first-shot-kill semantics make every follow-on
@@ -374,7 +392,9 @@ The failing set is the **known gap**, anchor by anchor:
   floor against a zero-shot weapon). A documented gap, not a regression — a known-gap
   canary by decision 2. **I2 re-enables the anchor on another leg:** the naval leg's ship
   SAM *is* the same generic "SAM" type engaging the same target class, and it fires — the
-  band is measured there and **closes at 0.0545** (100 seeds), so the anchor is no longer
+  band is measured there and **closes at 0.0514** (100 seeds — and at both cadences now:
+  the pilot-smoothing epoch pulls the 20-seed slice inside too, the I1-era 0.8% subset
+  open is gone), so the anchor is no longer
   globally dormant; this record stays valid for the C4 leg (the SAM still never fires under
   stand-off suppression).
 - **The loss-exchange anchor** (0.0 aircraft per site destroyed) — **closed by C5** (was
@@ -402,7 +422,9 @@ This is an honest signal, not a defect of the harness — the anchors are inform
 `--validate` prints them but exits on the guard only, and the Slow canary
 (`OutcomeDistributionTests`) asserts the guard while pinning this exact failing-anchor
 set, so the moment a future unit closes a gap the pin fails on purpose and the docs get
-updated. The Tier 4 exit asked for the IR/BVR Pk inside these externally anchored bands —
+updated: **the pilot-smoothing epoch is exactly that moment** — the F-22's AIM-9X closes
+(0.05798 → 0.1188), the pin fails on purpose, and this record gets updated (the epoch's
+first known-gap closure since decision point 2). The Tier 4 exit asked for the IR/BVR Pk inside these externally anchored bands —
 delivered as far as the model allows: C2 closed both gun anchors it was scoped for (the
 WWII gun and the F-16 gun) and the F-22 gun stays closed; **F1–F4 closed both AIM-120D
 anchors** (the F-16's at 0.12897, the F-22's at 0.15633 — the first BVR anchors the
@@ -411,29 +433,33 @@ open, G1 closed at the subset, G3 re-opened, F1/F2/F4 closed for good — is the
 dynamics coupling in miniature); and **decision point 2 (F5, 2026-12-12) resolved the
 residual failing set** — the six low-Pk missiles, the WWII TTFK, and the SEAD AGM-88C /
 SAM — as dated known-gap canaries at their published floors (no anchor moves; the
-physics arguments above are the record). C4 added the combined-arms leg's two failing
+physics arguments above are the record), and **the pilot-smoothing epoch (P5,
+2026-12-15) closes one of the six** (the F-22's AIM-9X — the smoothed pilots hold the
+launch envelope; eight gaps remain). C4 added the combined-arms leg's two failing
 anchors; C5
 **closes the loss-exchange one** (stand-off suppression is loss-free: 0.0 per site, inside
-[0, 0.1]) and re-keys the ARM anchor to the named AGM-88C — which **still fails** (0.0619 <
+[0, 0.1]) and re-keys the ARM anchor to the named AGM-88C — which **still fails** (0.06063 <
 0.2), on flyout attrition on re-targeted follow-ons (salvo overkill) rather than the
 placeholder's reachability gap (which the named content closes). C5 also makes the SAM anchor
 **unmeasurable** (the SAM never fires under stand-off suppression — a documented gap, not a
-regression). The SEAD leg's failing set is these two anchors, both pinned as known gaps by
-decision 2, neither a regression. What would move the nine: the expired-short energy
+regression; the naval leg's ship SAM closes the same band at both cadences — 0.0514). The
+SEAD leg's failing set is these two anchors, both pinned as known gaps by
+decision 2, neither a regression. What would move the eight: the expired-short energy
 budget is the common limiter — a missile motor/energy unit (the kinematic gap F0 named
-that Track F did not own) is the candidate that would close the IR/SARH residuals; the
-R-77's is fuze/illumination physics; the AGM-88C's is salvo semantics; the SAM anchor
-needs a penetration of the envelope to measure at all.
+that Track F did not own) is the candidate that would close the IR/SARH residuals (the
+F-22's AIM-9X closure is the epoch's evidence the chain moves when the pilot's chase
+steadies); the R-77's is fuze/illumination physics; the AGM-88C's is salvo semantics; the
+SAM anchor needs a penetration of the envelope to measure at all.
 
-## Measured baselines (100 seeds, Track I epoch, I1 and I2)
+## Measured baselines (100 seeds, pilot-smoothing epoch)
 
 | Engagement | Blue kills | Red kills | Kill ratio | Battles W/L/T | Decisive ends | Median TTK¹ | Survivors B/R | Crashes B/R | Landed B/R |
 |---|---|---|---|---|---|---|---|---|---|
-| `F16vMig29` | 364 | 86 | 4.23 | 94/4/2 | 56 | 406.7 s² | 708 / 428 | 6 / 8 | 486 / 342 |
-| `SpitfirevBf109` | 362 | 208 | 1.74 | 74/12/14 | 100 | 57.8 s² | 272 / 323 | 320 / 115 | 117 / 268 |
-| `F22vSu35` | 464 | 115 | 4.03 | 94/3/3 | 19 | 435.5 s² | 673 / 327 | 12 / 9 | 421 / 170 |
-| `F15ExvSamNetwork` | 0 | 0 | 1.00 | 0/0/100 | 0 | — | 800 / 0 | 0 / 0 | 286 / 0 |
-| `Fa18FvSurfaceGroup` | 0 | 334 | 0.00⁴ | 0/96/4 | 2 | 411.8 s⁴ | 454 / 0 | 12 / 0 | 87 / 0 |
+| `F16vMig29` | 333 | 90 | 3.7 | 89/3/8 | 58 | 410.4 s² | 709 / 456 | 1 / 11 | 489 / 378 |
+| `SpitfirevBf109` | 322 | 232 | 1.39 | 56/24/20 | 100 | 54.6 s² | 247 / 315 | 321 / 163 | 64 / 278 |
+| `F22vSu35` | 441 | 123 | 3.59 | 93/2/5 | 22 | 404.2 s² | 664 / 352 | 13 / 7 | 415 / 180 |
+| `F15ExvSamNetwork` | 0 | 0 | 1.00 | 0/0/100 | 0 | — | 800 / 0 | 0 / 0 | 600 / 0 |
+| `Fa18FvSurfaceGroup` | 0 | 322 | 0.00⁴ | 0/94/6 | 2 | 398.7 s⁴ | 460 / 0 | 18 / 0 | 95 / 0 |
 
 ¹ Median over the battles that had kills.
 ² The first kill is convergence-bound in the BVR engagements: the sides start ~280 km
@@ -441,36 +467,37 @@ apart and close on the center before any shot is possible.
 ³ The SEAD leg has no TTFK under C5: stand-off suppression kills no aircraft (the fixed
 battery dies before the package enters its SAM envelope), so the median is over zero
 battles — the quantity is dropped, not zero.
-⁴ The naval leg (I2, measured 2026-12-13): the kill ratio 0.00 is degenerate — Blue's
-strike package fields no air-to-air weapons (2×AGM-84D per jet) and Red fields no
-aircraft, so the air-side exchange is 0 Blue / 334 Red kills; the mission metric is the
-**ship-kill rate** (1.0 hull per battle — the salvo buys exactly one). The median TTFK
-411.8 s counts *aircraft* kills (the ship-SAM attrition), not ship sinks. (SEAD's 1.00
-is a 0-0 kill tie by the d2 convention; naval is 0-334.) Survivors 454 = 800 − 334 (killed
-by the ships' SAMs) − 12 (crashed); of those, 87 landed and the rest were still on station
-at the 45k cap (only 2 of 100 battles end decisively — the surface group is never fully
-destroyed, so the wing never fully retires).
+⁴ The naval leg (I2, measured 2026-12-13; re-measured at the pilot-smoothing epoch):
+the kill ratio 0.00 is degenerate — Blue's strike package fields no air-to-air weapons
+(2×AGM-84D per jet) and Red fields no aircraft, so the air-side exchange is 0 Blue /
+322 Red kills; the mission metric is the **ship-kill rate** (1.0 hull per battle — the
+salvo buys exactly one). The median TTFK 398.7 s counts *aircraft* kills (the ship-SAM
+attrition), not ship sinks. (SEAD's 1.00 is a 0-0 kill tie by the d2 convention; naval is
+0-322.) Survivors 460 = 800 − 322 (killed by the ships' SAMs) − 18 (crashed); of those,
+95 landed and the rest were still on station at the 45k cap (only 2 of 100 battles end
+decisively — the surface group is never fully destroyed, so the wing never fully retires).
 
 The epoch's moves, leg by leg (the chronicle is in
-[validation-history.md](validation-history.md)): **I1 (subsystem damage) couples every
-air-to-air leg through the damage path** — a damaging hit now rolls a subsystem location
-(engine / radar / controls / pilot) on top of the structural channel, and the mission
-effects fire on subsystem loss. The F-16's edge grows (363/100 → 364/86, ratio 3.63 →
-4.23) and its mission kills appear (crashes 0/2 → 6/8); the WWII dogfight moves by one
-kill (363/208 → 362/208) and reshapes its attrition split **systematically** (crashes
-346/130 → 320/115, landings 98/233 → 117/268 — the fuel burn rides the live thrust, so a
-gun-wounded engine sips less fuel and more aircraft reach base to land); the F-22's edge
-holds (440/104 → 464/115, ratio 4.23 → 4.03) while its decisive ends ease (27 → 19 —
-the mission kills appear: crashes 0/0 → 12/9); and the SEAD leg is **byte-identical**
-(stand-off suppression kills no aircraft — the location model never reaches it; the
-battery still dies before the package enters its envelope, 1.0 site/battle, loss-free).
-**I2 does not move any of those four legs** — the ship-scoped fuze-vs-terrain guard touches
-only the naval path, so the golden is unchanged and the four baselines stand as measured at
-I1. What I2 adds is the **fifth leg itself** (`Fa18FvSurfaceGroup`, first measured
-2026-12-13): 0 Blue aircraft kills / 334 Red (the ship-SAM attrition, 3.34 jets per battle),
-exactly one ship sunk per battle (100/100), the AGM-84D Pk 0.0625 and the ship SAM Pk 0.0545
-(the latter closing the Vietnam anchor the C4 leg left dormant). Its bands are the fifth
-leg's own first-measurement ±20% bands, not an eighteenth re-derivation.
+[validation-history.md](validation-history.md)): **the pilot-smoothing arc (P1–P3 + P6)
+couples every air-to-air leg through the pilot's hands** — the dt-aware track filter, the
+control shaping, the setpoint stabilization, and the G-aware flight turn the twitchy chase
+into a steady one, and the smoothed pilots fly slightly less effective intercepts (the
+D3-budgeted cost of the fix). The F-16's edge shrinks (364/86 → 333/90, ratio 4.23 → 3.7)
+and its crash path eases (crashes 6/8 → 1/11 — the G-moderated flight stops feeding the
+engine-loss crash path); the WWII dogfight's edge narrows (362/208 → 322/232, ratio 1.74 →
+1.39) through the stable gun platform (the gun Pk lifts 0.00116 → 0.00141) and reshapes its
+attrition split (crashes 320/115 → 321/163, landings 117/268 → 64/278); the F-22's edge
+shrinks (464/115 → 441/123, ratio 4.03 → 3.59) and **its AIM-9X anchor closes** (0.05798 →
+0.1188 — the first known-gap closure since decision point 2); and the epoch's headline is
+**the R-27's first kill** (1/735 — its baseline goes non-zero for the first time, retiring
+the 0-baseline fixed-ceiling exception). **The SEAD and naval legs keep their characters** —
+stand-off suppression and the one-hull-per-battle salvo are untouched at the kill level — but
+their endgame timing moves: the SEAD landings lift 286 → 600 (the smoothed flight's fuel
+economy lets the dry-wing RTB complete), the AGM-88C/E tallies shift two shots (99 → 97 / 1 →
+3), and the naval ship SAM eases 334 → 322 (Pk 0.0545 → 0.0514 — the Vietnam anchor closes at
+**both cadences** now, the I1-era 0.8% subset open gone). The golden moves no further: P5 is
+behavior-preserving by construction (the boundary touches the measurement layer only), standing
+at P6's `df14dcf9…`.
 
 The SEAD leg's mission metric is the ground-kill rate: **100 sites destroyed / 100 battles
 = 1.0 per battle** — exactly the fixed SAM battery every battle, now killed at stand-off
@@ -485,139 +512,147 @@ separate). The bombs are a separate, unexercised quantity: 0 released across the
 drifts ~13 km downrange and the route passes 4.5–46.6 km from the targets); the drop
 mechanism is pinned by the unit canaries (`BombTests`), not the matrix.
 
-The naval leg's mission metric is the ship-kill rate: **1.0 ship sunk per battle (100/100)** — exactly one hull, the corvette (the nearest to the strike package; the whole 16-round salvo commits on it, the side action's best-contact scan does not re-target while a ship lives, and the rest of the defended group survives every battle) — against an attrition side of **3.34 jets lost per battle** (the ships' area-defence SAMs: 334 of 6 125 shots, Pk 0.0545, inside the Vietnam anchor at the nightly cadence). The overkill tail is the dilution story: 1 467 of the 1 600 AShMs the gate predicted to hit expire short of the fuze gate (the AGM-84D's short-expiry energy budget chasing the sea-skimming run), and the 133 that close yield 100 damaging hits — every one a sink, the lethal radius equal to the 30 m proximity fuze (Damaging = Kills = 100; no AShM wound class exists at this fuze geometry). Red fields no aircraft, and ships do not shoot at ships, so the Red-side survivor/crash/landed columns are zero (aircraft-only statistics; the ship tally is separate — `BlueShipsSunk` 100, `RedShipsSunk` 0).
+The naval leg's mission metric is the ship-kill rate: **1.0 ship sunk per battle (100/100)** — exactly one hull, the corvette (the nearest to the strike package; the whole 16-round salvo commits on it, the side action's best-contact scan does not re-target while a ship lives, and the rest of the defended group survives every battle) — against an attrition side of **3.22 jets lost per battle** (the ships' area-defence SAMs: 322 of 6 264 shots, Pk 0.0514, inside the Vietnam anchor at **both cadences**). The overkill tail is the dilution story: 1 454 of the 1 600 AShMs the gate predicted to hit expire short of the fuze gate (the AGM-84D's short-expiry energy budget chasing the sea-skimming run), and the 146 that close yield 100 damaging hits — every one a sink, the lethal radius equal to the 30 m proximity fuze (Damaging = Kills = 100; no AShM wound class exists at this fuze geometry). Red fields no aircraft, and ships do not shoot at ships, so the Red-side survivor/crash/landed columns are zero (aircraft-only statistics; the ship tally is separate — `BlueShipsSunk` 100, `RedShipsSunk` 0).
 
 Per-weapon Pk (kills per shot, aggregated over the 100 seeds):
 
 | Engagement | Weapon | Shots | Kills | Pk |
 |---|---|---|---|---|
-| `F16vMig29` | AIM-120D | 946 | 98 | 0.10359 |
-| | AIM-9X | 781 | 51 | 0.0653 |
-| | gun | 96 769 | 291 | 0.00301 |
-| | R-27 | 785 | 0 | 0 (0 damaging hits — the dead-weapon guard fires) |
-| | R-73 | 995 | 10 | 0.01005 |
-| `SpitfirevBf109` | gun | 492 416 | 570 | 0.00116 |
-| `F22vSu35` | AIM-120D | 1 142 | 175 | 0.15324 |
-| | AIM-9X | 1 121 | 65 | 0.05798 |
-| | gun | 107 657 | 265 | 0.00246 |
-| | R-73 | 1 252 | 21 | 0.01677 |
-| | R-77 | 1 423 | 53 | 0.03725 |
-| `F15ExvSamNetwork` | AGM-88C | 1 600 | 99 | 0.0619 |
-| | AGM-88E | 1 600 | 1 | 0.000625 |
+| `F16vMig29` | AIM-120D | 985 | 112 | 0.11371 |
+| | AIM-9X | 656 | 36 | 0.05488 |
+| | gun | 80 799 | 265 | 0.00328 |
+| | R-27 | 735 | 1 | 0.00136 (its first kill — the dead-weapon guard goes quiet at 100 seeds; it re-fires at the 20-seed subset, 150 shots / 0 damaging hits) |
+| | R-73 | 561 | 9 | 0.01604 |
+| `SpitfirevBf109` | gun | 394 032 | 554 | 0.00141 |
+| `F22vSu35` | AIM-120D | 1 129 | 168 | 0.1488 |
+| | AIM-9X | 766 | 91 | 0.1188 (the ≥0.1 anchor closes — the epoch's first known-gap closure since decision point 2) |
+| | gun | 94 450 | 230 | 0.00244 |
+| | R-73 | 1 099 | 14 | 0.01274 |
+| | R-77 | 1 478 | 61 | 0.04127 |
+| `F15ExvSamNetwork` | AGM-88C | 1 600 | 97 | 0.06063 |
+| | AGM-88E | 1 600 | 3 | 0.001875 |
 | | SAM | 0 | — | — (never fired: stand-off suppression) |
-| `Fa18FvSurfaceGroup` | AGM-84D | 1 600 | 100 | 0.0625 (every damaging hit sinks — the lethal radius equals the 30 m proximity fuze, Damaging = Kills = 100; the dilution is the 1 467/1 600 short-expiry tail chasing the sea-skimming run) |
-| | SAM | 6 125 | 334 | 0.0545 (the ship area-defence; inside the Vietnam anchor [0.009, 0.057] at the nightly cadence) |
+| `Fa18FvSurfaceGroup` | AGM-84D | 1 600 | 100 | 0.0625 (every damaging hit sinks — the lethal radius equals the 30 m proximity fuze, Damaging = Kills = 100; the dilution is the 1 454/1 600 short-expiry tail chasing the sea-skimming run) |
+| | SAM | 6 264 | 322 | 0.0514 (the ship area-defence; inside the Vietnam anchor [0.009, 0.057] at **both cadences**) |
 
 ### Reading the baselines
 
-- **F16vMig29 — the F-16 edge is decisive (4.23); the I1 epoch grows it and adds mission
-  kills.** The F-16 destroys 364 vs 86 (94 of 100 battles won, 4 lost, 2 tied — it never
-  loses the aggregate). I1 couples the leg through the damage path: every damaging hit
-  rolls a subsystem location (engine / radar / controls / pilot), and the engine-loss
-  glide/eject + the controls/pilot crashes turn wounds into mission kills (crashes 0/2 →
-  6/8); the edge grows (363/100 → 364/86, ratio 3.63 → 4.23 — both sides kill more as
-  the re-shaped fight runs longer; the ≥2× ratio anchor still passes), the decisive ends
-  hold at 56, and the median TTFK 408.4 → 406.7 s (the first kill is closure-limited,
-  not sensor-limited). The missile Pks move with the I1 reshuffle: the AIM-120D 0.12897
-  → 0.10359 (98 kills on 946 shots — **the ≥0.1 anchor holds, marginally**: the I1
-  reshuffle costs it ~20%, but it stays over the floor — the band floor now sits below
-  the anchor floor, a documented choice), the AIM-9X 0.05114 → 0.0653 (51/781), the R-73
-  0.01665 → 0.01005 (10/995); the R-27 stays at 0 kills and now has **zero damaging hits
-  of 785 shots** — its one F5 damaging hit did not survive the I1 RNG reshuffle, so the
-  dead-weapon guard fires at 100 seeds too (the C1/C2/C7 dynamics-dependence, now at both
-  cadences; its loss classes are all non-damaging — 645 expired, 273 pitbull, 199 decoyed,
-  131 terrain, 6 Pk-failed, 3 left-area). The gun Pk holds (0.00302 → 0.00301, 291 of
-  96 769 rounds, inside the 1/200 ceiling). **Three Pk anchors still fail** (the AIM-9X,
-  R-73, R-27 below the 0.1 floor) — decision-2 known-gap canaries: the expired-short
-  energy budget + the terminal Pk roll.
-- **F22vSu35 — the F-22 wins decisively (4.03); the I1 epoch holds its edge and eases
-  the decisive ends.** The F-22 destroys 464 vs 115 (94 of 100 battles won, 3 lost, 3
-  tied — it never loses the aggregate). The leg is built on the detection gap (the
-  anchored 0.0025/0.025/0.02 m² against the Su-35's modelled 0.45/1.35/0.72 — a
-  2.45–3.66× range advantage by aspect), and I1's location model reshapes it: both sides
-  kill more as the re-shaped fight runs longer (440/104 → 464/115, ratio 4.23 → 4.03),
-  the decisive ends ease (27 → 19 — wounded jets glide home, eject, or crash instead of
-  being shot down in a wipeout; **the mission kills appear**: crashes 0/0 → 12/9), and
-  the median TTFK falls 438 → 435.5 s. The AIM-120D 0.15633 → 0.15324 (**the ≥0.1 anchor
-  holds** — the I1 reshuffle barely touches it), the AIM-9X 0.05802 → 0.05798 (flat),
-  the R-73 0.01586 → 0.01677, the R-77 0.03815 → 0.03725. The gun Pk holds (0.00223 →
-  0.00246, 265 of 107 657 rounds — inside the ≤1/200 anchor). **The three missile Pk
-  anchors fail** (all below the 0.1 floor) — decision-2 known-gap canaries: the
-  expired-short energy budget (the AIM-9X's and R-73's — median closest approach 477–948
-  m on the expired shots) and, for the R-77, the Pk-failed-dominated fuze/illumination
-  physics (the one weapon of the eight whose residual is not the motor).
-- **SpitfirevBf109 — the I1 epoch couples through the gun and reshapes the attrition
-  split systematically; the TTFK residual is pass-geometry limited.** The leg was
-  guns-only through the F-track (no missile model to move); I1 now couples it too — every
-  damaging gun hit rolls a subsystem location as well (the guns route through the same
-  `Lethality.ApplyDamage`). The kill tallies move by one (363/208 → 362/208, ratio 1.75 →
-  1.74 — still inside the near-parity expectation: Battle of Britain claimed ~1.8:1;
-  postwar analysis ~1:1–1.2:1 — the anchor band [0.8, 2] passes), and the **attrition
-  split shifts systematically**: crashes 346/130 → 320/115, landings 98/233 → 117/268 —
-  the fuel burn rides the live thrust (the G3 TSFC model, unchanged), so a gun-wounded
-  engine sips less fuel and more aircraft reach base to land instead of
-  fuel-exhaustion crashing: I1's first measured second-order effect, the model's own
-  design producing it with no new tuning. Every battle still ends decisively (100/100).
-  The gun Pk holds (0.00117 → 0.00116 — 570 kills on 492 416 rounds, ~864 rounds/kill,
-  inside the 1/600 ceiling and the published spread: 7.7 mm ~608 best case, 30 cal
-  ~4500). The TTFK holds at the floor (58.5 → 57.8 s — below the 1-minute floor: the C2
-  design-space sweep showed the first kill is pass-geometry limited, not damage limited —
-  the arc-crossing geometry lands enough hits in the opening sustained pass regardless of
-  per-round damage) — the leg's one failing anchor, a decision-2 known-gap canary. The
-  picture is two-sided: the Spitfire wins 74 of 100 battles (the Bf 109 12, 14 ties) and
-  edges the kills (362 vs 208). The bands below pin this *measured* baseline (regression
-  detection).
+- **F16vMig29 — the F-16 edge is decisive (3.7); the pilot-smoothing epoch shrinks it
+  and the R-27 comes back to life.** The F-16 destroys 333 vs 90 (89 of 100 battles won,
+  3 lost, 8 tied — it never loses the aggregate). The smoothed pilots (P1–P3) fly slightly
+  less effective intercepts: both sides kill less (364/86 → 333/90, ratio 4.23 → 3.7 —
+  the ≥2× ratio anchor still passes), the decisive ends nudge up (56 → 58), and the
+  median TTFK lifts 406.7 → 410.4 s (the first kill is closure-limited, not
+  sensor-limited). **The crash path eases**: crashes 6/8 → 1/11 — the G-moderated flight
+  (P6) stops feeding the engine-loss crash path the pre-smoothing whip was feeding
+  (landings 486/342 → 489/378). The missile Pks move with the smoother dynamics: the
+  AIM-120D 0.10359 → 0.11371 (112 of 985 — **the ≥0.1 anchor holds with more margin**),
+  the AIM-9X 0.0653 → 0.05488 (36/656), the R-73 0.01005 → 0.01604 (9/561); and **the
+  R-27 lands its first kill of the chronicle** (1/735 — 0.00136): I1's RNG reshuffle
+  killed it, C7 restored its one damaging hit, and the smoothed dynamics land it on the
+  alive side at 100 seeds, so the dead-weapon guard goes quiet here (dead again at the
+  20-seed subset — 150 shots / 0 damaging hits — the dynamics-dependence is now
+  cadence-dependent; its loss classes are all but one non-damaging — 638 expired, 265
+  pitbull, 213 decoyed, 83 terrain, 9 Pk-failed, 3 left-area, and the 11 fuze draws roll
+  a median Pk of 0.206: the shots that *do* arrive are lethal — they just don't arrive;
+  its 98.5% gate disagreement is the highest in the catalogue). The gun Pk holds
+  (0.00301 → 0.00328, 265 of 80 799 rounds, inside the 1/200 ceiling). **Three Pk
+  anchors still fail** (the AIM-9X, R-73, R-27 below the 0.1 floor) — decision-2
+  known-gap canaries: the expired-short energy budget + the terminal Pk roll.
+- **F22vSu35 — the F-22 wins decisively (3.59); the pilot-smoothing epoch shrinks the
+  edge and closes the leg's AIM-9X anchor.** The F-22 destroys 441 vs 123 (93 of 100
+  battles won, 2 lost, 5 tied — it never loses the aggregate). The leg is built on the
+  detection gap (the anchored 0.0025/0.025/0.02 m² against the Su-35's modelled
+  0.45/1.35/0.72 — a 2.45–3.66× range advantage by aspect), and the smoothed pilots
+  reshape both sides' ends: the edge shrinks (464/115 → 441/123, ratio 4.03 → 3.59),
+  the decisive ends nudge up (19 → 22 — the G-moderated jets fly on longer before the
+  kill lands), the median TTFK falls 435.5 → 404.2 s, and the crashes hold their
+  mission-kill character (12/9 → 13/7). The AIM-120D 0.15324 → 0.1488 (**the ≥0.1
+  anchor holds** — 168/1129), the gun holds (0.00246 → 0.00244, 230 of 94 450 rounds —
+  inside the ≤1/200 anchor), and **the leg's AIM-9X anchor closes**: 0.05798 → 0.1188
+  (91/766 — over the 0.1 floor; **the first known-gap closure since decision point 2** —
+  the smoothed pilots hold the launch envelope long enough for the IR fight to connect).
+  The R-73 0.01586 → 0.01274 (14/1099 — its 448 flared shots are now its largest loss
+  class), the R-77 0.03725 → 0.04127 (61/1478 — still Pk-failed-dominated, 959 vs 305
+  expired). **Two missile Pk anchors fail** (the R-73, R-77 below the 0.1 floor) —
+  decision-2 known-gap canaries: the expired-short energy budget (the R-73's — median
+  closest approach 987 m on its 680 expired shots) and, for the R-77, the
+  Pk-failed-dominated fuze/illumination physics (the one weapon of the eight whose
+  residual is not the motor).
+- **SpitfirevBf109 — the pilot-smoothing epoch narrows the edge through the stable gun
+  platform; the TTFK residual is still pass-geometry limited.** The leg was guns-only
+  through the F-track; the smoothing arc couples it through the pilot's hand: the gun's
+  platform steadies and the opening exchanges tighten. The edge narrows (362/208 →
+  322/232, ratio 1.74 → 1.39 — still inside the near-parity expectation: Battle of
+  Britain claimed ~1.8:1; postwar analysis ~1:1–1.2:1 — the anchor band [0.8, 2]
+  passes), the gun Pk lifts (0.00116 → 0.00141 — 554 kills on 394 032 rounds, ~711
+  rounds/kill, inside the 1/600 ceiling and the published spread: 7.7 mm ~608 best case,
+  30 cal ~4500 — the steady-platform gun connects more often per burst), and the
+  **attrition split reshapes**: crashes 320/115 → 321/163, landings 117/268 → 64/278 —
+  the smoothed flight changes who runs out of fuel vs who goes in, while every battle
+  still ends decisively (100/100). The TTFK eases 57.8 → 54.6 s (still below the
+  1-minute floor: the C2 design-space sweep showed the first kill is pass-geometry
+  limited, not damage limited — the arc-crossing geometry lands enough hits in the
+  opening sustained pass regardless of per-round damage; the smoothing just tightens the
+  merge dance a little) — the leg's one failing anchor, a decision-2 known-gap canary.
+  The picture is two-sided: the Spitfire wins 56 of 100 battles (the Bf 109 24, 20 ties)
+  and edges the kills (322 vs 232). The bands below pin this *measured* baseline
+  (regression detection).
   The near-parity direction pin stays retired (the engagement has no banded side — the edge
   has now flipped on both sides across the baselines:
-  1.71→0.92→1.16→1.22→1.34→1.48→1.69→1.75→1.74 — and the kill-rate bands, ±20% each, bound the
+  1.71→0.92→1.16→1.22→1.34→1.48→1.69→1.75→1.74→1.39 — and the kill-rate bands, ±20% each, bound the
   ratio); a deliberate balance change updates the bands consciously.
-- **F15ExvSamNetwork — stand-off suppression holds; the I1 epoch does not reach it.**
-  The character is unchanged from C5: the salvo goes out at stand-off range (the AGM-88's
-  seeker range equals its launch range, Mach 2.5), the first AGM-88C kills the fixed battery
-  while the package is still outside its envelope — before the battery ever fires (0 of 8
-  missiles; the SAM anchor still reads "never fired") — loss exchange 0.0 per site
-  destroyed, the ground-kill rate 1.0 (the EW radar and the mobile SAM survive). **The leg
-  is byte-identical under I1**: stand-off suppression kills no aircraft, so the location
-  model never reaches it (the AGM-88C 99/1600 and the AGM-88E 1/1600 tallies are
-  identical; the landings hold at 286). All 100
-  battles are 0-0 ties (0W/0L/100T), 0 decisive ends (the Phase 4 ending holds — every
-  battle runs to the 45 000-tick cap with jets still flying). The
-  AGM-88C Pk (0.0619 — 99/1600) holds the
-  C4 band's effectiveness. The AGM-88E fires
-  1600× with **1 kill** (1/1600 — the salvo overkill shifted one shot: in one battle the
-  battery did not die to a C's first, and a re-targeted E found the still-live emitter) —
-  the dead-weapon guard stays silent via the kill itself now (the TargetLost exemption
-  still covers the other 1599 shots' overkill). The SAM never fires, so
-  its Vietnam-band anchor is unmeasurable (a documented gap, not a regression — a
-  decision-2 known-gap canary) and
-  its Pk band is dropped. The bombs never release (the battle-level geometry is binding:
-  the 9 km-altitude ballistic solution drifts ~13 km downrange and the route passes
-  4.5–46.6 km from the targets) — the mechanism is pinned by the unit canaries
-  (`BombTests`), not the matrix.
-- **Fa18FvSurfaceGroup — a stand-off salvo buys one hull and pays in attrition; the I2 leg
-  closes the dormant SAM anchor.** The character is the air-vs-surface exchange (C4's naval
-  half): the package launches its AShMs from stand-off (the 120 km envelope) and the whole
-  16-round salvo commits on the *nearest* hull (the side action's best-contact scan does not
-  re-target while a ship lives) — the corvette sinks, **exactly one ship per battle at both
-  cadences** (100/100, 20/20), while the rest of the defended group survives. The overkill
-  tail dies on the corpse: 1 467 of the 1 600 shots the gate predicted to hit expire short of
-  the fuze gate (the AGM-84D's short-expiry energy budget — the same common limiter the IR/SARH
-  residuals carry), and the 133 that close on it yield 100 damaging hits — all inside the
-  lethal radius, which equals the 30 m proximity fuze, so every fuze success is a sink and no
-  AShM wound class exists (Damaging = Kills = 100; Pk 0.0625). The cost side is the defended
-  sea area's teeth: the ships' area-defence SAMs shoot **3.34 jets per battle** (334/6 125,
-  Pk 0.0545) — the package pays ~42% of its strength for the mission kill. The Blue kill rate
-  is the structural [0, 0] pin of the one-sidedness (Red fields no aircraft); the ship-kill
-  rate (1.0/battle) is the mission metric. **The ship SAM's Pk (0.0545) lands inside the
-  published Vietnam SA-2/SA-3 spread [0.009, 0.057] — the anchor closes at the nightly
-  cadence** (it opens by 0.8% on the 20-seed slice — sampling scatter, the nightly run is the
-  authority): this is the anchor the C4 SEAD leg left dormant (the SAM never fires under
-  stand-off suppression) that I2 re-enables. The AGM-84D is banded, not anchored (the
-  Falklands n=5 quantity ambiguity — the C5 dropped-SAM-band precedent). 0W / 96L / 4T by
-  kills (the Red "wins" are the attrition side's), 2 decisive ends (the surface group is never
-  fully destroyed, so the wing never fully retires — 98 battles run to the 45k cap), 12 crashes
-  / 87 landings. The leg is new at I2 — the four legacy legs are byte-identical (the
-  ship-scoped fuze guard touches only the naval path; the golden is unchanged).
+- **F15ExvSamNetwork — stand-off suppression holds; the smoothing epoch moves the
+  endgame timing only.** The character is unchanged from C5: the salvo goes out at
+  stand-off range (the AGM-88's seeker range equals its launch range, Mach 2.5), the
+  first AGM-88C kills the fixed battery while the package is still outside its envelope
+  — before the battery ever fires (0 of 8 missiles; the SAM anchor still reads "never
+  fired") — loss exchange 0.0 per site destroyed, the ground-kill rate 1.0 (the EW radar
+  and the mobile SAM survive). All 100 battles are 0-0 ties (0W/0L/100T), 0 decisive ends
+  (the Phase 4 ending holds — every battle runs to the 45 000-tick cap; the package
+  loses no jet, 800/800 survive). **The epoch's one move is the endgame timing**: the
+  landings lift 286 → 600 —
+  the smoothed, G-moderated flight's fuel economy changes, so the dry-wing RTB now
+  completes for most of the package instead of most jets still being on station at the
+  cap. The weapon tallies shift by two shots: the AGM-88C 99 → 97 of 1600 (0.06063 —
+  the C4 band's effectiveness holds; 1 186 expired, median closest approach 35 085 m)
+  and the AGM-88E 1 → 3 of 1600 (97 + 3 = 100 ground kills, one site per battle either
+  way — in three battles now the battery does not die to a C's first, and a re-targeted
+  E finds the still-live emitter; the dead-weapon guard stays silent via the kills
+  themselves). The bombs never release (the battle-level geometry is binding: the 9
+  km-altitude ballistic solution drifts ~13 km downrange and the route passes 4.5–46.6
+  km from the targets) — the mechanism is pinned by the unit canaries (`BombTests`), not
+  the matrix. The leg is the matrix's most stable character: its guards are clean at both
+  cadences; its two failing anchors (the AGM-88C's effectiveness, the SAM's unmeasurability)
+  are the standing decision-2 known gaps.
+- **Fa18FvSurfaceGroup — a stand-off salvo buys one hull and pays in attrition; the
+  smoothing epoch eases the SAM attrition and closes the subset's anchor open.** The
+  character is the air-vs-surface exchange (C4's naval half): the package launches its
+  AShMs from stand-off (the 120 km envelope) and the whole 16-round salvo commits on the
+  *nearest* hull (the side action's best-contact scan does not re-target while a ship
+  lives) — the corvette sinks, **exactly one ship per battle at both cadences** (100/100,
+  20/20), while the rest of the defended group survives. **The AGM-84D's kill record is
+  byte-identical to the previous epoch** (100 kills / 1600, Pk 0.0625 — the salvo's
+  geometry is fixed and the epoch does not move it): 1 454 of the 1 600 shots the gate
+  predicted to hit expire short of the fuze gate (the short-expiry energy budget tail —
+  the same common limiter the IR/SARH residuals carry; 1 467 → 1 454), and the 146 that
+  close on it yield 100 damaging hits — all inside the lethal radius, which equals the
+  30 m proximity fuze, so every fuze success is a sink and no AShM wound class exists
+  (Damaging = Kills = 100). The cost side is the defended sea area's teeth: the ships'
+  area-defence SAMs shoot **3.22 jets per battle** (322/6 264, Pk 0.0514 — the previous
+  epoch's 3.34 / 334 / 0.0545; the smoothed evasive geometry gives the SAM slightly less
+  to chew on), and **the ship SAM's Pk lands inside the published Vietnam SA-2/SA-3
+  spread [0.009, 0.057] at both cadences** — the 20-seed slice's 0.8% open (0.0575) is
+  gone (0.0514 at 100 seeds, and the subset closes too now): this is the anchor the C4
+  SEAD leg left dormant (the SAM never fires under stand-off suppression) that I2
+  re-enables. The Blue kill rate is the structural [0, 0] pin of the one-sidedness (Red
+  fields no aircraft); the ship-kill rate (1.0/battle) is the mission metric. The
+  AGM-84D is banded, not anchored (the Falklands n=5 quantity ambiguity — the C5
+  dropped-SAM-band precedent). 0W / 94L / 6T by kills (the Red "wins" are the attrition
+  side's), 2 decisive ends (the surface group is never fully destroyed, so the wing never
+  fully retires — 98 battles run to the 45k cap), 18 crashes / 95 landings. The leg's
+  character is the epoch's control: the mission — one hull, one way — is untouched by the
+  arc; only the attrition margin moves.
 
 The per-unit chronicles — what each unit and each epoch boundary changed in these
 baselines — are in [validation-history.md](validation-history.md).
@@ -654,7 +689,7 @@ it — every check in band. The narrowed rule is uniform and character-preservin
 1.2× ceiling on every band, and a 0.8× floor where the band already had one. 0-floor
 bands keep their floor — the zero-damage side of a missile is the dead-weapon guard's
 duty, and a more lopsided win for the banded side is not a regression — and a
-0-baseline Pk keeps its fixed ceiling. The bands have been re-derived sixteen times as the
+0-baseline Pk keeps its fixed ceiling. The bands have been re-derived eighteen times as the
 measured baseline moved — T4.2(a) through T4.3(d) (eight times), the Tier-4 exit (W6,
 the ninth), C1 (the tenth — the first to change *how the battle ends*), C2 (the
 eleventh — the gun-lethality re-derivation; the WWII dogfight's baseline moves for the
@@ -699,12 +734,24 @@ suppression kills no aircraft — the location model never reaches it); the epoc
 genuine guard failure is the R-27's dead-weapon trip at both cadences (its one F5
 damaging hit did not survive the I1 RNG reshuffle — the C1/C2/C7 dynamics-dependence),
 and the F-16's AIM-120D band floor moves **below** the 0.1 anchor floor — a documented
-choice, the measured Pk 0.10359 clears both) —
+choice, the measured Pk 0.10359 clears both), and the pilot-smoothing epoch (the
+eighteenth — the review plan's fourth *epoch boundary*: the twitch-fix arc P1–P6 + P4's
+measured-untriggered close; the
+smoothed pilots fly slightly less effective intercepts, so every air-to-air leg shrinks —
+the F-16's edge 4.23 → 3.7, the F-22's 4.03 → 3.59, the WWII dogfight's 1.74 → 1.39 —
+while the SEAD and naval legs keep their characters; the epoch's headline is **the R-27's
+first kill** (1/735 — its baseline goes non-zero for the first time, retiring the
+0-baseline fixed-ceiling exception: the 0 floor stays, the ceiling re-centers to
+0.001633) and **the F-22's AIM-9X anchor closing** (0.05798 → 0.1188 — the first
+known-gap closure since decision point 2); the four stale-band guard failures against the
+old bands — the F-16's R-73 over its ceiling, the WWII gun Pk a hair over, the F-22's
+R-73 under its floor and its AIM-9X far over — are all legitimate moves the re-centering
+absorbs) —
 each time the same ±20% rule, the same character (the two 0-baseline
 pins excepted), new baselines; the re-derivation chronicle is in
 [validation-history.md](validation-history.md).
 
-**I2 is not an eighteenth re-derivation.** The ship-scoped fuze/terrain guard touches no air
+**I2 is not a re-derivation.** The ship-scoped fuze/terrain guard touches no air
 leg, the golden is unchanged, and the four existing legs are byte-identical — their bands do
 not move. What I2 adds is the **fifth leg** (`Fa18FvSurfaceGroup`), whose bands are that leg's
 own first-measurement 100-seed bands under the same ±20% character-preserving rule (a new
@@ -712,30 +759,31 @@ baseline, not a re-centering of an existing one).
 
 | Engagement | Blue kill rate | Red kill rate | Min ratio | Direction | Median TTFK | Ground / ship kills | Pk bands |
 |---|---|---|---|---|---|---|---|
-| `F16vMig29` | [2.912, 4.368] (base 3.64) | [0, 1.032] (base 0.86) | ≥ 1.5 (base 4.23) | Blue never loses | [325.36, 488.04] s (base 406.7) | — | AIM-120D [0.082875, 0.124313]; R-27 [0, 0.02]; R-73 [0.00804, 0.01206]; AIM-9X [0.052241, 0.078361]; gun [0.002406, 0.003609] |
-| `SpitfirevBf109` | [2.896, 4.344] (base 3.62) | [1.664, 2.496] (base 2.08) | — (base 1.74; near-parity, no requirement) | — (near-parity; no banded side) | [46.24, 69.36] s (base 57.8) | — | gun [0.000926, 0.001389] |
-| `F22vSu35` | [3.712, 5.568] (base 4.64) | [0, 1.38] (base 1.15) | ≥ 1.5 (base 4.03) | Blue never loses | [348.4, 522.6] s (base 435.5) | — | AIM-120D [0.122592, 0.183888]; R-77 [0.029796, 0.044694]; R-73 [0.013419, 0.020128]; AIM-9X [0.046387, 0.069581]; gun [0.001969, 0.002954] |
-| `F15ExvSamNetwork` | [0, 0] (base 0 — structural: Red fields no aircraft, so Blue can never kill one — the one-sidedness pin) | [0, 0] (base 0 — stand-off suppression: the battery dies before the package enters its SAM envelope; the C5 character pin, holds at the I1 epoch) | — (no requirement — one-sided; the loss-exchange anchor carries the realism check) | — (the strike mission is not a dominance pin) | — (no aircraft kill in any battle — dropped, C5) | [0.8, 1.2] (base 1.0) | AGM-88C [0.0495, 0.07425] |
-| `Fa18FvSurfaceGroup` | [0, 0] (base 0 — structural: Red fields no aircraft, so Blue can never kill one — the one-sidedness pin) | [2.672, 4.008] (base 3.34 — the ship-SAM attrition, the leg's cost side; a fifth of the sample lands at 3.55, in band) | — (no requirement — one-sided; the ship-kill rate carries the mission check) | — (the strike mission is not a dominance pin) | [329.44, 494.16] s (base 411.8 — the first kill is an *aircraft* kill: the ship SAMs' attrition; the salvo's sinks are not aircraft kills) | [0.8, 1.2] (base 1.0 — the ship-kill rate, the mission metric: the salvo buys exactly one hull per battle, deterministic at both cadences) | AGM-84D [0.05, 0.075]; SAM [0.043624, 0.065437] |
+| `F16vMig29` | [2.664, 3.996] (base 3.33) | [0, 1.08] (base 0.9) | ≥ 1.5 (base 3.7) | Blue never loses | [328.32, 492.48] s (base 410.4) | — | AIM-120D [0.090964, 0.136447]; R-27 [0, 0.001633]; R-73 [0.012834, 0.019251]; AIM-9X [0.043902, 0.065854]; gun [0.002624, 0.003936] |
+| `SpitfirevBf109` | [2.576, 3.864] (base 3.22) | [1.856, 2.784] (base 2.32) | — (base 1.39; near-parity, no requirement) | — (near-parity; no banded side) | [43.68, 65.52] s (base 54.6) | — | gun [0.001125, 0.001687] |
+| `F22vSu35` | [3.528, 5.292] (base 4.41) | [0, 1.476] (base 1.23) | ≥ 1.5 (base 3.59) | Blue never loses | [323.36, 485.04] s (base 404.2) | — | AIM-120D [0.119043, 0.178565]; R-77 [0.033018, 0.049526]; R-73 [0.010191, 0.015287]; AIM-9X [0.095039, 0.142559]; gun [0.001948, 0.002922] |
+| `F15ExvSamNetwork` | [0, 0] (base 0 — structural: Red fields no aircraft, so Blue can never kill one — the one-sidedness pin) | [0, 0] (base 0 — stand-off suppression: the battery dies before the package enters its SAM envelope; the C5 character pin, holds at the epoch boundary) | — (no requirement — one-sided; the loss-exchange anchor carries the realism check) | — (the strike mission is not a dominance pin) | — (no aircraft kill in any battle — dropped, C5) | [0.8, 1.2] (base 1.0) | AGM-88C [0.0485, 0.07275] |
+| `Fa18FvSurfaceGroup` | [0, 0] (base 0 — structural: Red fields no aircraft, so Blue can never kill one — the one-sidedness pin) | [2.576, 3.864] (base 3.22 — the ship-SAM attrition, the leg's cost side; the guards are clean at both cadences) | — (no requirement — one-sided; the ship-kill rate carries the mission check) | — (the strike mission is not a dominance pin) | [318.96, 478.44] s (base 398.7 — the first kill is an *aircraft* kill: the ship SAMs' attrition; the salvo's sinks are not aircraft kills) | [0.8, 1.2] (base 1.0 — the ship-kill rate, the mission metric: the salvo buys exactly one hull per battle, deterministic at both cadences) | AGM-84D [0.05, 0.075]; SAM [0.041124, 0.061686] |
 
 The per-weapon Pk bands carry a specific duty beyond the aggregate ratio: a
 guidance-model regression that *preserves* the aggregate ratio (the T3.4(d1) failure
 mode — the R-27 behaving like the fire-and-forget AIM-120D) would still swap the two
 sides' missile Pk and fail these.
 
-The SEAD leg's AGM-88C Pk band ([0.0495, 0.07425]) pins the same effectiveness the placeholder
-ARM carried under C4 (0.0619 — 99/1600 at the epoch baseline; the C4 band survives the re-key
-and the epoch: the same effectiveness under its real name); its anchor — the Desert Storm HARM
+The SEAD leg's AGM-88C Pk band ([0.0485, 0.07275]) pins the same effectiveness the placeholder
+ARM carried under C4 (0.06063 — 97/1600 at the epoch baseline; the C4 band survives the re-key
+and every epoch since: the same effectiveness under its real name); its anchor — the Desert Storm HARM
 floor of 0.2 — still fails, now on flyout attrition
 (the re-targeted follow-ons expire short on motor budget) rather than the C4 seeker-reachability
 gap (see [External anchors](#external-anchors-t41e)). The AGM-88E carries no Pk band: its
-baseline Pk is negligible (1 kill of 1600 at the epoch baseline — the salvo overkill shifted
-one shot; the C5 0-kill baseline is pinned by the dead-weapon guard's TargetLost exemption —
-every shot overkill → exempt — and at the epoch baseline the one kill keeps the guard silent
-either way; any shot that faced a surviving target still trips the guard). The SAM Pk
-band is dropped (the SAM never fires under stand-off suppression — there is nothing to band);
-its anchor (the Vietnam SA-2 band [0.009, 0.057]) is unmeasurable — a documented gap, not
-a regression.
+baseline Pk is negligible (3 kills of 1600 at the epoch baseline — the salvo overkill shifted
+two shots: in three battles now the battery does not die to a C's first, and a re-targeted E
+finds the still-live emitter; the C5 0-kill baseline is pinned by the dead-weapon guard's
+TargetLost exemption — every shot overkill → exempt — and at the epoch baseline the three
+kills keep the guard silent either way; any shot that faced a surviving target still trips
+the guard). The SAM Pk band is dropped (the SAM never fires under stand-off suppression —
+there is nothing to band); its anchor (the Vietnam SA-2 band [0.009, 0.057]) is unmeasurable
+— a documented gap, not a regression.
 
 The F22vSu35 AIM-120D Pk anchor was closed by the Tier-4 exit work (the beam-authority
 floor, the lethal-radius kill semantics, and the PN closing-clamp floor — 0.10491 →
@@ -751,7 +799,11 @@ reshuffle**: the F-22's 0.15324 (barely touched) and the F-16's 0.10359 (cost ~2
 the location-roll RNG reshuffle, still over the floor — marginally, and its band floor
 now sits *below* the anchor floor, a documented choice); the F-16's re-opens at the
 20-seed subset (0.09744 — sampling scatter around the nightly authority's 0.10359, the
-F3/F4 subset-scatter precedent). The per-tier
+F3/F4 subset-scatter precedent). **Both hold under the pilot-smoothing epoch too**: the
+F-22's 0.1488 and the F-16's 0.11371 — the epoch's reshuffle lifts the F-16's back over
+the floor with real margin (I1's marginal 0.10359 → 0.11371); the F-16's stays in band at
+both cadences, the F-22's 20-seed slice runs 0.3% over its re-centered ceiling (sampling
+residual, pinned as such — the nightly run is the authority). The per-tier
 trajectory — how the Pk moved unit by unit, and what each move meant — is in
 [validation-history.md](validation-history.md).
 
@@ -991,39 +1043,47 @@ directory is a hard error.
 The same matrix runs as the Slow test category in Core (unit e), so a band violation
 fails `dotnet test` as well: the `OutcomeDistributionTests` canary runs the five
 matrices and asserts the failing check sets *exactly* — the guard sets (at the 100-seed
-epoch baseline clean on four of the five legs — the F-16 leg carries the epoch's one
-genuine guard failure, the R-27's dead-weapon trip (785 shots, 0 damaging hits — its one
-F5 damaging hit did not survive the I1 RNG reshuffle; the C1/C2/C7
-dynamics-dependence, now at both cadences); the 20-seed subset carries the additional
-sampling residuals a fifth of the sample produces — the F-16 leg's R-73 Pk dip (0.00483,
-1/207) and the R-27's dead-weapon re-trip (168 shots), the WWII leg's Blue kill rate over
-its ceiling (4.45), the F-22 leg's Red kill rate (1.4) and R-73 Pk (0.02214) over their
-re-centered ceilings; the SEAD leg's AGM-88E salvo overkill stays exempted by the
-TargetLost evidence, C5, and the naval leg is clean at both cadences) and the current
-failing-anchor set (the nine known-gap canaries of decision point 2: the F-16's and the
-F-22's three missile Pks each, the WWII TTFK, and the SEAD leg's two: the AGM-88C Pk and
-the never-fired SAM — the naval leg adds none: its ship SAM anchor **closes** at the
-nightly cadence (0.0545 ∈ [0.009, 0.057]); at the 20-seed subset it opens by 0.8%
-(0.0575) and is pinned subset-only — sampling scatter, the nightly run is the authority,
-the AIM-120D subset-scatter precedent) — so the moment the model changes either set, the
+epoch baseline **empty on all five legs** — the epoch's one genuine residual, the R-27's
+dead-weapon trip, retires on its first kill (1/735): the C1/C2/C7/I1 dead-weapon run ends
+at this cadence; the 20-seed subset carries the trip again — 150 shots, 0 damaging hits,
+dead at the subset only — plus the additional sampling residuals a fifth of the sample
+produces: the F-16 leg's R-73 Pk dip (1/99, 0.0101, under its re-centered floor 0.01283)
+and its AIM-9X under its floor (5/138, 0.03623, under 0.0439), the F-22 leg's three
+low-count Pk swings (the AIM-120D 41/229 0.3% over its ceiling 0.17857, the R-73 4/236
+10.9% over its 0.01529, the AIM-9X 16/169 0.4% under its floor 0.09504), the WWII leg's
+guards go clean (the Track I slice's Blue-kill-rate trip retires) and the SEAD and naval
+legs are clean at both cadences; the SEAD leg's AGM-88E salvo overkill stays exempt two
+ways — the C5 TargetLost evidence **and** the epoch baseline's three E kills) and the
+current failing-anchor set (the **eight** known-gap canaries of decision point 2: the
+F-16's three missile Pks — AIM-9X 0.05488, R-27 0.00136, R-73 0.01604 — the F-22's two —
+R-73 0.01274, R-77 0.04127 — the WWII TTFK (54.6 s), and the SEAD leg's two: the AGM-88C
+Pk (0.06063) and the never-fired SAM. **The epoch closes one**: the F-22's AIM-9X anchor
+(0.05798 → 0.1188, over the 0.1 floor — the first known-gap closure since decision point
+2). The naval leg adds none: its ship SAM anchor **closes at both cadences** (0.0514 ∈
+[0.009, 0.057] — the I1-era 0.8% subset open is gone). The subset carries two more
+sampling scatters on top of the known gaps — the F-16's AIM-120D anchor re-opens at the
+subset (around the authority's 0.11371, the F3/F4 subset-scatter precedent) and the F-22's
+AIM-9X anchor stays open at the subset (the slice's 0.09467 under the 0.1 floor, where the
+authority's 0.1188 closes it) — so the moment the model changes either set, the
 pin fails on purpose. **J5 gives the canary two cadences**, both pinned in `MatrixPins`: the nightly
 100-seed baseline (unset `AIRCOMBAT_MATRIX_SEEDS`) is the authority, and the PR gate's
-20-seed slice (seeds 1000–1019, ~6m 20s at the I2 epoch) pins the coarser measurement too — at 20 seeds the
-F-16vMig29, SpitfirevBf109 and F22vSu35 guard sets carry sampling trips the 100-seed run
-does not, which is why the nightly baseline, not the subset, decides the epoch boundary. Both tables are
+20-seed slice (seeds 1000–1019) pins the coarser measurement too — at 20 seeds the
+F-16vMig29 and F22vSu35 guard sets carry sampling trips the 100-seed run
+does not (the WWII leg's slice trip retires at the epoch's re-centered bands), which is why the nightly baseline, not the subset, decides the epoch boundary. Both tables are
 re-derived from the run's own failure message, never edited by hand. And
 `MutationCheckTests` runs the degraded-catalog mutations
 ([below](#mutation-check-t41f)) at the 100-seed baseline, on the nightly cadence.
 
-Timing on a dev machine (re-measured 2026-12-13 with the fifth leg; the J5-era 3m 22s
-belonged to the F2 epoch's faster decisive-end dynamics): the five 100-seed matrices take
-32m 26s serial — the naval leg dominates at 13m 33s (the 45k cap binds in 98 of the 100
-battles, and every tick carries the hull work — three ship radars, the sea-contact
-picture, the ship SAMs' guided flights), then the F-22 leg 8m 9s, the F-16 leg 7m 22s,
-the SEAD leg 2m 40s, the WWII dogfight 22s (under C1 the spent wings fly home and land,
-so even the ties end early — but the I1 dynamics run the air legs long). The 20-seed PR
-subset is 6m 19s; the mutation checks 11m 5s (zeroed motor) and 9m 12s (halved motor) —
-both F16vMig29 × 100 seeds.
+Timing on a dev machine (re-measured 2026-12-15 at the pilot-smoothing epoch): the five
+100-seed matrices take 29m 7s serial in test mode (the I2-era figure: 32m 26s), and the
+`--validate` fast path runs the same five in 5m 36s — the naval leg 2m 18s, the F-22 leg
+1m 18s, the F-16 leg 1m 13s, the SEAD leg 41s, the WWII dogfight 6s. The naval leg
+dominates either way (the 45k cap binds in 98 of the 100 battles, and every tick carries
+the hull work: three ship radars, the sea-contact picture, the ship SAMs' guided flights);
+under C1 the spent wings fly home and land, so even the ties end early — and the smoothed
+flight's fuel economy completes more of the dry-wing RTBs (the SEAD landings 286 → 600).
+The 20-seed PR subset is 6m 14s (was 6m 19s); the mutation checks 13m 34s together — the
+zeroed motor and the halved motor, both F16vMig29 × 100 seeds (was 11m 5s and 9m 12s).
 
 ## Scripted must-hit canaries (T4.1d)
 

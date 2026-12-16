@@ -222,6 +222,25 @@ it per the W6 convention).
       is the user's** (the knobs by eye, the MSAA + TV-toggle interaction, the terrain
       character). D6 (Track C geometry vs. knob tuning) is decided after that flight.
 
+## Pilot smoothing (2026-12-15)
+
+- [x] **The twitch-fix arc — P0–P6 + P5's epoch close** (landed 2026-12-15: P0 `64538a5`,
+      P1 `6b41465`, P2 `4ed9f02`, P3 `975893b`, P6 `ab6d84c`, P4's measured-untriggered close
+      `ae504b5` + its fast-suite re-pin `85ca38f`, P5's boundary + docs): the user's report
+      *"the AI pilot still seems very twitchy"* + the G-LOC frequency question — one root chain,
+      measured first (the twitch meter, P0), then fixed layer by layer (the dt-aware track
+      filter, the control shaping, the setpoint stabilization, the G-aware flight); P4 (decision
+      hysteresis) **measured-untriggered** — the instrumentation went in, the probe read the
+      committed target stable, no mechanism landed. The meter's spine: CRR 58.28 → 12.62
+      (−78%), saturation 22.1% → 9.0%, G-LOC 54.1 → 23.56/100 aircraft-min (−54%). P5 closed
+      the epoch — the eighteenth band re-derivation, both cadences' pins re-pinned from the
+      measurement, **the F-22's AIM-9X ≥0.1 anchor closing** (0.05798 → 0.1188) and **the
+      R-27's first kill** (1/735); the known-gap set nine → eight. The golden stands at P6's
+      `df14dcf9…` — P5 behavior-preserving by construction (the measurement layer only).
+      **The last gate is the user's:** the hand-verification flight on real Windows hardware
+      (chase + cockpit + TV). Plan: [`docs/pilot-smoothing-plan.md`](docs/pilot-smoothing-plan.md);
+      chronicle: the CHANGELOG's P5 entry.
+
 ## Code review findings (2026-11-17)
 > Full-project review (physics, AI, sensors, EW, ground, weapons, battle core, terminal, tests,
 data). Work top-down by severity. Labels: **H** = high, **M** = medium, **L** = low, **X** = latent

@@ -24,7 +24,7 @@ noise stream stays honest, the golden moves only through the documented re-pin
 path, and anything that changes battle outcomes rides the review plan's epoch
 rules.
 
-**Status (2026-12-15): in progress — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed (`4ed9f02`), P3 landed (`975893b`), P6 landed (`ab6d84c`), P4 measured-untriggered (`ae504b5`), P5 next.** The user approved the
+**Status (2026-12-15): complete — P0 landed (`64538a5`), P1 landed (`6b41465`), P2 landed (`4ed9f02`), P3 landed (`975893b`), P6 landed (`ab6d84c`), P4 measured-untriggered (`ae504b5`), P5 landed — the epoch closed the same day.** The user approved the
 plan and the G-LOC fold-in (same day). **P0 (the twitch meter) landed:** the
 baseline is measured and pinned (table under P0) — CRR 58.28, saturation 22.1%,
 throttle/AB toggles 26.3/min, state transitions 1.04/min, lead jitter 90,006 m/s,
@@ -100,6 +100,29 @@ re-validates a pending disengage on expiry, so the meter is quiet. All three mec
 justification; building them would add disengage latency for zero benefit (D4's over-gating
 warning). P4 closes as measured-untriggered; the target-switch metric + its 0.08 ceiling stay
 as the guard; the golden does not move (the meter is a pure observer). P5 closes the epoch.
+**P5 (the epoch close) landed the same day:** the review plan's fourth *epoch boundary* —
+the 100-seed matrix re-measured (the authority), the bands re-derived an eighteenth time
+(±20% character-preserving on every leg; the R-27's first kill retires its 0-baseline
+fixed-ceiling exception — the 0 floor stays, the ceiling re-centers to 0.001633), both
+cadences' pins re-pinned from the runs' found sets (never hand-edited), and the docs.
+**The golden does not move** — `df14dcf9…` stands: P5 is behavior-preserving by
+construction (the measurement layer only; no tick path, no RNG draw, no sim code). The
+re-measurement's moves are D3's budget made visible: the smoothed pilots fly slightly less
+effective intercepts (the F-16's edge 4.23 → 3.7, the F-22's 4.03 → 3.59, the WWII
+dogfight's 1.74 → 1.39 — the stable gun platform lifts the gun Pk 0.00116 → 0.00141), and
+the epoch's two headlines land: **the R-27's first kill** (1/735 — the dead-weapon guard's
+both-cadences run ends at the nightly cadence; it re-trips at the 20-seed subset, 150 shots)
+and **the F-22's AIM-9X ≥0.1 anchor closing** (0.05798 → 0.1188 — 91/766; the first
+known-gap closure since decision point 2, the known-gap set nine → eight). The success
+criteria close on the meter's numbers (CRR ≥50% down: 58.28 → 12.62, −78%; G-LOC down a
+large factor: −54%; the lead-jitter order-of-magnitude ask answered on the output side —
+the setpoint the controller chases moves 7,673 m/s RMS against the baseline's 90,006);
+"responsiveness held" says yes — every TTFK and the weapon-on-target geometry stay inside
+their re-centered bands at both cadences. The mutation checks stay loud (structural — the
+zeroed motor trips the dead-weapon guard, the halved motor trips the Pk bands). What P5
+cannot do from this host is the last gate: **the user's hand-verification flight on real
+Windows hardware (chase + cockpit + TV)** — the twitch is a *felt* property, and the epoch
+close-out's full nightly runs via `workflow_dispatch` on origin.
 
 ## Findings (the diagnosis)
 
@@ -735,23 +758,44 @@ arithmetic over the state).
   verdict unchanged, agreement 8/12 → 9/12 — the fast suite (and the CI fast job)
   had been red since P6 landed; re-pinned from the measurement per the rule.
 
-### P5 — Epoch close: re-derivation + docs — M — **proposed**
+### P5 — Epoch close: re-derivation + docs — M — **landed** (2026-12-15)
 
 The review plan's epoch boundary, and a merge block:
 
 1. Full 100-seed matrix + the 20-seed PR subset re-run; `MatrixPins` re-pinned
    from the measurement (never hand-edited); `ValidationBands` re-pinned if the
    outcome distribution moved (D3's authority).
+   **As landed:** the 100-seed matrix re-measured first (the authority — the terminal's
+   `--validate --seeds 100`, catalog equivalence verified), the bands re-derived an
+   eighteenth time ±20% character-preserving on all five legs, and `MatrixPins` re-stamped
+   at both cadences from the runs' found sets (six sets changed, four re-measured
+   unchanged — re-measured, not assumed). The R-27's first kill (1/735) retires its
+   0-baseline fixed-ceiling exception: the 0 floor stays, the ceiling re-centers to
+   0.001633. The 20-seed subset run against the *old* bands was killed deliberately and
+   kept as a cross-check only.
 2. The mutation checks (zeroed/halved motor catalogs) must still fail loudly —
    they are structural and must survive a pilot-behavior change.
+   **As landed:** both stay loud — the zeroed motor trips the dead-weapon guard, the
+   halved motor trips the Pk bands (structural assertions, not pins).
 3. Canaries + the full nightly suite green; golden-windows determinism check on
    both hosts.
+   **As landed:** the `OutcomeDistributionTests` canaries green at both cadences
+   (20-seed subset verified first; 100-seed verified after); the golden stands at
+   `df14dcf9…` — P5 is behavior-preserving by construction, so the golden-windows legs
+   need no re-pin (CI runs them unchanged). The epoch close-out's full nightly runs via
+   `workflow_dispatch` on origin.
 4. Docs: `CHANGELOG.md` track entry; `docs/status.md` section (the validation
    posture moves with it); `TODO.md` pointer; this plan's status block + as-landed
    notes; `TuningRegistryTests` pins final.
+   **As landed:** all of it — the CHANGELOG carries the whole arc (P0–P6 had no entries
+   of their own; the P5 entry carries the track), status.md's posture section + the
+   landed log, the TODO pointer section, and this plan's status block + these notes.
+   `TuningRegistryTests` needed no change (P5 adds no new constants — the smoothing
+   knobs landed with their own units).
 5. The user's hand-verification flight on real Windows hardware (chase + cockpit
    + TV) — the same gate as Tracks A/B; the twitch is a *felt* property, and this
    host cannot fly it.
+   **Open — the last gate, the user's.**
 
 ## Execution order
 
@@ -762,12 +806,12 @@ P0 (meter, observer — lands now)
   → P3 (setpoint)         → only if P1 left lead jitter    → measure
   → P4 (decision hyst.)   → only if the meter shows decision chatter  [measured 2026-12-15: untriggered — no mechanism]
   → P6 (G-aware flight)   → measure (meter: G-LOC rate)
-  → P5 (epoch close: matrix + bands re-derivation, docs, hand-verification)
+  → P5 (epoch close: matrix + bands re-derivation, docs, hand-verification)  [landed 2026-12-15 — the epoch closed; the hand-verification flight is the user's]
 ```
 
-P1–P4 and P6 are one behavior-changing epoch (review plan principle 2): golden
+P1–P4 and P6 were one behavior-changing epoch (review plan principle 2): golden
 re-pin per commit, fast suite + canaries as the merge signal, slow job
-informational until P5 closes the boundary.
+informational until P5 closed the boundary — it did, on 2026-12-15.
 
 ## Out of scope
 

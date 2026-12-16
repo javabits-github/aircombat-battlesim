@@ -9,7 +9,7 @@
 >
 > **Update rule (the plan's definition of done):** a unit that moves the model, an anchor,
 > a knob, or a decision updates this page in the same commit.
-> Last updated: 2026-12-14 — created by J3; updated by E4 (versioning), E1 (release
+> Last updated: 2026-12-15 — created by J3; updated by E4 (versioning), E1 (release
 > binaries + tool), J5 (CI cadences), J4 (CI legs; decision 3 adopted), F5 (the
 > Phase 5 epoch boundary; decision 2 resolved), I1 (subsystem damage — the Track I
 > epoch), I2 (armed, damageable ships; decision 6 resolved), I3 (IFF / ROE /
@@ -34,7 +34,10 @@
 > `TvMode` split + the borderless spanning window: 3D on the TV, HUD on the desktop;
 > front-end only, golden safe by construction) and W6 (the Windows cockpit interior —
 > the shared `JetAttitude` / `CockpitCamera` + the first-person view, chase ↔ cockpit
-> switchable; front-end only, golden safe by construction).
+> switchable; front-end only, golden safe by construction), and P5 (the pilot-smoothing
+> epoch boundary — the twitch-fix arc P0–P6's close: the eighteenth band re-derivation +
+> the both-cadences pin re-pin; behavior-preserving by construction, the golden holds at
+> P6's `df14dcf9…`).
 
 ## What this is
 
@@ -706,14 +709,22 @@ tuning) is decided after that flight.
 Five canonical engagements — `F16vMig29`, `SpitfirevBf109`, `F22vSu35`,
 `F15ExvSamNetwork`, `Fa18FvSurfaceGroup` — over 100 seeds each. Bands and sources:
 [validation.md](validation.md); dated measured snapshots:
-[validation-history.md](validation-history.md). Current baseline: 100 seeds, measured
-2026-12-12 (the Track I epoch — I1). The epoch opens with I1 (subsystem damage) — the
-first Phase 6 unit to move the damage model: every damaging aircraft hit now rolls a
+[validation-history.md](validation-history.md). Current baseline: 100 seeds, the
+pilot-smoothing epoch (P5, measured 2026-12-15) — the review plan's fourth *epoch
+boundary*, closing the twitch-fix arc (P0–P6 + P4's measured-untriggered close): the
+bands re-derived an eighteenth time, both cadences' pins re-pinned from the measurement,
+**the F-22's AIM-9X ≥0.1 anchor closes** (0.05798 → 0.1188 — the first known-gap closure
+since decision 2), **the R-27 lands its first kill** (1/735 — its 0 baseline goes
+non-zero, the dead-weapon guard's both-cadences run ends at the nightly cadence), and
+the known-gap set drops nine → **eight**. The golden stands at P6's `df14dcf9…` — P5 is
+behavior-preserving by construction (the measurement layer only). The previous epoch was
+Track I (I1, subsystem damage — 2026-12-12/13): the first Phase 6 unit to move the damage
+model: every damaging aircraft hit rolls a
 subsystem location (engine / radar / controls / pilot) on top of the structural channel,
 and subsystem loss fires its mission effect. Behavior-changing — the golden moved
 (`32977596…` → `cb99fcb5…`) and the bands + pins re-derived from measurement at both
 cadences (the seventeenth re-derivation; the chronicle is the I1 entry in
-validation-history.md). The epoch's measured moves: the F-16's edge grows (3.63 → 4.23)
+validation-history.md). Track I's measured moves: the F-16's edge grows (3.63 → 4.23)
 and its mission kills appear (crashes 0/2 → 6/8 — the engine-loss glide/eject + the
 controls/pilot crashes); the WWII dogfight moves by one kill and reshapes its attrition
 split **systematically** (crashes 346/130 → 320/115, landings 98/233 → 117/268 — the
@@ -830,22 +841,25 @@ shots) did.
 the known gap — the Slow `OutcomeDistributionTests` fails on purpose the moment a gap
 closes, so the docs get updated instead of the anchor:
 
-| Engagement | Failing anchors (Track I epoch baseline — decision 2's known-gap canaries) |
+| Engagement | Failing anchors (pilot-smoothing epoch baseline — decision 2's known-gap canaries) |
 |---|---|
-| `F16vMig29` | 3 missile Pk below the 0.1 floor: AIM-9X 0.0653, R-73 0.01005, R-27 0 kills (the expired-short energy budget + the terminal Pk roll); the R-27 is also a dead-weapon guard failure (785 shots, 0 damaging hits) |
-| `SpitfirevBf109` | TTFK 57.8 s < 60 s floor — pass-geometry limited, not damage limited |
-| `F22vSu35` | 3 missile Pk below the 0.1 floor: AIM-9X 0.05798, R-73 0.01677, R-77 0.03725 (the R-77 is Pk-failed-dominated — the fuze/illumination path, not the motor) |
-| `F15ExvSamNetwork` | AGM-88C Pk 0.0619 < 0.2 (salvo overkill on re-targeted follow-ons); SAM Pk unmeasurable (never fires under stand-off suppression) |
-| `Fa18FvSurfaceGroup` | 0 — none: the ship SAM's Vietnam anchor **closes** at I2 (0.0545 ∈ [0.009, 0.057]; the AGM-84D is banded, not anchored — the Falklands n=5 quantity ambiguity) |
+| `F16vMig29` | 3 missile Pk below the 0.1 floor: AIM-9X 0.05488, R-73 0.01604, R-27 0.00136 (1 kill / 735 shots — the anchor still sees a near-dead weapon; the expired-short energy budget + the terminal Pk roll). The R-27's dead-weapon guard failure **retires at 100 seeds** (its first kill — the C1/C2/C7/I1 run ends at the nightly cadence; it re-trips at the 20-seed subset, 150 shots / 0 damaging hits) |
+| `SpitfirevBf109` | TTFK 54.6 s < 60 s floor — pass-geometry limited, not damage limited |
+| `F22vSu35` | 2 missile Pk below the 0.1 floor: R-73 0.01274, R-77 0.04127 (the R-77 is Pk-failed-dominated — the fuze/illumination path, not the motor). **The AIM-9X anchor closes** (0.05798 → 0.1188 — the epoch's first known-gap closure since decision 2: the smoothed pilots hold the launch envelope long enough for the IR fight to connect) |
+| `F15ExvSamNetwork` | AGM-88C Pk 0.06063 < 0.2 (salvo overkill on re-targeted follow-ons); SAM Pk unmeasurable (never fires under stand-off suppression) |
+| `Fa18FvSurfaceGroup` | 0 — none: the ship SAM's Vietnam anchor **closes at both cadences** (0.0514 ∈ [0.009, 0.057] — the I1-era 0.8% subset open is gone; the AGM-84D is banded, not anchored — the Falklands n=5 quantity ambiguity) |
 
-Everything else passes — **both AIM-120D anchors hold** (F-16 marginally, F-22 comfortably),
-the guns, the ratios, the other TTFKs, the loss exchange, and the naval leg's SAM anchor
-(closed at I2: 0.0545). `--validate` prints the anchors but exits on the guard
+Everything else passes — **both AIM-120D anchors hold with more margin than Track I** (F-16
+0.11371, F-22 0.1488),
+the guns, the ratios, the other TTFKs, the loss exchange, and the naval leg's SAM anchor.
+`--validate` prints the anchors but exits on the guard
 only. The residual is the **expired-short energy budget** — the finite motor running out
-chasing a defending target (the expired shots' median closest approach 430–970 m) — plus
+chasing a defending target (the expired shots' median closest approach 358–987 m) — plus
 the terminal Pk roll for the shots that do arrive: the kinematic limiter F0 named that
 Track F did not own; a missile motor/energy unit is the candidate follow-up that would
-close the IR/SARH residuals. **Decision 2 (2026-12-12, approved): all nine stay
+close the IR/SARH residuals — and the epoch's F-22 AIM-9X closure is the evidence the
+chain moves when the pilot's chase steadies. **Decision 2 (2026-12-12, approved): the
+remaining eight stay
 known-gap canaries** at their published floors — re-anchoring them to a lower sourced
 range would bless the honest gap, which the standing rules forbid ("no anchor edit that
 merely blesses a failure"); each gap's physics argument + loss-class breakdown is
@@ -962,6 +976,43 @@ eighteenth re-derivation); the ship SAM's Pk (0.0545) closes the Vietnam anchor 
 leg left dormant. The fast suite grows Core 1006 → 1021 (`NavalStrikeTests`' 8 units +
 `NavalBattleCanary` + the engagement/lethality/catalog coverage; the registry pins the
 three `Naval.*` knobs).
+
+P5 (the pilot-smoothing epoch boundary, the twitch-fix arc's close) has landed — the
+review plan's fourth *epoch boundary* and the eighteenth band re-derivation. The arc it
+closes: the user report *"the AI pilot still seems very twitchy"* + the G-LOC frequency
+question — one root chain, measured first (**P0**, the twitch meter: the observer that
+pinned the baseline), then **P1** the dt-aware track filter (`Tuning.Tracking` — position
+τ 0.4 s / velocity τ 1.5 s), **P2** the control shaping (`PilotControlShaper` — deadband
++ retuned P gains with derivative damping + command slew + throttle latch), **P3** the
+setpoint stabilization (the intercept solution rides a per-pilot first-order low-pass,
+τ 0.75 s), **P6** the G-aware flight (the T3.1a physiology's behavior layer — moderation
+ramp + G cap, skill-scaled anticipation, the sustained-commit gate, the deliberate
+recovery, the post-blackout cautious window), and **P4** (decision hysteresis)
+**measured-untriggered** — the instrumentation went in (the target-switch leg), the probe
+read the committed target stable (0.073 switches/aircraft-min), and no mechanism landed.
+The meter's spine (the same combat-focused window): CRR 58.28 → 12.62 (−78%), rail
+saturation 22.1% → 9.0%, G-LOC 54.1 → 23.56 per 100 aircraft-min (−54%), lead jitter
+90,006 → 39,602 m/s. The golden moved with each behavior-changing unit and stands at
+P6's `df14dcf9…`; **P5 moves it no further — behavior-preserving by construction** (the
+boundary touches the measurement layer only: the bands + the pins + the test fixtures; no
+tick path, no RNG draw, no sim code). The re-measurement (100 seeds — the smoothed pilots
+fly slightly less effective intercepts; D3's budget): the F-16's edge 4.23 → 3.7, the
+F-22's 4.03 → 3.59, the WWII dogfight's 1.74 → 1.39 (the stable gun platform lifts the
+gun Pk 0.00116 → 0.00141), the SEAD + naval legs keep their characters (the endgame
+timing moves: the SEAD landings 286 → 600). The epoch's two headlines: **the R-27's first
+kill** (1/735 — its 0 baseline goes non-zero for the first time, the 0-baseline
+fixed-ceiling exception retires: the 0 floor stays, the ceiling re-centers to 0.001633)
+and **the F-22's AIM-9X ≥0.1 anchor closing** (0.05798 → 0.1188 — 91/766; the first
+known-gap closure since decision point 2). The known-gap set drops nine → **eight**. The
+bands re-center ±20% character-preserving on every leg (the four stale-band guard
+failures against the old bands are all legitimate moves the re-centering absorbs); both
+cadences' pins re-pin from the runs' found sets (never hand-edited — at 100 seeds the
+guard set is empty on every leg; the 20-seed subset carries the sampling residuals,
+commentary included). The mutation checks stay loud (the zeroed motor trips the
+dead-weapon guard, the halved motor trips the Pk bands — structural assertions). The
+epoch's last gate is the user's hand-verification flight on real Windows hardware
+(chase + cockpit + TV) — the twitch is a *felt* property; the epoch close-out's full
+nightly runs via `workflow_dispatch` on origin.
 
 ## Tuning knobs (`Tuning.cs`)
 
