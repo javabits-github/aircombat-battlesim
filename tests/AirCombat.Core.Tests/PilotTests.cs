@@ -338,11 +338,21 @@ public class PilotTests
         Assert.Equal(expected, wpilot.ActiveManeuver);
     }
 
+    /// <summary>
+    /// F3's positive path: the merge yo-yo is gated on climb authority at the up-leg power
+    /// setting (CanClimbShed), and no airframe in the shipped catalog holds a real climb in
+    /// the merge-speed band on half throttle (measured: the authority is negative for every
+    /// jet at 0.8+ MaxSpeed) - so the gate's positive path needs a thrust-rich fixture. The
+    /// trigger itself (T2.5c) is unaffected: PsMargin is purely aerodynamic (the corner-state
+    /// margin), so the same geometry that fired the trigger before still fires it.
+    /// </summary>
     [Fact]
     public void Closing_With_Excess_Energy_At_Wvr_Runs_A_High_YoYo()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
+            new Loadout().WithMissile(MissileTypes.Ir, 4),
+            model: ConvModel(militaryThrust: 400_000, maxThrust: 600_000));
         a.Speed = 500; // > 0.8 * MaxSpeed (472)
         sim.Aircraft.Add(a);
         // 4 km to the side: within visual range (WVR) but at a bad aspect (> the IR's 69°
@@ -362,6 +372,39 @@ public class PilotTests
 
         Assert.Equal(PilotState.Engage, pilot.State);
         Assert.Equal(ManeuverKind.HighYoYo, pilot.ActiveManeuver);
+    }
+
+    /// <summary>
+    /// F3's binding path: the shipped Conv fixture holds no real climb at the merge-speed
+    /// band on the up-leg's half throttle (measured: every catalog jet's authority is
+    /// negative at 0.7+ MaxSpeed), so the gate refuses the merge yo-yo exactly where the
+    /// stub pathology lives - a flat glide that bleeds the energy the yo-yo exists to shed.
+    /// The pilot keeps converging on the reference instead (the plain intercept).
+    /// </summary>
+    [Fact]
+    public void The_Merge_YoYo_Is_Refused_Without_Climb_Authority()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
+        a.Speed = 500; // > 0.8 * MaxSpeed (472) - the trigger's speed condition holds
+        sim.Aircraft.Add(a);
+        // The same WVR geometry as the yo-yo test, on the Conv fixture: the trigger fires
+        // (fast, energy-rich, still far), but the climb-authority gate refuses - no climb
+        // to shed the speed with.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(24_000, 20_000, 8_000));
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+
+        a.Contacts.Add(ContactOn(b, a.Pos));
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        pilot.Update(sim, 0.1);
+
+        Assert.Equal(PilotState.Engage, pilot.State);
+        Assert.Equal(ManeuverKind.None, pilot.ActiveManeuver);
     }
 
     [Fact]

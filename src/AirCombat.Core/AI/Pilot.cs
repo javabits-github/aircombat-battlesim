@@ -372,6 +372,15 @@ public sealed class Pilot
     // missile cannot end the turn after the minimum duration and make it flap).
     private bool _maneuverIsDefense;
 
+    // F2 flap guard: the kind of the last stub - a maneuver that ended before 1.5x its
+    // minimum hold (its exit condition was already true at start; the 1.1 s flap cycle's
+    // signature) - and the seconds left on the refuse-same-kind re-start window
+    // (Tuning.Pilot.FlapCooldownSeconds). The guard gates the start decision only: a
+    // maneuver already running finishes its committed window (the same principle as the
+    // G-LOC gate), and a different kind is never refused (the pilot adapts).
+    private ManeuverKind _flapKind = ManeuverKind.None;
+    private double _flapCooldown;
+
     // Radio / communications state (Q5: split into <see cref="PilotRadio"/>). The pilot
     // reports only what its own sensors + data link show (honest sensing); the calls are a
     // pure function of the (deterministic) state (no RNG), so they never shift the sim's
@@ -975,6 +984,7 @@ public sealed class Pilot
 
         StateTime += dt;
         _weapons.TickCooldowns(dt); // launch + post-launch-crank windows (weapon employment, B2)
+        if (_flapCooldown > 0) _flapCooldown = Math.Max(0.0, _flapCooldown - dt); // F2: the stub re-start refusal window
         // G-LOC (T3.1a): track the pilot's g-exposure before any decision this tick.
         // While unconscious the pilot is out of control: it flies level flight only - no
         // tactics, no reaction gate (a pending decision waits for the pilot to wake), no
@@ -1686,7 +1696,13 @@ public sealed class Pilot
         if (_maneuver == ManeuverKind.None && wvr)
         {
             var state = BfmState.Of(a, contact.EstimatedPosition, contact.EstimatedVelocity);
-            if (BfmController.HighYoYoTrigger(a, state))
+            // F3: the merge yo-yo is gated on climb authority at the up-leg power setting
+            // (CanClimbShed): above the merge-speed band no airframe in the catalog can hold
+            // a real climb there on half throttle (measured: the authority is negative for
+            // every jet at 0.8+ MaxSpeed), so the gate binds exactly where the stub pathology
+            // lives - a flat glide that bleeds the energy the yo-yo exists to shed. Below the
+            // floor the pilot keeps converging (the plain intercept) instead.
+            if (BfmController.HighYoYoTrigger(a, state) && CanClimbShed(sim))
                 StartManeuver(ManeuverKind.HighYoYo, contact.EstimatedPosition, 0,
                     contact.EstimatedVelocity);
             // T2.5d: aspect-aware defense. If the reference is behind us (in our rear
@@ -1863,6 +1879,14 @@ public sealed class Pilot
         // defense reflexes) are not sustained commits and stay free.
         if (Maneuvers.SustainedTurn(kind) && _physiology.GlocBlocksSustainedCommit)
             return; // do not begin - the pilot keeps its current plan
+        // F2 flap guard: a stub - a maneuver that ended before 1.5x its minimum hold - is
+        // not re-started for the cooldown (the same kind, the same geometry, the same stub:
+        // the 1.1 s flap cycle of a stub start, a tick of fallback, a re-start). On the
+        // refused ticks the caller's fallback keeps the job alive (the evasion's hard break
+        // is not a maneuver and is never gated); a different kind is never refused (the
+        // pilot adapts to the situation), and a maneuver already running is untouched.
+        if (kind != ManeuverKind.None && kind == _flapKind && _flapCooldown > 0)
+            return; // do not begin - the pilot keeps its current plan
         var wasNone = _maneuver == ManeuverKind.None;
         _maneuver = kind;
         _maneuverRef = reference;
@@ -1889,6 +1913,22 @@ public sealed class Pilot
         _maneuverIsDefense = false;
         RollCommand = 0;
     }
+
+    /// <summary>
+    /// F3: whether this jet can hold a real climb at the power the energy-climb family's
+    /// up-leg flies - 0.5 military throttle, no afterburner (the <c>YoYo</c> law's setting):
+    /// the climb-authority gate on the climb-shed selections (DoEngage's HighYoYo, the
+    /// evasion fast-branch's HighYoYoDefense/Pitchback). Below <see
+    /// cref="Tuning.Pilot.YoYoClimbAuthorityFloor"/> the jet flies a flat glide at that
+    /// setting - it bleeds the speed the maneuver exists to manage without gaining any
+    /// altitude - so the selection falls through instead. Measured over the whole 36-airframe
+    /// catalog: no airframe reaches the floor in the merge-speed band at up-leg power (the
+    /// authority is negative for every jet at 0.8+ MaxSpeed), so the gate binds exactly where
+    /// the stub pathology lives. Honest sensing: the jet's own live state and its own weather.
+    /// </summary>
+    internal bool CanClimbShed(BattleSimulation sim) =>
+        FlightModel.ClimbAuthority(Aircraft, 0.5, sim.WeatherAt(Aircraft.Pos))
+            >= Tuning.Pilot.YoYoClimbAuthorityFloor;
 
     /// <summary>
     /// Advance the active maneuver by one tick, writing its commands to the control outputs.
@@ -1930,6 +1970,15 @@ public sealed class Pilot
                  _maneuverIsDefense));
         if (exited)
         {
+            // F2: record a stub - the maneuver ended before 1.5x its minimum hold, so it
+            // never got past the stub phase (its exit condition was already true at start).
+            // The re-start refusal (BeginManeuver) breaks the flap cycle; a maneuver that
+            // flew its minimum and beyond is not a stub and is never recorded.
+            if (_maneuverTime < 1.5 * minDuration)
+            {
+                _flapKind = _maneuver;
+                _flapCooldown = Tuning.Pilot.FlapCooldownSeconds;
+            }
             ClearManeuver();
             return false;
         }

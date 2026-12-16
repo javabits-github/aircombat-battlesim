@@ -241,6 +241,21 @@ public class DefenderPolicyCrossCheckTests
     /// three to two (AIM-120D tail 25 km, AIM-9X head-on 10 km - AIM-9X head-on 25 km leaves it); the
     /// one optimistic beam chase (AIM-120D beam 10 km, the documented PN-law 90° conversion failure)
     /// stands.
+    /// Re-pinned 2026-12-15 for F2/F3 (evasion realism): the F-pole selector's F2 fix (a fast
+    /// jet that cannot out-turn the missile flies Break - the geometric exit - instead of the
+    /// 1.1 s LowYoYo/UnloadedExtension stub that ends on its first check) and the pilot-level
+    /// flap guard (a maneuver ending within 1.5× its minimum hold records a stub; BeginManeuver
+    /// refuses a same-kind restart for Tuning.Pilot.FlapCooldownSeconds = 3.0 s) reshape the
+    /// weapons-dry defender's evasion. Nine of the twelve rows are byte-identical. AIM-9X
+    /// head-on 25 km's first maneuver leaves the stub's LowYoYo (n=15) for Break (n=12) - the
+    /// F-pole fix - and its divergence maxima move (posGap 14361 -> 12572m, vΔ 76 -> 127m/s,
+    /// zΔ unchanged); AIM-9X tail 10 km keeps LagDisplacementRoll but the flap guard cuts the
+    /// maneuver count (n 38 -> 21) and the maxima drift (posGap 20797 -> 24565m, vΔ 114 -> 92m/s,
+    /// zΔ 739 -> 817m); AIM-9X tail 25 km keeps DefensiveSpiral and its maxima byte-identical,
+    /// the count halved (n 28 -> 15). Every <b>gate verdict</b> is unchanged - the gate reads the
+    /// launch geometry, not the maneuvers - and the agreement count holds at 9/12; the
+    /// conservative set (AIM-120D tail 25 km, AIM-9X head-on 10 km) and the one optimistic beam
+    /// chase (AIM-120D beam 10 km) stand.
     /// </summary>
     private static readonly string[] ExpectedBaseline =
     [
@@ -251,9 +266,9 @@ public class DefenderPolicyCrossCheckTests
         "AIM-120D beam 10km gate=intercept live=OutOfEnergy reached=False first=none n=0 max=(33064m,123m/s,1111m)",
         "AIM-120D beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(47781m,120m/s,1058m)",
         "AIM-9X head-on 10km gate=no-escape live=Miss reached=True first=DefensiveSpiral n=1 max=(3960m,53m/s,560m)",
-        "AIM-9X head-on 25km gate=no-escape live=OutOfEnergy reached=False first=LowYoYo n=15 max=(14361m,76m/s,983m)",
-        "AIM-9X tail 10km gate=no-escape live=OutOfEnergy reached=False first=LagDisplacementRoll n=38 max=(20797m,114m/s,739m)",
-        "AIM-9X tail 25km gate=no-escape live=OutOfEnergy reached=False first=DefensiveSpiral n=28 max=(11827m,122m/s,761m)",
+        "AIM-9X head-on 25km gate=no-escape live=OutOfEnergy reached=False first=Break n=12 max=(12572m,127m/s,983m)",
+        "AIM-9X tail 10km gate=no-escape live=OutOfEnergy reached=False first=LagDisplacementRoll n=21 max=(24565m,92m/s,817m)",
+        "AIM-9X tail 25km gate=no-escape live=OutOfEnergy reached=False first=DefensiveSpiral n=15 max=(11827m,122m/s,761m)",
         "AIM-9X beam 10km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(18353m,105m/s,1189m)",
         "AIM-9X beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(18423m,116m/s,1055m)",
     ];

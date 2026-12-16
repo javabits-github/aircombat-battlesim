@@ -91,7 +91,7 @@ internal sealed class PilotEvasion
                     // call use), and it decides whether the notch is on the menu: a
                     // radar-guided seeker is defeated by flying its line of sight; an IR
                     // one is not (the notch is a radar-seeker countermeasure).
-                    SelectEvadeManeuver(threatPos, missileTurnRate, threatVel,
+                    SelectEvadeManeuver(sim, threatPos, missileTurnRate, threatVel,
                         threat?.Type.IsRadarGuided == true);
                 }
             }
@@ -173,10 +173,14 @@ internal sealed class PilotEvasion
     /// scissors) if we are fast, a speed-gain (low yo-yo or unloaded extension) if we are
     /// slow (a wings-level turn when too low to dive), a split or scissors at mid range,
     /// else a defensive spiral to bleed energy. The F-pole override below still wins
-    /// over the notch: a jet that cannot out-turn the missile escapes with energy instead.
+    /// over the notch: a jet that cannot out-turn the missile escapes with energy instead
+    /// - a hard break if it is fast (F2: the speed-gain dive is already at its goal there),
+    /// a dive if it is slow. The climb-shed selections (F3) are gated on climb authority at
+    /// the up-leg power setting: a jet that cannot hold a real climb falls through to the
+    /// scissors family.
     /// </summary>
-    private void SelectEvadeManeuver(Vec3 threatPos, double? missileTurnRate, Vec3? threatVel = null,
-        bool radarGuided = false)
+    private void SelectEvadeManeuver(BattleSimulation sim, Vec3 threatPos, double? missileTurnRate,
+        Vec3? threatVel = null, bool radarGuided = false)
     {
         var a = _pilot.Aircraft;
         var dist = (a.Pos - threatPos).Length;
@@ -209,6 +213,17 @@ internal sealed class PilotEvasion
             dist < 5_000 ? (onSide ? ManeuverKind.Scissors : ManeuverKind.DefensiveSplit) :
             ManeuverKind.DefensiveSpiral;                                 // far: bleed energy
 
+        // F3: the climb-shed selections are gated on climb authority at the up-leg power
+        // setting (CanClimbShed): a jet below the floor flies a flat glide there, not a
+        // climb - it bleeds the speed the maneuver exists to manage without gaining any
+        // altitude - so the fast branch falls through to the scissors family (wings-level
+        // turns: the same part-power bleed, no climb). High: the flat scissors (the chain's
+        // no-climb fast option); mid: the rolling scissors (the band's other option - the
+        // roll displaces the seeker's aspect).
+        if ((maneuver is ManeuverKind.HighYoYoDefense or ManeuverKind.Pitchback) &&
+            !_pilot.CanClimbShed(sim))
+            maneuver = a.Altitude > 8_000 ? ManeuverKind.FlatScissors : ManeuverKind.RollingScissors;
+
         // F-pole (T2.1c): the missile's turn capability (the F-pole) is the boundary of how
         // hard it can turn. If the MAW has converged (a non-null turn rate) and the pilot
         // cannot out-turn the missile (its own turn authority is below the missile's), a
@@ -218,8 +233,18 @@ internal sealed class PilotEvasion
         // The turn rates share the same aero-g model (MissileKinematics.AeroG, in g), so
         // the comparison is honest: it fires for genuinely agile missiles (high ClMax*S/m
         // in dense air) and not for fast ones in thin air, whose turn is aero-limited.
+        //
+        // F2: the energy-gain choices are only meaningful for a jet that is actually slow -
+        // a fast jet is already above the speed the dive exists to gain (the very threshold
+        // the exit rule reads), so a LowYoYo/UnloadedExtension ends on its first check: the
+        // 1.1 s flap cycle of a stub start, a tick of hard-break fallback, a re-start. A
+        // fast jet that cannot out-turn the missile flies a hard break instead - its exit is
+        // the geometric one (the reference swings 90 deg around the nose, or the range
+        // opens), never stubbed.
         if (missileTurnRate is { } mtr && a.InstantaneousTurnRate <= mtr)
-            maneuver = a.Altitude < 3_000 ? ManeuverKind.UnloadedExtension : ManeuverKind.LowYoYo;
+            maneuver = a.Airspeed > a.Model.StallSpeed * 1.5
+                ? ManeuverKind.Break
+                : a.Altitude < 3_000 ? ManeuverKind.UnloadedExtension : ManeuverKind.LowYoYo;
 
         _pilot.StartManeuver(maneuver, threatPos, 0, threatVel);
     }

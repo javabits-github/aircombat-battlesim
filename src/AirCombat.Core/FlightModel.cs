@@ -158,6 +158,39 @@ public static class FlightModel
         m.Cd0 * (1.0 + 0.6 * (1.0 - integrity)) * (1.0 + WaveDragFraction(mach, m.CriticalMach)) * q * m.WingArea + storeCdA * q;
 
     /// <summary>
+    /// The climb authority at wings-level (n = 1) (F3): <c>(T - D)/(m*g)</c> - the sine of
+    /// the steepest sustained climb the airframe can hold at its current (speed, altitude)
+    /// on the given throttle setting. The same energy balance <see cref="Step"/> integrates,
+    /// bit-exact: thrust at the given throttle (military power, no afterburner - the engine,
+    /// damage and icing factors the integration applies, on the live mass), parasitic drag
+    /// with the wave-drag rise and the stores' drag area, induced drag at wings-level. A
+    /// value of 0.10 is a sustained climb of ~6°; at or below zero the airframe flies a
+    /// flat glide at that setting - it cannot climb there at all.
+    /// <para>The decision-side gate for the energy-climb selections: the yo-yo family's
+    /// up-leg flies 0.5 throttle, no afterburner (the <c>YoYo</c> law), so the pilot asks
+    /// this at that setting before selecting HighYoYo / HighYoYoDefense / Pitchback - it
+    /// does not pick a climb it cannot physically hold (the stub pathology: a flat glide
+    /// that bleeds the speed the maneuver exists to manage).</para>
+    /// </summary>
+    public static double ClimbAuthority(Aircraft a, double throttle, Weather weather)
+    {
+        var m = a.Model;
+        var v = Math.Max(1.0, a.Airspeed);
+        var rho = AirDensity(a.Altitude, weather.SeaLevelDensity);
+        var densityRatio = rho / SeaLevelDensity;
+        var q = 0.5 * rho * v * v;
+        var mach = v / SpeedOfSound(a.Altitude);
+        var thrust = a.EngineOn ? a.FullPowerThrust(false, densityRatio, v) * throttle * weather.IcingFactor : 0.0;
+        // Wings-level (n = 1), the same lift/induced-drag shape Step integrates (L11:
+        // the induced drag is computed from the *capped* lift coefficient).
+        var clDrag = Math.Min((a.Mass * G) / Math.Max(1.0, q * m.WingArea), ClMax(m));
+        var cd = m.Cd0 * (1.0 + 0.6 * (1.0 - a.Integrity)) * (1.0 + WaveDragFraction(mach, m.CriticalMach))
+               + m.KInduced * clDrag * clDrag;
+        var drag = q * m.WingArea * cd + a.Loadout.StoreDragArea * q;
+        return (thrust - drag) / (a.Mass * G);
+    }
+
+    /// <summary>
     /// The military-power throttle (0-1) that <i>sustains</i> a level turn at the given
     /// rate at the aircraft's current speed and altitude - the exact inverse of
     /// <see cref="SustainedLoadFactor"/>'s thrust balance (T4.2c). A level turn at rate ω

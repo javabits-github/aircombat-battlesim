@@ -16,10 +16,13 @@ namespace AirCombat.Core.Tests;
 /// measured and pinned on its own. The pilot-smoothing epoch ends the R-27's both-cadences
 /// dead-weapon run at the nightly cadence (its first kill, 1/735 - the guard is silent at
 /// 100 seeds, where the Track I epoch pinned it dead; dead again at the 20-seed subset,
-/// where the guard still fires), and the subset carries the additional sampling residuals
-/// a fifth of the sample produces (a kill rate outside a +/-20% band on a seed slice, a
-/// low-count weapon's Pk past a band edge); that is why the subset pins are measured
-/// separately and the nightly baseline is the one that gates a merge at the epoch boundary.
+/// where the guard still fires - the flight-behavior arc's second kill, 2/752, keeps the
+/// nightly guard silent and the slice's 147-shot dead run persists), and the subset
+/// carries the additional sampling residuals a fifth of the sample produces (a kill rate
+/// outside a +/-20% band on a seed slice - the arc boundary leaves two such marginal
+/// trips on the naval leg - a low-count weapon's Pk past a band edge); that is why the
+/// subset pins are measured separately and the nightly baseline is the one that gates a
+/// merge at the epoch boundary.
 /// A set that differs between the two cadences is <i>statistics</i>, not a regression -
 /// the nightly run is the authority.</para>
 ///
@@ -89,22 +92,24 @@ internal static class MatrixPins
         {
             // F-16 vs MiG-29 (BVR), the T3.4(d2) canary matchup.
             [(FullSeeds, CanonicalEngagements.F16vMig29.Name)] = new(
-                // Pilot-smoothing epoch (100 seeds): the guard set goes EMPTY - the
-                // epoch's one genuine residual retires. The R-27 lands its first kill on
-                // the smoothed dynamics (1/735 - the C1/C2/C7/I1 dead-weapon run ends at
-                // this cadence; it is dead again at the 20-seed subset, where the subset's
-                // pins carry the trip). Everything else the reshuffle moves is absorbed by
-                // the re-derivation: the leg moves 364/86 -> 333/90 (ratio 4.23 -> 3.7,
-                // decisive ends 56 -> 58) and every banded quantity sits inside its
-                // re-centered band.
+                // The flight-behavior arc (100 seeds): the guard set stays EMPTY - the
+                // reshuffle's one stale-band failure is a legitimate epoch move the
+                // +/-20% rule re-centers: the R-27's second kill lands (0.00266, 2/752 -
+                // 63% over the old 0.00163 ceiling; its baseline re-centers on a non-zero
+                // Pk for the second time, and it is dead again at the 20-seed subset,
+                // where the subset's pins carry the trip). The leg moves 333/90 -> 318/70
+                // (ratio 3.7 -> 4.54, decisive ends 58 -> 54): the un-yoyo'd merges
+                // converge faster and the edge grows. Everything else the reshuffle
+                // moves sits inside its re-centered band.
                 Guards: [],
                 // The three Pk anchors stay below the 0.1 floor (decision point 2:
                 // known-gap canaries - the expired-short energy budget + the terminal Pk
-                // roll are the limiters): AIM-9X 0.05488 (36/656), R-73 0.01604 (9/561),
-                // R-27 0.00136 (1 kill / 735 shots - the anchor still sees a near-dead
-                // weapon). The AIM-120D anchor stays CLOSED with more margin than the
-                // Track I baseline (0.11371 vs 0.10359 - the smoothed pilots fly cleaner
-                // shots). Re-derived from this run's found set (never hand-edited).
+                // roll are the limiters): AIM-9X 0.05469 (35/640), R-73 0.01905 (10/525),
+                // R-27 0.00266 (2/752 - the anchor still sees a near-dead weapon, though
+                // it is no longer dead). The AIM-120D anchor stays CLOSED with thinned
+                // margin (0.10629 vs the pilot-smoothing 0.11371 - still over the 0.1
+                // floor; the band floor sits below the anchor floor, the I1-era documented
+                // choice). Re-derived from this run's found set (never hand-edited).
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",
@@ -115,77 +120,86 @@ internal static class MatrixPins
             // Spitfire Mk IX vs Bf 109 G-6 (WWII dogfight), guns only.
             [(FullSeeds, CanonicalEngagements.SpitfirevBf109.Name)] = new(
                 Guards: [],
-                // Pilot-smoothing epoch (100 seeds): the set is unchanged from Track I -
-                // the epoch narrows the leg's edge (362/208 -> 322/232, ratio 1.74 ->
-                // 1.39, still near-parity) without moving any failing set, and the
-                // attrition split reshapes the way it shapes every leg (crashes 321/163,
-                // landings 64/278 - the G-moderated flight). The TTFK 54.6 s stays below
-                // the 1-minute floor (pass-geometry limited, not damage limited); the gun
-                // Pk anchor is closed (0.00141 - ~711 rounds/kill, 554/394032, inside the
-                // published spread - the epoch's stable gun platform lifts it from 0.00116
-                // without leaving the spread). Re-derived from this run's found set (never
-                // hand-edited).
+                // The flight-behavior arc (100 seeds): the guard stays clean - the leg
+                // moves 322/232 -> 331/239 (ratio 1.39 -> 1.38, still near-parity) as
+                // F3's climb-authority gate reshapes the props' merges too (both sides
+                // kill more as the un-yoyo'd converges faster), the attrition split
+                // reshapes again (crashes 321/163 -> 316/154, landings 64/278 -> 67/250),
+                // and every banded quantity sits inside its re-centered band. The anchor
+                // set is unchanged: the TTFK 56.1 s stays below the 1-minute floor
+                // (pass-geometry limited, not damage limited - the leg's only known-gap
+                // canary under decision point 2); the gun Pk anchor stays closed (0.00143
+                // - ~700 rounds/kill, 570/398934, inside the published spread).
+                // Re-derived from this run's found set (never hand-edited).
                 Anchors: ["Anchor median time-to-first-kill"]),
 
             // F-22 vs Su-35S (stealth BVR).
             [(FullSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
+                // The flight-behavior arc (100 seeds): the guard set stays EMPTY - the
+                // two stale-band failures are legitimate epoch moves the +/-20% rule
+                // re-centers (the AIM-9X falls 26% under its old floor - 0.07007 vs
+                // 0.09504 - and the Red kill rate's 1.46 sits 1% under its old ceiling,
+                // a near-miss the re-centering widens to 1.752). The leg moves
+                // 441/123 -> 441/146 (ratio 3.59 -> 3.02, decisive ends 22 -> 16): the
+                // reshaped evasion pays on the cost side. The anchor set REGAINS one -
+                // the AIM-9X >=0.1 anchor RE-OPENS (0.1188 -> 0.07007, 59/842: the P5
+                // closure was real at its baseline, but the un-yoyo'd merges + the
+                // reshaped evasion cost the IR fight; the 20-seed slice's 0.07059 was
+                // the leading edge of the authority's move, not scatter - decision 2's
+                // known-gap canary, no anchor edit). The other two stay below the floor
+                // (decision point 2 known-gap canaries): R-73 0.0129 (15/1163 - its
+                // largest loss class is the 450 decoyed), R-77 0.04524 (66/1459). The
+                // AIM-120D anchor stays CLOSED (0.1366, 159/1164). Re-derived from this
+                // run's found set (never hand-edited).
                 Guards: [],
-                // Pilot-smoothing epoch (100 seeds): the guard stays clean (the leg moves
-                // 464/115 -> 441/123, ratio 4.03 -> 3.59; every Pk and kill rate sits
-                // inside its re-centered band). The anchor set loses one - the epoch's
-                // headline closure: the AIM-9X anchor CLOSES (0.1188, 91/766 - over the
-                // 0.1 floor; the first known-gap closure since decision point 2: the
-                // smoothed pilots hold the launch envelope long enough for the IR fight to
-                // connect). The other two stay below the floor (decision point 2 known-gap
-                // canaries): R-73 0.01274 (14/1099 - its largest loss class is the 448
-                // decoyed), R-77 0.04127 (61/1478). The AIM-120D anchor stays CLOSED
-                // (0.1488, 168/1129). Re-derived from this run's found set (never
-                // hand-edited).
                 Anchors:
                 [
+                    "Anchor Pk (AIM-9X)",
                     "Anchor Pk (R-73)",
                     "Anchor Pk (R-77)",
                 ]),
 
             // F-15EX strike package vs the SAM network (the C4/C5 SEAD leg).
             [(FullSeeds, CanonicalEngagements.F15ExvSamNetwork.Name)] = new(
-                // Pilot-smoothing epoch (100 seeds): the guard stays clean - and the
-                // AGM-88E's salvo overkill stays exempt two ways now: the C5 TargetLost
+                // The flight-behavior arc (100 seeds): the leg stands byte-identical to
+                // the pilot-smoothing baseline - stand-off suppression never reaches the
+                // evasion layer (the battery dies before the package enters its envelope),
+                // so the F2/F3 reshuffle never touches it (0 kills, 100 sites destroyed,
+                // 0 aircraft lost, landings 600, AGM-88C 97/1600, AGM-88E 3/1600). The
+                // AGM-88E's salvo overkill stays exempt two ways: the C5 TargetLost
                 // exemption (every shot lost its launch designation to a sibling kill) AND
-                // the kills themselves (the epoch baseline's E kills three times - 3/1600;
-                // the Track I baseline killed once). The leg's character is the matrix's
-                // most stable (0 kills, 100 sites destroyed, 0 aircraft lost); what moves
-                // is the endgame timing: landings 286 -> 600 (the dry-wing RTB now
-                // completes for most jets).
+                // the kills themselves (3/1600). Re-measured at the boundary, unchanged.
                 Guards: [],
                 // The AGM-88C Pk (0.06063, 97/1600) is below the Desert Storm HARM floor
                 // (0.2) - the per-shot dilution gap; the SAM anchor is unmeasurable (the
                 // stand-off salvo kills the battery before it fires - a documented gap).
-                // Re-derived from this run's found set (the set is unchanged from Track I -
+                // Re-derived from this run's found set (the set is unchanged -
                 // re-measured, not assumed).
                 Anchors: ["Anchor Pk (AGM-88C)", "Anchor Pk (SAM)"]),
 
             // F/A-18F strike package vs surface group (the I2 naval-strike leg).
             [(FullSeeds, CanonicalEngagements.Fa18FvSurfaceGroup.Name)] = new(
-                // Pilot-smoothing epoch (100 seeds): the leg holds its I2 character -
+                // The flight-behavior arc (100 seeds): the leg holds its I2 character -
                 // exactly one hull per battle (100/100; the whole 16-round salvo commits
-                // on the nearest hull, the rest dies on the corpse: 1 454 of the 1 600
+                // on the nearest hull, the rest dies on the corpse: 1 456 of the 1 600
                 // gate-predicted shots expire short) - and the guard stays clean. The
-                // epoch reshapes the cost side slightly: the ship-SAM attrition eases
-                // 3.34 -> 3.22 jets/battle (322/6264) and the endgame timing moves (TTFK
-                // 411.8 -> 398.7 s, crashes 12 -> 18, landings 87 -> 95; 0W/94L/6T). The
-                // AGM-84D tally is byte-identical to the I1 baseline (100/1600 - every
-                // damaging hit sinks, Damaging = Kills = 100: the lethal radius equals the
-                // 30 m proximity fuze, so no AShM wound class exists; the dilution is the
-                // 1 454-shot short-expiry tail): the salvo's geometry is fixed and the
-                // epoch does not move it.
+                // reshaped package evasion (F2's Break substitution + F3's scissors-family
+                // fall-through) reshapes the cost side: the ship-SAM attrition eases
+                // 3.22 -> 3.06 jets/battle (306/6498) and the endgame timing moves (TTFK
+                // 398.7 -> 401.8 s, crashes 18 -> 22, landings 95 -> 76; 0W/98L/2T). The
+                // AGM-84D tally is byte-identical to the I1 and pilot-smoothing baselines
+                // (100/1600 - every damaging hit sinks, Damaging = Kills = 100: the
+                // lethal radius equals the 30 m proximity fuze, so no AShM wound class
+                // exists; the dilution is the 1 456-shot short-expiry tail): the salvo's
+                // geometry is fixed and the epoch does not move it.
                 Guards: [],
-                // The SAM anchor CLOSES at the nightly cadence (0.0514 in [0.009, 0.057] -
-                // the ship SAM is the same generic "SAM" catalog type the Vietnam anchor
-                // describes, engaging the same target class); the AGM-84D is banded, not
-                // anchored (the Falklands n=5 quantity ambiguity - documented qualitatively,
-                // not bent into a range). The leg's one anchor holds: the set is empty.
-                // Re-derived from this run's found set (never hand-edited).
+                // The SAM anchor stays CLOSED at the nightly cadence (0.04709 in
+                // [0.009, 0.057] - the ship SAM is the same generic "SAM" catalog type
+                // the Vietnam anchor describes, engaging the same target class); the
+                // AGM-84D is banded, not anchored (the Falklands n=5 quantity ambiguity -
+                // documented qualitatively, not bent into a range). The leg's one anchor
+                // holds: the set is empty. Re-derived from this run's found set (never
+                // hand-edited).
                 Anchors: []),
 
             // --- The PR subset (20 seeds: 1000-1019) ---------------------------------
@@ -206,26 +220,28 @@ internal static class MatrixPins
             // subset - so the subset pins stay current per behavior-changing unit, or the
             // PR gate stops being a signal. The found sets below are the measurement
             // (never hand-edited). The pilot-smoothing epoch boundary (P5) re-measured
-            // both cadences and the bands together (decision point 1); the entries below
-            // are that boundary's 20-seed re-derivation.
+            // both cadences and the bands together (decision point 1); the flight-behavior
+            // arc's epoch boundary (F2/F3 + the close) re-derives them again - the entries
+            // below are that boundary's 20-seed re-derivation.
             [(PrSubsetSeeds, CanonicalEngagements.F16vMig29.Name)] = new(
-                // Pilot-smoothing epoch (20 seeds): the guard set keeps the R-27's
-                // dead-weapon trip (150 shots, 0 damaging hits - dead at the subset only;
-                // the 100-seed authority's first kill, 1/735, silences it at nightly) and
-                // the low-count IR residuals - the R-73 (1/99, 0.0101) dips under its
-                // re-centered floor (0.01283) exactly as the Track I slice's 1/207 did, a
-                // fifth of the sample on a handful of kills - and the AIM-9X (5/138,
-                // 0.03623) swings under its re-centered floor (0.0439) where the
-                // authority's 0.05488 sits inside (sampling scatter; the nightly run is
-                // the authority). The anchor set is unchanged: the AIM-120D anchor remains
-                // a subset-scatter re-open (around the authority's 0.11371, which closes
-                // the >=0.1 floor; the F3/F4 subset-scatter precedent) on top of the three
-                // unchanged known-gap canaries (AIM-9X, R-27, R-73). Re-derived from this
-                // run's found set (the epoch-boundary measurement, never hand-edited).
-                Guards: ["Dead weapon (R-27)", "Pk (AIM-9X)", "Pk (R-73)"],
+                // The flight-behavior arc (20 seeds): the guard set shrinks by one - the
+                // gun-Pk residual retires with the re-centered band (the slice's 0.00257,
+                // 43/16762, sits 5% over the re-derived 0.002448 floor - the old band's
+                // 0.00262 floor had it 0.2% under: a fifth of the sample on a 43-kill
+                // quantity, the reshaped merge's scatter, the nightly run is the authority).
+                // What remains is the leg's dynamics-dependence trip: the R-27's dead weapon
+                // (147 shots, 0 damaging hits - dead at the subset only; the 100-seed
+                // authority's second kill, 2/752, silences it at nightly). The anchor set is
+                // unchanged: the three known-gap canaries stay below the 0.1 floor (AIM-9X
+                // 0.05303, 7/132 - inside the re-derived [0.04375, 0.065625]; R-27 0/147;
+                // R-73 0.01786, 2/112 - inside [0.015238, 0.022857]), and the AIM-120D's
+                // subset-scatter re-open stays resolved (measured resolved at this boundary's
+                // subset run - the anchor check rides the published ranges, which the band
+                // re-derivation does not move). Re-derived from this run's found set (the
+                // epoch-boundary measurement, never hand-edited).
+                Guards: ["Dead weapon (R-27)"],
                 Anchors:
                 [
-                    "Anchor Pk (AIM-120D)",
                     "Anchor Pk (AIM-9X)",
                     "Anchor Pk (R-27)",
                     "Anchor Pk (R-73)",
@@ -241,25 +257,29 @@ internal static class MatrixPins
                 // the nightly run is the authority). What remains is the leg's one known-gap
                 // anchor: the TTFK, 50.8 s under the 1-minute floor (pass-geometry limited;
                 // decision point 2). Re-derived from this run's found set (the
-                // epoch-boundary measurement, never hand-edited).
+                // epoch-boundary measurement, never hand-edited). Re-measured at the
+                // flight-behavior arc boundary (2026-12-15): the found set is unchanged -
+                // the arc's F3 gate reshapes the props' merges at the nightly cadence, but
+                // the slice's guard set stays empty and the TTFK stays the leg's one
+                // known gap.
                 Guards: [],
                 Anchors: ["Anchor median time-to-first-kill"]),
 
             [(PrSubsetSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
-                // Pilot-smoothing epoch (20 seeds): the guard set reshuffles - the Track I
-                // slice's kill-rate residuals retire (the re-centered bands absorb them)
-                // and three low-count Pk swings take their place, a fifth of the sample on
-                // a handful of kills: the AIM-120D (41/229, 0.17904) lands 0.3% over its
-                // re-centered ceiling (0.17857), the R-73 (4/236, 0.01695) 10.9% over its
-                // ceiling (0.01529), and the AIM-9X (16/169, 0.09467) 0.4% under its floor
-                // (0.09504) - the authority's 0.1188 closes that band comfortably. The
-                // anchor set is unchanged (AIM-9X, R-73, R-77 open): the AIM-9X anchor
-                // stays a subset-scatter open (the slice's 0.09467 - 16/169 - under the 0.1
-                // floor where the authority's 0.1188 closes it; the F3/F4 subset-scatter
-                // precedent - the nightly run is the authority), R-73 and R-77 the unchanged
-                // known-gap canaries. Re-derived from this run's found set (the
-                // epoch-boundary measurement, never hand-edited).
-                Guards: ["Pk (AIM-120D)", "Pk (AIM-9X)", "Pk (R-73)"],
+                // The flight-behavior arc (20 seeds): the guard set shrinks by two with the
+                // re-centered bands - the AIM-9X residual retires (the slice's 0.07059, 12/170,
+                // lands inside the re-derived [0.056057, 0.084086] - the old band's 0.09504
+                // floor had it 26% under) and the Red kill rate retires (1.5 kills/battle,
+                // inside the re-derived [0, 1.752] - the old 1.476 ceiling had it 1.6% over).
+                // What remains is the R-73's low-count residual: 0.01569 (4/255), 1.4% over the
+                // re-derived 0.015477 ceiling - the same thin-rod geometry as the nightly's, a
+                // fifth of the sample on a 15-kill quantity (the nightly run is the authority).
+                // The anchor set is unchanged (AIM-9X, R-73, R-77): the slice's AIM-9X 0.07059
+                // stays under the 0.1 floor - the slice foreshadowed the authority's re-open
+                // (0.1188 -> 0.07007), not scatter - and R-73 / R-77 are the unchanged
+                // known-gap canaries. Re-derived from this run's found set (the epoch-boundary
+                // measurement, never hand-edited).
+                Guards: ["Pk (R-73)"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",
@@ -271,22 +291,29 @@ internal static class MatrixPins
                 // Pilot-smoothing epoch (20 seeds): clean at both cadences - the leg's
                 // character is the matrix's most stable (the salvo economics are fixed
                 // geometry; the re-centered AGM-88C band absorbs the slice). Re-measured
-                // at the boundary, unchanged.
+                // at the flight-behavior arc boundary, unchanged - the leg stands
+                // byte-identical at nightly too (stand-off suppression never reaches the
+                // evasion layer), so the slice has nothing to move.
                 Guards: [],
                 Anchors: ["Anchor Pk (AGM-88C)", "Anchor Pk (SAM)"]),
 
             [(PrSubsetSeeds, CanonicalEngagements.Fa18FvSurfaceGroup.Name)] = new(
-                // Pilot-smoothing epoch (20 seeds): the guard is clean - the same character
-                // as the nightly authority (exactly one hull per battle, 20/20; the AGM-84D
-                // tally is fixed geometry - the authority's 100/1600 is byte-identical
-                // across the epoch and the slice's sits inside the unchanged band; the
-                // re-centered bands absorb the slice's attrition and TTFK).
-                Guards: [],
-                // The SAM anchor CLOSES at the subset too - the epoch's reshuffle pulls the
-                // slice inside the Vietnam spread (the I1-era 0.0575 slice-open, 0.8% over
-                // the 0.057 ceiling, is gone; the nightly authority's 0.0514 closes it and
-                // now the subset follows - both cadences agree, the set is empty). Re-derived
-                // from this run's found set (never hand-edited).
+                // The flight-behavior arc (20 seeds): the guard set gains two marginal trips -
+                // both within 1% of the re-derived edges, sampling scatter on a fifth of the
+                // sample (the nightly run is the authority, where both sit inside: 3.06 in
+                // [2.448, 3.672] and 0.04709 in [0.037673, 0.05651]). The Red kill rate's
+                // 3.7 kills/battle lands 0.8% over the ceiling - the reshaped package evasion
+                // (F2's Break substitution + F3's scissors-family fall-through) reshapes the
+                // slice's air-side attrition, 3.7 against the authority's 3.06 - and the ship
+                // SAM's Pk 0.05679 (74/1303) lands 0.5% over its ceiling. The leg's character
+                // holds: exactly one hull per battle (20/20), the AGM-84D tally fixed geometry.
+                Guards: ["Pk (SAM)", "Red kill rate"],
+                // The SAM anchor CLOSES at the subset too - the slice's 0.05679 sits inside the
+                // published Vietnam range [0.009, 0.057] (the I1-era 0.0575 slice-open is long
+                // gone; the nightly authority's 0.04709 closes it, and the subset's marginal
+                // band trip is the re-derived band's edge, not the anchor's - both cadences
+                // agree on the anchor, the set is empty). Re-derived from this run's found set
+                // (never hand-edited).
                 Anchors: []),
         };
 }

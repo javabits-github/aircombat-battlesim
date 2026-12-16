@@ -171,6 +171,33 @@ public static class Tuning
         /// </summary>
         public const double PostLaunchCrankDuration = 15.0;
 
+        /// <summary>
+        /// The climb-authority floor (F3, the high-yoyo realism fix): the minimum
+        /// (T - D)/(m*g) at wings-level, <b>at the climb the maneuver actually flies at</b>
+        /// (0.5 military throttle, no AB - the yo-yo family's up-leg), for the pilot to
+        /// select an energy-climb maneuver (HighYoYo / HighYoYoDefense / Pitchback). Below
+        /// the floor the jet is climbing at less than the floor's sustained climb angle
+        /// (0.10 ≈ 6°) - it would fly a flat glide and bleed the speed the
+        /// maneuver exists to manage - so the selection falls through instead. Measured
+        /// over the whole 36-airframe catalog: the floor is never reached below the
+        /// merge-speed band at up-leg power, so the gate binds exactly where the stub
+        /// pathology lives (no airframe can hold a meaningful climb at 0.8+ MaxSpeed on
+        /// half throttle - the measured 2026-12-15 floor is ~-0.1..-4 for every jet);
+        /// the value is a documented boundary, not a tuned fit.
+        /// </summary>
+        public const double YoYoClimbAuthorityFloor = 0.10;
+
+        /// <summary>
+        /// The defensive-flap cooldown (F2): after a defensive maneuver ends having been
+        /// flown for less than 1.5× its minimum hold (1.5 s — it never got past
+        /// the stub phase), the same kind is refused for this long. The 1.1-second flap
+        /// cycle (a stub start, a tick of hard-break fallback, a re-start) is the
+        /// limit-cycle symptom; the guard breaks it while the evasion's hard-break
+        /// fallback (which is not a maneuver and is never gated) keeps the defense alive
+        /// throughout.
+        /// </summary>
+        public const double FlapCooldownSeconds = 3.0;
+
         // --- Pilot smoothing P2: the control-shaping laws -------------------------------
         // The shaping constants (the PilotControlShaper collaborator): the steering laws
         // that ride the navigation and evasion paths - a deadband, a retuned proportional

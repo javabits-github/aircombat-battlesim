@@ -31,13 +31,17 @@ public static class SimFixture
     /// airborne jammer when a jammer range is declared (mirroring the JSON loader), so a
     /// model with <c>jammerRange &gt; 0</c> jams for real; a model without a jammer range
     /// has no power either, whatever <paramref name="jammerPower"/> says.
+    /// <paramref name="militaryThrust"/> / <paramref name="maxThrust"/> lift the thrust
+    /// (F3 seam): no airframe in the shipped catalog holds a real climb at the merge-speed
+    /// band on the yo-yo up-leg's half throttle, so the climb-authority gate's positive
+    /// path needs a thrust-rich fixture to exercise it.
     /// </summary>
     public static AircraftModel ConvModel(double radarRange = 45_000, double rcs = 1.0,
         double jammerRange = 0, bool dataLink = true, double irstRange = 0, bool stealth = false,
-        double jammerPower = 0) => new()
+        double jammerPower = 0, double militaryThrust = 70_000, double maxThrust = 115_000) => new()
     {
         Name = "Conv", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
-        MaxThrust = 115_000, MilitaryThrust = 70_000, MaxG = 8, MaxSpeed = 590,
+        MaxThrust = maxThrust, MilitaryThrust = militaryThrust, MaxG = 8, MaxSpeed = 590,
         StallSpeed = 130, FuelCapacity = 3200, Tsfc = 0.4288, FuelReserve = 400,
         MaxAltitude = 16_000, RadarRange = radarRange, VisualRange = 6_000,
         Rcs = rcs, JammerRange = jammerRange,

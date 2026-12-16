@@ -92,20 +92,23 @@ public class PilotEvasionTests
         Assert.True(a.Afterburner, "Expected afterburners while rolling");
     }
 
-    // --- Combat-maneuver selection (every maneuver reachable) ---------------------
+    // --- Combat-maneuver selection (every catalog-reachable maneuver; the F3 climb-gated
+    // sheds' positive path is the thrust-rich test below) ----------------------------
 
     /// <summary>
     /// Set up a pilot evading a missile at the given bearing (from the aircraft) and
     /// range, with the given speed and altitude, and return the pilot after one update
     /// tick. Only the pilot is updated (not the flight model), so the geometry is stable.
     /// The missile's seeker type defaults to the built-in IR; <paramref name="type"/>
-    /// swaps it (T4.3(d): the radar-guided types take the notch).
+    /// swaps it (T4.3(d): the radar-guided types take the notch). <paramref name="model"/>
+    /// swaps the airframe (F3 seam: the climb-authority gate's positive path needs a
+    /// thrust-rich fixture - no shipped catalog airframe holds a climb at merge speed).
     /// </summary>
     private Pilot EvadeSetup(double speed, double alt, double bearing, double range,
-        MissileType? type = null)
+        MissileType? type = null, AircraftModel? model = null)
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, alt));
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, alt), model: model);
         a.Speed = speed;
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -129,14 +132,21 @@ public class PilotEvasionTests
         return pilot;
     }
 
+    // F3 re-pin: the climb-shed picks (HighYoYoDefense, Pitchback) are gated on climb
+    // authority at the up-leg power setting - the Conv fixture holds no real climb at the
+    // merge-speed band (the measured floor: every catalog jet's authority is negative at
+    // 0.7+ MaxSpeed on half throttle), so those geometries fall through to the scissors
+    // family (wings-level turns, the same part-power bleed, no climb). The gate's positive
+    // path (a thrust-rich jet that *can* climb still picks the shed) is the dedicated test
+    // below; the fast/low and mid/on-side rows were never climb-gated and are unchanged.
     [Theory]
     [InlineData(ManeuverKind.LagDisplacementRoll, 300, 5_000, Math.PI, 3_000)]    // behind
     [InlineData(ManeuverKind.Break, 300, 5_000, 0, 1_000)]                        // very close, high
     [InlineData(ManeuverKind.GunsDefense, 300, 1_000, 0, 1_000)]                   // very close, low
-    [InlineData(ManeuverKind.HighYoYoDefense, 500, 10_000, 0, 3_000)]              // fast, high
+    [InlineData(ManeuverKind.FlatScissors, 500, 10_000, 0, 3_000)]                // fast, high: no climb authority -> flat scissors
     [InlineData(ManeuverKind.FlatScissors, 500, 1_000, Math.PI / 2, 3_000)]        // fast, low
     [InlineData(ManeuverKind.RollingScissors, 500, 5_000, Math.PI / 2, 3_000)]     // fast, mid, on side
-    [InlineData(ManeuverKind.Pitchback, 500, 5_000, 0, 3_000)]                     // fast, mid, ahead
+    [InlineData(ManeuverKind.RollingScissors, 500, 5_000, 0, 3_000)]               // fast, mid, ahead: no climb authority -> rolling scissors
     [InlineData(ManeuverKind.LowYoYo, 150, 5_000, 0, 3_000)]                       // slow, close
     [InlineData(ManeuverKind.UnloadedExtension, 150, 5_000, 0, 6_000)]             // slow, far
     [InlineData(ManeuverKind.Scissors, 300, 5_000, Math.PI / 2, 3_000)]            // moderate, mid, on side
@@ -146,6 +156,27 @@ public class PilotEvasionTests
         ManeuverKind expected, double speed, double alt, double bearing, double range)
     {
         var pilot = EvadeSetup(speed, alt, bearing, range);
+        Assert.Equal(PilotState.Evade, pilot.State);
+        Assert.Equal(expected, pilot.ActiveManeuver);
+    }
+
+    /// <summary>
+    /// F3's positive path: the climb-authority gate is a decision rule, not a catalog
+    /// artifact. No shipped airframe holds a real climb at the merge-speed band on the
+    /// yo-yo up-leg's half throttle (the measured floor - every jet's authority is
+    /// negative at 0.7+ MaxSpeed), so the shipped evasion falls through to the scissors
+    /// family; but a thrust-rich fixture whose authority clears the floor still selects
+    /// the climb-shed maneuvers (HighYoYoDefense high, Pitchback mid) - the gate refuses
+    /// only what the airframe cannot physically fly.
+    /// </summary>
+    [Theory]
+    [InlineData(ManeuverKind.HighYoYoDefense, 10_000)]   // fast, high: authority -> climb to shed
+    [InlineData(ManeuverKind.Pitchback, 5_000)]          // fast, mid, ahead: authority -> climb to shed
+    public void A_ThrustRich_Jet_With_Climb_Authority_Still_Picks_The_Climb_Sheds(
+        ManeuverKind expected, double alt)
+    {
+        var model = ConvModel(militaryThrust: 400_000, maxThrust: 600_000);
+        var pilot = EvadeSetup(500, alt, 0, 3_000, model: model);
         Assert.Equal(PilotState.Evade, pilot.State);
         Assert.Equal(expected, pilot.ActiveManeuver);
     }
@@ -315,28 +346,7 @@ public class PilotEvasionTests
         sim.AddEwSuite(ew);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        // A live enemy missile inbound from 6 km ahead (inside the 7 km MAW band): a very
-        // agile type (high ClMax*S/m) whose available aero g exceeds the pilot's turn
-        // authority even in the thin air at 8000 m.
-        var m = new Missile(sim.NextId())
-        {
-            Type = new MissileType
-            {
-                Name = "Agile IR", FoxNumber = 1, IsRadarGuided = false,
-                Speed = 850, MaxRange = 28_000, LaunchRange = 8_000, LockRange = 4_000,
-                MaxAspect = 1.2, MaxTurnG = 45, Pk = 0.75, Proximity = 18,
-                SeekerRange = 4_000, SeekerError = 15,
-                LaunchMass = 80, PropellantMass = 50, BoostThrust = 50_000, BoostTime = 2.0,
-                SustainThrust = 12_000, SustainTime = 4.0,
-                ReferenceArea = 0.05, Cd0 = 0.15, ClMax = 6.0,
-            },
-            LauncherId = 999,
-            Faction = Faction.Red,
-            TargetId = a.Id,
-            Pos = new Vec3(20_000, 26_000, 8_000), // 6 km ahead (north)
-            Vel = new Vec3(0, -850, 0),            // closing at 850 m/s
-        };
-        sim.Missiles.Add(m);
+        sim.Missiles.Add(AgileIrInbound(sim, a));
 
         // Drive the MAW's estimated missile velocity directly (a testability seam that
         // sidesteps the noisy MAW track, which would otherwise need many ticks to converge).
@@ -349,11 +359,73 @@ public class PilotEvasionTests
         pilot.Update(sim, 0.1); // MAW -> evade (immediate) -> DoEvade -> F-pole
 
         Assert.Equal(PilotState.Evade, pilot.State);
-        // The F-pole: the pilot cannot out-turn the missile, so it escapes with energy - a
-        // dive to gain the speed to out-run it. At 8000 m it has the altitude for a low
-        // yo-yo (a dive, then a pull-up); below 3000 m it would be an unloaded extension.
+        // F2 re-pin: the F-pole's energy escape is a *gain* only for a jet that is actually
+        // slow. This jet flies at 300 m/s - already above the speed the dive exists to gain
+        // (the LowYoYo exit rule's own threshold, StallSpeed * 1.5 = 195 m/s) - so a
+        // LowYoYo/UnloadedExtension ends on its first check: the 1.1 s flap cycle. The
+        // F-pole selector reads the same boundary: a fast jet that cannot out-turn the
+        // missile flies a hard break instead - its exit is the geometric one (the reference
+        // swings 90 deg around the nose, or the range opens), never stubbed.
+        Assert.Equal(ManeuverKind.Break, pilot.ActiveManeuver);
+    }
+
+    /// <summary>
+    /// F2's other side: a genuinely slow jet (below the stub's exit threshold) keeps the
+    /// classic energy escape - the dive is a real gain for it, the yo-yo never stubs.
+    /// Same agile missile, same geometry; the jet flies at 150 m/s, below the F-pole
+    /// boundary (StallSpeed * 1.5 = 195 m/s).
+    /// </summary>
+    [Fact]
+    public void A_Slow_Pilot_That_Cannot_Outturn_The_Missile_Still_Dives_For_Energy_The_Fpole()
+    {
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), heading: 0);
+        a.Speed = 150; // below the F-pole boundary: StallSpeed * 1.5 = 195 m/s
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        var ew = new ElectronicWarfareSuite { Aircraft = a };
+        sim.AddEwSuite(ew);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        sim.Missiles.Add(AgileIrInbound(sim, a));
+        ew.InboundMissileVelocity = new Vec3(0, -850, 0);
+
+        pilot.Update(sim, 0.1); // MAW -> evade (immediate) -> DoEvade -> F-pole
+
+        Assert.Equal(PilotState.Evade, pilot.State);
+        // The F-pole still fires (the slow jet's lift-limited turn rate at 150 m/s is below
+        // the missile's), and the escape keeps the energy dive: at 8000 m it has the
+        // altitude for a low yo-yo (a dive, then a pull-up); below 3000 m it would be an
+        // unloaded extension.
         Assert.Equal(ManeuverKind.LowYoYo, pilot.ActiveManeuver);
     }
+
+    /// <summary>
+    /// The F-pole tests' missile: a live enemy IR inbound from 6 km ahead (inside the 7 km
+    /// MAW band) - a very agile type (high ClMax*S/m) whose available aero g exceeds the
+    /// pilot's turn authority even in the thin air at 8000 m.
+    /// </summary>
+    private static Missile AgileIrInbound(BattleSimulation sim, Aircraft target) => new(sim.NextId())
+    {
+        Type = new MissileType
+        {
+            Name = "Agile IR", FoxNumber = 1, IsRadarGuided = false,
+            Speed = 850, MaxRange = 28_000, LaunchRange = 8_000, LockRange = 4_000,
+            MaxAspect = 1.2, MaxTurnG = 45, Pk = 0.75, Proximity = 18,
+            SeekerRange = 4_000, SeekerError = 15,
+            LaunchMass = 80, PropellantMass = 50, BoostThrust = 50_000, BoostTime = 2.0,
+            SustainThrust = 12_000, SustainTime = 4.0,
+            ReferenceArea = 0.05, Cd0 = 0.15, ClMax = 6.0,
+        },
+        LauncherId = 999,
+        Faction = Faction.Red,
+        TargetId = target.Id,
+        Pos = new Vec3(20_000, 26_000, 8_000), // 6 km ahead (north)
+        Vel = new Vec3(0, -850, 0),            // closing at 850 m/s
+    };
 
     [Fact]
     public void A_Pilot_That_Can_Outturn_The_Missile_Uses_The_Usual_Defensive_Maneuver()

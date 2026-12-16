@@ -299,8 +299,29 @@ public class DeterminismTests
     /// seeds reads 0.00) and saturation 10.8% -> 9.0%) and deterministic - platform-stable
     /// like the rest, and the same-seed determinism canary still passes - so the new golden
     /// is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-15 for F2/F3 (evasion realism): two changes move the merge
+    /// dynamics. F2 - the F-pole selector reads the stub's own exit threshold: a fast jet
+    /// that cannot out-turn the missile flies Break (the geometric exit: the reference swings
+    /// 90 deg around the nose, or the range opens) instead of a LowYoYo/UnloadedExtension
+    /// stub that ends on its first check - and a pilot-level flap guard (a maneuver ending
+    /// within 1.5x its minimum hold records a stub; BeginManeuver refuses a same-kind
+    /// restart for <see cref="Tuning.Pilot.FlapCooldownSeconds"/> = 3.0 s). F3 - the
+    /// climb-shed selections are gated on climb authority at the up-leg power setting
+    /// (<see cref="FlightModel.ClimbAuthority"/> at 0.5 throttle, no AB;
+    /// <see cref="Tuning.Pilot.YoYoClimbAuthorityFloor"/> = 0.10): the DoEngage HighYoYo
+    /// merge climb and the evasion fast-branch's HighYoYoDefense/Pitchback - measured over
+    /// the whole 36-airframe catalog, no airframe holds a real climb in the merge-speed band
+    /// on half throttle, so the gate binds exactly where the stub pathology lives and the
+    /// fast branch falls through to the scissors family. Every merge, every evade selection,
+    /// every maneuver start/stop changes - the command stream, the event log, and the end
+    /// state all move. The change is intended (the measured user battle: LowYoYo starts
+    /// 161 -> 11, HighYoYo 8 -> 0, consecutive same-kind LowYoYo runs 28 -> 1 with
+    /// the max run 14 -> 2 - the stub cycle is dead; the battle resolves faster, 27:13
+    /// -> 23:13) and deterministic - neither change touches the RNG (the flap guard is
+    /// timer arithmetic, the gate pure arithmetic over existing state) - and the same-seed
+    /// determinism canary still passes - so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "df14dcf96698b6a89bb7b2ad36c577c975c16c9ea3ba4337226ec0ebd89e7a72";
+    private const string ModernBattleGolden = "078082f1d42f2735f4b6fd4746e6361ad0630a2bfd972f1175081bed2a1687e4";
 
     [Fact]
     [Trait("Category", "Slow")]

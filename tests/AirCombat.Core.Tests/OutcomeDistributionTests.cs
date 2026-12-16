@@ -217,6 +217,40 @@ namespace AirCombat.Core.Tests;
 /// dead-weapon trip, low-count Pks swinging past the re-centered bands) - the nightly
 /// run is the authority. The bands were re-derived an eighteenth time; the pins at
 /// both cadences re-measured at the boundary.</para>
+///
+/// <para>The flight-behavior arc (the TacView replay's four symptoms - <b>F1</b> the
+/// launch-gate telemetry (the observer that answered the "few BVR shots" question with
+/// data: physics + doctrine, not a mis-wired gate), <b>F2</b> the evasion hysteresis
+/// (the F-pole selector reads the stub's own exit threshold - a fast jet that cannot
+/// out-turn the missile flies Break, the geometric exit - plus the pilot-level flap
+/// guard: a maneuver ending within 1.5x its minimum hold is a stub, the same kind
+/// refused for 3.0 s), and <b>F3</b> the yo-yo power realism (the climb-shed selections
+/// gated on climb authority at the up-leg's half throttle - FlightModel.ClimbAuthority,
+/// floor 0.10 ~ 6 deg sustained climb)) is the fifth epoch boundary and the nineteenth
+/// band re-derivation. The epoch changes how the AI pilots defend and merge - the
+/// waggle dies at its source (the measured modern battle: LowYoYo starts 161 -> 11,
+/// HighYoYo 8 -> 0, Break 36 -> 129; the consecutive same-kind LowYoYo runs 28 -> 1,
+/// max run 14 -> 2) - so every engagement's dynamics reshape. The measured moves
+/// (100 seeds): the F-16's edge grows (333/90 -> 318/70, ratio 3.7 -> 4.54; decisive
+/// ends 58 -> 54) and the R-27's second kill lands (2/752 - its baseline re-centers on
+/// a non-zero Pk for the second time); the WWII dogfight's merges reshape under F3's
+/// gate (322/232 -> 331/239, ratio 1.39 -> 1.38 - still near-parity; the attrition
+/// split reshapes again: crashes 321/163 -> 316/154, landings 64/278 -> 67/250); the
+/// F-22's edge shrinks (441/123 -> 441/146, ratio 3.59 -> 3.02; decisive ends 22 -> 16)
+/// and <b>the AIM-9X >=0.1 anchor RE-OPENS</b> (0.1188 -> 0.07007, 59/842 - the P5
+/// closure was real at its baseline, but the un-yoyo'd merges + the reshaped evasion
+/// cost the F-22's IR fight, and the 20-seed slice's 0.07059 was the leading edge of
+/// the authority's move, not scatter); the SEAD leg stands byte-identical (stand-off
+/// suppression never reaches the evasion layer) and the naval leg keeps its character
+/// (exactly one hull per battle, 100/100; the AGM-84D byte-identical 100/1600) while
+/// its cost side reshapes with the package's new evasion (the ship SAM 322/6264 ->
+/// 306/6498, crashes 18 -> 22, landings 95 -> 76). The anchor set grows 8 -> 9 (the
+/// F-22's AIM-9X re-opens - decision 2's known-gap canaries: no anchor edit). The
+/// guard state moves twice - the F-16's R-27 over its stale ceiling (0.00266 in [0,
+/// 0.00163]) and the F-22's AIM-9X under its stale floor (0.07007 in [0.09504,
+/// 0.14256]) - both legitimate epoch moves the +/-20% rule re-centers. The bands were
+/// re-derived a nineteenth time; the pins at both cadences re-measured at the
+/// boundary.</para>
 /// Setup, baselines, anchors, and citations: <c>docs/validation.md</c>.
 ///
 /// <para><b>Cadence (J5).</b> The seed count is the cadence's: 20 for the PR subset

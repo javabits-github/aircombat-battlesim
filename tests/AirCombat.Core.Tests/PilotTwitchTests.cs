@@ -90,6 +90,30 @@ namespace AirCombat.Core.Tests;
 /// would add latency to legitimate disengages for zero measured benefit (D4's over-gating
 /// warning). P4 closes as measured-untriggered; the target-switch metric + its 0.08
 /// ceiling stay as the durable guard against any future target-selection churn.</para>
+/// <para>Re-pinned after F2/F3 (evasion realism, 2026-12-15): the same window measures CRR
+/// 13.16, saturation 10.5%, throttle/AB toggles 11.5/min, state transitions 0.935/min, target
+/// switches 0.095/min, lead jitter 56,693 m/s, setpoint jitter 6,464 m/s, G-LOC 28.97/100
+/// aircraft-min (801 aircraft-minutes). The stub pathology is gone from the command channel -
+/// the measured user battle's LowYoYo starts fell 161 → 11 (the F-pole stubs became Break)
+/// and HighYoYo 8 → 0 (the climb-authority gate) - but four axes moved, each with a measured
+/// cause. <b>CRR +4% (12.62 → 13.16, ceiling loosened):</b> the Break's geometric exit ends
+/// on a turn boundary - each boundary is a command reversal - and F3's un-yoyo'd merges
+/// converge faster, turning harder at WVR; the stub cycle's reversals (start/stub/fallback/
+/// restart) are traded for these. <b>Target switches +30% (0.073 → 0.095, ceiling loosened):</b>
+/// F3 removes the merge's speed decay, so convergence/overshoot cycles faster - the attribution
+/// harness reads 76 switches vs the old code's 58, 96% of them in Engage state (in-state
+/// re-targeting, no Reform excursions: the committed target is still stable - P4's finding
+/// holds). <b>G-LOC +23% (23.56 → 28.97, ceiling loosened):</b> the flap guard removed the
+/// stub cycle's micro-recoveries - the P2 note's documented mechanism (each reversal passed
+/// through zero/negative g, decaying the exposure clock) - and F2's Break substitution holds
+/// harder pulls longer (Break is a short pull, outside P6's sustained-commit set by design -
+/// deliberate aggression is unshaped). Saturation (9.0 → 10.5%) and state transitions
+/// (0.895 → 0.935/min) both moved the wrong way but stay inside their ceilings - the
+/// transitions ceiling now has a thin margin (1.6%), noted for the next unit that rides the
+/// evasion layer. Two axes improved and tightened: toggles 12.38 → 11.47 (fewer stub cycles)
+/// and setpoint jitter 7,673 → 6,464 m/s (the smoothest chase reading yet - the stub jumps
+/// are gone); lead jitter 56,693 stays inside the documented 55k-97k band. Re-pinned from the
+/// measurement per the rule (D3's authority).</para>
 /// </summary>
 public class PilotTwitchTests(ITestOutputHelper output)
 {
@@ -129,18 +153,18 @@ public class PilotTwitchTests(ITestOutputHelper output)
     /// headroom (the metrics are deterministic, so the ceiling is a true upper bound:
     /// a unit that improves the twitch stays under it, one that regresses it fails).
     /// See the class summary for the re-pin rule (measure, then pin; never by hand).
-    /// Current: the P3 measurement — seeds 1000-1002, 8k ticks each, 759
-    /// aircraft-minutes (measured 2026-12-15, the P3 landing; the P0 baseline and the
-    /// P1/P2 re-pins are in the class summary).</summary>
+    /// Current: the F2/F3 measurement — seeds 1000-1002, 8k ticks each, 801
+    /// aircraft-minutes (measured 2026-12-15, the F2/F3 landing; the P0 baseline and the
+    /// P1/P2/P3/P4/P6 re-pins are in the class summary).</summary>
     private static class Ceilings
     {
-        public const double Crr = 12.75; // measured 12.04 (P2: 29.79, P1: 32.29, P0: 58.28)
-        public const double SaturationPct = 11.5; // measured 10.77 (P2: 11.90, P1: 18.53, P0: 22.11)
-        public const double ThrottleAbTogglesPerMin = 13.5; // measured 12.38 — P6's moderated pull keeps the jet in the AB band differently (P3: 9.86, P2: 16.43, P1: 17.98, P0: 26.27)
-        public const double StateTransitionsPerMin = 0.95; // measured 0.895 — P6's maneuver gate changes when states start/stop (P3: 0.793, P2: 0.894, P1: 0.942, P0: 1.036)
-        public const double TargetSwitchesPerMin = 0.08; // measured 0.073 — P4's target-churn leg (new metric): the committed target is stable, so the dwell hysteresis P4 specs has no measured justification (first + only measurement; deterministic)
-        public const double LeadJitterRmsMs = 102_000.0; // measured 97,364 — the input side is geometry-contaminated (P3 reshaped the engagement envelope; class summary): a coarse regression detector, not the fine guard (P2: 38,190, P1: 78,233, P0: 90,006)
-        public const double SetpointJitterRmsMs = 8_900.0; // measured 8,399 — the new P3 output-side metric (the chased, filtered setpoint): the fine-grained guard of the setpoint's quality
-        public const double GlocPer100AircraftMin = 25.0; // measured 23.56 — P6's G-aware flight moderates the commanded turn as exposure approaches blackout, floors the tolerance in deliberate recovery, gates the sustained commits, and holds a cautious window post-blackout: the first sustained elimination path (P3: 51.35, P2: 57.5, P1: 53.8, P0: 54.1)
+        public const double Crr = 14.0; // measured 13.16 — F2's Break boundary reversals + F3's faster WVR convergence (P6: 12.62, P3: 12.04, P2: 29.79, P1: 32.29, P0: 58.28)
+        public const double SaturationPct = 11.5; // measured 10.50 — back at the P3 level (the Break substitutions hold saturated commands longer than P6's moderated pull did) but inside the ceiling (P3: 10.77, P2: 11.90, P1: 18.53, P0: 22.11)
+        public const double ThrottleAbTogglesPerMin = 12.0; // measured 11.47 — tightened: F2/F3's fewer stub cycles (P6: 12.38, P3: 9.86, P2: 16.43, P1: 17.98, P0: 26.27)
+        public const double StateTransitionsPerMin = 0.95; // measured 0.935 — slightly above P6's 0.895 (F2/F3's reshaped evasion), thin margin (1.6%) — watch on the next evasion-layer unit (P3: 0.793, P2: 0.894, P1: 0.942, P0: 1.036)
+        public const double TargetSwitchesPerMin = 0.10; // measured 0.095 — F3 removes the merge's speed decay, so convergence/overshoot cycles faster; the attribution: 96% in-state re-targets in Engage, no Reform excursions (P4: 0.073)
+        public const double LeadJitterRmsMs = 102_000.0; // measured 56,693 — inside the documented 55k-97k band (the input side is geometry-contaminated; class summary): a coarse regression detector, not the fine guard (P3: 97,364, P2: 38,190, P1: 78,233, P0: 90,006)
+        public const double SetpointJitterRmsMs = 6_800.0; // measured 6,464 — tightened: F2/F3's fewer stub jumps, the smoothest chase reading yet (P3: 8,399)
+        public const double GlocPer100AircraftMin = 31.0; // measured 28.97 — the flap guard removed the stub cycle's micro-recoveries that decayed the exposure clock (the P2 note's documented mechanism); the Break substitution holds harder pulls (P6: 23.56, P3: 51.35, P2: 57.5, P1: 53.8, P0: 54.1)
     }
 }

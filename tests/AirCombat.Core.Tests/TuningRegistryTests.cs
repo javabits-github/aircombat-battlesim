@@ -180,6 +180,21 @@ public class TuningRegistryTests
     }
 
     [Fact]
+    public void The_Evasion_Realism_Values_Are_The_Model_Values()
+    {
+        // The flight-behavior arc (F2/F3 — the evasion-realism unit; NOT the endgame
+        // program's F2/F3): like the units above, *new* model values — the
+        // climb-authority floor on the energy-climb selections (the measured boundary:
+        // 0.10 ≈ 6° sustained climb at the yo-yo family's up-leg power setting — no
+        // catalog airframe reaches it in the merge-speed band, so the gate binds exactly
+        // where the stub pathology lives) and the defensive-flap cooldown (the stub's
+        // same-kind re-start refusal window). Editing one is a deliberate model change:
+        // re-run the validation matrix and re-pin the golden (the registry's own doc).
+        Assert.Equal(0.10, Tuning.Pilot.YoYoClimbAuthorityFloor);
+        Assert.Equal(3.0, Tuning.Pilot.FlapCooldownSeconds);
+    }
+
+    [Fact]
     public void The_Refueling_Values_Are_The_K1_Model_Values()
     {
         // K1 (aerial refueling): like F2/F3/F4/I1/I2, *new* model values - the tanker's
