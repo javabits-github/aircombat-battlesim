@@ -646,6 +646,19 @@ larger on screen. Tests re-pinned (the qualitative contract unchanged). The
 eye grades the framing next flight; if it reads too tight or loose, these
 five constants are the whole knob (`95dc391`).
 
+*The M-press crash (2026-12-16):* "the windows ui is crashing when I press
+M" — the TV-mode toggle with no crash capture anywhere. The diag pattern
+again: `cockpit-crash.txt` (exception + full stack + a per-frame state
+snapshot: TV state, layout, window position, back-buffer size) via both
+escape routes, plus guards on every fragile site the M path exposed — the
+span itself (roll back + notice on refusal), the window-geometry surface in
+deactivate + the topology poll, `DrawSplitView` (no crash-loop: capture,
+drop the mode), the **unguarded** audio enumeration the TV endpoint hint
+rides (the class doc's "quiet by contract" now kept), `WasapiOut.Play`
+outside its guarded region, and the display enumeration. The guards
+downgrade to a notice, not a fix — the next press survives (HUD explaining)
+or leaves the file for the diagnosis (`ff9696d`).
+
 **Verification:** build 0 warnings; fast suite green; the renderer stands
 compile-verified per the W1–W6 precedent (no Windows test project exists —
 pure helpers like normal-from-heights could gain a test home if one ever

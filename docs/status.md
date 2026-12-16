@@ -765,7 +765,13 @@ astern) and the follow's steady-state lag (v/stiffness ≈ 83 m at 3/s) stack
 to ~180 m — a ~4° dot. The shared `ChaseCamera` tightens (stiffness 6/s,
 back-off 20 + 0.055·v, up 6.5 + 0.016·v, lead 0.15·v): the effective cruise
 gap ~75 m, the jet ~2.4× larger on screen; the five constants are the whole
-knob (`95dc391`).
+knob (`95dc391`). And "the windows ui is crashing when I press M" (the TV
+toggle): no crash capture existed — now `cockpit-crash.txt` (exception +
+stack + a per-frame state snapshot) via both escape routes, plus guards on
+every fragile site the M path exposed (the span, the window-geometry
+surface, the split draw, the unguarded audio enumeration the TV hint rides,
+`WasapiOut.Play`, the display enumeration). The guards downgrade to a
+notice, not a fix — the next press survives or leaves the file (`ff9696d`).
 
 ## Validation posture
 

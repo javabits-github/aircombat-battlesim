@@ -3,6 +3,32 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The M-press crash: a crash capture + guards on every fragile site of the TV-mode path**
+      (2026-12-16, code `ff9696d`). "The windows ui is crashing when I press M" — the TV-mode
+      toggle, the app's most invasive operation (borderless window placement across both
+      monitors, swap-chain resize, audio re-resolution), with no crash capture anywhere: an
+      exception on the path killed the process with no trace. The diag-build pattern again —
+      measurement + defensive fix in one flight. **Measurement** (`CrashCapture` + `Program.cs`):
+      `cockpit-crash.txt` beside the exe — the exception, its full stack + inner chain, plus a
+      one-line state snapshot the game refreshes every frame (TV active, planned layout, window
+      position, borderless flag, back-buffer size); both escape routes land in it (the AppDomain
+      hook for background threads, Main's catch for everything else — the rethrow keeps the exit
+      behaviour). **Guards** (the failure sites a static read of the M path exposed): the span
+      itself (`ActivateTvMode` rolls the mode back on refusal — deactivate, restore the V-toggle
+      state, restore the window best-effort — and the HUD says why); the same window-geometry
+      surface in `DeactivateTvMode` + the topology poll (`RestoreSingleScreenQuiet` + a catch
+      around the re-plan); `DrawSplitView` (a split frame the platform refuses must not
+      crash-loop — capture, drop the mode, notice); `AudioEndpointSource.EnumerateRenderEndpoints`
+      — the class doc promised "failures here are quiet by contract" but the code didn't keep it,
+      and this call rides the M path **unguarded** (the TV endpoint hint) — it now reads as "no
+      endpoints" on a device-manager refusal; `CockpitAudio.Start` — `WasapiOut.Play` sat outside
+      the guarded region (a device dying between init and play); `MonitorSource.EnumerateDisplays`
+      — an OS refusal reads as "no displays" (the single-monitor fallback keeps the window). The
+      guards downgrade to a notice, not a fix: whichever site actually throws on the reporter's
+      topology, the next press either survives (HUD explaining) or leaves `cockpit-crash.txt` for
+      the diagnosis. Removed once the crash is diagnosed. No Core code moves — the golden holds by
+      construction. Build 0 warnings; fast suite green (1,695).
+
 - [x] **The chase camera closes in — the jet was a dot because the slot AND the follow lag both
       stacked up at speed** (2026-12-16, code `95dc391`). "Can we move the camera closer in chase
       view, the jet is barely visible" — and the math says two factors stack at cruise: the slot
