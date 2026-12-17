@@ -840,6 +840,66 @@ the trips; the mutation check's zero-motor assertion re-derived with the unit (t
 G-capped geometry closed the point-blank launch window the dead-weapon guard needed — the
 full record is validation-history.md's residual-G-LOC section).
 
+### Post-epoch follow-up — the residual wag: the L3 setpoint's two last roots (2026-12-17)
+
+The user's hand-verification flight named two wags the epoch's filters did not reach:
+the **lead pilot flew smooth before contact but wagged after**, and the **wingman wagged
+before contact**. Both are L3's — the lead computation's — residual roots, and both had
+been visible in the plan's own findings without a named fix:
+
+- **The wingman's pre-contact wag** was the deadband's discontinuity (L4's law, P2's
+  shaping): `PilotControlShaper.Shape` held heading *inside* the 2° band and fed the *raw*
+  error to the P term *outside* it, so the command jumped from 0 to `gain·deadband` the
+  tick the error crossed the edge — a ~55° bank step at cruise. A formation slot's
+  lateral offset subtends ~2° at long range, exactly on the edge: the wingman's
+  station-bearing sat on the boundary and the limit cycle fired a one-tick ~24° bank blip
+  every ~7 s (the tick-level trace: base had the blips; the fixed law's wing bank settles
+  at 0.1–0.4° with no periodic blips).
+- **The lead's post-contact wag** was L3's amplifier meeting the track's raw velocity:
+  the closing-speed proxy `a.Speed + 0.5·|v_target|` was a head-on guess that put the
+  setpoint off the aircraft's own nose even on a collision course, and the lead term
+  multiplied the track filter's ~800 m/s RMS velocity noise (1.4 km position error over a
+  0.1 s fix gap) by tGo — tens of seconds at BVR — so the aim point swung tens of
+  kilometres per tick. `InterceptTau` smoothed the solution *after* the arithmetic; it
+  could not clean the estimate the arithmetic was built on.
+
+**As landed** (three parts, one unit): (1) the deadband is now **continuous at the band's
+edge** — the P and D terms act on the error *beyond* the edge
+(`sign(err)·max(0, |err| − deadband)`), the previous effective error zeroes inside the band
+(so re-entering or leaving fires no stale derivative kick); (2) the closing speed is the
+**geometric range rate** — `dot(ownVel − targetVel, lineOfSight)`, floored at 100 m/s —
+so a collision-course target yields a setpoint straight down the nose; (3) the lead's
+target-velocity input rides its **own first-order low-pass** (`Tuning.Pilot.
+InterceptVelocityTau` 60 s), seeded at **zero** on the first call / target switch — the
+transient stays pure pursuit while the filter builds the lead, and the raw velocity's
+noise never reaches the arithmetic.
+
+**The τ choice (the sweep).** τ 15/30/45/60/90 across five seeds, 2000 ticks, post-contact
+aggregates: the lead role's bank reversals fall from the base's ~44/min to 7.2 (τ 15), 3.3
+(τ 30), 2.6 (τ 45), 2.1 (τ 60), 1.3 (τ 90) per minute — 60 s sits at the knee (the
+residual at 60 is 13 flip events over 1500 ticks across all aircraft, all at err ≈ ±2.2–2.6°
+just past the deadband, cmd ≈ 0.01 rad/s giving 15–28° bank blips — ~0.5 flips/min/aircraft
+vs the base's 44/min; acceptable, and the WVR maneuver-tracking lag is bounded because a
+turning target's velocity estimate oscillates rather than accumulating a constant-error
+lag). Pinned by `TuningRegistryTests`; the law pinned arithmetically by
+`PilotInterceptFilterTests` (rewritten for the zero seed, the geometric closing, and the
+two-stage arithmetic).
+
+**Measured** (the meter's window, seeds 1000–1002, 8k ticks, 867 aircraft-minutes):
+**CRR 12.05 → 4.31 (−64%)**, **setpoint jitter 5,282 → 1,809 m/s (−66% — the chased
+solution itself is now two-thirds smoother, the strongest single-axis fall in the meter's
+history)**, saturation 4.89 → 3.82%, toggles 10.60 → 5.01/min (−53%), state transitions
+0.759/min, target switches 0.060/min, **G-LOC 0.0 (holds its true upper bound)**. Lead
+jitter rises 37,013 → 130,441 m/s — the documented geometry-contamination path (the
+input-side raw arithmetic does not see the pilot's filters; it moves only when the battle
+geometry moves, and the smoother intercepts fly longer BVR exposures with larger tGo —
+the coarse detector's ceiling re-pins per the G-LOC precedent, the fine guard is the
+setpoint). The same unit carries the **damage-agility fix** (a second user report: damaged
+jets still evaded like pristine ones — the roll rate, the bank lag, and the hard G ceiling
+now ride the airframe's damage factor; the full record is validation-history.md's
+wag-and-damage section). The golden moved (`a4591039…` → `a9e70b36…`); mid-epoch, both
+cadences' pins carry the trips.
+
 ## Execution order
 
 ```

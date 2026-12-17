@@ -2729,6 +2729,130 @@ re-derived zero-motor assertion + the halved motor's Pk bands) and the high-alti
 structure assertions. The unit's last gate stays the user's Track B hand-verification flight on
 real Windows hardware — the jets' G behaviour is a *felt* property, and this host cannot fly it.
 
+## The residual wag and the damage-agility fix (2026-12-17)
+
+**Units:** two Core fixes in one unit, found in the Windows-cockpit track's hand-verification
+work. **(1) The residual wag** — the pilot-smoothing epoch's last two L3 roots: the lead wagged
+after BVR→WVR contact, the wingman before contact; the continuous deadband, the geometric closing,
+and the lead's target-velocity low-pass close them. **(2) The damage-agility fix** — a damaged jet
+still evaded like a pristine one; the airframe's damage factor now drives the maneuvering
+authority (`HardMaxG`, the roll rate, the bank lag). Both are **Core behavior changes** (the
+intercept solution and the evade G both move), so the golden moves and the pins re-derive — but
+**mid-epoch**: the ±20% bands stay put and the `MatrixPins` failing sets carry the trips, per the
+standing rule. This is the record: the diagnosis, the two fixes, both cadences' re-derivation, and
+the mutation check's unchanged shape.
+
+### The residual wag: the wingman's deadband discontinuity + the lead's raw-velocity amplifier
+
+The user's hand-verification flight named two wags the epoch's filters did not reach: **the lead
+pilot flew smooth before contact but wagged after**, and **the wingman wagged before contact**.
+Both are L3's — the lead computation's — residual roots, and both had been visible in the
+smoothing plan's own findings without a named fix.
+
+**The wingman's pre-contact wag** was the deadband's discontinuity (L4's law, P2's shaping):
+`PilotControlShaper.Shape` held heading *inside* the 2° band and fed the *raw* error to the P term
+*outside* it, so the command jumped from 0 to `gain·deadband` the tick the error crossed the edge —
+a ~55° bank step at cruise. A formation slot's lateral offset subtends ~2° at long range, exactly
+on the edge: the wingman's station-bearing sat on the boundary and the limit cycle fired a one-tick
+~24° bank blip every ~7 s (the tick-level trace: the base had the blips; the fixed law's wing bank
+settles at 0.1–0.4° with no periodic blips).
+
+**The lead's post-contact wag** was L3's amplifier meeting the track's raw velocity: the
+closing-speed proxy `a.Speed + 0.5·|v_target|` was a head-on guess that put the setpoint off the
+aircraft's own nose even on a collision course, and the lead term multiplied the track filter's
+~800 m/s RMS velocity noise (1.4 km position error over a 0.1 s fix gap) by tGo — tens of seconds
+at BVR — so the aim point swung tens of kilometres per tick. `InterceptTau` (P3) smoothed the
+solution *after* the arithmetic; it could not clean the estimate the arithmetic was built on.
+
+**The fix (three parts, one unit).** (1) The deadband is now **continuous at the band's edge** —
+the P and D terms act on the error *beyond* the edge (`sign(err)·max(0, |err| − deadband)`), the
+previous effective error zeroes inside the band (so re-entering or leaving fires no stale
+derivative kick). (2) The closing speed is the **geometric range rate** —
+`dot(ownVel − targetVel, lineOfSight)`, floored at 100 m/s — so a collision-course target yields a
+setpoint straight down the nose. (3) The lead's target-velocity input rides its **own first-order
+low-pass** (`Tuning.Pilot.InterceptVelocityTau` 60 s), seeded at **zero** on the first call /
+target switch — the transient stays pure pursuit while the filter builds the lead, and the raw
+velocity's noise never reaches the arithmetic. The τ is chosen from a sweep (15/30/45/60/90 s over
+five seeds, 2000 ticks): the lead role's bank reversals fall from the base's ~44/min to 7.2 (τ 15),
+3.3 (τ 30), 2.6 (τ 45), 2.1 (τ 60), 1.3 (τ 90) per minute — 60 s sits at the knee (the residual at
+60 is ~0.5 flips/min/aircraft vs the base's 44/min; the WVR maneuver-tracking lag stays bounded
+because a turning target's velocity estimate oscillates rather than accumulating a constant-error
+lag).
+
+**Measured (the meter's window, seeds 1000–1002, 8k ticks, 867 aircraft-minutes):** CRR **12.05 →
+4.31 (−64%)**, setpoint jitter **5,282 → 1,809 m/s (−66% — the strongest single-axis fall the
+meter has seen)**, saturation 4.89 → 3.82%, toggles 10.60 → 5.01/min (−53%), state transitions
+0.759/min, target switches 0.060/min, **G-LOC 0.0 (holds its true upper bound)**. Lead jitter rises
+37,013 → 130,441 m/s — the documented geometry-contamination path (the input-side raw arithmetic
+does not see the pilot's filters; it moves only when the battle geometry moves, and the smoother
+intercepts fly longer BVR exposures with larger tGo — the coarse detector's ceiling re-pins per the
+G-LOC precedent, the fine guard is the setpoint).
+
+### The damage-agility fix: the airframe's maneuvering ignored its damage
+
+A damaged airframe's *maneuvering* ignored its damage: the roll rate, the bank-response lag, and
+the hard-G transient ceiling all read the pristine values, so a jet with a wounded engine /
+controls still out-turns and out-rolls a pristine one in a missile defense. The structural channel
+(`Integrity`) and the flight-controls channel (I1) already scaled `EffectiveMaxG` and the
+thrust/drag/stall ("fly slower"), but the *turning* the missile-defense actually rides — the roll
+rate, the bank lag, the instantaneous G ceiling — were pristine.
+
+**The fix.** One shared `Aircraft.DamageManeuverFactor` ((0.45 + 0.55·Integrity)·(0.5 +
+0.5·FlightControls) — the structural ramp times the I1 controls ramp, 1.0 for an undamaged jet)
+now drives `EffectiveMaxG`, the new `HardMaxG`, the roll rate (× factor), and the bank lag (τ =
+0.15/clamp(factor, 0.25, 1)). `HardMaxG` is the pristine hard ceiling `min(MaxG·1.8, 13)` ×
+factor², floored at 1 g — the old `min(EffectiveMaxG·1.8, 13)` let a 20%-integrity jet still pull
+~9 g (the factor cancelling against the fixed cap); the factor² makes the hard ceiling fall with
+damage. `InstantaneousTurnRate`/`InstantaneousTurnRadius` read `HardMaxG`, so the `PilotEvasion`
+F-pole energy-escape check degrades with damage too. The no-escape gate keeps its pristine
+representative airframe (`MissileKinematics.DefenderMaxG`) by design — closing that gap would
+change the gate's verdicts (a deliberate model change), so it waits for a decision.
+
+**Measured (the damage probe).** Severe-damage max bank rate **5.00 → 3.21 rad/s** (heavy 3.57,
+moderate 4.22 — the roll rate falls with the factor); target peak G under missile flight severe
+**6.54 → 4.52**, heavy 6.33 → 4.29 (the eroded evasion — the F-pole escape rides the lower
+`HardMaxG`); damaged jets slower (severe avg 288 vs pristine 397 m/s — the existing thrust
+scaling) and die more (severe-band shot kill% 6.7 vs pristine 6.3). The severe band's max-load
+transient (8.17) is a post-hit ease toward the new `HardMaxG` ceiling — physically intended, not
+a clamp leak.
+
+### The mid-epoch pin re-derivation (both cadences)
+
+The golden moves (`a4591039…8c11` → `a9e70b36…6da` — every intercept solution, every evade track,
+every engagement changes). The pins re-derive from the runs' own found sets, never hand-edited:
+
+- **DefenderPolicy cross-check** — agreement 8/12 → 7/12: the AIM-120D tail 25 km row rejoins the
+  conservative side (the gate refuses a shot the fly-out reaches), plus the one optimistic beam
+  chase (AIM-120D beam 10 km). The gate verdicts are unchanged; the fidelity win is the
+  damage-scaled evasion easing the notches inside tolerance.
+- **Twitch meter** — re-pinned (every axis improves or holds; the ceilings above).
+- **MatrixPins, both cadences** — the three legs turn over; the naval + SEAD legs are unchanged at
+  both. At the **100-seed authority**: F16vMig29's guard set grows 3 → 5 as **the R-27 earns its
+  first 100-seed kills** (0.01176, 9/765 — the wag fix's smoother intercepts hold the launch
+  geometry longer and the damage fix's eroded evasion lets the SARH fly its full envelope,
+  silencing the dead-weapon guard — whose duty is "fired, never damaged" — while its zero-floor
+  band becomes the trip), the Blue kill rate opens under its floor (2.13 in [2.544, 3.816]), and
+  the AIM-120D (0.1069, 96/898) + TTFK (449.8 s) anchors re-close (the set shrinks 5 → 3);
+  SpitfirevBf109 gains a Red kill rate trip over its ceiling (3.02 in [1.912, 2.868] — the
+  smoother flying reshapes the props' energy trades); F22vSu35's guard set narrows 5 → 3 as the
+  AIM-9X + R-77 guards retire (their Pks land back inside their bands) and the R-73 flips from
+  over-ceiling (0.0179) to under its floor (0.00822). The **20-seed subset** turns over on the
+  same three legs (F16vMig29's R-27 dead-weapon guard retires to a band trip while the Blue kill
+  rate + AIM-9X open; SpitfirevBf109 trades the TTFK guard for a Red kill rate trip; the F22vSu35
+  subset guard set reshuffles) — the subset is the coarser measurement, the nightly the authority.
+  Mid-epoch: the bands stay put, the pins carry the trips (re-centering on the honest Pk is the
+  epoch boundary's job).
+
+**The mutation check's zero-motor assertion does not trip on the reshaped geometry** — the prior
+unit's "either shape" assertion (a never-fired Pk check OR a dead-weapon guard) still holds;
+`MutationCheckTests` is unchanged and verifies 5/5 green (the dead motor + the halved motor + the
+high-altitude BVR structure legs).
+
+**Validation posture:** full build 0 warnings / 0 errors; the fast suite green (**1,698**); the
+matrices **5/5 green at both cadences** (the 100-seed authority + the 20-seed canary); the Nightly
+legs green. The unit's last gate stays the user's Track B hand-verification flight on real Windows
+hardware — the jets' G and wag behaviour are *felt* properties, and this host cannot fly it.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

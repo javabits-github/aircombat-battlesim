@@ -155,9 +155,11 @@ decision).
   of the same twitch chain: the AI pilot's intercept point and closing speed ride a
   per-pilot first-order low-pass (`Pilot.InterceptPoint`, `Tuning.Pilot.InterceptTau`
   0.75 s — mid-band; the meter re-decided it: τ = 1.0 lowered CRR further but raised
-  saturation and G-LOC), the first call and every target switch seeding the raw
-  solution — the P1 track-filter law one layer up (the track cleans the estimate;
-  this cleans the solution derived from it). The same window measures CRR 12.04
+  saturation and G-LOC), the first call and every target switch resetting the point
+  and its velocity input to pure pursuit (the wag fix's zero-velocity seed,
+  superseding the original raw-solution seed) — the P1 track-filter law one layer up
+  (the track cleans the estimate; this cleans the solution derived from it). The same
+  window measures CRR 12.04
   (−60% from P2; −79% from the P0 baseline), saturation 10.8%, toggles 9.9/min,
   state transitions 0.79/min; the meter's new output-side setpoint-jitter metric
   reads 8,399 m/s — 11.6× below the input-side lead jitter (97,364 m/s,
@@ -225,6 +227,54 @@ decision).
   dead-weapon guard counts Kill + Hit alike (a reclassified mission kill stays a damaging
   hit). The consequence is the honest-lower Pk — a mission kill is a crash, not a
   credited shoot-down — which the mid-epoch pins carry.
+- **The residual wag fix (landed 2026-12-17 — the pilot-smoothing epoch's last two
+  L3 roots, found by hand-verification).** Two wags the epoch's filters did not
+  reach: the **lead wagged after contact** and the **wingman wagged before contact**.
+  The wingman's was the **deadband's discontinuity** (L4's law, P2's shaping):
+  `PilotControlShaper.Shape` held heading *inside* the 2° band and fed the *raw*
+  error to the P term *outside* it, so the command jumped 0 → `gain·deadband` the
+  tick the error crossed the edge — a ~55° bank step at cruise; a formation slot's
+  lateral offset subtends ~2° at range, so the wingman's station-bearing sat on the
+  edge and limit-cycled a one-tick bank blip every ~7 s. The lead's was **L3's
+  amplifier meeting the track's raw velocity**: the closing-speed proxy
+  `a.Speed + 0.5·|v_target|` was a head-on guess that put the setpoint off the
+  aircraft's own nose even on a collision course, and the lead term multiplied the
+  track filter's ~800 m/s RMS velocity noise by tGo — tens of seconds at BVR — so the
+  aim point swung tens of kilometres per tick. The fix (three parts, one unit): (1)
+  the deadband is **continuous at the edge** — P and D act on `sign(err)·max(0,|err|−
+  deadband)`, the previous effective error zeroing inside the band (no stale derivative
+  kick); (2) the closing speed is the **geometric range rate** `dot(ownVel−targetVel,
+  lineOfSight)` floored at 100 m/s (a collision-course target yields a setpoint straight
+  down the nose); (3) the lead's target-velocity input rides its **own first-order
+  low-pass** (`Tuning.Pilot.InterceptVelocityTau` 60 s, seeded **zero** on the first
+  call / target switch — pure pursuit while the filter builds the lead), chosen from a
+  τ sweep (lead bank reversals ~44/min → 1.3–7.2/min; 60 s at the knee). Measured (the
+  meter's window, seeds 1000–1002, 867 aircraft-min): **CRR 12.05 → 4.31 (−64%)**,
+  **setpoint jitter 5,282 → 1,809 m/s (−66% — the strongest single-axis fall the meter
+  has seen)**, saturation 3.82%, toggles 5.01/min (−53%), G-LOC **0.0 holds**; lead
+  jitter rises 37,013 → 130,441 m/s — the documented geometry-contamination path (the
+  smoother intercepts fly longer BVR exposures with larger tGo; the coarse detector's
+  ceiling re-pins, the fine guard is the setpoint). The golden moves (`a4591039…` →
+  `a9e70b36…`); mid-epoch, both cadences' pins carry the trips. The same unit carries
+  the damage-agility fix below (a second user report).
+- **The damage-agility fix (landed 2026-12-17 — damaged jets evaded like pristine
+  ones).** A damaged airframe's *maneuvering* ignored its damage: the roll rate, the
+  bank-response lag, and the hard-G transient ceiling all read the pristine values, so
+  a jet with a wounded engine / controls still out-turns and out-rolls a pristine one
+  in a missile defense. The fix: one shared `Aircraft.DamageManeuverFactor`
+  ((0.45 + 0.55·Integrity)·(0.5 + 0.5·FlightControls) — the structural ramp times the
+  I1 controls ramp, 1.0 pristine) now drives `EffectiveMaxG`, the new `HardMaxG`
+  (the pristine hard ceiling `min(MaxG·1.8, 13)` × factor², floored at 1 g — the
+  old `min(EffectiveMaxG·1.8, 13)` let a 20%-integrity jet still pull ~9 g, the factor
+  cancelling against the fixed cap), the roll rate (× factor), and the bank lag
+  (τ = 0.15/clamp(factor, 0.25, 1)); `InstantaneousTurnRate`/`InstantaneousTurnRadius`
+  read `HardMaxG`, so the `PilotEvasion` F-pole energy-escape check degrades with damage
+  too. The existing thrust/drag/stall scaling already covers "fly slower". Measured
+  (the damage probe): severe-damage max bank rate 5.00 → 3.21 rad/s, heavy → 3.57,
+  moderate → 4.22; target peak G under missile flight severe 6.54 → 4.52, heavy 6.33 →
+  4.29; damaged jets slower (severe avg 288 vs pristine 397 m/s) and die more (severe-band
+  shot kill% 6.7 vs pristine 6.3). The golden moves with the wag fix (one combined
+  unit — the matrix re-derivation is shared).
 - **Decision hysteresis (pilot smoothing P4) — measured, untriggered.** The plan's
   last conditional unit: a target-selection dwell, a `DisengageWarranted` hold, and
   a launch-gate quality low-pass, each gated on the meter showing decision chatter.
@@ -1323,11 +1373,26 @@ each marked as such; `TuningRegistryTests` pins the values:
 - `Pilot.InterceptTau` — the intercept solution's low-pass time constant (pilot
   smoothing P3; **new model value**): 0.75 s — the intercept point and the closing
   speed each close `dt/(τ+dt)` of the innovation per tick (`Pilot.InterceptPoint`;
-  the first call and every target switch seed the raw solution — a target switch is
-  a decision, not a twitch). The pre-P3 solution was the raw lead arithmetic,
+  the first call and every target switch reset the point and its velocity input to
+  pure pursuit (the wag fix's zero-velocity seed, superseding the original
+  raw-solution seed; a target switch is a decision, not a twitch). The pre-P3
+  solution was the raw lead arithmetic,
   recomputed from the noisy estimates every tick. Editing it re-runs the validation
   matrix and re-pins the golden; `PilotInterceptFilterTests` pin the law
   arithmetically, the twitch meter's setpoint-jitter ceiling guards the behavior.
+- `Pilot.InterceptVelocityTau` — the lead's target-velocity low-pass time
+  constant (the residual wag fix; **new model value**): 60 s — the target velocity
+  the lead arithmetic reads rides its own first-order low-pass before the
+  solution low-pass sees it (`Pilot.InterceptPoint`), because the lead term
+  multiplies it by tGo and the track filter's fresh-acquisition velocity is
+  noise-dominated (~800 m/s RMS at BVR). Chosen from a τ sweep (15/30/45/60/90 s
+  over five seeds): the lead role's bank reversals fall ~44/min → 1.3–7.2/min, 60 s
+  at the knee (the WVR turning-target lag stays bounded — a turning target's
+  velocity estimate oscillates rather than accumulating). Seeded **zero** on the
+  first call / target switch (pure pursuit while the filter builds the lead).
+  Editing it re-runs the validation matrix and re-pins the golden;
+  `TuningRegistryTests` pins the value, `PilotInterceptFilterTests` pin the law
+  arithmetically.
 - `Pilot.Gloc*` (the G-awareness block) — the behavior constants on top of the
   T3.1a G-LOC physiology (pilot smoothing P6; **new model values**):
   `GlocModerateOnset` 0.70 / `GlocModerateOnsetShift` 0.30 (the moderation ramp's

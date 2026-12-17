@@ -1140,6 +1140,24 @@ shape (a never-fired Pk check or a dead-weapon guard); the mutated matrix still 
 so the harness still detects the regression. The full mid-epoch record is in
 [validation-history.md](validation-history.md)'s residual-G-LOC section.)*
 
+*(2026-12-17, mid-epoch update, third unit: the residual wag fix — the continuous deadband + the
+geometric closing + the lead's target-velocity low-pass (`Tuning.Pilot.InterceptVelocityTau` 60 s,
+seeded zero) — + the damage-agility fix (the airframe's `DamageManeuverFactor` now drives
+`EffectiveMaxG`, the new `HardMaxG`, the roll rate, and the bank lag, so a damaged jet no longer
+evades like a pristine one; two user reports from the Track B hand-verification flight, landed as
+one unit) — re-derived both cadences' pins a third time. The three legs turn over at both cadences;
+the naval + SEAD legs are unchanged. At the 100-seed authority F16vMig29's guard set grows 3 → 5
+as **the R-27 earns its first 100-seed kills** (0.01176, 9/765 — the smoother intercepts hold the
+launch geometry longer and the eroded evasion lets the SARH fly its full envelope, silencing the
+dead-weapon guard while its zero-floor band becomes the trip) and the Blue kill rate opens under
+its floor, while the AIM-120D (0.1069) + TTFK (449.8 s) anchors re-close (the set shrinks 5 → 3);
+SpitfirevBf109 gains a Red kill rate trip over its ceiling (3.02 in [1.912, 2.868]); F22vSu35's
+guard set narrows 5 → 3 as the AIM-9X + R-77 guards retire. The golden moves (`a4591039…` →
+`a9e70b36…`). The bands hold — mid-epoch, the pins carry the trips (re-centering on the honest Pk
+is the epoch boundary's job). **The mutation check's zero-motor assertion does not trip on the
+reshaped geometry** (`MutationCheckTests` unchanged; 5/5 green). The full mid-epoch record is in
+[validation-history.md](validation-history.md)'s wag-and-damage section.)*
+
 Timing on a dev machine (re-measured 2026-12-15 at the pilot-smoothing epoch): the five
 100-seed matrices take 29m 7s serial in test mode (the I2-era figure: 32m 26s), and the
 `--validate` fast path runs the same five in 5m 36s — the naval leg 2m 18s, the F-22 leg
