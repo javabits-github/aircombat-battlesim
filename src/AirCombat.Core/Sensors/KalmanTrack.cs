@@ -43,6 +43,8 @@ public sealed class KalmanTrack
 
     private bool _hasFix;
     private double _lastTime;
+    private int _fixCount;
+    private Vec3 _prevMeas;
 
     /// <summary>Estimated target position (meters).</summary>
     public Vec3 Position => new(_x[0], _x[1], _x[2]);
@@ -54,6 +56,15 @@ public sealed class KalmanTrack
     public bool HasFix => _hasFix;
     /// <summary>Sim time (s) of the most recent measurement.</summary>
     public double LastTime => _lastTime;
+
+    /// <summary>
+    /// Whether the filter carries a velocity estimate: a cold track's velocity starts at
+    /// zero and the <b>two-point initialization</b> fills it on the second fix; a
+    /// <see cref="Seed">seeded</see> track carries one from the start. Guidance must not
+    /// steer on a track without one - the PN law's gain amplifies the zero-velocity error
+    /// into a large wrong-way command (the acquisition transient).
+    /// </summary>
+    public bool HasVelocityEstimate => _fixCount >= 2;
 
     /// <param name="measSigma">Seeker position-error sigma in meters.</param>
     /// <param name="accSigma">Initial acceleration process noise (m/s^2).</param>
@@ -70,6 +81,30 @@ public sealed class KalmanTrack
         _maxAccSigma = maxAccSigma;
     }
 
+    /// <summary>
+    /// Seed the filter with an existing estimate instead of a cold start (the seeker's
+    /// midcourse handoff): the fire-control picture already carries the target's velocity,
+    /// and a cold track would zero it - the guidance law amplifies the zero-velocity error
+    /// into a large wrong-way command (the acquisition transient). The state is set directly;
+    /// the covariance starts large (as a cold init) so the seeker's own fixes pull the
+    /// position in fast while the seeded velocity is refined, not overwritten.
+    /// </summary>
+    /// <param name="position">The estimated target position (m).</param>
+    /// <param name="velocity">The estimated target velocity (m/s).</param>
+    /// <param name="acceleration">The estimated target acceleration (m/s^2).</param>
+    /// <param name="time">The estimate's time base (the same clock as <see cref="Update"/>).</param>
+    public void Seed(Vec3 position, Vec3 velocity, Vec3 acceleration, double time)
+    {
+        _x[0] = position.X; _x[1] = position.Y; _x[2] = position.Z;
+        _x[3] = velocity.X; _x[4] = velocity.Y; _x[5] = velocity.Z;
+        _x[6] = acceleration.X; _x[7] = acceleration.Y; _x[8] = acceleration.Z;
+        InitCovariance();
+        _hasFix = true;
+        _lastTime = time;
+        _fixCount = 2; // the velocity is known: the two-point initialization is not needed
+        _prevMeas = position;
+    }
+
     /// <summary>Fold a new (noisy) position measurement into the filter: predict, update, adapt.</summary>
     public void Update(Vec3 measurement, double time)
     {
@@ -78,17 +113,39 @@ public sealed class KalmanTrack
             // Initialize: position to the measurement, zero velocity/acceleration, and a large
             // covariance so the first few fixes are trusted (high gain) until the velocity
             // converges. (A seeker acquires on a fresh target; it has no prior velocity.)
+            // The measurement is kept for the two-point velocity initialization on the next
+            // fix - see below.
             _x[0] = measurement.X; _x[1] = measurement.Y; _x[2] = measurement.Z;
             _x[3] = _x[4] = _x[5] = 0;
             _x[6] = _x[7] = _x[8] = 0;
             InitCovariance();
             _hasFix = true;
             _lastTime = time;
+            _prevMeas = measurement;
+            _fixCount = 1;
             return;
         }
 
         var dt = Math.Max(1e-6, time - _lastTime);
         _lastTime = time;
+
+        if (_fixCount == 1)
+        {
+            // Two-point velocity initialization: a cold track's velocity starts at zero, and
+            // converging from zero takes several fixes - during which the guidance law
+            // amplifies the error (PN's N*Vc/dist gain) into a large wrong-way command, worst
+            // at close range (measured: a 395 m/s velocity error at 282 m -> a 3729 m/s^2
+            // command, a 50 g slam that bled the missile out and oscillated past the fuse).
+            // A real cold seeker estimates velocity from two positions, so do it here: the
+            // second fix seeds the velocity channel with the finite difference, and the
+            // covariance carries the differentiation noise (two positions, sigma each).
+            _x[3] = (measurement.X - _prevMeas.X) / dt;
+            _x[4] = (measurement.Y - _prevMeas.Y) / dt;
+            _x[5] = (measurement.Z - _prevMeas.Z) / dt;
+            var sigmaV = 2.0 * MeasSigma * MeasSigma / (dt * dt);
+            for (var i = 3; i < 6; i++) _p[i, i] = Math.Max(_p[i, i], sigmaV);
+            _fixCount = 2;
+        }
 
         Predict(dt);
         UpdateWith(measurement);

@@ -281,12 +281,26 @@ internal sealed class MissileGuidance
                     // ARM it is the clean lock on the emitter it is homing on.
                     if (_weapons.AntiRadiation.IsBeacon(m, target!))
                         err = m.Type.SeekerError * 0.5;
-                    if (m.SeekerTrack == null) m.SeekerTrack = new KalmanTrack(err);
-                    else if (m.Age - m.SeekerTrack.LastTime > StaleTrackGap)
+                    if (m.SeekerTrack == null || m.Age - m.SeekerTrack.LastTime > StaleTrackGap)
+                    {
                         // The target was out of range for a while; the track's last fix is
                         // stale and predicting over the gap would cause a wild steer on
-                        // re-acquisition. Re-acquire from scratch (L15).
-                        m.SeekerTrack = new KalmanTrack(err);
+                        // re-acquisition. Re-acquire from scratch (L15) - unless the last
+                        // guidance estimate is fresh, in which case seed the track with it:
+                        // the midcourse picture already carries the target's velocity, and a
+                        // cold track would zero it (the acquisition transient - the guidance
+                        // law amplifies the zero-velocity error into a large wrong-way
+                        // command). A stale estimate (a decoy gap longer than the track's
+                        // own) is worse than none and keeps the cold re-acquire.
+                        var track = new KalmanTrack(err);
+                        if (m.HasEstimate && m.Age - m.LastEstTime <= StaleTrackGap)
+                            // Seed the raw estimate at its own time base: the fix landing this
+                            // very tick propagates the state across the gap exactly once (the
+                            // filter's own Predict) - extrapolating here too would double-count
+                            // the crossing (and duplicate Predict's dynamics in the caller).
+                            track.Seed(m.LastEstPos, m.LastEstVel, m.LastEstAcc, m.LastEstTime);
+                        m.SeekerTrack = track;
+                    }
                     // The seeker's position error scales with range; keep the filter's
                     // measurement noise current so its gain tracks the true sensor quality.
                     m.SeekerTrack.MeasSigma = err;
@@ -305,9 +319,20 @@ internal sealed class MissileGuidance
                     // around zero and are amplified by the time-to-go) would aim the missile tens
                     // of metres off. Aircraft and mobile ground vehicles still get the full lead.
                     var stationary = target!.Kind == EntityKind.GroundStation;
-                    var leadVel = stationary ? Vec3.Zero : m.SeekerTrack.Velocity;
-                    var leadAcc = stationary ? Vec3.Zero : m.SeekerTrack.Acceleration;
-                    Steer(m, m.SeekerTrack.Position, leadVel, leadAcc, dt);
+                    if (stationary || m.SeekerTrack.HasVelocityEstimate)
+                    {
+                        var leadVel = stationary ? Vec3.Zero : m.SeekerTrack.Velocity;
+                        var leadAcc = stationary ? Vec3.Zero : m.SeekerTrack.Acceleration;
+                        Steer(m, m.SeekerTrack.Position, leadVel, leadAcc, dt);
+                    }
+                    // Else: the track's very first fix carries no velocity (a cold track knows
+                    // position only) - hold the steer this one tick rather than feed the PN law
+                    // a zero-velocity estimate. The error is amplified by N*Vc/dist into a large
+                    // wrong-way command, worst at close range (measured: a 395 m/s error at
+                    // 282 m -> a 3729 m/s^2 command, a 50 g slam that bled the missile out and
+                    // oscillated past the fuse). The missile keeps its last velocity while the
+                    // second fix's two-point velocity arrives; a seeded track (the midcourse
+                    // handoff) carries a velocity from the start and steers immediately.
                 }
                 else
                 {

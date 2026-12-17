@@ -320,8 +320,26 @@ public class DeterminismTests
     /// -> 23:13) and deterministic - neither change touches the RNG (the flap guard is
     /// timer arithmetic, the gate pure arithmetic over existing state) - and the same-seed
     /// determinism canary still passes - so the new golden is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-16 for the seeker acquisition-transient fix: three changes
+    /// move every missile's terminal flight. KalmanTrack's first fix no longer feeds the
+    /// guidance law a zero-velocity estimate (the PN law's N*Vc/dist gain amplified it into
+    /// a large wrong-way command at close range - the measured 395 m/s velocity error at
+    /// 282 m range -> a 3729 m/s^2 command, a 50 g slam that bled the missile out and
+    /// zigzagged past the fuse): a cold track initializes its velocity by two-point finite
+    /// difference on the second fix (the covariance carries the differentiation noise), a
+    /// seeker taking over from a fresh midcourse estimate seeds its track with that
+    /// estimate instead of re-acquiring cold (<see cref="KalmanTrack.Seed">Seed</see>),
+    /// and a track without a velocity estimate holds its steer the one tick the first fix
+    /// lands. Every acquisition, every terminal flyout, every fuze timing changes - the
+    /// command stream, the event log, and the end state all move. The change is intended
+    /// (the hand-flighted miss - the missile that veered one way then the other and flew
+    /// past - traced to the cold-start transient; the tracer reads the acquisition
+    /// velocity-error spikes down from 395-495 m/s to the 14-64 m/s noise band) and
+    /// deterministic - the filter draws no RNG (the measurement noise rides the caller's
+    /// stream, unchanged) and the new code is pure IEEE-754 arithmetic - and the same-seed
+    /// determinism canary still passes - so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "078082f1d42f2735f4b6fd4746e6361ad0630a2bfd972f1175081bed2a1687e4";
+    private const string ModernBattleGolden = "0d9478efb25ff9d8447faf716f03c7c8eefd1566fbb4a1ed3ba4cb4f83a37cbe";
 
     [Fact]
     [Trait("Category", "Slow")]

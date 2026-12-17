@@ -110,6 +110,23 @@ public class WeaponCanaryTests
         // separation, so the bound is 17 m (margin on both sides). A future guidance regression
         // that re-inflates the miss distance fails here; the hit/miss outcome is left to the
         // Pk roll.
+        //
+        // Re-pinned 2026-12-16 for the seeker acquisition-transient fix (the seeded midcourse
+        // handoff + the two-point cold initialization): the bound moves 17 -> 19.5 m. Measured
+        // across seeds 1000-1019: 10.9-18.5 m (mean 13.8) vs the pre-fix 9.3-15.6 m (mean
+        // 12.5) - every seed's closest approach moved up 0.3-3.3 m. Cause: the fix gives the
+        // PN law the target's true relative velocity from the first tick (the seeded
+        // estimate), where the old cold track's zeroed velocity left the perpendicular
+        // relative velocity exactly zero at launch (the missile flies along the LOS - Blue
+        // north, Red directly north) and the command starved until the geometry developed;
+        // the old code's delayed turn happened to produce a tighter pass on this
+        // straight-and-level geometry - a lucky artifact of the very defect being fixed. The
+        // band separation is now bulk-only (median 13.45 m vs the old lead-point steer's
+        // ~21 m; the worst seed overlaps the old law's best by 0.6 m); 19.5 m keeps the
+        // regression role (any seed drifting back into the old law's 17.9-24.9 m territory
+        // fails). Every seed stays inside the 25 m proximity fuse and the outcomes are
+        // unchanged - all twenty still Miss (the fuze fires; the terminal Pk roll is lost,
+        // as before).
         for (var seed = 1000; seed <= 1019; seed++)
         {
             var (sim, blue, red, type) = BuildCanary(
@@ -121,9 +138,10 @@ public class WeaponCanaryTests
             var shot = shots[0];
             Assert.True(shot.Outcome is ShotOutcome.Miss or ShotOutcome.Hit or ShotOutcome.Kill,
                 $"seed {seed}: the PN shot must reach the target and fuze-resolve, got {shot.Outcome}");
-            Assert.True(shot.ClosestApproach is { } dist && dist < 17.0,
-                $"seed {seed}: the PN high-crossing miss distance must fall below 17 m (the old " +
-                $"lead-point steer's best was 17.9 m), got {shot.ClosestApproach?.ToString("F1") ?? "n/a"} m");
+            Assert.True(shot.ClosestApproach is { } dist && dist < 19.5,
+                $"seed {seed}: the PN high-crossing miss distance must fall below 19.5 m (the " +
+                $"acquisition fix's measured worst was 18.5 m; the old lead-point steer's best " +
+                $"was 17.9 m), got {shot.ClosestApproach?.ToString("F1") ?? "n/a"} m");
         }
     }
 

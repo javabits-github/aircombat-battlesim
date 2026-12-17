@@ -101,7 +101,17 @@ internal static class MatrixPins
                 // (ratio 3.7 -> 4.54, decisive ends 58 -> 54): the un-yoyo'd merges
                 // converge faster and the edge grows. Everything else the reshuffle
                 // moves sits inside its re-centered band.
-                Guards: [],
+                // Re-derived 2026-12-16 for the seeker acquisition-transient fix (the
+                // golden moved; the trajectories reshuffled): the guard set gains one -
+                // the R-27's Pk climbs to 0.00507 (4/789), the fix's cleaner terminal
+                // track paying the MiG's SARH, 59% over the re-derived 0.00319 ceiling
+                // (the arc's 0.00266, 2/752, sat inside). Mid-epoch: the pin carries
+                // the trip, the band stays put (no re-centering between epochs). At
+                // the 20-seed subset the R-27 is dead again (0/161) - the thin-rod
+                // geometry's fifth-of-the-sample scatter; the subset's pin carries
+                // that trip instead. Re-derived from this run's found set (never
+                // hand-edited).
+                Guards: ["Pk (R-27)"],
                 // The three Pk anchors stay below the 0.1 floor (decision point 2:
                 // known-gap canaries - the expired-short energy budget + the terminal Pk
                 // roll are the limiters): AIM-9X 0.05469 (35/640), R-73 0.01905 (10/525),
@@ -224,22 +234,17 @@ internal static class MatrixPins
             // arc's epoch boundary (F2/F3 + the close) re-derives them again - the entries
             // below are that boundary's 20-seed re-derivation.
             [(PrSubsetSeeds, CanonicalEngagements.F16vMig29.Name)] = new(
-                // The flight-behavior arc (20 seeds): the guard set shrinks by one - the
-                // gun-Pk residual retires with the re-centered band (the slice's 0.00257,
-                // 43/16762, sits 5% over the re-derived 0.002448 floor - the old band's
-                // 0.00262 floor had it 0.2% under: a fifth of the sample on a 43-kill
-                // quantity, the reshaped merge's scatter, the nightly run is the authority).
-                // What remains is the leg's dynamics-dependence trip: the R-27's dead weapon
-                // (147 shots, 0 damaging hits - dead at the subset only; the 100-seed
-                // authority's second kill, 2/752, silences it at nightly). The anchor set is
-                // unchanged: the three known-gap canaries stay below the 0.1 floor (AIM-9X
-                // 0.05303, 7/132 - inside the re-derived [0.04375, 0.065625]; R-27 0/147;
-                // R-73 0.01786, 2/112 - inside [0.015238, 0.022857]), and the AIM-120D's
-                // subset-scatter re-open stays resolved (measured resolved at this boundary's
-                // subset run - the anchor check rides the published ranges, which the band
-                // re-derivation does not move). Re-derived from this run's found set (the
-                // epoch-boundary measurement, never hand-edited).
-                Guards: ["Dead weapon (R-27)"],
+                // Re-derived 2026-12-16 for the seeker acquisition-transient fix (the golden
+                // moved; the leg's trajectories reshuffled). The guard set gains one: the
+                // R-73's Pk climbs a kill over the re-derived 0.022857 ceiling - 0.02419
+                // (3/124), 5.8% over - the fix's cleaner terminal track paying the MiG's
+                // R-73 (the flight-behavior arc's 2/112 sat inside). The R-27's dead weapon
+                // holds: 161 shots (the arc's 147 - the reshuffled merges fire more), still
+                // 0 damaging hits. The anchor set is unchanged: the three known-gap canaries
+                // stay put (the anchor check rides the published ranges, which the band
+                // re-derivation does not move). Re-derived from this run's found set (never
+                // hand-edited).
+                Guards: ["Dead weapon (R-27)", "Pk (R-73)"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",
@@ -266,20 +271,18 @@ internal static class MatrixPins
                 Anchors: ["Anchor median time-to-first-kill"]),
 
             [(PrSubsetSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
-                // The flight-behavior arc (20 seeds): the guard set shrinks by two with the
-                // re-centered bands - the AIM-9X residual retires (the slice's 0.07059, 12/170,
-                // lands inside the re-derived [0.056057, 0.084086] - the old band's 0.09504
-                // floor had it 26% under) and the Red kill rate retires (1.5 kills/battle,
-                // inside the re-derived [0, 1.752] - the old 1.476 ceiling had it 1.6% over).
-                // What remains is the R-73's low-count residual: 0.01569 (4/255), 1.4% over the
-                // re-derived 0.015477 ceiling - the same thin-rod geometry as the nightly's, a
-                // fifth of the sample on a 15-kill quantity (the nightly run is the authority).
-                // The anchor set is unchanged (AIM-9X, R-73, R-77): the slice's AIM-9X 0.07059
-                // stays under the 0.1 floor - the slice foreshadowed the authority's re-open
-                // (0.1188 -> 0.07007), not scatter - and R-73 / R-77 are the unchanged
-                // known-gap canaries. Re-derived from this run's found set (the epoch-boundary
-                // measurement, never hand-edited).
-                Guards: ["Pk (R-73)"],
+                // Re-derived 2026-12-16 for the seeker acquisition-transient fix (the golden
+                // moved; the leg's trajectories reshuffled). The guard set turns over: the
+                // R-73's low-count residual retires (its slice now sits inside the re-derived
+                // [0.010318, 0.015477]), and two new trips open BELOW the floors - the
+                // AIM-9X's 0.04142 (7/169) lands 26% under the 0.056057 floor and the R-77's
+                // 0.02712 (8/295) 25% under its 0.036189 floor. A fifth of the sample on
+                // 7-8-kill quantities, the reshuffled merge's scatter in both directions -
+                // the nightly run is the authority. The anchor set is unchanged (AIM-9X,
+                // R-73, R-77): the slice's AIM-9X stays under the 0.1 floor and R-73 / R-77
+                // are the unchanged known-gap canaries. Re-derived from this run's found set
+                // (never hand-edited).
+                Guards: ["Pk (AIM-9X)", "Pk (R-77)"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",
@@ -307,13 +310,14 @@ internal static class MatrixPins
                 // slice's air-side attrition, 3.7 against the authority's 3.06 - and the ship
                 // SAM's Pk 0.05679 (74/1303) lands 0.5% over its ceiling. The leg's character
                 // holds: exactly one hull per battle (20/20), the AGM-84D tally fixed geometry.
+                // Re-measured 2026-12-16 for the seeker acquisition-transient fix: the guard
+                // set holds unchanged (the two trips persist - the ship SAM's slice climbs to
+                // 0.06016 (74/1230), 6.5% over the 0.05651 ceiling), but the SAM anchor
+                // RE-OPENS at the subset - 0.06016 lands 5.5% over the published 0.057 ceiling
+                // (the arc's 0.05679 sat inside; the fix's reshuffled merges fire 73 fewer
+                // SAMs at the same 74 kills). Re-derived from this run's found set (never
+                // hand-edited).
                 Guards: ["Pk (SAM)", "Red kill rate"],
-                // The SAM anchor CLOSES at the subset too - the slice's 0.05679 sits inside the
-                // published Vietnam range [0.009, 0.057] (the I1-era 0.0575 slice-open is long
-                // gone; the nightly authority's 0.04709 closes it, and the subset's marginal
-                // band trip is the re-derived band's edge, not the anchor's - both cadences
-                // agree on the anchor, the set is empty). Re-derived from this run's found set
-                // (never hand-edited).
-                Anchors: []),
+                Anchors: ["Anchor Pk (SAM)"]),
         };
 }
