@@ -790,7 +790,15 @@ the single screen fits, the span does not, at any sample count (the community's
 lifts the ceiling to 16384 (FL 11_0); the renderer is profile-agnostic, so this
 only raises the ceiling, and the size-aware MSAA stays as insurance.
 `tv-span-diag.txt` is written before `ApplyChanges` on every span attempt,
-never on the catch path (`2f7bfb3`).
+never on the catch path (`2f7bfb3`). And the span hand-verifies — the second
+4K carries the 3D picture beside the HUD — so the crash hunt's scaffolding
+comes out per the plan's removal condition: `CrashCapture` + hooks, the
+TV-path guards (back to the direct calls; the motivating fault is fixed at
+the root), `WriteTvSpanDiag`, and `View3D`'s diagnostics writer. One flagged
+deviation: the two *audio* guards stay — they keep the class's documented
+"quiet by contract" that the pre-hunt code did not keep (`847c3c3`). That
+unblocks the rest of the B6 checklist — the knobs by eye, the MSAA/TV
+interaction, the snow knob on the Alps flight — the user's.
 
 ## Validation posture
 

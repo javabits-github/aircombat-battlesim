@@ -3,6 +3,28 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The M-press scaffolding comes out: crash capture + guards removed now the span is
+      hand-verified — the two audio contract guards stay** (2026-12-16, code `847c3c3`). The
+      dual-4K span works (hand-verified: the second 4K display carrying the 3D picture beside
+      the HUD), so the crash hunt's scaffolding goes per the plan's "remove both once the fault
+      is fully fixed and hand-verified": `CrashCapture.cs` (the file, the `Program.cs` hooks,
+      the per-frame state line, the `tv-span:` stamp), the TV-path guards (`ActivateTvMode`'s
+      span rollback, `RestoreSingleScreenQuiet`, the topology poll's catch, the `DrawSplitView`
+      crash-loop guard — back to the direct calls they wrapped; the fault that motivated them,
+      the Reach profile's 4096 ceiling, is fixed at the root by HiDef), `WriteTvSpanDiag` +
+      `tv-span-diag.txt`, and `View3D`'s diagnostics writer + `view3d-diag.txt` (the
+      black-terrain flight's confirmation landed two iterations ago — colored vertex samples,
+      screenshot-graded terrain/sky/fog). **The one deviation, flagged:** the two *audio*
+      guards stay — `AudioEndpointSource.EnumerateRenderEndpoints` and `CockpitAudio.Start`'s
+      Play guard. They are not crash-hunt scaffolding: they keep the class's own documented
+      contract ("failures here are quiet by contract" / "a silent flight, not a crash") that
+      the pre-hunt code did not keep — a device-manager or WASAPI refusal would take the
+      flight down. Their crash-hunt comments are cleaned to plain contract language.
+      `MonitorSource`'s guard (pure scaffolding, no contract behind it) goes with the rest.
+      What stays: HiDef (the root fix), the size-aware MSAA (the insurance — the span rides
+      single-sampled), the TV-mode machine itself. No Core code moves — the golden holds by
+      construction. Build 0 warnings; fast suite green (1,695).
+
 - [x] **The M-press crash's root cause: MonoGame's default Reach profile caps the back buffer at
       4096 — the dual-monitor span does not fit; HiDef raises the ceiling to 16384**
       (2026-12-16, code `2f7bfb3`). The size-aware MSAA fix moved the failure — and that was

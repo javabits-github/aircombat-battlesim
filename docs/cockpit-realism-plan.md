@@ -686,6 +686,19 @@ before `ApplyChanges` on every span attempt, never on the catch path — the las
 line was stale-format and carried a value no code path sets, so the next flight's data is made
 trustworthy regardless (`2f7bfb3`).
 
+*The span verified, the scaffolding out (same day):* the dual-4K span hand-verifies — the second
+4K display carries the 3D picture beside the HUD. Per the plan's removal condition, the crash
+hunt's scaffolding comes out: `CrashCapture` + the `Program.cs` hooks + the per-frame state line,
+the TV-path guards (the span rollback, `RestoreSingleScreenQuiet`, the poll's catch, the split
+draw's crash-loop guard — back to the direct calls; the motivating fault is fixed at the root by
+HiDef), `WriteTvSpanDiag`, and `View3D`'s diagnostics writer. One flagged deviation: the two
+*audio* guards stay — they keep the class's own documented "quiet by contract" that the pre-hunt
+code did not keep (a device-manager/WASAPI refusal would take the flight down); their comments
+are cleaned to plain contract language. `MonitorSource`'s guard (no contract behind it) goes.
+What stays: HiDef, the size-aware MSAA insurance, the TV-mode machine (`847c3c3`). The B6
+hand-verification checklist (chase framing, MSAA/TV interaction, the snow knob on the Alps
+flight) is the user's — the span's arrival unblocks it.
+
 **Verification:** build 0 warnings; fast suite green; the renderer stands
 compile-verified per the W1–W6 precedent (no Windows test project exists —
 pure helpers like normal-from-heights could gain a test home if one ever
