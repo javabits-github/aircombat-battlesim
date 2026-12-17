@@ -46,6 +46,7 @@ internal sealed class CockpitGame : Game
     private const int WindowWidth = 1600;
     private const int WindowHeight = 900; // windowed 16:9 (the plan: windowed 16:9+, borderless-fullscreen ready)
     private const int MsaaSampleCount = 4; // B2 (D4): the back buffer's multisample count - the device clamps it to the adapter's max
+    private const int MsaaMaxDimension = 4096; // per side - the driver's multisample back-buffer ceiling (the M-press crash's fix)
 
     private enum State
     {
@@ -123,9 +124,11 @@ internal sealed class CockpitGame : Game
         // PreparingDeviceSettings fires at device creation and again on every ApplyChanges (the
         // W5 TV toggle), and the device clamps the request to the adapter's supported count
         // (power of two, via CheckMultisampleQualityLevels) - an adapter that cannot do 4x
-        // falls back gracefully instead of failing. The swap chain's sample description is then
-        // constant across resets, so the TV toggle resizes it in place (ResizeBuffers) and the
-        // device-resident resources survive (GraphicsDevice.DirectX: CreateSizeDependentResources).
+        // falls back gracefully instead of failing. The count is also size-aware (the M-press
+        // crash's fix, 2026-12-16): the dual-4K span's back buffer is wider than the driver's
+        // multisample ceiling, so the span asks for 0 and MonoGame rebuilds the swap chain (the
+        // description change is what triggers the rebuild - GraphicsDevice.DirectX:
+        // CreateSizeDependentResources); the device-resident resources survive either way.
         _graphics.PreparingDeviceSettings += OnPreparingDeviceSettings;
 
         Window.Title = "AirCombat  -  Windows cockpit";
@@ -133,11 +136,26 @@ internal sealed class CockpitGame : Game
         _vibration = new(_gamepad);
     }
 
-    /// <summary>The MSAA override (B2): the device settings event fires before every device
-    /// creation and reset, so the back buffer always asks for <see cref="MsaaSampleCount"/> x -
-    /// the device clamps the count to what the adapter supports (0 when it supports none).</summary>
-    private static void OnPreparingDeviceSettings(object? sender, PreparingDeviceSettingsEventArgs e) =>
-        e.GraphicsDeviceInformation.PresentationParameters.MultiSampleCount = MsaaSampleCount;
+    /// <summary>The MSAA override (B2 + the M-press crash's fix): the device settings event fires
+    /// before every device creation and reset, so the back buffer always asks for
+    /// <see cref="MsaaSampleCount"/> x - the device clamps the count to what the adapter supports
+    /// (0 when it supports none) - while the back buffer fits <see cref="MsaaMaxDimension"/> per
+    /// side, and 0 beyond it. The dual-4K TV span's back buffer (two 4K monitors unioned:
+    /// 7680x2160 physical, or the DPI-virtualized ~4388x1234 the unaware process sees at 175%
+    /// scaling) is wider than the ceiling drivers place on multisampled surfaces (4096 per side
+    /// in practice), and the swap chain refused the 4x resize at that size - E_INVALIDARG from
+    /// ResizeBuffers, captured in cockpit-crash.txt on 2026-12-16. Single-sampled, the same span
+    /// recreates fine, and MonoGame rebuilds the swap chain whenever the sample description
+    /// changes (GraphicsDevice.DirectX: CreateSizeDependentResources), so toggling back to
+    /// single-screen restores the 4x chain.</summary>
+    private static void OnPreparingDeviceSettings(object? sender, PreparingDeviceSettingsEventArgs e)
+    {
+        var parameters = e.GraphicsDeviceInformation.PresentationParameters;
+        parameters.MultiSampleCount =
+            parameters.BackBufferWidth <= MsaaMaxDimension && parameters.BackBufferHeight <= MsaaMaxDimension
+                ? MsaaSampleCount
+                : 0;
+    }
 
     protected override void Initialize()
     {
@@ -815,6 +833,12 @@ internal sealed class CockpitGame : Game
         }
         catch (Exception ex)
         {
+            // Stamp the span's ask into the state line first: the per-frame snapshot predates the
+            // press (it showed the single-screen back buffer), so the capture would not carry the
+            // dimensions that actually failed.
+            CrashCapture.StateLine =
+                $"tv-span: backbuffer={_graphics.PreferredBackBufferWidth}x{_graphics.PreferredBackBufferHeight} " +
+                $"window=({Window.Position.X},{Window.Position.Y}) borderless={Window.IsBorderless}";
             CrashCapture.Write(ex);
             _tvMode.Deactivate();
             _view3DEnabled = _view3DBeforeTv;
@@ -870,8 +894,10 @@ internal sealed class CockpitGame : Game
     /// the span's origin, sized to the bounding rectangle of both monitors - the back buffer's
     /// pixels then equal the virtual-desktop pixels the regions speak, so the draw routing maps
     /// region -> viewport -> region transform with no extra math. Windowed-mode ApplyChanges:
-    /// the swap chain resizes, the device-resident resources (vertex buffers, textures, the
-    /// batch, the effects) survive - no fullscreen transitions anywhere.
+    /// the swap chain resizes in place below <see cref="MsaaMaxDimension"/> and is rebuilt
+    /// single-sampled above it (the dual-4K span - see OnPreparingDeviceSettings); the
+    /// device-resident resources (vertex buffers, textures, the batch, the effects) survive -
+    /// no fullscreen transitions anywhere.
     /// </summary>
     private void ApplyTvLayout(CockpitLayout? layout)
     {
