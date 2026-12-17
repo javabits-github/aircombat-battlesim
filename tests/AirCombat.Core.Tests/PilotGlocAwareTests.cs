@@ -285,12 +285,13 @@ public class PilotGlocAwareTests
     public void The_G_Cap_Bounds_The_Command_To_The_Tolerance_Bank()
     {
         // Fresh (1 g, no exposure): the cap lifts - the raw P law converges to its pinned
-        // value (1.2 * 1.0 = 1.2 rad/s), far past the bound the active cap would put on it.
+        // value (1.2 * (1.0 - 2 deg) = 1.158 rad/s), far past the bound the active cap
+        // would put on it.
         var (pilot, _, shaper) = NewShapedPilot();
         var cmd = 0.0;
         for (var i = 0; i < 20; i++)
             pilot.TurnCommand = cmd = shaper.ShapeNavTurn(1.0, Dt);
-        Assert.Equal(Tuning.Pilot.NavTurnGain * 1.0, cmd, 9);
+        Assert.Equal(Tuning.Pilot.NavTurnGain * (1.0 - Tuning.Pilot.TurnDeadband), cmd, 9);
 
         // Headroom-active (the bank held at 7.5 g - within the 1.0 g margin of the 8.0 g
         // threshold): the tolerance is the carried load, and the command converges to the

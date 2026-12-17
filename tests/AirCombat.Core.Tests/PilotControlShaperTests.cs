@@ -46,12 +46,25 @@ public class PilotControlShaperTests
         Assert.Equal(0.0, shaper.ShapeNavTurn(-1.9 * Math.PI / 180.0, Dt), 9);
 
         // Just outside (2.1 degrees), on a fresh channel (the calls above left a
-        // derivative history): the P law commands - at a small error the raw P
-        // (1.2 * 0.0367 = 0.044 rad/s) is far below the slew cap, so the deadband
-        // boundary is exactly where the command resumes.
+        // derivative history): the continuous deadband acts on the error *beyond* the
+        // edge - 0.1 degrees = 0.001745 rad - so the command starts at zero and grows
+        // smoothly (1.2 * 0.001745 = 0.002094 rad/s), not at the old edge jump
+        // (1.2 * 2.1 degrees = 0.044 rad/s). The slew cap does not bind.
         var (_, _, shaper2) = NewShapedPilot();
+        var band = Tuning.Pilot.TurnDeadband;
         var justOutside = 2.1 * Math.PI / 180.0;
-        Assert.Equal(Tuning.Pilot.NavTurnGain * justOutside, shaper2.ShapeNavTurn(justOutside, Dt), 9);
+        Assert.Equal(Tuning.Pilot.NavTurnGain * (justOutside - band), shaper2.ShapeNavTurn(justOutside, Dt), 9);
+
+        // Continuity at the edge: exactly on the band the command is zero (the old law
+        // also returned zero inside; the fix is that crossing the edge no longer jumps).
+        var (_, _, shaper3) = NewShapedPilot();
+        Assert.Equal(0.0, shaper3.ShapeNavTurn(band, Dt), 9);
+        Assert.True(Math.Abs(shaper3.ShapeNavTurn(band + 1e-9, Dt)) < 1e-8);
+
+        // Symmetric on the negative edge.
+        var (_, _, shaper4) = NewShapedPilot();
+        Assert.Equal(-Tuning.Pilot.NavTurnGain * (justOutside - band),
+            shaper4.ShapeNavTurn(-justOutside, Dt), 9);
     }
 
     [Fact]
@@ -77,20 +90,22 @@ public class PilotControlShaperTests
         var (pilot, _, shaper) = NewShapedPilot();
 
         // A constant error: the derivative term is zero (the error is not moving), so
-        // the command converges to gain * error. The nav gain 1.2 at 0.5 rad -> 0.6.
+        // the command converges to gain * (error - deadband). The nav gain 1.2 at
+        // 0.5 rad -> 1.2 * (0.5 - 2 deg) = 0.558 rad/s.
         var err = 0.5;
+        var effective = err - Tuning.Pilot.TurnDeadband;
         var cmd = 0.0;
         for (var i = 0; i < 20; i++)
             pilot.TurnCommand = cmd = shaper.ShapeNavTurn(err, Dt); // the write-back NavigateTo does
-        Assert.Equal(Tuning.Pilot.NavTurnGain * err, cmd, 9);
+        Assert.Equal(Tuning.Pilot.NavTurnGain * effective, cmd, 9);
 
         // The evade channel on a fresh pilot: same law, its own gain (2.0 at 0.5 rad
-        // -> 1.0 rad/s).
+        // -> 2.0 * 0.465 = 0.930 rad/s).
         var (pilot2, _, shaper2) = NewShapedPilot();
         cmd = 0.0;
         for (var i = 0; i < 20; i++)
             pilot2.TurnCommand = cmd = shaper2.ShapeEvadeTurn(err, Dt);
-        Assert.Equal(Tuning.Pilot.EvadeTurnGain * err, cmd, 9);
+        Assert.Equal(Tuning.Pilot.EvadeTurnGain * effective, cmd, 9);
     }
 
     [Fact]
@@ -98,28 +113,29 @@ public class PilotControlShaperTests
     {
         var (pilot, _, shaper) = NewShapedPilot();
 
-        // Converge to a steady command (err 0.6 -> 1.2 * 0.6 = 0.72 rad/s), writing the
-        // command back so the slew window tracks the live command.
+        // Converge to a steady command (err 0.6 -> 1.2 * (0.6 - 2 deg) = 0.678 rad/s),
+        // writing the command back so the slew window tracks the live command.
+        var band = Tuning.Pilot.TurnDeadband;
         var cmd = 0.0;
         for (var i = 0; i < 20; i++)
             pilot.TurnCommand = cmd = shaper.ShapeNavTurn(0.6, Dt);
-        Assert.Equal(Tuning.Pilot.NavTurnGain * 0.6, cmd, 9); // 0.72
+        Assert.Equal(Tuning.Pilot.NavTurnGain * (0.6 - band), cmd, 9);
 
-        // The error starts closing (0.6 -> 0.58): the derivative term pulls the command
-        // down - the anticipation that stops the overshoot. 1.2 * 0.58 + 0.25 * (-0.2)
-        // = 0.646; the slew does not bind (the step is 0.074 < 0.6).
-        var closing = Tuning.Pilot.NavTurnGain * 0.58
+        // The error starts closing (0.6 -> 0.58): the effective error is beyond the
+        // deadband, so its rate is the raw rate (-0.02 / dt): the derivative term pulls
+        // the command down - the anticipation that stops the overshoot.
+        var closing = Tuning.Pilot.NavTurnGain * (0.58 - band)
                     + Tuning.Pilot.TurnDerivative * (-0.02 / Dt);
         cmd = shaper.ShapeNavTurn(0.58, Dt);
         Assert.Equal(closing, cmd, 9);
 
         // The error reverses and opens (0.58 -> 0.60): the derivative term pushes the
-        // command up - above the pure P (0.72 + 0.05 = 0.77).
-        var opening = Tuning.Pilot.NavTurnGain * 0.60
+        // command up - above the pure P for 0.60.
+        var opening = Tuning.Pilot.NavTurnGain * (0.60 - band)
                     + Tuning.Pilot.TurnDerivative * (0.02 / Dt);
         cmd = shaper.ShapeNavTurn(0.60, Dt);
         Assert.Equal(opening, cmd, 9);
-        Assert.True(opening > Tuning.Pilot.NavTurnGain * 0.60);
+        Assert.True(opening > Tuning.Pilot.NavTurnGain * (0.60 - band));
     }
 
     [Fact]
@@ -127,10 +143,12 @@ public class PilotControlShaperTests
     {
         var (_, _, shaper) = NewShapedPilot();
 
-        // The first call has no previous error: pure P, slew-limited from rest - a
-        // spurious derivative kick on tick one would be a whip of its own.
+        // The first call has no previous error: pure P on the error beyond the deadband,
+        // slew-limited from rest - a spurious derivative kick on tick one would be a whip
+        // of its own.
         var cmd = shaper.ShapeNavTurn(0.5, Dt);
-        Assert.Equal(Math.Min(Tuning.Pilot.NavTurnGain * 0.5, Tuning.Pilot.TurnSlewRate * Dt), cmd, 9);
+        var pureP = Tuning.Pilot.NavTurnGain * (0.5 - Tuning.Pilot.TurnDeadband);
+        Assert.Equal(Math.Min(pureP, Tuning.Pilot.TurnSlewRate * Dt), cmd, 9);
     }
 
     [Fact]
@@ -138,17 +156,17 @@ public class PilotControlShaperTests
     {
         var (pilot, _, shaper) = NewShapedPilot();
 
-        // The nav channel settles on err 0.6 (its derivative state: prevError 0.6).
+        // The nav channel settles on err 0.6 (its derivative state: effective 0.6 - band).
         for (var i = 0; i < 20; i++)
             pilot.TurnCommand = shaper.ShapeNavTurn(0.6, Dt);
 
-        // The evade channel's first call at err 0.5, slew window wide open: pure P at
-        // the evade gain (1.0 rad/s) - not damped by the nav channel's error history.
-        // If the two shared a previous error, the derivative term would read
-        // (0.5 - 0.6)/0.1 and pull the command to 0.75.
+        // The evade channel's first call at err 0.5, slew window wide open: pure P at the
+        // evade gain on the error beyond the deadband (2.0 * (0.5 - 2 deg) = 0.930 rad/s)
+        // - not damped by the nav channel's error history. If the two shared a previous
+        // error, the derivative term would read (effective difference)/0.1 and pull it down.
         pilot.TurnCommand = 0.5;
         var cmd = shaper.ShapeEvadeTurn(0.5, Dt);
-        Assert.Equal(Tuning.Pilot.EvadeTurnGain * 0.5, cmd, 9); // 1.0, not 0.75
+        Assert.Equal(Tuning.Pilot.EvadeTurnGain * (0.5 - Tuning.Pilot.TurnDeadband), cmd, 9);
     }
 
     // --- The slew cap -------------------------------------------------------------------

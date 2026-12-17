@@ -147,6 +147,25 @@ namespace AirCombat.Core.Tests;
 /// is deterministic, so any blackout is a regression that re-pins deliberately, not a drift
 /// to absorb. Lead jitter stays the coarse detector (the ceiling does not track the
 /// measurement). Re-pinned from the measurement per the rule (D3's authority).</para>
+/// <para>Re-pinned after the wag fix + the damage-agility fix (2026-12-17): the same window
+/// measures CRR 4.31, saturation 3.82%, throttle/AB toggles 5.01/min, state transitions
+/// 0.759/min, target switches 0.060/min, lead jitter 130,441 m/s, setpoint jitter 1,809 m/s,
+/// G-LOC 0.0/100 aircraft-min (867 aircraft-minutes). <b>The command channel's twitch is
+/// essentially gone</b>: the continuous deadband (the error beyond the band's edge, not the
+/// raw error) kills the bank-reversal limit cycle the old deadband edge fed — the wingman's
+/// pre-merge wag (one ~24° bank blip every ~7 s whenever the slot bearing crossed 2°) and
+/// the lead's post-contact wag (the raw track-velocity noise ~800 m/s RMS multiplied by
+/// tGo) — CRR falls 64% (12.05 → 4.31) and setpoint jitter falls 66% (5,282 → 1,809): the
+/// chased solution itself is now two-thirds smoother, the strongest single-axis improvement
+/// in the meter's history. Throttle/AB toggles fall 53% (10.60 → 5.01 — the smooth chase
+/// holds a steady power state). Saturation falls 22% (4.89 → 3.82). <b>Lead jitter rises
+/// 37,013 → 130,441</b> — the documented geometry-contamination path: the input-side raw
+/// arithmetic does not see the pilot's filters; it moves only when the battle geometry
+/// moves, and both fixes reshape the engagement (smoother intercepts fly longer BVR
+/// exposures, larger tGo amplifies the same track noise harder). The fine guard (setpoint
+/// jitter) is the signal; the coarse detector's ceiling re-pins per the G-LOC precedent
+/// (a measured loosening, documented cause). G-LOC holds at its true upper bound, 0.0.
+/// Re-pinned from the measurement per the rule (D3's authority).</para>
 /// </summary>
 public class PilotTwitchTests(ITestOutputHelper output)
 {
@@ -186,18 +205,18 @@ public class PilotTwitchTests(ITestOutputHelper output)
     /// headroom (the metrics are deterministic, so the ceiling is a true upper bound:
     /// a unit that improves the twitch stays under it, one that regresses it fails).
     /// See the class summary for the re-pin rule (measure, then pin; never by hand).
-    /// Current: the seeker acquisition-transient fix measurement — seeds 1000-1002, 8k
-    /// ticks each, 857 aircraft-minutes (measured 2026-12-16; the P0 baseline and the
-    /// P1/P2/P3/P4/P6/F2/F3 re-pins are in the class summary).</summary>
+    /// Current: the wag fix + damage-agility fix measurement — seeds 1000-1002, 8k
+    /// ticks each, 867 aircraft-minutes (measured 2026-12-17; the P0 baseline and the
+    /// P1/P2/P3/P4/P6/F2/F3/seeker-fix/G-moderation re-pins are in the class summary).</summary>
     private static class Ceilings
     {
-        public const double Crr = 12.7; // tightened: in-flight G moderation quiets the command channel (a maneuver no longer rides the rails to a blackout) - measured 12.05 (missile fix: 12.64, F2/F3: 13.16, P6: 12.62, P3: 12.04, P2: 29.79, P1: 32.29, P0: 58.28)
-        public const double SaturationPct = 5.2; // tightened: the G cap keeps the commanded bank off the MaxTurn rails - measured 4.89, nearly halved (missile fix: 9.24, F2/F3: 10.50, P3: 10.77, P2: 11.90, P1: 18.53, P0: 22.11)
-        public const double ThrottleAbTogglesPerMin = 11.2; // tightened: the calmer maneuver channel cycles power slightly less - measured 10.60 (missile fix: 11.06, F2/F3: 11.47, P6: 12.38, P3: 9.86, P2: 16.43, P1: 17.98, P0: 26.27)
-        public const double StateTransitionsPerMin = 0.79; // tightened: the G-capped defender starts/stops states a little less - measured 0.744 (missile fix: 0.779, F2/F3: 0.935, P6: 0.895, P3: 0.793, P2: 0.894, P1: 0.942, P0: 1.036)
-        public const double TargetSwitchesPerMin = 0.068; // held: the committed target stays stable - measured 0.064 (missile fix: 0.073, F2/F3: 0.095, P4: 0.073)
-        public const double LeadJitterRmsMs = 102_000.0; // measured 37,013 - well below the documented 55k-97k band (the input side is geometry-contaminated; class summary): a coarse regression detector, not the fine guard, so it does not track the measurement (missile fix: 49,850, P3: 97,364, P2: 38,190, P1: 78,233, P0: 90,006)
-        public const double SetpointJitterRmsMs = 5_600.0; // tightened: the chased solution stays as smooth as it was - the G cap does not make the chase jumpier - measured 5,282 (missile fix: 6,491, F2/F3: 6,464, P3: 8,399)
+        public const double Crr = 4.5; // tightened: the wag fix's continuous deadband + geometric closing kill the bank-reversal limit cycle the old deadband edge fed - measured 4.31 (G moderation: 12.05, missile fix: 12.64, F2/F3: 13.16, P6: 12.62, P3: 12.04, P2: 29.79, P1: 32.29, P0: 58.28)
+        public const double SaturationPct = 4.0; // tightened: the smooth setpoint chase keeps the commanded bank off the MaxTurn rails - measured 3.82 (G moderation: 4.89, missile fix: 9.24, F2/F3: 10.50, P3: 10.77, P2: 11.90, P1: 18.53, P0: 22.11)
+        public const double ThrottleAbTogglesPerMin = 5.3; // tightened: the smooth chase holds a steady power state instead of cycling the range boundaries - measured 5.01 (G moderation: 10.60, missile fix: 11.06, F2/F3: 11.47, P6: 12.38, P3: 9.86, P2: 16.43, P1: 17.98, P0: 26.27)
+        public const double StateTransitionsPerMin = 0.79; // held: the smooth chase starts/stops states no more than the G-capped one - measured 0.759 (G moderation: 0.744, missile fix: 0.779, F2/F3: 0.935, P6: 0.895, P3: 0.793, P2: 0.894, P1: 0.942, P0: 1.036)
+        public const double TargetSwitchesPerMin = 0.068; // held: the committed target stays stable - measured 0.060 (G moderation: 0.064, missile fix: 0.073, F2/F3: 0.095, P4: 0.073)
+        public const double LeadJitterRmsMs = 137_000.0; // re-pinned (loosened): the wag + damage fixes reshape the engagement geometry (smoother intercepts fly longer BVR exposures, larger tGo), and the raw lead arithmetic amplifies the same track noise harder - the input side is geometry-contaminated (class summary); the fine guard (setpoint jitter) fell 66% in the same window - measured 130,441 (G moderation: 37,013, missile fix: 49,850, P3: 97,364, P2: 38,190, P1: 78,233, P0: 90,006)
+        public const double SetpointJitterRmsMs = 1_900.0; // tightened: the wag fix's velocity low-pass + geometric closing smooth the chased solution itself - measured 1,809, a 66% fall (G moderation: 5,282, missile fix: 6,491, F2/F3: 6,464, P3: 8,399)
         public const double GlocPer100AircraftMin = 0.0; // tightened to the true upper bound: in-flight G moderation ends the over-G blackouts in this window - the maneuver G cap keeps the commanded bank inside the pilot's tolerance, so the exposure clock never fills to a blackout - measured 0.00 (0 blackouts over 839 aircraft-min; missile fix: 21.11, F2/F3: 28.97, P6: 23.56, P3: 51.35, P2: 57.5, P1: 53.8, P0: 54.1). The metric is deterministic, so any blackout is a regression that re-pins deliberately.
     }
 }

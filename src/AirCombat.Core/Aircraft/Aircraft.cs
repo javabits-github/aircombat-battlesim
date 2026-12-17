@@ -279,14 +279,42 @@ public sealed class Aircraft : IEntity
     // assigned after the ctor body runs, so it cannot be read here).
 
     /// <summary>
-    /// Effective max G after damage: the structural channel (<see cref="Integrity"/>,
-    /// the 0.45-floor ramp it has always carried) times the flight-controls channel
-    /// (I1 - damaged control runs / hydraulics cost authority on the same 0.5-floor
-    /// ramp as the sensor suite; lost controls crash the jet outright, so the floor is
-    /// all a wounded-control jet ever sees). 1.0 x 1.0 = unchanged for an undamaged one.
+    /// The airframe's damage-limited maneuvering authority (0..1): the structural
+    /// channel (<see cref="Integrity"/>, the 0.45-floor ramp it has always carried)
+    /// times the flight-controls channel (I1 - damaged control runs / hydraulics cost
+    /// authority on the same 0.5-floor ramp as the sensor suite; lost controls crash the
+    /// jet outright, so the floor is all a wounded-control jet ever sees). 1.0 for an
+    /// undamaged airframe. Shared by <see cref="EffectiveMaxG"/> (the limit load), the
+    /// hard-G transient ceiling (<see cref="HardMaxG"/>), and the flight model's roll /
+    /// bank-response limits so structural and control damage degrade the whole maneuver
+    /// envelope, not just the sustained G limit.
+    /// </summary>
+    public double DamageManeuverFactor =>
+        (0.45 + 0.55 * Integrity) * (0.5 + 0.5 * Math.Max(0.0, Subsystems.FlightControls));
+
+    /// <summary>
+    /// Effective max G after damage: the structural and controls damage factor times the
+    /// airframe's design limit (<see cref="AircraftModel.MaxG"/>). 1.0 x 1.0 = unchanged
+    /// for an undamaged one.
     /// </summary>
     public double EffectiveMaxG =>
-        Model.MaxG * (0.45 + 0.55 * Integrity) * (0.5 + 0.5 * Math.Max(0.0, Subsystems.FlightControls));
+        Model.MaxG * DamageManeuverFactor;
+
+    /// <summary>
+    /// The hard (transient) G ceiling after damage: the airframe's pristine hard ceiling
+    /// (<c>min(MaxG x 1.8, 13)</c>, the shared <c>DefenderProfile</c> skeleton) scaled by
+    /// the damage factor <i>squared</i> - structural/control damage erodes both the limit
+    /// load and the transient margin above it (an intact airframe's 1.8x buffer assumes
+    /// intact structure; a badly damaged one no longer has that reserve). The old
+    /// <c>min(EffectiveMaxG x 1.8, 13)</c> let a 20%-integrity jet still pull ~9 g (the
+    /// factor cancelled against the fixed 13 g cap), so damaged jets kept evading missiles
+    /// like pristine ones. Floors at 1 g (level flight remains possible; a wrecked airframe
+    /// simply cannot maneuver). Matches <see cref="FlightModel.Step"/>'s bank law.
+    /// </summary>
+    public double HardMaxG =>
+        Math.Max(1.0,
+            Math.Min(Model.MaxG * DefenderProfile.HardGFactor, DefenderProfile.StructuralGCap)
+            * DamageManeuverFactor * DamageManeuverFactor);
 
     /// <summary>
     /// Effective sensor-suite reach after damage (T4.3c): a wounded airframe's radar,
@@ -394,9 +422,10 @@ public sealed class Aircraft : IEntity
     /// sustained limit, bought with excess energy - capped at the hard G-limit and the
     /// wing's lift capacity (the AoA limit, T4.2c): below the corner speed for that
     /// load the wing cannot hold it. Faster than the sustained rate but bleeds speed and
-    /// altitude hard (see <see cref="FlightModel.Step"/>). The shared hard-bank skeleton
-    /// (<see cref="DefenderProfile.HardBankTurnRate"/>, B1) - the same formula the
-    /// no-escape gate's defender model uses for its F-pole check.
+    /// altitude hard (see <see cref="FlightModel.Step"/>). It uses the live
+    /// <see cref="HardMaxG"/> limit (the pristine hard ceiling eroded by damage) through
+    /// the shared <see cref="DefenderProfile.HardBank"/> skeleton, so the pilot's F-pole
+    /// decision reads the same limit the flight model enforces.
     /// </summary>
     public double InstantaneousTurnRate
     {
@@ -404,7 +433,11 @@ public sealed class Aircraft : IEntity
         {
             var (q, _, _) = TurnInputs();
             var liftCap = FlightModel.LiftLimit(Model, q, Mass);
-            return DefenderProfile.HardBankTurnRate(Airspeed, EffectiveMaxG, liftCap);
+            // The live hard-G limit is <see cref="HardMaxG"/>: the pristine ceiling scaled
+            // by the squared damage factor (the same bank law <see cref="FlightModel.Step"/>
+            // resolves), capped by the wing's lift capacity.
+            var load = Math.Min(HardMaxG, liftCap);
+            return FlightModel.G * Math.Tan(DefenderProfile.HardBank(load)) / Math.Max(1.0, Airspeed);
         }
     }
 
@@ -416,7 +449,7 @@ public sealed class Aircraft : IEntity
             var v = Math.Max(1.0, Airspeed);
             var (q, _, _) = TurnInputs();
             var liftCap = FlightModel.LiftLimit(Model, q, Mass);
-            var load = DefenderProfile.HardLoadFactor(EffectiveMaxG, liftCap);
+            var load = Math.Min(HardMaxG, liftCap);
             return v * v / (FlightModel.G * Math.Tan(DefenderProfile.HardBank(load)));
         }
     }

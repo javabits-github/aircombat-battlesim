@@ -84,6 +84,10 @@ public class TuningRegistryTests
         // pre-P3 solution was the raw arithmetic, recomputed from the noisy estimates
         // every tick. Editing it re-runs the validation matrix and re-pins the golden.
         Assert.Equal(0.75, Tuning.Pilot.InterceptTau);
+        // The L3 residual fix (2026-12-17): the second-stage target-velocity low-pass
+        // (the lead's velocity input) - a new model value chosen from the residual-wag
+        // sweep (tau 15-90). Editing it re-runs the validation matrix and re-pins.
+        Assert.Equal(60.0, Tuning.Pilot.InterceptVelocityTau);
     }
 
     [Fact]

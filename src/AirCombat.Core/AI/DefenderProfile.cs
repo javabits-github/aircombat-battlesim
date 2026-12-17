@@ -26,14 +26,16 @@ namespace AirCombat.Core.AI;
 ///
 /// <para><b>Known residual gaps (measured, deliberately not closed here).</b> The live
 /// <c>Aircraft.InstantaneousTurnRate</c> caps its hard bank at the wing's lift capacity
-/// (the AoA limit, T4.2c); the gate's <c>MissileKinematics.DefenderTurnRate</c> - now the
-/// same skeleton via <see cref="HardBankTurnRate"/> with no lift cap - does not, so the
-/// gate's defender turn is slightly optimistic at low dynamic pressure. Closing that gap
-/// would change the gate's verdicts (a deliberate model change: re-pin the cross-check,
-/// re-run the validation matrix), so it waits for a decision. And
+/// (the AoA limit, T4.2c) and at the airframe's damage-scaled <c>HardMaxG</c>; the gate's
+/// <c>MissileKinematics.DefenderTurnRate</c> - the same skeleton via
+/// <see cref="HardBankTurnRate"/> with no lift cap and the gate's pristine representative
+/// airframe - does not, so the gate's defender turn is slightly optimistic at low dynamic
+/// pressure. Closing that gap would change the gate's verdicts (a deliberate model change:
+/// re-pin the cross-check, re-run the validation matrix), so it waits for a decision. And
 /// <see cref="FlightModel"/>'s own hard-G bank inside <c>Step</c> is the <i>realization</i>
 /// side of the same skeleton (the physics both sides sit on), not a policy consumer - it
-/// stays in the flight model.</para>
+/// stays in the flight model, and it reads the airframe's own <c>HardMaxG</c> (which is
+/// exactly <see cref="HardLoadFactor"/> for an intact airframe and erodes with damage).</para>
 /// </summary>
 public static class DefenderProfile
 {
@@ -122,13 +124,14 @@ public static class DefenderProfile
 
     /// <summary>
     /// The instantaneous (hard-G-limited) turn rate (rad/s) at a speed and G limit: the
-    /// shared skeleton behind the live F-pole comparison. The gate's
+    /// shared skeleton behind the F-pole comparison. The gate's
     /// <c>MissileKinematics.DefenderTurnRate</c> calls it with its representative max G and
-    /// no lift cap; <c>Aircraft.InstantaneousTurnRate</c> calls it with the airframe's
-    /// effective max G capped at the wing's lift capacity (<paramref name="liftCap"/>).
-    /// The F-pole rule: the defender can out-turn the missile when its rate exceeds the
-    /// missile's - then it turns (notch/break); when it cannot, it escapes with energy
-    /// instead (the extension dive).
+    /// no lift cap; the live <c>Aircraft.InstantaneousTurnRate</c> reads the same
+    /// <see cref="HardBank"/> skeleton directly over its damage-scaled <c>HardMaxG</c>
+    /// (capped at the wing's lift capacity) so the pilot and flight model agree under
+    /// damage too. The F-pole rule: the defender can out-turn the missile when its rate
+    /// exceeds the missile's - then it turns (notch/break); when it cannot, it escapes
+    /// with energy instead (the extension dive).
     /// </summary>
     public static double HardBankTurnRate(double speed, double maxG, double liftCap = double.MaxValue)
     {

@@ -421,11 +421,17 @@ public sealed class Pilot
     // this cleans the solution derived from it - the lead arithmetic amplifies the
     // residual noise at BVR ranges (the meter's lead jitter: 38 km/s RMS after P2), so
     // the intercept point and the closing speed each close dt/(tau+dt) of the innovation
-    // per tick. The first call and every target switch seed the raw solution (a target
-    // switch is a decision, not a twitch - the meter's own rule). No RNG.
+    // per tick. The first call and every target switch reset to pure pursuit (target
+    // velocity filter zeroed) - a target switch is a decision, not a twitch. No RNG.
     private Vec3 _interceptFiltered;
     private double _closingFiltered;
     private int? _interceptTargetId;
+    // The intercept target-velocity low-pass (the L3 residual fix): the track filter's
+    // velocity estimate is noise-dominated at BVR (the white sensor error divided by the
+    // 0.1 s fix gap), and the lead term multiplies it by tGo. This second first-order
+    // stage - seeded at zero on the first call / target switch, like the solution -
+    // cuts the lead's velocity jitter before the lead arithmetic sees it. No RNG.
+    private Vec3 _interceptTargetVelocity;
     // The battle tick of the last computed setpoint - the twitch meter samples the
     // filtered point only on the tick it was computed (a stale sample would measure
     // the pilot's memory, not its chase). Stamped from UpdateBody's sim.
@@ -2474,28 +2480,64 @@ public sealed class Pilot
     /// cref="Tuning.Pilot.InterceptTau"/>). The track filter cleans the estimate; this
     /// cleans the solution derived from it - the lead arithmetic amplifies the residual
     /// estimate noise at BVR ranges (the meter's lead jitter: 38 km/s RMS after P1+P2).
-    /// The first call and every target switch seed the raw solution: a target switch is
-    /// a decision, not a twitch (the meter's own rule), and the pilot should not drag
-    /// across a geometry change it chose. Internal (not private) so the law's arithmetic
-    /// is unit-testable in isolation; the two steering call sites are the production
-    /// path.</para>
+    /// The target velocity the lead reads has its own first-order low-pass (<see
+    /// cref="Tuning.Pilot.InterceptVelocityTau"/>, the wag fix): the track's
+    /// fresh-acquisition velocity is noise-dominated, and the lead term multiplies it by
+    /// tGo. The first call and every target switch reset both filters to pure pursuit
+    /// (zero target velocity, closing from own velocity): a target switch is a decision,
+    /// not a twitch (the meter's own rule), and the pilot should not drag across a
+    /// geometry change it chose. The closing speed is the geometric range rate -
+    /// <c>dot(ownVel - targetVel, lineOfSight)</c>, floored at 100 m/s - so a target on
+    /// a collision course produces a setpoint straight down the nose. Internal (not
+    /// private) so the law's arithmetic is unit-testable in isolation; the two steering
+    /// call sites are the production path.</para>
     /// </summary>
     internal Vec3 InterceptPoint(Contact c, double dt)
     {
         var a = Aircraft;
         var dist = (c.EstimatedPosition - a.Pos).Length;
-        var closing = Math.Max(100, a.Speed + c.EstimatedVelocity.Length * 0.5);
+
+        // The closing speed comes from the actual geometry: the rate the range
+        // shrinks is the own-minus-target velocity projected on the line of sight.
+        // The old proxy (own speed + half the target's) was a head-on guess; it put
+        // the setpoint off the aircraft's own nose even when the two were exactly on
+        // a collision course, so the aim point drifted with the geometry and the
+        // pilot chased it. The geometric closing makes the solution self-consistent
+        // (a collision-course target yields a setpoint straight down the nose).
+        static double Closing(Aircraft a, Vec3 targetPos, Vec3 targetVel)
+        {
+            var line = targetPos - a.Pos;
+            var len = line.Length;
+            if (len < 1e-6) return 100.0;
+            return Math.Max(100.0, Vec3.Dot(a.Velocity - targetVel, line) / len);
+        }
 
         if (_interceptTargetId != c.TargetId)
         {
-            // First call or target switch: seed the raw solution (no transient - the
-            // filter's memory belongs to the old target).
-            _closingFiltered = closing;
-            _interceptFiltered = c.EstimatedPosition + c.EstimatedVelocity * (dist / closing);
+            // First call or target switch: start from pure pursuit (zero target
+            // velocity) - the track's freshly-acquired velocity is noise-dominated
+            // (the innovation over a single 0.1 s fix gap), and seeding the lead with
+            // it throws the aim point tens of kilometres off the nose for the filter's
+            // whole memory. The low-pass then builds the lead smoothly.
+            _interceptTargetVelocity = Vec3.Zero;
+            _closingFiltered = Closing(a, c.EstimatedPosition, _interceptTargetVelocity);
+            _interceptFiltered = c.EstimatedPosition +
+                _interceptTargetVelocity * (dist / _closingFiltered);
             _interceptTargetId = c.TargetId;
         }
         else
         {
+            // The lead's velocity input rides its own low-pass (the L3 residual fix):
+            // the track filter's velocity estimate still carries ~800 m/s RMS of
+            // white-noise jitter at BVR (the 0.1 s measurement error divided by the fix
+            // gap), and the lead term multiplies it by tGo. Filtering the velocity
+            // before the arithmetic - rather than only the solution after it - cuts
+            // the lead's jitter at its source (the solution low-pass below cannot
+            // remove a slow drift the velocity noise induces).
+            var velAlpha = dt / (Tuning.Pilot.InterceptVelocityTau + dt);
+            _interceptTargetVelocity += velAlpha * (c.EstimatedVelocity - _interceptTargetVelocity);
+            var closing = Closing(a, c.EstimatedPosition, _interceptTargetVelocity);
+
             // The first-order law (the P1 precedent): each step closes dt/(τ+dt) of the
             // innovation - the same convergence at any cadence. The closing speed is
             // filtered too (its noise rides tGo: the lead offset is velocity * tGo, and
@@ -2507,7 +2549,7 @@ public sealed class Pilot
             _closingFiltered += alpha * (closing - _closingFiltered);
             var tGo = dist / Math.Max(100, _closingFiltered);
             _interceptFiltered += alpha *
-                ((c.EstimatedPosition + c.EstimatedVelocity * tGo) - _interceptFiltered);
+                ((c.EstimatedPosition + _interceptTargetVelocity * tGo) - _interceptFiltered);
         }
 
         LastInterceptPoint = _interceptFiltered;

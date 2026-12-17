@@ -428,6 +428,15 @@ public class SubsystemDamageTests
 
         Assert.Equal(healthy.Model.MaxG, healthy.EffectiveMaxG, 9); // 1.0 x 1.0: unchanged
         Assert.Equal(healthy.EffectiveMaxG * 0.75, wounded.EffectiveMaxG, 6); // x (0.5 + 0.5 x 0.5)
+
+        // The live hard-G ceiling and instantaneous turn rate follow the same damage
+        // factor (squared, for the transient margin), so the pilot's F-pole decision and
+        // the flight model agree that the wounded controls cannot pull the pristine bank.
+        var controlsFactor = 0.5 + 0.5 * 0.5; // 0.75
+        Assert.Equal(healthy.HardMaxG, Math.Min(healthy.Model.MaxG * 1.8, 13.0), 9);
+        Assert.Equal(healthy.HardMaxG * controlsFactor * controlsFactor, wounded.HardMaxG, 6);
+        Assert.True(wounded.InstantaneousTurnRate < healthy.InstantaneousTurnRate,
+            "damaged flight controls must lower the instantaneous turn rate");
     }
 
     // --- The pilot-injury penalties (G and SA) -----------------------------------------

@@ -151,9 +151,10 @@ internal static class PilotTwitchMeter
                         s.LastTargetId = ttid;
                     }
 
-                    // Lead jitter: the harness-side intercept point (the same
-                    // formula as Pilot.InterceptPoint, off the public contact
-                    // estimates), sampled while the target is held continuously.
+                    // Lead jitter: the harness-side raw lead arithmetic (the pre-P3
+                    // solution, own speed + half target speed, off the public contact
+                    // estimates), sampled while the target is held continuously. It
+                    // measures the input-side noise, not the pilot's filtered chase.
                     if (p.TargetId is int tid)
                     {
                         var contact = a.Contacts.FirstOrDefault(c => c.TargetId == tid);
@@ -248,12 +249,13 @@ internal static class PilotTwitchMeter
             GlocPer100AircraftMin: aircraftMinutes > 0 ? 100.0 * gloc / aircraftMinutes : 0.0);
     }
 
-    /// <summary>The harness-side intercept point — the raw lead arithmetic (the
-    /// pre-P3 <c>Pilot.InterceptPoint</c> solution) rebuilt from the public contact
-    /// estimates: the <i>input</i>-side symptom — how much the lead computation
-    /// amplifies the track's residual noise. P3's low-pass lives in the pilot, so this
-    /// reconstruction does not see it; the setpoint-jitter metric below measures the
-    /// <i>output</i> side (the setpoint the controller actually chases).</summary>
+    /// <summary>The harness-side raw lead arithmetic (the pre-P3
+    /// <c>Pilot.InterceptPoint</c> solution) rebuilt from the public contact estimates:
+    /// the <i>input</i>-side symptom — how much the raw lead computation amplifies the
+    /// track's residual noise. The pilot's low-passes (solution and target velocity) live
+    /// in the pilot, so this reconstruction does not see them; the setpoint-jitter metric
+    /// below measures the <i>output</i> side (the setpoint the controller actually
+    /// chases).</summary>
     private static Vec3 LeadPoint(Contact c, Aircraft a)
     {
         var dist = (c.EstimatedPosition - a.Pos).Length;

@@ -230,7 +230,10 @@ public static class Tuning
         /// The heading-error deadband (rad): <b>2°</b>. Below it the pilot holds heading
         /// (no command) - the last degree of error is sensor/track residual, not a real
         /// bearing to correct, and chasing it is exactly the sub-degree chatter the
-        /// meter's reversal count measures.
+        /// meter's reversal count measures. The law is continuous at the band's edge
+        /// (the wag fix, 2026-12-17): the P and D terms act on the error <i>beyond</i>
+        /// the edge (<c>sign(err) * max(0, |err| - TurnDeadband)</c>), so crossing the
+        /// edge no longer jumps the command from zero to <c>gain * deadband</c>.
         /// </summary>
         public const double TurnDeadband = 2.0 * Math.PI / 180.0;
 
@@ -305,10 +308,30 @@ public static class Tuning
         /// (0.1/0.85 ~= 0.118 at the 0.1 s cadence) - the same first-order law as the
         /// track filter (<see cref="Tracking.PositionTau"/>), one layer up: the track is
         /// the estimate, this is the solution derived from it. The first call and every
-        /// target switch seed the raw solution (a target switch is a decision, not a
-        /// twitch - the meter's own rule); within a continuous hold the low-pass runs.
+        /// target switch seed the solution at pure pursuit (target velocity filter zeroed;
+        /// a target switch is a decision, not a twitch - the meter's own rule); within a
+        /// continuous hold the low-pass runs.
         /// </summary>
         public const double InterceptTau = 0.75;
+
+        /// <summary>
+        /// The intercept target-velocity low-pass time constant (s): <b>60.0</b> - the
+        /// second-stage filter on the contact velocity the lead arithmetic reads. The
+        /// shared <see cref="Sensors.Track"/> filter's velocity estimate still leaves
+        /// ~800 m/s RMS of white-noise jitter at BVR (radar position error ~1.4 km
+        /// re-drawn every 0.1 s fix); the lead term multiplies that noise by tGo (tens
+        /// of seconds), so the raw solution swings tens of kilometres per tick.
+        /// <see cref="InterceptTau"/> smooths the solution after the fact, not the
+        /// estimate it is built on: a second first-order stage on the target velocity -
+        /// seeded at zero on the first call / target switch like the solution itself -
+        /// cuts the lead jitter before the arithmetic. The value is the measured upper
+        /// end of the residual-wag sweep (τ 15-90 across five seeds: the lead's post-
+        /// contact bank reversals fall from ~44/min to ~1.5-2.7/min at 60 s); the zero
+        /// seed keeps the transient pure pursuit while the filter builds the lead. A
+        /// *new* model value; editing it re-runs the validation matrix and re-pins the
+        /// golden.
+        /// </summary>
+        public const double InterceptVelocityTau = 60.0;
 
         // --- Pilot smoothing P6: G-aware flight -----------------------------------------
         // The G side of the same root (the G-LOC probe: 96% of the over-threshold load is

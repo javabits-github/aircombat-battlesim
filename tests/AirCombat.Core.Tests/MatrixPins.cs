@@ -92,43 +92,52 @@ internal static class MatrixPins
         {
             // F-16 vs MiG-29 (BVR), the T3.4(d2) canary matchup.
             [(FullSeeds, CanonicalEngagements.F16vMig29.Name)] = new(
-                // Re-derived 2026-12-16 for the in-flight G moderation + the mission-kill
-                // accounting fix (the golden moved; the trajectories reshuffled, and the
-                // accounting fix reclassifies every mission-kill shot from a Kill to a Hit -
-                // the I1 design the shot records now keep). The guard set turns over: the
-                // R-27's Pk trip RETIRES - 0/623, the accounting fix reclassifying its
-                // mission kills as Hits (Pk 0 lands inside its [0, 0.003191] band, the 0
-                // floor the dead-weapon guard's duty) and its damaging hits keeping the
-                // dead-weapon guard silent - and three trips open BELOW their floors: the
-                // AIM-9X's 0.03333 (18/540), the gun's 0.00192 (212/110457 - the same
-                // reclassification on the gun's mission-kill rounds), and the R-73's 0.01316
-                // (3/228). A lower, honest Pk across the board is the accounting fix's direct
-                // consequence (a mission kill is a crash, not a credited shoot-down); the
-                // bands predate that correction, so mid-epoch the pins carry the trips and
-                // the bands stay put (re-centering on the honest Pk is the epoch boundary's
-                // job). Re-derived from this run's found set (never hand-edited).
-                Guards: ["Pk (AIM-9X)", "Pk (gun)", "Pk (R-73)"],
-                // The anchor set grows 3 -> 5. The AIM-120D anchor RE-OPENS (0.08863, 85/959 -
-                // the accounting fix drops its Pk ~17% as its mission kills become Hits, under
-                // the 0.1 floor; it was CLOSED at 0.10629 at the seeker fix's re-derivation),
-                // and the convergence-bound TTFK anchor trips (394.4 s in [400, 1200] - 1.4%
-                // under the ~280 km closing-speed floor, the G-capped merges reshuffling the
-                // first-kill timing). The AIM-9X (0.03333), R-27 (0/623), and R-73 (0.01316)
-                // anchors stay below the 0.1 floor (decision point 2's known-gap canaries -
-                // the expired-short energy budget + the terminal Pk roll are the limiters).
-                // Re-derived from this run's found set (never hand-edited).
+                // Re-derived 2026-12-17 for the wag fix + the damage-agility fix (the golden
+                // moved; the trajectories reshuffle). The guard set grows THREE -> FIVE: the
+                // Blue kill rate opens under its floor (2.13 in [2.544, 3.816] - the reshuffle's
+                // net effect, the damage fix's eroded evasion and the wag fix's smoother
+                // intercepts reshaping who dies when and which kills are credited), and the
+                // R-27's Pk opens over its dead-weapon ceiling - the leg's headline transition:
+                // the wag fix's smoother intercepts hold the launch geometry longer and the
+                // damage fix's eroded evasion lets the SARH fly its full envelope, giving the
+                // R-27 its first 100-seed kills (0.01176, 9/765, over the [0, 0.00319] ceiling
+                // the accounting fix had left it at Pk 0) - the dead-weapon guard's duty is
+                // "fired, never damaged," and nine kills silence it, its zero-floor band now the
+                // trip. The three standing trips hold below their floors: the AIM-9X's 0.03083
+                // (16/519), the gun's 0.00184 (131/71149 - the accounting fix's
+                // reclassification), and the R-73's 0.01338 (7/523). The bands predate these
+                // corrections, so mid-epoch the pins carry the trips and the bands stay put
+                // (re-centering on the honest Pk is the epoch boundary's job). Re-derived from
+                // this run's found set (never hand-edited).
+                Guards: ["Blue kill rate", "Pk (AIM-9X)", "Pk (R-27)", "Pk (R-73)", "Pk (gun)"],
+                // The anchor set shrinks 5 -> 3: the AIM-120D anchor RE-CLOSES (0.1069, 96/898 -
+                // the reshuffle lifts its Pk ~20% off the 0.08863 the accounting fix had dropped
+                // it to, back over the 0.1 floor it re-opened under) and the convergence-bound
+                // TTFK anchor RE-CLOSES (449.8 s in [400, 1200] - the reshuffle stretches the
+                // first exchange off the 394.4 s the G-capped merges had pulled it to, back over
+                // the ~280 km closing-speed floor). The AIM-9X (0.03083), R-27 (0.01176), and
+                // R-73 (0.01338) anchors stay below the 0.1 floor (decision point 2's known-gap
+                // canaries - the expired-short energy budget + the terminal Pk roll are the
+                // limiters). Re-derived from this run's found set (never hand-edited).
                 Anchors:
                 [
-                    "Anchor Pk (AIM-120D)",
                     "Anchor Pk (AIM-9X)",
                     "Anchor Pk (R-27)",
                     "Anchor Pk (R-73)",
-                    "Anchor median time-to-first-kill",
                 ]),
 
             // Spitfire Mk IX vs Bf 109 G-6 (WWII dogfight), guns only.
             [(FullSeeds, CanonicalEngagements.SpitfirevBf109.Name)] = new(
-                Guards: [],
+                // Re-derived 2026-12-17 for the wag fix + the damage-agility fix (the golden
+                // moved; the leg's trajectories reshuffle). The guard set opens ONE trip - the
+                // Red kill rate's 3.02 kills/battle lands over its [1.912, 2.868] ceiling (the
+                // smoother flying - the wag fix's straighter approaches, the damage fix's eroded
+                // evasion - reshapes the props' dogfight's energy trades and the tally climbs;
+                // the band predates this correction, so mid-epoch the pin carries the trip and
+                // the band stays put - re-centering is the epoch boundary's job). Re-derived from
+                // this run's found set (never hand-edited).
+                Guards: ["Red kill rate"],
+                // The anchor set is UNCHANGED at this re-derivation (re-measured, not assumed).
                 // Re-derived 2026-12-16 for the in-flight G moderation + the mission-kill
                 // accounting fix: the guard set stays EMPTY, but the anchor set gains the gun
                 // Pk - 0.0017 (607/357632, ~589 rounds/kill), grazing the 0.00167 published
@@ -146,23 +155,24 @@ internal static class MatrixPins
 
             // F-22 vs Su-35S (stealth BVR).
             [(FullSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
-                // Re-derived 2026-12-16 for the in-flight G moderation + the mission-kill
-                // accounting fix (the golden moved; the trajectories reshuffled, and the
-                // accounting fix reclassifies mission-kill shots from Kills to Hits). The
-                // guard set opens FIVE trips - the accounting fix's honest-lower Pk + kill
-                // tally dominating: the Blue kill rate's 2.83 kills/battle lands under its
-                // [3.528, 5.292] floor (the mission kills Blue's weapons land are crashes
-                // now, not credited shoot-downs, so the per-battle kill tally drops), and
-                // four Pk trips - the R-77's 0.02973 (39/1312) and the AIM-9X's 0.03877
-                // (24/619) and the gun's 0.00167 (146/87437) under their floors, the R-73's
-                // 0.0179 (14/782) over its 0.01548 ceiling (a low-count quantity the
-                // reshuffled merge's scatter moves up). The bands predate the accounting
-                // fix's correction, so mid-epoch the pins carry the trips and the bands stay
-                // put (re-centering on the honest Pk is the epoch boundary's job). The anchor
-                // set is unchanged (AIM-9X, R-73, R-77 - the slice's AIM-9X stays under the
-                // 0.1 floor, R-73 / R-77 the standing known-gap canaries). Re-derived from
-                // this run's found set (never hand-edited).
-                Guards: ["Blue kill rate", "Pk (AIM-9X)", "Pk (gun)", "Pk (R-73)", "Pk (R-77)"],
+                // Re-derived 2026-12-17 for the wag fix + the damage-agility fix (the golden
+                // moved; the trajectories reshuffle). The guard set narrows FIVE -> THREE: the
+                // AIM-9X and R-77 guards RETIRE - their Pks (0.03877 and 0.02973 under their
+                // floors at the 2026-12-16 re-derivation) land back inside their bands at this
+                // cadence, the reshuffle's net effect (the damage fix's eroded evasion and the
+                // wag fix's longer launch geometry both lift a missile's odds once it is away,
+                // reversing the accounting fix's drop). Three trips remain: the Blue kill rate's
+                // 2.92 kills/battle still under its [3.528, 5.292] floor (up from 2.83 - the
+                // damage fix's more-lethal damaged Su-35s land on Blue's side of the ledger too
+                // - but still under), the gun's 0.0017 (113/66342) still under its floor (the
+                // accounting fix's reclassification, as before), and the R-73's 0.00822 (6/730)
+                // now under its [0.01032, 0.01548] floor - it flipped from over-ceiling (0.0179)
+                // at the 2026-12-16 re-derivation, a low-count quantity the reshuffle moves down.
+                // The bands predate these corrections, so mid-epoch the pins carry the trips and
+                // the bands stay put (re-centering on the honest Pk is the epoch boundary's job).
+                // The anchor set is unchanged (AIM-9X, R-73, R-77 - re-measured, not assumed).
+                // Re-derived from this run's found set (never hand-edited).
+                Guards: ["Blue kill rate", "Pk (gun)", "Pk (R-73)"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",
@@ -230,22 +240,36 @@ internal static class MatrixPins
             // arc's epoch boundary (F2/F3 + the close) re-derives them again - the entries
             // below are that boundary's 20-seed re-derivation.
             [(PrSubsetSeeds, CanonicalEngagements.F16vMig29.Name)] = new(
-                // Re-derived 2026-12-16 for the in-flight G moderation + the mission-kill
-                // accounting fix (the golden moved; the leg's trajectories reshuffled, and the
-                // accounting fix reclassifies every mission-kill shot from a Kill to a Hit).
-                // The guard set gains the gun's Pk - the accounting fix's direct consequence:
-                // a gun round crossing the pilot / flight-controls subsystem is a mission kill
-                // (a crash), no longer credited to the gun's Pk as a shoot-down (the I1 design
-                // the shot records now keep), so the gun's 0.00165 (40/24237) lands under its
-                // [0.00245, 0.00367] floor. The R-73's Pk climbs to 0.03509 (2/57) - 53% over
-                // its 0.022857 ceiling (the reshuffled merges fire 67 fewer R-73s at two kills;
-                // a low-count quantity the slice's scatter moves). The R-27's dead weapon holds:
-                // 123 shots (the arc's 161 - the G-capped merges fire fewer), still 0 damaging
-                // hits. The anchor set is unchanged: the three known-gap canaries stay put (the
-                // anchor check rides the published ranges, which the band re-derivation does not
-                // move). Mid-epoch: the pins carry the trips, the bands stay put. Re-derived from
-                // this run's found set (never hand-edited).
-                Guards: ["Dead weapon (R-27)", "Pk (gun)", "Pk (R-73)"],
+                // Re-derived 2026-12-17 for the wag fix + the damage-agility fix (the golden
+                // moved; the leg's trajectories reshuffle). The guard set turns over on four of
+                // five entries: the <b>R-27's dead-weapon guard retires</b> - the reshuffled
+                // battle (the wag fix's smoother intercepts hold the launch geometry longer,
+                // the damage fix's eroded evasion lets the SARH fly its full envelope) gives
+                // the R-27 its first subset kills, 2/156 = 0.01282 - but that Pk now sits over
+                // its [0, 0.00319] ceiling, so the leg trades the guard for a band trip (the
+                // dead-weapon guard's duty is "fired, never damaged"; two kills silence it, the
+                // band's zero floor - the dead-weapon guard's own duty made a band - now fails).
+                // The <b>Blue kill rate trips under its floor</b> (2.05 in [2.544, 3.816] - the
+                // reshuffle's net effect: the damage fix's more-lethal damaged jets land on both
+                // sides, and the slice's 20-battle scatter moves the tally). The <b>AIM-9X opens
+                // below its floor</b> (0.01163, 1/86 in [0.04375, 0.06563] - a low-count
+                // quantity the reshuffled merge's scatter drops). The <b>R-73 falls to zero</b>
+                // (0/118 in [0.01524, 0.02286] - the slice fires 61 more R-73s than the prior
+                // re-derivation's 57 and none kills; the prior 0.03509's two kills were the
+                // scatter). The <b>gun's trip holds</b> (0.00212, 27/12755 in [0.00245,
+                // 0.00367] - the accounting fix's mission-kill reclassification, as before). The
+                // anchor set is unchanged: the three known-gap canaries stay put (the anchor
+                // check rides the published ranges, which the band re-derivation does not move).
+                // Mid-epoch: the pins carry the trips, the bands stay put. Re-derived from this
+                // run's found set (never hand-edited).
+                Guards:
+                [
+                    "Blue kill rate",
+                    "Pk (AIM-9X)",
+                    "Pk (R-27)",
+                    "Pk (R-73)",
+                    "Pk (gun)",
+                ],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",
@@ -254,39 +278,51 @@ internal static class MatrixPins
                 ]),
 
             [(PrSubsetSeeds, CanonicalEngagements.SpitfirevBf109.Name)] = new(
-                // Re-derived 2026-12-16 for the in-flight G moderation + the mission-kill
-                // accounting fix: the guard set gains the TTFK - the median time-to-first-kill
-                // drops to 44.1 s, under its [44.88, 67.32] floor (the G-capped merges ease the
-                // props' first exchanges - neither side pulls to a blackout - and the accounting
-                // fix reclassifies the gun's mission-kill rounds from Kills to Hits, so the first
-                // *credited* kill lands on a different round than before). The anchor set is
-                // unchanged - the TTFK known-gap canary (decision point 2) rides the published
-                // 1-minute floor, which the band re-derivation does not move. Mid-epoch: the pin
-                // carries the trip. Re-derived from this run's found set (never hand-edited).
-                // (Prior: pilot-smoothing epoch, 20 seeds - the guard set went EMPTY, the TTFK
-                // the leg's one known-gap anchor; re-measured at the flight-behavior arc
-                // boundary, unchanged.)
-                Guards: ["Median time-to-first-kill"],
+                // Re-derived 2026-12-17 for the wag fix + the damage-agility fix: the guard set
+                // trades - the <b>TTFK guard retires</b> (the median time-to-first-kill climbs
+                // back inside its [44.88, 67.32] band: the wag fix's continuous deadband stops
+                // the props' first exchanges from cycling the command rails, so the first
+                // credited kill lands on a later, calmer round than the prior re-derivation's
+                // 44.1 s), and the <b>Red kill rate opens over its ceiling</b> (3.1 in
+                // [1.912, 2.868] - the smoother flying reshapes the dogfight's energy trades:
+                // the Bf 109's guns get cleaner firing passes on the wag fix's straighter
+                // Spitfire approaches, and the slice's 20-battle scatter moves the tally up).
+                // The anchor set is unchanged - the TTFK known-gap canary (decision point 2)
+                // rides the published 1-minute floor, which the band re-derivation does not
+                // move. Mid-epoch: the pin carries the trip. Re-derived from this run's found
+                // set (never hand-edited). (Prior: 2026-12-16 - the TTFK guard's 44.1 s trip;
+                // pilot-smoothing epoch - the guard set EMPTY.)
+                Guards: ["Red kill rate"],
                 Anchors: ["Anchor median time-to-first-kill"]),
 
             [(PrSubsetSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
-                // Re-derived 2026-12-16 for the in-flight G moderation + the mission-kill
-                // accounting fix (the golden moved; the leg's trajectories reshuffled, and the
-                // accounting fix reclassifies mission-kill shots from Kills to Hits). The guard
-                // set turns over again: the R-77's subset residual RETIRES (its slice climbs back
-                // inside its floor), and three trips open - the Blue kill rate's 3.3 lands under
-                // its [3.528, 5.292] floor (the accounting fix's direct consequence: the mission
-                // kills Blue's weapons land are crashes now, not credited shoot-downs, so the
-                // per-battle kill tally drops), the gun's 0.00201 (36/17931) under its
-                // [0.00227, 0.00341] floor (the same reclassification on the gun), and the R-73's
-                // 0.02069 (3/145) - 34% over its 0.015477 ceiling (a low-count quantity the
-                // reshuffled merge's scatter moves up). The AIM-9X's 0.0458 (6/131) stays under
-                // its 0.056057 floor (the prior trip persists). A fifth of the sample on 2-6-kill
-                // quantities, the scatter in both directions - the nightly run is the authority.
-                // The anchor set is unchanged (AIM-9X, R-73, R-77): the slice's AIM-9X stays under
-                // the 0.1 floor and R-73 / R-77 are the unchanged known-gap canaries. Re-derived
-                // from this run's found set (never hand-edited).
-                Guards: ["Blue kill rate", "Pk (AIM-9X)", "Pk (gun)", "Pk (R-73)"],
+                // Re-derived 2026-12-17 for the wag fix + the damage-agility fix (the golden
+                // moved; the leg's trajectories reshuffle). The guard set turns over on three of
+                // six entries: the <b>R-73's trip retires</b> (its slice climbs back inside its
+                // band - the prior 0.02069's over-ceiling was the scatter), the <b>TTFK opens
+                // over its ceiling</b> (516.3 s in [327.36, 491.04] - the reshuffled merge's
+                // first kill lands later: the wag fix's smoother intercepts and the damage
+                // fix's eroded evasion stretch the first exchange), the <b>R-77 opens below its
+                // floor</b> (0.02469, 6/243 in [0.03619, 0.05428] - the prior re-derivation's
+                // retired residual returns on the reshuffled slice). The three standing trips
+                // hold: the <b>Blue kill rate</b> under its floor (2.75 in [3.528, 5.292] -
+                // deeper than the prior 3.3: the damage fix's more-lethal damaged Su-35s land
+                // on Blue's side of the ledger too, and the slice's tally drops further), the
+                // <b>AIM-9X</b> under its floor (0.02581, 4/155 in [0.05606, 0.08409]), the
+                // <b>gun</b> under its floor (0.00223, 26/11665 in [0.00227, 0.00341] - the
+                // accounting fix's reclassification, now within 2% of the edge). A fifth of the
+                // sample on 4-6-kill quantities, the scatter in both directions - the nightly run
+                // is the authority. The anchor set is unchanged (AIM-9X, R-73, R-77): the slice's
+                // AIM-9X stays under the 0.1 floor and R-73 / R-77 are the unchanged known-gap
+                // canaries. Re-derived from this run's found set (never hand-edited).
+                Guards:
+                [
+                    "Blue kill rate",
+                    "Median time-to-first-kill",
+                    "Pk (AIM-9X)",
+                    "Pk (R-77)",
+                    "Pk (gun)",
+                ],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",

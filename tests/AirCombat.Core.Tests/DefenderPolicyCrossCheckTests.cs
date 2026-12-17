@@ -292,21 +292,36 @@ public class DefenderPolicyCrossCheckTests
     /// three (AIM-120D head-on 25 km, AIM-120D tail 25 km - now a Kill, still reached -,
     /// AIM-9X head-on 10 km); the one optimistic beam chase (AIM-120D beam 10 km, the
     /// documented PN-law 90° conversion failure) stands.
+    /// Re-pinned 2026-12-17 for the wag fix (the continuous deadband on the effective error
+    /// + the geometric closing speed + the second-stage intercept-velocity low-pass seeded
+    /// at zero): the weapons-dry defender's navigation and evade commands now fly the
+    /// smoothed laws, so the live fly-outs move. Six rows change shape/outcome:
+    /// AIM-120D tail 25 km Kill -> Miss (the smoothed evasion reshapes the shot: maxima 7935->6819 m, vΔ 130->168 m/s);
+    /// AIM-9X head-on 10 km Miss -> Hit and head-on 25 km OutOfEnergy -> Kill (the smoothed
+    /// evasions let the fuzes fire); AIM-9X tail 10/25 km drift in count (n 20->15, 14->10)
+    /// with new maxima; the AIM-120D beam 10 km maxima widen (33064->39172 m). Every gate
+    /// verdict is unchanged - the gate reads the launch geometry, not the tracks - and the
+    /// agreement count moves 8/12 -> 7/12: the AIM-120D tail 25 km row rejoins the
+    /// conservative side (the gate refuses a shot the fly-out reaches); the two AIM-9X
+    /// head-on rows stay reached (so their no-escape mismatch stands). The conservative set
+    /// grows back to three (AIM-120D tail 25 km, AIM-9X head-on 10 km, AIM-9X head-on 25 km)
+    /// plus the one optimistic beam chase (AIM-120D beam 10 km). Re-derived from this run's
+    /// measured output (never hand-edited).
     /// </summary>
     private static readonly string[] ExpectedBaseline =
     [
-        "AIM-120D head-on 10km gate=intercept live=Miss reached=True first=Notch n=1 max=(1927m,30m/s,68m)",
-        "AIM-120D head-on 25km gate=no-escape live=Miss reached=True first=Notch n=1 max=(6396m,58m/s,572m)",
-        "AIM-120D tail 10km gate=intercept live=Miss reached=True first=LagDisplacementRoll n=2 max=(957m,33m/s,84m)",
-        "AIM-120D tail 25km gate=no-escape live=Kill reached=True first=Notch n=1 max=(7935m,130m/s,541m)",
-        "AIM-120D beam 10km gate=intercept live=OutOfEnergy reached=False first=none n=0 max=(33064m,123m/s,1111m)",
-        "AIM-120D beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(47781m,120m/s,1058m)",
-        "AIM-9X head-on 10km gate=no-escape live=Miss reached=True first=DefensiveSpiral n=1 max=(3960m,53m/s,560m)",
-        "AIM-9X head-on 25km gate=no-escape live=OutOfEnergy reached=False first=Break n=11 max=(15026m,74m/s,983m)",
-        "AIM-9X tail 10km gate=no-escape live=OutOfEnergy reached=False first=LagDisplacementRoll n=20 max=(23015m,111m/s,817m)",
-        "AIM-9X tail 25km gate=no-escape live=OutOfEnergy reached=False first=DefensiveSpiral n=14 max=(11827m,122m/s,761m)",
-        "AIM-9X beam 10km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(18353m,105m/s,1189m)",
-        "AIM-9X beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(18423m,116m/s,1055m)",
+        "AIM-120D head-on 10km gate=intercept live=Miss reached=True first=Notch n=1 max=(1760m,19m/s,6m)",
+        "AIM-120D head-on 25km gate=no-escape live=Miss reached=True first=Notch n=1 max=(6674m,16m/s,735m)",
+        "AIM-120D tail 10km gate=intercept live=Miss reached=True first=LagDisplacementRoll n=2 max=(3056m,23m/s,65m)",
+        "AIM-120D tail 25km gate=no-escape live=Miss reached=True first=Notch n=1 max=(6819m,168m/s,1120m)",
+        "AIM-120D beam 10km gate=intercept live=OutOfEnergy reached=False first=none n=0 max=(39172m,74m/s,1056m)",
+        "AIM-120D beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(47717m,111m/s,1158m)",
+        "AIM-9X head-on 10km gate=no-escape live=Hit reached=True first=DefensiveSpiral n=1 max=(3995m,40m/s,491m)",
+        "AIM-9X head-on 25km gate=no-escape live=Kill reached=True first=DefensiveSpiral n=1 max=(11112m,19m/s,1161m)",
+        "AIM-9X tail 10km gate=no-escape live=OutOfEnergy reached=False first=LagDisplacementRoll n=15 max=(7719m,56m/s,1030m)",
+        "AIM-9X tail 25km gate=no-escape live=OutOfEnergy reached=False first=DefensiveSpiral n=10 max=(14401m,122m/s,1122m)",
+        "AIM-9X beam 10km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(19007m,51m/s,1090m)",
+        "AIM-9X beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(18331m,104m/s,1222m)",
     ];
 
     private sealed record Telemetry(double Time, Vec3 Pos, double Speed);

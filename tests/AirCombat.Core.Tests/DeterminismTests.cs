@@ -359,8 +359,30 @@ public class DeterminismTests
     /// golden-neutral by construction: it changes only the shot records' classification -
     /// the event stream (the Kill / Crash events fire unchanged) and the durable state are
     /// untouched, and no RNG draw moves.</para>
+    /// <para>Re-pinned 2026-12-17 for the wag fix + the damage-agility fix (two user
+    /// reports, one commit). <b>The wag fix:</b> the shaper's deadband is now continuous at
+    /// the band's edge (the P and D terms act on the error <i>beyond</i> the edge, so
+    /// crossing it no longer jumps the command from zero to gain*deadband - the wingman's
+    /// pre-merge station-bearing wag), the intercept's closing speed is the geometric range
+    /// rate (the old own-speed + half-target proxy put the setpoint off the nose on a
+    /// collision course), and the lead's target-velocity input rides its own low-pass
+    /// (<see cref="Tuning.Pilot.InterceptVelocityTau"/>, seeded at zero - the raw track
+    /// velocity's ~800 m/s RMS noise multiplied by tGo was the lead's post-contact wag).
+    /// <b>The damage-agility fix:</b> the roll rate and the bank-response lag ride the
+    /// airframe's damage factor (<see cref="Aircraft.DamageManeuverFactor"/>), and the hard
+    /// G ceiling is the pristine hard ceiling scaled by the damage factor <i>squared</i>
+    /// (<see cref="Aircraft.HardMaxG"/> - the old min(EffectiveMaxG*1.8, 13) let a 20%-
+    /// integrity jet still pull ~9 g, evading like pristine); <see
+    /// cref="Aircraft.InstantaneousTurnRate"/> reads the same eroded ceiling, so the
+    /// pilot's F-pole decision degrades with damage too. Every steering command, every
+    /// bank resolution, every engagement changes - the command stream, the event log, and
+    /// the end state all move. Both changes are intended (the two user reports) and
+    /// deterministic - pure arithmetic over existing state, no new RNG draws - and the
+    /// same-seed determinism canary still passes - so the new golden is the correct pin.
+    /// The twitch meter's window measures CRR 12.05 -> 4.31 and setpoint jitter 5,282 ->
+    /// 1,809 m/s on it.</para>
     /// </summary>
-    private const string ModernBattleGolden = "a45910393c04bf2fc8c5354cbe0e7484e87eccc1a526af29fb86af8ab3168c11";
+    private const string ModernBattleGolden = "a9e70b36a6dae24575de8305d112caed64a83e3ac57443fb4040f4c87b2036da";
 
     [Fact]
     [Trait("Category", "Slow")]

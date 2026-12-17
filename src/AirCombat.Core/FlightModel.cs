@@ -264,7 +264,11 @@ public static class FlightModel
         // When the pilot is not actively rolling, a stability augmentation rights the
         // airframe back to wings level, so a maneuver that ends inverted (a split S) does
         // not leave normal navigation permanently flipped.
-        var maxRollRate = Math.Min(5.0, 1.0 + v / 100.0); // rad/s, ~230°/s at 300 m/s
+        var damageFactor = a.DamageManeuverFactor;
+        // The roll rate and the bank-response lag both ride the airframe's damage factor
+        // (structural + flight controls): a damaged jet rolls and changes bank much more
+        // sluggishly, so it cannot snap its wings into a defensive break as quickly.
+        var maxRollRate = Math.Min(5.0, 1.0 + v / 100.0) * damageFactor; // rad/s, ~230°/s at 300 m/s pristine
         if (Math.Abs(rollCommand) < 0.05)
         {
             a.RollAttitude = MathUtil.WrapAngle(a.RollAttitude * Math.Exp(-dt * 1.5));
@@ -301,7 +305,7 @@ public static class FlightModel
         // below (∝ n^2) is what pays for it - an instantaneous turn bleeds hard.
         var requestedBank = Math.Atan2(turnCommand * v, G);
         var hasExcessEnergy = a.Afterburner || a.ClimbRate > 5 || v > m.MaxSpeed * 0.6;
-        var hardG = Math.Min(a.EffectiveMaxG * 1.8, 13.0);
+        var hardG = a.HardMaxG;
         var nInst = Math.Min(hardG, LiftLimit(m, q, a.Mass));
         var bankLimit = (Math.Abs(requestedBank) > maxBank && hasExcessEnergy)
             ? Math.Acos(1.0 / Math.Max(1.01, nInst))
@@ -326,7 +330,10 @@ public static class FlightModel
         // the battle outcome is preserved. (An amplitude-dependent tau was tried and
         // rejected - it damped the fine maneuver adjustments as well as the wag and
         // shifted the outcome far more.)
-        const double bankLagTau = 0.15; // s
+        // The bank-response lag also stretches under damage (inverse of the damage
+        // factor, floored at 0.25 so it cannot blow up): a wounded jet's wings respond
+        // more slowly to every bank command, not just the large roll-rate-capped ones.
+        var bankLagTau = 0.15 / Math.Clamp(damageFactor, 0.25, 1.0); // s
         var maxBankStep = maxRollRate * dt;
         var bankStep = (targetBank - a.Bank) * (1.0 - Math.Exp(-dt / bankLagTau));
         a.Bank = a.Bank + MathUtil.Clamp(bankStep, -maxBankStep, maxBankStep);

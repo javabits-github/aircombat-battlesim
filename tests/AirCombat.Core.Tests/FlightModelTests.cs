@@ -289,7 +289,7 @@ public class FlightModelTests
         // 130 m/s stall) the lift limit binds: the rate is lower than a pure G-limit
         // would allow.
         var a = NewAircraft(speed: 150, alt: 5_000);
-        var hardG = Math.Min(a.EffectiveMaxG * 1.8, 13.0);
+        var hardG = a.HardMaxG;
         var gLimitedRate = FlightModel.G * Math.Tan(Math.Acos(1.0 / Math.Max(1.01, hardG)))
             / Math.Max(1.0, a.Airspeed);
         Assert.True(a.InstantaneousTurnRate < gLimitedRate,
@@ -454,6 +454,62 @@ public class FlightModelTests
         // 0.5 s the faster airframe rolls ~2 rad vs ~1.5 rad (both under π, no wrap).
         Assert.True(fast.RollAttitude > slow.RollAttitude,
             $"Expected the faster airframe to roll further ({fast.RollAttitude:F2} vs {slow.RollAttitude:F2})");
+    }
+
+    [Fact]
+    public void Damage_Degrades_The_Roll_Rate_The_Bank_Lag_And_The_Hard_G_Ceiling()
+    {
+        // The damage-agility fix (2026-12-17): a damaged airframe is slower to roll and
+        // slower to change bank, and its transient G ceiling no longer cancels against the
+        // 13 g cap. The Fencer's MaxG is 8 -> de facto pristine hard ceiling min(14.4, 13)
+        // = 13 g; at 40% integrity the structural factor is 0.45 + 0.55*0.4 = 0.67, so the
+        // hard ceiling is 13 * 0.67^2 = 5.836 g (not the old ~8.7 g).
+        var healthy = NewAircraft(speed: 300, alt: 5_000);
+        var wounded = NewAircraft(speed: 300, alt: 5_000, integrity: 0.4);
+        var factor = 0.45 + 0.55 * 0.4;
+        Assert.Equal(factor, wounded.DamageManeuverFactor, 9);
+        Assert.Equal(13.0, healthy.HardMaxG, 9);
+        Assert.Equal(13.0 * factor * factor, wounded.HardMaxG, 9);
+        Assert.True(wounded.EffectiveMaxG < healthy.EffectiveMaxG,
+            "damage must lower the sustained G limit too");
+
+        // Roll attitude: a roll command beyond the cap integrates at maxRollRate * dt; the
+        // wounded jet caps at 0.67x the roll rate, so in 0.5 s it rolls ~0.67x as far.
+        var healthyRoll = NewAircraft(speed: 300);
+        var woundedRoll = NewAircraft(speed: 300, integrity: 0.4);
+        Step(healthyRoll, 5, roll: 5.0);
+        Step(woundedRoll, 5, roll: 5.0);
+        Assert.InRange(woundedRoll.RollAttitude / healthyRoll.RollAttitude, 0.64, 0.70);
+
+        // Bank response: under a hard turn the damaged jet's bank climbs slower (both the
+        // longer lag and the smaller roll-rate cap bind) and settles well below the
+        // pristine bank. High speed + afterburner keeps hasExcessEnergy true so the hard
+        // G ceiling is the bank limit.
+        var healthyTurn = NewAircraft(speed: 350, alt: 5_000, ab: true);
+        var woundedTurn = NewAircraft(speed: 350, alt: 5_000, ab: true, integrity: 0.4);
+        Step(healthyTurn, 3, turn: 10.0);
+        Step(woundedTurn, 3, turn: 10.0);
+        Assert.True(woundedTurn.Bank < healthyTurn.Bank,
+            $"the damaged airframe must bank slower: {woundedTurn.Bank:F2} vs {healthyTurn.Bank:F2} rad");
+
+        // Settle both on the hard-turn command: the damaged jet stays at or below its
+        // HardMaxG (5.836 g), nowhere near the pristine 13 g ceiling.
+        Step(healthyTurn, 40, turn: 10.0);
+        Step(woundedTurn, 40, turn: 10.0);
+        var woundedLoad = 1.0 / Math.Cos(woundedTurn.Bank);
+        Assert.True(woundedLoad <= woundedTurn.HardMaxG + 1e-3,
+            $"the damaged jet pulled {woundedLoad:F2} g past its {woundedTurn.HardMaxG:F2} g ceiling");
+        Assert.True(1.0 / Math.Cos(healthyTurn.Bank) > woundedLoad + 1.0,
+            "the damaged hard-turn bank should stay well below the pristine one");
+
+        // Speed: the same throttle also settles slower when damaged (the thrust damage
+        // ramp and increased drag were already there; this pins the "flies slower" side).
+        var healthyFast = NewAircraft(speed: 300, alt: 5_000, throttle: 1.0);
+        var woundedFast = NewAircraft(speed: 300, alt: 5_000, throttle: 1.0, integrity: 0.4);
+        Step(healthyFast, 100, turn: 0);
+        Step(woundedFast, 100, turn: 0);
+        Assert.True(woundedFast.Airspeed < healthyFast.Airspeed - 10.0,
+            $"the damaged jet should fly slower: {woundedFast.Airspeed:F1} vs {healthyFast.Airspeed:F1} m/s");
     }
 
     [Fact]

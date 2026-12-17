@@ -90,23 +90,35 @@ internal sealed class PilotControlShaper
     private double Shape(double err, double dt, double gain, ref double prevError)
     {
         // Deadband: inside it the error is track/sensor residual, not a bearing to
-        // correct - hold heading. The previous error still updates, so leaving the
-        // deadband does not fire a spurious derivative kick from a stale error.
-        if (Math.Abs(err) < Tuning.Pilot.TurnDeadband)
+        // correct - hold heading. The law is continuous at the band's edge: the
+        // proportional and derivative terms act on the error *beyond* the edge
+        // (sign(err) * max(0, |err| - deadband)), so the command starts at zero and
+        // grows smoothly from there. The pre-fix law fed the raw error into P, jumping
+        // the command from 0 to gain*deadband the tick the error crossed the edge
+        // (0.042 rad/s -> a ~55 degree bank step at cruise): a bang-bang limit cycle
+        // wherever a setpoint bearing naturally sits at the boundary - the wingman's
+        // station-bearing wag before the merge (the formation slot's lateral offset
+        // subtends ~2 degrees at long range, right on the edge). The previous
+        // effective error still updates (to zero inside the band), so re-entering or
+        // leaving the band does not fire a stale derivative kick.
+        var band = Tuning.Pilot.TurnDeadband;
+        var beyond = Math.Abs(err) - band;
+        if (beyond <= 0.0)
         {
-            prevError = err;
+            prevError = 0.0;
             return CapForG(Slew(0.0, dt));
         }
 
-        var command = gain * err;
+        var effective = Math.Sign(err) * beyond;
+        var command = gain * effective;
 
         // Derivative damping: the error rate (rad/s) times the gain (s) is the command's
         // damping term (rad/s). A converging error (rate negative) pulls the command down
         // - the anticipation that stops the overshoot; the limit cycle's killer. The first
         // call has no previous error: pure P, no kick.
         if (!double.IsNaN(prevError))
-            command += Tuning.Pilot.TurnDerivative * (err - prevError) / dt;
-        prevError = err;
+            command += Tuning.Pilot.TurnDerivative * (effective - prevError) / dt;
+        prevError = effective;
 
         return CapForG(Slew(command, dt));
     }
