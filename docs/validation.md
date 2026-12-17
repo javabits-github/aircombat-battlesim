@@ -1115,6 +1115,31 @@ the pins carry the trips. The measured figures above are the flight-behavior arc
 baseline; the full mid-epoch record is in [validation-history.md](validation-history.md)'s
 acquisition-transient section.)*
 
+*(2026-12-16, mid-epoch update, second unit: the residual G-LOC fix (in-flight G moderation —
+the BFM maneuver's turn command now rides the shaper's G-tolerance cap) + the mission-kill
+accounting fix (a pilot/flight-controls loss records as a Hit, not a credited Kill shoot-down —
+the I1 design the shot records now keep; pre-existing since I1, surfaced by the G-LOC work's
+reshuffle) — re-derived both cadences' pins again. The guard sets turn over on four of the five
+legs: F16vMig29's R-27 trip **retires** (the accounting fix reclassifies its mission kills as
+Hits — Pk 0/623 lands inside its [0, 0.003191] band) while three trips open **below** their
+floors (AIM-9X 0.03333, gun 0.00192, R-73 0.01316 — the honest-lower Pk: a mission kill is a
+crash, not a shoot-down); F22vSu35 opens **five** trips (the Blue kill rate included — the
+credited tally drops); the naval leg turns **fully clean at the subset** (both marginal trips
+retire, the SAM anchor re-closes) but gains the ship SAM's Pk trip at nightly (0.05873, 4% over
+its ceiling) with the anchor re-opening there too (3% over the published 0.057); the WWII leg's
+guards stay empty but the gun Pk anchor grazes the published ceiling by 1.6% (~589 rounds/kill —
+the G-capped merges make the props fight gun-efficient). The F-16's AIM-120D anchor **re-opens**
+(0.08863 — the accounting fix drops its Pk ~17%) and its TTFK anchor trips (394.4 s, 1.4% under
+the closing-speed floor — the G-capped merges reshuffle the first-kill timing). The SEAD leg is
+byte-identical at both cadences. The bands hold — mid-epoch, the pins carry the trips. **The
+mutation check's zero-motor assertion re-derives with the unit**: the G-capped geometry closes
+the point-blank launch window the dead-weapon guard needs (measured: HEAD fires 18 coasting
+missiles at 100 seeds and all four guards trip; this tree fires none — the envelope collapses
+below the 500 m arming floor), so the assertion now accepts missile-specific evidence in either
+shape (a never-fired Pk check or a dead-weapon guard); the mutated matrix still fails 7 checks,
+so the harness still detects the regression. The full mid-epoch record is in
+[validation-history.md](validation-history.md)'s residual-G-LOC section.)*
+
 Timing on a dev machine (re-measured 2026-12-15 at the pilot-smoothing epoch): the five
 100-seed matrices take 29m 7s serial in test mode (the I2-era figure: 32m 26s), and the
 `--validate` fast path runs the same five in 5m 36s — the naval leg 2m 18s, the F-22 leg
@@ -1197,8 +1222,14 @@ its lead-point mirror as a launch filter, but the motor feeds both).
 the T4.3(d) baseline and bands — the full tables are in
 [validation-history.md](validation-history.md)). The Tier-4 exit re-derived the bands
 (W6), and the exact failure set moves with the bands — the assertions are band-agnostic
-by design: the zero motor must collapse the matrix (every missile expires OutOfEnergy;
-the dead-weapon guard fires on all four catalog missiles in each BVR leg), the halved
+by design: the zero motor must collapse the matrix and leave **missile-specific evidence**
+in the failed set, in either of two shapes (re-derived 2026-12-16, the residual-G-LOC
+epoch): a **never-fired Pk check** (the launch envelope collapsed below the warhead-arming
+floor — the shape the G-bounded maneuver geometry produces; at that epoch's measurement the
+zero-motor run launches nothing and fails 7 checks, four of them never-fired Pks) or a
+**dead-weapon guard** (it fired but never damaged a target — the historical T4.3(d) shape:
+all four catalog missiles fired point-blank shots, none ever damaged, at that baseline).
+Between them every dead-motor shape is caught, as the geometry moves. The halved
 motor must fail at least one Pk or kill-rate check in each leg (the test asserts the
 failure *shape*, not an exact set, so it tracks the re-derivation). The guns-only WWII
 dogfight stays byte-identical under both mutations (no missiles fly there).
@@ -1206,9 +1237,11 @@ dogfight stays byte-identical under both mutations (no missiles fly there).
 Two design points: the run is **100 seeds** because at fewer seeds the *unmutated*
 matrix can fail on sampling noise (a low-kill weapon dropping to zero kills trips the
 dead-weapon guard), so "the matrix fails" would not discriminate; at 100 seeds the
-unmutated matrix passes every check (the guard is clean — the `OutcomeDistributionTests`
-canary pins that, the SEAD leg's AGM-88E overkill exemption included), so a failure of the
-mutated run is attributable to the mutation. And the mutation is **data-level** through the same catalog
+unmutated matrix's failing set is measured and pinned (`MatrixPins`, both cadences —
+mid-epoch it is no longer empty on all legs, but this check's own engagement at this
+cadence carries no dead-weapon guard and no never-fired Pk in its pinned set), so a
+mutated run's missile-specific evidence is attributable to the mutation. And the mutation
+is **data-level** through the same catalog
 seam `--validate` uses, so the check exercises the real runner end to end.
 
 ## Eyeball checks (TacView)

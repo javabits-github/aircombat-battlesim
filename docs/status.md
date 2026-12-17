@@ -40,7 +40,12 @@
 > P6's `df14dcf9…`), and the flight-behavior arc's close (F2/F3 — evasion realism: the
 > F-pole selector reads the stub's own exit threshold + the pilot-level flap guard + the
 > climb-authority gate on the energy-climb selections; behavior-changing — the golden
-> re-pinned to `078082f1…` and both cadences' pins re-derived from measurement).
+> re-pinned to `078082f1…` and both cadences' pins re-derived from measurement), and the
+> residual G-LOC fix + the mission-kill accounting fix (2026-12-16 — in-flight G moderation:
+> the BFM maneuver's turn command rides the G-tolerance cap; the mission-kill record follows
+> the outcome kind — a pilot/flight-controls loss is a Hit, not a credited Kill;
+> behavior-changing — the golden re-pinned to `a4591039…` and both cadences' pins re-derived
+> mid-epoch from measurement).
 
 ## What this is
 
@@ -187,6 +192,39 @@ decision).
   arithmetic, hand-computed) + `TuningRegistryTests`. The manual seam, the BFM
   layer's minimums, the safety overrides, the landing flare, the loiter, the
   refuel track, and the unconscious level flight are untouched (principle 4).
+- **In-flight G moderation (the residual G-LOC fix, landed 2026-12-16).** P6's G cap
+  governed the shaped command paths, but the BFM maneuver channel was the one writer
+  that bypassed it (principle 4: the gate shaped a maneuver's *entry*; `StepManeuver`
+  wrote the BFM law's turn command straight through) — and the residual epidemic lived
+  there: post-P6 blackouts were maneuver-dominated (the tracer split of the
+  22.0/100 aircraft-min baseline: CombatSpread 55.4% + Wingover 29.6% of all
+  blackouts), each maneuver riding the 13 g instantaneous ceiling (~2× the 7–9 g
+  threshold) for its whole committed window. The fix: `PilotControlShaper.CapManeuverTurn`
+  bounds the maneuver's turn command by the same G-tolerance cap (`CapForG`), gated by
+  the same moderation line — the BFM law is untouched, the deadband/gain/slew shaping
+  stays off (a physiological limit, not smoothing), and below the line a single hard pull
+  still flies free. Measured: blackouts **314 → 0** (the tracer's seeds 1000–1004),
+  maneuver max G 13.00 → 9.11, the twitch meter's G-LOC axis 21.11 → **0.00**/100
+  aircraft-min with saturation 9.24 → 4.89 — every axis improved or holding; the G-LOC
+  ceiling pins to its true upper bound (0.0 — deterministic, so any blackout is a
+  regression). **Principle 4's amendment:** the G cap now reaches the maneuver's *output*
+  command (the "never alters a maneuver once flying" clause reverses for this cap alone —
+  the law and the entry gating are untouched); documented as the post-epoch follow-up in
+  pilot-smoothing-plan.md. The golden moves (`0d9478ef…` → `a4591039…`); mid-epoch, both
+  cadences' pins carry the trips (the mission-kill accounting fix below rides the same
+  commit).
+- **The mission-kill accounting fix (landed 2026-12-16 — pre-existing since I1).** A hit
+  that destroys a jet by losing its pilot / flight controls logs a `Crash` event (the I1
+  design — not credited to the weapon's Pk as a shoot-down), but the shot recorders
+  classified any jet-ending hit as a `Kill`, so the kill events and the kill records
+  diverged. The fix: `DamageOutcome` (None / Shootdown / MissionKill) — `Lethality`
+  returns the outcome kind and `Guns` / `MissileGuidance` record a Shootdown as `Kill`, a
+  mission kill or a wound as `Hit` (the ground / ship resolutions keep their bool
+  semantics). Record-only and proven neutral: the RNG draws are identical, the event
+  stream is untouched, shot records are observer-only, and the validation harness's
+  dead-weapon guard counts Kill + Hit alike (a reclassified mission kill stays a damaging
+  hit). The consequence is the honest-lower Pk — a mission kill is a crash, not a
+  credited shoot-down — which the mid-epoch pins carry.
 - **Decision hysteresis (pilot smoothing P4) — measured, untriggered.** The plan's
   last conditional unit: a target-selection dwell, a `DisengageWarranted` hold, and
   a launch-gate quality low-pass, each gated on the meter showing decision chatter.
@@ -252,8 +290,11 @@ decision).
   the struck subsystem takes the damage on top of the structural channel, and subsystem
   loss fires its mission effect (radar kill → dark + no radar-guided shots; engine loss →
   glide-home or eject; controls/pilot loss → crash; pilot injury → G/SA penalty), with
-  subsystem-named `Damage`/`Ejected` events. Partial damage is a ramp (a wounded engine
-  makes its share of thrust, a wounded radar sees less). Ships are armed and damageable
+  subsystem-named `Damage`/`Ejected` events. A mission kill (the controls/pilot loss)
+  records as a `Hit` in the shot records, not a credited `Kill` shoot-down
+  (`DamageOutcome` — the record follows the outcome kind; the 2026-12-16 accounting fix
+  made the two kill streams agree — see the bullet above). Partial damage is a ramp (a
+  wounded engine makes its share of thrust, a wounded radar sees less). Ships are armed and damageable
   (I2, landed — decision 6 resolved): hull `Integrity` + area-defence SAMs (the SAM-site
   pattern on a hull — own radar picture, launch gate reads the estimate), detectable as
   sea contacts off the aircraft's own radar, and sinkable by an anti-ship warhead inside
@@ -1173,6 +1214,30 @@ fight; a documented dynamics coupling, the known-gap set grows back eight → ni
 leg's ship SAM closes at both cadences (0.04709). The manual seam untouched, the deliberate
 aggression unshaped, the RNG stream sacred. The arc's last gate is the user's: the
 hand-verification flight on real Windows hardware (chase + cockpit + TV).
+
+The residual G-LOC fix + the mission-kill accounting fix (2026-12-16) re-derived both
+cadences' pins **mid-epoch** — the bands hold, the pins carry the trips. In-flight G
+moderation (`PilotControlShaper.CapManeuverTurn` bounds the BFM maneuver's turn command by
+the pilot's G-tolerance cap — the residual epidemic was maneuver-dominated: the tracer split
+of the 22.0/100 baseline reads CombatSpread 55.4% + Wingover 29.6% of all blackouts, each
+riding the 13 g instantaneous ceiling) + the record follows the outcome kind (`DamageOutcome`
+— a pilot/flight-controls loss records as a `Hit`, not a credited `Kill` shoot-down: the I1
+design the shot records now keep; pre-existing since I1, surfaced by the G-LOC work's
+reshuffle). The golden moved (`0d9478ef…` → `a4591039…` — every maneuver turn moves the
+battle; the accounting fix is golden-neutral by construction), the twitch meter re-pinned
+with **every axis improving or holding** (G-LOC 21.11 → **0.00**/100 aircraft-min — the
+ceiling pins to its true upper bound), and the pins re-derived at both cadences: the guard
+sets turn over on four of five legs (the honest-lower Pk — a mission kill is a crash, not a
+shoot-down; F16vMig29's R-27 trip retires as its mission kills reclassify to Hits while
+three trips open below their floors; F22vSu35 opens five; the naval leg turns fully clean at
+the subset and gains the ship SAM's trip at nightly; the F-16's AIM-120D anchor re-opens at
+0.08863 and its TTFK anchor trips at 394.4 s). **The mutation check's zero-motor assertion
+re-derives with the unit** — measured, not assumed: the G-capped geometry closes the
+point-blank launch window the dead-weapon guard needs (the probe fires 0 missiles at 100
+seeds where HEAD fired 18 — the no-escape envelope collapses below the 500 m arming floor),
+so the assertion now accepts missile-specific evidence in either shape (a never-fired Pk
+check or a dead-weapon guard); the mutated matrix still fails 7 checks, so the harness still
+detects the regression. The full record: validation-history.md's residual-G-LOC section.
 
 ## Tuning knobs (`Tuning.cs`)
 

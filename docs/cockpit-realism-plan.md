@@ -23,7 +23,18 @@ B6). A subsequent hand-flight surfaced a Core fault outside the plan's tracks �
 missile acquisition transient (a re-acquired missile veered one way then the other and
 flew past the player; the cold seeker track's zero-velocity first fix, the PN law's
 gain amplifying it into a wrong-way command) — fixed under its own unit `3f71dd2`
-(CHANGELOG + validation-history); the plan's tracks are unaffected. The full picture
+(CHANGELOG + validation-history); the plan's tracks are unaffected. The same
+hand-verification work then surfaced two more Core fixes, also outside the tracks: the
+**residual G-LOC** (the BFM maneuver channel was the one writer the G cap did not reach —
+post-P6 blackouts were CombatSpread/Wingover-dominated, each riding the 13 g ceiling to a
+blackout) — fixed as in-flight G moderation (`CapManeuverTurn` bounds the maneuver's turn
+command by the pilot's G tolerance) — and the **mission-kill accounting bug** the reshuffle
+surfaced (pre-existing since I1: a pilot/flight-controls loss recorded as a credited Kill
+shoot-down while the event stream logged a Crash). Both re-derived the golden + both
+cadences' pins mid-epoch, and re-derived the mutation check's zero-motor assertion (the
+G-capped geometry closed the point-blank launch window the dead-weapon guard needed — the
+matrix still fails 7 checks under the mutation, so the harness still detects the
+regression). The full picture
 grading — the knobs by eye, the MSAA + TV-toggle interaction,
 the terrain character on a heightmap map — is the user's; D6 (Track C geometry vs.
 knob tuning) is decided after that flight.

@@ -797,6 +797,49 @@ The review plan's epoch boundary, and a merge block:
    host cannot fly it.
    **Open — the last gate, the user's.**
 
+### Post-epoch follow-up — the residual G-LOC: in-flight G moderation (2026-12-16)
+
+The epoch closed on 2026-12-15 with the G-LOC residual still live — the meter's axis at
+21.11/100 aircraft-min after the missile-fix re-pin (P6's measurement was 23.56) — and the
+tracer had already named its root: the maneuver
+channel. P6 shaped the navigation/evasion steering paths; principle 4 kept the BFM
+maneuvers unshaped — the gate bounded a maneuver's *entry*, and `StepManeuver` wrote the
+BFM law's turn command straight through, uncapped. The post-P6 blackouts were
+maneuver-dominated: the tracer split of the 22.0/100 baseline reads CombatSpread 55.4% +
+Wingover 29.6% of all blackouts — each riding the 13 g instantaneous ceiling (~2× the
+7–9 g threshold) for its whole committed window, with nothing easing the pull as the
+exposure clock filled. Five seconds of that is a blackout on its own.
+
+**As landed** (one routing line + one shaper method; the same commit carries the
+mission-kill accounting fix the work surfaced): `PilotControlShaper.CapManeuverTurn`
+bounds the maneuver's turn command by the same tolerance the shaped paths ride (`CapForG`,
+the resolution mirrored in command space, tolerance floored at 1.01), and `Pilot.
+StepManeuver` routes its `TurnCommand` through it. The BFM law is untouched; the
+deadband/gain/slew shaping stays off the maneuver; the moderation line
+(`Pilot.GLocModerationActive`) gates it exactly as it gates the steering paths — below it
+a single hard pull flies free. A maneuver flies hard while the exposure clock is low and
+eases toward the tolerance floor as it fills: graceful degradation instead of riding to
+blackout.
+
+**Principle 4's amendment — the reversal, documented.** Principle 4 said P6's gating
+"gates *entry* on the exposure clock, it never alters a maneuver once flying." This fix
+does alter a maneuver once flying — for the G cap alone. The principle's spirit holds
+(deliberate aggression is not *smoothed*: the law is unchanged, the maneuver still flies
+hard at low exposure, and below the moderation line it is unbounded); what changed is that
+the pilot's own physiological limit — not the smoother — now reaches the maneuver path.
+The "never interrupted" clause still holds (no maneuver is cancelled; the entry gate is
+untouched).
+
+**Measured:** blackouts 314 → 0 across the tracer's seeds 1000–1004; maneuver max G 13.00
+→ 9.11; over-threshold samples 9.4% → 6.3%. The meter (seeds 1000–1002, 8k ticks, 839
+aircraft-minutes): G-LOC 21.11 → **0.00** (the ceiling pins to its true upper bound —
+deterministic, so any blackout is a regression that re-pins deliberately), saturation
+9.24 → 4.89, CRR 12.64 → 12.05, lead jitter 49,850 → 37,013 m/s — every axis improves or
+holds. The golden moved (`0d9478ef…` → `a4591039…`); mid-epoch, both cadences' pins carry
+the trips; the mutation check's zero-motor assertion re-derived with the unit (the
+G-capped geometry closed the point-blank launch window the dead-weapon guard needed — the
+full record is validation-history.md's residual-G-LOC section).
+
 ## Execution order
 
 ```

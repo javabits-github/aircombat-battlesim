@@ -3,6 +3,64 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **In-flight G moderation: the residual G-LOC fix — the BFM maneuver's turn command
+      now rides the G-tolerance cap — and the mission-kill accounting fix it surfaced**
+      (2026-12-16, code `a3c61ba`). The post-P6 G-LOC residual had a named root: the
+      maneuver channel. P6's G cap shaped the navigation/evasion paths, but principle 4
+      kept the BFM maneuvers unshaped — the gate bounded a maneuver's *entry*, and
+      `StepManeuver` wrote the BFM law's turn command straight through, uncapped. The
+      tracer split of the 22.0/100 aircraft-min baseline: **CombatSpread 55.4% + Wingover
+      29.6% of all blackouts** — each riding the 13 g instantaneous ceiling (~2× the 7–9 g
+      threshold) for its whole committed window, nothing easing the pull as the exposure
+      clock filled. The fix (one routing line + one shaper method):
+      `PilotControlShaper.CapManeuverTurn` bounds the maneuver's turn command by the same
+      tolerance the shaped paths ride (`CapForG`), gated by the same moderation line — the
+      BFM law is untouched, the deadband/gain/slew shaping stays off (a physiological
+      limit, not smoothing), and below the line a single hard pull flies free. **Principle
+      4's amendment, documented:** the G cap now reaches the maneuver's *output* command
+      ("never alters a maneuver once flying" reverses for this cap alone; the law and the
+      entry gating are untouched). Measured: blackouts **314 → 0** (tracer seeds
+      1000–1004), maneuver max G 13.00 → 9.11, the twitch meter's G-LOC axis **21.11 →
+      0.00**/100 aircraft-min with saturation 9.24 → 4.89 and lead jitter 49,850 → 37,013
+      m/s — every axis improves or holding; the G-LOC ceiling pins to its true upper bound
+      (0.0 — deterministic, so any blackout is a regression). The same commit carries **the
+      mission-kill accounting fix** — a pre-existing bug since I1 that the reshuffle
+      surfaced: a hit losing the pilot / flight controls logs a `Crash` event (I1's design
+      — not a credited shoot-down) but recorded as a `Kill` shot, so the kill events and
+      the kill records diverged (`The_Outcome_Accounts_For_Every_Aircraft`'s agreement held
+      only while no mission kill landed in the battle it measures). `DamageOutcome` (None /
+      Shootdown / MissionKill) now routes the recorders: a Shootdown records `Kill`, a
+      mission kill or wound `Hit`; the ground/ship paths keep their bool semantics.
+      Record-only and proven neutral — RNG-identical draws, untouched event stream,
+      observer-only records, and the dead-weapon guard counts Kill + Hit alike. The
+      consequence is the honest-lower Pk (a mission kill is a crash, not a shoot-down),
+      which the mid-epoch pins carry. The pins re-derived from the runs (never hand-edited):
+      golden `0d9478ef…37cbe` → `a4591039…8c11` (every maneuver turn moves the battle; the
+      accounting fix is golden-neutral by construction — verified by identical fingerprint
+      via a temporary probe); DefenderPolicy 6 of 12 rows move (**AIM-120D tail 25 km
+      `Miss` → `Kill`** — the fidelity win the fix exists for: the tail-chase defender
+      eases its Notch inside tolerance instead of riding the 13 g ceiling into a blackout;
+      gate verdicts unchanged, agreement holds 8/12); the twitch meter re-pinned (every
+      axis improves or holds); `MatrixPins` re-derived at both cadences (the guard sets
+      turn over on four of five legs — F16vMig29's R-27 trip retires as its mission kills
+      reclassify to Hits while three trips open below their floors; F22vSu35 opens five;
+      the naval leg turns fully clean at the subset and gains the ship SAM's trip at
+      nightly; the F-16's AIM-120D anchor re-opens at 0.08863 and its TTFK anchor trips at
+      394.4 s). **The mutation check's zero-motor assertion re-derives with the unit** —
+      measured, not assumed: the G-capped geometry keeps the merge from closing as tightly,
+      so the point-blank window a coasting (zero-motor) missile needs never opens (the
+      no-escape envelope collapses below the 500 m arming floor) — the probe fires **0
+      missiles at 100 seeds where HEAD fired 18** (AIM-120D 2, AIM-9X 5, R-27 2, R-73 9;
+      all four dead-weapon guards tripped there), and the mutated matrix's 7 failing checks
+      now carry **four never-fired Pk checks** instead of guards (the guard skips
+      `Shots == 0` by design). The assertion now accepts missile-specific evidence in
+      either shape (a never-fired Pk or a dead-weapon guard) — band-agnostic and
+      discriminating as the geometry moves; the mutation itself is unchanged. Both
+      cadences' matrices 5/5 green (100-seed 29m 18s, 20-seed 6m 8s); the Nightly legs
+      green (the re-derived mutation check + the halved motor + the high-altitude BVR leg);
+      fast suite 1,697 green, build 0 warnings. The chronicled record:
+      validation-history.md's residual-G-LOC section.
+
 - [x] **Missile guidance: the acquisition transient — the seeded midcourse handoff, the
       two-point velocity init, and the one-tick steer hold** (2026-12-16, code `3f71dd2`).
       The Track B hand-flight fault — a missile that visibly veered one way then the other
