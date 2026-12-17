@@ -680,8 +680,10 @@ library, the sim, the HUD, and the web viewer are untouched):
   the MFD screens / the HUD combing glass stay self-lit on a second unlit effect.
   Knobs: `SunDirection` / `SunColor` / `AmbientColor` / `Sheen`.
 - **MSAA (B2, D4):** 4× on the back buffer through the manager's
-  `PreparingDeviceSettings` override; the device clamps to the adapter's max, and
-  the swap chain resizes in place on reset — the TV toggle needs no rebuild hook.
+  `PreparingDeviceSettings` override; the device clamps to the adapter's max.
+  Size-aware since the M-press crash hunt (2026-12-16): 4× while both
+  dimensions stay under 4096, 0 beyond — the TV span rides single-sampled;
+  iteration 4 below carries the story.
 - **Fog (B3):** baked into the vertex colors (BasicEffect has no fog stage),
   anchored on the viewer's eye — the squared knee completes at the patch's
   half-extent (24 km), so the hard patch edge stays hidden. It fixed an inherited
@@ -778,7 +780,17 @@ exceeds the driver's 4096-per-side MSAA ceiling. The MSAA override is now
 size-aware (4× under the ceiling, 0 beyond; MonoGame rebuilds the swap chain
 when the sample description changes — verified in source), so the span comes
 up single-sampled and the way back restores 4×. Trade-off: no MSAA on the TV
-picture (`36a7dff`).
+picture (`36a7dff`). The rebuild failed too — and that was the answer: the
+second capture arrived at `CreateSwapChain`, `E_INVALIDARG` again, even at 1×.
+One wall, two API calls — the back buffer's *width*, not the sample count.
+MonoGame's default **Reach** profile builds the device at feature level 9_3,
+whose 4096-per-side 2D-texture ceiling the back buffer (a texture) inherits:
+the single screen fits, the span does not, at any sample count (the community's
+"crashes over 4096px" thread, same fault, same fix). `GraphicsProfile.HiDef`
+lifts the ceiling to 16384 (FL 11_0); the renderer is profile-agnostic, so this
+only raises the ceiling, and the size-aware MSAA stays as insurance.
+`tv-span-diag.txt` is written before `ApplyChanges` on every span attempt,
+never on the catch path (`2f7bfb3`).
 
 ## Validation posture
 

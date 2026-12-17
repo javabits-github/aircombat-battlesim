@@ -670,6 +670,22 @@ single-sampled and the way back restores 4×; the device-resident resources surv
 Trade-off: no MSAA on the TV picture — the alternative is no span at all. The capture + guards stay
 for one confirmation flight (`36a7dff`).
 
+*The root cause (same day):* the second capture moved the failure — and that was the answer. It
+arrived at `Factory.CreateSwapChain` (the rebuild path) instead of `ResizeBuffers`: the MSAA fix
+worked mechanically (the description dropped to 1×, the chain was disposed and rebuilt) — and the
+rebuild was refused too. One wall, two API calls: the back buffer's *width*, not the sample count.
+MonoGame's `GraphicsDeviceManager` defaults to `GraphicsProfile.Reach` (the app never set one),
+and Reach builds the D3D11 device at feature level 9_3 — whose 4096-per-side 2D-texture ceiling
+the back buffer (a texture) inherits. The single screen 1600×900 fits; the span (4388×1234
+virtualized / 7680×2160 physical) does not, at any sample count — the community's "crashes over
+4096px" thread is the same `E_INVALIDARG`, fixed the same way. `GraphicsProfile.HiDef` → FL 11_0
+→ 16384 ceiling; the renderer is profile-agnostic (BasicEffect + vertex buffers), so this only
+raises the ceiling. The size-aware MSAA stays as insurance; the span rides single-sampled (AA-on-
+span is a one-constant follow-up once the span is verified up). `tv-span-diag.txt` is written
+before `ApplyChanges` on every span attempt, never on the catch path — the last capture's state
+line was stale-format and carried a value no code path sets, so the next flight's data is made
+trustworthy regardless (`2f7bfb3`).
+
 **Verification:** build 0 warnings; fast suite green; the renderer stands
 compile-verified per the W1–W6 precedent (no Windows test project exists —
 pure helpers like normal-from-heights could gain a test home if one ever

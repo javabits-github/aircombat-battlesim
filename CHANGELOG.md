@@ -3,6 +3,36 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The M-press crash's root cause: MonoGame's default Reach profile caps the back buffer at
+      4096 — the dual-monitor span does not fit; HiDef raises the ceiling to 16384**
+      (2026-12-16, code `2f7bfb3`). The size-aware MSAA fix moved the failure — and that was
+      the answer. The second `cockpit-crash.txt` arrived at `Factory.CreateSwapChain` (the
+      rebuild path) instead of the first capture's `ResizeBuffers` (the in-place path): the
+      `36a7dff` fix worked mechanically (the span's back buffer exceeded the threshold, the
+      sample description dropped to 1×, MonoGame disposed the old chain and rebuilt) — and the
+      rebuild was refused too, `E_INVALIDARG` again. One wall, two API calls: not the MSAA
+      count — the back buffer's *width*. The cause, verified in the MonoGame 3.8.x source:
+      `GraphicsDeviceManager` defaults to `GraphicsProfile.Reach` — the app never set a profile
+      — and Reach builds the D3D11 device at feature level 9_3 ("first try the highest
+      supported 9_X"), whose 2D-texture ceiling is 4096 per side and a swap chain's back
+      buffer *is* a texture. The single-screen 1600×900 fits under it (which is why only M
+      ever broke); the dual-monitor span — 4388×1234 virtualized, or 7680×2160 physical at
+      the reporter's two-4K 175% topology — does not, at any sample count. The community's
+      "mg 3.6 crashes over 4096px" thread is the same `E_INVALIDARG` on the same stack, fixed
+      the same way. The fix: `GraphicsProfile.HiDef` → feature level 11_0 (10_1/10_0
+      fallback) → 16384 ceiling; nothing in the renderer is profile-specific (BasicEffect +
+      vertex buffers work on both), so this only raises the ceiling. The size-aware MSAA stays
+      as conservative insurance for the huge span surface: the span rides single-sampled, and
+      AA-on-span is a one-constant follow-up once the span is verified up. Also
+      `tv-span-diag.txt` — written before `ApplyChanges` on every span attempt (never on the
+      catch path, so the outcome cannot color it): the displays as the OS reports them (their
+      bounds also reveal DPI virtualization), the plan, the requested back buffer, the window's
+      state, the device's profile, the adapter's name. (The last capture's state line was in
+      the per-frame format and carried `backbuffer=1584x861` — a value no code path sets —
+      despite line numbers matching the stamped build; the diag file makes the next flight's
+      data trustworthy regardless.) Build 0 warnings; fast suite green (1,695). No Core code
+      moves — the golden holds by construction.
+
 - [x] **The M-press crash, diagnosed: the dual-4K span exceeds the driver's MSAA ceiling — the
       span rides single-sampled** (2026-12-16, code `36a7dff`). The capture build's
       `cockpit-crash.txt` arrived with the fault pinned: `E_INVALIDARG` from
