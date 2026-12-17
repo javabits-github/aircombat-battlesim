@@ -35,14 +35,11 @@ internal static class AudioEndpointSource
 
             return endpoints;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            // The class contract, now actually kept: an enumeration the device manager refuses
-            // reads as "no endpoints" (the caller shows the system-default row alone; the chain
-            // plays silently) - the flight never crashes on audio. This call rides the M-press
-            // path unguarded (the TV endpoint hint), which is exactly the kind of gap the
-            // 2026-12-16 crash hunt is closing. The fault still rides to cockpit-crash.txt.
-            CrashCapture.Write(ex);
+            // The class contract: an enumeration the device manager refuses reads as "no
+            // endpoints" (the caller shows the system-default row alone; the chain plays
+            // silently) - the flight never crashes on audio.
             return [];
         }
     }

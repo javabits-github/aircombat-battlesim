@@ -159,19 +159,6 @@ internal sealed class View3D : IDisposable
     private double _patchOriginY;
     private bool _terrainBuilt;
 
-    // --- Temporary diagnostics (2026-12-16): the "black terrain" flight report ----------------------
-    //
-    // The fault is diagnosed — two CPU-side bugs in this file, both fixed the same day: LerpColor
-    // truncated its 0-1 lerp to byte (every water/snow/fogged vertex came out (0,0,0) — the black
-    // terrain), and the sky dome + sun disk buffers were never uploaded (SetData missing — the
-    // "sky" was the flat clear color). This build's file proved it: every terrain vertex read
-    // (0,0,0) while the normals + the sun term verified healthy. The diagnostics stay for one
-    // confirmation flight (the vertex samples should now read colored), then come out.
-
-    private bool _diagChaseWritten;
-    private bool _diagCockpitWritten;
-    private static bool _diagRunStarted;
-
     public View3D(GraphicsDevice device)
     {
         _device = device;
@@ -269,12 +256,6 @@ internal sealed class View3D : IDisposable
 
         var modelCount = BuildModels(frame, playerFaction, cameraPos);
         var streakCount = BuildStreaks(sim, frame.PlayerPos, cameraPos);
-
-        if (!_diagChaseWritten)
-        {
-            _diagChaseWritten = true;
-            WriteDiagnostics("chase", sim, cameraPos, modelCount, streakCount, 0);
-        }
 
         // The sky (B4) first: the dome + the sun disk are the background - unlit vertex colors
         // under everything; the depth buffer sorts the rest (the disk sits inside the dome
@@ -409,11 +390,6 @@ internal sealed class View3D : IDisposable
         // the depth buffer sorts the rest). The terrain + darts are lit; the emissive streaks ride
         // the unlit effect.
         _effect.World = Matrix.Identity;
-        if (!_diagCockpitWritten)
-        {
-            _diagCockpitWritten = true;
-            WriteDiagnostics("cockpit", sim, pose.Position, dartCount, streakCount, _cockpitVertexCount);
-        }
         foreach (var pass in _effect.CurrentTechnique.Passes)
         {
             pass.Apply();
@@ -1175,82 +1151,6 @@ internal sealed class View3D : IDisposable
         Identification.Neutral => NeutralMark,
         _ => UnknownMark,
     };
-
-    // --- The diagnostics writer (temporary — see the flag block above) --------------------------------
-
-    /// <summary>
-    /// Writes one diagnostics block for <paramref name="view"/> to <c>view3d-diag.txt</c> beside
-    /// the exe (the first call of the run truncates, so each flight starts a fresh file): the
-    /// battle's terrain (which build the flight is — FlatTerrain = the pre-venice-lagoon build,
-    /// HeightmapTerrain = the current one), the patch's height range, the device, both effects as
-    /// configured (technique, flags, material, ambient, the lights, the matrices), and eight
-    /// spread terrain vertices — the exact data the GPU receives — each with the sun term the
-    /// shader computes for it (<c>dot(SunDirection, normal)</c>; positive = sun-lit). Diagnostics
-    /// never crash the app: every failure is swallowed.
-    /// </summary>
-    private void WriteDiagnostics(string view, BattleSimulation sim, Vec3 camPos, int modelCount, int streakCount, int cockpitVerts)
-    {
-        try
-        {
-            var path = Path.Combine(AppContext.BaseDirectory, "view3d-diag.txt");
-            if (!_diagRunStarted)
-            {
-                _diagRunStarted = true;
-                File.WriteAllText(path, $"View3D diagnostics — {DateTime.Now:O}{Environment.NewLine}exe: {AppContext.BaseDirectory}{Environment.NewLine}");
-            }
-
-            var sb = new StringBuilder();
-            sb.Append($"{Environment.NewLine}=== {view} view ==={Environment.NewLine}");
-            sb.Append($"area: {sim.Area.Name} {sim.Area.Width}x{sim.Area.Depth}  terrain: {sim.Area.Terrain.GetType().Name}{Environment.NewLine}");
-            sb.Append($"patch: origin ({_patchOriginX:F0}, {_patchOriginY:F0})  built: {_terrainBuilt}{Environment.NewLine}");
-
-            // The patch's height range (a coarse sweep — the fault report's first question: is
-            // this the flat-terrain build or the heightmap one?).
-            var hMin = double.MaxValue;
-            var hMax = double.MinValue;
-            for (var j = 0; j <= PatchCells; j += 4)
-            {
-                for (var c = 0; c <= PatchCells; c += 4)
-                {
-                    var h = sim.Area.Terrain.HeightAt(_patchOriginX + c * CellSize, _patchOriginY + j * CellSize);
-                    hMin = Math.Min(hMin, h);
-                    hMax = Math.Max(hMax, h);
-                }
-            }
-            sb.Append($"patch heights: {hMin:F1} .. {hMax:F1} m{Environment.NewLine}");
-            sb.Append($"device: {_device.Adapter.DeviceName}  MSAA: {_device.PresentationParameters.MultiSampleCount}{Environment.NewLine}");
-
-            var tech = _effect.CurrentTechnique;
-            sb.Append($"lit effect: technique \"{tech?.Name}\" of {_effect.Techniques.Count}  vertexColor: {_effect.VertexColorEnabled}  lighting: {_effect.LightingEnabled}  fog: {_effect.FogEnabled}{Environment.NewLine}");
-            sb.Append($"  material diffuse: {_effect.DiffuseColor}  ambient: {_effect.AmbientLightColor}  specular: {_effect.SpecularColor} @ {_effect.SpecularPower}{Environment.NewLine}");
-            var l0 = _effect.DirectionalLight0;
-            sb.Append($"  light0: enabled {l0.Enabled}  dir {l0.Direction}  diffuse {l0.DiffuseColor}  specular {l0.SpecularColor}{Environment.NewLine}");
-            sb.Append($"  light1 enabled: {_effect.DirectionalLight1.Enabled}  light2 enabled: {_effect.DirectionalLight2.Enabled}{Environment.NewLine}");
-            sb.Append($"  view: {Fmt(_effect.View)}{Environment.NewLine}  projection: {Fmt(_effect.Projection)}{Environment.NewLine}  world: {Fmt(_effect.World)}{Environment.NewLine}");
-            var uTech = _unlitEffect.CurrentTechnique;
-            sb.Append($"unlit effect: technique \"{uTech?.Name}\"  vertexColor: {_unlitEffect.VertexColorEnabled}  lighting: {_unlitEffect.LightingEnabled}{Environment.NewLine}");
-
-            sb.Append($"draw counts: models {modelCount}  streaks {streakCount}  cockpit {cockpitVerts}{Environment.NewLine}");
-            sb.Append("sample terrain vertices (index | pos | color 0-255 | normal | dotL):" + Environment.NewLine);
-            var mid = PatchCells / 2;
-            foreach (var idx in new[] { 0, mid, PatchCells, mid * (PatchCells + 1), mid * (PatchCells + 1) + mid, mid * (PatchCells + 1) + PatchCells, PatchCells * (PatchCells + 1), PatchCells * (PatchCells + 1) + mid, PatchCells * (PatchCells + 1) + PatchCells })
-            {
-                var v = _terrainVerts[idx];
-                var col = v.Color;
-                var dotL = Vector3.Dot(SunDirection, v.Normal);
-                sb.Append($"  [{idx}] {v.Position} | ({col.R},{col.G},{col.B}) | {v.Normal} | {dotL:F3}{Environment.NewLine}");
-            }
-
-            File.AppendAllText(path, sb.ToString());
-        }
-        catch
-        {
-            // Diagnostics never crash the app.
-        }
-    }
-
-    private static string Fmt(Matrix m) =>
-        $"{m.M11:F3} {m.M12:F3} {m.M13:F3} {m.M14:F3} | {m.M21:F3} {m.M22:F3} {m.M23:F3} {m.M24:F3} | {m.M31:F3} {m.M32:F3} {m.M33:F3} {m.M34:F3} | {m.M41:F3} {m.M42:F3} {m.M43:F3} {m.M44:F3}";
 
     public void Dispose()
     {

@@ -23,31 +23,19 @@ internal static class MonitorSource
     /// </summary>
     public static IReadOnlyList<DisplayInfo> EnumerateDisplays()
     {
-        try
-        {
-            var screens = System.Windows.Forms.Screen.AllScreens;
-            var primaryName = System.Windows.Forms.Screen.PrimaryScreen?.DeviceName;
+        var screens = System.Windows.Forms.Screen.AllScreens;
+        var primaryName = System.Windows.Forms.Screen.PrimaryScreen?.DeviceName;
 
-            var displays = new List<DisplayInfo>(screens.Length);
-            foreach (var screen in screens)
-            {
-                var bounds = screen.Bounds;
-                displays.Add(new DisplayInfo(
-                    screen.DeviceName,
-                    new LayoutRect(bounds.X, bounds.Y, bounds.Width, bounds.Height),
-                    string.Equals(screen.DeviceName, primaryName, StringComparison.Ordinal)));
-            }
-
-            return displays;
-        }
-        catch (Exception ex)
+        var displays = new List<DisplayInfo>(screens.Length);
+        foreach (var screen in screens)
         {
-            // Temporary guard (2026-12-16, the M-press crash): an enumeration the OS refuses
-            // reads as "no displays" - the shared machine's single-monitor fallback keeps the
-            // window as-is (the M press then surfaces the needs-a-second-display notice). The
-            // fault still rides to cockpit-crash.txt.
-            CrashCapture.Write(ex);
-            return [];
+            var bounds = screen.Bounds;
+            displays.Add(new DisplayInfo(
+                screen.DeviceName,
+                new LayoutRect(bounds.X, bounds.Y, bounds.Width, bounds.Height),
+                string.Equals(screen.DeviceName, primaryName, StringComparison.Ordinal)));
         }
+
+        return displays;
     }
 }
