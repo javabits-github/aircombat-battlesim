@@ -1,3 +1,4 @@
+using System.Text;
 using AirCombat.Core;
 using AirCombat.Core.AI;
 using AirCombat.Core.Air;
@@ -118,6 +119,19 @@ internal sealed class CockpitGame : Game
         _graphics.PreferredBackBufferWidth = WindowWidth;
         _graphics.PreferredBackBufferHeight = WindowHeight;
         _graphics.IsFullScreen = false; // W1 ships windowed; borderless-fullscreen is a viewport toggle later
+
+        // The M-press crash's root cause (2026-12-16, diagnosed from cockpit-crash.txt): the
+        // manager defaults to the Reach profile, which builds the device at Direct3D feature
+        // level 9_3 - whose 2D-texture ceiling (4096 per side) the swap chain's back buffer
+        // inherits. The single-screen 1600x900 fits under it; the dual-monitor span does not,
+        // and the swap chain refused it - E_INVALIDARG from ResizeBuffers (the 4x attempt) and
+        // again from CreateSwapChain (the single-sampled rebuild), both captured. HiDef builds
+        // at feature level 11_0 (10_1/10_0 fallback), ceiling 16384 - the span fits with room.
+        // Verified in the MonoGame source (GraphicsDeviceManager defaults Reach; the D3D11
+        // device maps Reach -> 9_3 first, HiDef -> 11_0) and the community's "crashes over
+        // 4096px" thread (same E_INVALIDARG, same fix). Nothing in the renderer is profile-
+        // specific (BasicEffect + vertex buffers work on both), so this only raises the ceiling.
+        _graphics.GraphicsProfile = GraphicsProfile.HiDef;
 
         // B2 (D4): 4x MSAA on the back buffer. The manager's own PreferMultiSampling would ask
         // for the platform maximum (not 4x), so the count rides the documented override path:
@@ -917,7 +931,42 @@ internal sealed class CockpitGame : Game
         Window.Position = new Point(bounds.X, bounds.Y);
         _graphics.PreferredBackBufferWidth = bounds.Width;
         _graphics.PreferredBackBufferHeight = bounds.Height;
+        WriteTvSpanDiag(plan); // before the apply: the attempt's full context, whatever the outcome
         _graphics.ApplyChanges();
+    }
+
+    /// <summary>Temporary diagnostic (2026-12-16, the M-press crash hunt): one file per span
+    /// attempt, written before ApplyChanges - the crash file alone cannot answer "what did the
+    /// span ask for, under which profile, on which adapter, over which topology" (and the last
+    /// capture's state line didn't even carry the press's own values). This does: the displays
+    /// as the OS reports them (their bounds also reveal DPI virtualization - virtualized
+    /// monitors read ~2194x1234 at 175%, physical read 3840x2160), the plan, the requested
+    /// back buffer, the window's state, the device's profile, and the adapter's name. Removed
+    /// once the span is hand-verified.</summary>
+    private void WriteTvSpanDiag(CockpitLayout plan)
+    {
+        try
+        {
+            var sb = new StringBuilder();
+            sb.Append("AIRCOMBAT TV-SPAN DIAG (temporary diagnostic, 2026-12-16)").AppendLine();
+            sb.Append($"time: {DateTime.Now:O}").AppendLine();
+            sb.Append($"profile: {_graphics.GraphicsProfile}").AppendLine();
+            sb.Append($"adapter: {GraphicsAdapter.DefaultAdapter.Description}").AppendLine();
+            foreach (var display in MonitorSource.EnumerateDisplays())
+            {
+                sb.Append($"display: {display.Id} bounds={display.Bounds} primary={display.IsPrimary}").AppendLine();
+            }
+
+            sb.Append($"plan: hud={plan.HudRegion} view={plan.ViewRegion} window={plan.WindowBounds}").AppendLine();
+            sb.Append($"requested backbuffer: {_graphics.PreferredBackBufferWidth}x{_graphics.PreferredBackBufferHeight}").AppendLine();
+            sb.Append($"window: pos=({Window.Position.X},{Window.Position.Y}) client={Window.ClientBounds} " +
+                      $"borderless={Window.IsBorderless} savedSingleScreen=({_savedWindowPosition.X},{_savedWindowPosition.Y})").AppendLine();
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "tv-span-diag.txt"), sb.ToString());
+        }
+        catch
+        {
+            // the diagnostic must never be the cause of a crash
+        }
     }
 
     /// <summary>Restores the single-screen window (the W1-W4 layout): the border is back, the
