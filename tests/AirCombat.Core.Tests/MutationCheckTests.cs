@@ -63,17 +63,35 @@ namespace AirCombat.Core.Tests;
 /// kill-rate bands, not the guard, are its detectors. (See <c>docs/validation.md</c>.)
 /// </para>
 ///
+/// <para><b>2026-12-16 re-derivation - the G-LOC fix changed the shape.</b> The maneuver
+/// G-cap (the residual G-LOC fix) bounds a BFM maneuver's turn command by the pilot's G
+/// tolerance, so the jet eases off the pull as the exposure clock fills instead of riding
+/// the 13 g turn to a blackout. The effect on this mutation is geometric: the G-bounded
+/// maneuvers keep the merge from closing as tightly, so the point-blank window a coasting
+/// (zero-motor) missile needs never opens - the no-escape envelope collapses below the
+/// warhead-arming floor and <i>nothing</i> launches. Measured at 100 seeds, F16vMig29: the
+/// pre-G-cap geometry fired 18 coasting missiles (AIM-120D 2, AIM-9X 5, R-27 2, R-73 9)
+/// and tripped all four dead-weapon guards; the G-cap geometry fires 0 and the guards stay
+/// silent (a guard requires <c>Shots &gt; 0</c>). The matrix still fails - the four missile
+/// Pk checks now fail "never fired", with the Blue kill rate and the time-to-first-kill -
+/// so the harness still detects the regression; only the guard is no longer the detector.
+/// The assertion is re-derived to accept missile-specific evidence in either shape (a
+/// never-fired Pk check or a dead-weapon guard), band-agnostic and discriminating as the
+/// geometry moves; the mutation itself is unchanged (still the physical zeroing of every
+/// motor).</para>
+///
 /// <para><b>Why the aggregate kill rate is not the assertion.</b> Under the T4.1(b) gate a
-/// dead-motor missile is still *launched* at close range (the gate's envelope is small, not
-/// zero) and inherits the launcher's speed, so it can score point-blank; the gun is
-/// unaffected. An aggregate kill rate can therefore stay inside its band even though every
-/// missile is broken - in the T4.3(d) measurement the Red rate does (1.45 against the
-/// 1.5 ceiling; the gun does all 342 kills, both sides') - but that is a coincidence of how far the
-/// mutation moves the aggregate, not a guarantee: the Blue rate (1.97 against the 2.048
-/// floor) happens to fall out in this measurement, and a slightly different mutation size
-/// would not. The unambiguous detector is the dead-weapon guard
-/// (a weapon that fired but never produced a <c>Kill</c> or <c>Hit</c>), which the test
-/// asserts alongside the general failure.</para>
+/// dead-motor missile was *launched* at close range in the pre-G-cap geometry (the gate's
+/// envelope is small, not zero) and inherited the launcher's speed, so it could score
+/// point-blank; the gun is unaffected. An aggregate kill rate can therefore stay inside its
+/// band even though every missile is broken - in the T4.3(d) measurement the Red rate does
+/// (1.45 against the 1.5 ceiling; the gun does all 342 kills, both sides') - but that is a
+/// coincidence of how far the mutation moves the aggregate, not a guarantee: the Blue rate
+/// (1.97 against the 2.048 floor) happens to fall out in this measurement, and a slightly
+/// different mutation size would not. The unambiguous detector is the missile-specific
+/// evidence in the failed set - the dead-weapon guard (a weapon that fired but never
+/// produced a <c>Kill</c> or <c>Hit</c>) or, when the envelope collapses below the arming
+/// floor, the never-fired Pk check - which the test asserts alongside the general failure.</para>
 ///
 /// <para><b>100 seeds, not fewer - hence nightly (J5).</b> At a small seed count the
 /// *unmutated* matrix can fail on sampling noise (a low-kill weapon dropping to zero kills
@@ -107,18 +125,32 @@ public class MutationCheckTests
         var checks = ValidationMatrix.Check(aggregate).ToList();
         var failed = checks.Where(c => !c.Pass).Select(c => c.Describe()).ToList();
 
-        // The acceptance: the matrix FAILS, and the failure is attributable to the
-        // degraded missiles - a weapon that fired but never damaged a target (no Kill,
-        // no Hit) trips the dead-weapon guard. Under the honest gate the dead missiles can
-        // still score point-blank, so the aggregate kill-rate band is not a reliable
-        // detector; the guard is.
+        // The acceptance: the matrix FAILS, and the failure carries missile-specific
+        // evidence that the degraded motors - not an unrelated band - caused it.
         Assert.True(failed.Count > 0,
             "zeroing every missile's motor left the F16vMig29 matrix in band — the harness " +
             $"cannot detect a regression that kills missile performance (kills {aggregate.BlueKills} vs " +
             $"{aggregate.RedKills}, ratio {aggregate.KillRatio:0.##})");
 
-        Assert.True(checks.Any(c => !c.Pass && c.Check.StartsWith("Dead weapon")),
-            "missiles that fired without damaging a target must trip the dead-weapon guard");
+        // A dead motor must leave missile-specific evidence in the failed set, and the
+        // engagement geometry decides which of two shapes it takes (re-derived 2026-12-16,
+        // the G-LOC fix epoch). Where the launch envelope collapses below the warhead-
+        // arming floor the missile never fires and its Pk check fails "never fired" - the
+        // shape the G-bounded maneuvers now produce, the merge never opening a point-blank
+        // window for a coasting missile (measured: 0 of 4 missiles launched at 100 seeds,
+        // where the pre-G-cap geometry fired 18 and tripped all four guards). Where the
+        // envelope still opens that window the missile fires but never damages a target and
+        // the dead-weapon guard fires (the historical T4.1(f)/T4.3(d) shape: 2/3/17/29
+        // point-blank shots). The gun is exempt from the guard by design and is the one
+        // weapon that always fires in this gun-only fight, so "never fired" here can only
+        // be a missile. Asserting both shapes keeps the check band-agnostic and
+        // discriminating as the geometry moves.
+        Assert.True(checks.Any(c => !c.Pass &&
+                (c.Check.StartsWith("Dead weapon") ||
+                 (c.Check.StartsWith("Pk (") && c.Detail.Contains("never fired")))),
+            "a dead motor must leave missile-specific evidence — a never-fired Pk check " +
+            "(the launch envelope collapsed below the arming floor) or a dead-weapon guard " +
+            "(it fired but never damaged a target)");
     }
 
     [Fact, Trait("Category", "Slow"), Trait("Category", "Nightly")]

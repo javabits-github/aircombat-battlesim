@@ -130,7 +130,7 @@ public sealed class WeaponsSystem
     public void StepMissiles(double dt) => _guidance.StepMissiles(dt);
 
     /// <summary>Forwarder to <see cref="Lethality"/> (the J1 split keeps the surface here).</summary>
-    internal bool ApplyMissileHitOnAircraft(Aircraft target, double fuseDist, MissileType type, string sourceName)
+    internal DamageOutcome ApplyMissileHitOnAircraft(Aircraft target, double fuseDist, MissileType type, string sourceName)
         => _lethality.ApplyMissileHitOnAircraft(target, fuseDist, type, sourceName);
 
     /// <summary>Forwarder to <see cref="Lethality"/> (the J1 split keeps the surface here).</summary>

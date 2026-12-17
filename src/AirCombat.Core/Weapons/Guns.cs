@@ -176,10 +176,13 @@ internal sealed class Guns
                 // zero at the sweep edge (the old model dealt the full round damage for
                 // every path within the sweep - the documented WWII gun-Pk lever).
                 var damage = b.Damage * GunPhysics.MarginalHitFactor(dist);
-                // The target was alive (checked above), so if it is not after the damage
-                // the round delivered the killing blow.
-                _weapons.Lethality.ApplyDamage(target, damage, source);
-                _weapons.Shots.RecordShot(b, target.Alive ? ShotOutcome.Hit : ShotOutcome.Kill, dist);
+                // The target was alive (checked above). The outcome kind decides the record:
+                // a shoot-down (structural kill) is a Kill; a mission kill - the round crossing
+                // the pilot / flight-controls subsystem - is a crash, not a shoot-down, so it
+                // records as a Hit (the mission-kill accounting fix, 2026-12-16). This keeps the
+                // kill-event stream and the kill shot records in agreement.
+                var outcome = _weapons.Lethality.ApplyDamage(target, damage, source);
+                _weapons.Shots.RecordShot(b, outcome == DamageOutcome.Shootdown ? ShotOutcome.Kill : ShotOutcome.Hit, dist);
             }
         }
 

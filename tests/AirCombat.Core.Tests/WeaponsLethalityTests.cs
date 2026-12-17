@@ -57,9 +57,9 @@ public class WeaponsLethalityTests
         sim.Aircraft.Add(target);
 
         // 5 m - inside the 15 m lethal radius: the detonation destroys the airframe.
-        var killed = sim.Weapons.ApplyMissileHitOnAircraft(target, 5.0, LethalWarhead(), "TestLauncher");
+        var outcome = sim.Weapons.ApplyMissileHitOnAircraft(target, 5.0, LethalWarhead(), "TestLauncher");
 
-        Assert.True(killed, "a detonation inside the lethal radius must kill");
+        Assert.Equal(DamageOutcome.Shootdown, outcome); // a detonation inside the lethal radius must kill
         Assert.False(target.Alive);
         Assert.Equal(0.0, target.Integrity, 9);
         Assert.Contains(sim.Events, e => e.Type == SimEventType.Kill);
@@ -74,7 +74,7 @@ public class WeaponsLethalityTests
         var target = NewAircraft(sim, Faction.Red, new Vec3(0, 0, 8_000));
         sim.Aircraft.Add(target);
 
-        Assert.True(sim.Weapons.ApplyMissileHitOnAircraft(target, 15.0, LethalWarhead(), "TestLauncher"));
+        Assert.Equal(DamageOutcome.Shootdown, sim.Weapons.ApplyMissileHitOnAircraft(target, 15.0, LethalWarhead(), "TestLauncher"));
         Assert.False(target.Alive);
     }
 
@@ -87,9 +87,9 @@ public class WeaponsLethalityTests
 
         // 20 m - inside the 25 m fuze but outside the 15 m lethal radius: the wound
         // semantics (0.5-0.9 damage) still apply, so the jet survives one hit.
-        var killed = sim.Weapons.ApplyMissileHitOnAircraft(target, 20.0, LethalWarhead(), "TestLauncher");
+        var outcome = sim.Weapons.ApplyMissileHitOnAircraft(target, 20.0, LethalWarhead(), "TestLauncher");
 
-        Assert.False(killed, "a detonation outside the lethal radius wounds, it does not kill");
+        Assert.Equal(DamageOutcome.None, outcome); // a detonation outside the lethal radius wounds, it does not kill
         Assert.True(target.Alive);
         Assert.InRange(target.Integrity, 0.1 - 1e-9, 0.5 + 1e-9);
     }
@@ -104,9 +104,9 @@ public class WeaponsLethalityTests
 
         // Any wound (0.5-0.9) on a 0.4-integrity jet is fatal - the attrition path
         // (second hits finishing wounded jets) is unchanged by W3(b).
-        var killed = sim.Weapons.ApplyMissileHitOnAircraft(target, 20.0, LethalWarhead(), "TestLauncher");
+        var outcome = sim.Weapons.ApplyMissileHitOnAircraft(target, 20.0, LethalWarhead(), "TestLauncher");
 
-        Assert.True(killed);
+        Assert.Equal(DamageOutcome.Shootdown, outcome); // the wound's structural damage finishes the wounded jet
         Assert.False(target.Alive);
     }
 

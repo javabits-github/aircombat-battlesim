@@ -527,14 +527,27 @@ internal sealed class MissileGuidance
                 {
                     // W3(b): the consequence of a successful roll is the detonation
                     // distance - inside the warhead's lethal radius it is a kill, not a
-                    // wound (see the ApplyMissileHit* helpers).
-                    var killed = target is Aircraft a3
-                        ? _weapons.Lethality.ApplyMissileHitOnAircraft(a3, fuseDist, m.Type, _weapons.LauncherName(m))
-                        : target is GroundUnit g3
-                            ? _weapons.Lethality.ApplyMissileHitOnGround(g3, fuseDist, m.Type, _weapons.LauncherName(m))
-                            : target is Ship s3
-                                ? _weapons.Lethality.ApplyMissileHitOnShip(s3, fuseDist, m.Type, _weapons.LauncherName(m))
-                                : false;
+                    // wound (see the ApplyMissileHit* helpers). The record follows the
+                    // outcome kind: an aircraft shoot-down is a Kill, but a mission kill
+                    // (the fuze crossing the pilot / flight-controls subsystem) is a crash,
+                    // not a shoot-down, so it records as a Hit (the mission-kill accounting
+                    // fix, 2026-12-16); ground / ship resolutions are unchanged.
+                    var outcome = ShotOutcome.Hit;
+                    if (target is Aircraft a3)
+                    {
+                        var hit = _weapons.Lethality.ApplyMissileHitOnAircraft(a3, fuseDist, m.Type, _weapons.LauncherName(m));
+                        outcome = hit == DamageOutcome.Shootdown ? ShotOutcome.Kill : ShotOutcome.Hit;
+                    }
+                    else if (target is GroundUnit g3)
+                    {
+                        if (_weapons.Lethality.ApplyMissileHitOnGround(g3, fuseDist, m.Type, _weapons.LauncherName(m)))
+                            outcome = ShotOutcome.Kill;
+                    }
+                    else if (target is Ship s3)
+                    {
+                        if (_weapons.Lethality.ApplyMissileHitOnShip(s3, fuseDist, m.Type, _weapons.LauncherName(m)))
+                            outcome = ShotOutcome.Kill;
+                    }
                     _sim.RaiseEvent(SimEventType.Hit, $"{m.Type.Name} hit {displayName}");
                     // I3: a missile that hits an aircraft of its own coalition is blue-on-blue
                     // (fratricide) - the consequence of engaging an unknown / civilian contact
@@ -544,7 +557,7 @@ internal sealed class MissileGuidance
                         _sim.RaiseEvent(SimEventType.Fratricide,
                             $"{m.Type.Name} hit {fratTarget.Callsign} — friendly fire (same coalition)");
                     // F0: the record carries the exact Pk the roll was tested against.
-                    _weapons.Shots.RecordShot(m, killed ? ShotOutcome.Kill : ShotOutcome.Hit, fuseDist, pk);
+                    _weapons.Shots.RecordShot(m, outcome, fuseDist, pk);
                 }
                 else
                 {

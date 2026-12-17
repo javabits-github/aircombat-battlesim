@@ -131,6 +131,22 @@ namespace AirCombat.Core.Tests;
 /// was — the fix does not make the chase jumpier. Lead jitter (49,850) drops below the
 /// documented 55k-97k band; its ceiling is unchanged (the coarse regression detector, not the
 /// fine guard). Re-pinned from the measurement per the rule (D3's authority).</para>
+/// <para>Re-pinned after the in-flight G moderation fix (2026-12-16): the BFM maneuver's
+/// turn command now rides the shaper's G-tolerance cap (<c>CapManeuverTurn</c> over
+/// <c>CapForG</c>) instead of bypassing it, so a maneuver eases off as the exposure clock
+/// fills rather than running the 13 g instantaneous ceiling to a blackout. The window
+/// measures CRR 12.05, saturation 4.9%, throttle/AB toggles 10.6/min, state transitions
+/// 0.744/min, target switches 0.064/min, lead jitter 37,013 m/s, setpoint jitter 5,282 m/s,
+/// <b>G-LOC 0.0/100 aircraft-min (839 aircraft-minutes, zero blackouts)</b>. <b>Every axis
+/// improves or holds</b> against the missile-fix baseline — the maneuver channel was the
+/// G-LOC root cause (the tracer split of the 22.0/100 baseline: CombatSpread 55.4% +
+/// Wingover 29.6% of blackouts, both uncapped 13 g pullers), and the G cap also takes the
+/// commanded bank off the MaxTurn rails — saturation nearly halves (9.24 → 4.89) and the
+/// lead jitter drops 26% (49,850 → 37,013). The fine ceilings tighten to the measurement
+/// (~5% headroom); <b>the G-LOC ceiling pins to its true upper bound, 0.0</b> — the metric
+/// is deterministic, so any blackout is a regression that re-pins deliberately, not a drift
+/// to absorb. Lead jitter stays the coarse detector (the ceiling does not track the
+/// measurement). Re-pinned from the measurement per the rule (D3's authority).</para>
 /// </summary>
 public class PilotTwitchTests(ITestOutputHelper output)
 {
@@ -175,13 +191,13 @@ public class PilotTwitchTests(ITestOutputHelper output)
     /// P1/P2/P3/P4/P6/F2/F3 re-pins are in the class summary).</summary>
     private static class Ceilings
     {
-        public const double Crr = 13.3; // measured 12.64 — the transient-shaped threat geometry is gone; the ceiling tracks the measurement (F2/F3: 13.16, P6: 12.62, P3: 12.04, P2: 29.79, P1: 32.29, P0: 58.28)
-        public const double SaturationPct = 9.7; // tightened: the cleaner missile tracking quiets the saturation — measured 9.24 (F2/F3: 10.50, P3: 10.77, P2: 11.90, P1: 18.53, P0: 22.11)
-        public const double ThrottleAbTogglesPerMin = 11.6; // loosened: the acquisition fix trims the power cycling only slightly — measured 11.06, near the F2/F3 baseline (11.47) (P6: 12.38, P3: 9.86, P2: 16.43, P1: 17.98, P0: 26.27)
-        public const double StateTransitionsPerMin = 0.82; // tightened: the cleaner threat picture starts/stops states less — measured 0.779 (F2/F3: 0.935, P6: 0.895, P3: 0.793, P2: 0.894, P1: 0.942, P0: 1.036)
-        public const double TargetSwitchesPerMin = 0.077; // held: the committed target stays stable — measured 0.073 (F2/F3: 0.095, P4: 0.073)
-        public const double LeadJitterRmsMs = 102_000.0; // measured 49,850 — below the documented 55k-97k band (the input side is geometry-contaminated; class summary): a coarse regression detector, not the fine guard (P3: 97,364, P2: 38,190, P1: 78,233, P0: 90,006)
-        public const double SetpointJitterRmsMs = 6_800.0; // tightened: the chased solution stays as smooth as it was — the fix does not make the chase jumpier — measured 6,491 (F2/F3: 6,464, P3: 8,399)
-        public const double GlocPer100AircraftMin = 22.2; // tightened: the transient-shaped threat geometry is gone — measured 21.11 (F2/F3: 28.97, P6: 23.56, P3: 51.35, P2: 57.5, P1: 53.8, P0: 54.1)
+        public const double Crr = 12.7; // tightened: in-flight G moderation quiets the command channel (a maneuver no longer rides the rails to a blackout) - measured 12.05 (missile fix: 12.64, F2/F3: 13.16, P6: 12.62, P3: 12.04, P2: 29.79, P1: 32.29, P0: 58.28)
+        public const double SaturationPct = 5.2; // tightened: the G cap keeps the commanded bank off the MaxTurn rails - measured 4.89, nearly halved (missile fix: 9.24, F2/F3: 10.50, P3: 10.77, P2: 11.90, P1: 18.53, P0: 22.11)
+        public const double ThrottleAbTogglesPerMin = 11.2; // tightened: the calmer maneuver channel cycles power slightly less - measured 10.60 (missile fix: 11.06, F2/F3: 11.47, P6: 12.38, P3: 9.86, P2: 16.43, P1: 17.98, P0: 26.27)
+        public const double StateTransitionsPerMin = 0.79; // tightened: the G-capped defender starts/stops states a little less - measured 0.744 (missile fix: 0.779, F2/F3: 0.935, P6: 0.895, P3: 0.793, P2: 0.894, P1: 0.942, P0: 1.036)
+        public const double TargetSwitchesPerMin = 0.068; // held: the committed target stays stable - measured 0.064 (missile fix: 0.073, F2/F3: 0.095, P4: 0.073)
+        public const double LeadJitterRmsMs = 102_000.0; // measured 37,013 - well below the documented 55k-97k band (the input side is geometry-contaminated; class summary): a coarse regression detector, not the fine guard, so it does not track the measurement (missile fix: 49,850, P3: 97,364, P2: 38,190, P1: 78,233, P0: 90,006)
+        public const double SetpointJitterRmsMs = 5_600.0; // tightened: the chased solution stays as smooth as it was - the G cap does not make the chase jumpier - measured 5,282 (missile fix: 6,491, F2/F3: 6,464, P3: 8,399)
+        public const double GlocPer100AircraftMin = 0.0; // tightened to the true upper bound: in-flight G moderation ends the over-G blackouts in this window - the maneuver G cap keeps the commanded bank inside the pilot's tolerance, so the exposure clock never fills to a blackout - measured 0.00 (0 blackouts over 839 aircraft-min; missile fix: 21.11, F2/F3: 28.97, P6: 23.56, P3: 51.35, P2: 57.5, P1: 53.8, P0: 54.1). The metric is deterministic, so any blackout is a regression that re-pins deliberately.
     }
 }

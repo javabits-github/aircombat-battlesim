@@ -338,8 +338,29 @@ public class DeterminismTests
     /// deterministic - the filter draws no RNG (the measurement noise rides the caller's
     /// stream, unchanged) and the new code is pure IEEE-754 arithmetic - and the same-seed
     /// determinism canary still passes - so the new golden is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-16 for the in-flight G moderation fix (G-LOC): the BFM
+    /// maneuver's turn command now rides the shaper's G-tolerance cap
+    /// (<see cref="PilotControlShaper.CapManeuverTurn"/> over <c>CapForG</c>) instead of
+    /// bypassing it (<see cref="Pilot.StepManeuver"/>). P6's tolerance cap governed the
+    /// normal command paths; the maneuver channel still ran the 13 g instantaneous ceiling
+    /// (<see cref="FlightModel"/>'s min(EffectiveMaxG*1.8, 13)) to a blackout - the tracer
+    /// split of the 22.0/100 aircraft-min baseline: CombatSpread 55.4% + Wingover 29.6% of
+    /// blackouts, maneuver max G 13.00. The cap eases the commanded bank as the exposure
+    /// clock fills: maneuver max G 9.11, over-threshold samples 9.4% -> 6.3%, and 314
+    /// blackouts -> 0 across the tracer's seeds 1000-1004 (22.0 -> 0.0/100 aircraft-min).
+    /// Every maneuver turn, every evade track, every engagement changes - the command
+    /// stream, the event log, and the end state all move. The change is intended (the G-LOC
+    /// epidemic's root cause; the twitch meter's G-LOC axis reads 21.11 -> 0.00 and
+    /// saturation 9.24 -> 4.89 on its window) and deterministic - the cap is pure arithmetic
+    /// over existing tolerance state, no new RNG draws - and the same-seed determinism
+    /// canary still passes - so the new golden is the correct pin. The same commit carries
+    /// the mission-kill accounting fix (a pilot / flight-controls loss is recorded as a Hit,
+    /// not a Kill - the <c>DamageOutcome</c> split in <c>Lethality</c>); it is
+    /// golden-neutral by construction: it changes only the shot records' classification -
+    /// the event stream (the Kill / Crash events fire unchanged) and the durable state are
+    /// untouched, and no RNG draw moves.</para>
     /// </summary>
-    private const string ModernBattleGolden = "0d9478efb25ff9d8447faf716f03c7c8eefd1566fbb4a1ed3ba4cb4f83a37cbe";
+    private const string ModernBattleGolden = "a45910393c04bf2fc8c5354cbe0e7484e87eccc1a526af29fb86af8ab3168c11";
 
     [Fact]
     [Trait("Category", "Slow")]

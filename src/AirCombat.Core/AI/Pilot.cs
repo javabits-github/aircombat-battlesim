@@ -1958,7 +1958,13 @@ public sealed class Pilot
         if (firstTick)
             _maneuverStart = state; // the geometry the maneuver was started against
         var cmds = BfmController.Commands(a, state, _maneuver, _maneuverSide);
-        TurnCommand = cmds.Turn;
+        // The G cap (the residual G-LOC fix, 2026-12-16): the maneuver's turn command is
+        // bounded by the pilot's current G tolerance, so a maneuver eases off as the
+        // exposure clock fills instead of riding the saturated turn (the 13 g instantaneous
+        // ceiling at combat speed, ~2x the 7-9 g threshold) to a blackout. Below the
+        // G-awareness line the cap lifts and the maneuver flies free; the BFM law itself is
+        // untouched (principle 4 - only the Pilot's application of the command is bounded).
+        TurnCommand = _shaper.CapManeuverTurn(cmds.Turn);
         ClimbCommand = cmds.Climb;
         RollCommand = cmds.Roll;
         a.Throttle = cmds.Throttle;

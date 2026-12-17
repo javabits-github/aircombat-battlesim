@@ -22,12 +22,17 @@ namespace AirCombat.Core.AI;
 /// the throttle/AB latch). Every shaped turn output also rides the G cap (<see
 /// cref="CapForG"/>, pilot smoothing P6): while the pilot's G-awareness line is crossed
 /// the commanded turn is bounded so the bank the flight model resolves it to stays within
-/// the pilot's G tolerance - the jet stops riding above its own limit. The unshaped paths
-/// stay as they are - the deliberately aggressive overrides (the SAM break, the map
-/// boundary), the BFM maneuver execution, the stall/terrain safety pull-ups, the landing
-/// flare, the loiter circle, the unconscious level flight, and the manual seam: they are
-/// rare or feedforward, and the plan shapes the loop the meter shows twitching, not every
-/// writer of a command.</para>
+/// the pilot's G tolerance - the jet stops riding above its own limit. The G cap now also
+/// reaches the BFM maneuver execution path (<see cref="CapManeuverTurn"/>, the residual
+/// G-LOC fix, 2026-12-16): a maneuver's turn command is bounded by the same tolerance, so
+/// a maneuver eases off as the exposure clock fills instead of riding the 13 g ceiling to
+/// a blackout. The maneuver still does <i>not</i> ride the deadband/gain/slew shaping
+/// (principle 4: deliberate aggression is not smoothed) - only the physiological G limit
+/// bounds its output. The remaining unshaped paths stay as they are - the deliberately
+/// aggressive overrides (the SAM break, the map boundary), the stall/terrain safety
+/// pull-ups, the landing flare, the loiter circle, the unconscious level flight, and the
+/// manual seam: they are rare or feedforward, and the plan shapes the loop the meter shows
+/// twitching, not every writer of a command.</para>
 ///
 /// <para>No RNG is used here (the laws are a pure function of the error history), so this
 /// layer never shifts the sim's RNG sequence (the battle dynamics stay deterministic).
@@ -130,6 +135,32 @@ internal sealed class PilotControlShaper
         var cmdMax = Math.Sqrt(Math.Max(0.0, tol * tol - 1.0)) * FlightModel.G / v;
         return Math.Clamp(command, -cmdMax, cmdMax);
     }
+
+    /// <summary>
+    /// The G cap applied to a BFM maneuver's turn command (the residual G-LOC fix,
+    /// 2026-12-16). The maneuver-execution path (<see cref="Pilot.StepManeuver"/>) writes
+    /// its command straight from <see cref="BfmController"/> and - until now - was the one
+    /// writer the G cap did not reach (pilot-smoothing principle 4: the cap shaped the
+    /// navigation/evasion paths, the maneuver gate shaped only a maneuver's *entry*). The
+    /// G-LOC epidemic that survived P6 is exactly that gap: the post-P6 blackouts are
+    /// maneuver-dominated (the trace: CombatSpread 55%, Wingover 30% of all blackouts),
+    /// each riding the saturated turn up against the 13 g instantaneous ceiling - ~2x the
+    /// pilot's 7-9 g threshold - for its whole committed window, with nothing easing the
+    /// pull as the exposure clock filled. Five seconds of that is a blackout on its own.
+    ///
+    /// <para>This bounds the maneuver's <i>output command</i> by the same tolerance the
+    /// shaped paths ride - the BFM law that computes the command is untouched (principle
+    /// 4's "the laws are not altered" still holds; only the Pilot's application of it is
+    /// bounded), and the deadband/gain/slew shaping stays off the maneuver (this is the
+    /// physiological limit, not smoothing of deliberate aggression). A maneuver therefore
+    /// flies hard while the exposure clock is low and eases toward the tolerance floor as
+    /// it fills - graceful degradation instead of riding to blackout, the same "the pilot
+    /// manages G the way a real pilot does" intent P6 established for the steering paths.
+    /// The moderation line (<see cref="Pilot.GLocModerationActive"/>) gates it exactly as
+    /// it does there: below it the maneuver is unbounded (a single hard pull still flies
+    /// free); at or above it the command cannot resolve past the pilot's tolerance.</para>
+    /// </summary>
+    internal double CapManeuverTurn(double turn) => CapForG(turn);
 
     /// <summary>
     /// The slew cap: bound the step from the previous command (the live

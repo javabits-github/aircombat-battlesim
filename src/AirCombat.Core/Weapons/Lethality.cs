@@ -6,6 +6,29 @@ using AirCombat.Core.Vectors;
 namespace AirCombat.Core.Weapons;
 
 /// <summary>
+/// The outcome of a damaging hit on an aircraft (the mission-kill accounting fix,
+/// 2026-12-16): whether the hit destroyed the jet by <b>shoot-down</b> - a warhead inside
+/// the lethal radius, or the structural channel taking Integrity to zero (a
+/// `SimEventType.Kill` event) - or by <b>mission kill</b> - the location roll crossing a
+/// mission-critical subsystem (pilot / flight controls), which destroys the jet but logs a
+/// `SimEventType.Crash` event instead, per the I1 design ("a mission kill ... not credited
+/// to the weapon's Pk as a shoot-down"). The shot recorders read this to record a
+/// shoot-down as `ShotOutcome.Kill` and a mission kill (or a mere wound) as
+/// `ShotOutcome.Hit`, so the kill-event stream and the kill shot records agree - the
+/// `The_Outcome_Accounts_For_Every_Aircraft` invariant. Before this, a mission-kill hit was
+/// recorded as a Kill shot while its event was a Crash, so the two counts diverged.
+/// </summary>
+internal enum DamageOutcome
+{
+    /// <summary>No destruction: the jet was wounded (it survived the hit) or was already dead.</summary>
+    None,
+    /// <summary>Destroyed by warhead or structural damage - a shoot-down; a Kill event fires.</summary>
+    Shootdown,
+    /// <summary>Destroyed by losing a mission-critical subsystem (pilot / flight controls) - a crash; a Crash event fires, not a shoot-down.</summary>
+    MissionKill,
+}
+
+/// <summary>
 /// Lethality and damage (J1): the terminal-Pk model (T2.2), the warhead consequence
 /// (W3(b) - inside the lethal radius is a kill), and the attrition damage a hit applies.
 /// Split out of <see cref="WeaponsSystem"/>, which keeps the public surface as forwarders.
@@ -16,9 +39,9 @@ internal sealed class Lethality
 
     internal Lethality(WeaponsSystem weapons) => _sim = weapons.Sim;
 
-    internal void ApplyDamage(Aircraft target, double amount, string sourceName)
+    internal DamageOutcome ApplyDamage(Aircraft target, double amount, string sourceName)
     {
-        if (!target.Alive) return;
+        if (!target.Alive) return DamageOutcome.None;
         // I1 (subsystem damage): the hit rolls a <b>location</b> - the subsystem it
         // strikes takes the same damage the structural channel does, on its own scale.
         // Structure and function fail together; each on its own threshold (the airframe
@@ -26,13 +49,15 @@ internal sealed class Lethality
         var kind = RollLocation();
         var lost = target.Subsystems.Damage(kind, amount);
         if (lost && OnSubsystemLost(target, kind, sourceName))
-            return; // the loss ended the jet (controls / pilot) - no structural damage on a dead airframe
+            return DamageOutcome.MissionKill; // the loss ended the jet (controls / pilot) - a crash, not a shoot-down; no structural damage on a dead airframe
         target.Integrity -= amount;
         if (target.Integrity <= 0)
         {
             FlightModel.Destroy(target, sourceName);
             _sim.RaiseEvent(SimEventType.Kill, $"{target.Callsign} destroyed by {sourceName}");
+            return DamageOutcome.Shootdown;
         }
+        return DamageOutcome.None;
     }
 
     /// <summary>
@@ -163,18 +188,21 @@ internal sealed class Lethality
     /// missile hit could never kill a pristine jet - kills came only from second hits,
     /// which the external Pk anchors (and the physics) do not support.
     /// </summary>
-    /// <returns>True if the target was destroyed by this hit.</returns>
-    internal bool ApplyMissileHitOnAircraft(Aircraft target, double fuseDist, MissileType type, string sourceName)
+    /// <returns>The <see cref="DamageOutcome"/>: a warhead inside the lethal radius is a
+    /// <see cref="DamageOutcome.Shootdown"/>; outside it the wound path runs and returns
+    /// whatever <see cref="ApplyDamage"/> produced - a structural kill is a Shootdown, a
+    /// pilot / flight-controls loss is a <see cref="DamageOutcome.MissionKill"/> (a crash,
+    /// recorded as a hit not a shoot-down), or None for a wound the jet survives.</returns>
+    internal DamageOutcome ApplyMissileHitOnAircraft(Aircraft target, double fuseDist, MissileType type, string sourceName)
     {
-        if (!target.Alive) return false;
+        if (!target.Alive) return DamageOutcome.None;
         if (fuseDist <= type.EffectiveLethalRadius)
         {
             FlightModel.Destroy(target, sourceName);
             _sim.RaiseEvent(SimEventType.Kill, $"{target.Callsign} destroyed by {sourceName}");
-            return true;
+            return DamageOutcome.Shootdown;
         }
-        ApplyDamage(target, 0.5 + _sim.Rng.NextDouble() * 0.4, sourceName);
-        return !target.Alive;
+        return ApplyDamage(target, 0.5 + _sim.Rng.NextDouble() * 0.4, sourceName);
     }
 
     /// <summary>
