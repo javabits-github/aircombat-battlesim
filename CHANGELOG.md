@@ -3,6 +3,28 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The M-press crash, diagnosed: the dual-4K span exceeds the driver's MSAA ceiling — the
+      span rides single-sampled** (2026-12-16, code `36a7dff`). The capture build's
+      `cockpit-crash.txt` arrived with the fault pinned: `E_INVALIDARG` from
+      `SwapChain.ResizeBuffers` via `GraphicsDeviceManager.ApplyChanges` → `ApplyTvLayout`.
+      Verified against the MonoGame 3.8.x source: MSAA rides the swap chain's sample description
+      (the back buffer *is* the multisampled surface), `CreateSizeDependentResources` clamps the
+      count by quality level only — no size protection anywhere — and `ResizeBuffers` keeps the
+      existing description. The reporter's topology (two 3840×2160 at 175%, second one left) spans
+      the back buffer to 7680×2160 physical — or ~4388×1234 when DPI virtualization kicks in
+      (MonoGame's WinForms platform sets no DPI awareness, and neither does the app) — either width
+      past the 4096-per-side ceiling drivers place on multisampled surfaces. Single-screen 1600×900
+      is far under it — which is why only M ever broke. The fix keys the existing
+      `PreparingDeviceSettings` override on size: 4× while both dimensions fit `MsaaMaxDimension`
+      (4096), 0 beyond. The toggle is safe on MonoGame's own mechanics (verified in source): when
+      the sample description changes, `CreateSizeDependentResources` disposes the old chain and
+      rebuilds — the span comes up single-sampled, the way back to 1600×900 restores the 4× chain;
+      the device-resident resources (vertex buffers, textures, the batch, the effects) survive both
+      ways. Trade-off, documented: no MSAA on the TV picture — the alternative is no span at all.
+      The guard's catch now stamps the span's requested dimensions into the state line before the
+      capture writes it (the per-frame snapshot predated the press). The capture + guards stay for
+      one confirmation flight. Build 0 warnings; fast suite green (1,695). No Core code moves.
+
 - [x] **The M-press crash: a crash capture + guards on every fragile site of the TV-mode path**
       (2026-12-16, code `ff9696d`). "The windows ui is crashing when I press M" — the TV-mode
       toggle, the app's most invasive operation (borderless window placement across both

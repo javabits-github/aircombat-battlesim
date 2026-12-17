@@ -772,6 +772,13 @@ every fragile site the M path exposed (the span, the window-geometry
 surface, the split draw, the unguarded audio enumeration the TV hint rides,
 `WasapiOut.Play`, the display enumeration). The guards downgrade to a
 notice, not a fix — the next press survives or leaves the file (`ff9696d`).
+The file then named the fault: `E_INVALIDARG` from `ResizeBuffers` on the span —
+the dual-4K back buffer (7680×2160 physical; ~4388×1234 virtualized at 175%)
+exceeds the driver's 4096-per-side MSAA ceiling. The MSAA override is now
+size-aware (4× under the ceiling, 0 beyond; MonoGame rebuilds the swap chain
+when the sample description changes — verified in source), so the span comes
+up single-sampled and the way back restores 4×. Trade-off: no MSAA on the TV
+picture (`36a7dff`).
 
 ## Validation posture
 

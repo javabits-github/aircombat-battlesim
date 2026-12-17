@@ -659,6 +659,17 @@ outside its guarded region, and the display enumeration. The guards
 downgrade to a notice, not a fix — the next press survives (HUD explaining)
 or leaves the file for the diagnosis (`ff9696d`).
 
+*The diagnosis (same day):* `cockpit-crash.txt` pinned the fault — `E_INVALIDARG` from
+`SwapChain.ResizeBuffers` on the span. Verified against the MonoGame source: MSAA rides the swap
+chain's sample description, the clamp is quality-level only (no size protection), and the dual-4K
+span (7680×2160 physical; ~4388×1234 virtualized at 175% — MonoGame's WinForms platform sets no
+DPI awareness, nor does the app) exceeds the driver's 4096-per-side MSAA ceiling. The fix keys the
+existing `PreparingDeviceSettings` override on size: 4× under 4096 per side, 0 beyond — when the
+description changes, MonoGame rebuilds the swap chain (verified in source), so the span comes up
+single-sampled and the way back restores 4×; the device-resident resources survive both ways.
+Trade-off: no MSAA on the TV picture — the alternative is no span at all. The capture + guards stay
+for one confirmation flight (`36a7dff`).
+
 **Verification:** build 0 warnings; fast suite green; the renderer stands
 compile-verified per the W1–W6 precedent (no Windows test project exists —
 pure helpers like normal-from-heights could gain a test home if one ever
