@@ -3,6 +3,34 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Missile guidance: the acquisition transient — the seeded midcourse handoff, the
+      two-point velocity init, and the one-tick steer hold** (2026-12-16, code `3f71dd2`).
+      The Track B hand-flight fault — a missile that visibly veered one way then the other
+      and flew past the player — traced to the seeker's cold re-acquisition: a cold Kalman
+      track's first fix carries position only, the velocity channel zero, and the PN law's
+      `N·V_c/dist` gain amplifies that error into a large wrong-way command, worst at close
+      range (tracer: a 395 m/s velocity error at 311 m → a 3729 m/s² command, a 50 g slam
+      that bled the missile 727 → 514 m/s, flipped the turn sign, and left it crossing at
+      21–33 m against an 18 m fuse). Three elements, all in the seeker's own track:
+      `KalmanTrack.Seed` hands the midcourse estimate to the reacquired track at its own time
+      base (the filter's own `Predict` crosses the estimate→acquire gap exactly once —
+      caller-side extrapolation double-counted it; a freshness gate keeps the cold re-acquire
+      across a decoy gap); the second cold fix fills the velocity by two-point finite
+      difference (what a real cold seeker does, the covariance carrying the differentiation
+      noise); and `HasVelocityEstimate` holds the steer one tick on a cold first fix rather
+      than feed the law a zero-velocity estimate. Acquisition velocity-error spikes fall from
+      the 451–495 m/s band to the 14–64 m/s noise band. The pins re-derived from the runs
+      (never hand-edited): golden `0d9478ef…37cbe`; the weapon canary bound 17 → 19.5 m (the
+      fix's honest flyout is looser than the defect's lucky starved-velocity artifact on the
+      canary's straight-and-level geometry — worst 18.5 m, still inside the 25 m fuse);
+      DefenderPolicy 4 of 12 rows move (the fidelity win: the AIM-120D head-on 25 km shot no
+      longer bleeds out — `OutOfEnergy` → `Miss`/reached; agreement 9/12 → 8/12); the twitch
+      meter re-pinned (every axis improves or holds vs F2/F3 — the transient-shaped threat
+      geometry is gone); `MatrixPins` re-derived at both cadences (F16vMig29 gains the
+      R-73/R-27 trips, F22vSu35 the AIM-9X/R-77 subset trips, the ship-SAM anchor re-opens at
+      the subset). +2 `KalmanTrack` tests; the fast suite 1,697 green, build 0 warnings. The
+      chronicled record: validation-history.md's acquisition-transient section.
+
 - [x] **The M-press scaffolding comes out: crash capture + guards removed now the span is
       hand-verified — the two audio contract guards stay** (2026-12-16, code `847c3c3`). The
       dual-4K span works (hand-verified: the second 4K display carrying the 3D picture beside

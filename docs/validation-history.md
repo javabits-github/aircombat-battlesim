@@ -2445,6 +2445,99 @@ gate is the user's hand-verification flight on real Windows hardware — the fli
 is a *felt* property, and this host cannot fly it; the close-out's full nightly runs via
 `workflow_dispatch` on origin.
 
+## The seeker acquisition transient and the mid-epoch pin re-derivation (2026-12-16)
+
+**Unit:** the seeker acquisition-transient fix — found by the user's Track B hand-verification
+flight (the Windows cockpit), where a missile visibly veered one way then the other and flew
+past the player. It is a **Core behavior change** (the seeker's guidance track), so the golden
+moves and the pins re-derive — but it is **mid-epoch**: the ±20% bands stay put (no
+re-centering between epochs) and the `MatrixPins` failing sets carry the trips instead, per
+the standing rule. This is the record: the diagnosis, the three-element fix, and both
+cadences' re-derivation.
+
+**The fault (the measured mechanism).** The tracer (an external harness over the shot records)
+caught the symptom's cause: a **cold seeker track's first fix carries position only** — the
+velocity channel is zero — and the PN law's `N·V_c/dist` gain amplifies that zero-velocity
+error into a large **wrong-way command, worst at close range**. Measured on the faulting shot
+(an AIM-9X that decoyed then re-acquired): a 395 m/s velocity error at 311 m → a 3729 m/s²
+command → a 50 g slam that bled the missile 727 → 514 m/s, flipped the turn sign, and left it
+crossing at 21–33 m against an 18 m fuse. **Every cold acquisition spiked 451–495 m/s**, and
+the midcourse handoff made it worse by re-creating a cold track and throwing away the
+fire-control picture's velocity. (Ruled out earlier by measurement: ARH loft, a pure F2 bias
+limit-cycle, a seeker gimbal break.)
+
+**The fix (three elements, all in the seeker's own track — no law change).**
+1. `KalmanTrack.Seed` — the seeker handoff seeds the **raw** midcourse estimate at its **own
+   time base**, so the fix landing that tick lets the filter's own `Predict` cross the
+   estimate→acquire gap **exactly once** (caller-side extrapolation double-counted the
+   crossing and duplicated `Predict`'s dynamics — corrected pre-commit). A freshness gate
+   (`StaleTrackGap` = 1.0 s) keeps the cold re-acquire across a decoy gap (a stale estimate is
+   worse than none); the large init covariance means the seeded velocity is **refined, not
+   overwritten**.
+2. A cold track's **second fix fills the velocity by two-point finite difference** — what a
+   real cold seeker does — the covariance carrying the differentiation noise
+   (`2σ²/dt²`).
+3. `HasVelocityEstimate` — the guidance **holds the steer one tick** on a cold first fix rather
+   than feed the PN law a zero-velocity estimate.
+
+**The effect (tracer).** Acquisition velocity-error spikes fall from the 451–495 m/s band to
+the 14–64 m/s noise band; applied-command slams 150 → 113 rows.
+
+**The golden + canary re-pin.** The golden moves (`078082f1…7e4` → `0d9478ef…37cbe` — every
+acquisition, terminal flyout, and fuze timing changes; the determinism canary still passes, so
+the new golden is the correct pin). The weapon canary's bound moves **17 → 19.5 m**: measured
+across seeds 1000–1019 the closest approaches rise 0.3–3.3 m (mean 12.5 → 13.8, worst 15.6 →
+18.5 m) because the fix gives the PN law the target's **true** relative velocity from the first
+tick, where the defect's zeroed velocity left the perpendicular relative velocity exactly zero
+at launch and the delayed turn happened to produce a tighter pass on the canary's
+straight-and-level geometry — **a lucky artifact of the very defect being fixed**. The band
+separation is now bulk-only (median 13.45 m vs the old lead-point steer's ~21 m); 19.5 m keeps
+the regression role, every seed stays inside the 25 m proximity fuse, and the outcomes are
+unchanged (all twenty still Miss — the fuze fires, the terminal Pk roll is lost).
+
+**The DefenderPolicy cross-check re-baselines with it** (four of twelve rows move, the other
+eight byte-identical): the fly-outs that used to slam and bleed out now track cleanly. The
+fidelity win the fix exists for — **AIM-120D head-on 25 km `OutOfEnergy`/unreached →
+`Miss`/reached** (the old fly-out diverged 39,862 m from its traced defender and ran dry; the
+new one closes to 6,336 m and fuzes) — and the row leaves the agreeing side (the gate's
+no-escape now mismatches the reached fly-out), so the agreement count moves **9/12 → 8/12**;
+the conservative set grows to three. Every **gate verdict** is unchanged (the gate reads the
+launch geometry, not the tracks).
+
+**The twitch meter re-pins — every axis improves or holds against the F2/F3 baseline** (seeds
+1000–1002, 8k ticks, 857 aircraft-minutes — the fix's cleaner tracking keeps more jets in the
+window than the transient-slamming tracking did). Measured → ceiling (measured + ~5%): CRR
+12.64 → 13.3 (−4%), saturation 9.24% → 9.7 (−12%), throttle/AB toggles 11.06/min → 11.6 (−4%),
+state transitions 0.779/min → 0.82 (−17%), target switches 0.073/min → 0.077 (−23%), lead
+jitter 49,850 → 102,000 (−12%, below the documented coarse band; ceiling unchanged), setpoint
+jitter 6,491 → 6,800 (the chased solution stays as smooth as it was), G-LOC 21.11/100 ac-min →
+22.2 (−27%). The transient-shaped threat geometry the pilots chase is gone; the chase is not
+jumpier for it.
+
+**The matrix re-derivation (both cadences, from the runs' found sets — never hand-edited).**
+Mid-epoch, so the bands hold and the pins carry the trips:
+
+| Cadence | Leg | Moved | New pin |
+|---|---|---|---|
+| 20 seeds | F16vMig29 | guards gain one | `["Dead weapon (R-27)", "Pk (R-73)"]` — the R-73 Pk climbs to 0.02419 (3/124), 5.8% over its 0.022857 ceiling (the fix's cleaner track pays the MiG's R-73); the R-27 stays dead (0/161) |
+| 20 seeds | F22vSu35 | guards turn over | `["Pk (AIM-9X)", "Pk (R-77)"]` — the R-73 residual retires; the AIM-9X 0.04142 (7/169) and R-77 0.02712 (8/295) open below their floors (a fifth of the sample on 7–8-kill quantities) |
+| 20 seeds | Fa18FvSurfaceGroup | anchors gain one | `["Anchor Pk (SAM)"]` — the ship SAM's 0.06016 (74/1230) reopens 5.5% over the published 0.057 ceiling (the arc's 0.05679 sat inside; the reshuffled merges fire 73 fewer SAMs at the same 74 kills); guards hold |
+| 100 seeds | F16vMig29 | guards gain one | `["Pk (R-27)"]` — the R-27 Pk climbs to 0.00507 (4/789), 59% over its 0.00319 ceiling (the fix's cleaner terminal track pays the MiG's SARH; the arc's 0.00266, 2/752, sat inside) |
+
+The other legs hold their pins at both cadences — notably the F22 leg's subset dips do **not**
+propagate to nightly (the authority holds), and the naval leg's ship-SAM anchor stays **closed
+at nightly** (the reopen is subset-only). The WWII + SEAD legs are clean at both.
+
+**Validation posture:** full build 0 warnings / 0 errors; the fast suite green (**1,697** —
+the two new `KalmanTrack` tests: the FD-init gate, the seed handoff); the matrices **5/5 green
+at both cadences** (the re-derived pins pass at nightly — 30m 37s — and at the PR subset —
+6m 6s); the Nightly legs green: the mutation checks **fail loudly as designed** (the zeroed +
+halved motor catalogs still trip the dead-weapon / Pk guards against the untouched bands —
+structural assertions, no exact-value pins) and the high-altitude BVR leg's determinism +
+structure assertions hold. The unit's last gate is the user's hand-verification flight on real
+Windows hardware — the missile's terminal behaviour is a *felt* property, and this host cannot
+fly it.
+
 ## The decisive-end counts (history)
 
 The count of battles that end decisively inside the cap (a true wipeout — one

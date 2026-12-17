@@ -90,7 +90,16 @@ decision).
   budget** (the thrust-drag balance g, `MissileAero.SustainedLoadFactor` — a sustained
   commitment the energy state can pay for; the PN terminal dash keeps the instantaneous
   aero-g cap). The three bias constants are new model values in `Tuning.Guidance`
-  (pinned; editing one re-runs the validation matrix + re-pins the golden).
+  (pinned; editing one re-runs the validation matrix + re-pins the golden). Since the
+  acquisition-transient fix the seeker's track **never starts cold when the fire-control
+  picture can seed it**: the midcourse handoff seeds the reacquired track from the last fresh
+  guidance estimate (`KalmanTrack.Seed` — the estimate's own time base, crossed exactly once
+  by the filter's own prediction, a freshness gate keeping the cold re-acquire across a decoy
+  gap), a cold track's second fix fills the velocity by two-point finite difference, and the
+  guidance holds its steer on a cold track's first fix (`HasVelocityEstimate`) rather than
+  let the PN law's gain amplify the zero-velocity error into a wrong-way command — the
+  acquisition transient that made a re-acquired missile slam, bleed energy, and zigzag past
+  the fuse (a 395 m/s velocity error at 311 m → a 3729 m/s² command, a 50 g slam).
 - **Terminal lethality (T2.2/W3(b), F3).** Miss-distance geometry `Lⁿ/(Lⁿ + dⁿ)`, the
   exponent set by the warhead class — fragmentation n = 3 (a finite frag cloud, denser
   inside one lethal radius, collapsing beyond it), continuous-rod + blast n = 2 (the

@@ -19,7 +19,12 @@ a too-prominent whine — both fixed, see the de-chug amendment under A1); itera
 B5 `7412905`, B6 = these docs; D4–D5 applied as recommended. Hand-verification
 iteration 1 ran the same day: switching to the 3D view (or the cockpit) crashed
 the app — B4's sky draws never applied their effect's pass (fixed `bcba061`, see
-B6). The full picture grading — the knobs by eye, the MSAA + TV-toggle interaction,
+B6). A subsequent hand-flight surfaced a Core fault outside the plan's tracks — the
+missile acquisition transient (a re-acquired missile veered one way then the other and
+flew past the player; the cold seeker track's zero-velocity first fix, the PN law's
+gain amplifying it into a wrong-way command) — fixed under its own unit `3f71dd2`
+(CHANGELOG + validation-history); the plan's tracks are unaffected. The full picture
+grading — the knobs by eye, the MSAA + TV-toggle interaction,
 the terrain character on a heightmap map — is the user's; D6 (Track C geometry vs.
 knob tuning) is decided after that flight.
 

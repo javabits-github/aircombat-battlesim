@@ -1104,6 +1104,17 @@ re-derived from the run's own failure message, never edited by hand. And
 `MutationCheckTests` runs the degraded-catalog mutations
 ([below](#mutation-check-t41f)) at the 100-seed baseline, on the nightly cadence.
 
+*(2026-12-16, mid-epoch update: the seeker acquisition-transient fix — a Core behavior change
+found by the Track B hand-verification flight — re-derived both cadences' pins. The 100-seed
+guard set is **no longer empty on all five legs**: F16vMig29 gains the R-27 Pk trip (0.00507,
+4/789 — the fix's cleaner terminal track pays the MiG's SARH — 59% over its 0.00319 ceiling).
+The 20-seed subset **re-opens the ship-SAM anchor** (0.06016, 74/1230, 5.5% over the published
+0.057 ceiling; the nightly stays closed) and **turns over the F-22 leg's guard set** (the
+AIM-9X + R-77 open below their floors, the R-73 residual retires). The bands hold — mid-epoch,
+the pins carry the trips. The measured figures above are the flight-behavior arc's epoch
+baseline; the full mid-epoch record is in [validation-history.md](validation-history.md)'s
+acquisition-transient section.)*
+
 Timing on a dev machine (re-measured 2026-12-15 at the pilot-smoothing epoch): the five
 100-seed matrices take 29m 7s serial in test mode (the I2-era figure: 32m 26s), and the
 `--validate` fast path runs the same five in 5m 36s — the naval leg 2m 18s, the F-22 leg
