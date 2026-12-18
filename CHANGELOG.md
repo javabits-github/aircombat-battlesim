@@ -3,6 +3,29 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The missile log's damage column — how much a hit actually took** (2026-12-18,
+      code `1533c32`). The per-shot missile log gains a `dmg` column: the structural
+      integrity delta (0..1) the hit removed from its target, measured at resolution
+      around the lethality call — what the target actually absorbed, never the applied
+      amount's overkill. A wound carries its 0.5-0.9 integrity; a kill its full
+      remaining integrity (a mission kill — the pilot / flight-controls subsystem loss —
+      destroys through the structural channel too, and records as a Hit carrying the
+      full delta); a finished-off wounded jet carries only what it had left. Null —
+      printed "-" — for the outcomes that damaged nothing (a miss, a flyout failure),
+      for gun rounds (their damage model stays out of the record), and for a bomb blast
+      that hurt nobody; a bomb that hurt somebody carries the max single-unit damage
+      (the record's "best consequence across the blast" semantics). Core addition:
+      `Shot.Damage` (appended last after `LaunchRange` — the named-arg test constructions
+      stay source-compatible), passed by the fuze site for all three target kinds
+      (aircraft / ground / ship) and by the bomb detonation. Diagnostic only: a read-only
+      state capture around the `ApplyMissileHit*` calls — no RNG, no behavior — the
+      golden fingerprint is unchanged (the 18-test Slow subset + the 20-seed matrix green
+      un-repinned; the fast suite green). Invariant-culture like the rest of the table
+      (the de-DE console test pins "0.65", never "0,65"). Tests: the Core damage-contract
+      test (a damaging outcome carries the delta in (0, 1]; every miss / flyout failure
+      and every gun round null) + the terminal's summary-section test (the value and the
+      header) + the culture test.
+
 - [x] **The end-of-battle weapon summary — the shot records as a battle report** (2026-12-18,
       code `14cb50c`). When a scenario finishes in the terminal — non-interactive, interactive
       end, or replay verify all ride `PrintSummary` — the summary now prints the battle's
