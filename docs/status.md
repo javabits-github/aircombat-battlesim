@@ -1237,7 +1237,11 @@ launch-gate telemetry, `8d458be` + the tally fix `86bfb92`) answered "few BVR sh
 data: every refused missile attempt now names the gate that refused it (a pure observer
 side-channel — no events, no ACMI record, no RNG draw; the golden proven unmoved), and the
 corrected tally reads AlreadyEngaged 4,452 / NoEscape 4,382 / Aspect 3,397 / TrackQuality
-2,728 — physics + doctrine, not a mis-wired gate. **F2** (the evasion hysteresis) kills the
+2,728 — physics + doctrine, not a mis-wired gate. (Follow-up 2026-12-17: the "few BVR
+shots" was also a gate-search defect — the coarse 8-point no-escape scan could step over
+the non-monotone intercept's hit bands and collapse the envelope to sub-kilometre; when no
+coarse sample hits beyond r = 0, the scan now rescans the first half of the range at 1 km,
+restoring the modern battle's 15–32 km launches.) **F2** (the evasion hysteresis) kills the
 waggle at its source: the F-pole selector now reads the stub's own exit threshold (a fast
 jet that cannot out-turn the missile flies Break — the geometric exit — instead of a stub
 that ends on its first check) plus the pilot-level flap guard (a same-kind restart is
