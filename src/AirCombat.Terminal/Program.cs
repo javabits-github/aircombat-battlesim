@@ -956,6 +956,12 @@ internal static class Program
         var landed = sim.Events.Count(e => e.Type == SimEventType.Landed);
         Console.WriteLine($"Kills: {kills}  Crashes: {crashes}  Ejected: {ejected}  Landed: {landed}");
 
+        // The end-of-battle weapon summary, over the shot records: the per-weapon
+        // performance table, the per-shot missile log (launcher, target, launch range,
+        // closest approach, outcome), the gun aggregate, and the kill tally by launcher.
+        // A pure observer (the Shot contract); no-op in a battle that fired nothing.
+        BattleSummary.Print(sim);
+
         // F1: the launch-gate telemetry (observer-only): which gates refused the battle's
         // missile-launch attempts, and how often. Sorted by count (deterministic - the
         // dictionary's enumeration order never leaks into the output). Empty in a battle

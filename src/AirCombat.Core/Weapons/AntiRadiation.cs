@@ -54,6 +54,7 @@ internal sealed class AntiRadiation
             Pos = launcher.Pos,
             Vel = (emitterEstimate - launcher.Pos).Normalized * type.Speed,
             LaunchSpeed = type.Speed, // the ARM flies its own speed (fire-and-forget; no inherited velocity in this model)
+            LaunchRange = (emitter.Pos - launcher.Pos).Length, // the true launcher-to-emitter range at launch (the gate used the RWR estimate)
         };
         _sim.Missiles.Add(m);
         _sim.RaiseEvent(SimEventType.Launch, $"{launcher.Callsign} launches {type.Name} at {emitter.Name}");

@@ -40,6 +40,12 @@ public class ShotRecordTests
         {
             Assert.False(string.IsNullOrEmpty(s.WeaponName));
             Assert.True(s.Time >= 0 && s.Time <= sim.Time + 1e-9, $"shot at {s.Time} outside the battle");
+            // Every missile shot was fired from a launch path, so the record carries the
+            // launcher-to-target range at launch; a gun round has no launch range.
+            if (s.WeaponName == "gun")
+                Assert.Null(s.LaunchRange);
+            else
+                Assert.NotNull(s.LaunchRange);
             if (s.TargetId is { } id)
             {
                 var t = (IEntity?)sim.GetAircraft(id) ?? (IEntity?)sim.GetGroundUnit(id);

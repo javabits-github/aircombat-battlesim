@@ -195,6 +195,7 @@ internal sealed class MissileEmployment
             Pos = launcher.Pos,
             Vel = vel,
             LaunchSpeed = vel.Length,
+            LaunchRange = dist, // the true launcher-to-target range at launch (the gate's decision used the sensor estimate; the record carries the fact)
             Lofting = lofting.Value,
             GatePredictedHit = gatePredicted,
         };
@@ -296,6 +297,7 @@ internal sealed class MissileEmployment
             Pos = launcher.Pos,
             Vel = vel,
             LaunchSpeed = vel.Length,
+            LaunchRange = (target.Pos - launcher.Pos).Length, // the true launcher-to-target range at launch (the gate used the sensor estimate)
             Lofting = false, // a sea-skim profile: the AShM dives to the waterline, it does not loft
             GatePredictedHit = gatePredicted,
         };
@@ -335,6 +337,7 @@ internal sealed class MissileEmployment
             Pos = site.Position + new Vec3(0, 0, 10),
             Vel = (est - site.Position).Normalized * type.Speed,
             LaunchSpeed = type.Speed, // ground-launched: the ground adds no inherited velocity
+            LaunchRange = (target.Pos - site.Position).Length, // the true site-to-target range at launch (the gate used the radar estimate)
         };
         _sim.Missiles.Add(m);
         _sim.RaiseEvent(SimEventType.Launch, $"{site.Name} launches {type.Name} at {target.Callsign}");
@@ -374,6 +377,7 @@ internal sealed class MissileEmployment
             Pos = ship.Pos + new Vec3(0, 0, 10),
             Vel = (est - ship.Pos).Normalized * type.Speed,
             LaunchSpeed = type.Speed,
+            LaunchRange = (target.Pos - ship.Pos).Length, // the true ship-to-target range at launch (the gate used the radar estimate)
         };
         _sim.Missiles.Add(m);
         _sim.RaiseEvent(SimEventType.Launch, $"{ship.Name} launches {type.Name} at {target.Callsign}");

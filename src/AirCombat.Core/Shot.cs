@@ -82,7 +82,11 @@ public sealed record Shot(
     // F0 (Track F): the endgame instrumentation - the quantities that explain *why* the
     // shot ended the way it did (see <see cref="Endgame"/>). Null for gun rounds and
     // bombs, which carry no seeker / endgame model.
-    Endgame? Endgame = null);
+    Endgame? Endgame = null,
+    // The launcher-to-target distance (m) at launch - the engagement range the shot was
+    // fired from - or null when it was not recorded (a gun round, or a missile built
+    // outside a launch path). Diagnostic only, like the rest of the record.
+    double? LaunchRange = null);
 
 /// <summary>
 /// F0 (Track F): the endgame instrumentation of one guided-missile shot - the quantities

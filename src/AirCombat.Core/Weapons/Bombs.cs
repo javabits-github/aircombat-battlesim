@@ -53,6 +53,7 @@ internal sealed class Bombs
             // no motor of its own - the type declares no speed).
             Vel = launcher.Velocity,
             LaunchSpeed = launcher.Speed,
+            LaunchRange = (target.Pos - launcher.Pos).Length, // the true release-to-target range at release
         };
         _sim.Missiles.Add(m);
         _sim.RaiseEvent(SimEventType.Launch, $"{launcher.Callsign} releases {type.Name} at {target.Name}");

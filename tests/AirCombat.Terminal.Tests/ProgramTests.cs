@@ -600,6 +600,161 @@ public class ProgramTests
         finally { Console.SetOut(oldOut); }
     }
 
+    // --- BattleSummary (the end-of-battle weapon summary) ----------------------
+
+    /// <summary>An aircraft with a distinct callsign (the fixture's default is the
+    /// faction name, which would make the summary's launcher/target columns unreadable
+    /// in the assertions - the same inline construction CultureRobustnessTests uses).</summary>
+    private static Aircraft NewNamedAircraft(BattleSimulation sim, Faction faction, string callsign, Vec3 pos) =>
+        new(sim.NextId())
+        {
+            Callsign = callsign,
+            Faction = faction,
+            Model = ConvModel(),
+            Loadout = new Loadout(),
+            Pos = pos,
+            Heading = 0,
+            Speed = 300,
+            Fuel = 2_000,
+        };
+
+    [Fact]
+    public void PrintSummary_Prints_The_Weapon_Summary_Sections()
+    {
+        var sim = NewSim();
+        var blue = NewNamedAircraft(sim, Faction.Blue, "Viper 1", new Vec3(1000, 1000, 1000));
+        var red = NewNamedAircraft(sim, Faction.Red, "Raven 1", new Vec3(2000, 2000, 1000));
+        sim.Aircraft.Add(blue);
+        sim.Aircraft.Add(red);
+        // A missile kill fired from 24.3 km (a fuze outcome: the closest column is the
+        // swept gate distance the Pk was tested against - 5 m, not the flight minimum)
+        // and a gun hit (no launch range, no endgame model).
+        sim.ShotRecords.Add(new Shot(
+            Time: 171.5, WeaponName: "AIM-120D", LauncherId: blue.Id, LauncherFaction: Faction.Blue,
+            TargetId: red.Id, TargetFaction: Faction.Red, Outcome: ShotOutcome.Kill,
+            Decoyed: false, GatePredictedHit: true, ClosestApproach: 5.0, LaunchTargetId: red.Id,
+            Endgame: new Endgame(7.0, 3.0, Math.PI / 2, 600.0, 0.02, 0.55, false),
+            LaunchRange: 24_300));
+        sim.ShotRecords.Add(new Shot(
+            Time: 1.0, WeaponName: "gun", LauncherId: blue.Id, LauncherFaction: Faction.Blue,
+            TargetId: red.Id, TargetFaction: Faction.Red, Outcome: ShotOutcome.Hit,
+            Decoyed: false, GatePredictedHit: false, ClosestApproach: 8.0));
+
+        var oldOut = Console.Out;
+        var writer = new StringWriter();
+        Console.SetOut(writer);
+        try
+        {
+            Program.PrintSummary(sim, null);
+            var output = writer.ToString();
+
+            // The performance table: the weapons that fired, with their Pk.
+            Assert.Contains("Weapon performance:", output);
+            Assert.Contains("AIM-120D", output);
+            Assert.Contains("gun", output);
+
+            // The missile log: the clock (T+02:51.5 for 171.5 s), the participants by
+            // name, the outcome, the launch range in km, the gate distance in m, and
+            // the terminal Pk note. The gun round is NOT in the log (it has its own
+            // aggregate below).
+            Assert.Contains("Missile shots (1):", output);
+            Assert.Contains("T+02:51.5", output);
+            Assert.Contains("AIM-120D", output);
+            Assert.Contains("Viper 1", output);
+            Assert.Contains("Raven 1", output);
+            Assert.Contains("Kill", output);
+            Assert.Contains("24.3 km", output);
+            Assert.Contains("5 m", output);
+            Assert.Contains("Pk 0.55", output);
+
+            // The gun aggregate and the kill tally.
+            Assert.Contains("Gun fire (by launcher):", output);
+            Assert.Contains("Kills by launcher:", output);
+            Assert.Contains("AIM-120D", output); // the tally's weapon breakdown
+        }
+        finally { Console.SetOut(oldOut); }
+    }
+
+    [Fact]
+    public void PrintSummary_Prints_No_Weapon_Summary_When_Nothing_Fired()
+    {
+        var sim = NewSim(); // no shot records: the summary's weapon sections are silent
+
+        var oldOut = Console.Out;
+        var writer = new StringWriter();
+        Console.SetOut(writer);
+        try
+        {
+            Program.PrintSummary(sim, null);
+            var output = writer.ToString();
+            Assert.DoesNotContain("Weapon performance:", output);
+            Assert.DoesNotContain("Missile shots", output);
+            Assert.DoesNotContain("Gun fire", output);
+            Assert.DoesNotContain("Kills by launcher", output);
+        }
+        finally { Console.SetOut(oldOut); }
+    }
+
+    [Fact]
+    public void PrintSummary_Omits_The_Missile_Log_For_A_Guns_Only_Battle()
+    {
+        var sim = NewSim();
+        var blue = NewNamedAircraft(sim, Faction.Blue, "Viper 1", new Vec3(1000, 1000, 1000));
+        var red = NewNamedAircraft(sim, Faction.Red, "Raven 1", new Vec3(2000, 2000, 1000));
+        sim.Aircraft.Add(blue);
+        sim.Aircraft.Add(red);
+        sim.ShotRecords.Add(new Shot(
+            Time: 1.0, WeaponName: "gun", LauncherId: blue.Id, LauncherFaction: Faction.Blue,
+            TargetId: red.Id, TargetFaction: Faction.Red, Outcome: ShotOutcome.Kill,
+            Decoyed: false, GatePredictedHit: false, ClosestApproach: 8.0));
+
+        var oldOut = Console.Out;
+        var writer = new StringWriter();
+        Console.SetOut(writer);
+        try
+        {
+            Program.PrintSummary(sim, null);
+            var output = writer.ToString();
+            Assert.DoesNotContain("Missile shots", output); // a guns-only battle: no missile log
+            Assert.Contains("Weapon performance:", output); // the gun still tallies
+            Assert.Contains("Gun fire (by launcher):", output);
+            Assert.Contains("Kills by launcher:", output);
+        }
+        finally { Console.SetOut(oldOut); }
+    }
+
+    [Fact]
+    public void PrintSummary_Flags_A_Decoyed_Shot_And_A_Pitbull_Guidance_Loss()
+    {
+        var sim = NewSim();
+        var blue = NewNamedAircraft(sim, Faction.Blue, "Viper 1", new Vec3(1000, 1000, 1000));
+        var red = NewNamedAircraft(sim, Faction.Red, "Raven 1", new Vec3(2000, 2000, 1000));
+        sim.Aircraft.Add(blue);
+        sim.Aircraft.Add(red);
+        // A missile decoyed and expiring: the notes carry the decoy + pitbull flags,
+        // the closest column is the flight minimum (a flyout failure), and the launch
+        // range was never recorded (a missile built outside a launch path).
+        sim.ShotRecords.Add(new Shot(
+            Time: 1.0, WeaponName: "AIM-120D", LauncherId: blue.Id, LauncherFaction: Faction.Blue,
+            TargetId: red.Id, TargetFaction: Faction.Red, Outcome: ShotOutcome.Expired,
+            Decoyed: true, GatePredictedHit: true, ClosestApproach: null, LaunchTargetId: red.Id,
+            Endgame: new Endgame(500.0, 1.0, null, null, null, null, true)));
+
+        var oldOut = Console.Out;
+        var writer = new StringWriter();
+        Console.SetOut(writer);
+        try
+        {
+            Program.PrintSummary(sim, null);
+            var output = writer.ToString();
+            Assert.Contains("decoy", output);
+            Assert.Contains("pitbull", output);
+            Assert.Contains("500 m", output); // the flight minimum, not the resolution distance
+            Assert.Contains("Expired", output);
+        }
+        finally { Console.SetOut(oldOut); }
+    }
+
     // --- RunInteractive ----------------------------------------------------------------
 
     [Fact]

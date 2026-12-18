@@ -137,7 +137,8 @@ internal sealed class ShotRecorder
             GatePredictedHit: m.GatePredictedHit,
             ClosestApproach: closestApproach ?? (target is { Alive: true } t2 ? (t2.Pos - m.Pos).Length : null),
             LaunchTargetId: m.LaunchTargetId,
-            Endgame: CaptureEndgame(m, target, outcome, pkAtFuze)));
+            Endgame: CaptureEndgame(m, target, outcome, pkAtFuze),
+            LaunchRange: m.LaunchRange > 0 ? m.LaunchRange : null));
     }
 
     /// <summary>

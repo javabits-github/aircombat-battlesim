@@ -597,6 +597,18 @@ public sealed class Missile : IEntity
     /// (after the constructor, per the init-property rule).
     /// </summary>
     public double LaunchSpeed { get; set; }
+
+    /// <summary>
+    /// The launcher-to-target distance (m) at the moment of launch - the engagement
+    /// geometry the shot was fired from. Set in the object initializer at every launch
+    /// path (the <b>true</b> distance: the fire gate's decision uses the sensor estimate,
+    /// the record reports the physical fact). 0 when the missile was built outside a
+    /// launch path (a test fixture). Diagnostic only: read at resolution into the
+    /// <see cref="Shot"/> record, never by the flight or guidance logic (the <see
+    /// cref="Shot"/> contract - it cannot affect the deterministic outcome).
+    /// </summary>
+    public double LaunchRange { get; set; }
+
     /// <summary>The current flight phase (defaults to Coast).</summary>
     public MissileState State { get; set; } = MissileState.Coast;
     /// <summary>Seconds of coasting before the seeker activates.</summary>

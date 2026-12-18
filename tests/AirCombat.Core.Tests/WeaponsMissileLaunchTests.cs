@@ -39,6 +39,21 @@ public class WeaponsMissileLaunchTests
     }
 
     [Fact]
+    public void Launch_Records_The_True_Launch_Range_On_The_Missile()
+    {
+        // The engagement geometry the shot was fired from: the true launcher-to-target
+        // distance at launch (the gate's decision uses the sensor estimate; the record
+        // carries the fact - the terminal's battle summary prints it per shot).
+        var sim = NewSim();
+        var launcher = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000), new Loadout().WithMissile(MissileTypes.Ir, 4));
+        var target = NewAircraft(sim, Faction.Red, new Vec3(0, 2_500, 8_000)); // 2.5 km dead north
+        sim.Aircraft.Add(launcher); sim.Aircraft.Add(target);
+
+        Assert.True(sim.Weapons.TryLaunchMissile(launcher, ContactOn(target, launcher.Pos), MissileTypes.Ir));
+        Assert.Equal(2_500, sim.Missiles[0].LaunchRange, 6);
+    }
+
+    [Fact]
     public void Missile_Does_Not_Launch_Beyond_Its_Range()
     {
         var sim = NewSim();

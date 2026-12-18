@@ -90,4 +90,52 @@ public class CultureRobustnessTests
             CultureInfo.CurrentCulture = original;
         }
     }
+
+    [Fact]
+    public void PrintSummary_Weapon_Summary_Is_Culture_Independent()
+    {
+        var de = TryCommaDecimal();
+        if (de is null) return; // invariant mode: nothing to verify
+
+        var sim = NewSim();
+        var blue = new Aircraft(sim.NextId())
+        {
+            Callsign = "Blue 1", Faction = Faction.Blue, Model = ConvModel(),
+            Loadout = new Loadout(), Pos = new Vec3(1000, 1000, 1000), Heading = 0, Speed = 300, Fuel = 2_000,
+        };
+        var red = new Aircraft(sim.NextId())
+        {
+            Callsign = "Red 1", Faction = Faction.Red, Model = ConvModel(),
+            Loadout = new Loadout(), Pos = new Vec3(2000, 2000, 1000), Heading = 0, Speed = 300, Fuel = 2_000,
+        };
+        sim.Aircraft.Add(blue);
+        sim.Aircraft.Add(red);
+        sim.ShotRecords.Add(new Shot(
+            Time: 171.5, WeaponName: "AIM-120D", LauncherId: blue.Id, LauncherFaction: Faction.Blue,
+            TargetId: red.Id, TargetFaction: Faction.Red, Outcome: ShotOutcome.Kill,
+            Decoyed: false, GatePredictedHit: true, ClosestApproach: 5.0, LaunchTargetId: red.Id,
+            LaunchRange: 24_300));
+
+        var original = CultureInfo.CurrentCulture;
+        var oldOut = Console.Out;
+        var writer = new StringWriter();
+        try
+        {
+            CultureInfo.CurrentCulture = de;
+            Console.SetOut(writer);
+            Program.PrintSummary(sim, null);
+            var output = writer.ToString();
+            // The launch range and the clock print with a "." decimal separator under a
+            // comma-decimal culture (the summary's invariant-culture contract): "24.3 km",
+            // not "24,3 km".
+            Assert.Contains("24.3 km", output);
+            Assert.Contains("T+02:51.5", output);
+            Assert.DoesNotContain("24,3", output);
+        }
+        finally
+        {
+            Console.SetOut(oldOut);
+            CultureInfo.CurrentCulture = original;
+        }
+    }
 }
