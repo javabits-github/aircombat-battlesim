@@ -3,6 +3,40 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The end-of-battle weapon summary — the shot records as a battle report** (2026-12-18,
+      code `14cb50c`). When a scenario finishes in the terminal — non-interactive, interactive
+      end, or replay verify all ride `PrintSummary` — the summary now prints the battle's
+      weapon story in four sections, each shown only when it has content: **(1) weapon
+      performance**, the per-weapon table the validation harness measures from
+      (`EngagementOutcome.Weapons`): shots / kills / damaging hits / implied Pk; **(2) the
+      missile log**, one row per missile / bomb resolution in resolution order: launcher →
+      target by callsign, outcome, the launch range the shot was fired from, the closest
+      approach, and the notes (decoy, pitbull guidance loss, the terminal Pk the roll was
+      tested against); **(3) gun fire**, aggregated per launcher (rounds / hits / kills) —
+      gun rounds dominate the record (~1000 of a 20k-tick battle's 1155 shots), so they
+      aggregate instead of burying the table; **(4) kills by launcher**, the resolved AAR
+      timeline grouped, with the weapon breakdown (`AIM-120D x2, gun`). A guns-only WWII
+      battle shows the aggregate and no missile log; a battle that fired nothing stays
+      silent. Core addition: `Missile.LaunchRange` — the **true** launcher-to-target
+      distance at launch (the fire gate's decision uses the sensor estimate; the record
+      reports the physical fact) — set at all six launch paths (air gate, canary, AShM,
+      ground SAM, ship SAM, ARM) and at bomb release, riding into the new `Shot.LaunchRange`
+      field (appended last — the 11-arg test constructions stay source-compatible; null for
+      gun rounds and unrecorded launches). Diagnostic only: never read by sim logic, no RNG
+      — the golden fingerprint is unchanged (`ModernBattle_Hashes_To_The_Golden` passes
+      un-repinned; fast suite + the 20-seed canary subset green). Invariant-culture
+      throughout — the de-DE console test pins "24.3 km", never "24,3 km". Two formatting
+      bugs found by eyeballing real battles and fixed before commit: the clock's rounded
+      minute sprang a whole minute off near boundaries (now truncated minutes + tenths), and
+      the closest column now follows the `Endgame` contract — a fuze outcome shows the exact
+      swept gate distance the Pk roll was tested against (the tick-sampled flight minimum can
+      miss it: ~100 m at Mach 3), a flyout failure shows the flight minimum (a missile that
+      hit terrain 42 km from its target no longer reports the resolution distance as
+      "closest"). Tests: the Core launch-range value test + the shot-shape test's new
+      invariant (every missile shot carries a launch range, every gun round none); the
+      terminal's summary-section tests (clock, km/m scale, decoy/pitbull flags, the guns-only
+      and no-shots silences) + the culture test.
+
 - [x] **The residual wag + the pristine damage evasion — the continuous deadband, the geometric
       closing, and the lead's velocity filter; the damage factor drives HardMaxG, roll rate, and
       bank lag** (2026-12-17, code `2c39685`). The Windows-cockpit track's hand-verification

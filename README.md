@@ -96,7 +96,7 @@ AirCombat.Terminal [--non-interactive] [--ticks <n>] [--seed <n>]
 
 | Option | Meaning |
 |---|---|
-| `--non-interactive` | Play the battle out headless and print a summary (for CI / verification). |
+| `--non-interactive` | Play the battle out headless and print a summary — the result, strengths, and the weapon summary (per-weapon performance, the missile shot log with launch range and outcome, the gun-fire aggregate, kills by launcher) (for CI / verification). |
 | `--ticks <n>` | Cap on the number of ticks in non-interactive mode. |
 | `--seed <n>` | The battle seed (determinism). Default `20261116`. |
 | `--tacview <file>` | Export the battle to a [TacView](https://www.tacview.net/) ACMI file for 3D replay. |
