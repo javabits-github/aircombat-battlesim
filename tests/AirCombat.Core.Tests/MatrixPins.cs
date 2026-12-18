@@ -170,9 +170,12 @@ internal static class MatrixPins
                 // at the 2026-12-16 re-derivation, a low-count quantity the reshuffle moves down.
                 // The bands predate these corrections, so mid-epoch the pins carry the trips and
                 // the bands stay put (re-centering on the honest Pk is the epoch boundary's job).
-                // The anchor set is unchanged (AIM-9X, R-73, R-77 - re-measured, not assumed).
+                // Re-derived again 2026-12-17 for the no-escape scan fix (the BVR envelope fix
+                // restores long-range shots; the trajectories reshuffle): the AIM-9X opens
+                // below its floor (0.04527, 34/751) alongside the standing Blue kill rate /
+                // R-73 / gun trips. The anchor set is unchanged (AIM-9X, R-73, R-77).
                 // Re-derived from this run's found set (never hand-edited).
-                Guards: ["Blue kill rate", "Pk (gun)", "Pk (R-73)"],
+                Guards: ["Blue kill rate", "Pk (AIM-9X)", "Pk (R-73)", "Pk (gun)"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",
@@ -262,11 +265,18 @@ internal static class MatrixPins
                 // check rides the published ranges, which the band re-derivation does not move).
                 // Mid-epoch: the pins carry the trips, the bands stay put. Re-derived from this
                 // run's found set (never hand-edited).
+                // Re-derived 2026-12-17 for the no-escape scan fix (the BVR envelope fix
+                // restores long-range shots; the trajectories reshuffle): the guard set turns
+                // over - the AIM-120D opens over its ceiling (0.13904, 26/187), the R-73
+                // falls to zero (0/141) and adds its dead-weapon guard, the R-27's dead-weapon
+                // guard returns (0/166), and the gun trip holds (0.00209, 26/12467); the Blue
+                // kill rate retires. The anchor set is unchanged. Measured from this run's
+                // found set (never hand-edited).
                 Guards:
                 [
-                    "Blue kill rate",
-                    "Pk (AIM-9X)",
-                    "Pk (R-27)",
+                    "Dead weapon (R-27)",
+                    "Dead weapon (R-73)",
+                    "Pk (AIM-120D)",
                     "Pk (R-73)",
                     "Pk (gun)",
                 ],
@@ -315,11 +325,16 @@ internal static class MatrixPins
                 // is the authority. The anchor set is unchanged (AIM-9X, R-73, R-77): the slice's
                 // AIM-9X stays under the 0.1 floor and R-73 / R-77 are the unchanged known-gap
                 // canaries. Re-derived from this run's found set (never hand-edited).
+                // Re-derived 2026-12-17 for the no-escape scan fix (the BVR envelope fix
+                // restores long-range shots; the trajectories reshuffle): the TTFK trip
+                // retires, the R-73 opens below its floor (0.00526, 1/190), and the standing
+                // Blue kill rate / AIM-9X / R-77 / gun trips hold. The anchor set is unchanged.
+                // Measured from this run's found set (never hand-edited).
                 Guards:
                 [
                     "Blue kill rate",
-                    "Median time-to-first-kill",
                     "Pk (AIM-9X)",
+                    "Pk (R-73)",
                     "Pk (R-77)",
                     "Pk (gun)",
                 ],

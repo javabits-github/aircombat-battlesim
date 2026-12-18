@@ -381,8 +381,17 @@ public class DeterminismTests
     /// same-seed determinism canary still passes - so the new golden is the correct pin.
     /// The twitch meter's window measures CRR 12.05 -> 4.31 and setpoint jitter 5,282 ->
     /// 1,809 m/s on it.</para>
+    /// <para>Re-pinned 2026-12-17 for the no-escape scan fix (the "few BVR shots" defect):
+    /// the coarse 8-point scan could step over every hit band of the non-monotone intercept
+    /// verdict, collapsing the AIM-120D's no-escape from ~22 km to ~0.75 km at 11 km /
+    /// 500 m/s - so the modern jets held fire until the merge. When the coarse scan finds
+    /// no hit beyond r = 0, the search now rescans the first half of the range at a 1 km
+    /// step; the modern battle fires its long-range shots at 15-32 km again. The change is
+    /// intended (the user's BVR report), deterministic (pure gate arithmetic, no RNG draw),
+    /// and the same-seed determinism canary still passes - so the new golden is the correct
+    /// pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "a9e70b36a6dae24575de8305d112caed64a83e3ac57443fb4040f4c87b2036da";
+    private const string ModernBattleGolden = "bbdb782b51e788770456d8f3450d401507f1a5cf2399c7cc554b8758034fc067";
 
     [Fact]
     [Trait("Category", "Slow")]

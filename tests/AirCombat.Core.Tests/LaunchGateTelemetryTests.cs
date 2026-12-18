@@ -230,4 +230,24 @@ public class LaunchGateTelemetryTests
         Assert.True(rneHeadOn > 10_000,
             $"the AIM-120D's no-escape reach against an evading fighter must stay BVR-scale (got {rneHeadOn})");
     }
+
+    [Fact]
+    public void NoEscapeProbe_Does_Not_Collapse_Across_The_Modern_Bvr_Speed_Bands()
+    {
+        // Regression: the coarse 8-point no-escape scan could step over every hit band
+        // (the intercept verdict is not monotone in range), collapsing the AIM-120D
+        // envelope to a sub-kilometre value - at 11 km / 500 m/s it returned ~754 m instead
+        // of the ~22 km band, so the modern battle's jets held fire until the merge.
+        var arh = TestData.MissileCatalog().Find("AIM-120D")!;
+        var weather = Weather.Clear();
+        foreach (var alt in new[] { 8_000.0, 11_000.0, 15_000.0 })
+        foreach (var speed in new[] { 300.0, 500.0, 650.0, 800.0 })
+        {
+            var rne = MissileKinematics.NoEscapeRange(arh, new Vec3(0, 0, alt), new Vec3(0, speed, 0),
+                new Vec3(0, 30_000, alt), new Vec3(0, -speed, 0),
+                MissileKinematics.EvadeReactionTime, weather);
+            Assert.True(rne > 10_000,
+                $"the AIM-120D no-escape must stay BVR-scale at alt={alt}, speed={speed} (got {rne:F0} m)");
+        }
+    }
 }

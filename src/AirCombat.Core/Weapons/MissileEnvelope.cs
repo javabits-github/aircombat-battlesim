@@ -264,6 +264,15 @@ internal static class MissileEnvelope
         // the missile (the F-pole "break is effective" case): the intercept only succeeds
         // at close range (the missile wins the race before the break completes), and the
         // no-escape range is that close-range boundary - not a far one.
+        //
+        // The intercept verdict is not monotone in range: the defender's break/notch phase
+        // timing and the coarse lead predictor produce alternating hit/miss bands, so the
+        // coarse uniform scan can step over every band and collapse the envelope to a
+        // sub-kilometre value (the "few BVR shots" defect: at 11 km / 500 m/s the AIM-120D
+        // no-escape collapsed from ~22 km to ~0.75 km because the 8-point grid missed the
+        // 15-21 km band). Keep the coarse scan's result when it finds a hit; when it finds
+        // none beyond r = 0, rescan the BVR window at a fixed 1 km step so a hit band cannot
+        // be stepped over.
         const int n = Tuning.Gate.ScanPoints; // the scan resolution (the registry's value)
         var best = 0.0;
         var bestIdx = -1;
@@ -276,12 +285,54 @@ internal static class MissileEnvelope
                 bestIdx = i;
             }
         }
-        // A few bisection steps between the last hit and the first miss (robust to the
-        // coarse scan's non-monotonic wiggles: it refines the found boundary, not a root).
-        if (bestIdx is >= 0 and < n)
+        var lo = 0.0;
+        var hi = 0.0;
+        if (bestIdx is > 0 and < n)
         {
-            var lo = cap * bestIdx / n;
-            var hi = cap * (bestIdx + 1) / n;
+            lo = cap * bestIdx / n;
+            hi = cap * (bestIdx + 1) / n;
+        }
+        else if (bestIdx == n)
+        {
+            return cap; // the full physical range is inside the envelope
+        }
+        else if (bestIdx < 0)
+        {
+            return 0.0; // not even the degenerate r = 0 shot hits
+        }
+        else
+        {
+            // The coarse grid found no hit beyond r = 0: rescan the first half of the
+            // range at a fixed 1 km step so a narrow hit band cannot be stepped over.
+            const double fineStep = 1_000.0;
+            var fineCap = 0.5 * cap;
+            var m = (int)(fineCap / fineStep);
+            for (var i = 1; i <= m; i++)
+            {
+                var r = i * fineStep;
+                if (MissileIntercept.Intercept(t, launchPos, launchVel, launchPos + los * r, targetVel, reactionTime, weather))
+                {
+                    best = r;
+                    bestIdx = -1;
+                }
+            }
+            if (best > 0)
+            {
+                lo = best;
+                hi = Math.Min(cap, best + fineStep);
+            }
+            else
+            {
+                // No hit beyond r = 0: refine the close-range boundary between r = 0 and
+                // the first coarse sample.
+                lo = 0.0;
+                hi = cap / n;
+            }
+        }
+        // A few bisection steps between the last hit and the first miss (robust to the
+        // non-monotonic wiggles: it refines the found boundary, not a root).
+        if (hi > lo)
+        {
             for (var i = 0; i < 3; i++)
             {
                 var mid = 0.5 * (lo + hi);
@@ -307,7 +358,7 @@ internal static class MissileEnvelope
     /// costs recomputation - the value is a pure function of the key, so the sim's
     /// determinism is unaffected). A few thousand entries cover a battle's geometry classes.
     /// </summary>
-    private const int NoEscapeMemoCap = 8_192;
+    private const int NoEscapeMemoCap = 32_768;
 
     /// <summary>
     /// The process-wide no-escape memo. A concurrent dictionary, not a locked one: the sim
