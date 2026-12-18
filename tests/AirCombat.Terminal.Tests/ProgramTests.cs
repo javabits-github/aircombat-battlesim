@@ -627,14 +627,15 @@ public class ProgramTests
         sim.Aircraft.Add(blue);
         sim.Aircraft.Add(red);
         // A missile kill fired from 24.3 km (a fuze outcome: the closest column is the
-        // swept gate distance the Pk was tested against - 5 m, not the flight minimum)
-        // and a gun hit (no launch range, no endgame model).
+        // swept gate distance the Pk was tested against - 5 m, not the flight minimum;
+        // the damage column carries the structural delta the kill removed - 0.73 here,
+        // a finished wounded jet) and a gun hit (no launch range, no endgame model).
         sim.ShotRecords.Add(new Shot(
             Time: 171.5, WeaponName: "AIM-120D", LauncherId: blue.Id, LauncherFaction: Faction.Blue,
             TargetId: red.Id, TargetFaction: Faction.Red, Outcome: ShotOutcome.Kill,
             Decoyed: false, GatePredictedHit: true, ClosestApproach: 5.0, LaunchTargetId: red.Id,
             Endgame: new Endgame(7.0, 3.0, Math.PI / 2, 600.0, 0.02, 0.55, false),
-            LaunchRange: 24_300));
+            LaunchRange: 24_300, Damage: 0.73));
         sim.ShotRecords.Add(new Shot(
             Time: 1.0, WeaponName: "gun", LauncherId: blue.Id, LauncherFaction: Faction.Blue,
             TargetId: red.Id, TargetFaction: Faction.Red, Outcome: ShotOutcome.Hit,
@@ -654,9 +655,9 @@ public class ProgramTests
             Assert.Contains("gun", output);
 
             // The missile log: the clock (T+02:51.5 for 171.5 s), the participants by
-            // name, the outcome, the launch range in km, the gate distance in m, and
-            // the terminal Pk note. The gun round is NOT in the log (it has its own
-            // aggregate below).
+            // name, the outcome, the launch range in km, the gate distance in m, the
+            // damage column (the structural delta the kill removed), and the terminal Pk
+            // note. The gun round is NOT in the log (it has its own aggregate below).
             Assert.Contains("Missile shots (1):", output);
             Assert.Contains("T+02:51.5", output);
             Assert.Contains("AIM-120D", output);
@@ -665,6 +666,8 @@ public class ProgramTests
             Assert.Contains("Kill", output);
             Assert.Contains("24.3 km", output);
             Assert.Contains("5 m", output);
+            Assert.Contains("0.73", output); // the damage column
+            Assert.Contains("dmg", output);  // the column header
             Assert.Contains("Pk 0.55", output);
 
             // The gun aggregate and the kill tally.

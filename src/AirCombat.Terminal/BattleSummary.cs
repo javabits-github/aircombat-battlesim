@@ -16,10 +16,12 @@ namespace AirCombat.Terminal;
 /// <item><b>Missile shots</b> - one row per missile / bomb resolution, in resolution
 /// order: the launcher and target by name, the outcome (Hit = damaged and survived,
 /// Kill = destroyed, Miss = the fuze roll failed, and the flyout failures), the launch
-/// range (the engagement geometry the shot was fired from), the closest approach, and
-/// the notes (a decoy, a pitbull guidance loss, the terminal Pk the roll was tested
-/// against). Gun rounds are excluded - they dominate the count (a 20k-tick battle runs
-/// ~1000 of them) and would bury the table; they get their own aggregate below.</item>
+/// range (the engagement geometry the shot was fired from), the closest approach, the
+/// damage the hit removed (the structural integrity delta, 0..1 - "-" when the shot
+/// damaged nothing), and the notes (a decoy, a pitbull guidance loss, the terminal Pk
+/// the roll was tested against). Gun rounds are excluded - they dominate the count (a
+/// 20k-tick battle runs ~1000 of them) and would bury the table; they get their own
+/// aggregate below.</item>
 /// <item><b>Gun fire</b> - the gun rounds aggregated per launcher: rounds, hits, kills
 /// (a gun's Pk is low; the hits are the honest "is this gun doing anything" signal).</item>
 /// <item><b>Kills by launcher</b> - the resolved kill timeline (<see cref="AarReport"/>)
@@ -75,7 +77,7 @@ internal static class BattleSummary
 
         Console.WriteLine();
         Console.WriteLine($"Missile shots ({shots.Count}):");
-        Console.WriteLine($"  {"T+",-9} {"missile",-10} {"launcher",-23} {"target",-23} {"outcome",-13} {"range",9} {"closest",9}  notes");
+        Console.WriteLine($"  {"T+",-9} {"missile",-10} {"launcher",-23} {"target",-23} {"outcome",-13} {"range",9} {"closest",9} {"dmg",6}  notes");
         foreach (var s in shots)
         {
             var target = s.TargetId is { } id ? NameOf(sim, id) : "-";
@@ -84,11 +86,16 @@ internal static class BattleSummary
             if (s.Endgame is { WentPitbull: true }) notes.Add("pitbull");
             if (s.Endgame?.PkAtFuze is { } pk) notes.Add($"Pk {Inv(pk, "F2")}");
 
+            // The damage column: the structural integrity delta (0..1) the hit removed -
+            // "-" when the shot damaged nothing (a miss, a flyout failure, a bomb blast
+            // that hurt nobody).
+            var dmg = s.Damage is { } d ? Inv(d, "F2") : "-";
+
             var line =
                 $"  {Clock(s.Time),-9} {s.WeaponName,-10} " +
                 $"{s.LauncherFaction,-5} {NameOf(sim, s.LauncherId),-17} → " +
                 $"{(s.TargetFaction?.ToString() ?? "-"),-5} {target,-17} " +
-                $"{s.Outcome,-13} {Dist(s.LaunchRange),9} {Dist(Closest(s)),9}";
+                $"{s.Outcome,-13} {Dist(s.LaunchRange),9} {Dist(Closest(s)),9} {dmg,6}";
             if (notes.Count > 0) line += $"  {string.Join(" ", notes)}";
             Console.WriteLine(line.TrimEnd());
         }

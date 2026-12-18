@@ -533,6 +533,13 @@ internal sealed class MissileGuidance
                     // not a shoot-down, so it records as a Hit (the mission-kill accounting
                     // fix, 2026-12-16); ground / ship resolutions are unchanged.
                     var outcome = ShotOutcome.Hit;
+                    // The structural damage this hit removes: the Integrity delta across
+                    // the lethality call - what the target actually absorbed (a wound's
+                    // 0.5-0.9 integrity, a kill's full remaining integrity), clamped at
+                    // zero. Read-only state: it never feeds the physics (the Shot
+                    // diagnostic contract), and the same object reference is read after
+                    // the call, so the delta cannot drift from the damage applied.
+                    var integrityBefore = target!.Integrity;
                     if (target is Aircraft a3)
                     {
                         var hit = _weapons.Lethality.ApplyMissileHitOnAircraft(a3, fuseDist, m.Type, _weapons.LauncherName(m));
@@ -548,6 +555,7 @@ internal sealed class MissileGuidance
                         if (_weapons.Lethality.ApplyMissileHitOnShip(s3, fuseDist, m.Type, _weapons.LauncherName(m)))
                             outcome = ShotOutcome.Kill;
                     }
+                    var damage = Math.Max(0.0, integrityBefore - target.Integrity);
                     _sim.RaiseEvent(SimEventType.Hit, $"{m.Type.Name} hit {displayName}");
                     // I3: a missile that hits an aircraft of its own coalition is blue-on-blue
                     // (fratricide) - the consequence of engaging an unknown / civilian contact
@@ -556,8 +564,9 @@ internal sealed class MissileGuidance
                     if (_sim.IffEnabled && target is Aircraft fratTarget && m.Faction == fratTarget.Faction)
                         _sim.RaiseEvent(SimEventType.Fratricide,
                             $"{m.Type.Name} hit {fratTarget.Callsign} — friendly fire (same coalition)");
-                    // F0: the record carries the exact Pk the roll was tested against.
-                    _weapons.Shots.RecordShot(m, outcome, fuseDist, pk);
+                    // F0: the record carries the exact Pk the roll was tested against;
+                    // the damage column carries the structural delta the hit removed.
+                    _weapons.Shots.RecordShot(m, outcome, fuseDist, pk, damage > 0 ? damage : null);
                 }
                 else
                 {

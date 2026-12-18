@@ -124,6 +124,7 @@ internal sealed class Bombs
         var radius = m.Type.EffectiveLethalRadius;
         var damaged = false;
         var killed = false;
+        var maxDamage = 0.0;
         foreach (var e in _sim.AllEntities)
         {
             if (e is not GroundUnit g || !g.Alive || g.Faction == m.Faction) continue;
@@ -133,8 +134,13 @@ internal sealed class Bombs
             if (_sim.Rng.NextDouble() < pk)
             {
                 damaged = true;
+                // The structural damage this unit absorbed - the Integrity delta across
+                // the hit (the blast's max single-unit damage is the record's damage
+                // column, the same "best consequence" semantics as the outcome below).
+                var before = g.Integrity;
                 if (_weapons.Lethality.ApplyMissileHitOnGround(g, dist, m.Type, _weapons.LauncherName(m)))
                     killed = true;
+                maxDamage = Math.Max(maxDamage, Math.Max(0.0, before - g.Integrity));
             }
         }
 
@@ -147,7 +153,8 @@ internal sealed class Bombs
         // have destroyed it) - for diagnosis.
         var intended = m.TargetId is { } tid ? _sim.GetGroundUnit(tid) : null;
         var deliveryError = intended is null ? (double?)null : (intended.Pos - impact).Length;
-        _weapons.Shots.RecordShot(m, killed ? ShotOutcome.Kill : damaged ? ShotOutcome.Hit : ShotOutcome.Miss, deliveryError);
+        _weapons.Shots.RecordShot(m, killed ? ShotOutcome.Kill : damaged ? ShotOutcome.Hit : ShotOutcome.Miss,
+            deliveryError, damage: maxDamage > 0 ? maxDamage : null);
     }
 
 }

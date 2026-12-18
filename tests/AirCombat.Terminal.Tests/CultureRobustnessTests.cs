@@ -114,7 +114,7 @@ public class CultureRobustnessTests
             Time: 171.5, WeaponName: "AIM-120D", LauncherId: blue.Id, LauncherFaction: Faction.Blue,
             TargetId: red.Id, TargetFaction: Faction.Red, Outcome: ShotOutcome.Kill,
             Decoyed: false, GatePredictedHit: true, ClosestApproach: 5.0, LaunchTargetId: red.Id,
-            LaunchRange: 24_300));
+            LaunchRange: 24_300, Damage: 0.65));
 
         var original = CultureInfo.CurrentCulture;
         var oldOut = Console.Out;
@@ -127,10 +127,12 @@ public class CultureRobustnessTests
             var output = writer.ToString();
             // The launch range and the clock print with a "." decimal separator under a
             // comma-decimal culture (the summary's invariant-culture contract): "24.3 km",
-            // not "24,3 km".
+            // not "24,3 km". The damage column follows the same contract.
             Assert.Contains("24.3 km", output);
             Assert.Contains("T+02:51.5", output);
+            Assert.Contains("0.65", output);
             Assert.DoesNotContain("24,3", output);
+            Assert.DoesNotContain("0,65", output);
         }
         finally
         {

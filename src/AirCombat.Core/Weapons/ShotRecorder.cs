@@ -120,8 +120,11 @@ internal sealed class ShotRecorder
     /// hook: the terminal Pk the fuze roll was tested against, passed by the fuze site for
     /// the fuze outcomes (Hit / Kill / Miss) - the exact value the roll consumed, so the
     /// record cannot drift from the physics. Null for the outcomes that never fuze.
+    /// <paramref name="damage"/> is the structural damage (Integrity delta) the hit
+    /// removed, measured by the caller around the lethality call - null when the shot
+    /// damaged nothing (or for a bomb blast that hurt nobody).
     /// </summary>
-    internal void RecordShot(Missile m, ShotOutcome outcome, double? closestApproach, double? pkAtFuze = null)
+    internal void RecordShot(Missile m, ShotOutcome outcome, double? closestApproach, double? pkAtFuze = null, double? damage = null)
     {
         var targetId = m.TargetId ?? m.OriginalTargetId;
         var target = targetId is { } id ? MissileTargets.ById(_sim, id) : null;
@@ -138,7 +141,8 @@ internal sealed class ShotRecorder
             ClosestApproach: closestApproach ?? (target is { Alive: true } t2 ? (t2.Pos - m.Pos).Length : null),
             LaunchTargetId: m.LaunchTargetId,
             Endgame: CaptureEndgame(m, target, outcome, pkAtFuze),
-            LaunchRange: m.LaunchRange > 0 ? m.LaunchRange : null));
+            LaunchRange: m.LaunchRange > 0 ? m.LaunchRange : null,
+            Damage: damage));
     }
 
     /// <summary>
@@ -188,7 +192,7 @@ internal sealed class ShotRecorder
             WentPitbull: m.PitbullActive);
     }
 
-    /// <summary>Record a gun round's terminal resolution (see <see cref="RecordShot(Missile, ShotOutcome, double?, double?)"/>).</summary>
+    /// <summary>Record a gun round's terminal resolution (see <see cref="RecordShot(Missile, ShotOutcome, double?, double?, double?)"/>).</summary>
     internal void RecordShot(Bullet b, ShotOutcome outcome, double? closestApproach)
     {
         var target = b.TargetId.HasValue ? _sim.GetAircraft(b.TargetId.Value) : null;

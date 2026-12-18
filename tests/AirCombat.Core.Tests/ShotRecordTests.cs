@@ -102,6 +102,33 @@ public class ShotRecordTests
         Assert.True(flagged <= decoyEvents, $"{flagged} flagged records for {decoyEvents} decoy events");
     }
 
+    [Fact]
+    public void Damage_Is_Recorded_For_What_The_Hit_Hurt_And_Nothing_Else()
+    {
+        // The Damage field's honesty contract: the structural Integrity delta the target
+        // actually absorbed, measured at resolution around the lethality call. A damaging
+        // outcome (Hit / Kill) carries it in (0, 1] - a wound's 0.5-0.9 integrity, a kill's
+        // full remaining integrity (a mission kill destroys through the structural channel
+        // too, and records as a Hit carrying the full delta). Everything that damaged
+        // nothing - a miss, a flyout failure - and every gun round carries null.
+        var sim = Run(CanonicalEngagements.F16vMig29, seed: 11, ticks: CanonicalEngagements.F16vMig29.MaxTicks);
+
+        var damaging = sim.ShotRecords
+            .Where(s => s.WeaponName != "gun" && s.Outcome is ShotOutcome.Hit or ShotOutcome.Kill)
+            .ToList();
+        Assert.NotEmpty(damaging); // the canonical matchup does hurt somebody
+        foreach (var s in damaging)
+            Assert.InRange(s.Damage ?? double.NaN, 1e-9, 1.0);
+
+        foreach (var s in sim.ShotRecords)
+        {
+            if (s.WeaponName == "gun")
+                Assert.Null(s.Damage); // guns keep their own damage model; the field stays null
+            else if (s.Outcome is not (ShotOutcome.Hit or ShotOutcome.Kill))
+                Assert.Null(s.Damage); // a miss / flyout failure damaged nothing
+        }
+    }
+
     // --- the outcome contract ----------------------------------------------
 
     [Fact]

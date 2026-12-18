@@ -86,7 +86,19 @@ public sealed record Shot(
     // The launcher-to-target distance (m) at launch - the engagement range the shot was
     // fired from - or null when it was not recorded (a gun round, or a missile built
     // outside a launch path). Diagnostic only, like the rest of the record.
-    double? LaunchRange = null);
+    double? LaunchRange = null,
+    // The structural damage (the target's Integrity delta, 0..1) this hit removed -
+    // measured at resolution around the lethality call, so it is what the target
+    // actually absorbed: a wound's 0.5-0.9 integrity, or a kill's full remaining
+    // integrity (a mission kill - the pilot / flight-controls subsystem loss - destroys
+    // the jet through the structural channel too, and records as a Hit carrying the
+    // full delta). Never the applied amount's overkill (a finished-off wounded jet
+    // carries only its remaining integrity). Null for the outcomes that damaged nothing
+    // (a miss, a flyout failure), for gun rounds, and for a bomb whose blast hurt
+    // nobody; a bomb that hurt somebody carries the max single-unit damage (the
+    // record's "best consequence across the blast" semantics). Diagnostic only, like
+    // the rest of the record.
+    double? Damage = null);
 
 /// <summary>
 /// F0 (Track F): the endgame instrumentation of one guided-missile shot - the quantities
