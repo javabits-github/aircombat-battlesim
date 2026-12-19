@@ -28,8 +28,10 @@ namespace AirCombat.Core.AI;
 /// a maneuver eases off as the exposure clock fills instead of riding the 13 g ceiling to
 /// a blackout. The maneuver still does <i>not</i> ride the deadband/gain/slew shaping
 /// (principle 4: deliberate aggression is not smoothed) - only the physiological G limit
-/// bounds its output. The remaining unshaped paths stay as they are - the deliberately
-/// aggressive overrides (the SAM break, the map boundary), the stall/terrain safety
+/// bounds its output. The two saturated override writers (the SAM break, the map boundary)
+/// ride the physiological cap too (<see cref="CapOverrideTurn"/>, the FL400 G-LOC fix,
+/// 2026-12-18 - the maneuver cap's precedent: the limit, not smoothing of deliberate
+/// aggression); the remaining unshaped paths stay as they are - the stall/terrain safety
 /// pull-ups, the landing flare, the loiter circle, the unconscious level flight, and the
 /// manual seam: they are rare or feedforward, and the plan shapes the loop the meter shows
 /// twitching, not every writer of a command.</para>
@@ -134,10 +136,20 @@ internal sealed class PilotControlShaper
     /// P3 closing-floor precedent), so no shaped path rides above the tolerance - the
     /// slew's step cap cannot whip a command back over it. Below the pilot's G-awareness
     /// line (<see cref="Pilot.GLocModerationActive"/>) the cap lifts and the rails bind -
-    /// the T3.1a single-hard-maneuver model stays intact. The deliberately unshaped paths
-    /// (the BFM maneuver execution, the SAM break, the stall/terrain safety, ...) do not
-    /// ride the shaper and stay untouched (principle 4); the maneuver *starts* the elevated
-    /// exposure gates (<see cref="Maneuvers.SustainedTurn"/>), not this cap.
+    /// the T3.1a single-hard-maneuver model stays intact. The cap's entry points: the
+    /// shaped outputs ride it directly; the BFM maneuver execution rides
+    /// <see cref="CapManeuverTurn"/> (2026-12-16) and the two saturated override writers
+    /// (the SAM break, the map boundary) ride <see cref="CapOverrideTurn"/> (2026-12-18) -
+    /// all three keep their shaping off (principle 4), only the physiological limit
+    /// bounds them - and a fourth, the output chokepoint <see cref="CapOutputTurn"/>
+    /// (2026-12-18), re-asserts the cap on the live command once per tick after every
+    /// writer has run: the safety net for the no-write state transitions (and any stale
+    /// command) that would otherwise freeze a hard pull while the tolerance decays. The
+    /// remaining unshaped paths (the stall/terrain safety, the landing flare, the loiter
+    /// circle, the unconscious level flight, the manual seam) stay untouched at the writer;
+    /// the chokepoint reaches them only while the G-awareness line is crossed, which those
+    /// low-G paths do not do in normal flight. The maneuver *starts* the elevated exposure
+    /// gates (<see cref="Maneuvers.SustainedTurn"/>), not this cap.
     /// </summary>
     private double CapForG(double command)
     {
@@ -173,6 +185,63 @@ internal sealed class PilotControlShaper
     /// free); at or above it the command cannot resolve past the pilot's tolerance.</para>
     /// </summary>
     internal double CapManeuverTurn(double turn) => CapForG(turn);
+
+    /// <summary>
+    /// The G cap applied to the two saturated override writers - the SAM break and the map
+    /// boundary (the FL400 G-LOC fix, 2026-12-18). Both write <c>err * 2.5</c> straight to
+    /// the rails (uncapped by the P2 design: "the deliberately aggressive overrides stay as
+    /// they are"), and both were the last 13 g pullers the blackout probe found: a jet that
+    /// drifts out of the battle area (or breaks from a ground radar's envelope) at low
+    /// altitude resolves its saturated command against the instantaneous ceiling - and at
+    /// ~5 km the wing's lift limit (~13 g) sits far above the pilot's 7-9 g threshold, so
+    /// the override rides the hard ceiling until the exposure clock fills and the pilot
+    /// blacks out. The maneuver cap's precedent applies unchanged (principle 4: this is the
+    /// physiological limit, not smoothing of deliberate aggression) - the override still
+    /// flies its saturated command while the G-awareness line is below it, and eases toward
+    /// the tolerance once it is crossed. The cap is <b>not</b> a no-op at the validation
+    /// matrix's deployment altitudes (8-10 km): the ~6 g lift-limit figure is the
+    /// corner-speed one - at engagement speed the dynamic pressure rises (the lift limit
+    /// scales with v^2) and the hard ceiling binds above a low-skill pilot's 7-9 g
+    /// tolerance there too. Measured 2026-12-18: F16vMig29 and SpitfirevBf109's 20-seed
+    /// pins left band with the cap on and stayed out with it off (the chokepoint-off
+    /// attribution) - the cap binds across the deployment envelope, FL400 (where it stops
+    /// the blackouts) and 8-10 km (where it reshapes the engagements) alike, and both
+    /// legs' subset pins were re-derived for it.
+    /// </summary>
+    internal double CapOverrideTurn(double turn) => CapForG(turn);
+
+    /// <summary>
+    /// The output chokepoint (the residual stale-command G-LOC fix, 2026-12-18): re-assert
+    /// the G cap on the live turn command once per tick, after every writer in the state
+    /// machine has run. The three capped entry points bound the command <i>as they write
+    /// it</i> - but a few state transitions write <i>no</i> command at all (a Reform wingman
+    /// that reaches its slot, the Loiter/Escort resumes, the <c>JoinMateElementTactic</c>
+    /// hand-off), and on those ticks <see cref="Pilot.TurnCommand"/> keeps whatever the last
+    /// active writer left there. When that writer's cap was computed against a <i>higher</i>
+    /// tolerance - the exposure clock was lower when it last ran - the frozen command rides
+    /// the old, harder ceiling while the tolerance decays toward the floor, and the jet pulls
+    /// into a blackout with nothing easing it: <see cref="CapForG"/> never re-executes,
+    /// because no writer runs. Measured 2026-12-18: the last of the 13 FL400 blackouts
+    /// (seed 1000, an F-16 sitting in Reform) is exactly this - the turn frozen at 0.171
+    /// (capped at tol 8.10) while tol decayed to the 3.50 floor, g pinned at 8.11 for ~4 s
+    /// into a 5 s episode. Re-asserting the cap here makes the frozen command decay with the
+    /// tolerance instead, so the invariant holds on every path, capped or stale: <b>no output
+    /// command exceeds the current tolerance while moderation is active</b>. It is idempotent
+    /// on the capped paths - the tolerance is fixed at the top of the tick's decision logic
+    /// (<c>UpdateBody</c> runs UpdateGLoc before any writer), so re-capping at the same
+    /// tick's tolerance is a true no-op - and it binds only while the pilot's G-awareness
+    /// line is crossed, which the low-G paths it could reach (the landing flare, the loiter
+    /// circle, the refuel track) do not do in normal flight: the commands it changes are the
+    /// stale ones. But the stale-command case is not confined to blackouts - at the matrix's
+    /// deployment altitudes a frozen hard turn distorts the trajectory instead of filling
+    /// the exposure clock. Measured 2026-12-18 (the 20-seed attribution, chokepoint
+    /// disabled): F22vSu35 and Fa18FvSurfaceGroup's pins recover in band while F16vMig29
+    /// and SpitfirevBf109 stay out (CapOverrideTurn's bound) - the stale-command correction
+    /// reshapes the 8v8 engagements' element-coordination moments, and all four legs' subset
+    /// pins were re-derived for the shift. The manual seam returns before this point
+    /// (<see cref="Pilot.Update"/>), so the player's stick is untouched.
+    /// </summary>
+    internal void CapOutputTurn() => _pilot.TurnCommand = CapForG(_pilot.TurnCommand);
 
     /// <summary>
     /// The slew cap: bound the step from the previous command (the live

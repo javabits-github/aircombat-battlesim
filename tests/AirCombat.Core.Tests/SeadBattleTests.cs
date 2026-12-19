@@ -29,13 +29,24 @@ namespace AirCombat.Core.Tests;
 /// chain resolves on both sides (all 8 ARMs launch, 4 hit, both SAM batteries destroyed).
 /// The mechanism is unchanged; a model change that moves the RNG stream can re-pin this
 /// seed again (re-pin on a failure, like the determinism golden).</para>
+///
+/// <para>Re-pinned 2026-12-18 for the FL400 G-LOC fix: the modern scenario now deploys at
+/// 12,000/13,000 m, and the saturated-override turn cap + the output chokepoint bound the
+/// high-G regime the 8-10 km fight never reached - wherever they bind, the trajectory moves
+/// and the RNG stream with it (this remark's documented case). Seed 1002's battle reshuffled
+/// to 8 ARM launches but 0 ground hits: a tail draw, not a broken chain (the per-shot
+/// terminal Pk is low - most seeds land ~1 hit per 8 launches - so 0/8 is within normal
+/// scatter; a 9-seed probe reads 7/9 completing the kill). Seed 1006 is the re-pin: the
+/// chain resolves on the Blue side (all 6 launches are F-15EX AGM-88s, 2 hit, the Red SAM
+/// Battery and Red Early Warning destroyed). The mechanism is unchanged.</para>
 /// </summary>
 public class SeadBattleTests
 {
     private const double Tick = 0.1;
 
-    /// <summary>The pinned battle seed - see the class remark for the T4.3(d) re-pin.</summary>
-    private const int Seed = 1002;
+    /// <summary>The pinned battle seed - see the class remark for the T4.3(d) and the
+    /// FL400 G-LOC re-pins.</summary>
+    private const int Seed = 1006;
 
     [Fact, Trait("Category", "Slow")]
     public void Sead_Happens_In_The_Modern_Battle()

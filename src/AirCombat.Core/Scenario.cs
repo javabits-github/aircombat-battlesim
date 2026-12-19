@@ -664,8 +664,14 @@ public static class Scenarios
         // fielded.
         var blue = new[] { "F-22 Raptor", "F-35C Lightning II", "F-35A Lightning II", "F-15EX Eagle II", "F-16 Fighting Falcon", "F/A-18F Super Hornet" };
         var red = new[] { "Su-35S Flanker-E", "MiG-29 Fulcrum", "Su-30SM Flanker-H", "Su-34 Fullback", "MiG-31 Foxhound", "MiG-35 Fulcrum-E" };
+        // 12 000 m (~39 400 ft, a FL400-class high-altitude BVR deployment) rather than the
+        // 8 000 m this scenario opened at: the modern jets deploy and fight at cruise altitude,
+        // and the higher start gives the missile energy model a richer launch regime (less climb
+        // to spend, a longer effective envelope). centerAltitude tracks the deployment band's
+        // midpoint (12 000 / 14 000 -> 13 000), the same relationship the 8 000 / 10 000 ->
+        // 9 000 pairing had.
         return EraBattle(Era.Modern, "Modern", roster, blue, red, seed, scale,
-            baseAltitude: 8_000, centerAltitude: 9_000, withGround: true);
+            baseAltitude: 12_000, centerAltitude: 13_000, withGround: true);
     }
 
     /// <summary>

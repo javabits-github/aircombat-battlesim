@@ -390,8 +390,37 @@ public class DeterminismTests
     /// intended (the user's BVR report), deterministic (pure gate arithmetic, no RNG draw),
     /// and the same-seed determinism canary still passes - so the new golden is the correct
     /// pin.</para>
+    /// <para>Re-pinned 2026-12-18 for the modern scenario's high-altitude deployment (the
+    /// user's request: the baseline altitude to a FL400-class cruise). <c>ModernBattle</c> now
+    /// fields at <c>baseAltitude 12 000 m</c> (~39 400 ft) and <c>centerAltitude 13 000 m</c>
+    /// (the engage waypoint keeps the deployment band's midpoint, as 9 000 was for 8 000 / 10 000),
+    /// up from 8 000 / 9 000 m. The richer launch regime is the principled lever against the
+    /// expired-short energy budget - the dominant missile-loss class: the jets leave the rail
+    /// higher, with less climb to spend and a longer effective envelope. The deployment state
+    /// moves, so every track, launch geometry, and event changes - but the edit is intended
+    /// (the user's altitude request) and deterministic (a pure scenario-constant change, no new
+    /// RNG draw, no model change), and both seed-pinned canaries still pass at the new altitude
+    /// un-repinned - <c>Full_ModernBattle_Makes_All_Three_Fox_Calls</c> (seed 18) and
+    /// <c>Sead_Happens_In_The_Modern_Battle</c> (seed 1002) - so the new golden is the correct
+    /// pin.</para>
+    /// <para>Re-pinned 2026-12-18 for the FL400 G-LOC fix (the turn cap + the output
+    /// chokepoint). The FL400 deployment (12-13 km) exposed the G-LOC epidemic the prior
+    /// epoch's moderation had kept in check at 8-10 km: the two saturated override writers
+    /// (the SAM break, the map boundary) rode the 13 g instantaneous ceiling to blackout, and
+    /// a stale command on a no-write state transition froze a hard pull while the G tolerance
+    /// decayed toward the floor. The fix bounds the override writers' turn commands with the
+    /// G-tolerance cap (<c>CapOverrideTurn</c>) and re-asserts that cap on the live command
+    /// once per tick after every writer has run (<c>CapOutputTurn</c>), easing the stale pull
+    /// toward the tolerance instead of riding it into a blackout. The physiological limit is
+    /// untouched (<c>GLocThreshold</c> unchanged) - only the behavioral moderation layer moves.
+    /// The blackouts are gone (the probe reads zero across seeds 1000-1002, where the FL400
+    /// baseline had 13), but the cap now binds in the high-G regime where it never did at
+    /// 8-10 km, so the canonical battle's trajectory moves - every turn command in a
+    /// G-moderating merge changes. The edit is intended (the user's G-LOC report) and
+    /// deterministic (pure clamping over existing state, no new RNG draw) - so the new golden
+    /// is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "bbdb782b51e788770456d8f3450d401507f1a5cf2399c7cc554b8758034fc067";
+    private const string ModernBattleGolden = "0573163b76d7f11329094b64c59a7a16b2f2ccb7a09c8b6d2424e1cb6c49e0ed";
 
     [Fact]
     [Trait("Category", "Slow")]

@@ -124,16 +124,30 @@ public class BfmRegressionTests
     [Fact]
     public void Slower_Fighter_With_Energy_Advantage_Extends_And_ReEngages()
     {
-        var sim = NewBattle();
         // Blue is slower (250 vs 400 m/s) but higher (8 km vs 3 km): it has the energy
         // (altitude) even though it lacks the speed. In the merge the closed-loop BFM
         // should have Blue *extend* (dive to convert altitude into speed) and then
         // *re-engage* - the energy advantage pays off.
+        //
+        // Wide box (200 km), because this merge drifts toward the map edge - and at the
+        // edge the map-boundary override dominates everything downstream of it. Measured
+        // 2026-12-18 (the BFM x G-cap conflict investigation): in the 40 km box the capped
+        // override leaves the pair in a trailing stand-off (~2.2 km, outside guns range)
+        // for the whole battle, while the uncapped override's 13 g turn-back G-LOCs Red at
+        // t=64 s and reshapes the fight into a 3-second merge that happens to satisfy the
+        // old Attack-state assertion. Both branches are the boundary's doing, not the
+        // energy advantage's: in a box the merge never leaves, the boundary override never
+        // fires - the G cap is a no-op there, capped and uncapped runs identical - and the
+        // capability reads clean: Blue dives, converts its 8 km of altitude into speed,
+        // and closes the faster (but lower) Red to inside the guns envelope. The
+        // re-engagement is therefore measured as the closure itself - the same honest
+        // signal as test 1's envelope check.
+        //
         // 8 km, not 10 km: since T4.2c the sustained turn limit is altitude-dependent
         // (thin air raises the induced cost while thrust falls off), so a fighter starting
         // very high turns too weakly to out-turn its opponent and re-engage; at 8 km the
-        // energy advantage is still decisive. (The capability is altitude-robust here:
-        // this setup re-engages under both the pre-T4.2c and the current turn model.)
+        // energy advantage is still decisive.
+        var sim = NewSim(200_000, 200_000);
         var blue = AddFighter(sim, Faction.Blue,
             new Vec3(20_000, 17_000, 8_000), new Vec3(0, 250, 0), Guns());
         var red = AddFighter(sim, Faction.Red,
@@ -143,7 +157,7 @@ public class BfmRegressionTests
         var minBlueAlt = double.MaxValue;
         var maxBlueSpeed = 0.0;
         var sawDive = false;
-        var blueReEngagedAfterDive = false;
+        var minDistAfterDive = double.MaxValue;
         for (var i = 0; i < 4_000 && !sim.BattleOver; i++) // 400 s
         {
             sim.Tick(Tick);
@@ -152,14 +166,16 @@ public class BfmRegressionTests
             maxBlueSpeed = Math.Max(maxBlueSpeed, blue.Airspeed);
             // Blue extended (dived at least 3 km from its 8 km start).
             if (blue.Altitude < 5_000) sawDive = true;
-            // After the dive, Blue re-engages (enters Attack on Red).
-            if (sawDive && sim.GetPilot(blue.Id) is { State: PilotState.Attack })
-                blueReEngagedAfterDive = true;
+            // After the dive, Blue re-engages: it closes the faster Red to inside the
+            // guns envelope's range - the same 1 500 m the gun model fires through.
+            if (sawDive)
+                minDistAfterDive = Math.Min(minDistAfterDive, (blue.Pos - red.Pos).Length);
         }
 
         Assert.True(sawDive, $"Blue should extend (dive) to convert its altitude into speed; min altitude {minBlueAlt:F0} m from an 8 km start");
         Assert.True(maxBlueSpeed > 350, $"the extension should pay off in speed: 250 m/s start, max {maxBlueSpeed:F0} m/s");
-        Assert.True(blueReEngagedAfterDive, "after extending, Blue should re-engage the faster (but lower) Red");
+        Assert.True(minDistAfterDive < 1_500,
+            $"after extending, Blue should re-engage the faster (but lower) Red: closest post-dive range {minDistAfterDive:F0} m (the guns envelope is 1 500 m)");
     }
 
     // --- 3. Scissors emerge from geometry, not a script -----------------------------

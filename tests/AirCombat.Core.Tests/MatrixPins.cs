@@ -272,14 +272,24 @@ internal static class MatrixPins
                 // guard returns (0/166), and the gun trip holds (0.00209, 26/12467); the Blue
                 // kill rate retires. The anchor set is unchanged. Measured from this run's
                 // found set (never hand-edited).
-                Guards:
-                [
-                    "Dead weapon (R-27)",
-                    "Dead weapon (R-73)",
-                    "Pk (AIM-120D)",
-                    "Pk (R-73)",
-                    "Pk (gun)",
-                ],
+                // Re-derived 2026-12-18 for the FL400 G-moderation extension (the CapOverrideTurn
+                // saturation caps + the CapOutputTurn chokepoint): the G cap now reaches the
+                // saturated overrides and the stale-command holds, and the leg's BVR reshuffles
+                // - the attribution run (chokepoint disabled) already moves the leg out on
+                // CapOverrideTurn alone (the AIM-120D over its ceiling, the R-73 dead, the gun
+                // low), and the chokepoint's stale-command corrections complete the reshuffle:
+                // the <b>R-27 comes alive</b> (3/174 = 0.01724, over its [0, 0.00319] zero-floor
+                // ceiling - the dead-weapon guard retires and the zero floor, the guard's own
+                // duty made a band, trips in its place, the dead-weapon trip's third
+                // coming-and-going after the wag fix's kills and the no-escape fix's return to
+                // dead), the <b>R-73 follows</b> (3/119 = 0.02521, 10% over its ceiling - its
+                // dead-weapon guard retires with it), and the <b>gun trip holds</b> (0.00198,
+                // 30/15184 under its floor). The AIM-120D closes back inside its band (the
+                // attribution run's 0.13904 over-ceiling was the cap's reshuffle, not the
+                // slice's scatter). The anchor set is unchanged. Mid-epoch: the pins carry the
+                // trips, the bands stay put. Re-derived from this run's found set (never
+                // hand-edited).
+                Guards: ["Pk (R-27)", "Pk (R-73)", "Pk (gun)"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",
@@ -302,8 +312,23 @@ internal static class MatrixPins
                 // move. Mid-epoch: the pin carries the trip. Re-derived from this run's found
                 // set (never hand-edited). (Prior: 2026-12-16 - the TTFK guard's 44.1 s trip;
                 // pilot-smoothing epoch - the guard set EMPTY.)
-                Guards: ["Red kill rate"],
-                Anchors: ["Anchor median time-to-first-kill"]),
+                // Re-derived 2026-12-18 for the FL400 G-moderation extension (the CapOverrideTurn
+                // saturation caps + the CapOutputTurn chokepoint): the G cap reaches the 20 km
+                // box's map-boundary turns, and the props' dogfight reshapes - <b>both kill
+                // rates open over their ceilings</b> (Blue 4.6 in [2.648, 3.972], Red 2.95 in
+                // [1.912, 2.868]: the G-managed flying gives both sides cleaner, longer gun
+                // passes and the tally climbs - the smoother-flying direction the 2026-12-16
+                // nightly re-derivation documented), the <b>gun Pk anchor opens</b> (0.0017,
+                // 151/88601, grazing the 0.00167 published ceiling by ~2% - the 100-seed pin's
+                // ~589-rounds/kill graze recurring at the subset, a known-gap canary), and the
+                // <b>TTFK anchor's 58.3 s stays under its 60 s floor</b> (the leg's standing
+                // known gap, decision point 2). The attribution run (chokepoint disabled) moves
+                // the leg out on CapOverrideTurn alone (Blue 4.45 / Red 3.15 / gun 0.00174);
+                // the chokepoint's stale-command corrections nudge the tallies (the Red rate
+                // back under 3, the gun Pk back under its band ceiling). Mid-epoch: the pins
+                // carry the trips. Re-derived from this run's found set (never hand-edited).
+                Guards: ["Blue kill rate", "Red kill rate"],
+                Anchors: ["Anchor Pk (gun)", "Anchor median time-to-first-kill"]),
 
             [(PrSubsetSeeds, CanonicalEngagements.F22vSu35.Name)] = new(
                 // Re-derived 2026-12-17 for the wag fix + the damage-agility fix (the golden
@@ -330,12 +355,30 @@ internal static class MatrixPins
                 // retires, the R-73 opens below its floor (0.00526, 1/190), and the standing
                 // Blue kill rate / AIM-9X / R-77 / gun trips hold. The anchor set is unchanged.
                 // Measured from this run's found set (never hand-edited).
+                // Re-derived 2026-12-18 for the FL400 G-moderation extension (the CapOverrideTurn
+                // saturation caps + the CapOutputTurn chokepoint): the guard set turns FULLY DIRTY
+                // (six of six). The <b>Blue kill rate</b> holds under its floor (3 in
+                // [3.528, 5.292] - the prior 2.75's trip, now closer to the edge but still
+                // under), the <b>AIM-120D opens over its ceiling</b> (0.16818, 37/220, 2.6%
+                // over - the G-managed merges hold the long-shot geometry just long enough),
+                // and the <b>R-77 (0.02113, 6/284), R-73 (0.00467, 1/214), AIM-9X (0.03261,
+                // 6/184), and gun (0.00137, 21/15384)</b> all fall under their floors - the
+                // reshaped merges spend less time inside the short-range envelope, so the
+                // endgame weapons' odds drop. The attribution run (chokepoint disabled) recovers
+                // this leg in band - the chokepoint's stale-command corrections are this leg's
+                // whole shift. The anchor set is unchanged (AIM-9X, R-73, R-77 - the slice's
+                // AIM-9X stays under the 0.1 floor, R-73 / R-77 the unchanged known-gap
+                // canaries). A fifth of the sample on 1-6-kill quantities, the scatter in both
+                // directions - the nightly run is the authority. Mid-epoch: the pins carry the
+                // trips, the bands stay put. Re-derived from this run's found set (never
+                // hand-edited).
                 Guards:
                 [
                     "Blue kill rate",
-                    "Pk (AIM-9X)",
-                    "Pk (R-73)",
+                    "Pk (AIM-120D)",
                     "Pk (R-77)",
+                    "Pk (R-73)",
+                    "Pk (AIM-9X)",
                     "Pk (gun)",
                 ],
                 Anchors:
@@ -369,7 +412,22 @@ internal static class MatrixPins
                 // geometry. This is the matrix's most stable leg at the subset - the nightly run
                 // is the authority, and it holds clean there too. Re-derived from this run's
                 // found set (never hand-edited).
-                Guards: [],
-                Anchors: []),
+                // Re-derived 2026-12-18 for the FL400 G-moderation extension (the CapOverrideTurn
+                // saturation caps + the CapOutputTurn chokepoint): the fully-clean run does not
+                // survive the chokepoint - the stale-command corrections it enforces (the frozen
+                // hard turns from the no-write transitions, now decaying with the tolerance
+                // instead of riding their old, higher ceiling) reshape the slice's air-side
+                // attrition: the package's evasion turns ease, the SAMs' work lands more often.
+                // The <b>Red kill rate opens over its ceiling</b> (4.05 in [2.448, 3.672]), and
+                // the <b>ship SAM's Pk opens over its ceiling and its anchor</b> (0.0658,
+                // 81/1231 - 16% over the [0.03767, 0.05651] band and 15% over the published
+                // 0.057 Vietnam ceiling, the SA-2/SA-3 spread's top end: the same mechanism the
+                // 2026-12-16 nightly re-derivation documented at 0.05873, now deeper - the
+                // known-gap canary's duty). The attribution run (chokepoint disabled) recovers
+                // this leg in band - the chokepoint is this leg's whole shift. Mid-epoch: the
+                // pins carry the trips, the bands stay put. Re-derived from this run's found
+                // set (never hand-edited).
+                Guards: ["Red kill rate", "Pk (SAM)"],
+                Anchors: ["Anchor Pk (SAM)"]),
         };
 }

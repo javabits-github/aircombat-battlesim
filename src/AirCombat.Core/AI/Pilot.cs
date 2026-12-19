@@ -571,6 +571,12 @@ public sealed class Pilot
         _radio.BeginTick(); // reset the per-tick radio edges; DoAttack records this tick's actions
         _maneuverStartedThisTick = null; // reset; StartManeuver sets it if a maneuver begins
         UpdateBody(sim, dt);
+        // The G-cap output chokepoint: re-assert the physiological limit on the turn command
+        // after every writer has run, so a stale command left by a no-write state transition
+        // decays with the tolerance instead of riding into a blackout (the residual FL400
+        // G-LOC fix; see PilotControlShaper.CapOutputTurn). The manual seam returns above,
+        // before this point, so the player's stick is untouched.
+        _shaper.CapOutputTurn();
         // Emission control (T2.4b): a stealth airframe flies silent - radar off - except
         // while actually attacking, when the pilot turns it on to get a fire-control fix
         // and launch. Non-stealth airframes keep the radar on at all times (the
@@ -1103,7 +1109,7 @@ public sealed class Pilot
             {
                 var away = Vec3.HeadingOf(a.Pos - sb.Estimate);
                 var err = MathUtil.WrapAngle(away - a.Heading);
-                TurnCommand = MathUtil.Clamp(err * 2.5, -MaxTurn, MaxTurn);
+                TurnCommand = _shaper.CapOverrideTurn(MathUtil.Clamp(err * 2.5, -MaxTurn, MaxTurn));
                 ClimbCommand = a.Altitude > 12_000 ? -100 : 100; // pop out of the envelope
                 a.Throttle = 1.0;
                 a.Afterburner = true;
@@ -1447,7 +1453,7 @@ public sealed class Pilot
             var center = sim.Area.Center;
             var toCenter = Vec3.HeadingOf(center - a.Pos);
             var err = MathUtil.WrapAngle(toCenter - a.Heading);
-            TurnCommand = MathUtil.Clamp(err * 2.5, -MaxTurn, MaxTurn);
+            TurnCommand = _shaper.CapOverrideTurn(MathUtil.Clamp(err * 2.5, -MaxTurn, MaxTurn));
             ClimbCommand = MathUtil.Clamp((center.Z + 8_000 - a.Altitude) * 0.05, -80, 80);
             a.Throttle = 1.0;
             a.Afterburner = a.Fuel > a.Model.FuelReserve * 2;

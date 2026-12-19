@@ -166,6 +166,20 @@ namespace AirCombat.Core.Tests;
 /// jitter) is the signal; the coarse detector's ceiling re-pins per the G-LOC precedent
 /// (a measured loosening, documented cause). G-LOC holds at its true upper bound, 0.0.
 /// Re-pinned from the measurement per the rule (D3's authority).</para>
+/// <para>Re-pinned after the FL400 G-LOC fix (2026-12-18): the modern scenario deploys at
+/// 12 000 / 13 000 m (FL400 class) and the saturated-override turn cap + the output
+/// chokepoint take the high-G blackouts out. The window re-measured (seeds 1000-1002, 8k
+/// ticks, 860 aircraft-minutes): CRR 4.64, saturation 5.00%, toggles 5.85/min, transitions
+/// 0.862/min, target switches 0.076/min, lead jitter 57,705 m/s, setpoint jitter 3,096 m/s,
+/// G-LOC 0.00. <b>G-LOC returns to its true upper bound, 0.0</b> — the FL400 G fix (the turn
+/// cap on the SAM-break and map-boundary overrides, plus the output chokepoint that re-asserts
+/// the limit on a stale command from a no-write transition) eliminates the blackouts the
+/// FL400 deployment exposed (13 at baseline; the blackout probe now reads zero across seeds
+/// 1000-1002). The remaining axes re-derive from the FL400 geometry (a higher, faster fight):
+/// CRR / saturation / toggles / transitions / setpoint loosen to the measurement + ~5%; target
+/// switches and lead jitter hold (the window measures inside them — lead jitter stays the loose
+/// coarse detector, 57,705 well under its bound). Re-pinned from the measurement per the rule
+/// (D3's authority).</para>
 /// </summary>
 public class PilotTwitchTests(ITestOutputHelper output)
 {
@@ -205,18 +219,18 @@ public class PilotTwitchTests(ITestOutputHelper output)
     /// headroom (the metrics are deterministic, so the ceiling is a true upper bound:
     /// a unit that improves the twitch stays under it, one that regresses it fails).
     /// See the class summary for the re-pin rule (measure, then pin; never by hand).
-    /// Current: the wag fix + damage-agility fix measurement — seeds 1000-1002, 8k
-    /// ticks each, 867 aircraft-minutes (measured 2026-12-17; the P0 baseline and the
-    /// P1/P2/P3/P4/P6/F2/F3/seeker-fix/G-moderation re-pins are in the class summary).</summary>
+    /// Current: the FL400 G-LOC fix re-pin — seeds 1000-1002, 8k ticks each, 860
+    /// aircraft-minutes (measured 2026-12-18; the P0 baseline and the earlier
+    /// re-pins are in the class summary).</summary>
     private static class Ceilings
     {
-        public const double Crr = 4.5; // tightened: the wag fix's continuous deadband + geometric closing kill the bank-reversal limit cycle the old deadband edge fed - measured 4.34 after the BVR envelope fix (G moderation: 12.05, missile fix: 12.64, F2/F3: 13.16, P6: 12.62, P3: 12.04, P2: 29.79, P1: 32.29, P0: 58.28)
-        public const double SaturationPct = 4.9; // re-pinned (loosened): the BVR envelope fix restores long-range shots, reshaping the window's merges - measured 4.66 (G moderation: 4.89, missile fix: 9.24, F2/F3: 10.50, P3: 10.77, P2: 11.90, P1: 18.53, P0: 22.11)
-        public const double ThrottleAbTogglesPerMin = 5.6; // re-pinned: the BVR envelope fix moves the engagement geometry - measured 5.31 (G moderation: 10.60, missile fix: 11.06, F2/F3: 11.47, P6: 12.38, P3: 9.86, P2: 16.43, P1: 17.98, P0: 26.27)
-        public const double StateTransitionsPerMin = 0.79; // held: the smooth chase starts/stops states no more than the G-capped one - measured 0.744 after the BVR fix (G moderation: 0.744, missile fix: 0.779, F2/F3: 0.935, P6: 0.895, P3: 0.793, P2: 0.894, P1: 0.942, P0: 1.036)
-        public const double TargetSwitchesPerMin = 0.08; // re-pinned: the BVR envelope fix restores long-range target selection - measured 0.071 (G moderation: 0.064, missile fix: 0.073, F2/F3: 0.095, P4: 0.073)
-        public const double LeadJitterRmsMs = 137_000.0; // re-pinned (loosened): the wag + damage fixes reshape the engagement geometry (smoother intercepts fly longer BVR exposures, larger tGo), and the raw lead arithmetic amplifies the same track noise harder - the input side is geometry-contaminated (class summary); measured 87,804 after the BVR fix (G moderation: 37,013, missile fix: 49,850, P3: 97,364, P2: 38,190, P1: 78,233, P0: 90,006)
-        public const double SetpointJitterRmsMs = 2_330.0; // re-pinned: the BVR envelope fix's longer shots move the chased setpoint - measured 2,219 (G moderation: 5,282, missile fix: 6,491, F2/F3: 6,464, P3: 8,399)
-        public const double GlocPer100AircraftMin = 0.12; // re-pinned: the BVR envelope fix's restored long-range merges add one blackout in the window - measured 0.11 (0.00 before the fix; missile fix: 21.11, F2/F3: 28.97, P6: 23.56, P3: 51.35, P2: 57.5, P1: 53.8, P0: 54.1). The metric is deterministic, so any blackout is a regression that re-pins deliberately.
+        public const double Crr = 4.9; // re-pinned: the FL400 deployment reshapes the window's merges (a higher, faster fight) - measured 4.64 (BVR fix: 4.34, G moderation: 12.05, missile fix: 12.64, P0: 58.28)
+        public const double SaturationPct = 5.25; // re-pinned: the FL400 deployment's reshaped merges - measured 5.00 (BVR fix: 4.66, G moderation: 4.89, missile fix: 9.24, P0: 22.11)
+        public const double ThrottleAbTogglesPerMin = 6.15; // re-pinned: the FL400 deployment moves the engagement geometry - measured 5.85 (BVR fix: 5.31, G moderation: 10.60, missile fix: 11.06, P0: 26.27)
+        public const double StateTransitionsPerMin = 0.91; // re-pinned: the FL400 deployment's reshaped engagements - measured 0.862 (BVR fix: 0.744, G moderation: 0.744, missile fix: 0.779, P0: 1.036)
+        public const double TargetSwitchesPerMin = 0.08; // held: the FL400 window measures inside the band - measured 0.076 (BVR fix: 0.071, G moderation: 0.064, missile fix: 0.073)
+        public const double LeadJitterRmsMs = 137_000.0; // held (coarse detector): the FL400 window measures 57,705 - well under; the ceiling stays loose by design, it does not track the measurement (the input side is geometry-contaminated and swings 37,013-130,441 across epochs - class summary)
+        public const double SetpointJitterRmsMs = 3_250.0; // re-pinned: the FL400 deployment's longer/higher shots move the chased setpoint - measured 3,096 (BVR fix: 2,219, G moderation: 5,282, missile fix: 6,491)
+        public const double GlocPer100AircraftMin = 0.0; // re-pinned (tightened): the FL400 G-LOC fix - the saturated-override turn cap + the output chokepoint - eliminates the window's blackouts - measured 0.00 (BVR fix: 0.11, missile fix: 21.11, P0: 54.1). The metric is deterministic, so any blackout is a regression that re-pins deliberately.
     }
 }
