@@ -357,4 +357,75 @@ public class GuidanceLawTests
         Assert.Equal(4.0, GuidanceLaw.NavigationGain, 9);
         Assert.InRange(GuidanceLaw.NavigationGain, 3.0, 5.0);
     }
+
+    // --- Lever 3 (decision point 9): the seeker-lock gating -------------------------------
+
+    /// <summary>
+    /// Lever 3 - the safety property the closing anchors ride on: on a genuinely closing aspect
+    /// the real closing speed dominates the floor, so the lock model never binds and the command
+    /// is pure PN, identical at any lock efficiency. The head-on/tail wins of T4.3(a) are
+    /// untouched by the notch mechanism (a closing seeker holds full lock).
+    /// </summary>
+    [Fact]
+    public void ClosingAspect_Is_Unaffected_By_Lock_Efficiency()
+    {
+        // The T4.3(a) off-axis closing geometry: closing 300 m/s is far above the notch, so the
+        // floored residual never binds - the command is N*V_c*λ̇ = 240 m/s^2 north at any lock.
+        var los = new Vec3(1_000, 0, 0);
+        var missileVel = new Vec3(300, -200, 0);
+        var targetVel = Vec3.Zero;
+
+        var noLock = GuidanceLaw.PnAcceleration(missileVel, los, los.Length, targetVel, lockEfficiency: 0.0);
+        var fullLock = GuidanceLaw.PnAcceleration(missileVel, los, los.Length, targetVel, lockEfficiency: 1.0);
+
+        Assert.Equal(0.0, noLock.X, 9);
+        Assert.Equal(240.0, noLock.Y, 9);
+        Assert.Equal(fullLock.Y, noLock.Y, 9); // identical - a closing aspect is untouched by the lock
+        Assert.Equal(0.0, noLock.Z, 9);
+    }
+
+    /// <summary>
+    /// Lever 3 - the notch mechanism itself: on a held perfect break (the parallel beam, the range
+    /// rate collapsed to zero) a seeker that has lost lock (efficiency 0) keeps neither the PN
+    /// residual nor the lead bias - the command is zero and the missile flies straight past. This
+    /// is the right outcome (the notch defeats the missile) for the right mechanism (lock loss),
+    /// replacing the uniform floor's residual.
+    /// </summary>
+    [Fact]
+    public void Zero_Lock_Starves_A_Notched_Aspect_To_Zero()
+    {
+        // The parallel beam: the target's velocity matches the missile's (zero relative motion),
+        // the range rate is zero - a held perfect notch. Against a notched seeker (efficiency 0)
+        // the floored residual and the lead bias both vanish.
+        var los = new Vec3(5_000, 0, 0);
+        var missileVel = new Vec3(0, 1_000, 0);
+        var targetVel = new Vec3(0, 1_000, 0);
+
+        var cmd = GuidanceLaw.PnAcceleration(missileVel, los, los.Length, targetVel, lockEfficiency: 0.0);
+
+        Assert.Equal(0.0, cmd.Length, 9);
+    }
+
+    /// <summary>
+    /// Lever 3 - partial lock degrades the notched command smoothly: between the starved zero and
+    /// the full-lock commitment, a partially-locked seeker commands a reduced turn toward the lead
+    /// point (the commitment scales with lock, never reverses it).
+    /// </summary>
+    [Fact]
+    public void Partial_Lock_Reduces_The_Notched_Command_But_Never_Reverses_It()
+    {
+        var los = new Vec3(5_000, 0, 0);
+        var missileVel = new Vec3(0, 1_000, 0);
+        var targetVel = new Vec3(0, 1_000, 0);
+
+        var full = GuidanceLaw.PnAcceleration(missileVel, los, los.Length, targetVel, lockEfficiency: 1.0);
+        var half = GuidanceLaw.PnAcceleration(missileVel, los, los.Length, targetVel, lockEfficiency: 0.5);
+
+        Assert.True(full.Length > 0.0, "the full-lock parallel beam commits (the F2 lead bias)");
+        Assert.InRange(half.Length, 0.0, full.Length);          // reduced, never amplified ...
+        Assert.True(half.Length < full.Length, "... and strictly less than the full-lock commitment");
+        // The direction is preserved - the lock scales the commitment, never redirects it.
+        Assert.Equal(full.X / full.Length, half.X / half.Length, 9);
+        Assert.Equal(full.Y / full.Length, half.Y / half.Length, 9);
+    }
 }

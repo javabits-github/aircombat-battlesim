@@ -333,6 +333,28 @@ public class DefenderPolicyCrossCheckTests
     /// head-on 10 km; the one optimistic beam chase (AIM-120D beam 10 km, the documented
     /// PN-law 90 deg conversion failure) stands. Re-derived from this run's measured
     /// output (never hand-edited).
+    /// Re-pinned 2026-12-19 for lever 3 (the seeker-lock model: the radar seeker's hard
+    /// Doppler notch + the IR seeker's notch-resistant floor replace the uniform
+    /// <c>BeamAuthorityFloor</c> residual as the mechanism that starves a notched seeker -
+    /// decision point 9). <b>No outcome flips anywhere</b> - the agreement count holds at
+    /// 8/12 and every gate verdict is unchanged (the gate reads the launch geometry, not
+    /// the tracks). The six AIM-120D rows are byte-identical: the head-on/tail geometries
+    /// close at hundreds of m/s - the range rate stays above the notch closing, the lock
+    /// holds, the guidance is untouched (the T4.3(a) closing wins ride) - and the beam
+    /// rows were already OutOfEnergy/unreached with the defender never evading there (the
+    /// divergence measures the defender's track, which the lock model does not touch).
+    /// The three AIM-9X rows drift: head-on 25 km's posGap widens 17335 -> 17365 m;
+    /// tail 10 km sheds one maneuver (n 23 -> 22) with the maxima drifting (posGap 22902
+    /// -> 23709 m, vΔ 99 -> 100 m/s); tail 25 km's posGap drifts 16153 -> 16155 m. The
+    /// IR seeker's lock floor (0.85 at the beam) sits slightly below the old uniform
+    /// residual, so the IR missile flies marginally differently when the defender's
+    /// evasion swings the aspect toward the beam - the close interactions reshape
+    /// (the defender's cue timing shifts against the slightly-changed fly-out; the lock
+    /// model consumes no RNG, so the draw stream is intact). The conservative rows (the
+    /// gate would refuse a shot the fly-out reaches) are unchanged: AIM-120D head-on 25
+    /// km (a Kill, still reached), AIM-120D tail 25 km, AIM-9X head-on 10 km; the one
+    /// optimistic beam chase (AIM-120D beam 10 km, the documented PN-law 90 deg conversion
+    /// failure) stands. Re-derived from this run's measured output (never hand-edited).
     /// </summary>
     private static readonly string[] ExpectedBaseline =
     [
@@ -343,9 +365,9 @@ public class DefenderPolicyCrossCheckTests
         "AIM-120D beam 10km gate=intercept live=OutOfEnergy reached=False first=none n=0 max=(39172m,74m/s,1056m)",
         "AIM-120D beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(47717m,111m/s,1158m)",
         "AIM-9X head-on 10km gate=no-escape live=Hit reached=True first=DefensiveSpiral n=1 max=(3691m,39m/s,491m)",
-        "AIM-9X head-on 25km gate=no-escape live=OutOfEnergy reached=False first=Break n=10 max=(17335m,38m/s,1161m)",
-        "AIM-9X tail 10km gate=no-escape live=OutOfEnergy reached=False first=Break n=23 max=(22902m,99m/s,756m)",
-        "AIM-9X tail 25km gate=no-escape live=OutOfEnergy reached=False first=DefensiveSpiral n=6 max=(16153m,122m/s,1122m)",
+        "AIM-9X head-on 25km gate=no-escape live=OutOfEnergy reached=False first=Break n=10 max=(17365m,38m/s,1161m)",
+        "AIM-9X tail 10km gate=no-escape live=OutOfEnergy reached=False first=Break n=22 max=(23709m,100m/s,756m)",
+        "AIM-9X tail 25km gate=no-escape live=OutOfEnergy reached=False first=DefensiveSpiral n=6 max=(16155m,122m/s,1122m)",
         "AIM-9X beam 10km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(19007m,51m/s,1090m)",
         "AIM-9X beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(18331m,104m/s,1222m)",
     ];

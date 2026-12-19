@@ -449,8 +449,21 @@ public class DeterminismTests
     /// BVR Pk fix — the defender's response was unrealistically clean and perfect) and
     /// deterministic (same seed => same draws => same battle; the determinism canary
     /// below still passes) — so the new golden is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-19 for lever 3 (the seeker-lock efficiency model —
+    /// decision point 9). The uniform <c>BeamAuthorityFloor</c> residual is replaced by
+    /// the seeker's own lock problem: <see cref="Weapons.SeekerLock"/> reads the true
+    /// engagement geometry at the terminal-seeker step and scales the PN gain + the F2
+    /// lead bias by the lock efficiency — a radar seeker's Doppler notch collapses the
+    /// lock to zero on a held break (the notch defeats the missile), an IR seeker is
+    /// notch-resistant and floors at 0.85. The lock model is pure arithmetic and
+    /// consumes <b>no RNG</b> — the entire move is the changed missile fly-outs (the
+    /// notched aspects' terminal commands starve, the closing aspects' hold lock
+    /// unchanged), so every trajectory the changed missiles touch shifts downstream. The
+    /// change is intended (the measured realized-Pk realism fix: the notch mechanism,
+    /// not a uniform stand-in) and deterministic (the determinism canary below still
+    /// passes) — so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "d842147ab6b2458b8c07effe690ef16cb53d1ad4a7608b05330820ccf4dcf200";
+    private const string ModernBattleGolden = "b6824b9bb5bdfff7475878300bd3d06e905d4f19ee0fe505433c64df969b5ccd";
 
     [Fact]
     [Trait("Category", "Slow")]

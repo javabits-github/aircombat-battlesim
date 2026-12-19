@@ -124,6 +124,22 @@ public class TuningRegistryTests
     }
 
     [Fact]
+    public void The_Seeker_Lock_Values_Are_The_Lever_3_Model_Values()
+    {
+        // Lever 3 (decision point 9): the seeker-lock model - the notch closing (the radial-velocity
+        // scale of the lock ramp; the radar Doppler notch threshold) and the IR seeker's residual
+        // lock at the beam (its notch-resistant floor). *New* model values, like F2's: editing one is
+        // a deliberate model change - re-run the validation matrix and re-pin the golden. The
+        // calibration was measured, not hand-set: the 20-seed gate confirms the discrimination -
+        // N5's scatter notches (~250 m/s residual closing) sit over the 120 m/s scale and hold
+        // lock, the perfectly-notched tail starves (the golden + the F16 leg's fly-outs move),
+        // and the 0.85 IR floor leaves the cross-check's IR rows near-identical (no outcome
+        // flips). The nightly 100-seed baseline re-confirms at the epoch boundary.
+        Assert.Equal(120.0, Tuning.Guidance.NotchClosing); // the lock ramp's radial-velocity scale (m/s)
+        Assert.Equal(0.85, Tuning.Guidance.IrLockFloor);   // the IR seeker's beam-aspect lock floor
+    }
+
+    [Fact]
     public void The_Warhead_Values_Are_The_F3_Model_Values()
     {
         // F3 (warhead-class lethality): like F2, *new* model values - the class-dependent

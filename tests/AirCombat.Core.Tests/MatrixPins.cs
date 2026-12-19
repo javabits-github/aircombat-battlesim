@@ -313,12 +313,41 @@ internal static class MatrixPins
                 // read). The anchor set is unchanged: the three known-gap canaries stay
                 // put. Mid-epoch: the pins carry the trips, the bands stay put. Re-derived
                 // from this run's found set (never hand-edited).
+                // Re-derived 2026-12-19 for lever 3 (the seeker-lock model: the radar
+                // seeker's hard Doppler notch + the IR seeker's notch-resistant floor
+                // replace the uniform BeamAuthorityFloor residual — the golden moved; the
+                // leg's radar fly-outs move on every notched aspect). The lock model
+                // consumes no RNG, so every move is pure guidance: a perfectly-notched
+                // radar missile's command starves (the notch defeats it — the right outcome,
+                // the right mechanism), a scattered notch (N5's ±15° reference error, ≈250
+                // m/s residual closing, over the 120 m/s notch scale) holds lock and
+                // converts as before — the aggregate's honest read is the reshuffle, not a
+                // Pk shift. The guard set holds on all five entries: the <b>Blue kill rate
+                // trips under its floor</b> (2.3 in [2.544, 3.816] — 46 Blue kills, the N5
+                // era's 42), the <b>AIM-9X opens below its floor</b> (0.01681, 2/119 in
+                // [0.04375, 0.06563]), the <b>R-27 holds over its zero-floor ceiling</b>
+                // (0.01198, 2/167 in [0, 0.00319]), the <b>R-73 stays under its floor</b>
+                // (0.00694, 1/144 in [0.01524, 0.02286] — one kill lands, still under the
+                // floor), and the <b>gun trip holds</b> (0.00235, 34/14492 in [0.00245,
+                // 0.00367]). The <b>AIM-120D closes back inside its band</b> (0.12281,
+                // 21/171 in [0.085033, 0.127549] — 96.3% of the ceiling, thinner than the
+                // N5 era's 92.5%: the same 21 kills on 7 fewer shots; the anchor holds at
+                // 0.12281 ≥ 0.1). The <b>anchor set grows three -> four</b>: the
+                // convergence-bound TTFK anchor opens (375.4 s in [400, 1200] — the
+                // reshuffle's reshaped BVR exchange lands the first kill under the floor's
+                // ~280 km closing bound; a slice-level residual — the subset is a coarser
+                // instrument than the nightly, which is the authority and whose pin waits
+                // for the epoch boundary) — the three known-gap Pk canaries stay put
+                // (AIM-9X 0.01681, R-27 0.01198, R-73 0.00694 against the 0.1 floor).
+                // Mid-epoch: the pins carry the trips, the bands stay put. Re-derived from
+                // this run's found set (never hand-edited).
                 Guards: ["Blue kill rate", "Pk (AIM-9X)", "Pk (R-27)", "Pk (R-73)", "Pk (gun)"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",
                     "Anchor Pk (R-27)",
                     "Anchor Pk (R-73)",
+                    "Anchor median time-to-first-kill",
                 ]),
 
             [(PrSubsetSeeds, CanonicalEngagements.SpitfirevBf109.Name)] = new(

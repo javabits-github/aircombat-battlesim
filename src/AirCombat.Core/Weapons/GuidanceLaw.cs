@@ -129,16 +129,32 @@ public static class GuidanceLaw
     /// governed by the steer's instantaneous aero-g cap. The default (no budget) leaves the
     /// bias uncapped - the law's pure-math behavior; the live steer passes the missile's
     /// energy state.</param>
+    /// <param name="lockEfficiency">Lever 3 (decision point 9): the seeker's lock efficiency
+    /// (0-1, <see cref="SeekerLock.Efficiency"/>) - the fraction of the PN authority the seeker
+    /// can actually command given the geometry. It scales the floored residual (the beam-authority
+    /// floor) <i>and</i> the lead bias: a radar seeker notched on a held break (efficiency -> 0)
+    /// has neither - its command starves and it flies straight past - while a locked seeker (1.0,
+    /// the default) commands the full floored residual, bit-identical to the pre-lever-3 law. An IR
+    /// seeker is notch-resistant and floors high (<see cref="Tuning.Guidance.IrLockFloor"/>), so the
+    /// defender's beam break does not defeat it. Read on the true geometry at the live terminal-
+    /// seeker call site; the midcourse datalink and the pitbull pass the default (the missile's own
+    /// seeker is not tracking there).</param>
     public static Vec3 PnAcceleration(Vec3 missileVel, Vec3 los, double dist, Vec3 targetVel,
-        Vec3 targetAcc = default, double sustainedLoadFactor = double.PositiveInfinity)
+        Vec3 targetAcc = default, double sustainedLoadFactor = double.PositiveInfinity,
+        double lockEfficiency = 1.0)
     {
         var rHat = los / dist;
         var vRel = targetVel - missileVel;
         var radial = Vec3.Dot(vRel, rHat);
         // The clamp, floored: authority degrades to a residual at a non-closing aspect
         // instead of vanishing - and never reverses (the command stays in the drift).
+        // Lever 3 (decision point 9): the floor - and the lead bias below - scale with the
+        // seeker's lock efficiency. A notched radar seeker (lockEfficiency -> 0) has no residual
+        // authority and cannot compute a lead point; a locked seeker (1.0, the default) commands
+        // the full floored residual, bit-identical to the pre-lever-3 law. A closing aspect is
+        // untouched either way: the real closing (-radial) dominates the floor there.
         var speed = missileVel.Length;
-        var floor = BeamAuthorityFloor * speed;
+        var floor = lockEfficiency * BeamAuthorityFloor * speed;
         var closing = Math.Max(floor, -radial);
         var vPerp = vRel - rHat * radial;     // the LOS-relative drift (the λ̇ direction)
         var aPn = vPerp * (NavigationGain * closing / dist);
@@ -165,7 +181,10 @@ public static class GuidanceLaw
         // F2: the energy-aware turn budget - the bias is a sustained commitment, bounded by
         // the load the energy state can pay for (see the parameter's remarks). The cap scales
         // the bias down, never reverses it; the PN residual rides on top untouched.
-        var biasAcc = starved * aLead;
+        // Lever 3 (decision point 9): the bias is also a *seeker* computation - a seeker that
+        // has lost Doppler lock on a held notch cannot compute a lead point either - so the
+        // commitment scales with the lock efficiency (1.0 = the default, bit-identical).
+        var biasAcc = starved * lockEfficiency * aLead;
         if (sustainedLoadFactor < double.PositiveInfinity)
         {
             var nBias = biasAcc.Length / FlightModel.G;

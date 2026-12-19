@@ -76,11 +76,21 @@ decision).
 - **Guidance (T4.3(a)).** Proportional navigation — `a = N·V_c·λ̇`, N = 4
   (`GuidanceLaw.NavigationGain`) — with the LOS rate taken from the seeker's relative-motion
   estimate, not an extrapolated lead point. The closing-speed clamp is floored at 5% of the
-  missile's speed (`BeamAuthorityFloor`): a non-closing aspect degrades authority instead of
-  reversing or starving the command — beam weakness stays honest (a held break still
-  defeats the missile), but an overshooting missile dies in the engagement area instead of
-  flying straight past. The Kalman-tracked seeker supplies the target estimate; midcourse
-  datalink and pitbull share the same law. The launch gate's two-body mirror
+  missile's speed (`BeamAuthorityFloor`), scaled by the seeker's **lock efficiency** (lever 3,
+  decision point 9): a non-closing aspect degrades authority instead of reversing the command —
+  and since lever 3 the degradation is the seeker's own lock problem, not a uniform residual
+  applied to every seeker. A **radar** seeker's Doppler gate loses the target when the range
+  rate falls into the clutter notch: a held break collapses the lock to zero and both the PN
+  residual and the F2 lead bias starve with it (the notch defeats the missile — the right
+  outcome for the right mechanism; a scattered notch — N5's ±15° reference error, ≈250 m/s
+  residual closing — holds lock and the PN works). An **IR** seeker has no Doppler gate and is
+  notch-resistant, degrading only to 85% at the beam (`SeekerLock.Efficiency`, keyed on
+  |range rate| against `Tuning.Guidance.NotchClosing`, floor `IrLockFloor`). The lock is read
+  on the *true* geometry at the terminal-seeker step — a capability limit of the seeker set by
+  the actual kinematics, the gimbal's basis — and midcourse datalink and pitbull pass full lock
+  (the missile's own seeker is not tracking there). An overshooting missile still dies in the
+  engagement area (the range rate stays large, the lock holds). The Kalman-tracked seeker
+  supplies the target estimate; midcourse datalink and pitbull share the same law. The launch gate's two-body mirror
   (`MissileKinematics.Intercept`) still flies the coarser lead-point predictor — a
   deliberate boundary: the gate is a launch filter, not the fly-out. Since F1 the seeker
   is **gimbal-limited**: it tracks only while the target stays within its field-of-regard
@@ -356,7 +366,8 @@ decision).
   F-16 leg's AIM-120D Pk holds flat (0.117 → 0.118, 24/205 → 21/178), the F-22 leg's
   drops (0.168 → 0.097 — the stream shift + the commit-phase fallback's peak-G
   side effect — mean peak G 6.8 → 7.1, the effort term's input — + the low-count
-  scatter); lever 3 (raise beam authority) stays in reserve. The golden moves
+  scatter); lever 3 (N5's label for it: raise beam authority) stays in reserve — and
+  lands below as the seeker-lock model (decision point 9's refined form). The golden moves
   (`56d1a500…` → `d842147a…`); the twitch window re-measures (seeds 1000–1002, 891
   aircraft-min — CRR 5.82 / saturation 5.78 / toggles 4.52 / setpoint 3,352: the
   two-phase break adds a fallback→maneuver reversal and a sustained hard-break phase
@@ -368,6 +379,45 @@ decision).
   re-derived from measurement (F-16: the Blue kill rate + AIM-9X trips join; F-22:
   the TTFK trip returns, the AIM-120D flips under its floor and its anchor opens
   with it; the nightly 100-seed pins wait for the epoch boundary).
+- **The seeker-lock model (lever 3, landed 2026-12-19 — decision point 9's terminal-
+  guidance realism fix: the seeker's own lock problem replaces the uniform beam
+  starvation).** N5's diagnosis had separated the two conflated halves: the ~3 g beam
+  figure is *guidance* starvation, not airframe authority (the `maxTurnG` /
+  dynamic-pressure channel was already honest and aspect-independent) — and the real
+  mechanism behind the starvation is the seeker **losing lock**, not a uniform
+  residual: a Doppler seeker discriminates the target on its range rate, and a held
+  break drops the range rate into the clutter notch. `SeekerLock.Efficiency` models
+  it: the lock ramps linearly on |range rate| against `NotchClosing` (120 m/s — the
+  absolute-m/s band the ground radar's MTI notch precedent (`RadarPhysics.NotchWidth`)
+  sets, widened for the missile's own terminal seeker). A **radar** seeker collapses
+  to zero at the beam — a held perfect notch defeats the missile (the PN residual
+  *and* the F2 lead bias starve together: `closing = max(lockEff × floor, −radial)`
+  is effectively N × lockEff in the starved regime); an **IR** seeker has no Doppler
+  gate and is notch-resistant, degrading only to `IrLockFloor` (0.85 — the T4.3(d)
+  anchor: a defender does not notch a heat seeker). The lock is read on the **true**
+  geometry at the terminal-seeker step (the capability limit the seeker set is set by
+  the actual kinematics — the F1 gimbal's basis; deterministic, no noise flicker),
+  midcourse datalink and pitbull pass full lock (the missile's own seeker is not
+  tracking there), and the launch gate is untouched (T4.3(a)'s boundary — the gate's
+  two-body check is the launch decision, not the seeker's problem). The model is pure
+  arithmetic and consumes **no RNG** — every move is the changed fly-outs. Measured,
+  honestly: the mechanism fires — the golden moves (`d842147a…` → `b6824b9b…`) — and
+  the calibration was measured, not hand-set: N5's scatter notches (±15° reference
+  error, ≈250 m/s residual closing) sit over the 120 m/s scale and **hold lock**,
+  converting as before; only the perfectly-notched tail starves. The cross-check
+  agrees: all six AIM-120D rows byte-identical (closing aspects hold lock; the beam
+  rows were already OutOfEnergy — the missile expires on energy before lock is the
+  discriminator), the three AIM-9X rows drift slightly (the 0.85 floor reshapes the
+  close interactions when evasion swings the aspect toward the beam), no outcome
+  flips, agreement holds 8/12. The 20-seed aggregate is reshuffle-dominated, as N5's
+  was (F-16 leg: AIM-120D Pk 0.118 → 0.123 — the same 21 kills on 7 fewer shots;
+  R-27 4/168 → 2/167; R-73 0 → 1/144; the guard set holds on all five entries, the
+  anchor set grows three → four — the convergence-bound TTFK anchor opens at 375.4 s
+  against its 400 s floor). Everything re-pinned from measurement: the golden, the
+  F-16 subset pin, the cross-check baseline; the canaries survive un-repinned (the
+  head-on AIM-120D seed 1032 + the SEAD seed 1006 canaries both still pass — the
+  fly-outs they pin never moved); the nightly 100-seed pins wait for the epoch
+  boundary.
 - **Decision hysteresis (pilot smoothing P4) — measured, untriggered.** The plan's
   last conditional unit: a target-selection dwell, a `DisengageWarranted` hold, and
   a launch-gate quality low-pass, each gated on the meter showing decision chatter.
@@ -1419,8 +1469,12 @@ each marked as such; `TuningRegistryTests` pins the values:
 - `Guidance.*` — the augmented PN law's lead-bias constants (F2; **new model values**,
   not B3 moves): `LeadBlendClosing` 0.5 (the starve ramp's start — the gate's own
   "not usefully closing" boundary), `LeadClosingFloor` 1.0 (the lead point's
-  time-to-go floor), `LeadGain` 0.25 1/s (the uncapped commitment rate). Editing one
-  re-runs the validation matrix and re-pins the golden.
+  time-to-go floor), `LeadGain` 0.25 1/s (the uncapped commitment rate) — and, since
+  lever 3, the seeker-lock constants: `NotchClosing` 120 m/s (the lock ramp's
+  radial-velocity scale — the radar Doppler notch's threshold; the absolute-m/s band
+  the ground radar's MTI notch precedent (`RadarPhysics.NotchWidth`) sets) and
+  `IrLockFloor` 0.85 (the IR seeker's beam-aspect lock residual — notch-resistant,
+  never zero). Editing one re-runs the validation matrix and re-pins the golden.
 - `Warhead.*` — the warhead-class geometry exponents (F3; **new model values**, not B3
   moves): `FragmentationExponent` 3.0 (cubic — the finite frag cloud),
   `ContinuousRodExponent` 2.0 + `BlastExponent` 2.0 (the historical inverse-square).

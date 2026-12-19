@@ -319,11 +319,24 @@ internal sealed class MissileGuidance
                     // around zero and are amplified by the time-to-go) would aim the missile tens
                     // of metres off. Aircraft and mobile ground vehicles still get the full lead.
                     var stationary = target!.Kind == EntityKind.GroundStation;
+                    // Lever 3 (decision point 9): the seeker's lock efficiency - read on the
+                    // *true* geometry, the same basis as the gimbal above (a capability limit of
+                    // the seeker set by the actual kinematics, not a sensor estimate: the Doppler
+                    // gate acts on the real return's range rate, and the defender's notch is a
+                    // kinematic fact). A radar seeker's gate loses the target when the range rate
+                    // falls into the notch (a held break); an IR seeker is notch-resistant. The
+                    // lock gates the PN authority in Steer; a closing aspect (the range rate large)
+                    // holds full lock, so head-on/tail geometries - and a stationary ground target
+                    // the missile is closing on - are untouched. Deterministic (no RNG): a pure
+                    // function of the true state, so the battle's RNG stream is unchanged.
+                    var trueLos = target!.Pos - m.Pos;
+                    var radialTrue = Vec3.Dot(target!.Velocity - m.Vel, trueLos / Math.Max(1.0, trueLos.Length));
+                    var lockEff = SeekerLock.Efficiency(m.Type.IsRadarGuided, radialTrue);
                     if (stationary || m.SeekerTrack.HasVelocityEstimate)
                     {
                         var leadVel = stationary ? Vec3.Zero : m.SeekerTrack.Velocity;
                         var leadAcc = stationary ? Vec3.Zero : m.SeekerTrack.Acceleration;
-                        Steer(m, m.SeekerTrack.Position, leadVel, leadAcc, dt);
+                        Steer(m, m.SeekerTrack.Position, leadVel, leadAcc, dt, lockEfficiency: lockEff);
                     }
                     // Else: the track's very first fix carries no velocity (a cold track knows
                     // position only) - hold the steer this one tick rather than feed the PN law
@@ -607,7 +620,8 @@ internal sealed class MissileGuidance
     /// constant-speed model (a type without the energy fields) the turn is capped by the
     /// type's limit and the speed is reset to the design value with a small R6 bleed.</para>
     /// </summary>
-    private void Steer(Missile m, Vec3 estPos, Vec3 estVel, Vec3 estAcc, double dt, bool record = true)
+    private void Steer(Missile m, Vec3 estPos, Vec3 estVel, Vec3 estAcc, double dt, bool record = true,
+        double lockEfficiency = 1.0)
     {
         // Record the last guidance estimate so the missile can go pitbull (inertial flight
         // to the intercept point) when the datalink picture is lost. The pitbull branch
@@ -651,7 +665,7 @@ internal sealed class MissileGuidance
         // and the kinetic reserve is spent by the PN terminal dash instead. Pure PN on closing
         // aspects keeps the instantaneous cap untouched - the budget only bounds the bias.
         var turnBudgetG = MissileKinematics.SustainedLoadFactor(m.Type, m.Speed, m.Pos.Z, m.Age, _sim.WeatherAt(m.Pos));
-        var aCmd = GuidanceLaw.PnAcceleration(m.Vel, toTarget, dist, estVel, estAcc, turnBudgetG);
+        var aCmd = GuidanceLaw.PnAcceleration(m.Vel, toTarget, dist, estVel, estAcc, turnBudgetG, lockEfficiency);
 
         var current = m.Vel.Normalized;
         // The direction the PN command pushes the velocity this tick. The turn is still

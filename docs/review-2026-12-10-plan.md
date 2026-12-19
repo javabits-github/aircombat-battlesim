@@ -953,7 +953,24 @@ the 100-seed sets are unchanged. See the CHANGELOG.
     and the current lumping produces anchored, validated outcomes (N5 measured the 20-seed
     aggregate as reshuffle-dominated), so this waits for a decision, not an impulse; it is
     F2's abort clause's "future gate-fidelity unit" sibling. Affects: any future
-    guidance-fidelity unit.
+    guidance-fidelity unit. **Resolved 2026-12-19 (decision 9, approved): land the
+    lock-efficiency model.** `SeekerLock.Efficiency` ramps the lock on |range rate| vs
+    `Tuning.Guidance.NotchClosing` (120 m/s — the `RadarPhysics.NotchWidth` precedent's
+    absolute-m/s band, widened for the missile's terminal seeker): radar collapses to 0
+    at the beam (the Doppler gate loses the target — a held perfect notch defeats the
+    missile, the PN residual *and* the F2 lead bias starving together, effectively
+    N × lockEff), IR floors at `IrLockFloor` (0.85 — no Doppler gate, notch-resistant;
+    the T4.3(d) anchor holds). Read on the true geometry at the terminal-seeker step
+    (the F1 gimbal's capability-limit basis); midcourse datalink + pitbull pass full
+    lock; the launch gate untouched (T4.3(a)'s boundary). No RNG — pure arithmetic,
+    every move the changed fly-outs. The outcome falls out physically, as recommended:
+    N5's scatter notches (≈250 m/s residual closing) sit over the scale and hold lock,
+    converting as before; only the perfectly-notched tail starves (the golden moves
+    `d842147a…` → `b6824b9b…`; the cross-check's six AIM-120D rows byte-identical,
+    the three AIM-9X rows drifting slightly, no outcome flips, agreement 8/12; the
+    20-seed aggregate reshuffle-dominated, as N5's was — the nightly 100-seed
+    baseline re-confirms at the epoch boundary). Landed in lever 3 (CHANGELOG entry
+    follows).
 
 ## Recommended execution order
 

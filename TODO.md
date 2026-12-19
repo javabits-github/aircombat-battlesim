@@ -51,7 +51,11 @@ debugging aid to *see* the battle. The order is:
   (c) (wipeout/attrition: damage degrades sensors/weapons, missiles go inoperable, badly damaged
   pilots abort and land), and (d) (beam/notch evasion: a radar-guided missile is notched — flown
   perpendicular to its line of sight and held, the PN command dying with the closing speed; the
-  gate's defender mirrors the phase). The Tier-4 exit's remaining half is the Pk-anchor calibration:
+  gate's defender mirrors the phase). **Refined (lever 3, 2026-12-19 — decision point 9):** the
+  command now dies through the seeker's own **lock loss** — `SeekerLock`'s Doppler notch (radar:
+  hard collapse at the beam; IR: notch-resistant floor) — not a uniform authority floor; a
+  scattered notch (N5's break scatter) holds lock and converts. See `docs/status.md` + the plan's
+  decision point 9. The Tier-4 exit's remaining half is the Pk-anchor calibration:
   the eight modern-missile Pk anchors still fail against the 0.1 floor (a documented model gap — the
   terminal turn budget against a defending target dominates, not the guidance law alone).
 

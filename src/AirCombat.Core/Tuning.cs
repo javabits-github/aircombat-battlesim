@@ -536,6 +536,34 @@ public static class Tuning
         /// value: editing it re-runs the validation matrix and re-pins the golden.
         /// </summary>
         public const double LeadGain = 0.25;
+
+        /// <summary>
+        /// Lever 3 (decision point 9) - the seeker-lock model. The radial-velocity (range-rate)
+        /// scale of the lock ramp (m/s): the seeker's lock efficiency ramps linearly from 1 at
+        /// <c>|radial| >= NotchClosing</c> down to its floor at <c>|radial| = 0</c> (a beam
+        /// aspect - the target crossing, the range rate collapsed). This is the radar seeker's
+        /// <b>Doppler notch</b> threshold: a Doppler seeker discriminates the target on its
+        /// range rate, and when the defender holds a break the radial velocity falls into the
+        /// clutter notch and the lock drops - the same absolute-m/s band the ground radar's MTI
+        /// notch uses (<see cref="Sensors.RadarPhysics.NotchWidth"/>, 30 m/s), widened here for
+        /// the missile's own terminal seeker. The IR seeker shares the scale but degrades only
+        /// to <see cref="IrLockFloor"/> (a heat seeker has no Doppler gate - it is notch-
+        /// resistant). A deliberate lever-3 model value: editing it re-runs the validation
+        /// matrix and re-pins the golden.
+        /// </summary>
+        public const double NotchClosing = 120.0;
+
+        /// <summary>
+        /// Lever 3 (decision point 9) - the seeker-lock model. The residual lock efficiency an
+        /// <b>IR</b> seeker keeps at a beam aspect (<c>|radial| = 0</c>): the gentle beam
+        /// degradation that stands in for the notch-resistance of a heat seeker. A radar seeker
+        /// collapses to 0 on a held perfect notch (the Doppler gate loses the target); the IR
+        /// seeker keeps this fraction - it degrades with the target's aspect (less plume seen
+        /// broadside) but never loses lock, so the defender's notch does not defeat it (the
+        /// T4.3(d) anchor: a defender does not notch a heat seeker). A deliberate lever-3 model
+        /// value: editing it re-runs the validation matrix and re-pins the golden.
+        /// </summary>
+        public const double IrLockFloor = 0.85;
     }
 
     /// <summary>
