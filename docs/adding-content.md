@@ -197,20 +197,20 @@ range for a look-down air radar; AGL-scaled for a ground radar, so a high crossi
 target is still seen) and **ground clutter** (a range factor that falls to × 0.3 at the
 surface and ≈ 1 above ~1 km AGL).
 
-**Shipped types with aspect data (G1, 2026-12-12):** all 34 airframes now carry aspect
+**Shipped types with aspect data (G1, 2026-12-12):** all 37 airframes now carry aspect
 data. The seven stealth/semi-stealth types keep their sourced anchors — true stealth
 (F-22, F-35C, F-35A, J-20: nose-on is an order of magnitude smaller than broadside) and
-semi-stealth (Rafale, Gripen, J-10C: a few times). The 18 conventional jets (cold-war +
+semi-stealth (Rafale, Gripen, J-10C: a few times). The 19 conventional jets (cold-war +
 modern) carry the documented aspect model — front 0.5×, side 1.5×, rear 0.8× the scalar
 `rcs`: standard planform ratios for a conventional fighter (nose-on lobe smallest,
 broadside largest), recorded as an engineering estimate because no published
 aspect-resolved RCS exists for conventional fighters — the model adds the aspect
-structure honestly rather than inventing per-airframe numbers. The 8 WWII props and the
-fictional Fencer declare `"generic": true`: their RCS is roughly aspect-independent (a
-prop's signature is different physics again), so the scalar from every aspect stays the
-honest approximation. `AircraftDataTests` pins the partition (7 anchored + 18 modelled +
-9 generic = 34), the exact 0.5/1.5/0.8 ratios, and the stealth ordering (front < side;
-≥ 5× for true stealth).
+structure honestly rather than inventing per-airframe numbers. The 8 WWII props, the
+fictional Fencer, and the two K1 support airframes declare `"generic": true`: their RCS
+is roughly aspect-independent (a prop's signature is different physics again), so the
+scalar from every aspect stays the honest approximation. `AircraftDataTests` pins the
+partition (7 anchored + 19 modelled + 11 generic = 37), the exact 0.5/1.5/0.8 ratios,
+and the stealth ordering (front < side; ≥ 5× for true stealth).
 
 ### IRST (how detection uses it)
 
@@ -234,7 +234,7 @@ target's RWR. It is also coarser and lower-quality than radar, so where both rea
 same target the radar contact wins the per-target best — IRST fills the gaps (stealth,
 jamming, beyond radar range). And an IRST contact is **not launch-worthy**: it tells
 the pilot a target is out there, but the pilot launches on its radar/IR/visual fix.
-`AircraftDataTests` pins the seventeen modern IRST ranges (10–18 km) and checks that
+`AircraftDataTests` pins the eighteen modern IRST ranges (10–18 km) and checks that
 the pre-IRST eras declare 0.
 
 ### Emission control (how `stealth` is used)

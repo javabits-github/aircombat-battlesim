@@ -37,7 +37,7 @@ public class AircraftDataTests
     /// </summary>
     private static readonly Dictionary<string, Ref> References = new()
     {
-        // --- Modern (seventeen) ---
+        // --- Modern (eighteen) ---
         ["F-35C Lightning II"] = new(540, 0.90, 500),
         ["F-35A Lightning II"] = new(540, 1.00, 500),
         ["F-22 Raptor"]        = new(760, 1.20, 330),
@@ -55,6 +55,9 @@ public class AircraftDataTests
         ["Su-34 Fullback"]     = new(680, 1.10, 350),
         ["MiG-31 Foxhound"]    = new(950, 1.10, 380),
         ["MiG-35 Fulcrum-E"]   = new(680, 2.00, 360),
+        // The Su-27: the classic Flanker — 2x AL-31F at the published afterburner figure
+        // (2x 12,500 kgf = 245 kN), 2,500 km/h (~700 m/s), ~274 kg/m^2 (17 t over 62 m^2).
+        ["Su-27 Flanker"]      = new(700, 1.45, 275),
         // --- Cold-war early jets (eight) ---
         ["F-86F Sabre"]        = new(310, 0.40, 280),
         ["F-4C Phantom II"]    = new(650, 1.40, 440),
@@ -234,7 +237,7 @@ public class AircraftDataTests
     }
 
     /// <summary>
-    /// The eighteen conventional jets - the non-stealth, non-semi-stealth types - carry the
+    /// The nineteen conventional jets - the non-stealth, non-semi-stealth types - carry the
     /// documented conventional-jet aspect model (G1): front = 0.5x, side = 1.5x, rear = 0.8x
     /// the nominal scalar. These are standard planform ratios for a conventional fighter (the
     /// nose-on lobe is the smallest, the broadside the largest), recorded as an engineering
@@ -248,7 +251,8 @@ public class AircraftDataTests
         "F-104S Starfighter", "F-15EX Eagle II", "F-16 Fighting Falcon", "F-4C Phantom II",
         "F-5E Tiger II", "F-86F Sabre", "F/A-18F Super Hornet", "MiG-15bis", "MiG-21bis",
         "MiG-23ML", "MiG-29 Fulcrum", "MiG-31 Foxhound", "MiG-35 Fulcrum-E", "Su-15",
-        "Su-30SM Flanker-H", "Su-34 Fullback", "Su-35S Flanker-E", "Eurofighter Typhoon",
+        "Su-27 Flanker", "Su-30SM Flanker-H", "Su-34 Fullback", "Su-35S Flanker-E",
+        "Eurofighter Typhoon",
     ];
 
     [Fact]
@@ -298,8 +302,8 @@ public class AircraftDataTests
             Assert.True(Math.Abs(m.RcsRear - m.Rcs) <= 1e-9, $"{m.Name}: rear aspect {m.RcsRear} should fall back to the scalar {m.Rcs}");
         }
 
-        // The three aspect sets partition the roster (7 stealth/semi-stealth + 18 conventional
-        // jets + 11 generic = 36) - a typo'd or missing name fails here, not silently.
+        // The three aspect sets partition the roster (7 stealth/semi-stealth + 19 conventional
+        // jets + 11 generic = 37) - a typo'd or missing name fails here, not silently.
         var partitioned = new HashSet<string>(AspectData.Keys);
         partitioned.UnionWith(ConventionalJets);
         partitioned.UnionWith(GenericAirframes);
@@ -311,7 +315,7 @@ public class AircraftDataTests
     // --- IRST (T2.4) -----------------------------------------------------------------
 
     /// <summary>
-    /// The IRST range (m) each of the seventeen modern airframes declares. Pinned here so
+    /// The IRST range (m) each of the eighteen modern airframes declares. Pinned here so
     /// a data edit that breaks the IRST set (or drops a field to 0) fails the gate. The
     /// pre-IRST eras (WWII props, early cold-war jets) and the fictional Fencer declare
     /// 0 (no IRST fitted) and are checked in the companion test.
@@ -333,6 +337,7 @@ public class AircraftDataTests
         ["MiG-29 Fulcrum"]     = 10_000,
         ["MiG-31 Foxhound"]    = 15_000,
         ["MiG-35 Fulcrum-E"]   = 10_000,
+        ["Su-27 Flanker"]      = 10_000, // the OLS-27, the same fit the MiG-29 fields
         ["J-20 Mighty Dragon"] = 15_000,
         ["J-10C Vigorous Dragon"] = 12_000,
     };
@@ -370,7 +375,7 @@ public class AircraftDataTests
                 $"{m.Name}: a pre-IRST airframe must declare 0 (no IRST), got {m.IrstRange}");
             none++;
         }
-        // Exactly the seventeen modern types field an IRST; the rest do not (re-derived from
+        // Exactly the eighteen modern types field an IRST; the rest do not (re-derived from
         // the roster, so a new type without an IRST entry is covered automatically).
         Assert.Equal(roster.Count - IrstData.Count, none);
     }
@@ -398,7 +403,7 @@ public class AircraftDataTests
     // --- Gun data (T4.2b) ---------------------------------------------------------
 
     /// <summary>
-    /// The gun spec each of the thirty-one real gun-bearing airframes declares:
+    /// The gun spec each of the thirty-two real gun-bearing airframes declares:
     /// (caliber mm, rounds/min, muzzle velocity m/s, representative-round mass kg,
     /// mounting). For a mixed installation the round is a single <i>representative</i>
     /// round - one whose energy reproduces the installation's published per-pass energy -
@@ -425,7 +430,7 @@ public class AircraftDataTests
         ["MiG-21bis"]       = (23,   600,  900, 0.16,   GunMounting.Nose),  // GSh-6-23
         ["Su-15"]           = (23,   600,  900, 0.16,   GunMounting.Nose),  // GSh-6-23
         ["MiG-23ML"]        = (23,   600,  900, 0.16,   GunMounting.Nose),  // GSh-6-23
-        // --- Modern (sixteen with guns; the J-20 has none) ---
+        // --- Modern (seventeen with guns; the J-20 has none) ---
         ["F-16 Fighting Falcon"] = (20, 6000, 1020, 0.13,  GunMounting.Nose), // M61A1
         ["F-22 Raptor"]     = (20,   6000, 1020, 0.13,   GunMounting.Nose),  // M61A1
         ["F-35C Lightning II"] = (25, 3300, 1085, 0.125, GunMounting.Nose),  // GAU-22/A
@@ -435,6 +440,7 @@ public class AircraftDataTests
         ["Eurofighter Typhoon"] = (27, 1500, 1100, 0.125, GunMounting.Nose), // BK-27
         ["Rafale C"]        = (30,   1500, 1040, 0.25,   GunMounting.Nose),  // M611A
         ["Gripen E"]        = (27,   1500, 1100, 0.125,  GunMounting.Nose),  // BK-27 (GAU-23)
+        ["Su-27 Flanker"]    = (30, 1500, 860, 0.25,     GunMounting.Nose),  // GSh-30-1
         ["Su-35S Flanker-E"] = (30, 1500, 860, 0.25,     GunMounting.Nose),  // GSh-30-1
         ["Su-30SM Flanker-H"] = (30, 1500, 860, 0.25,    GunMounting.Nose),  // GSh-30-1
         ["Su-34 Fullback"]  = (23,   600,  900, 0.16,    GunMounting.Nose),  // GSh-6-23

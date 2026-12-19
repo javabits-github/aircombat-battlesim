@@ -51,7 +51,7 @@
 
 A headless air-combat battle simulation in plain .NET 10 (C# 14) with **zero NuGet
 dependencies in the core**: deterministic 0.1 s ticks from a seeded RNG, data-driven
-entities (36 aircraft across three eras + the K1 support class, 30 missile types, 9 maps), honest sensing —
+entities (37 aircraft across three eras + the K1 support class, 30 missile types, 9 maps), honest sensing —
 pilots act only on what their own sensors and the data link give them — and three front-ends
 (an isometric ASCII terminal, a Blazor WASM web viewer, and the MonoGame Windows cockpit —
 W6, gamepad-flyable with HUD v1 + the 3D chase view + the first-person cockpit + the TV second
@@ -275,6 +275,26 @@ decision).
   4.29; damaged jets slower (severe avg 288 vs pristine 397 m/s) and die more (severe-band
   shot kill% 6.7 vs pristine 6.3). The golden moves with the wag fix (one combined
   unit — the matrix re-derivation is shared).
+- **Su-27 Flanker — the 37th airframe, and the modern roster's new sixth Red type
+  (landed 2026-12-18 — the user's request: the classic Flanker swaps in for the
+  MiG-35).** `data/aircraft/su27.json` fields the 1980s baseline interceptor honestly:
+  17 t over 62 m² (the Flanker family's wing, ~274 kg/m²), 2×AL-31F at the published
+  afterburner figure (245 kN, T/W 1.47), 700 m/s, 18 km ceiling, 8.5 t of internal
+  fuel, the N001-family radar at 100 km (between the roster's base-N001 MiG-29 at 70
+  and the N001VE Su-30SM at 150), the OLS-27 at 10 km (the MiG-29's fit), the GSh-30-1,
+  and the classic loadout — 6×R-73 + 4×R-27, the SARH BVR one generation behind the
+  R-77 the Su-30SM/Su-35 field. Red's roster now spans the 70–200 km radar band with
+  the Su-27 as the older-generation slot (the MiG-35's data stays in the roster — the
+  hand-built fixtures still field it). The roster swap reshuffles the canonical battle:
+  the golden moves (`0573163b…` → `56d1a500…`), the twitch window re-measures (CRR
+  5.06 — ceiling 5.3; toggles 3.84 / transitions 0.786 — ceilings tightened to 4.05 /
+  0.83; G-LOC holds at 0.0 — the FL400 fix carries over to the new roster), and both
+  seed-pinned canaries survive un-repinned (SEAD 1006's kill chain, the three-Fox 18 —
+  the Su-27's R-27 keeps Fox 2 in the field). The matrix legs are hand-built canonical
+  engagements — untouched. The four gate tables take the entry (References / IrstData /
+  GunData / ConventionalJets → 19) and the roster-count pins move 36→37; adding-content.
+  md's aspect paragraph (stale at 34) comes current (37 = 7 anchored + 19 modelled +
+  11 generic).
 - **FL400 G-moderation extension (landed 2026-12-18 — the modern scenario's
   12,000/13,000 m deployment blacked pilots out).** The scenario altitude bump
   (baseAltitude 8,000 → 12,000 m, centerAltitude 9,000 → 13,000 m — ≈39,400 ft)

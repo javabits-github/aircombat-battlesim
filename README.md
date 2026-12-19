@@ -130,16 +130,16 @@ dotnet run --project src/AirCombat.Terminal -- --non-interactive --ticks 20000
 
 ## Data files
 
-- `data/aircraft/*.json` — thirty-six aircraft models across four classes: the fictional
-  Fencer plus seventeen modern airframes (F-35C/A, F-22, F-15EX, F-16, F/A-18F, Typhoon,
-  Rafale, Gripen, Su-35, Su-30SM, Su-34, MiG-29, MiG-31, MiG-35, J-20, J-10C), eight WWII
+- `data/aircraft/*.json` — thirty-seven aircraft models across four classes: the fictional
+  Fencer plus eighteen modern airframes (F-35C/A, F-22, F-15EX, F-16, F/A-18F, Typhoon,
+  Rafale, Gripen, Su-27, Su-35, Su-30SM, Su-34, MiG-29, MiG-31, MiG-35, J-20, J-10C), eight WWII
   props (P-51D, Spitfire, Corsair, Yak-9, Bf 109, Fw 190, Zero, Bf 110), eight cold-war
   jets (F-86F, F-4C, F-5E, F-104S, MiG-15, MiG-21, Su-15, MiG-23), and the two K1 support
   airframes — the E-3 Sentry (AWACS: the big radar + the faction data link) and the KC-135R
   Stratotanker (aerial refueling) — role-tagged and weaponless by design. Fighters name
   their default missiles (resolved against the missile catalog).
-- `data/missiles/*.json` — twenty-nine missile types (four generics — IR, SARH, ARH, SAM — +
-  twenty-five named real-world weapons, incl. the cold-war AIM-9B, AIM-7B, AIM-4C, R-3, R-5
+- `data/missiles/*.json` — thirty missile types (four generics — IR, SARH, ARH, SAM — +
+  twenty-six named real-world weapons, incl. the cold-war AIM-9B, AIM-7B, AIM-4C, R-3, R-5
   and the C5 named ARM family AGM-88C/AGM-88E/Kh-31P + the CBU-87/Mk-82 bombs): name, Fox
   number, radar-vs-IR guidance, and tuning. A new missile is a new file here.
 - `data/maps/*.json` — nine maps (flat + heightmap) with bases and a WGS84 origin.
@@ -257,7 +257,7 @@ locally; see its README).
 │   ├── review-2026-12-03.md # the fresh review findings and recommendations
 │   └── review-followup-plan.md # the post-review implementation plan (tracks A-D)
 ├── data/
-│   ├── aircraft/        # 36 aircraft model JSON files (modern + WWII + cold war + K1 support)
+│   ├── aircraft/        # 37 aircraft model JSON files (modern + WWII + cold war + K1 support)
 │   ├── missiles/        # 30 missile type JSON files
 │   └── maps/            # 9 map JSON files (flat + heightmap)
 ├── src/

@@ -286,10 +286,10 @@ public class JsonLoadingTests
     {
         var dir = TestData.AircraftDataDir();
         var files = Directory.GetFiles(dir, "*.json");
-        // The repo ships thirty-six aircraft models (eighteen modern + eight WWII props +
+        // The repo ships thirty-seven aircraft models (nineteen modern + eight WWII props +
         // eight cold-war jets + the two K1 support types); pin the set so a dropped file
         // is caught.
-        Assert.True(files.Length == 36, $"Expected the thirty-six documented aircraft data files, found {files.Length}");
+        Assert.True(files.Length == 37, $"Expected the thirty-seven documented aircraft data files, found {files.Length}");
 
         foreach (var path in files)
         {
@@ -393,7 +393,7 @@ public class JsonLoadingTests
 
         var roster = AircraftModelLoader.LoadDirectory(dir);
 
-        // The repo ships thirty-six aircraft (eighteen modern + eight WWII props + eight
+        // The repo ships thirty-seven aircraft (nineteen modern + eight WWII props + eight
         // cold-war jets + the two K1 support types); pin the exact set (by the name each
         // file declares) so a dropped or renamed file is caught here.
         var expected = new[]
@@ -401,7 +401,7 @@ public class JsonLoadingTests
             "Fencer",
             "F-35C Lightning II", "F-35A Lightning II", "F-22 Raptor", "F-15EX Eagle II",
             "F-16 Fighting Falcon", "F/A-18F Super Hornet", "Eurofighter Typhoon",
-            "Su-35S Flanker-E", "J-20 Mighty Dragon", "Rafale C", "Gripen E",
+            "Su-27 Flanker", "Su-35S Flanker-E", "J-20 Mighty Dragon", "Rafale C", "Gripen E",
             "MiG-29 Fulcrum", "J-10C Vigorous Dragon", "Su-30SM Flanker-H", "Su-34 Fullback",
             "MiG-31 Foxhound", "MiG-35 Fulcrum-E",
             // WWII props (guns-only, no radar, no data link, no countermeasures).
@@ -414,7 +414,7 @@ public class JsonLoadingTests
             // + the data link, the tanker the fuel).
             "E-3 Sentry", "KC-135R Stratotanker",
         };
-        Assert.Equal(36, roster.Count);
+        Assert.Equal(37, roster.Count);
         foreach (var name in expected)
             Assert.True(roster.ContainsKey(name), $"roster is missing '{name}'");
 

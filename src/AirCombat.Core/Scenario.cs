@@ -663,7 +663,7 @@ public static class Scenarios
         // Blue, the Russian types on Red. Any type missing from the roster is simply not
         // fielded.
         var blue = new[] { "F-22 Raptor", "F-35C Lightning II", "F-35A Lightning II", "F-15EX Eagle II", "F-16 Fighting Falcon", "F/A-18F Super Hornet" };
-        var red = new[] { "Su-35S Flanker-E", "MiG-29 Fulcrum", "Su-30SM Flanker-H", "Su-34 Fullback", "MiG-31 Foxhound", "MiG-35 Fulcrum-E" };
+        var red = new[] { "Su-35S Flanker-E", "MiG-29 Fulcrum", "Su-30SM Flanker-H", "Su-34 Fullback", "MiG-31 Foxhound", "Su-27 Flanker" };
         // 12 000 m (~39 400 ft, a FL400-class high-altitude BVR deployment) rather than the
         // 8 000 m this scenario opened at: the modern jets deploy and fight at cruise altitude,
         // and the higher start gives the missile energy model a richer launch regime (less climb

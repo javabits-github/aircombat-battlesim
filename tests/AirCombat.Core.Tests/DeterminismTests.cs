@@ -419,8 +419,22 @@ public class DeterminismTests
     /// G-moderating merge changes. The edit is intended (the user's G-LOC report) and
     /// deterministic (pure clamping over existing state, no new RNG draw) - so the new golden
     /// is the correct pin.</para>
+    /// <para>Re-pinned 2026-12-18 for the Su-27 roster swap (the user's request: the classic
+    /// Flanker joins the modern roster, swapping in for the MiG-35's Red slot).
+    /// <c>data/aircraft/su27.json</c> adds the 37th airframe — 17 t over 62 m², 2×AL-31F
+    /// (245 kN), the N001-family radar at 100 km, the OLS-27 at 10 km, the GSh-30-1, and the
+    /// classic loadout (6×R-73 + 4×R-27, the SARH BVR one generation behind the R-77 the
+    /// Su-30SM/Su-35 field) — and <c>ModernBattle</c>'s Red array names it in place of the
+    /// MiG-35 (the MiG-35's data stays in the roster; the hand-built fixtures still field it).
+    /// A different airframe in the fight is a different battle: every trajectory, launch, and
+    /// draw reshuffles, and the fingerprint moved. The change is intended (the user's roster
+    /// request) and deterministic (a data addition + a roster swap, no model change) — so the
+    /// new golden is the correct pin. Both seed-pinned canaries survive un-repinned:
+    /// <c>Sead_Happens_In_The_Modern_Battle</c> (seed 1006 — the kill chain still resolves)
+    /// and <c>Full_ModernBattle_Makes_All_Three_Fox_Calls</c> (seed 18 — all three guidance
+    /// types still fire; the Su-27's R-27 keeps Fox 2 in the field).</para>
     /// </summary>
-    private const string ModernBattleGolden = "0573163b76d7f11329094b64c59a7a16b2f2ccb7a09c8b6d2424e1cb6c49e0ed";
+    private const string ModernBattleGolden = "56d1a50050a5bec15164fc86096f460ee6a34a14e0bccb3d561fb2fbd9a05f7d";
 
     [Fact]
     [Trait("Category", "Slow")]
