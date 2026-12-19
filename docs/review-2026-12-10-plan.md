@@ -928,6 +928,32 @@ the 100-seed sets are unchanged. See the CHANGELOG.
 8. **Multiplayer timing.** *Recommend after K3* (a campaign is the thing worth sharing).
    Affects K5. **K3 ✅ (`3643106`) delivered the shareable campaign file** (the
    `CampaignLoader` JSON round-trip + the deterministic runner); K5 itself stays open.
+ 9. **Seeker-lock model — lever 3's refined form (beam authority).** *Recommend: split the
+    two channels before touching any constant, and do not "raise the floor".* N5's diagnosis
+    (2026-12-18, the BVR warning-window trace) separated what the model conflates: the ~3 g
+    beam figure is **guidance** starvation, not airframe authority. The airframe channel is
+    already honest and aspect-independent — the catalog's `maxTurnG` (AIM-9B 11 g … R-27 25 /
+    R-77 35 / AIM-120D 40 / Meteor 40 / AIM-9X 50 / IRIS-T + PL-10 60 g), `MissileAero.AeroG`'s
+    dynamic-pressure scaling (low q̄ at boost → the design max in the terminal), and
+    `MissileGuidance.Steer`'s `min(MaxTurnG, AeroG)` cap with no aspect term. The ~3 g comes
+    from `GuidanceLaw`'s `BeamAuthorityFloor` (5% of the missile's speed) starving the PN gain
+    `N·V_c·λ̇` on a held perfect notch — a stand-in for the real notch mechanism, which is
+    **seeker lock loss** (radar Doppler notch: the target's radial velocity falls below the
+    seeker's gate threshold, the track drops), not "the airframe can't pull g" — and it
+    applies the same floor to every seeker, flattening the radar-vs-IR difference (the notch
+    is a radar-seeker phenomenon; IR is notch-resistant). The refined lever 3: keep the
+    airframe cap as-is; replace the uniform floor with a **lock-efficiency model** — lock as a
+    function of geometry (radial velocity vs. a notch threshold) and seeker type (radar: hard
+    notch; IR: gentle beam degradation) — with the effective PN gain = N × lock efficiency.
+    The outcome then falls out physically: a perfect notch → lock loss → the command starves →
+    miss (right outcome, right mechanism); a scattered notch (N5's ±15° reference error ≈
+    250 m/s residual closing) → lock holds → PN works → hit. Raising the floor instead would
+    make perfect notches stop working — contradicting reality and unanchoring T4.3(d)'s
+    evasion mechanism. Cost: new constants, per-seeker-type behavior, the full matrix re-pin —
+    and the current lumping produces anchored, validated outcomes (N5 measured the 20-seed
+    aggregate as reshuffle-dominated), so this waits for a decision, not an impulse; it is
+    F2's abort clause's "future gate-fidelity unit" sibling. Affects: any future
+    guidance-fidelity unit.
 
 ## Recommended execution order
 
