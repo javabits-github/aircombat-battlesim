@@ -3,6 +3,49 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The imperfect defender — N5's two levers on the BVR warning/evade chain
+      (the realized-Pk realism fix)** (2026-12-18, code `d43679f`). The BVR trace's
+      diagnosis (F16vMig29 seed 1000): the realized BVR Pk was dominated by
+      terminal-phase losses — on a beam aspect the missile's PN authority collapses
+      to the `BeamAuthorityFloor` residual (~3 g at ~500 m) — but the warned defender
+      entered Evade ~0.5 s after the cue and flew a textbook-perfect break (a
+      full-authority notch held at the exact beam, 8 g, sustained), starving the
+      missile's guidance. Two levers: **(1) the seeker-active MAW gate** —
+      `IncomingMissileOn` now requires `MissileState.Seek` (N4's emission half: the
+      launch-aim coast is silent; bombs are consequently never MAW-cued), so the
+      warning starts at seeker activation, not at launch (trace: the merge-shot R-27s
+      cue +1.3 s from launch now, +0.1 s before). **(2) the break scatter** — one
+      seeded draw per inbound missile (`BreakScatter`; `Pilot`-drawn, the evasion
+      layer RNG-free; skill-scaled by (1 − skill), skill ≥ 1 draws nothing): a commit
+      latency (uniform [0, 1.5 s], the general hard-break defense flies meanwhile) +
+      a reference error (uniform ±15°, the threat reference rotated about the aircraft
+      before selection/step/fallback — the flown aspect rides off the true line of
+      sight, the residual closing speed keeps the PN law working). `Tuning.Evasion`
+      holds the two new model values. Measured, honestly: the mechanism moves — the
+      gate-vs-live cross-check's two AIM-120D head-on rows flip Miss → Hit / Kill at
+      the merge geometries (beam rows byte-identical: no cue there, no draw, the
+      stream intact) — but the 20-seed aggregate is reshuffle-dominated: F16vMig29's
+      AIM-120D Pk holds flat (0.117 → 0.118, 24/205 → 21/178), F22vSu35's drops
+      (0.168 → 0.097 — stream shift + the commit-phase fallback's peak-G side effect,
+      mean peak G 6.8 → 7.1 + low-count scatter); lever 3 (raise beam authority)
+      stays in reserve. Everything re-pinned from measurement: the golden moves
+      (`56d1a500…` → `d842147a…`), the twitch window re-measures (seeds 1000-1002,
+      891 aircraft-min — CRR 5.82 / saturation 5.78 / toggles 4.52 / setpoint 3,352:
+      all four ceilings loosened per the F2/F3 precedent, the two-phase break's
+      reversal + sustained hard-break phase; transitions 0.777 + target switches
+      0.058 held; **G-LOC holds at 0.0**), the head-on AIM-120D canary re-pins to
+      seed 1032 (mid-run of seven consecutive hitting seeds; every swept seed's
+      fly-out still fuzes inside the gate), the cross-check baseline re-derived
+      (agreement 7/12 → 8/12), and both BVR legs' subset pins re-derived (F-16: the
+      Blue kill rate + AIM-9X trips join; F-22: the TTFK trip returns, the AIM-120D
+      flips under its floor and its anchor opens with it; the nightly 100-seed pins
+      wait for the epoch boundary). The fixtures follow the new gate (~45 failing tests
+      fixed - 25 explicit fixture edits, some via the shared NewInboundMissile helpers;
+      `Missile.State` defaults to Coast, the model's only seeker-turn-on is the 1.2 s
+      coast; skill 1.0 where a selected maneuver is asserted), and the new tests pin
+      the contract: the gate's cue test, the scatter's bounds/skill-scaling/no-draw-at-
+      top-skill, per-seed determinism, the two-phase commit, `RotateForExecution`'s
+      geometry, and `Tuning.Evasion`'s values. TODO N4's emission half closes.
 - [x] **Su-27 Flanker — the 37th airframe, and the modern roster's new sixth Red type
       (the classic Flanker swaps in for the MiG-35)** (2026-12-18, code `922523c`). The
       user's request: the Flanker family's baseline belongs in the modern roster.
