@@ -48,7 +48,8 @@ public class PilotPhysiologyTests
         sim.AddPilot(pilot);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        // A live enemy missile inbound, within the 7 km missile-approach band.
+        // A live enemy missile inbound, within the 7 km missile-approach band - seeker
+        // active (N5: the MAW cues a seeker-active missile only).
         var m = new Missile(sim.NextId())
         {
             Type = MissileTypes.Ir,
@@ -57,6 +58,7 @@ public class PilotPhysiologyTests
             TargetId = a.Id,
             Pos = new Vec3(21_000, 20_000, 8_000), // 1 km ahead
             Vel = new Vec3(-100, 0, 0),
+            State = MissileState.Seek,
         };
         sim.Missiles.Add(m);
 
@@ -96,6 +98,7 @@ public class PilotPhysiologyTests
             TargetId = a.Id,
             Pos = new Vec3(21_000, 20_000, 8_000),
             Vel = new Vec3(-100, 0, 0),
+            State = MissileState.Seek, // N5: cued while live, so the window tests are real
         };
         sim.Missiles.Add(m);
 
@@ -261,7 +264,8 @@ public class PilotPhysiologyTests
             "The RTB decision should be held by the reaction gate, not applied instantly");
 
         // A missile appears while the RTB is still pending: the evade is more urgent and
-        // must replace it (an inbound missile outranks a fuel decision).
+        // must replace it (an inbound missile outranks a fuel decision). Seeker active
+        // (N5: the MAW cues a seeker-active missile only).
         var m = new Missile(sim.NextId())
         {
             Type = MissileTypes.Ir,
@@ -270,6 +274,7 @@ public class PilotPhysiologyTests
             TargetId = a.Id,
             Pos = new Vec3(21_000, 20_000, 8_000),
             Vel = new Vec3(-100, 0, 0),
+            State = MissileState.Seek,
         };
         sim.Missiles.Add(m);
 
@@ -457,7 +462,8 @@ public class PilotPhysiologyTests
     public void An_Unconscious_Pilot_Flies_Level_And_Does_Not_React()
     {
         var (sim, a, pilot) = NewGlocBattle(skill: 0.5);
-        // A live enemy missile inbound from 1 km ahead (inside the MAW band).
+        // A live enemy missile inbound from 1 km ahead (inside the MAW band) - seeker
+        // active (N5: the MAW cues a seeker-active missile only).
         var m = new Missile(sim.NextId())
         {
             Type = MissileTypes.Ir,
@@ -466,6 +472,7 @@ public class PilotPhysiologyTests
             TargetId = a.Id,
             Pos = new Vec3(21_000, 20_000, 8_000), // 1 km to the east
             Vel = new Vec3(-100, 0, 0),
+            State = MissileState.Seek,
         };
         sim.Missiles.Add(m);
 
@@ -552,7 +559,10 @@ public class PilotPhysiologyTests
         return (sim, a, pilot);
     }
 
-    /// <summary>A live enemy missile inbound from 1 km ahead (inside the MAW band).</summary>
+    /// <summary>
+    /// A live enemy missile inbound from 1 km ahead (inside the MAW band) - seeker active
+    /// (N5: the MAW cues a seeker-active missile only).
+    /// </summary>
     private static Missile NewInboundMissile(BattleSimulation sim, Aircraft a) => new(sim.NextId())
     {
         Type = MissileTypes.Ir,
@@ -561,6 +571,7 @@ public class PilotPhysiologyTests
         TargetId = a.Id,
         Pos = new Vec3(21_000, 20_000, 8_000), // 1 km to the east
         Vel = new Vec3(-100, 0, 0),
+        State = MissileState.Seek,
     };
 
     [Fact]

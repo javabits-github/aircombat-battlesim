@@ -25,13 +25,23 @@ namespace AirCombat.Core.AI;
 ///
 /// <para>No RNG is used in this layer (the maneuver commands are a pure function of the
 /// geometry), so it never shifts the sim's RNG sequence (the battle dynamics stay
-/// deterministic).</para>
+/// deterministic). The N5 break scatter is the one thing that touches the battle's
+/// randomness - and even it is drawn by the <see cref="Pilot"/> (once per inbound
+/// missile) and passed in: this layer only <i>applies</i> it (the commit latency and
+/// the rotated threat reference), staying a pure function of its inputs.</para>
 /// </summary>
 internal sealed class PilotEvasion
 {
     private readonly Pilot _pilot;
 
     public PilotEvasion(Pilot pilot) => _pilot = pilot;
+
+    // N5 lever 2: the per-engagement commit latch - the id of the missile whose break
+    // scatter is running, and the remaining commit latency (s). A new missile re-arms
+    // both (the pilot draws a fresh scatter for it); the same missile re-cued keeps its
+    // latch (the engagement's scatter persists across a band exit and return).
+    private int _commitThreatId = int.MinValue;
+    private double _commitTimer;
 
     // The minimum (MAW-estimated) missile speed (m/s) at which the F-pole is reliable (T2.1c).
     // The MAW's velocity estimate converges to the true speed over a few ticks; a fresh fix
@@ -42,62 +52,92 @@ internal sealed class PilotEvasion
     /// <summary>
     /// Evade an inbound missile with a combat maneuver. <paramref name="threatPos"/> is the
     /// MAW's *estimated* missile position (X10) - a bearing + rough range, not the missile's
-    /// true position - so the evasion is honest and carries the MAW's error. <paramref
-    /// name="threat"/> is the true missile (read for its pitbull state, consistent with
-    /// reading its seeker type for the radio call). The pilot picks a defensive maneuver for
-    /// the situation (see <see cref="SelectEvadeManeuver"/>) and runs it; if none is active
-    /// it falls back to the classic hard break.
+    /// true position - so the evasion is honest and carries the MAW's error; N5 rotates it
+    /// by the pilot's execution scatter on top. <paramref name="threat"/> is the true
+    /// missile (read for its pitbull state, consistent with reading its seeker type for the
+    /// radio call, and for the per-engagement commit latch). <paramref name="scatter"/> is
+    /// the pilot's once-per-missile break scatter (N5 lever 2): its commit latency delays
+    /// the maneuver's start (the general hard-break defense flies meanwhile) and its
+    /// reference error rotates the aim. The pilot picks a defensive maneuver for the
+    /// situation (see <see cref="SelectEvadeManeuver"/>) and runs it; if none is active it
+    /// falls back to the classic hard break.
     /// </summary>
-    internal void DoEvade(BattleSimulation sim, Vec3 threatPos, Missile? threat, double dt)
+    internal void DoEvade(BattleSimulation sim, Vec3 threatPos, Missile? threat, BreakScatter scatter, double dt)
     {
         var a = _pilot.Aircraft;
         // The MAW's estimated missile velocity (honest sensing) feeds the BFM state's
         // lead angle and exit rules; zero when the MAW has not converged.
         var threatVel = sim.GetEwSuite(a.Id)?.InboundMissileVelocity ?? Vec3.Zero;
-        if (_pilot.ActiveManeuver == ManeuverKind.None)
+
+        // N5: a new engagement arms this missile's commit latency (the scatter itself was
+        // drawn by the pilot - this layer stays RNG-free).
+        if (threat is { } armed && _commitThreatId != armed.Id)
         {
-            // A missile in pitbull mode (datalink lost) is committed to a fixed intercept
-            // point - it cannot re-aim. The best defense is to turn away from that point:
-            // a hard break the missile cannot follow (T2.1c).
-            if (threat is { PitbullActive: true })
+            _commitThreatId = armed.Id;
+            _commitTimer = scatter.CommitLatency;
+        }
+
+        // N5 lever 2: the execution error - the break is aimed at the threat reference
+        // rotated by the scatter, so the flown aspect rides off the true line of sight by
+        // that much (the notch holds its beam on the rotated reference; the missile then
+        // sees residual closing instead of the starved beam). The rotated reference feeds
+        // the maneuver selection, the BFM step, and the fallback break alike.
+        threatPos = RotateForExecution(a, threatPos, scatter.ReferenceError);
+
+        if (_commitTimer > 0)
+        {
+            // N5: committing - the pilot is evading but has not yet committed to the
+            // maneuver; fly the general hard-break defense (the fallback below) until the
+            // latency runs out, then the selection takes over on the next tick.
+            _commitTimer -= dt;
+        }
+        else
+        {
+            if (_pilot.ActiveManeuver == ManeuverKind.None)
             {
-                _pilot.StartManeuver(ManeuverKind.Break, threatPos, 0, threatVel);
-            }
-            else
-            {
-                // If a live mate is also evading, the element splits in opposite directions
-                // (coordinated defensive split) so the missile cannot cover both; otherwise
-                // pick the usual solo defensive maneuver for the situation.
-                var mateEvading = _pilot.Squadron.Members.Any(m => m.Alive && m.Id != a.Id &&
-                    sim.GetPilot(m.Id) is { State: PilotState.Evade });
-                if (mateEvading)
-                    _pilot.StartManeuver(ManeuverKind.DefensiveSplit, threatPos, _pilot.RoleSide(), threatVel);
+                // A missile in pitbull mode (datalink lost) is committed to a fixed intercept
+                // point - it cannot re-aim. The best defense is to turn away from that point:
+                // a hard break the missile cannot follow (T2.1c).
+                if (threat is { PitbullActive: true })
+                {
+                    _pilot.StartManeuver(ManeuverKind.Break, threatPos, 0, threatVel);
+                }
                 else
                 {
-                    // The F-pole (T2.1c): the MAW's estimated missile speed, and (if the MAW
-                    // has converged) the missile's turn capability. The pilot uses this to
-                    // decide whether a turning maneuver is effective (see SelectEvadeManeuver).
-                    var mawSpeed = sim.GetEwSuite(a.Id)?.InboundMissileVelocity?.Length ?? 0.0;
-                    double? missileTurnRate = null;
-                    if (mawSpeed > MinReliableMissileSpeed && threat is { } t)
+                    // If a live mate is also evading, the element splits in opposite directions
+                    // (coordinated defensive split) so the missile cannot cover both; otherwise
+                    // pick the usual solo defensive maneuver for the situation.
+                    var mateEvading = _pilot.Squadron.Members.Any(m => m.Alive && m.Id != a.Id &&
+                        sim.GetPilot(m.Id) is { State: PilotState.Evade });
+                    if (mateEvading)
+                        _pilot.StartManeuver(ManeuverKind.DefensiveSplit, threatPos, _pilot.RoleSide(), threatVel);
+                    else
                     {
-                        // T3.3: the field at the MAW's *estimated* threat position (honest:
-                        // the pilot infers the weather where it thinks the missile is).
-                        var aeroG = MissileKinematics.AeroG(t.Type, mawSpeed, t.Pos.Z, t.Age, sim.WeatherAt(threatPos));
-                        missileTurnRate = Math.Min(t.Type.MaxTurnG, aeroG) * FlightModel.G / mawSpeed;
+                        // The F-pole (T2.1c): the MAW's estimated missile speed, and (if the MAW
+                        // has converged) the missile's turn capability. The pilot uses this to
+                        // decide whether a turning maneuver is effective (see SelectEvadeManeuver).
+                        var mawSpeed = sim.GetEwSuite(a.Id)?.InboundMissileVelocity?.Length ?? 0.0;
+                        double? missileTurnRate = null;
+                        if (mawSpeed > MinReliableMissileSpeed && threat is { } t)
+                        {
+                            // T3.3: the field at the MAW's *estimated* threat position (honest:
+                            // the pilot infers the weather where it thinks the missile is).
+                            var aeroG = MissileKinematics.AeroG(t.Type, mawSpeed, t.Pos.Z, t.Age, sim.WeatherAt(threatPos));
+                            missileTurnRate = Math.Min(t.Type.MaxTurnG, aeroG) * FlightModel.G / mawSpeed;
+                        }
+                        // T4.3(d): the threat's seeker type - the RWR threat library names the
+                        // inbound missile (the same honest read the pitbull state and the radio
+                        // call use), and it decides whether the notch is on the menu: a
+                        // radar-guided seeker is defeated by flying its line of sight; an IR
+                        // one is not (the notch is a radar-seeker countermeasure).
+                        SelectEvadeManeuver(sim, threatPos, missileTurnRate, threatVel,
+                            threat?.Type.IsRadarGuided == true);
                     }
-                    // T4.3(d): the threat's seeker type - the RWR threat library names the
-                    // inbound missile (the same honest read the pitbull state and the radio
-                    // call use), and it decides whether the notch is on the menu: a
-                    // radar-guided seeker is defeated by flying its line of sight; an IR
-                    // one is not (the notch is a radar-seeker countermeasure).
-                    SelectEvadeManeuver(sim, threatPos, missileTurnRate, threatVel,
-                        threat?.Type.IsRadarGuided == true);
                 }
             }
+            if (_pilot.ActiveManeuver != ManeuverKind.None && _pilot.StepManeuver(threatPos, threatVel, dt))
+                return;
         }
-        if (_pilot.ActiveManeuver != ManeuverKind.None && _pilot.StepManeuver(threatPos, threatVel, dt))
-            return;
         // Fallback: the classic hard break away from the threat. P2: the turn rides the
         // shaper's evade channel (the evade gain, deadband, damping, slew - the same
         // disease as the navigation path, the same laws); the power stays pinned (a break
@@ -108,6 +148,24 @@ internal sealed class PilotEvasion
         _pilot.ClimbCommand = (a.Altitude > threatPos.Z ? -80 : 80) * (0.5 + a.Skill * 0.5);
         a.Throttle = 1.0;
         a.Afterburner = true;
+    }
+
+    /// <summary>
+    /// Rotates the threat reference about the aircraft by the scatter's execution error
+    /// (N5 lever 2): the horizontal range is preserved and the vertical offset rides along
+    /// (the EW suite's MAW estimator projects the same way), the bearing shifts by
+    /// <paramref name="errorRad"/>. Zero error is the identity - a top-skill pilot's break
+    /// is aimed true. Internal for tests.
+    /// </summary>
+    internal static Vec3 RotateForExecution(Aircraft a, Vec3 threatPos, double errorRad)
+    {
+        if (errorRad == 0.0) return threatPos;
+        var toThreat = threatPos - a.Pos;
+        var horizontal = new Vec3(toThreat.X, toThreat.Y, 0);
+        var hLen = horizontal.Length;
+        if (hLen < 1e-6) return threatPos; // straight up/down: no bearing to rotate
+        var rotated = Vec3.FromHeading(Vec3.HeadingOf(toThreat) + errorRad) * hLen;
+        return a.Pos + new Vec3(rotated.X, rotated.Y, toThreat.Z);
     }
 
     /// <summary>
@@ -247,5 +305,44 @@ internal sealed class PilotEvasion
                 : a.Altitude < 3_000 ? ManeuverKind.UnloadedExtension : ManeuverKind.LowYoYo;
 
         _pilot.StartManeuver(maneuver, threatPos, 0, threatVel);
+    }
+}
+
+/// <summary>
+/// The per-engagement break scatter (N5 lever 2): one seeded draw per inbound missile
+/// that makes the defender's break imperfect in the two ways the BVR trace (2026-12-18)
+/// measured it missing - the committed defensive maneuver starts late, and it is aimed
+/// off the true line of sight. Both terms scale by (1 - skill), so a top-skill pilot
+/// draws nothing and breaks perfectly (the T3.1c reaction-variance precedent: zero
+/// spread, no draw, deterministic). The draw lives in the <see cref="Pilot"/> (once per
+/// missile, at the inbound warning); <see cref="PilotEvasion"/> applies it - this type
+/// is the hand-off.
+/// </summary>
+/// <param name="CommitLatency">The delay (s) before the committed defensive maneuver
+/// starts; while it runs the pilot flies the general hard-break defense (the fallback,
+/// no committed maneuver). Uniform in [0, <see cref="Tuning.Evasion.BreakCommitLatencyMax"/>
+/// x (1 - skill)].</param>
+/// <param name="ReferenceError">The bearing (rad) the threat reference is rotated by -
+/// the flown aspect rides off the true line of sight by this much. Uniform in
+/// [-<see cref="Tuning.Evasion.BreakReferenceErrorMax"/>, +<see
+/// cref="Tuning.Evasion.BreakReferenceErrorMax"/>] x (1 - skill).</param>
+internal readonly record struct BreakScatter(double CommitLatency, double ReferenceError)
+{
+    /// <summary>The perfect break: no latency, no error (a top-skill pilot's).</summary>
+    public static BreakScatter Perfect => new(0.0, 0.0);
+
+    /// <summary>
+    /// Draws the scatter from the battle RNG (<see cref="BattleSimulation.Rng"/>) - the
+    /// determinism contract (same seed → same draws → same battle) with the T3.1c
+    /// precedent's skill rule: at skill ≥ 1 the imperfection is zero and nothing is
+    /// drawn (no RNG consumed).
+    /// </summary>
+    internal static BreakScatter Draw(BattleSimulation sim, double skill)
+    {
+        var imperfection = 1.0 - Math.Clamp(skill, 0.0, 1.0);
+        if (imperfection <= 0.0) return Perfect; // top-skill: no scatter, no draw
+        return new(
+            sim.Rng.NextDouble() * Tuning.Evasion.BreakCommitLatencyMax * imperfection,
+            (sim.Rng.NextDouble() * 2 - 1) * Tuning.Evasion.BreakReferenceErrorMax * imperfection);
     }
 }

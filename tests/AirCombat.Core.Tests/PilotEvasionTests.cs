@@ -17,9 +17,13 @@ namespace AirCombat.Core.Tests;
 /// response - the maneuver selection table for the situation (behind / very close /
 /// radar-guided notch / energy bands), the pitbull hard break, and the F-pole energy
 /// escape - plus the head-on defense (the Thach weave and the coordinated defensive
-/// split). The reaction gate that delays the evade decision is the physiology layer's;
-/// its gate-behaviour tests live in <see cref="PilotPhysiologyTests"/>. Every test
-/// drives the pilot through its public surface (no collaborator internals).
+/// split) and the N5 break scatter (the imperfect defender: the seeded, skill-scaled
+/// commit latency + rotated reference). The reaction gate that delays the evade decision
+/// is the physiology layer's; its gate-behaviour tests live in
+/// <see cref="PilotPhysiologyTests"/>. Every behavioral test drives the pilot through its
+/// public surface (no collaborator internals); the one exception is the scatter's
+/// reference-rotation geometry, pinned directly as the pure arithmetic it is (the same
+/// convention PilotControlShaperTests pin the steering laws with).
 /// </summary>
 
 public class PilotEvasionTests
@@ -38,7 +42,8 @@ public class PilotEvasionTests
         sim.AddPilot(pilot);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        // A live enemy missile inbound, within the 7 km missile-approach band.
+        // A live enemy missile inbound, within the 7 km missile-approach band - seeker
+        // active (N5: the MAW only cues a missile whose seeker is on).
         var m = new Missile(sim.NextId())
         {
             Type = MissileTypes.Ir,
@@ -47,6 +52,7 @@ public class PilotEvasionTests
             TargetId = a.Id,
             Pos = new Vec3(21_000, 20_000, 8_000), // 1 km ahead
             Vel = new Vec3(-100, 0, 0),
+            State = MissileState.Seek,
         };
         sim.Missiles.Add(m);
 
@@ -62,7 +68,10 @@ public class PilotEvasionTests
     public void Evading_A_Missile_Behind_Runs_A_Lag_Displacement_Roll()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        // Skill 1.0: this test pins the *selection* (a lag-displacement roll), and the N5
+        // break scatter (commit latency + rotated reference) would delay/deflect it at
+        // lower skill - a top-skill pilot draws no scatter and breaks perfectly.
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), skill: 1.0);
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
@@ -70,7 +79,8 @@ public class PilotEvasionTests
         sim.AddPilot(pilot);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        // A live enemy missile inbound from behind (due south) -> aspect ~ π.
+        // A live enemy missile inbound from behind (due south) -> aspect ~ π, seeker
+        // active (N5's MAW gate).
         var m = new Missile(sim.NextId())
         {
             Type = MissileTypes.Ir,
@@ -79,6 +89,7 @@ public class PilotEvasionTests
             TargetId = a.Id,
             Pos = new Vec3(20_000, 19_000, 8_000), // 1 km behind
             Vel = new Vec3(0, 100, 0),
+            State = MissileState.Seek,
         };
         sim.Missiles.Add(m);
 
@@ -103,12 +114,15 @@ public class PilotEvasionTests
     /// swaps it (T4.3(d): the radar-guided types take the notch). <paramref name="model"/>
     /// swaps the airframe (F3 seam: the climb-authority gate's positive path needs a
     /// thrust-rich fixture - no shipped catalog airframe holds a climb at merge speed).
+    /// Skill is 1.0: these tests pin the *selection* table, and the N5 break scatter
+    /// (commit latency + rotated reference) delays/deflects it at lower skill - a
+    /// top-skill pilot draws no scatter and the selection is the pre-N5 one.
     /// </summary>
     private Pilot EvadeSetup(double speed, double alt, double bearing, double range,
         MissileType? type = null, AircraftModel? model = null)
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, alt), model: model);
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, alt), model: model, skill: 1.0);
         a.Speed = speed;
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -125,6 +139,7 @@ public class PilotEvasionTests
             TargetId = a.Id,
             Pos = a.Pos + Vec3.FromHeading(bearing) * range,
             Vel = Vec3.FromHeading(bearing + Math.PI) * 300, // closing in
+            State = MissileState.Seek, // N5: the MAW cues a seeker-active missile only
         };
         sim.Missiles.Add(m);
 
@@ -258,9 +273,11 @@ public class PilotEvasionTests
     public void A_Mate_Also_Evading_Triggers_A_Coordinated_DefensiveSplit()
     {
         var sim = NewSim();
-        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 5_000));
+        // Skill 1.0: the test pins the split *selection* - the N5 scatter would delay it
+        // at lower skill (a top-skill pilot draws no scatter).
+        var leader = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 5_000), skill: 1.0);
         leader.Speed = 300;
-        var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 5_000));
+        var wingman = NewAircraft(sim, Faction.Blue, new Vec3(20_300, 20_000, 5_000), skill: 1.0);
         wingman.Speed = 300;
         sim.Aircraft.Add(leader); sim.Aircraft.Add(wingman);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -282,6 +299,7 @@ public class PilotEvasionTests
                 TargetId = a.Id,
                 Pos = a.Pos + Vec3.FromHeading(0) * 3_000,
                 Vel = Vec3.FromHeading(Math.PI) * 300, // closing in
+                State = MissileState.Seek, // N5: the MAW cues a seeker-active missile only
             };
             sim.Missiles.Add(m);
         }
@@ -299,7 +317,9 @@ public class PilotEvasionTests
     public void A_Pitbull_Missile_Is_Evaded_With_A_Hard_Break()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        // Skill 1.0: the test pins the pitbull *selection* (a committed Break) - the N5
+        // scatter would delay it at lower skill (a top-skill pilot draws no scatter).
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), skill: 1.0);
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
@@ -309,7 +329,8 @@ public class PilotEvasionTests
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
         // A live enemy missile inbound, in pitbull mode (datalink lost - committed to a
-        // fixed intercept point, cannot re-aim), within the 7 km missile-approach band.
+        // fixed intercept point, cannot re-aim), within the 7 km missile-approach band;
+        // seeker active (N5's MAW gate).
         var m = new Missile(sim.NextId())
         {
             Type = MissileTypes.Ir,
@@ -319,6 +340,7 @@ public class PilotEvasionTests
             Pos = new Vec3(21_000, 20_000, 8_000), // 1 km ahead
             Vel = new Vec3(-100, 0, 0),
             PitbullActive = true,
+            State = MissileState.Seek,
         };
         sim.Missiles.Add(m);
 
@@ -335,7 +357,9 @@ public class PilotEvasionTests
     public void A_Pilot_That_Cannot_Outturn_The_Missile_Escapes_With_Energy_The_Fpole()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), heading: 0);
+        // Skill 1.0: the test pins the F-pole *selection* - the N5 scatter would delay it
+        // at lower skill (a top-skill pilot draws no scatter).
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), heading: 0, skill: 1.0);
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
@@ -379,7 +403,9 @@ public class PilotEvasionTests
     public void A_Slow_Pilot_That_Cannot_Outturn_The_Missile_Still_Dives_For_Energy_The_Fpole()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), heading: 0);
+        // Skill 1.0: the test pins the F-pole *selection* - the N5 scatter would delay it
+        // at lower skill (a top-skill pilot draws no scatter).
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), heading: 0, skill: 1.0);
         a.Speed = 150; // below the F-pole boundary: StallSpeed * 1.5 = 195 m/s
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -406,7 +432,7 @@ public class PilotEvasionTests
     /// <summary>
     /// The F-pole tests' missile: a live enemy IR inbound from 6 km ahead (inside the 7 km
     /// MAW band) - a very agile type (high ClMax*S/m) whose available aero g exceeds the
-    /// pilot's turn authority even in the thin air at 8000 m.
+    /// pilot's turn authority even in the thin air at 8000 m. Seeker active (N5's MAW gate).
     /// </summary>
     private static Missile AgileIrInbound(BattleSimulation sim, Aircraft target) => new(sim.NextId())
     {
@@ -425,13 +451,16 @@ public class PilotEvasionTests
         TargetId = target.Id,
         Pos = new Vec3(20_000, 26_000, 8_000), // 6 km ahead (north)
         Vel = new Vec3(0, -850, 0),            // closing at 850 m/s
+        State = MissileState.Seek,
     };
 
     [Fact]
     public void A_Pilot_That_Can_Outturn_The_Missile_Uses_The_Usual_Defensive_Maneuver()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), heading: 0);
+        // Skill 1.0: the test pins the *selection* - the N5 scatter would delay it at
+        // lower skill (a top-skill pilot draws no scatter).
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), heading: 0, skill: 1.0);
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
@@ -441,7 +470,7 @@ public class PilotEvasionTests
         sim.AddEwSuite(ew);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        // A fast enemy IR missile inbound from 6 km ahead.
+        // A fast enemy IR missile inbound from 6 km ahead, seeker active (N5's MAW gate).
         var m = new Missile(sim.NextId())
         {
             Type = MissileTypes.Ir,
@@ -450,6 +479,7 @@ public class PilotEvasionTests
             TargetId = a.Id,
             Pos = new Vec3(20_000, 26_000, 8_000), // 6 km ahead (north)
             Vel = new Vec3(0, -850, 0),            // closing at its design speed
+            State = MissileState.Seek,
         };
         sim.Missiles.Add(m);
 
@@ -465,6 +495,147 @@ public class PilotEvasionTests
 
         Assert.Equal(PilotState.Evade, pilot.State);
         Assert.Equal(ManeuverKind.DefensiveSpiral, pilot.ActiveManeuver);
+    }
+
+    // --- The N5 break scatter (the imperfect defender) --------------------------------
+
+    [Fact]
+    public void The_Break_Scatter_Draw_Scales_With_Skill_And_Stays_Within_The_Bounds()
+    {
+        // The draw is uniform in the skill-scaled band: commit latency [0, max x (1 -
+        // skill)], reference error [-max, +max] x (1 - skill). Skill 0 spans the full
+        // band; skill 0.5 half of it. A top-skill pilot draws nothing - and consumes no
+        // RNG (the T3.1c reaction-variance precedent): a fresh same-seed sim draws the
+        // same skill-0.5 scatter whether or not a skill-1.0 "draw" ran first.
+        var sim = NewSim();
+        for (var i = 0; i < 50; i++)
+        {
+            var poor = BreakScatter.Draw(sim, 0.0);
+            Assert.InRange(poor.CommitLatency, 0.0, Tuning.Evasion.BreakCommitLatencyMax);
+            Assert.InRange(poor.ReferenceError,
+                -Tuning.Evasion.BreakReferenceErrorMax, Tuning.Evasion.BreakReferenceErrorMax);
+
+            var mid = BreakScatter.Draw(sim, 0.5);
+            Assert.InRange(mid.CommitLatency, 0.0, Tuning.Evasion.BreakCommitLatencyMax / 2 + 1e-9);
+            Assert.InRange(mid.ReferenceError,
+                -Tuning.Evasion.BreakReferenceErrorMax / 2 - 1e-9,
+                Tuning.Evasion.BreakReferenceErrorMax / 2 + 1e-9);
+        }
+
+        var topA = new BattleSimulation(1234) { Area = BattleArea.ForEra(Era.Modern) };
+        var topB = new BattleSimulation(1234) { Area = BattleArea.ForEra(Era.Modern) };
+        Assert.Equal(BreakScatter.Perfect, BreakScatter.Draw(topA, 1.0));
+        Assert.Equal(BreakScatter.Draw(topB, 0.5), BreakScatter.Draw(topA, 0.5));
+    }
+
+    [Fact]
+    public void The_Break_Scatter_Is_Deterministic_Per_Seed()
+    {
+        // The determinism contract: same seed -> same draws -> same battle. Different
+        // seeds scatter the engagements differently.
+        var s1 = new BattleSimulation(4242) { Area = BattleArea.ForEra(Era.Modern) };
+        var s2 = new BattleSimulation(4242) { Area = BattleArea.ForEra(Era.Modern) };
+        var s3 = new BattleSimulation(4343) { Area = BattleArea.ForEra(Era.Modern) };
+        Assert.Equal(BreakScatter.Draw(s1, 0.3), BreakScatter.Draw(s2, 0.3));
+        Assert.NotEqual(BreakScatter.Draw(s1, 0.3), BreakScatter.Draw(s3, 0.3));
+    }
+
+    [Fact]
+    public void A_Low_Skill_Pilot_Commits_Late_Flying_The_Hard_Break_Fallback_First()
+    {
+        // N5 lever 2's commit term: at skill 0 the scatter's commit latency (0-1.5 s)
+        // delays the committed maneuver - meanwhile the general hard-break defense flies
+        // (the fallback: a turn away from the threat at full power, no committed
+        // maneuver). Once the latency runs out, the selection takes over. The geometry
+        // is stable (only the pilot updates), so the selected maneuver stays active.
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), skill: 0.0);
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(21_000, 20_000, 8_000), // 1 km ahead
+            Vel = new Vec3(-100, 0, 0),
+            State = MissileState.Seek,
+        };
+        sim.Missiles.Add(m);
+
+        pilot.Update(sim, 0.1);
+        Assert.Equal(PilotState.Evade, pilot.State);
+        Assert.Equal(ManeuverKind.None, pilot.ActiveManeuver); // committing - not yet
+        Assert.True(a.Afterburner, "the fallback hard-break defense flies at full power");
+
+        // 2 s of more evasion (past the 1.5 s latency ceiling): the committed maneuver
+        // has taken over and, on the stable geometry, stays committed.
+        for (var i = 0; i < 20; i++)
+            pilot.Update(sim, 0.1);
+        Assert.NotEqual(ManeuverKind.None, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void A_Top_Skill_Pilot_Commits_The_Break_Immediately_With_No_Scatter()
+    {
+        // The scatter's other side: a top-skill pilot draws nothing, so the committed
+        // maneuver starts on the very first tick - the pre-N5 perfect break.
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), skill: 1.0);
+        sim.Aircraft.Add(a);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
+
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(21_000, 20_000, 8_000), // 1 km ahead
+            Vel = new Vec3(-100, 0, 0),
+            State = MissileState.Seek,
+        };
+        sim.Missiles.Add(m);
+
+        pilot.Update(sim, 0.1);
+        Assert.Equal(PilotState.Evade, pilot.State);
+        Assert.NotEqual(ManeuverKind.None, pilot.ActiveManeuver); // committed immediately
+    }
+
+    [Fact]
+    public void The_Execution_Reference_Rotation_Preserves_Range_And_Shifts_The_Bearing()
+    {
+        // The scatter's execution term (pinned directly - the pure arithmetic): the
+        // threat reference is rotated about the aircraft by the error, the horizontal
+        // range preserved, the bearing shifted by the error (the flown aspect rides off
+        // the true line of sight by that much). Zero error is the identity; a threat
+        // straight up/down has no bearing to rotate.
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        var threat = new Vec3(23_000, 20_000, 8_000); // 3 km due east
+
+        var rotated = PilotEvasion.RotateForExecution(a, threat, Tuning.Evasion.BreakReferenceErrorMax);
+        var toRotated = rotated - a.Pos;
+        Assert.Equal(3_000, toRotated.Length, 6); // the range is preserved
+        Assert.Equal(Math.PI / 2 + Tuning.Evasion.BreakReferenceErrorMax,
+            Vec3.HeadingOf(toRotated), 9);
+
+        var identity = PilotEvasion.RotateForExecution(a, threat, 0.0);
+        Assert.True((identity - threat).Length < 1e-9, "zero error is the identity");
+
+        var vertical = new Vec3(20_000, 20_000, 11_000); // straight up: no bearing
+        var unchanged = PilotEvasion.RotateForExecution(a, vertical, 0.5);
+        Assert.True((unchanged - vertical).Length < 1e-9, "a vertical threat has no bearing to rotate");
     }
 
 }

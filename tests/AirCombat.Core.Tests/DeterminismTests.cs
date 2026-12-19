@@ -433,8 +433,24 @@ public class DeterminismTests
     /// <c>Sead_Happens_In_The_Modern_Battle</c> (seed 1006 — the kill chain still resolves)
     /// and <c>Full_ModernBattle_Makes_All_Three_Fox_Calls</c> (seed 18 — all three guidance
     /// types still fire; the Su-27's R-27 keeps Fox 2 in the field).</para>
+    /// <para>Re-pinned 2026-12-18 for N5 (the imperfect defender: the seeker-active MAW
+    /// gate + the break scatter). Both halves of the unit move the canonical battle. The
+    /// MAW gate (<c>IncomingMissileOn</c> now requires <c>MissileState.Seek</c> — the
+    /// seeker's coast phase no longer cues the defender; N4's emission-gate half) moves
+    /// every BVR defender's cue later — the cue now rides the seeker's turn-on, not the
+    /// launch — so the evade, the launch decisions around it, and the engagement timelines
+    /// all shift. The break scatter adds a seeded draw per missile at each cued defender's
+    /// cue time (a commit latency + a rotated break reference, skill-scaled): the warned
+    /// pilot flies a two-phase response — the general hard-break fallback during the
+    /// commit, then the committed maneuver aimed off the true line of sight — which keeps
+    /// a residual closing speed and the missile's PN law working where the perfect
+    /// sustained notch starved it. The draws ride the battle RNG, so every cued defender's
+    /// downstream decisions shift the whole stream. The change is intended (the measured
+    /// BVR Pk fix — the defender's response was unrealistically clean and perfect) and
+    /// deterministic (same seed => same draws => same battle; the determinism canary
+    /// below still passes) — so the new golden is the correct pin.</para>
     /// </summary>
-    private const string ModernBattleGolden = "56d1a50050a5bec15164fc86096f460ee6a34a14e0bccb3d561fb2fbd9a05f7d";
+    private const string ModernBattleGolden = "d842147ab6b2458b8c07effe690ef16cb53d1ad4a7608b05330820ccf4dcf200";
 
     [Fact]
     [Trait("Category", "Slow")]

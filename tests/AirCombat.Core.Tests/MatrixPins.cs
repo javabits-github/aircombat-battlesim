@@ -289,7 +289,31 @@ internal static class MatrixPins
                 // slice's scatter). The anchor set is unchanged. Mid-epoch: the pins carry the
                 // trips, the bands stay put. Re-derived from this run's found set (never
                 // hand-edited).
-                Guards: ["Pk (R-27)", "Pk (R-73)", "Pk (gun)"],
+                // Re-derived 2026-12-18 for N5 (the imperfect defender: the seeker-active
+                // MAW gate + the break scatter — the golden moved; the leg's trajectories
+                // reshuffle). The scatter draws consume the battle RNG at every cued
+                // defender's cue time (the stream moves), the gate re-times the merge/SAM
+                // cues (the warning now starts at seeker activation, not at launch), and
+                // the two-phase break reshapes the defenders' energy profiles. The guard
+                // set turns over on two of five entries: the <b>Blue kill rate trips under
+                // its floor again</b> (2.1 in [2.544, 3.816] — it retired at the no-escape
+                // fix's re-derivation; the reshuffle's reshaped battles land fewer kills —
+                // 42 vs 51 Blue), and the <b>AIM-9X opens below its floor</b> (0.02752,
+                // 3/109 in [0.04375, 0.06563] — a low-count quantity the reshuffled merge's
+                // scatter drops). The <b>R-27 holds over its zero-floor ceiling</b> (4/168
+                // = 0.02381, the FL400 era's 3/174 — the reshuffle's net effect), the
+                // <b>R-73 falls to zero again</b> (0/128 in [0.01524, 0.02286] — the FL400
+                // era's 3/119 kills were the scatter), and the <b>gun trip holds</b>
+                // (0.00206, 28/13590 in [0.00245, 0.00367]). The <b>AIM-120D closes back
+                // inside its band</b> (0.11798, 21/178 in [0.085033, 0.127549] — thin at
+                // 92.5% of the ceiling; the anchor holds at 0.11798 ≥ 0.1 — the flat
+                // headline: the terminal mechanism moves — the gate-vs-live cross-check's
+                // two AIM-120D head-on rows flip Miss -> Hit / Kill at the merge geometries
+                // — but the 20-seed aggregate is reshuffle-dominated, the unit's honest
+                // read). The anchor set is unchanged: the three known-gap canaries stay
+                // put. Mid-epoch: the pins carry the trips, the bands stay put. Re-derived
+                // from this run's found set (never hand-edited).
+                Guards: ["Blue kill rate", "Pk (AIM-9X)", "Pk (R-27)", "Pk (R-73)", "Pk (gun)"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",
@@ -327,6 +351,9 @@ internal static class MatrixPins
                 // the chokepoint's stale-command corrections nudge the tallies (the Red rate
                 // back under 3, the gun Pk back under its band ceiling). Mid-epoch: the pins
                 // carry the trips. Re-derived from this run's found set (never hand-edited).
+                // Re-measured at N5 (2026-12-18), unchanged: the leg is gun-only - no
+                // missiles fly, so the seeker-active MAW gate and the break scatter have
+                // nothing to re-time or scatter (the found set is byte-identical).
                 Guards: ["Blue kill rate", "Red kill rate"],
                 Anchors: ["Anchor Pk (gun)", "Anchor median time-to-first-kill"]),
 
@@ -372,9 +399,29 @@ internal static class MatrixPins
                 // directions - the nightly run is the authority. Mid-epoch: the pins carry the
                 // trips, the bands stay put. Re-derived from this run's found set (never
                 // hand-edited).
+                // Re-derived 2026-12-18 for N5 (the imperfect defender: the seeker-active
+                // MAW gate + the break scatter — the golden moved; the leg's trajectories
+                // reshuffle). The guard set turns over on two of six entries and gains a
+                // seventh: the <b>TTFK trip returns</b> (523.9 s in [327.36, 491.04] — it
+                // retired at the no-escape fix's re-derivation; the reshuffled first exchange
+                // lands later), and the <b>AIM-120D flips from over-ceiling to under-floor</b>
+                // (0.09722, 21/216 in [0.109278, 0.163918] — the FL400 era's 0.16818 was the
+                // over-side; the reshuffle's stream shift + the two-phase break's commit-phase
+                // fallback pushing the defenders' peak G up — mean peak G 6.8 -> 7.1, the
+                // effort term's input — + the low-count scatter on a fifth of the sample).
+                // Its <b>anchor opens with it</b> (0.09722 under the 0.1 floor by 2.8% — the
+                // known-gap canary mechanism, decision point 2). The <b>Blue kill rate holds
+                // under its floor</b> (2 in [3.528, 5.292] — deeper: the reshuffled battles
+                // land 40 Blue / 6 Red kills vs 60 / 11), and the <b>R-77 (0.0177, 4/226),
+                // R-73 (0.00543, 1/184), AIM-9X (0.04317, 6/139), and gun (0.00118,
+                // 14/11827)</b> trips hold under their floors. A fifth of the sample on
+                // 1-6-kill quantities, the scatter in both directions — the nightly run is
+                // the authority. Mid-epoch: the pins carry the trips, the bands stay put.
+                // Re-derived from this run's found set (never hand-edited).
                 Guards:
                 [
                     "Blue kill rate",
+                    "Median time-to-first-kill",
                     "Pk (AIM-120D)",
                     "Pk (R-77)",
                     "Pk (R-73)",
@@ -383,6 +430,7 @@ internal static class MatrixPins
                 ],
                 Anchors:
                 [
+                    "Anchor Pk (AIM-120D)",
                     "Anchor Pk (AIM-9X)",
                     "Anchor Pk (R-73)",
                     "Anchor Pk (R-77)",
@@ -394,7 +442,10 @@ internal static class MatrixPins
                 // geometry; the re-centered AGM-88C band absorbs the slice). Re-measured
                 // at the flight-behavior arc boundary, unchanged - the leg stands
                 // byte-identical at nightly too (stand-off suppression never reaches the
-                // evasion layer), so the slice has nothing to move.
+                // evasion layer), so the slice has nothing to move. Re-measured at N5
+                // (2026-12-18), unchanged: the seeker-active MAW gate's cue re-timing and
+                // the break scatter move the leg's found set not at all (the salvo
+                // economics are fixed geometry).
                 Guards: [],
                 Anchors: ["Anchor Pk (AGM-88C)", "Anchor Pk (SAM)"]),
 
@@ -427,6 +478,13 @@ internal static class MatrixPins
                 // this leg in band - the chokepoint is this leg's whole shift. Mid-epoch: the
                 // pins carry the trips, the bands stay put. Re-derived from this run's found
                 // set (never hand-edited).
+                // Re-measured at N5 (2026-12-18), unchanged as a set: the seeker-active MAW
+                // gate's cue re-timing and the break scatter leave the leg's found set
+                // exactly where the FL400 re-derivation pinned it — the ship SAM's Pk over
+                // its ceiling and anchor (0.06698, 85/1269 — the FL400 era's 0.0658; the
+                // published 0.057 Vietnam ceiling's known-gap canary stands) and the Red
+                // kill rate (4.25) hold, the values' drift being the reshuffle's, not a
+                // check's flip.
                 Guards: ["Red kill rate", "Pk (SAM)"],
                 Anchors: ["Anchor Pk (SAM)"]),
         };

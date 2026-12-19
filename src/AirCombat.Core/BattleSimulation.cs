@@ -398,10 +398,24 @@ public sealed class BattleSimulation
         Events.Add(new SimEvent(Time, type, message));
 
     /// <summary>
-    /// A live, non-decoyed missile currently inbound on an aircraft, if any. The detection
-    /// threshold is the MAW band (<see cref="Tuning.Ew.MawDetectionRange"/>) - a deliberate
-    /// sensor model (TODO N4: the band does not vary by missile type, weather, or the
-    /// airframe's sensors; the realism upgrade is deferred, the constant is central).
+    /// A live, non-decoyed missile currently inbound on an aircraft, if any - the MAW's
+    /// picture of it. Two detection gates (TODO N4):
+    /// <list type="bullet">
+    /// <item><b>The seeker-active gate (N5)</b>: only a missile whose seeker is on
+    /// (<see cref="MissileState.Seek"/>) is cued. A missile coasting on the launch aim
+    /// (<see cref="MissileState.Coast"/>, the first 1.2 s) emits nothing a passive MAW
+    /// can hear - the warning starts when the seeker activates, not at launch. Bombs
+    /// (which never leave Coast) are consequently never MAW-cued: an unpowered weapon
+    /// emits nothing, and a falling bomb is an RWR/pilot cue, not a missile-approach
+    /// warning. (The gate reads the missile's own seeker state - for a semi-active the
+    /// honest emission source is the launcher's illumination, which the model does not
+    /// track; the seeker-active proxy is the defensible one within it.)</item>
+    /// <item><b>The range band</b> (<see cref="Tuning.Ew.MawDetectionRange"/>): the true
+    /// range threshold - a deliberate sensor model (a real MAW has a detection range),
+    /// not a god-view leak: X10 made the missile's <i>position</i> honest; the band is
+    /// only the detection threshold. N4 still defers the band varying by missile type,
+    /// weather, or the airframe's own sensors.</item>
+    /// </list>
     /// </summary>
     public Missile? IncomingMissileOn(int aircraftId)
     {
@@ -409,7 +423,9 @@ public sealed class BattleSimulation
         if (a is not { Alive: true }) return null;
         foreach (var m in Missiles)
         {
-            if (m.State == MissileState.Dead || m.Decoyed || m.TargetId != aircraftId) continue;
+            // N5: the seeker-active gate - Coast (pre-activation, silent) and Dead both
+            // fail it; a decoyed missile is lost to the seeker and cues nothing.
+            if (m.State != MissileState.Seek || m.Decoyed || m.TargetId != aircraftId) continue;
             if ((m.Pos - a.Pos).Length < Tuning.Ew.MawDetectionRange) return m;
         }
         return null;

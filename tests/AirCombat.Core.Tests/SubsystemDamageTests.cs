@@ -536,7 +536,10 @@ public class SubsystemDamageTests
         return (sim, a, pilot);
     }
 
-    /// <summary>A live enemy missile inbound from 1 km ahead (mirrors the SA harness).</summary>
+    /// <summary>
+    /// A live enemy missile inbound from 1 km ahead (mirrors the SA harness) - seeker
+    /// active (N5: the MAW cues a seeker-active missile only).
+    /// </summary>
     private static Missile InboundMissile(BattleSimulation sim, Aircraft a) => new(sim.NextId())
     {
         Type = MissileTypes.Ir,
@@ -545,5 +548,6 @@ public class SubsystemDamageTests
         TargetId = a.Id,
         Pos = new Vec3(21_000, 20_000, 8_000), // 1 km to the east
         Vel = new Vec3(-100, 0, 0),
+        State = MissileState.Seek,
     };
 }

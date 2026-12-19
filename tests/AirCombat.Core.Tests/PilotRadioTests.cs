@@ -123,7 +123,8 @@ public class PilotRadioTests
         sim.AddPilot(pilot);
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        // A live enemy missile inbound, within the 7 km missile-approach band.
+        // A live enemy missile inbound, within the 7 km missile-approach band - seeker
+        // active (N5: the MAW cues a seeker-active missile only).
         var m = new Missile(sim.NextId())
         {
             Type = MissileTypes.Ir,
@@ -132,6 +133,7 @@ public class PilotRadioTests
             TargetId = a.Id,
             Pos = new Vec3(21_000, 20_000, 8_000), // 1 km ahead
             Vel = new Vec3(-100, 0, 0),
+            State = MissileState.Seek,
         };
         sim.Missiles.Add(m);
 
@@ -435,6 +437,7 @@ public class PilotRadioTests
             TargetId = a.Id,
             Pos = new Vec3(21_000, 20_000, 8_000),
             Vel = new Vec3(-100, 0, 0),
+            State = MissileState.Seek, // N5: the MAW cues a seeker-active missile only
         };
         sim.Missiles.Add(m);
 

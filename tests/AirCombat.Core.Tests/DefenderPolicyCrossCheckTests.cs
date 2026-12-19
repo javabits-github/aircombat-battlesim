@@ -307,19 +307,45 @@ public class DefenderPolicyCrossCheckTests
     /// grows back to three (AIM-120D tail 25 km, AIM-9X head-on 10 km, AIM-9X head-on 25 km)
     /// plus the one optimistic beam chase (AIM-120D beam 10 km). Re-derived from this run's
     /// measured output (never hand-edited).
+    /// Re-pinned 2026-12-18 for N5 (the imperfect defender: the seeker-active MAW gate +
+    /// the break scatter). <b>The two AIM-120D head-on rows flip Miss -> Hit / Kill</b> -
+    /// the unit's intended effect, measured at the merge geometries: the warned defender
+    /// used to fly a textbook-perfect break (a full-authority notch held at the exact
+    /// beam, 8 g, sustained), which starved the missile's PN guidance (the zero-closing
+    /// beam aspect collapses its authority to the <c>BeamAuthorityFloor</c> residual) so
+    /// it expired or missed close; the N5 scatter (skill 0.55 -> a commit latency up to
+    /// 0.68 s + a reference error up to ~6.8 deg) makes the break imperfect - the flown
+    /// aspect rides off the true line of sight, the residual closing speed keeps the PN
+    /// law working, and the fuzes land. The <b>AIM-9X rows re-roll</b> on the shifted
+    /// stream (the cue-time scatter draw) and the new two-phase profile: head-on 25 km
+    /// Kill -> OutOfEnergy (the IR missile now expires against the reshaped evasion);
+    /// tail 10 km's profile shifts (LagDisplacementRoll n=15 -> Break n=23, posGap
+    /// 7719 -> 22902 m - the commit phase's hard-break fallback evolves the picture
+    /// differently before the committed maneuver takes over); tail 25 km keeps the
+    /// DefensiveSpiral but its count drops (n 10 -> 6). The AIM-120D tail rows drift in
+    /// their divergence maxima (same outcomes). The four beam rows are <b>byte-identical</b>
+    /// - the defender never evades there (no cue, no draw, the stream intact). Every
+    /// <b>gate verdict</b> is unchanged - the gate reads the launch geometry, not the
+    /// tracks. The agreement count moves 7/12 -> 8/12: the AIM-9X head-on 25 km row
+    /// rejoins the agreeing side (no-escape vs. the now-unreached fly-out); the
+    /// conservative rows (the gate would refuse a shot the fly-out reaches) are AIM-120D
+    /// head-on 25 km (a Kill now, still reached), AIM-120D tail 25 km, and AIM-9X
+    /// head-on 10 km; the one optimistic beam chase (AIM-120D beam 10 km, the documented
+    /// PN-law 90 deg conversion failure) stands. Re-derived from this run's measured
+    /// output (never hand-edited).
     /// </summary>
     private static readonly string[] ExpectedBaseline =
     [
-        "AIM-120D head-on 10km gate=intercept live=Miss reached=True first=Notch n=1 max=(1760m,19m/s,6m)",
-        "AIM-120D head-on 25km gate=no-escape live=Miss reached=True first=Notch n=1 max=(6674m,16m/s,735m)",
-        "AIM-120D tail 10km gate=intercept live=Miss reached=True first=LagDisplacementRoll n=2 max=(3056m,23m/s,65m)",
-        "AIM-120D tail 25km gate=no-escape live=Miss reached=True first=Notch n=1 max=(6819m,168m/s,1120m)",
+        "AIM-120D head-on 10km gate=intercept live=Hit reached=True first=Notch n=1 max=(1778m,21m/s,1m)",
+        "AIM-120D head-on 25km gate=no-escape live=Kill reached=True first=Notch n=1 max=(6673m,16m/s,723m)",
+        "AIM-120D tail 10km gate=intercept live=Miss reached=True first=LagDisplacementRoll n=2 max=(3088m,26m/s,67m)",
+        "AIM-120D tail 25km gate=no-escape live=Miss reached=True first=Notch n=1 max=(6819m,167m/s,1103m)",
         "AIM-120D beam 10km gate=intercept live=OutOfEnergy reached=False first=none n=0 max=(39172m,74m/s,1056m)",
         "AIM-120D beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(47717m,111m/s,1158m)",
-        "AIM-9X head-on 10km gate=no-escape live=Hit reached=True first=DefensiveSpiral n=1 max=(3995m,40m/s,491m)",
-        "AIM-9X head-on 25km gate=no-escape live=Kill reached=True first=DefensiveSpiral n=1 max=(11112m,19m/s,1161m)",
-        "AIM-9X tail 10km gate=no-escape live=OutOfEnergy reached=False first=LagDisplacementRoll n=15 max=(7719m,56m/s,1030m)",
-        "AIM-9X tail 25km gate=no-escape live=OutOfEnergy reached=False first=DefensiveSpiral n=10 max=(14401m,122m/s,1122m)",
+        "AIM-9X head-on 10km gate=no-escape live=Hit reached=True first=DefensiveSpiral n=1 max=(3691m,39m/s,491m)",
+        "AIM-9X head-on 25km gate=no-escape live=OutOfEnergy reached=False first=Break n=10 max=(17335m,38m/s,1161m)",
+        "AIM-9X tail 10km gate=no-escape live=OutOfEnergy reached=False first=Break n=23 max=(22902m,99m/s,756m)",
+        "AIM-9X tail 25km gate=no-escape live=OutOfEnergy reached=False first=DefensiveSpiral n=6 max=(16153m,122m/s,1122m)",
         "AIM-9X beam 10km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(19007m,51m/s,1090m)",
         "AIM-9X beam 25km gate=no-escape live=OutOfEnergy reached=False first=none n=0 max=(18331m,104m/s,1222m)",
     ];

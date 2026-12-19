@@ -29,10 +29,13 @@ public static class Tuning
         /// <see cref="BattleSimulation.IncomingMissileOn"/> uses to decide whether an
         /// inbound missile is "on" an aircraft. A deliberate sensor model (a real MAW has
         /// a detection range) and not a god-view leak - X10 made the missile's <i>position</i>
-        /// honest; this band is only the detection threshold. TODO N4: it does not vary by
-        /// missile type, weather, or the airframe's own sensors - that realism upgrade is a
-        /// model change (Track-C territory), explicitly deferred; this registry resolves
-        /// N4's "magic constant" half (documented, central, tunable), not its realism half.
+        /// honest; this band is only the detection threshold. N4's emission half is now
+        /// implemented (N5): the gate also requires the missile's seeker to be active
+        /// (<see cref="Weapons.MissileState.Seek"/> - a coasting missile emits nothing), so
+        /// the cue is late by the seeker's activation, not instant at launch. TODO N4 still
+        /// defers the band varying by missile type, weather, or the airframe's own sensors -
+        /// that realism upgrade is a model change (Track-C territory), explicitly deferred;
+        /// this registry resolves N4's "magic constant" half (documented, central, tunable).
         /// </summary>
         public const double MawDetectionRange = 7_000.0;
     }
@@ -432,6 +435,53 @@ public static class Tuning
         /// jet still flies.
         /// </summary>
         public const double GlocCautiousMarginG = 1.5;
+    }
+
+    /// <summary>
+    /// The defender-break imperfection constants (N5): the seeded, skill-scaled scatter
+    /// that makes a defender's break against an inbound missile imperfect. The BVR trace
+    /// (2026-12-18) measured the flaw it fixes: the warned defender entered Evade inside
+    /// the reaction window and then flew a textbook-perfect break - a full-authority notch
+    /// held at the exact beam, 8 g, sustained - which starved the missile's PN guidance
+    /// (the zero-closing beam aspect collapses its authority to the <c>BeamAuthorityFloor</c>
+    /// residual) so it expired or missed close. Two terms, drawn once per inbound missile
+    /// from the battle RNG (the T3.1c precedent) and scaled by (1 - skill) - a top-skill
+    /// pilot draws nothing and breaks perfectly:
+    /// <list type="bullet">
+    /// <item><b>Commit latency</b> (<see cref="BreakCommitLatencyMax"/>): the delay, on
+    /// top of the reaction gate, before the committed defensive maneuver starts - while it
+    /// runs the pilot flies the general hard-break defense (the fallback, no committed
+    /// maneuver). The real-world cue-to-committed-break is 1-3 s; the pre-N5 sim was
+    /// ~0.5 s (the trained-reflex floor) and then perfect.</item>
+    /// <item><b>Reference error</b> (<see cref="BreakReferenceErrorMax"/>): the angular
+    /// error the break is aimed at - the threat reference is rotated by it, so the flown
+    /// aspect rides off the true line of sight by the same amount (the notch holds its
+    /// beam on the rotated reference; the missile then sees residual closing instead of
+    /// the starved beam, and its guidance keeps working). The MAW estimate error (X10) is
+    /// the sensing side of an imperfect break; this is the execution side - the two
+    /// compose.</item>
+    /// </list>
+    /// They are <i>new</i> model values (a deliberate N5 model change, not a B3 same-valued
+    /// move): editing one re-runs the validation matrix and re-pins the golden.
+    /// </summary>
+    public static class Evasion
+    {
+        /// <summary>
+        /// The maximum commit latency (s) at zero skill: the draw is uniform in
+        /// [0, max x (1 - skill)] - up to 1.5 s for a poor pilot, none for a top-skill
+        /// one. It stacks on the reaction gate (the state-entry delay), so the worst-case
+        /// cue-to-commit is the reaction reflex plus this.
+        /// </summary>
+        public const double BreakCommitLatencyMax = 1.5;
+
+        /// <summary>
+        /// The maximum reference error (rad, <b>~15°</b>) at zero skill: the draw is
+        /// uniform in [-max, +max] x (1 - skill) - up to ~15° off the true line of sight
+        /// for a poor pilot, none for a top-skill one. At the terminal speeds (~1000+
+        /// m/s) a 15° error leaves ~250 m/s of residual closing for the missile's seeker
+        /// - the beam the PN law starves on is not held perfectly.
+        /// </summary>
+        public const double BreakReferenceErrorMax = 15.0 * Math.PI / 180.0;
     }
 
     /// <summary>

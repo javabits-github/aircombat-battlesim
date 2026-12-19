@@ -150,7 +150,9 @@ public class PilotTests
     public void Beginning_A_Maneuver_Raises_A_Maneuver_Event_Once_Not_Every_Tick()
     {
         var sim = NewSim();
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000));
+        // Skill 1.0: the test pins the maneuver-start event edge - the N5 break scatter
+        // would delay the start at lower skill (a top-skill pilot draws no scatter).
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), skill: 1.0);
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
@@ -168,6 +170,7 @@ public class PilotTests
             TargetId = a.Id,
             Pos = new Vec3(20_000, 19_000, 8_000), // 1 km behind
             Vel = new Vec3(0, 100, 0),
+            State = MissileState.Seek, // N5: the MAW cues a seeker-active missile only
         };
         sim.Missiles.Add(m);
 
@@ -469,8 +472,10 @@ public class PilotTests
         // is already true on the very tick it starts. The 1 s minimum duration (T2.5c)
         // keeps it committed instead of flapping (start -> exit -> re-start every tick),
         // and the closed-loop exit then ends it as soon as the minimum elapses - on
-        // geometry, long before the 12 s safety cap.
-        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 5_000));
+        // geometry, long before the 12 s safety cap. Skill 1.0: the test pins the
+        // maneuver's minimum-duration/exit mechanics - the N5 break scatter would delay
+        // the start at lower skill (a top-skill pilot draws no scatter).
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 5_000), skill: 1.0);
         a.Speed = 180;
         sim.Aircraft.Add(a);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
@@ -480,7 +485,8 @@ public class PilotTests
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
         // A live enemy missile on the right beam, 3 km out: not behind (no lag roll),
-        // not very close (no break) - the "slow" branch selects a low yo-yo.
+        // not very close (no break) - the "slow" branch selects a low yo-yo. Seeker
+        // active (N5: the MAW cues a seeker-active missile only).
         var m = new Missile(sim.NextId())
         {
             Type = MissileTypes.Ir,
@@ -489,6 +495,7 @@ public class PilotTests
             TargetId = a.Id,
             Pos = new Vec3(23_000, 20_000, 5_000),
             Vel = new Vec3(-100, 0, 0),
+            State = MissileState.Seek,
         };
         sim.Missiles.Add(m);
 

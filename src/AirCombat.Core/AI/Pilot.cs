@@ -410,6 +410,13 @@ public sealed class Pilot
     // missile-inbound branch, the gated SAM break-away, and the evade exit - and the
     // maneuver execution the layer drives.
     private readonly PilotEvasion _evasion;
+    // N5 lever 2: the break scatter's per-engagement draw. The pilot owns the RNG side
+    // (the evasion layer stays RNG-free): when a new inbound missile is detected, one
+    // seeded draw (BreakScatter.Draw - skill-scaled, the T3.1c precedent) is latched for
+    // that missile and handed to DoEvade every tick of the engagement. The missile id
+    // latches it: the same missile re-cued keeps its scatter; a new one draws a new one.
+    private int _breakScatterForId = int.MinValue;
+    private BreakScatter _breakScatter = BreakScatter.Perfect;
     // Control-shaping layer (pilot smoothing P2: split into <see cref="PilotControlShaper"/>).
     // The steering laws (the heading-error deadband, the retuned proportional gain with
     // derivative damping, the command slew cap) and the throttle/afterburner latch bands
@@ -1032,6 +1039,14 @@ public sealed class Pilot
         _physiology.UpdateGRecovering(threat is not null);
         if (threat != null)
         {
+            // N5 lever 2: draw this missile's break scatter once per engagement (the
+            // evasion layer stays RNG-free - the pilot owns the draw side). A top-skill
+            // pilot draws nothing (BreakScatter.Draw's skill rule).
+            if (_breakScatterForId != threat.Id)
+            {
+                _breakScatterForId = threat.Id;
+                _breakScatter = BreakScatter.Draw(sim, a.Skill);
+            }
             if (State != PilotState.Evade)
             {
                 // A new inbound missile is a discrete decision: hold it for the reaction
@@ -1046,9 +1061,10 @@ public sealed class Pilot
                 // X10: evade on the MAW's *estimated* position (bearing + rough range), not
                 // the missile's true position - a passive MAW cannot know the missile exactly.
                 // (The fallback to the true position only applies to a pilot-less-of-EW-suite
-                // aircraft, which the built-in scenarios never create.)
+                // aircraft, which the built-in scenarios never create.) N5: the break scatter
+                // rides on top - the commit latency and the rotated aim.
                 var estimate = ew?.InboundMissileEstimate ?? threat.Pos;
-                _evasion.DoEvade(sim, estimate, threat, dt);
+                _evasion.DoEvade(sim, estimate, threat, _breakScatter, dt);
                 ApplyAltitudeSafety(sim); // a low evasion must not dive into the ground
                 return;
             }

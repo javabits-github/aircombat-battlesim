@@ -196,6 +196,24 @@ namespace AirCombat.Core.Tests;
 /// margins — held, noted for the next unit that rides the window. Lead jitter (118,131)
 /// stays the loose coarse detector (inside the documented 37k-130k swing band). Re-pinned
 /// from the measurement per the rule (D3's authority).</para>
+/// <para>Re-pinned after N5 (the imperfect defender, 2026-12-18): the seeker-active MAW
+/// gate + the break scatter (the seeded, skill-scaled commit latency + rotated reference)
+/// — the warned defender now flies a two-phase response (the general hard-break fallback
+/// during the commit, then the committed maneuver aimed off the true line of sight), and
+/// the cue-time scatter draws reshuffle the window's battles (the stream moves). The
+/// window re-measured (seeds 1000-1002, 8k ticks, 891 aircraft-minutes): CRR 5.82 (+15%
+/// vs the Su-27 re-pin's 5.06), saturation 5.78 (+10%), toggles 4.52 (+18%), transitions
+/// 0.777 (−1%), target switches 0.058 (−27%), lead jitter 109,121, setpoint jitter 3,352
+/// (+7%), G-LOC 0.00. <b>CRR, saturation, toggles, and setpoint jitter exceed their
+/// ceilings</b> — the two-phase break adds a fallback→maneuver reversal and a sustained
+/// hard-break phase per engagement, and the commit phase's throttle/AB churn moves the
+/// toggles — and <b>all four loosen to the measurement + ~5%</b> (6.11, 6.07, 4.75, 3,520),
+/// the documented F2/F3 precedent. <b>G-LOC holds at its true upper bound, 0.0</b> — the
+/// scatter does not reintroduce the blackouts (the FL400 G fix carries over; the two-phase
+/// break bleeds energy more gently than the perfect sustained notch it replaces).
+/// Transitions (0.777 vs 0.83) and target switches (0.058 vs 0.08) measure inside their
+/// ceilings — held. Lead jitter (109,121) stays the loose coarse detector. Re-pinned from
+/// the measurement per the rule (D3's authority).</para>
 /// </summary>
 public class PilotTwitchTests(ITestOutputHelper output)
 {
@@ -235,18 +253,18 @@ public class PilotTwitchTests(ITestOutputHelper output)
     /// headroom (the metrics are deterministic, so the ceiling is a true upper bound:
     /// a unit that improves the twitch stays under it, one that regresses it fails).
     /// See the class summary for the re-pin rule (measure, then pin; never by hand).
-    /// Current: the Su-27 roster swap re-pin — seeds 1000-1002, 8k ticks each, 832
-    /// aircraft-minutes (measured 2026-12-18; the P0 baseline and the earlier
+    /// Current: the N5 imperfect-defender re-pin — seeds 1000-1002, 8k ticks each,
+    /// 891 aircraft-minutes (measured 2026-12-18; the P0 baseline and the earlier
     /// re-pins are in the class summary).</summary>
     private static class Ceilings
     {
-        public const double Crr = 5.3; // re-pinned (loosened): the Su-27 roster swap's hotter merge dynamics - measured 5.06 (FL400: 4.64, BVR fix: 4.34, G moderation: 12.05, missile fix: 12.64, P0: 58.28)
-        public const double SaturationPct = 5.25; // held: the Su-27 window measures inside (thin margin, 0.4%) - measured 5.23 (FL400: 5.00, BVR fix: 4.66, G moderation: 4.89, missile fix: 9.24, P0: 22.11)
-        public const double ThrottleAbTogglesPerMin = 4.05; // tightened: the Su-27's fielded battles are quieter on the command channel - measured 3.84 (FL400: 5.85, BVR fix: 5.31, G moderation: 10.60, missile fix: 11.06, P0: 26.27)
-        public const double StateTransitionsPerMin = 0.83; // tightened: the Su-27's fielded battles churn less - measured 0.786 (FL400: 0.862, BVR fix: 0.744, G moderation: 0.744, missile fix: 0.779, P0: 1.036)
-        public const double TargetSwitchesPerMin = 0.08; // held: the Su-27 window measures inside (thin margin) - measured 0.079 (FL400: 0.076, BVR fix: 0.071, G moderation: 0.064, missile fix: 0.073)
-        public const double LeadJitterRmsMs = 137_000.0; // held (coarse detector): the Su-27 window measures 118,131 - inside the documented 37,013-130,441 swing band; the ceiling stays loose by design, it does not track the measurement (the input side is geometry-contaminated - class summary)
-        public const double SetpointJitterRmsMs = 3_250.0; // held: the Su-27 window measures inside (thin margin, 3.8%) - measured 3,127 (FL400: 3,096, BVR fix: 2,219, G moderation: 5,282, missile fix: 6,491)
-        public const double GlocPer100AircraftMin = 0.0; // re-pinned (tightened): the FL400 G-LOC fix - the saturated-override turn cap + the output chokepoint - eliminates the window's blackouts - measured 0.00 (BVR fix: 0.11, missile fix: 21.11, P0: 54.1). The metric is deterministic, so any blackout is a regression that re-pins deliberately.
+        public const double Crr = 6.11; // re-pinned (loosened): N5's two-phase break - measured 5.82 (Su-27: 5.06, FL400: 4.64, BVR fix: 4.34, G moderation: 12.05, missile fix: 12.64, P0: 58.28)
+        public const double SaturationPct = 6.07; // re-pinned (loosened): N5's sustained hard-break commit phase - measured 5.78 (Su-27: 5.23, FL400: 5.00, BVR fix: 4.66, G moderation: 4.89, missile fix: 9.24, P0: 22.11)
+        public const double ThrottleAbTogglesPerMin = 4.75; // re-pinned (loosened): N5's commit-phase throttle/AB churn - measured 4.52 (Su-27: 3.84, FL400: 5.85, BVR fix: 5.31, G moderation: 10.60, missile fix: 11.06, P0: 26.27)
+        public const double StateTransitionsPerMin = 0.83; // held: the N5 window measures inside (0.777) - the Su-27 re-pin's value (measured 0.786 then)
+        public const double TargetSwitchesPerMin = 0.08; // held: the N5 window measures inside, wide (0.058) - the Su-27 re-pin's value (measured 0.079 then)
+        public const double LeadJitterRmsMs = 137_000.0; // held (coarse detector): the N5 window measures 109,121 - inside the documented 37,013-130,441 swing band; the ceiling stays loose by design, it does not track the measurement (the input side is geometry-contaminated - class summary)
+        public const double SetpointJitterRmsMs = 3_520.0; // re-pinned (loosened): N5's reshaped evasions chase a jumpier setpoint - measured 3,352 (Su-27: 3,127, FL400: 3,096, BVR fix: 2,219, G moderation: 5,282, missile fix: 6,491)
+        public const double GlocPer100AircraftMin = 0.0; // re-pinned (tightened): the FL400 G-LOC fix - the saturated-override turn cap + the output chokepoint - eliminates the window's blackouts - measured 0.00 (BVR fix: 0.11, missile fix: 21.11, P0: 54.1). The metric is deterministic, so any blackout is a regression that re-pins deliberately. N5 holds it at 0.00 (the scatter does not reintroduce the blackouts).
     }
 }

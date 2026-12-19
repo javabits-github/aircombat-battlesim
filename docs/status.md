@@ -328,6 +328,46 @@ decision).
   boundary-ride G-LOC artifact — a 200 km box + a closure-based re-engagement
   assertion now); the SEAD canary re-pins to seed 1006 (a clean Blue-only kill
   chain — the documented RNG-stream re-pin policy).
+- **The imperfect defender (N5, landed 2026-12-18 — the BVR realism fix: the
+  defender's response was too clean and too perfect).** The endgame diagnosis
+  (the BVR warning-window trace, F16vMig29 seed 1000): the realized BVR Pk was
+  dominated by terminal-phase losses — on a beam aspect the missile's PN authority
+  collapses to the `BeamAuthorityFloor` residual (~3 g at ~500 m) — but the warned
+  defender entered Evade ~0.5 s after the cue and then flew a textbook-perfect break
+  (a full-authority notch held at the exact beam, 8 g, sustained), starving the
+  missile's guidance so it expired or missed close. Two levers, both measured re-pins:
+  **(1) the seeker-active MAW gate** — `IncomingMissileOn` cued only a missile whose
+  seeker is on (`MissileState.Seek`; N4's emission half): the launch-aim coast (1.2 s)
+  is silent, so the warning starts at seeker activation, not at launch (trace: the
+  merge-shot R-27s cue +1.3 s from launch now, +0.1 s before; BVR shots were already
+  past activation at the band crossing, their cue time unchanged). **(2) the break
+  scatter** — one seeded draw per inbound missile (`BreakScatter`; drawn by the
+  `Pilot` from the battle RNG — the evasion layer stays RNG-free — skill-scaled by
+  (1 − skill), the T3.1c precedent, skill ≥ 1 draws nothing): a **commit latency**
+  (uniform [0, 1.5 s] × (1 − skill); the general hard-break defense flies meanwhile)
+  and a **reference error** (uniform ±15° × (1 − skill); the threat reference is
+  rotated about the aircraft before selection/step/fallback, so the flown aspect
+  rides off the true line of sight — the notch holds its beam on the rotated
+  reference, the residual closing speed keeps the PN law working). `Tuning.Evasion`
+  holds the two new model values. Measured, honestly: the mechanism moves — the
+  gate-vs-live cross-check's two AIM-120D head-on rows flip Miss → Hit / Kill at the
+  merge geometries (the beam rows byte-identical: the defender never evades there, no
+  draw, the stream intact) — but the 20-seed aggregate is reshuffle-dominated: the
+  F-16 leg's AIM-120D Pk holds flat (0.117 → 0.118, 24/205 → 21/178), the F-22 leg's
+  drops (0.168 → 0.097 — the stream shift + the commit-phase fallback's peak-G
+  side effect — mean peak G 6.8 → 7.1, the effort term's input — + the low-count
+  scatter); lever 3 (raise beam authority) stays in reserve. The golden moves
+  (`56d1a500…` → `d842147a…`); the twitch window re-measures (seeds 1000–1002, 891
+  aircraft-min — CRR 5.82 / saturation 5.78 / toggles 4.52 / setpoint 3,352: the
+  two-phase break adds a fallback→maneuver reversal and a sustained hard-break phase
+  per engagement, all four ceilings loosened per the F2/F3 precedent; transitions
+  0.777 + target switches 0.058 held; **G-LOC holds at 0.0** — the scatter does not
+  reintroduce the blackouts); the head-on AIM-120D canary re-pins to seed 1032
+  (mid-run of seven consecutive hitting seeds — the fly-out never moved, every
+  swept seed's shot still fuzes inside the gate); both BVR legs' subset pins
+  re-derived from measurement (F-16: the Blue kill rate + AIM-9X trips join; F-22:
+  the TTFK trip returns, the AIM-120D flips under its floor and its anchor opens
+  with it; the nightly 100-seed pins wait for the epoch boundary).
 - **Decision hysteresis (pilot smoothing P4) — measured, untriggered.** The plan's
   last conditional unit: a target-selection dwell, a `DisengageWarranted` hold, and
   a launch-gate quality low-pass, each gated on the meter showing decision chatter.
@@ -367,8 +407,14 @@ decision).
   (185–200 km), which never held a low-altitude geometry — so it is latent fidelity, pinned
   by test (the golden is unchanged; all four canonical scenarios byte-identical pre/post).
   Missile-approach warning is a 7 km true-range
-  band (`Tuning.Ew.MawDetectionRange`) — a sensor model, not a leak; it does not yet vary
-  by missile type, weather, or the airframe's own sensors (TODO N4's realism half).
+  band (`Tuning.Ew.MawDetectionRange`) — a sensor model, not a leak — **and, since N5, a
+  seeker-active gate**: `IncomingMissileOn` cued only a missile whose seeker is on
+  (`MissileState.Seek`), so the warning starts at seeker activation (the launch aim's 1.2 s
+  coast is silent — a coasting missile emits nothing a passive MAW can hear), not at launch.
+  Bombs — which never leave Coast — are consequently never MAW-cued (an unpowered weapon
+  emits nothing; a falling bomb is an RWR/pilot cue, not a missile-approach warning). The
+  band still does not vary by missile type, weather, or the airframe's own sensors (TODO
+  N4's remaining realism half).
 - **Weather is a volume too (H2, landed).** On top of the scalar presets (clear/overcast/
   storm, the time-varying variants, the spatial front/shear — which scale sensor ranges and
   the Pk weather term statistically), `Weather.CloudCells` are discrete cloud volumes
@@ -1352,7 +1398,17 @@ The central registry (B3) holds the review-named scattered constants, moved
 **same-valued** — a *move*, never a *change* — and, since F2, new model values too,
 each marked as such; `TuningRegistryTests` pins the values:
 
-- `Ew.MawDetectionRange` — 7 000 m, the MAW detection band.
+- `Ew.MawDetectionRange` — 7 000 m, the MAW detection band. Since N5 the cue also requires
+  the missile's seeker to be **active** (`MissileState.Seek` — the emission gate: a coasting
+  missile emits nothing); the band itself is unchanged.
+- `Evasion.*` — the defender-break imperfection constants (N5; **new model values**, not B3
+  moves): `BreakCommitLatencyMax` 1.5 s + `BreakReferenceErrorMax` 15° — the seeded,
+  skill-scaled scatter (`BreakScatter`, drawn once per inbound missile by the `Pilot` from
+  the battle RNG) that makes a warned pilot's break imperfect: the committed maneuver starts
+  late (the general hard-break defense flies meanwhile) and is aimed off the true line of
+  sight (the flown aspect rides the rotated reference, keeping the missile's PN law working
+  where a perfect notch starved it). Skill ≥ 1 draws nothing — the perfect break. Editing one
+  re-runs the validation matrix and re-pins the golden.
 - `Gate.*` — the no-escape gate's approximation constants: the geometry-class
   quantization bands (altitude 1 km, target aspect ~11°, launch aspect ~17°, speed
   100 m/s, density 1 g/m³, reflex 0.25 s, canonical range 1 km), the integration steps

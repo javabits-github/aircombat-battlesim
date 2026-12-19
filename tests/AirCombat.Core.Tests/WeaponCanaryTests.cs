@@ -82,13 +82,24 @@ public class WeaponCanaryTests
         // they draw through - which re-times the stream). Seed 1003 flipped to a Miss
         // (the fuze still fired, ~7 m; the target's return fire then killed the pinned
         // launcher - the class doc's "the battle can end first" failure mode). The
-        // re-pin (1028) sits mid-run of eight consecutive hitting seeds (1024-1031, all
+        // re-pin (1028) sat mid-run of eight consecutive hitting seeds (1024-1031, all
         // Kills at t=41 s: the acceptance shot kills the target before its return fire
-        // matters), so the pin rides the fly-out, not a lone stream artifact.
+        // matters), so the pin rode the fly-out, not a lone stream artifact.
+        //
+        // N5 (the imperfect defender, 2026-12-18) shifted the stream again: both jets
+        // are cued on this geometry (the target at the 7 km band crossing, ~26 s; the
+        // launcher by the target's return fire), and each draws a per-missile break
+        // scatter at cue time - the Pk roll's draw moves with it. The 1000-1040 sweep:
+        // every seed's fly-out still fuzes inside the proximity gate (closest 3.4-11.5 m
+        // - the fly-out never moved, the pin re-pins the straight line every tick); the
+        // Miss rows are the "battle can end first" mode again (the Pk roll fails, then
+        // the target's return fire kills the launcher at ~75 s). The re-pin (1032) sits
+        // mid-run of seven consecutive hitting seeds (1029-1035, all Kills at t=41 s),
+        // replacing 1028 (now a Miss) - the pin rides the fly-out, not a lone artifact.
         var (sim, blue, red, type) = BuildCanary(
             blueStart: new Vec3(200_000, 180_000, 9_000), blueHeading: 0.0,
             redStart: new Vec3(200_000, 220_000, 9_000), redHeading: Math.PI,
-            speed: 250.0, weapon: "AIM-120D", maxTicks: 1200, seed: 1028);
+            speed: 250.0, weapon: "AIM-120D", maxTicks: 1200, seed: 1032);
         AssertHit(sim, blue, red, type);
     }
 

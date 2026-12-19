@@ -199,6 +199,19 @@ public class TuningRegistryTests
     }
 
     [Fact]
+    public void The_Break_Scatter_Values_Are_The_N5_Model_Values()
+    {
+        // N5 (the imperfect defender): the break scatter's two terms - the commit
+        // latency's zero-skill maximum (s) and the reference error's zero-skill maximum
+        // (rad, ~15 deg). Both scale by (1 - skill): a top-skill pilot draws nothing and
+        // breaks perfectly. Like the units above, *new* model values: editing one is a
+        // deliberate model change - re-run the validation matrix and re-pin the golden
+        // (the registry's own doc).
+        Assert.Equal(1.5, Tuning.Evasion.BreakCommitLatencyMax);
+        Assert.Equal(15.0 * Math.PI / 180.0, Tuning.Evasion.BreakReferenceErrorMax);
+    }
+
+    [Fact]
     public void The_Refueling_Values_Are_The_K1_Model_Values()
     {
         // K1 (aerial refueling): like F2/F3/F4/I1/I2, *new* model values - the tanker's

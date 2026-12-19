@@ -617,6 +617,12 @@ issues found. Labels: **N** = new.
       realism half stays open: making the band vary by missile type / weather / the airframe's own
       sensors is a *model change* (Track-C territory — validation matrix + golden re-pin), not a
       constant move.
+      **Partial (N5, 2026-12-18):** the emission half is resolved — `IncomingMissileOn` now also
+      requires the missile's seeker to be **active** (`MissileState.Seek`): a missile coasting on
+      the launch aim (the first 1.2 s) emits nothing a passive MAW can hear, so the warning starts
+      at seeker activation, not at launch. (Bombs — which never leave Coast — are consequently
+      never MAW-cued; an unpowered weapon emits nothing.) The range band's variation by missile
+      type / weather / the airframe's own sensors stays open.
 
 ## Code review findings (2026-11-25, third review)
 > A fresh whole-project review (all ~5,000 lines of core + terminal source, the full test suite, and

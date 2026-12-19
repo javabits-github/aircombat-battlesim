@@ -444,7 +444,8 @@ public class ElectronicWarfareTests
         sim.Aircraft.Add(a);
         var ew = sim.AddEwSuite(new ElectronicWarfareSuite { Aircraft = a });
 
-        // An IR missile inbound, 500 m east (same altitude, within the 7 km MAW range).
+        // An IR missile inbound, 500 m east (same altitude, within the 7 km MAW range) -
+        // seeker active (N5: the MAW cues a seeker-active missile only).
         var m = new Missile(sim.NextId())
         {
             Type = MissileTypes.Ir,
@@ -453,6 +454,7 @@ public class ElectronicWarfareTests
             TargetId = a.Id,
             Pos = new Vec3(500, 0, 8_000),
             Vel = new Vec3(-100, 0, 0),
+            State = MissileState.Seek,
         };
         sim.Missiles.Add(m);
 
@@ -462,6 +464,32 @@ public class ElectronicWarfareTests
         var dist = (est - m.Pos).Length;
         Assert.True(dist < 500,
             $"The MAW estimate should be close to the missile's true position (got {dist:F0} m off)");
+    }
+
+    [Fact]
+    public void The_Maw_Cues_Only_A_Seeker_Active_Missile()
+    {
+        // N5's emission gate: a coasting missile (pre-activation, silent - the first
+        // 1.2 s of flight) is not cued; the warning starts when the seeker activates.
+        // Same missile, same range: the seeker state is the whole difference.
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000));
+        sim.Aircraft.Add(a);
+
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = 999,
+            Faction = Faction.Red,
+            TargetId = a.Id,
+            Pos = new Vec3(3_000, 0, 8_000), // 3 km east - inside the 7 km band
+            Vel = new Vec3(-100, 0, 0),
+        };
+        sim.Missiles.Add(m);
+
+        Assert.Null(sim.IncomingMissileOn(a.Id));   // coasting: silent, not cued
+        m.State = MissileState.Seek;                // the seeker activates
+        Assert.Same(m, sim.IncomingMissileOn(a.Id)); // now cued
     }
 
     [Fact]
@@ -557,7 +585,7 @@ public class ElectronicWarfareTests
         var (sim, observer, a) = JammingPair(ConvModel(jammerRange: 35_000, stealth: true));
 
         // A radar-guided missile inbound on the silent jet, 1 km behind it (inside the
-        // 7 km MAW range).
+        // 7 km MAW range) - seeker active (N5: the MAW cues a seeker-active missile only).
         var m = new Missile(sim.NextId())
         {
             Type = MissileTypes.Sarh,
@@ -566,6 +594,7 @@ public class ElectronicWarfareTests
             TargetId = a.Id,
             Pos = new Vec3(9_000, 0, 8_000),
             Vel = new Vec3(100, 0, 0),
+            State = MissileState.Seek,
         };
         sim.Missiles.Add(m);
 
@@ -862,7 +891,8 @@ public class ElectronicWarfareTests
         Assert.False(ew.Jamming, "emission discipline: a silent stealth jet keeps its jammer dark");
 
         // A radar-guided missile inbound on the silent jet, 1.5 km behind it (inside the
-        // MAW range, outside the 1 km countermeasure burst shell). Placed relative to the
+        // MAW range, outside the 1 km countermeasure burst shell) - seeker active (N5:
+        // the MAW cues a seeker-active missile only). Placed relative to the
         // jet's current position so it stays inside the battle area.
         var m = new Missile(sim.NextId())
         {
@@ -872,6 +902,7 @@ public class ElectronicWarfareTests
             TargetId = a.Id,
             Pos = new Vec3(a.Pos.X - 1_500, a.Pos.Y, a.Pos.Z),
             Vel = new Vec3(100, 0, 0),
+            State = MissileState.Seek,
         };
         sim.Missiles.Add(m);
 

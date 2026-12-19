@@ -162,6 +162,7 @@ public class PilotGlocAwareTests
             TargetId = a.Id,
             Pos = new Vec3(21_000, 20_000, 8_000), // 1 km to the east - inside the MAW band
             Vel = new Vec3(-100, 0, 0),
+            State = MissileState.Seek, // N5: the MAW cues a seeker-active missile only
         });
         HoldLoad(sim, a, pilot, 40, 9.0);
         Assert.Equal(8.0 - 4.5 * ((0.8 - 0.55) / 0.45), pilot.GLocTolerance, 9); // 5.5, not 3.5
