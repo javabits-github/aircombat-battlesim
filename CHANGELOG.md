@@ -3,6 +3,29 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Su-27 Flanker — the 37th airframe, and the modern roster's new sixth Red type
+      (the classic Flanker swaps in for the MiG-35)** (2026-12-18, code `922523c`). The
+      user's request: the Flanker family's baseline belongs in the modern roster.
+      `data/aircraft/su27.json` fields the 1980s interceptor honestly — 17 t over 62 m²
+      (the Flanker family's wing, ~274 kg/m²), 2×AL-31F at the published afterburner figure
+      (245 kN, T/W 1.47), 700 m/s, 18 km ceiling, 8.5 t of internal fuel, the N001-family
+      radar at 100 km (between the roster's base-N001 MiG-29 at 70 and the N001VE Su-30SM
+      at 150), the OLS-27 at 10 km (the MiG-29's fit), the GSh-30-1, and the classic
+      loadout — 6×R-73 + 4×R-27, the SARH BVR one generation behind the R-77 the Su-30SM/
+      Su-35 field. `ModernBattle`'s Red array names it in place of the MiG-35 (the MiG-35's
+      data stays in the roster; the hand-built fixtures still field it). A different airframe
+      is a different battle: the golden moves (`0573163b…` → `56d1a500…`), the twitch window
+      re-measures (seeds 1000-1002, 832 aircraft-minutes — CRR 5.06, ceiling loosened to 5.3
+      per the F2/F3 precedent as the Su-27's merges run hotter; toggles 3.84 / transitions
+      0.786, ceilings tightened to 4.05 / 0.83 per the counters-fall rule; saturation, target
+      switches, and setpoint jitter held on thin margins; **G-LOC holds at 0.0** — the FL400
+      G fix carries over to the new roster), and both seed-pinned canaries survive
+      un-repinned (SEAD 1006's kill chain; three-Fox 18 — the R-27 keeps Fox 2 in the field).
+      The matrix legs are hand-built canonical engagements — untouched. The four gate tables
+      take the entry (References / IrstData / GunData / ConventionalJets → 19), the
+      roster-count pins move 36→37, and the docs come current (AGENTS.md, README.md —
+      including its stale missile count, adding-content.md's aspect paragraph stale at 34 →
+      the true 37 = 7 anchored + 19 modelled + 11 generic, status.md).
 - [x] **The FL400 G-moderation extension — the modern scenario's 12,000 m deployment flies
       without blacking pilots out** (2026-12-18, code `d9617cb`). The scenario altitude bump
       (baseAltitude 8,000 → 12,000 m, centerAltitude 9,000 → 13,000 m — a ≈39,400 ft
