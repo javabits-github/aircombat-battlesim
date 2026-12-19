@@ -3,6 +3,46 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The FL400 G-moderation extension — the modern scenario's 12,000 m deployment flies
+      without blacking pilots out** (2026-12-18, code `d9617cb`). The scenario altitude bump
+      (baseAltitude 8,000 → 12,000 m, centerAltitude 9,000 → 13,000 m — a ≈39,400 ft
+      FL400-class deployment; `maxAltitude` is only a climb gate, so the F-35C's ceiling
+      question is moot) exposed the G-LOC epidemic the prior epoch's moderation had kept in
+      check at 8-10 km: the probe read **13/13 blackouts** (seeds 1000-1002), from two writer
+      gaps — the **saturated override writers** (the SAM break, the map boundary: `err * 2.5`
+      straight to the rails, uncapped by the P2 design) resolved against the instantaneous
+      ceiling above a low-skill pilot's 7-9 g tolerance and rode it until the exposure clock
+      filled, and a **stale command** on a no-write state transition (a Reform wingman reaching
+      its slot, the Loiter/Escort resumes, the JoinMateElement hand-off) froze the last hard
+      pull at its old, higher tolerance while the tolerance decayed toward the floor (the 13th:
+      a frozen 0.171 command at tol 8.10 while tol decayed to 3.50, g pinned 8.11 for ~4 s
+      into a 5 s episode). The fix is behavioral only — `GLocThreshold` and the physiology
+      untouched: `PilotControlShaper.CapOverrideTurn` bounds both saturated writers by the
+      same G-tolerance cap (the maneuver cap's precedent — the limit, not smoothing of
+      deliberate aggression; 12/13 blackouts), and the `CapOutputTurn` output chokepoint
+      re-asserts the cap on the live command once per tick after every writer has run (the
+      stale-command case; idempotent on the capped paths — the tolerance is fixed at the top
+      of `UpdateBody` — and the manual seam returns before it). Measured: blackouts **13 → 0**,
+      the twitch meter's G-LOC axis back at its true upper bound **0.00**/100 aircraft-min,
+      the ceilings re-pinned from the measurement (CRR 4.9, saturation 5.25%, toggles 6.15/min,
+      transitions 0.91/min, setpoint 3,250 m/s; target switches and lead jitter held). The cap
+      is **not** a no-op at the matrix's 8-10 km deployments — the ~6 g lift-limit figure is
+      the corner-speed one; at engagement speed q rises and the hard ceiling binds above the
+      tolerance there too — so the 20-seed attribution (chokepoint disabled) splits the matrix
+      shift cleanly: F22vSu35 + Fa18FvSurfaceGroup move on the chokepoint (both recover in
+      band without it), F16vMig29 + SpitfirevBf109 on `CapOverrideTurn` (both stay out with
+      it off) — and all four canonical legs' subset pins are re-derived from the measurement
+      (the nightly 100-seed pins wait for the epoch boundary; the R-27's dead-weapon trip's
+      third coming-and-going — alive at 3/174). The golden moves (`a9e70b36…` → `0573163b…`);
+      the BFM regression test 2 is re-scoped (its old pass rode a boundary-ride G-LOC artifact
+      — a 200 km box + a closure-based re-engagement assertion now, in a box the merge never
+      leaves); the SEAD canary re-pins to seed 1006 (the RNG stream moves wherever the cap
+      binds — the documented re-pin policy; seed 1006 is a clean Blue-only kill chain: all 6
+      launches F-15EX AGM-88s, 2 hits, the Red SAM Battery + Early Warning destroyed). Tests:
+      the twitch ceilings' re-pin (the G-LOC axis pinned to its true upper bound — any
+      blackout is a regression that re-pins deliberately), the golden + the seed-pinned
+      canaries, the four re-derived subset pins, the re-scoped BFM test, the SEAD re-pin.
+
 - [x] **The missile log's damage column — how much a hit actually took** (2026-12-18,
       code `1533c32`). The per-shot missile log gains a `dmg` column: the structural
       integrity delta (0..1) the hit removed from its target, measured at resolution
