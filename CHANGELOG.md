@@ -3,6 +3,59 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **The seeker-lock model — lever 3 (decision point 9's terminal-guidance realism
+       fix: the seeker's own lock problem replaces the uniform beam starvation)**
+       (2026-12-19, code `c556b20`). N5's diagnosis had separated the two conflated
+       halves: the ~3 g beam figure is **guidance** starvation, not airframe authority
+       (the `maxTurnG` / dynamic-pressure channel was already honest and
+       aspect-independent) — and the real mechanism behind the starvation is the
+       seeker **losing lock**: a Doppler seeker discriminates the target on its range
+       rate, and a held break drops the range rate into the clutter notch.
+       `SeekerLock.Efficiency` models it: the lock ramps linearly on |range rate|
+       against `NotchClosing` (120 m/s — the absolute-m/s band the ground radar's MTI
+       notch precedent (`RadarPhysics.NotchWidth`) sets, widened for the missile's
+       terminal seeker). A **radar** seeker collapses to zero at the beam — a held
+       perfect notch defeats the missile (the PN residual *and* the F2 lead bias starve
+       together: `closing = max(lockEff × floor, −radial)` is effectively N × lockEff
+       in the starved regime); an **IR** seeker has no Doppler gate and is
+       notch-resistant, degrading only to `IrLockFloor` (0.85 — the T4.3(d) anchor: a
+       defender does not notch a heat seeker). The lock is read on the **true**
+       geometry at the terminal-seeker step (the F1 gimbal's capability-limit basis —
+       deterministic, no noise flicker); midcourse datalink and pitbull pass full lock
+       (the missile's own seeker is not tracking there); the launch gate is untouched
+       (T4.3(a)'s boundary — the gate's two-body check is the launch decision). The
+       model is pure arithmetic and consumes **no RNG** — every move is the changed
+       fly-outs. Measured, honestly: the mechanism fires — the calibration was
+       measured, not hand-set: N5's scatter notches (±15° reference error, ≈250 m/s
+       residual closing) sit over the 120 m/s scale and **hold lock**, converting as
+       before; only the perfectly-notched tail starves. The cross-check agrees: all
+       six AIM-120D rows byte-identical (closing aspects hold lock; the beam rows were
+       already OutOfEnergy — the missile expires on energy before lock is the
+       discriminator), the three AIM-9X rows drift slightly (the 0.85 floor reshapes
+       the close interactions when evasion swings the aspect toward the beam), no
+       outcome flips, agreement holds 8/12. The 20-seed aggregate is
+       reshuffle-dominated, as N5's was (F16vMig29: AIM-120D Pk 0.118 → 0.123 — the
+       same 21 kills on 7 fewer shots; R-27 4/168 → 2/167; R-73 0 → 1/144; the guard
+       set holds on all five entries, the anchor set grows three → four — the
+       convergence-bound TTFK anchor opens at 375.4 s against its 400 s floor).
+       Everything re-pinned from measurement: the golden moves (`d842147a…` →
+       `b6824b9b…`), the F16vMig29 subset pin re-derived (the TTFK anchor joins the
+       three known-gap Pk canaries; the nightly 100-seed pins wait for the epoch
+       boundary), and the cross-check baseline re-pinned (the three AIM-9X rows; no
+       outcome flips). The canaries survive un-repinned (the head-on AIM-120D seed
+       1032 + the SEAD seed 1006 both still pass — the fly-outs they pin never
+       moved). The new tests pin the contract: `SeekerLockTests`' nine mechanism tests
+       (radar: full lock closing / above the notch scale / the linear ramp below /
+       lock loss at a held perfect notch; sign-independence — the Doppler magnitude is
+       what matters; IR: full lock closing / the beam residual / degrade only to the
+       floor, never zero; radar and IR differ exactly at the beam), `GuidanceLawTests`'
+       three wiring tests (a closing aspect bit-identical, zero lock starves both the
+       PN command and the bias, partial lock reduces the notched command but never
+       reverses it), and the registry pin for the two new constants (`NotchClosing`,
+       `IrLockFloor` — new model values, not B3 moves). Docs come current: status.md
+       (the guidance paragraph + the lever-3 bullet + the `Guidance.*` knob entry +
+       the N5 bullet's cross-ref), the plan's decision point 9 → resolved, TODO
+       T4.3(d)'s refinement note.
 - [x] **The imperfect defender — N5's two levers on the BVR warning/evade chain
       (the realized-Pk realism fix)** (2026-12-18, code `d43679f`). The BVR trace's
       diagnosis (F16vMig29 seed 1000): the realized BVR Pk was dominated by
