@@ -94,8 +94,10 @@ it per the W6 convention).
 - [x] **A3 — CI fast/slow split** (`.github/workflows/ci.yml`, 2026-12-09)
 - [x] **A4 — doc drift fixes + `ContentCountTests`** (2026-12-09)
 - [x] **A1 — license** (Apache-2.0, 2026-12-09 — LICENSE + CONTRIBUTING + issue/PR templates)
-- [ ] **D1 — mirror off the dedyn Gitea** — deferred 2026-12-09 (user decision: skip for now;
-      single-host risk accepted — revisit before the Track-B refactors)
+- [x] **D1 — mirror off the dedyn Gitea** — done 2026-12-11 via E3 (`0f4d7a4`; decision 5
+      adopted GitHub): the `github` mirror carries the full history (`scripts/mirror.sh` +
+      the restore drill, `docs/restore.md`). The 2026-12-09 deferral ("skip for now") is
+      superseded — the 2026-12-10 review absorbed this item into the plan as E3.
 - [x] **A5 — doc taming** (`7979116` + `5d57086`, 2026-12-09 — validation.md's chronicles moved
       to `validation-history.md`, the stale bands table fixed, TODO/CHANGELOG wrapped at 100 cols)
 - [x] **B1 — gate↔flyout defender-policy extraction** (the keystone; measurement-first; high risk —
