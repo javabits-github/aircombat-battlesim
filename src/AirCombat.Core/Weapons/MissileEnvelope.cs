@@ -533,6 +533,12 @@ internal static class MissileEnvelope
         Mix(t.ClMax);
         Mix(t.LethalRadius);
         Mix(t.LaunchRange);
+        // Decision 10 (c): the gate's fly-out now reads the loft profile - a shot beyond a
+        // quarter of the design max range climbs at LoftAngle through the whole burn. Both
+        // the loft angle and the range that sets its threshold are integration-relevant, so
+        // a loft-only mutation must hash differently (the T4.1f stale-entry rule).
+        Mix(t.LoftAngle);
+        Mix(t.MaxRange);
         return h;
     }
 }

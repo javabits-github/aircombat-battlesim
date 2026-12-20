@@ -126,6 +126,19 @@ internal static class MissileIntercept
         var los = toT0 / Math.Max(1.0, toT0.Length);
         var fuseRadius = t.Proximity; // the same fuze boundary the live hit test uses
 
+        // Decision 10 (c): the loft - the gate models the profile the fly-out actually flies.
+        // A shot beyond a quarter of the design max range lofts (the same predicate as the
+        // launch decision, MissileEmployment): it climbs at LoftAngle through the whole burn,
+        // coasts in thin air, then the steer resumes (the terminal dive). The gate and the
+        // fly-out now agree on the profile - the two-body check no longer models a direct
+        // flight the missile never flies. (Measured, bvr-launch-profile-analysis section 8:
+        // the loft-aware envelope is neutral against evading geometries and shorter against
+        // near-stationary ones - the gate's representative defender evades, where the loft's
+        // reach gain exists only against a never-reacting target - so this is a consistency
+        // fix that also retires the loft-and-miss false-positive, not an envelope extension.)
+        var launchRange0 = Math.Max(1.0, toT0.Length);
+        var lofting = t.LoftAngle > 0 && launchRange0 > 0.25 * t.MaxRange;
+
         // --- Missile state: the live missile's initial state (the gate and the fly-out agree) ---
         var v = Math.Max(1.0, launchVel.Length);
         var cap = Math.Max(t.Speed, v); // the same peak the live flight uses
@@ -278,6 +291,20 @@ internal static class MissileIntercept
                 var f = Math.Min(1.0, maxOmega * dt / angleM);
                 mDir = Slerp(mDir, wanted, f, angleM);
                 loadFactor = Math.Min(maxG, (f * angleM / dt) * v / FlightModel.G);
+            }
+
+            // Decision 10 (c): the loft - during the burn the flight path is held at
+            // LoftAngle (the horizontal heading is the steer's, the speed unchanged) -
+            // exactly the live guidance block's overwrite (T2.1c, MissileGuidance). After
+            // the burn the steer resumes and the missile dives onto the target; the climb
+            // bleeds speed via the gravity term and the coast runs in thinner air (less
+            // drag), so the gate sees the same range stretch the fly-out gets.
+            if (lofting && age < t.TotalBurnTime)
+            {
+                var h = new Vec3(mDir.X, mDir.Y, 0);
+                var hLen = h.Length;
+                var hDir = hLen > 1e-6 ? h / hLen : Vec3.FromHeading(0);
+                mDir = hDir * Math.Cos(t.LoftAngle) + new Vec3(0, 0, Math.Sin(t.LoftAngle));
             }
 
             // --- Missile step: the live StepSpeed energy model ---

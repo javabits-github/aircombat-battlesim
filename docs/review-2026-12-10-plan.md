@@ -1022,13 +1022,36 @@ the 100-seed sets are unchanged. See the CHANGELOG.
      missile actually does. (The probe also suggests the 0.25 × MaxRange loft
      threshold sits below where loft pays — forced below ~50 km it overshoots and
      crashes.)
+     **Landed 2026-12-20 (decision 10 (c), Option A — the consistency fix, not the reach
+     extension).** The gate's two-body check now models the loft climb the fly-out flies —
+     the launch decision's own 0.25 × MaxRange predicate + the live guidance block's
+     `LoftAngle` climb override — so the gate and the fly-out agree on the profile and the
+     loft-and-miss false positive retires. The A/B probe through the real memoized gate
+     refutes the reach premise this option was scoped on: the loft-aware envelope is
+     neutral against the evading geometries (head-on 22.3 = 22.3 km, tail-chase 18.9 =
+     18.9, crossing 0.7 = 0.7) and shorter against a near-stationary one (88.9 → 70.7,
+     -18.2 km) — the gate's representative defender evades, where §8's 60–75 km reach gain
+     exists only against a never-reacting target. So the "surprise window" does not
+     materialize as an envelope extension in a gated battle; the landing is the
+     consistency fix + the false-positive retirement, and the defender model stays
+     conservative (evasion from a fixed reaction time). The memo key now mixes `LoftAngle`
+     + `MaxRange` (the T4.1(f) stale-entry rule). Golden unchanged; the subset pins
+     re-derive from the 20-seed found set (the nightly 100-seed pins wait for the epoch
+     boundary). **Follow-up (not this landing): detection-gated defender evasion** — a
+     target at BVR range should not evade until it detects the missile going active (N5
+     already re-timed the live pilot's cue to the seeker turn-on; the gate's
+     *representative* defender still evades from a fixed reaction time, which keeps the
+     envelope conservative). A measurement probe should precede any model change: how
+     often does the representative defender's early evasion bind, and what does gating it
+     on detection do to the envelope + the BVR shot volume?
      The <1 km pure-beam envelope is worth a second look after (a), but it is
      conservative by design and is not a reason to widen the gate now. Affects: the
-     missile energy model (a) + the pilot's employment policy (b) + the envelope's
-     loft accounting (c); the golden moves under any of them. Opened 2026-12-20 with
-     the launch-profile measurement (docs/bvr-launch-profile-analysis.md); the loft
-     follow-up measured the same day (§8); nothing blocks the live plan; candidate
-     units for the next epoch.
+     missile energy model (a) + the pilot's employment policy (b) — both still open, and
+     either moves the golden; the envelope's loft accounting (c) landed 2026-12-20 without
+     moving it. Opened 2026-12-20 with the launch-profile measurement
+     (docs/bvr-launch-profile-analysis.md); the loft follow-up measured the same day (§8)
+     and landed the same day (decision 10 (c)); nothing blocks the live plan; (a) + (b)
+     remain candidate units for the next epoch.
 
 ## Recommended execution order
 

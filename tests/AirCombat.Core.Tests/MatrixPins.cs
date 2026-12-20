@@ -341,13 +341,36 @@ internal static class MatrixPins
                 // (AIM-9X 0.01681, R-27 0.01198, R-73 0.00694 against the 0.1 floor).
                 // Mid-epoch: the pins carry the trips, the bands stay put. Re-derived from
                 // this run's found set (never hand-edited).
+                // Re-derived 2026-12-20 for the loft-consistency fix (decision 10 (c): the
+                // no-escape gate's two-body check now models the loft climb the fly-out
+                // actually flies instead of the direct lead-point flight — the gate and the
+                // fly-out agree on the profile, the loft-and-miss false positive retires, and
+                // the gate refuses some long shots the direct model blessed; the A/B probe
+                // through the real gate shows the loft-aware envelope is neutral against the
+                // evading geometries and shorter against a near-stationary one, so this is a
+                // consistency fix, not an envelope extension; the leg's BVR reshuffles). The
+                // guard set holds on all five entries: the <b>Blue kill rate trips under its
+                // floor</b> (2.15 in [2.544, 3.816] — 43 Blue kills, the lever 3 era's 46),
+                // the <b>AIM-9X stays under its floor</b> (0.01587, 2/126 in [0.04375,
+                // 0.06563]), the <b>R-27 holds over its zero-floor ceiling</b> (0.01258,
+                // 2/159 in [0, 0.00319]), the <b>R-73 stays under its floor</b> (0.00806,
+                // 1/124 in [0.01524, 0.02286]), and the <b>gun trip holds</b> (0.00214,
+                // 31/14481 in [0.00245, 0.00367]). The AIM-120D holds inside its band (0.1092,
+                // 19/174 in [0.08503, 0.12755]; the anchor holds at 0.1092 ≥ 0.1). The
+                // <b>anchor set shrinks four -> three</b>: the convergence-bound TTFK anchor
+                // <b>re-closes</b> (432.1 s in [400, 1200] — the lever 3 era's 375.4 s
+                // under-floor was the reshuffle's; the loft-consistent gate's refused long
+                // shots stretch the first exchange back over the ~280 km closing bound) —
+                // the three known-gap Pk canaries stay put (AIM-9X 0.01587, R-27 0.01258,
+                // R-73 0.00806 against the 0.1 floor). A fifth of the sample — the nightly
+                // run is the authority. Mid-epoch: the pins carry the trips, the bands stay
+                // put. Re-derived from this run's found set (never hand-edited).
                 Guards: ["Blue kill rate", "Pk (AIM-9X)", "Pk (R-27)", "Pk (R-73)", "Pk (gun)"],
                 Anchors:
                 [
                     "Anchor Pk (AIM-9X)",
                     "Anchor Pk (R-27)",
                     "Anchor Pk (R-73)",
-                    "Anchor median time-to-first-kill",
                 ]),
 
             [(PrSubsetSeeds, CanonicalEngagements.SpitfirevBf109.Name)] = new(
@@ -447,19 +470,47 @@ internal static class MatrixPins
                 // 1-6-kill quantities, the scatter in both directions — the nightly run is
                 // the authority. Mid-epoch: the pins carry the trips, the bands stay put.
                 // Re-derived from this run's found set (never hand-edited).
+                // Re-derived 2026-12-20 for the loft-consistency fix (decision 10 (c): the
+                // no-escape gate's two-body check now models the loft climb the fly-out
+                // actually flies — a shot beyond 0.25 × MaxRange climbs at LoftAngle through
+                // the burn, coasts in thin air, then dives — instead of the direct lead-point
+                // flight). The gate and the fly-out now agree on the profile, and the
+                // loft-and-miss false positive retires: the gate no longer blesses a loft
+                // shot whose lofted fly-out overshoots. The A/B probe through the real
+                // memoized gate (bvr-launch-profile-analysis §8) refutes the reach premise —
+                // the loft-aware envelope is neutral against the evading geometries (head-on
+                // 22.3 = 22.3 km, tail-chase 18.9 = 18.9, crossing 0.7 = 0.7) and shorter
+                // against a near-stationary one (88.9 → 70.7, -18.2 km): the gate's
+                // representative defender evades, where the loft's reach gain exists only
+                // against a never-reacting target. So the gate refuses some long shots the
+                // direct model blessed and the leg's BVR reshuffles. The guard set turns over
+                // on two of seven entries — both re-closings: the <b>AIM-120D guard and
+                // anchor re-close</b> (0.13876, 29/209, back inside [0.10928, 0.16392] and
+                // over the 0.1 floor — the N5 era's 0.09722 under-floor was the reshuffle;
+                // refusing the loft shots whose fly-out overshoots lifts the survivors' Pk)
+                // and the <b>R-77 guard re-closes</b> (0.0515, 12/233, inside [0.03619,
+                // 0.05428] — its anchor stays under the 0.1 floor, the known-gap canary).
+                // The five standing trips hold: the <b>Blue kill rate</b> under its floor
+                // (2.6 in [3.528, 5.292] — the reshuffled battles land 52 Blue / 13 Red
+                // kills), the <b>TTFK</b> over its ceiling (529 s in [327.36, 491.04]), the
+                // <b>R-73 falls to zero</b> (0/153 in [0.01032, 0.01548]), the <b>AIM-9X</b>
+                // under its floor (0.05036, 7/139 in [0.05606, 0.08409]), and the <b>gun</b>
+                // under its floor (0.0013, 17/13103 in [0.00227, 0.00341]). The anchor set
+                // shrinks four -> three (the AIM-120D re-closing; the AIM-9X / R-73 / R-77
+                // anchors stay under the 0.1 floor). A fifth of the sample on 0-7-kill
+                // quantities, the scatter in both directions — the nightly run is the
+                // authority. Mid-epoch: the pins carry the trips, the bands stay put.
+                // Re-derived from this run's found set (never hand-edited).
                 Guards:
                 [
                     "Blue kill rate",
                     "Median time-to-first-kill",
-                    "Pk (AIM-120D)",
-                    "Pk (R-77)",
                     "Pk (R-73)",
                     "Pk (AIM-9X)",
                     "Pk (gun)",
                 ],
                 Anchors:
                 [
-                    "Anchor Pk (AIM-120D)",
                     "Anchor Pk (AIM-9X)",
                     "Anchor Pk (R-73)",
                     "Anchor Pk (R-77)",

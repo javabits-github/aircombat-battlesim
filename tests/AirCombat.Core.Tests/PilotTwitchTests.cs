@@ -214,6 +214,26 @@ namespace AirCombat.Core.Tests;
 /// Transitions (0.777 vs 0.83) and target switches (0.058 vs 0.08) measure inside their
 /// ceilings — held. Lead jitter (109,121) stays the loose coarse detector. Re-pinned from
 /// the measurement per the rule (D3's authority).</para>
+/// <para>Re-pinned after the loft-consistency fix (decision 10 (c), 2026-12-20): the
+/// no-escape gate's two-body check now models the loft climb the fly-out actually flies (a
+/// long shot climbs at LoftAngle through the burn, coasts in thin air, then dives) instead
+/// of the direct lead-point flight — gate and fly-out agree on the profile, and the
+/// loft-and-miss false-positive (the gate blessing a shot whose lofted fly-out overshoots)
+/// is gone. The loft-aware envelope is neutral against evading geometries and shorter
+/// against near-stationary ones, so the gate refuses some long-range shots the direct model
+/// blessed; the window's battles reshuffle and every axis moves (seeds 1000-1002, 8k ticks).
+/// CRR 4.32 (−26%), saturation 3.91 (−32%), toggles 4.10 (−9%), transitions 0.816 (+5%),
+/// target switches 0.057 (−2%), lead jitter 182,667, setpoint jitter 3,638 (+8.5%), G-LOC
+/// 0.00. The command channels fall (the reshuffled battles stay at longer range longer —
+/// fewer merge-range reversals) and are <b>held</b> per the N5 precedent. <b>Setpoint jitter
+/// exceeds its ceiling</b> (3,638 vs 3,520) and loosens to the measurement + ~5% (3,820),
+/// the documented F2/F3 precedent. <b>Lead jitter exceeds the loose coarse-detector ceiling</b>
+/// (182,667 vs 137,000) and re-pins per the wag-fix precedent (a measured loosening, documented
+/// cause): the input-side raw arithmetic does not see the pilot's filters — it moves with the
+/// battle geometry, and the loft-consistent envelope reshapes the BVR exposures (the documented
+/// geometry-contamination path); the fine guard (setpoint jitter) is the signal and moves only
+/// +8.5%, so this is geometry, not twitch. G-LOC holds at its true upper bound, 0.0.
+/// Re-pinned from the measurement per the rule (D3's authority).</para>
 /// </summary>
 public class PilotTwitchTests(ITestOutputHelper output)
 {
@@ -263,8 +283,8 @@ public class PilotTwitchTests(ITestOutputHelper output)
         public const double ThrottleAbTogglesPerMin = 4.75; // re-pinned (loosened): N5's commit-phase throttle/AB churn - measured 4.52 (Su-27: 3.84, FL400: 5.85, BVR fix: 5.31, G moderation: 10.60, missile fix: 11.06, P0: 26.27)
         public const double StateTransitionsPerMin = 0.83; // held: the N5 window measures inside (0.777) - the Su-27 re-pin's value (measured 0.786 then)
         public const double TargetSwitchesPerMin = 0.08; // held: the N5 window measures inside, wide (0.058) - the Su-27 re-pin's value (measured 0.079 then)
-        public const double LeadJitterRmsMs = 137_000.0; // held (coarse detector): the N5 window measures 109,121 - inside the documented 37,013-130,441 swing band; the ceiling stays loose by design, it does not track the measurement (the input side is geometry-contaminated - class summary)
-        public const double SetpointJitterRmsMs = 3_520.0; // re-pinned (loosened): N5's reshaped evasions chase a jumpier setpoint - measured 3,352 (Su-27: 3,127, FL400: 3,096, BVR fix: 2,219, G moderation: 5,282, missile fix: 6,491)
+        public const double LeadJitterRmsMs = 192_000.0; // re-pinned (loosened): the loft-consistency reshuffle moves the geometry - measured 182,667, the documented geometry-contamination path (the input-side raw arithmetic does not see the pilot's filters; the gate's loft-consistent envelope reshapes the BVR exposures - fewer long-range shots, longer tGo - and the raw lead arithmetic moves with the geometry, not the pilot's twitch; the fine guard is setpoint jitter, which measures 3,638, +8.5%). The ceiling stays loose by design (the input side is geometry-contaminated - class summary); re-pinned per the wag-fix precedent (measured loosening, documented cause).
+        public const double SetpointJitterRmsMs = 3_820.0; // re-pinned (loosened): the loft-consistency reshuffle chases a jumpier setpoint - measured 3,638 (N5: 3,352, Su-27: 3,127, FL400: 3,096, BVR fix: 2,219, G moderation: 5,282, missile fix: 6,491)
         public const double GlocPer100AircraftMin = 0.0; // re-pinned (tightened): the FL400 G-LOC fix - the saturated-override turn cap + the output chokepoint - eliminates the window's blackouts - measured 0.00 (BVR fix: 0.11, missile fix: 21.11, P0: 54.1). The metric is deterministic, so any blackout is a regression that re-pins deliberately. N5 holds it at 0.00 (the scatter does not reintroduce the blackouts).
     }
 }

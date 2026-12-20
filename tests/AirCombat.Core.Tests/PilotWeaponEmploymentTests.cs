@@ -333,7 +333,7 @@ public class PilotWeaponEmploymentTests
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000),
             new Loadout().WithMissile(MissileTypes.Arh, 4), heading: 0,
             model: ConvModel(radarRange: 100_000, irstRange: 18_000, stealth: true));
-        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 30_000, 8_000), heading: Math.PI / 2);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 27_000, 8_000), heading: Math.PI / 2);
         sim.Aircraft.Add(a); sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
@@ -344,8 +344,10 @@ public class PilotWeaponEmploymentTests
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
         // The jet is already flying silent (the pilot's discipline keeps it so: stealth +
-        // Engage). The target sits 10 km dead ahead - inside the 18 km IRST (side aspect,
-        // high altitude) but outside the visual/IR-lock ranges.
+        // Engage). The target sits 7 km dead ahead - inside the 18 km IRST (side aspect,
+        // high altitude) but outside the 6 km visual range, so the jet must turn its radar
+        // on for a fire-control fix. 7 km also keeps the shot below the ARH's 7.5 km loft
+        // threshold (0.25 x MaxRange), so the envelope check rides the gate's direct profile.
         a.RadarOn = false;
 
         sim.Tick(0.1); // the IRST sees the target; the radar is off

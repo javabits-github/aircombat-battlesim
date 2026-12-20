@@ -91,8 +91,14 @@ decision).
   (the missile's own seeker is not tracking there). An overshooting missile still dies in the
   engagement area (the range rate stays large, the lock holds). The Kalman-tracked seeker
   supplies the target estimate; midcourse datalink and pitbull share the same law. The launch gate's two-body mirror
-  (`MissileKinematics.Intercept`) still flies the coarser lead-point predictor — a
-  deliberate boundary: the gate is a launch filter, not the fly-out. Since F1 the seeker
+  (`MissileKinematics.Intercept`) flies the coarser lead-point predictor, now **loft-aware**
+  (decision 10 (c)): a shot beyond 0.25 × MaxRange integrates the climb at `LoftAngle` through the
+  burn — the profile the fly-out actually flies — so the gate and the fly-out agree on the
+  trajectory, and the loft-and-miss false positive retires. A consistency fix, not an envelope
+  extension: measured through the real gate, the loft-aware envelope is neutral against the
+  evading geometries and shorter against a near-stationary one (the gate's representative
+  defender evades; the loft's reach gain exists only against a never-reacting target). Still a
+  launch filter, not the fly-out: a deliberate boundary. Since F1 the seeker
   is **gimbal-limited**: it tracks only while the target stays within its field-of-regard
   cone (`gimbalLimit`, rad) around the missile's axis — lock loss (a hard break, an
   overshoot) falls through to the midcourse/pitbull/coast fallbacks and re-acquires on
@@ -418,6 +424,37 @@ decision).
   head-on AIM-120D seed 1032 + the SEAD seed 1006 canaries both still pass — the
   fly-outs they pin never moved); the nightly 100-seed pins wait for the epoch
   boundary.
+- **Gate/fly-out loft consistency (decision 10 (c), landed 2026-12-20) — the no-escape
+  two-body check now models the loft climb the fly-out actually flies.** The fly-out lofts
+  (T2.1c: beyond 0.25 × MaxRange it climbs at `LoftAngle` through the burn, coasts in thin
+  air, then dives onto the target), but the no-escape envelope did not model the climb — it
+  integrated a direct lead-point flight the missile never flies, and it refused shots below
+  the 37.5 km loft threshold, so in a gated battle the loft could never fire (gate and
+  fly-out disagreed about loft; the gate won by refusing). `MissileIntercept.Intercept` is
+  now loft-aware — the launch decision's own predicate and the live guidance block's climb
+  override (`MissileGuidance`) — so the gate and the fly-out agree on the profile, and the
+  gate no longer blesses a loft shot whose lofted fly-out overshoots: the loft-and-miss
+  false positive retires. **Measured, honestly: a consistency fix, not an envelope
+  extension.** The A/B probe through the real memoized gate (bvr-launch-profile-analysis
+  §8) refutes the reach premise — the loft-aware envelope is neutral against the evading
+  geometries (head-on 22.3 = 22.3 km, tail-chase 18.9 = 18.9, crossing 0.7 = 0.7) and
+  *shorter* against a near-stationary one (88.9 → 70.7, −18.2 km): the gate's
+  representative defender evades, where the loft's reach gain (§8's 60–75 km) exists only
+  against a never-reacting target. The defender model stays conservative (evasion from a
+  fixed reaction time); detection-gated defender evasion is a documented follow-up
+  (decision 10), measurement-first. The gate consumes **no RNG** — every move is the
+  changed shot set (the loft-consistent gate refuses some long shots the direct model
+  blessed). The golden is unchanged (the loft-consistent gate flips no launch decision in
+  the canonical battle). The subset pins re-derive from the 20-seed found set (F-22: the
+  AIM-120D guard + anchor and the R-77 guard re-close — refusing the overshooting loft
+  shots lifts the survivors' Pk — five standing trips hold; F-16: guards hold, the
+  convergence-bound TTFK anchor re-closes; the nightly 100-seed pins wait for the epoch
+  boundary). The memo key now mixes `LoftAngle` + `MaxRange` (the T4.1(f) stale-entry
+  rule — a loft-only mutation must hash differently). Test fixes: the stealth fixture
+  moves under the built-in ARH's 7.5 km loft threshold, and the twitch window re-pins
+  (lead jitter 137,000 → 192,000, setpoint 3,520 → 3,820 — the geometry-contamination
+  loosening, the wag-fix precedent; measured lead jitter 182,667, setpoint 3,638 on seeds
+  1000–1002).
 - **Decision hysteresis (pilot smoothing P4) — measured, untriggered.** The plan's
   last conditional unit: a target-selection dwell, a `DisengageWarranted` hold, and
   a launch-gate quality low-pass, each gated on the meter showing decision chatter.

@@ -232,6 +232,24 @@ one specific case and is orthogonal to, not a substitute for, the energy fix. It
 hinges on how often targets are non-maneuvering when shot, which this probe does not settle;
 a battle-level measurement would.
 
+**Addendum (2026-12-20, same day — the landing, and the battle-level measurement this
+section left open).** Decision 10 (c) landed as a consistency fix, and the A/B probe through
+the real memoized gate settled the question the verdict above left open. The gate computes
+the no-escape envelope against the defender's *actual* velocity — its representative
+defender evades from a fixed reaction time (`EvadeReactionTime`) — so the loft's reach gain
+(against non-maneuvering targets, above) does not translate into an envelope extension in a
+gated battle. A/B, direct vs loft (`MissileEnvelope.NoEscapeRange`, AIM-120D): head-on
+(closing 400) 22.3 = 22.3 km, tail-chase (fleeing 400) 18.9 = 18.9, crossing 0.7 = 0.7 —
+neutral; near-stationary 88.9 → 70.7 (−18.2 km) — the loft-aware envelope is *shorter* (the
+climb bleeds speed through the gravity term; the energy budget binds). The loft's reach gain
+exists only against a never-reacting target, and the gate never computes the envelope
+against one. So the landing is the gate's two-body check now modeling the loft climb the
+fly-out actually flies — retiring the loft-and-miss false positive (the gate no longer
+blesses a loft shot whose lofted fly-out overshoots) — not an envelope extension. The
+defender model stays conservative; making the gate's representative defender detection-gated
+(evading only after it detects the missile going active) is the natural follow-up, and
+ideally a measurement-first one.
+
 ## Reproduction notes
 
 - Fresh probe: three `ModernBattle` runs (seeds 1/2/3, 25 000 ticks) — gate tally
