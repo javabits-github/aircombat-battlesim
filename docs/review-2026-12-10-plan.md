@@ -971,6 +971,46 @@ the 100-seed sets are unchanged. See the CHANGELOG.
     20-seed aggregate reshuffle-dominated, as N5's was — the nightly 100-seed
     baseline re-confirms at the epoch boundary). Landed in lever 3 (CHANGELOG entry
     follows).
+  10. **BVR launch profile: the missile motor/energy unit, or salvo doctrine (or both)?**
+     *Recommend: motor/energy first, salvo doctrine second; never widen the gate.* The
+     user's observation (2026-12-20: the modern jets go into the merge without firing BVR
+     missiles — it seems like they wait until WVR) is measured, real, and systematic
+     (docs/bvr-launch-profile-analysis.md — a fresh 3-seed `ModernBattle` probe + the
+     no-escape envelope probe, re-measured under the current model): the two-body
+     no-escape envelope collapses to **13–22 km head-on, 8–19 km fleeing, and under 1 km
+     on a pure beam** against the 60–100 km design launch range, so the gate physically
+     refuses BVR shots against a maneuvering defender; `AlreadyEngaged` (the networked
+     deconfliction — one missile per target at a time, `PilotWeaponEmployment.cs:429`)
+     is the largest refusal (the seeds 1–2 `NotCarried` counts are a late-battle
+     spent-rack artifact), suppressing salvos for the missile's whole 30–60 s flight;
+     the measured launch medians are 5–15 km (AIM-120D 5.5–15.0, R-77 9.8–15.5, R-33
+     7.4–22.0, IR 1.7–4.0 km; the ≤37 km tail is the clean head-ons). This re-confirms
+     F1's verdict — *"physics and doctrine, not a gate fault"* (2026-12-15) — under the
+     current model. Two candidate units, neither a gate widening (the standing rule: the
+     gate's coarse scan + early exit "can only shrink the no-escape range, never grow
+     it"; widening wastes missiles, not adds kills):
+     (a) **Missile motor/energy unit — the real lever.** Close the expired-short
+     residual: **31–99% of gate-blessed shots expire short** (the gate/flyout agreement,
+     validation.md; the expired shots' median closest approach 293–977 m) — the same
+     residual behind the nine known-gap canaries (decision 2) that status.md names as
+     "the candidate follow-up that would close the IR/SARH residuals". Once the flyout
+     reaches a maneuvering target, the no-escape gate opens honestly and BVR shots
+     convert — the gate's conservatism becomes justified rather than crippling. Moves
+     every radar missile; re-pins the golden + the matrix; the known-gap set is the
+     evidence the chain moves (the F-22 AIM-9X chronicle — closed at P5, re-opened by
+     the flight-behavior arc — is the precedent).
+     (b) **Salvo doctrine — the volume multiplier.** Relax `AlreadyEngaged` for
+     fire-and-forget ARH so a flight can salvo 2–4 rounds per target (real BVR practice;
+     today one jet fires and the datalinked flight is locked out of that target until
+     the missile resolves). A `Pilot` employment-policy change, not a model change; it
+     raises BVR shot volume immediately, but until (a) lands the extra shots would
+     mostly expire short — so it sequences **after** (a), not instead of it.
+     The <1 km pure-beam envelope is worth a second look after (a), but it is
+     conservative by design and is not a reason to widen the gate now. Affects: the
+     missile energy model (a) + the pilot's employment policy (b); the golden moves
+     under either. Opened 2026-12-20 with the launch-profile measurement
+     (docs/bvr-launch-profile-analysis.md); nothing blocks the live plan; candidate
+     units for the next epoch.
 
 ## Recommended execution order
 
