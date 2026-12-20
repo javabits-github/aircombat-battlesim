@@ -3,6 +3,52 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Gate/fly-out loft consistency — decision 10 (c): the no-escape two-body check
+       now models the loft climb the fly-out actually flies (the loft-and-miss false
+       positive retires)** (2026-12-20, code `63b6c76`). The fly-out lofts (T2.1c: a shot
+       beyond 0.25 × MaxRange from a loft-capable type climbs at `LoftAngle` through the
+       whole burn, coasts in thin air, then dives onto the target), but the no-escape
+       envelope did not model the climb — it integrated a direct lead-point flight the
+       missile never flies, and it refused shots below the 37.5 km loft threshold, so in a
+       gated battle the loft could never fire (gate and fly-out disagreed about loft; the
+       gate won by refusing). `MissileIntercept.Intercept` is now loft-aware — the launch
+       decision's own predicate (`MissileEmployment`: `LoftAngle > 0 && dist > 0.25 *
+       MaxRange`) and the live guidance block's climb override (`MissileGuidance`) — so
+       the gate and the fly-out agree on the profile, and the gate no longer blesses a
+       loft shot whose lofted fly-out overshoots. The memo key now mixes `LoftAngle` +
+       `MaxRange` (the T4.1(f) stale-entry rule — a loft-only mutation must hash
+       differently). **Measured, honestly: a consistency fix, not an envelope extension.**
+       The A/B probe through the real memoized gate (bvr-launch-profile-analysis §8)
+       refutes the reach premise the option was scoped on: the loft-aware envelope is
+       neutral against the evading geometries (head-on 22.3 = 22.3 km, tail-chase 18.9 =
+       18.9, crossing 0.7 = 0.7) and *shorter* against a near-stationary one (88.9 →
+       70.7, −18.2 km) — the gate's representative defender evades (evasion from a fixed
+       reaction time), where the loft's reach gain (§8's 60–75 km) exists only against a
+       never-reacting target. So the "surprise window" does not materialize as an envelope
+       extension in a gated battle; the landing is the consistency fix + the
+       false-positive retirement, and the defender model stays conservative.
+       **Detection-gated defender evasion** — a target at BVR range should not evade until
+       it detects the missile going active (N5 already re-timed the live pilot's cue to the
+       seeker turn-on; the gate's *representative* defender still evades from a fixed
+       reaction time, which keeps the envelope conservative) — is the documented follow-up,
+       measurement-first. The gate consumes **no RNG** — every move is the changed shot set
+       (the loft-consistent gate refuses some long shots the direct model blessed). The
+       golden is unchanged (`b6824b9b…` holds — the loft-consistent gate flips no launch
+       decision in the canonical battle). Everything re-pinned from measurement: the subset
+       pins re-derive from the 20-seed found set (F-22: the AIM-120D guard + anchor and the
+       R-77 guard re-close — refusing the overshooting loft shots lifts the survivors' Pk —
+       five standing trips hold; F-16: guards hold, the convergence-bound TTFK anchor
+       re-closes; the nightly 100-seed pins wait for the epoch boundary), the twitch window
+       re-pins (lead jitter 137,000 → 192,000, setpoint 3,520 → 3,820 — the
+       geometry-contamination loosening, the wag-fix precedent; measured lead jitter
+       182,667, setpoint 3,638 on seeds 1000–1002), and the stealth fixture moves under the
+       built-in ARH's 7.5 km loft threshold (target 10 km → 7 km). Docs come current:
+       status.md (the missile-model gate paragraph + the loft-consistency bullet), the
+       plan's decision 10 (c) → landed + the detection-gated follow-up, and
+       bvr-launch-profile-analysis §8's addendum (the battle-level measurement that settles
+       the verdict's open question). The temp A/B probe test is deleted before commit
+       (report in `/tmp/opencode/loft-gate-probe/report.txt`).
+
 - [x] **The seeker-lock model — lever 3 (decision point 9's terminal-guidance realism
        fix: the seeker's own lock problem replaces the uniform beam starvation)**
        (2026-12-19, code `c556b20`). N5's diagnosis had separated the two conflated
