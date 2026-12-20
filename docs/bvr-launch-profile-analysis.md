@@ -173,6 +173,65 @@ until the flyout reaches:
 motor/energy fix lands — but it is conservative by design and is **not** a reason to widen
 the gate now.
 
+A third option — gate/flyout loft consistency — was measured as a follow-up and added to
+decision 10; §8 records it.
+
+## 8. Follow-up — does loft extend the gate's reach? (measured 2026-12-20)
+
+Decision 10's motor/energy option prompted a narrower question first. The sim **already
+models a loft trajectory** (T2.1c — `MissileGuidance.cs:403`: a long shot climbs at
+`LoftAngle` through the whole burn, coasts in thin air — less drag — then dives onto the
+target once the motor burns out), and the AIM-120D's `LoftAngle` is 0.6 rad (~34°). But the
+launch gate's no-escape envelope (`MissileEnvelope.NoEscapeRange`) does **not** model the
+loft climb, and it refuses shots beyond ~22 km head-on — *below* the 37.5 km loft threshold
+(`0.25 × MaxRange`). So in a gated battle the loft can never fire: the gate refuses the
+shots that would loft, using a model that gives the loft no credit. Is the gate over-refusing?
+
+**Measurement** (a force-launch probe — `LaunchMissile` bypasses the gate — temporary test
+deleted before commit; report in `/tmp/opencode/loft-probe/report.txt`): the AIM-120D is
+launched at a hand-driven target at an identical geometry/seed for loft and direct (the
+launcher's datalink track injected as a perfect contact, so the only variable is the
+`lofting` flag), straight and against a 4 g sustained-break defender, from 30–75 km. The
+fly-out is measured by closest approach against the 25 m swept proximity fuse:
+
+| target | range | direct | loft |
+|---|---|---|---|
+| straight head-on | 40 km | **reaches** (10 m) | overshoots + crashes (1.5 km) |
+| straight head-on | 60 km | misses (50 m) | **reaches** (20 m) |
+| straight head-on | 75 km | misses (30 m) | **reaches** (10 m) |
+| 4 g break | 40 km | near-miss (30 m) | overshoots, fuel exhaustion (3.9 km) |
+| 4 g break | 50 km | misses (2.5 km) | misses (2.2 km) |
+| 4 g break | 60 km | misses (0.37 km) | misses (2.7 km) |
+
+**Findings.**
+
+1. **The loft physics is real.** Against a *non-maneuvering* target a lofted shot
+   out-ranges a direct one — it reaches at 60–75 km where the direct shot misses by 30–60 m.
+   The thin-air climb + terminal dive genuinely stretches the fly-out, exactly as the model
+   intends.
+2. **The loft is blunt, and its threshold looks low.** Forced below ~50 km the loft
+   overshoots and crashes — the missile climbs above the target and cannot come back down
+   onto it in the remaining range. Loft needs vertical room to trade altitude for speed, so
+   it only works from ~60 km out; the natural `0.25 × MaxRange` (37.5 km) threshold is
+   arguably below where loft actually pays. (A tuning observation in its own right.)
+3. **Against a maneuvering defender the loft does not help.** At 40–60 km against the 4 g
+   breaker *both* shots expire short — the direct expires at 30 m–2.5 km, the loft at
+   2.2–3.9 km — and at 50–60 km both sit at the 120 m/s coast floor (fuel exhaustion). Only
+   at 50 km does the loft end up marginally closer than the direct (2.19 vs 2.46 km). The
+   breaker defeats both: the expired-short energy budget (§6's residual) is the binding
+   constraint, not the trajectory shape.
+
+**Verdict — a real but narrow lever, ranked below (a) and (b).** The gate/flyout loft gap is
+genuine (the envelope ignores the climb the fly-out uses), and closing it would let the gate
+bless lofted shots at 60 km+ that reach a *non-maneuvering* target — the "surprise window"
+BVR case (shooting a defender that has not yet reacted). But it does **not** touch the
+expired-short residual that binds against real (maneuvering) defenders: the motor/energy
+unit (a) remains the lever that closes that. So "gate/flyout loft consistency" joins decision
+10 as option (c), ranked below (a) motor/energy and (b) salvo doctrine — it extends reach in
+one specific case and is orthogonal to, not a substitute for, the energy fix. Its value also
+hinges on how often targets are non-maneuvering when shot, which this probe does not settle;
+a battle-level measurement would.
+
 ## Reproduction notes
 
 - Fresh probe: three `ModernBattle` runs (seeds 1/2/3, 25 000 ticks) — gate tally

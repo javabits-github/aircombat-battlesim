@@ -971,10 +971,11 @@ the 100-seed sets are unchanged. See the CHANGELOG.
     20-seed aggregate reshuffle-dominated, as N5's was — the nightly 100-seed
     baseline re-confirms at the epoch boundary). Landed in lever 3 (CHANGELOG entry
     follows).
-  10. **BVR launch profile: the missile motor/energy unit, or salvo doctrine (or both)?**
-     *Recommend: motor/energy first, salvo doctrine second; never widen the gate.* The
-     user's observation (2026-12-20: the modern jets go into the merge without firing BVR
-     missiles — it seems like they wait until WVR) is measured, real, and systematic
+  10. **BVR launch profile: motor/energy unit, salvo doctrine, or loft consistency?**
+     *Recommend: motor/energy first, salvo doctrine second, loft-consistency third;
+     never widen the gate.* The user's observation (2026-12-20: the modern jets go into
+     the merge without firing BVR missiles — it seems like they wait until WVR) is
+     measured, real, and systematic
      (docs/bvr-launch-profile-analysis.md — a fresh 3-seed `ModernBattle` probe + the
      no-escape envelope probe, re-measured under the current model): the two-body
      no-escape envelope collapses to **13–22 km head-on, 8–19 km fleeing, and under 1 km
@@ -986,7 +987,7 @@ the 100-seed sets are unchanged. See the CHANGELOG.
      the measured launch medians are 5–15 km (AIM-120D 5.5–15.0, R-77 9.8–15.5, R-33
      7.4–22.0, IR 1.7–4.0 km; the ≤37 km tail is the clean head-ons). This re-confirms
      F1's verdict — *"physics and doctrine, not a gate fault"* (2026-12-15) — under the
-     current model. Two candidate units, neither a gate widening (the standing rule: the
+     current model. Three candidate units, none a gate widening (the standing rule: the
      gate's coarse scan + early exit "can only shrink the no-escape range, never grow
      it"; widening wastes missiles, not adds kills):
      (a) **Missile motor/energy unit — the real lever.** Close the expired-short
@@ -1005,11 +1006,28 @@ the 100-seed sets are unchanged. See the CHANGELOG.
      the missile resolves). A `Pilot` employment-policy change, not a model change; it
      raises BVR shot volume immediately, but until (a) lands the extra shots would
      mostly expire short — so it sequences **after** (a), not instead of it.
+     (c) **Gate/flyout loft consistency — the narrow reach extension.** The flyout
+     lofts (T2.1c: climbs at `LoftAngle` through the burn, coasts in thin air, then
+     dives onto the target) but the no-escape envelope does not model the climb — and
+     it refuses everything below the 37.5 km loft threshold, so the loft can never
+     fire in a gated battle (gate and flyout disagree about loft; the gate wins by
+     refusing). Measured — force-launch probe, analysis §8: a lofted AIM-120D
+     out-ranges a direct one against a *non-maneuvering* target (reaches at 60–75 km
+     where direct misses by 30–60 m), but against a 4 g breaker both expire short —
+     the energy budget binds, not the trajectory. So (c) is orthogonal to (a): it
+     opens the surprise window — shooting a defender that has not yet reacted — and
+     is not a substitute for the energy fix; it sequences **last**. Nor is it a gate
+     widening in the standing-rule sense: the envelope *under*-predicts a reach the
+     flyout genuinely has, so the fix is to make the two-body check model what the
+     missile actually does. (The probe also suggests the 0.25 × MaxRange loft
+     threshold sits below where loft pays — forced below ~50 km it overshoots and
+     crashes.)
      The <1 km pure-beam envelope is worth a second look after (a), but it is
      conservative by design and is not a reason to widen the gate now. Affects: the
-     missile energy model (a) + the pilot's employment policy (b); the golden moves
-     under either. Opened 2026-12-20 with the launch-profile measurement
-     (docs/bvr-launch-profile-analysis.md); nothing blocks the live plan; candidate
+     missile energy model (a) + the pilot's employment policy (b) + the envelope's
+     loft accounting (c); the golden moves under any of them. Opened 2026-12-20 with
+     the launch-profile measurement (docs/bvr-launch-profile-analysis.md); the loft
+     follow-up measured the same day (§8); nothing blocks the live plan; candidate
      units for the next epoch.
 
 ## Recommended execution order
