@@ -102,20 +102,22 @@ internal static class BattleSummary
     }
 
     /// <summary>
-    /// The closest column, by outcome (the <see cref="Endgame"/> contract): a fuze
-    /// outcome (Hit / Kill / Miss) shows the swept gate distance the Pk roll was tested
-    /// against - the accurate closest approach (the tick-sampled <c>MinDistance</c> can
-    /// miss it: the sampling step is ~100 m at Mach 3). A flyout failure shows the
-    /// closest point over the whole flight (<c>MinDistance</c>) - the record's own
-    /// <c>ClosestApproach</c> is the distance at resolution for those, which for a
-    /// missile that hit terrain far from its target is not "closest". A bomb carries no
-    /// endgame model, so it falls through to the record's value.
+    /// The closest distance the missile got to the target over its whole flight - the
+    /// minimum of the swept fuze gate distance (when a fuze fired; the segment-vs-segment
+    /// test can be closer than the per-tick point sample) and the point-sampled whole-
+    /// flight minimum (<see cref="Endgame.MinDistance"/>). For a flyout failure the
+    /// whole-flight minimum is the answer (the record's <see cref="Shot.ClosestApproach"/>
+    /// is the distance at resolution, which for a terrain impact / expiry far from the
+    /// target is not "closest"). A bomb carries no endgame model, so it falls through to
+    /// the record's value. Never fabricates a value when none was measured.
     /// </summary>
-    private static double? Closest(Shot s) => s.Outcome switch
+    private static double? Closest(Shot s)
     {
-        ShotOutcome.Hit or ShotOutcome.Kill or ShotOutcome.Miss => s.ClosestApproach ?? s.Endgame?.MinDistance,
-        _ => s.Endgame?.MinDistance ?? s.ClosestApproach,
-    };
+        var gate = s.ClosestApproach;
+        var tracked = s.Endgame?.MinDistance;
+        if (gate is { } g && tracked is { } t) return Math.Min(g, t);
+        return tracked ?? gate;
+    }
 
     // --- the gun aggregate ---------------------------------------------------
 

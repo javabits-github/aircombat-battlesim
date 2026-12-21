@@ -68,7 +68,9 @@ public sealed record Shot(
     // SAMs (their gate is the simple range/altitude envelope, not the no-escape model),
     // ARMs (no gate), and gun rounds.
     bool GatePredictedHit,
-    // Closest approach to the target (m) at resolution, or null if there was no live target.
+    // Closest distance the missile got to the target over its whole flight (m): the
+    // minimum of the swept fuze gate distance and the point-sampled whole-flight minimum,
+    // or null when no target distance was ever measured. See ShotRecorder.RecordShot.
     double? ClosestApproach,
     // The target the missile was *designated* against at launch (C5) - the designation an
     // anti-radiation seeker may have re-selected mid-flight (TargetId above is the target

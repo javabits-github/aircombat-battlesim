@@ -115,19 +115,36 @@ internal sealed class ShotRecorder
     /// Record a missile shot's terminal resolution. The target is resolved through the
     /// unified lookup (aircraft or ground unit); a decoy nulls the live target, so the
     /// original launch target is reported when it is gone. The closest approach is the
-    /// given distance (the fuse gate) or, for the other outcomes, the distance to a live
-    /// target (null when there is none). <paramref name="pkAtFuze"/> is F0's instrumentation
-    /// hook: the terminal Pk the fuze roll was tested against, passed by the fuze site for
-    /// the fuze outcomes (Hit / Kill / Miss) - the exact value the roll consumed, so the
-    /// record cannot drift from the physics. Null for the outcomes that never fuze.
-    /// <paramref name="damage"/> is the structural damage (Integrity delta) the hit
-    /// removed, measured by the caller around the lethality call - null when the shot
-    /// damaged nothing (or for a bomb blast that hurt nobody).
+    /// closest distance the missile achieved to the target over its whole flight: the
+    /// minimum of the swept fuze gate distance passed by the fuze site (<paramref
+    /// name="closestApproach"/>, the segment-vs-segment distance the Pk roll was tested
+    /// against — more accurate than a per-tick point sample) and the point-sampled
+    /// whole-flight minimum (<see cref="Missile.MinDistToTarget"/>, tracked every tick the
+    /// target was alive). A flyout failure passes no gate distance, so it falls back to
+    /// the whole-flight minimum — never to the distance at resolution, which for a terrain
+    /// impact / expiry far from the target is not "closest". <paramref name="pkAtFuze"/>
+    /// is F0's instrumentation hook: the terminal Pk the fuze roll was tested against,
+    /// passed by the fuze site for the fuze outcomes (Hit / Kill / Miss) - the exact
+    /// value the roll consumed, so the record cannot drift from the physics. Null for the
+    /// outcomes that never fuze. <paramref name="damage"/> is the structural damage
+    /// (Integrity delta) the hit removed, measured by the caller around the lethality
+    /// call - null when the shot damaged nothing (or for a bomb blast that hurt nobody).
     /// </summary>
     internal void RecordShot(Missile m, ShotOutcome outcome, double? closestApproach, double? pkAtFuze = null, double? damage = null)
     {
         var targetId = m.TargetId ?? m.OriginalTargetId;
         var target = targetId is { } id ? MissileTargets.ById(_sim, id) : null;
+        // The true closest approach over the flight: prefer the tighter of the swept gate
+        // distance (fuze outcomes) and the whole-flight point-sampled minimum. The gate
+        // can be closer than the per-tick sample (a fast missile crosses the fuse between
+        // ticks) and the flight minimum can be closer than the gate tick (the missile may
+        // have been closest on an earlier pass). When neither is known, fall back to the
+        // resolution-time distance to a live target - the last honest measurement.
+        double? closest = closestApproach;
+        if (m.MinDistToTarget is { } min)
+            closest = closest is { } c ? Math.Min(c, min) : min;
+        closest ??= target is { Alive: true } t2 ? (t2.Pos - m.Pos).Length : null;
+
         _sim.ShotRecords.Add(new Shot(
             Time: _sim.Time,
             WeaponName: m.Type.Name,
@@ -138,7 +155,7 @@ internal sealed class ShotRecorder
             Outcome: outcome,
             Decoyed: m.Decoyed,
             GatePredictedHit: m.GatePredictedHit,
-            ClosestApproach: closestApproach ?? (target is { Alive: true } t2 ? (t2.Pos - m.Pos).Length : null),
+            ClosestApproach: closest,
             LaunchTargetId: m.LaunchTargetId,
             Endgame: CaptureEndgame(m, target, outcome, pkAtFuze),
             LaunchRange: m.LaunchRange > 0 ? m.LaunchRange : null,

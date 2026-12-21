@@ -173,7 +173,10 @@ public static class EndgameReport
             {
                 // The geometry behind the rolls: where the missile closed to, what Pk it
                 // was rolled against, what G the defender was pulling, and from what aspect.
-                if (s.ClosestApproach is { } ca) Add(fuzeMiss, s.WeaponName, ca);
+                // The miss distance is the swept fuze gate distance (the Pk roll's geometry) -
+                // prefer the recorded closest approach, falling back to the endgame minimum.
+                var missDist = s.ClosestApproach ?? e.MinDistance;
+                if (missDist is { } ca) Add(fuzeMiss, s.WeaponName, ca);
                 if (e.PkAtFuze is { } pk) Add(fuzePk, s.WeaponName, pk);
                 Add(fuzeG, s.WeaponName, e.TargetPeakG);
                 if (e.Aspect is { } asp)
@@ -183,10 +186,13 @@ public static class EndgameReport
                     else c.Tail++;
                 }
             }
-            else if ((s.Outcome is ShotOutcome.Expired or ShotOutcome.OutOfEnergy) && e.MinDistance is { } md)
+            else if (s.Outcome is ShotOutcome.Expired or ShotOutcome.OutOfEnergy)
             {
                 // How close the missile ever got before it died - the kinematics evidence.
-                Add(expiredClosest, s.WeaponName, md);
+                // Prefer the whole-flight tracked minimum (the true closest point); fall back
+                // to the recorded closest approach for records that predate the tracker.
+                var md = e.MinDistance ?? s.ClosestApproach;
+                if (md is { } closest) Add(expiredClosest, s.WeaponName, closest);
             }
 
             counts[s.WeaponName] = c;
