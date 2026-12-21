@@ -1052,6 +1052,41 @@ the 100-seed sets are unchanged. See the CHANGELOG.
      (docs/bvr-launch-profile-analysis.md); the loft follow-up measured the same day (§8)
      and landed the same day (decision 10 (c)); nothing blocks the live plan; (a) + (b)
      remain candidate units for the next epoch.
+  11. **IIR/IRCCM flare discrimination — the imaging-IR seduction gap (scoped +
+      measured 2026-12-20; deferred behind 10 (a)).** *Recommend: land after the
+      motor/energy unit — the two are complements, not substitutes.* F4's countermeasure
+      discrimination keys on `IsRadarGuided` alone (`ElectronicWarfareSuite.DecoyProbability`):
+      every IR seeker — the AIM-9X's imaging-IR (IIR/IRCCM) seeker included — shares one
+      flare-seduction physics, while the radar side already discriminates (the ARH's chaff
+      ×0.25). Measured (the IIR scope probe — a dose-response factor on the five FPA
+      seekers' seduction, the legacy IR the control; the probe loop ≡ `ValidationMatrix.Run`,
+      its 20-seed found set matching the `MatrixPins` PrSubset pins bit-for-bit; factor 1.0
+      bit-identical to baseline; the full record in validation.md): the harm is **re-lock
+      energy cost, not missile loss** — 93–95% of AIM-9X decoys re-acquire after the 2 s
+      `reacquireDelay`, each a 2 s straight coast on a boost-only motor that bleeds the
+      terminal budget and feeds the expired-short class (AIM-9X's largest loss class).
+      Seduction scaled 1.0 → 0.0: the F-16 leg's AIM-9X Pk 0.016 → 0.074 monotonic (20
+      seeds); at 100 seeds 0.017 → 0.049 (+19 kills, the kill ratio 3.25 → 4.76); the
+      F-22 leg flat (its IR residual isn't decoy-driven); pooled +52%. **The verdict,
+      honestly: a fidelity fix + partial closure, not an anchor closure** — at factor 0 the
+      AIM-9X is still 0.074 < 0.1: the expired-short budget (10 (a)) is the anchor-closer,
+      so this unit sequences *after* (a) and re-pins on top of it. The landing schema, if
+      green-lit: an `imagingIR` bool on `MissileType` + the loader (default false — every
+      unflagged type byte-identical), `Tuning.Countermeasures.IirFlareDiscrimination` (0.3
+      tested — the seduction factor the probe ran) applied to the flagged types' flare
+      branch, `"imagingIR": true` on the five FPA seekers (aim9x, asraam, iris-t, mica-ir,
+      pl10; the legacy aim9b/ir/r3/r35/r73 stay false), the `TuningRegistryTests` pin + an
+      EW-suite unit test, and the full matrix/golden/subset re-derivation (the imaging-IR
+      decoy rolls change — the golden + both cadences re-pin). **The side-finding — a
+      separate data-level decision, not folded into this unit**: the R-73's JSON omits
+      `reacquireDelay` — the loader default 0 = "cannot re-acquire", so every successful
+      R-73 decoy is permanent (the probe: 100% stuck, F-16 leg; 99.3%, F-22 leg — the
+      AIM-9B/R-3 carry the same explicit 0, ASRAAM the same implicit one). Whether the
+      R-73 should re-acquire (and after what delay) is a data question to decide on its own
+      evidence, not a model change. Affects: the EW suite's IR branch + five missile JSONs
+      + the tuning registry; nothing else. Opened 2026-12-20 (the scoping probe, the same
+      day as decision 10's loft follow-up); deferred behind 10 (a); nothing blocks the live
+      plan.
 
 ## Recommended execution order
 

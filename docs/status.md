@@ -140,6 +140,25 @@ decision).
   (Fox 2/3/0) faces the chaff-cloud centroid competition (the cloud's RCS share against
   the target's own aspect-aware RCS, with the active seeker's ECCM discriminating the
   cloud); notch/beam evasion is live (T4.3(d)).
+  **Known gap, scoped + measured (2026-12-20), deferred behind decision 10 (a): the IR
+  side seduces every seeker identically.** F4's discrimination branch keys on
+  `IsRadarGuided` alone — a first-gen seeker and an imaging-IR (IIR/IRCCM) seeker with
+  flare-pattern discrimination share one seduction physics, while the radar side already
+  discriminates (the ARH's chaff ×0.25). Measured (the IIR scope probe — a dose-response
+  factor on the five FPA seekers' seduction, the legacy IR the control; the probe loop is
+  `ValidationMatrix.Run`, its 20-seed found set matching the `MatrixPins` PrSubset pins
+  bit-for-bit): the harm is **re-lock energy cost, not missile loss** — 93–95% of AIM-9X
+  decoys re-acquire after the 2 s `reacquireDelay`, each event a 2 s straight coast on a
+  boost-only motor (the AIM-9X and the R-73: boost 2.0 s, sustain 0) that bleeds the
+  terminal budget and feeds AIM-9X's largest loss class, expired-short. Seduction scaled
+  1.0 → 0.0 lifts the F-16 leg's AIM-9X Pk monotonically 0.016 → 0.074 (20 seeds); at 100
+  seeds 0.017 → 0.049 (+19 kills, the kill ratio 3.25 → 4.76); the F-22 leg is flat (its
+  IR residual isn't decoy-driven); pooled +52%. Even at factor 0 the 0.1 Pk anchors stay
+  open — expired-short dominates, and decision 10 (a) (motor/energy) is the anchor-closer
+  — so the unit is a fidelity fix + partial closure, sequenced after (a). The landing
+  schema (`imagingIR` bool + `Tuning.Countermeasures.IirFlareDiscrimination`, 0.3 tested)
+  + the R-73 `reacquireDelay: 0` side-finding: decision point 11 in the plan; the full
+  record in validation.md.
 
 ## Sensing, EW, weather, damage
 

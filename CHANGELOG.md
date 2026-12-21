@@ -3,6 +3,35 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **IIR/IRCCM flare-discrimination scoping — the imaging-IR seduction gap measured,
+       deferred behind decision 10 (a); decision point 11 opened** (2026-12-20, docs only —
+       the measurement record in `/tmp/opencode/iir-probe/`). F4's countermeasure
+       discrimination keys on `IsRadarGuided` alone (`ElectronicWarfareSuite.DecoyProbability`):
+       every IR seeker — the AIM-9X's imaging-IR (IIR/IRCCM) seeker included — shares one
+       flare-seduction physics, while the radar side already discriminates (the ARH chaff
+       ×0.25). The scope probe measured what imaging-IR discrimination would buy — a
+       dose-response factor on the five FPA seekers' seduction (AIM-9X, ASRAAM, IRIS-T,
+       MICA-IR, PL-10), the legacy IR as the control; the probe loop is `ValidationMatrix.Run`
+       (its 20-seed found set matches the `MatrixPins` PrSubset pins bit-for-bit), factor
+       1.0 bit-identical to baseline. The harm is re-lock energy cost, not missile loss:
+       93–95% of AIM-9X decoys re-acquire after the 2 s `reacquireDelay`, each a 2 s
+       straight coast on a boost-only motor that bleeds the terminal budget and feeds the
+       expired-short class (AIM-9X's largest loss class). Seduction 1.0 → 0.0: the F-16
+       leg's AIM-9X Pk 0.016 → 0.074 monotonic (20 seeds), 0.017 → 0.049 at 100 seeds
+       (+19 kills, the kill ratio 3.25 → 4.76); the F-22 leg flat (its IR residual isn't
+       decoy-driven); pooled +52%. Even at factor 0 the 0.1 Pk anchors stay open —
+       expired-short dominates, and decision 10 (a) (motor/energy) is the anchor-closer —
+       so the unit is a fidelity fix + partial closure, sequenced after (a). The landing
+       schema (`imagingIR` bool on `MissileType` + the loader, default false;
+       `Tuning.Countermeasures.IirFlareDiscrimination` 0.3 tested; the five FPA seekers
+       flagged, the legacy IR not; the registry pin + an EW-suite test; the full
+       matrix/golden/subset re-derivation) + the R-73 `reacquireDelay: 0` side-finding
+       (its JSON omits the field — the loader default 0 = "cannot re-acquire", every decoy
+       permanent; a separate data-level decision, not folded into the unit): decision point
+       11 in the plan; the full record in validation.md + status.md's countermeasures
+       bullet. Docs only — no model change; the probe artifacts reverted, the tree clean,
+       nothing blocks the live plan.
+
 - [x] **Gate/fly-out loft consistency — decision 10 (c): the no-escape two-body check
        now models the loft climb the fly-out actually flies (the loft-and-miss false
        positive retires)** (2026-12-20, code `63b6c76`). The fly-out lofts (T2.1c: a shot

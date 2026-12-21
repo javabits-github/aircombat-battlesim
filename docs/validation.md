@@ -420,6 +420,53 @@ The failing set is the **known gap**, anchor by anchor:
   suppression and multi-site kills both applied; the model's stand-off semantics reach the
   low exchange by never entering the envelope.
 
+A scoping note across the IR anchors — **IIR/IRCCM flare discrimination** (measured
+2026-12-20; deferred behind decision 10 (a); decision point 11 in the plan). F4's
+seduction keys on `IsRadarGuided` only: every IR seeker — the AIM-9X's imaging-IR
+(IIR/IRCCM) seeker included — shares one flare-seduction physics, while the radar side
+already discriminates (the ARH's chaff ×0.25). The scope probe measured what imaging-IR
+discrimination would buy: a factor scaling the seduction of the five FPA seekers (AIM-9X,
+ASRAAM, IRIS-T, MICA-IR, PL-10 — the would-be `imagingIR` set), the legacy IR (R-73 and
+friends) untouched as the control. The probe loop is `ValidationMatrix.Run` — its 20-seed
+found set matches the `MatrixPins` PrSubset pins bit-for-bit (AIM-9X 0.01587, 2/126) —
+and factor 1.0 is bit-identical to the baseline (the hook is a no-op when it should be).
+
+The loss-class picture (100 seeds, the probe's own baseline at the current HEAD — the
+recorded anchor values above predate lever 3 + 10 (c) and re-derive at the epoch
+boundary): the harm is **re-lock energy cost, not missile loss**. The AIM-9X's 2 s
+`reacquireDelay` re-acquires 93–95% of its decoys (F-16 leg 215/226 events, F-22 leg
+285/306); each event is a 2 s straight coast on a boost-only motor (the AIM-9X and the
+R-73: `boostTime` 2.0, `sustainTime` 0.0) — drag bleeds the speed the terminal engagement
+needs, and the re-locked missile expires short (AIM-9X's largest loss class: 424 of 581
+expired on the F-16 leg, 465 of 725 on the F-22 leg). The stuck remainder (4.9–6.9%) is
+the smaller loss — those missiles die where they coast (flight minimum median 888 m /
+868 m). The R-73's decoys never re-acquire (100% stuck on the F-16 leg, 99.3% on the
+F-22 leg) — its JSON omits `reacquireDelay`, the loader default 0 = "cannot re-acquire"
+(the side-finding: a data-level question of its own, decision point 11).
+
+The dose-response (20 seeds/leg — AIM-9X Pk against the seduction factor):
+
+| factor | 1.0 | 0.5 | 0.3 | 0.15 | 0.0 |
+|--------|-----|-----|-----|------|-----|
+| F-16 leg | 0.016 | 0.041 | 0.049 | 0.065 | 0.074 |
+| F-22 leg | 0.050 | 0.030 | 0.045 | 0.049 | 0.045 |
+
+The comparison is internal to the probe — same seeds, same harness, only the factor
+varies. The F-16 leg is monotonic (the AIM-9X decoy events 47 → 26 → 18 → 7 → 0); the
+F-22 leg is flat/noisy — its IR residual isn't decoy-driven. The control confirms the
+hook's selectivity: the R-73's decoy events sit at 41–43 (F-16) / 56–75 (F-22) at every
+factor, including 0.0 — a legacy type the factor must not touch. The decisive 100-seed
+pair (baseline vs 0.3): the F-16 leg's AIM-9X 0.017 → 0.049 (10 → 29 kills of 581/589
+shots — +19 kills, the kill ratio 3.25 → 4.76), the expired-short class shrinking 424 →
+349; the F-22 leg 0.040 → 0.042 (29 → 30 — noise); pooled 0.030 → 0.046 (+52%). The
+radar side moves only by reshuffle (the AIM-120D 0.114 → 0.103 / 0.130 → 0.129 — the
+factor never touches it).
+
+The verdict: **a fidelity fix + partial closure, not an anchor closure** — even at factor
+0 (perfect flare discrimination) the F-16 leg's AIM-9X Pk is 0.074 at 20 seeds, under the
+0.1 floor: the expired-short energy budget (decision 10 (a), the motor/energy unit) is the
+anchor-closer, so the discrimination unit sequences *after* (a) and re-pins on top of it.
+
 C2 closed the two gun anchors it was scoped for: the **WWII gun Pk** (0.00201 → 0.00125 —
 inside the 1/600 ceiling; ~800 rounds/kill, inside the published spread of 7.7 mm ~608
 best case to 30 cal ~4500) and the **F-16 gun** (0.00518 → 0.00317 — inside the 1/200
