@@ -3,6 +3,55 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Missile TVC + oriented airframe envelope — terminal weapon geometry measures the
+       true swept airframe, not a point** (2026-12-26, code `8590cf4`). Three interlocking
+       parts, one batch (`docs/missile-tvc-plan.md` records the TVC landing; the plan's
+       AeroG authority floor + body-pointing stay proposals). **(1) TVC drag exclusion:**
+       `thrustVectoring` — an optional bool on `MissileType` (JSON, default false), loaded
+       by `MissileTypeLoader`, enabled on exactly four files (aim9x, r73, iris-t, pl10);
+       `MissileAero.SustainedLoadFactor` excludes zero-lift drag from the sustained-turn
+       budget only for flagged types during boost (`age < BoostTime`) — vectoring steers
+       motor thrust, so the course correction does not pay the aerodynamic drag penalty;
+       sustain/coast keep the thrust-drag balance, `StepSpeed` keeps its physical drag
+       integration, the instantaneous aero-g cap is untouched. No launch-gate widening
+       (T4.3(a) holds), no guidance/speed changes, unflagged types byte-identical. The
+       AIM-9X's boost window moves 2.0 → 5.0 s in the same landing (data + the plan's
+       published-figures table) — a motor data change with real flight consequences; every
+       measurement includes it. **(2) Oriented envelope geometry:** all 37 aircraft JSONs
+       declare length/wingspan/height; the loader requires the all-or-nothing triple
+       (partial/negative → `InvalidDataException`; all-zero stays the legacy point-target
+       mode). `Aircraft` carries the swept-envelope state (PrevPos + PrevHeading/PrevPitch/
+       PrevRoll/PrevStateValid — `FlightModel` captures the pre-step pose; landed/retired
+       aircraft invalidate it). Terminal fuze/Pk/lethality/closest-approach geometry
+       measures the oriented box swept over the tick at the true `Aircraft.Pos`/`PrevPos`:
+       fixed-pose exact segment-vs-box solve; rotating search = best-first branch-and-bound
+       (Lipschitz + interval + fixed-pose-Hausdorff bounds); cutoff queries return
+       +infinity only for certified rejection, exhausted budget keeps a finite sampled
+       distance, the first-tick endpoint witness preserves known crossings.
+       `Contact.EstimatedPosition` guidance + the launch gate unchanged; `Guns.cs`
+       deliberately unchanged (center-point; the 9–12 m kill / 15 m severe-damage experiment
+       stays separate). Telemetry: `Shot.ClosestApproach` = whole-flight minimum,
+       `Endgame.MissDistanceAtFuze` = the synchronized distance the Pk roll consumed, fuze
+       Miss vs OutOfEnergy/Expired distinguished. `SegmentToBox`'s parallel-face branch now
+       measures |c| − halfExtent (the face, not the mid-plane) — output-identical by
+       construction, the review's honesty follow-up. **(3) Airframe dimension data
+       corrections** (web-sourced review, user-approved): nine fields across eight files —
+       E-3 length 55.5 → 46.6, F-35A height 5.4 → 4.4, F-35C length 17.7 → 15.7 + height
+       5.4 → 4.5, F/A-18F wingspan 11.4 → 13.62, Bf 110 wingspan 18.0 → 16.25, Su-27
+       height 6.4 → 5.92, Su-35 height 6.4 → 5.9, MiG-31 length 21.82 → 22.69. The E-3
+       fix is a canonical no-op (support airframes not fielded); the Bf 110 fix a WWII
+       no-op (guns-only). **Validation, honestly:** the golden moves (`b6824b9b` →
+       `b615bb52` measured — the re-pin waits for the Windows cross-platform check); the
+       20-seed canary subset shows the five documented reds, no new failures; the data
+       corrections move exactly one leg — Fa18FvSurfaceGroup (Red kills 0.75 → 0.9, TTFK
+       875.4 → 817.1 s, ship SAM Pk 0.01027 → 0.01279 — already red, deepened, all three
+       out of band); F22vSu35/F16vMig29/naval byte-identical. Three fast-suite pins went
+       stale with the batch (measured green at HEAD, red now: the ShotRecord damage
+       contract, the twitch ceilings, the defender-policy baseline) — documented, pins
+       untouched, re-derivation at the epoch boundary with Windows confirmation. Fast
+       suite: Core 1268/1271, Terminal 147, Web 90, Frontend.Shared 250, MapGen 37; build
+       0 warnings. Full record: status.md's Validation posture + the commit.
+
 - [x] **IIR/IRCCM flare-discrimination scoping — the imaging-IR seduction gap measured,
        deferred behind decision 10 (a); decision point 11 opened** (2026-12-20, docs only —
        the measurement record in `/tmp/opencode/iir-probe/`). F4's countermeasure
