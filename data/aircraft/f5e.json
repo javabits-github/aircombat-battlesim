@@ -2,6 +2,7 @@
   "name": "F-5E Tiger II",
   "mass": 6500,
   "wingArea": 15.6,
+  "length": 14.45, "wingspan": 8.05, "height": 4.0,
   "cd0": 0.020,
   "kInduced": 0.09,
   "maxThrust": 38000,

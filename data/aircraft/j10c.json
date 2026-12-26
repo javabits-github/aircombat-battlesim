@@ -2,6 +2,7 @@
   "name": "J-10C Vigorous Dragon",
   "mass": 10000,
   "wingArea": 35.0,
+  "length": 16.9, "wingspan": 9.3, "height": 4.8,
   "cd0": 0.021,
   "kInduced": 0.11,
   "maxThrust": 130000,

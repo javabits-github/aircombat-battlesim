@@ -5,8 +5,12 @@ AIM-9?* — following the aircraft-TVC assessment, which concluded the airframe 
 needs a new post-stall regime (a project), while the missile side is mostly already
 modeled **as data**. This plan scopes what is actually missing: the **low-q authority
 floor** (nozzle momentum, q-independent) and **body-pointing** (the nose decoupled from
-the flight path). Units V1–V3, one parked sibling. **It is a proposal — no unit is
-started. Decisions Q1–Q4 are open** (Q1/Q2 shape and size V1; Q3 gates V2).
+the flight path). Units V1–V3, one parked sibling. **The 2026-12-21 update lands only
+the boost-phase course-adjustment drag exclusion and its `thrustVectoring` data flag;
+V1's low-q authority floor and V2/V3 remain proposals.** Q1–Q3 are open; Q4 is superseded.
+The 2026-12-23 companion lands the separate oriented true-airframe terminal-envelope
+geometry; it does not extend TVC, guidance, speed, the launch gate, guns, or the earlier
+9–12 m kill / 15 m severe-damage experiment.
 
 ## What is already modeled (the baseline)
 
@@ -15,7 +19,7 @@ they *include* thrust vectoring without the model knowing it:
 
 | type | maxTurnG | gimbal/aspect cone | seeker range | motor |
 |---|---|---|---|---|
-| AIM-9X (TVC) | **50 g** | **1.6 rad ≈ 92°** | 6 km | boost-only, 2 s |
+| AIM-9X (TVC) | **50 g** | **1.6 rad ≈ 92°** | 6 km | boost-only, 5 s |
 | R-73 (TVC) | 40 g | 1.31 rad ≈ 75° | 5 km | boost-only, 2 s |
 | IRIS-T (TVC) | 60 g | 1.8 rad ≈ 103° | 6 km | boost-only, 2 s |
 | PL-10 (TVC) | 60 g | 1.5 rad ≈ 86° | 5 km | boost-only, 2 s |
@@ -34,7 +38,8 @@ Carrier facts (loadout data): AIM-9X on six Blue types (F-15EX, F-16, F-22, F-35
 FA-18F); R-73 on six Red types (MiG-29, MiG-35, Su-27, Su-30SM, Su-34, Su-35); IRIS-T
 on Gripen; PL-10 on J-10C/J-20 (the last two not fielded in `ModernBattle`). All four
 TVC types declare the energy-model fields (`HasEnergyModel` true) and all are
-boost-only motors (`sustainThrust: 0`, 2 s total burn). MICA-IR, ASRAAM and AIM-9B are
+boost-only motors (`sustainThrust: 0`): AIM-9X has a 5 s boost, the other three 2 s.
+MICA-IR, ASRAAM and AIM-9B are
 fin-only — the flag stays false for them.
 
 ## The two gaps (the physics)
@@ -48,10 +53,12 @@ seconds, which is precisely the extreme-HOBS bend window (a 92° launch must ben
 right after boost). The honest shape is **burn-gated**: after burnout (age > total burn
 time) thrust is zero, so there is no vectoring authority — fins only, and the model's
 coast regime (the 1 g sustained floor + the instantaneous aero cap) is already correct
-for that. The floor therefore lives in exactly one place — `MissileAero.AeroG` — and
-propagates honestly to its three consumers: `Steer`'s turn cap
-(MissileGuidance.cs:685), the gate's two-body check (MissileIntercept.cs:147) and the
-gate's scan (MissileIntercept.cs:262).
+for that. **Not landed:** the AeroG floor and the gate propagation described here are
+future V1 work. The 2026-12-21 landing changes only `SustainedLoadFactor`'s boost-phase
+course-adjustment budget; it does not add an AeroG floor or alter the launch gate.
+The floor therefore would live in exactly one place — `MissileAero.AeroG` — and propagate
+to its three consumers: `Steer`'s turn cap (MissileGuidance.cs:685), the gate's two-body
+check (MissileIntercept.cs:147) and the gate's scan (MissileIntercept.cs:262).
 
 **Gap 2 — body-pointing.** The seeker's gimbal test rides the **velocity axis** (the
 flight path). A real TVC missile points its *nose* at the target independently of its
@@ -69,7 +76,8 @@ initial bend), but it is a guidance-law change — gated on measurement (V3, Q3)
 
 - `thrustVectoring` (bool, default false) on `MissileTypeFile`/`MissileType`, loaded by
   `MissileTypeLoader` — the `isBomb`/`isAntiRadiation` precedent (optional bool,
-  exempt-field style). Set true on exactly four files: `aim9x`, `r73`, `iris-t`, `pl10`.
+  exempt-field style). **The flag landed 2026-12-21** on exactly four files: `aim9x`,
+  `r73`, `iris-t`, `pl10`; the low-q authority floor below remains open.
 - One constant: the nozzle deflection. **Q1 (shape):** (a) a bool flag + one
   `Tuning.Guidance.TvcDeflectionDeg` constant — recommended, because the deflection is
   a vendor-claim band (~10–20°, never published per type), so one honest knob beats
@@ -82,16 +90,18 @@ initial bend), but it is a guidance-law change — gated on measurement (V3, Q3)
   the vendor claims. Label it honestly: *reasoned, not measured* (there is no
   published per-type figure to anchor; the lever-3 precedent — constants confirmed by
   measurement — has nothing to confirm here).
-- `SustainedLoadFactor` stays unchanged (**Q4**): the thrust-drag balance already
-  counts motor thrust during boost, and coast has no thrust (fins only — the 1 g floor
-  is right). The floor is an *instantaneous-authority* concept.
-- No RNG, no state — deterministic by construction. Unflagged types are
-  byte-identical: the WWII and Cold-War legs are unchanged **by structure**, not by
-  luck (no TVC type exists in those eras; the flag is opt-in, default false).
-- Tests: the `AeroG` floor facts (flagged/unflagged × in-burn/out-of-burn × the
-  altitude/speed shape — the floor binds only at low q), the gate propagation (a HOBS
-  two-body check now sees the higher authority), the loader round-trip, and the
-  data-file pins. Cross-ref: `SeekerLock.cs`'s header calls AeroG's q-scaling "already
+- `SustainedLoadFactor`: **landed 2026-12-21** — for a `thrustVectoring` type during
+  boost only, `drag0` is zero in the course-adjustment balance. Sustain/coast keep the
+  thrust-drag balance, and `StepSpeed` is unchanged. This supersedes the original Q4
+  assumption that the balance needed no change.
+- No RNG, no state — deterministic by construction. The TVC unit alone leaves unflagged
+  types' steering and energy behavior byte-identical; the separate 2026-12-23
+  oriented-envelope companion still changes terminal geometry for every shipped airframe.
+- **Future V1 tests (not yet implemented):** the `AeroG` floor facts (flagged/unflagged ×
+  in-burn/out-of-burn × the altitude/speed shape — the floor binds only at low q) and the
+  gate propagation (a HOBS two-body check would see the higher authority). The landed
+  2026-12-21 tests cover the sustained-budget exclusion, loader round-trip, and data-file
+  pins. Cross-ref: `SeekerLock.cs`'s header calls AeroG's q-scaling "already
   honest" — V1 revisits exactly that sentence (lever 3 deliberately left authority
   alone; this is the authority-side sibling, and decision point 9 is not re-opened:
   the Doppler gate is orthogonal to propulsion).
@@ -123,8 +133,10 @@ weapons unit: parked until WVR becomes the validation target.
 
 ## Validation economics
 
-- **WWII leg: byte-identical** (guns only, no missiles). **Cold-War legs:
-  byte-identical** (AIM-9B/AIM-7B/AIM-4C/R-3/R-5 — none flagged).
+- **WWII leg: byte-identical** (guns only, no missiles, and gun geometry is unchanged).
+  **The TVC flag alone leaves the Cold-War legs byte-identical** (AIM-9B/AIM-7B/AIM-4C/
+  R-3/R-5 — none flagged); the oriented-envelope companion is measured separately rather
+  than assumed neutral.
 - **Golden moves** (`DeterminismTests.RunCanonical` runs `Scenarios.ModernBattle`,
   which fields AIM-9X on six Blue types and R-73 on six Red; the 2026-12-19 run fired
   14 AIM-9X + 12 R-73 shots) → re-pin from measurement, never hand-blessed.
@@ -139,10 +151,11 @@ weapons unit: parked until WVR becomes the validation target.
   becoming genuinely lethal in the merge — which is precisely the regime the canonical
   matrix under-represents. The honest report is the N5/lever-3 pattern ("the mechanism
   moves, the aggregate is reshuffle-dominated") with a bigger golden move.
-- **Couplings:** the gate's two-body check sees the higher authority (more extreme-HOBS
-  launches pass — measured in V3); lever 3's notch is untouched (orthogonal: the
-  Doppler gate is the seeker's *radar* physics, TVC is propulsion); the T4.3(a)
-  launch-gate boundary is untouched.
+- **Future V1 coupling (not current behavior):** the gate's two-body check would see the
+  higher authority (more extreme-HOBS launches could pass — to be measured in V3). The
+  landed drag-budget change leaves the gate untouched; lever 3's notch is untouched
+  (orthogonal: the Doppler gate is the seeker's *radar* physics, TVC is propulsion); the
+  T4.3(a) launch-gate boundary is untouched.
 - **Re-pin discipline:** mid-epoch → the 20-seed subset pins re-derive for the units
   that move the model; the nightly 100-seed pins wait for the epoch boundary.
   `docs/status.md` updates in the same commit as the landing unit (the knob entry +
@@ -156,8 +169,9 @@ weapons unit: parked until WVR becomes the validation target.
   not measured*.
 - **Q3 — V2 go/no-go.** After V3: does slip-angle seeker loss actually show up on
   measured HOBS shots? No measurement → V2 parked.
-- **Q4 — `SustainedLoadFactor` unchanged.** Recorded for completeness (the thrust
-  balance covers boost; coast has no thrust).
+- **Q4 — superseded by the 2026-12-21 landing.** Boost-phase TVC course adjustments
+  now exclude zero-lift drag from `SustainedLoadFactor`; sustain/coast and `StepSpeed`
+  are unchanged. Q1–Q3 remain the open V1/V2 decisions.
 
 ## Sequencing
 

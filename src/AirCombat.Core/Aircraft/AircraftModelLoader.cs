@@ -9,8 +9,8 @@ namespace AirCombat.Core.Air;
 /// without recompiling - the same data-driven approach as maps. Example:
 /// <code>
 /// {
-///   "name": "Fencer", "mass": 9500, "wingArea": 42, "cd0": 0.02, "kInduced": 0.10,
-///   "role": "fighter",
+///   "name": "Fencer", "mass": 9500, "wingArea": 42, "length": 15, "wingspan": 11, "height": 4,
+///   "cd0": 0.02, "kInduced": 0.10, "role": "fighter",
 ///   "clAlpha": 6.0, "stallAoA": 0.35,
 ///   "maxThrust": 115000, "militaryThrust": 70000, "maxG": 8, "maxSpeed": 590,
 ///   "stallSpeed": 130, "fuelCapacity": 3200, "tsfc": 0.43, "fuelReserve": 400,
@@ -31,6 +31,12 @@ public sealed class AircraftModelFile
     public double Mass { get; set; }
     /// <summary>Wing reference area in m^2.</summary>
     public double WingArea { get; set; }
+    /// <summary>Overall nose-to-tail length in m; all three envelope dimensions are declared together.</summary>
+    public double Length { get; set; }
+    /// <summary>Tip-to-tip wingspan in m; all three envelope dimensions are declared together.</summary>
+    public double Wingspan { get; set; }
+    /// <summary>Overall vertical height in m; all three envelope dimensions are declared together.</summary>
+    public double Height { get; set; }
     /// <summary>Parasitic drag coefficient (Cd0).</summary>
     public double Cd0 { get; set; }
     /// <summary>Induced drag factor (k). Drag = q*S*(Cd0 + k*n^2).</summary>
@@ -144,6 +150,14 @@ public sealed class AircraftModelFile
             throw new InvalidDataException($"Aircraft '{Name}': mass must be positive (got {Mass}).");
         if (WingArea <= 0)
             throw new InvalidDataException($"Aircraft '{Name}': wingArea must be positive (got {WingArea}).");
+        // The terminal geometry has a deliberate legacy mode: all three dimensions are
+        // zero means a center-point target. A physical envelope must declare the complete
+        // triple; a partial or negative triple would silently change the hit geometry.
+        if (Length < 0 || Wingspan < 0 || Height < 0)
+            throw new InvalidDataException($"Aircraft '{Name}': length/wingspan/height must be non-negative.");
+        var dimensionCount = (Length != 0 ? 1 : 0) + (Wingspan != 0 ? 1 : 0) + (Height != 0 ? 1 : 0);
+        if (dimensionCount is > 0 and < 3)
+            throw new InvalidDataException($"Aircraft '{Name}': declare length, wingspan, and height together (or all three zero for the legacy point target).");
         if (MaxThrust <= 0)
             throw new InvalidDataException($"Aircraft '{Name}': maxThrust must be positive (got {MaxThrust}).");
         if (MaxSpeed <= 0)
@@ -270,6 +284,9 @@ public sealed class AircraftModelFile
             Name = Name,
             Mass = Mass,
             WingArea = WingArea,
+            Length = Length,
+            Wingspan = Wingspan,
+            Height = Height,
             Cd0 = Cd0,
             KInduced = KInduced,
             ClAlpha = ClAlpha,

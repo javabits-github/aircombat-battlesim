@@ -20,11 +20,12 @@
   "launchMass": 85,
   "propellantMass": 48,
   "boostThrust": 24000.0,
-  "boostTime": 2.0,
+  "boostTime": 5.0,
   "sustainThrust": 0.0,
   "sustainTime": 0.0,
   "referenceArea": 0.021,
   "cd0": 0.15,
   "clMax": 4.0,
-  "loftAngle": 0.0
+  "loftAngle": 0.0,
+  "thrustVectoring": true
 }

@@ -315,6 +315,15 @@ public sealed class MissileType
     /// </summary>
     public double LoftAngle { get; init; }
 
+    /// <summary>
+    /// Whether this missile steers its thrust vector as well as its aerodynamic surfaces.
+    /// During boost, TVC course adjustments do not subtract zero-lift drag from the
+    /// sustained-turn budget (see <see cref="MissileAero.SustainedLoadFactor"/>).
+    /// Optional in JSON and false by default; this does not alter speed integration or
+    /// the instantaneous aero-g limit.
+    /// </summary>
+    public bool ThrustVectoring { get; init; }
+
     /// <summary>Total propellant burn time (boost + sustain, seconds).</summary>
     public double TotalBurnTime => BoostTime + SustainTime;
 }
@@ -638,9 +647,11 @@ public sealed class Missile : IEntity
     public double TargetG { get; set; } = 1.0;
 
     /// <summary>
-    /// The closest point-to-point approach to the target over the flight (m) - the
-    /// tick-sampled minimum the endgame instrumentation (F0) reports via the shot record's
-    /// <see cref="Endgame"/>. Updated every tick the target is alive; diagnostic only (it
+    /// The per-tick closest approach to the target over the flight (m), reported by the
+    /// endgame instrumentation (F0) via the shot record's <see cref="Endgame"/>. A
+    /// dimensional aircraft uses the swept oriented-surface distance (certified synchronized
+    /// geometry while it rotates); a zero-dimension synthetic model retains the legacy
+    /// point-to-point minimum. Updated every tick the target is alive; diagnostic only (it
     /// never feeds back into the guidance or flight logic, and never touches the RNG).
     /// Null until the missile has had a live target to approach; bombs (which bypass the
     /// guidance loop) never set it.

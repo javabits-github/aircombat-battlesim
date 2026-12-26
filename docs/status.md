@@ -9,7 +9,7 @@
 >
 > **Update rule (the plan's definition of done):** a unit that moves the model, an anchor,
 > a knob, or a decision updates this page in the same commit.
-> Last updated: 2026-12-16 — created by J3; updated by E4 (versioning), E1 (release
+> Last updated: 2026-12-26 — created by J3; updated by E4 (versioning), E1 (release
 > binaries + tool), J5 (CI cadences), J4 (CI legs; decision 3 adopted), F5 (the
 > Phase 5 epoch boundary; decision 2 resolved), I1 (subsystem damage — the Track I
 > epoch), I2 (armed, damageable ships; decision 6 resolved), I3 (IFF / ROE /
@@ -45,7 +45,10 @@
 > the BFM maneuver's turn command rides the G-tolerance cap; the mission-kill record follows
 > the outcome kind — a pilot/flight-controls loss is a Hit, not a credited Kill;
 > behavior-changing — the golden re-pinned to `a4591039…` and both cadences' pins re-derived
-> mid-epoch from measurement).
+> mid-epoch from measurement), and the TVC + oriented-envelope batch (boost-phase TVC drag
+> exclusion on the four IR types, oriented airframe envelopes for missile fuze/Pk/closest-
+> approach geometry, and the airframe dimension data corrections; golden measured at
+> `b615bb52…` — the re-pin pending Windows verification).
 
 ## What this is
 
@@ -110,7 +113,10 @@ decision).
   head-on/tail wins bit-identical) and bounded by the missile's **energy-aware turn
   budget** (the thrust-drag balance g, `MissileAero.SustainedLoadFactor` — a sustained
   commitment the energy state can pay for; the PN terminal dash keeps the instantaneous
-  aero-g cap). The three bias constants are new model values in `Tuning.Guidance`
+  aero-g cap). For TVC types (`thrustVectoring`: AIM-9X, R-73, IRIS-T, PL-10), boost-phase
+  course adjustments exclude zero-lift drag from this turn-budget balance; sustain/coast
+  retain the drag balance and `StepSpeed` keeps its physical drag integration. The three
+  bias constants are new model values in `Tuning.Guidance`
   (pinned; editing one re-runs the validation matrix + re-pins the golden). Since the
   acquisition-transient fix the seeker's track **never starts cold when the fire-control
   picture can seed it**: the midcourse handoff seeds the reacquired track from the last fresh
@@ -130,8 +136,12 @@ decision).
   (`exp(−0.14·max(0, g − 2))` — 1.0 at ≤ 2 g, 0.57 at 6 g, 0.38 at 9 g); a fuze draw
   inside the lethal radius is a kill, not a wound; IR gets a rear-aspect boost; the
   proximity-fuze arming delay (`fuzeArmTime`, default 0 = armed at launch) gates the fuze
-  draw. Guns use marginal-hit damage: full inside the 8 m lethal radius, tapering linearly
-  to zero at the 20 m sweep edge.
+  draw. Missile fuze, Pk, and closest-approach geometry uses each shipped airframe's
+  oriented `length` × `wingspan` × `height` envelope at the true `Aircraft.Pos`/`PrevPos`,
+  swept over the tick. Synthetic models without the complete dimension triple retain the
+  legacy center-point path; guidance estimates and the launch gate do not change. Guns use
+  marginal-hit damage: full inside the 8 m lethal radius, tapering linearly to zero at the
+  20 m sweep edge, with their existing center-point `PointToSegment` geometry unchanged.
 - **Countermeasures.** Consumable flares/chaff per loadout, dispensed by the EW suite.
   Since F4 a burst is **per-seeker-type discrimination**, not a flat probability: an IR
   seeker (Fox 1) is seduced by flares — aspect (flares favor the rear hemisphere) ×
@@ -1497,6 +1507,32 @@ seeds where HEAD fired 18 — the no-escape envelope collapses below the 500 m a
 so the assertion now accepts missile-specific evidence in either shape (a never-fired Pk
 check or a dead-weapon guard); the mutated matrix still fails 7 checks, so the harness still
 detects the regression. The full record: validation-history.md's residual-G-LOC section.
+
+The airframe envelope data corrections (2026-12-26) complete the TVC + oriented-envelope
+batch: nine dimension fixes across eight airframe JSONs, each measured against the
+published specs — E-3 length 55.5 → 46.6 (the 8.9 m over-long), F-35A height 5.4 → 4.4,
+F-35C length 17.7 → 15.7 + height 5.4 → 4.5, F/A-18F wingspan 11.4 → 13.62, Bf 110
+wingspan 18.0 → 16.25, Su-27 height 6.4 → 5.92, Su-35 height 6.4 → 5.9, MiG-31 length
+21.82 → 22.69 (the file's own wingspan 13.43 + height 6.15 already matched the 22.6
+cluster's sources — a transcription slip). They feed the oriented-envelope fuze/Pk/
+closest-approach geometry, so the model moves — and the shipped catalog reloads clean
+(`AircraftDataTests` + `JsonLoadingTests`, 91/91). **The post-fix canary subset (20 seeds):
+the same five documented reds, no new failures.** The golden's measured hash stands
+(`b615bb52…` — ModernBattle fields the F-35C/A + F/A-18F, yet no shot outcome flips in that
+battle), and the F22vSu35 (the Su-35 height), F16vMig29, and naval-canary legs are
+byte-identical pre/post (seed 1000 still yields 0 Blue losses — the corrected envelope buys
+no genuine kill there). One leg moved: **Fa18FvSurfaceGroup**, on the wingspan fix — the
+wider Super Hornet box gives the ship SAMs more to hit: Red kill rate 0.75 → 0.9
+kills/battle, median TTFK 875.4 → 817.1 s, ship SAM Pk 0.01027 → 0.01279 (15/1460 →
+18/1407 shots) — the leg was already red pre-fix and all three values stay out of band
+([2.448, 3.672] / [321.44, 482.16] / [0.03767, 0.05651]): the fix deepens an existing red,
+it opens no new one. The E-3 fix is a no-op for the canonical scenarios (support airframes
+are not fielded — the standing golden-preserving argument holds); the Bf 110 fix is a no-op
+for the WWII leg (guns-only — the guns keep the center-point geometry the unit deliberately
+left alone). The fast suite is unchanged (Core 1268/1271 — the same three known stale reds;
+the new interior-face regression test lifts the total to 1271). **The golden re-pin + the
+matrix/defender/twitch re-derivations stay blocked on the Windows cross-platform check (the
+golden-windows leg); the pins stand untouched.**
 
 ## Tuning knobs (`Tuning.cs`)
 

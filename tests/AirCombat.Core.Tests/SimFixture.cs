@@ -38,9 +38,11 @@ public static class SimFixture
     /// </summary>
     public static AircraftModel ConvModel(double radarRange = 45_000, double rcs = 1.0,
         double jammerRange = 0, bool dataLink = true, double irstRange = 0, bool stealth = false,
-        double jammerPower = 0, double militaryThrust = 70_000, double maxThrust = 115_000) => new()
+        double jammerPower = 0, double militaryThrust = 70_000, double maxThrust = 115_000,
+        double length = 0, double wingspan = 0, double height = 0) => new()
     {
         Name = "Conv", Mass = 9500, WingArea = 42, Cd0 = 0.020, KInduced = 0.10,
+        Length = length, Wingspan = wingspan, Height = height,
         MaxThrust = maxThrust, MilitaryThrust = militaryThrust, MaxG = 8, MaxSpeed = 590,
         StallSpeed = 130, FuelCapacity = 3200, Tsfc = 0.4288, FuelReserve = 400,
         MaxAltitude = 16_000, RadarRange = radarRange, VisualRange = 6_000,
@@ -85,6 +87,14 @@ public static class SimFixture
         Model = model ?? ConvModel(),
         Loadout = loadout ?? new Loadout(),
         Pos = pos,
+        PrevPos = pos,
+        PrevHeading = heading,
+        PrevPitch = 0,
+        PrevRoll = 0,
+        // A synthetic aircraft has no captured flight step. Keep the previous-state
+        // fields at the current pose, but mark them invalid so weapon geometry uses
+        // the current envelope rather than inventing a swept path.
+        PrevStateValid = false,
         Heading = heading,
         Speed = 300,
         Fuel = fuel,

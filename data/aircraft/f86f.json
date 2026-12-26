@@ -2,6 +2,7 @@
   "name": "F-86F Sabre",
   "mass": 6500,
   "wingArea": 23.0,
+  "length": 11.4, "wingspan": 11.3, "height": 4.0,
   "cd0": 0.022,
   "kInduced": 0.08,
   "maxThrust": 26000,

@@ -2,6 +2,7 @@
   "name": "MiG-31 Foxhound",
   "mass": 24000,
   "wingArea": 62.8,
+  "length": 22.69, "wingspan": 13.43, "height": 6.15,
   "cd0": 0.024,
   "kInduced": 0.11,
   "maxThrust": 274000,

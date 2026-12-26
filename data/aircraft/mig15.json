@@ -2,6 +2,7 @@
   "name": "MiG-15bis",
   "mass": 6500,
   "wingArea": 23.0,
+  "length": 10.7, "wingspan": 10.1, "height": 3.8,
   "cd0": 0.025,
   "kInduced": 0.09,
   "maxThrust": 26500,

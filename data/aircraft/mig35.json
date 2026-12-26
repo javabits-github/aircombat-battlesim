@@ -2,6 +2,7 @@
   "name": "MiG-35 Fulcrum-E",
   "mass": 12000,
   "wingArea": 33.0,
+  "length": 17.4, "wingspan": 12.0, "height": 4.8,
   "cd0": 0.021,
   "kInduced": 0.11,
   "maxThrust": 250000,

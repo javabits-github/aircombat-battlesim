@@ -2,6 +2,7 @@
   "name": "Rafale C",
   "mass": 13000,
   "wingArea": 42.7,
+  "length": 15.27, "wingspan": 10.9, "height": 5.3,
   "cd0": 0.020,
   "kInduced": 0.11,
   "maxThrust": 250000,

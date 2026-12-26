@@ -2,6 +2,7 @@
   "name": "Gripen E",
   "mass": 8000,
   "wingArea": 30.0,
+  "length": 15.35, "wingspan": 8.6, "height": 4.5,
   "cd0": 0.021,
   "kInduced": 0.12,
   "maxThrust": 120000,

@@ -2,6 +2,7 @@
   "name": "Bf 110 C-4",
   "mass": 5800,
   "wingArea": 52.3,
+  "length": 12.0, "wingspan": 16.25, "height": 4.0,
   "cd0": 0.0115,
   "kInduced": 0.086,
   "maxThrust": 9337,

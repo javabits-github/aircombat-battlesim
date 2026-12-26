@@ -2,6 +2,7 @@
   "name": "MiG-21bis",
   "mass": 7500,
   "wingArea": 15.4,
+  "length": 14.7, "wingspan": 7.15, "height": 4.1,
   "cd0": 0.022,
   "kInduced": 0.10,
   "maxThrust": 75000,

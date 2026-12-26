@@ -2,6 +2,7 @@
   "name": "Su-15",
   "mass": 8000,
   "wingArea": 30.0,
+  "length": 19.0, "wingspan": 10.5, "height": 5.0,
   "cd0": 0.025,
   "kInduced": 0.10,
   "maxThrust": 120000,

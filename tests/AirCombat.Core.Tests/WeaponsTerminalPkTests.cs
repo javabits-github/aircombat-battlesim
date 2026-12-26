@@ -84,6 +84,337 @@ public class WeaponsTerminalPkTests
         Assert.Equal(MissileState.Dead, m.State);
     }
 
+    // --- Oriented aircraft terminal geometry -------------------------------------
+
+    /// <summary>
+    /// A direct, legacy-speed missile whose segment passes 2 m above the dimensional
+    /// target's top face. The target center is 3 m from that segment, while the oriented
+    /// surface is 2 m away; the seeker range is zero so this fixture isolates terminal
+    /// geometry from guidance.
+    /// </summary>
+    private static (BattleSimulation sim, Aircraft target, Missile missile) SurfacePair(
+        double proximity, double pk, double maxRange = 28_000,
+        double wingspan = 6, double height = 2)
+    {
+        var sim = NewSim();
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 20_000, 8_000),
+            model: ConvModel(length: 10, wingspan: wingspan, height: height));
+        target.PrevPos = target.Pos; // a directly stepped aircraft has no prior attitude
+        sim.Aircraft.Add(target);
+
+        var type = new MissileType
+        {
+            Name = "SurfaceTest", FoxNumber = 3, IsRadarGuided = true,
+            Speed = 700, MaxRange = maxRange, LaunchRange = 8_000, LockRange = 4_000,
+            MaxAspect = 1.2, MaxTurnG = 45, Pk = pk, Proximity = proximity, LethalRadius = 4,
+            SeekerRange = 0, SeekerError = 0, WarheadClass = WarheadClass.Fragmentation,
+        };
+        var m = new Missile(sim.NextId())
+        {
+            Type = type,
+            LauncherId = -1,
+            Faction = Faction.Blue,
+            TargetId = target.Id,
+            OriginalTargetId = target.Id,
+            Pos = target.Pos + new Vec3(0, -40, 3),
+            Vel = new Vec3(0, 700, 0),
+            State = MissileState.Seek,
+        };
+        sim.Missiles.Add(m);
+        return (sim, target, m);
+    }
+
+    [Fact]
+    public void Dimensional_Target_Fuze_And_Pk_Use_The_Swept_Surface_Distance()
+    {
+        var (sim, _, m) = SurfacePair(proximity: 3, pk: 0.8);
+        sim.Weapons.StepMissiles(0.1);
+
+        var shot = Assert.Single(sim.ShotRecords);
+        Assert.Equal(MissileState.Dead, m.State);
+        Assert.Equal(2.0, shot.ClosestApproach!.Value, 9);
+        Assert.Equal(2.0, shot.Endgame!.MinDistance!.Value, 9);
+        Assert.Equal(2.0, shot.Endgame.MissDistanceAtFuze!.Value, 9);
+        // The fuze sees d=2 m, not the 3 m center-to-segment distance. With a 4 m
+        // fragmentation lethal radius, Pk = 0.8 * 4^3 / (4^3 + 2^3).
+        Assert.Equal(0.8 * 64.0 / 72.0, shot.Endgame.PkAtFuze!.Value, 9);
+        Assert.True(shot.Outcome is ShotOutcome.Hit or ShotOutcome.Kill or ShotOutcome.Miss);
+    }
+
+    [Fact]
+    public void Dimensional_Target_Fuze_Miss_Is_Not_An_Expiry()
+    {
+        var (sim, target, m) = SurfacePair(proximity: 3, pk: 0);
+        sim.Weapons.StepMissiles(0.1);
+
+        var shot = Assert.Single(sim.ShotRecords);
+        Assert.Equal(MissileState.Dead, m.State);
+        Assert.Equal(ShotOutcome.Miss, shot.Outcome);
+        Assert.Equal(2.0, shot.ClosestApproach!.Value, 9);
+        Assert.Equal(0.0, shot.Endgame!.PkAtFuze!.Value, 9);
+        Assert.True(target.Alive);
+    }
+
+    [Fact]
+    public void Dimensional_Target_Expiry_Keeps_Swept_Approach_Without_Fuze_Pk()
+    {
+        var (sim, _, m) = SurfacePair(proximity: 1, pk: 0.8, maxRange: 1);
+        sim.Weapons.StepMissiles(0.1);
+
+        var shot = Assert.Single(sim.ShotRecords);
+        Assert.Equal(MissileState.Dead, m.State);
+        Assert.Equal(ShotOutcome.Expired, shot.Outcome);
+        Assert.Equal(2.0, shot.ClosestApproach!.Value, 9);
+        Assert.Equal(2.0, shot.Endgame!.MinDistance!.Value, 9);
+        Assert.Null(shot.Endgame.PkAtFuze);
+        Assert.Null(shot.Endgame.MissDistanceAtFuze);
+    }
+
+    [Fact]
+    public void Live_Target_Resolution_Fallback_Is_Kept_Without_A_Tracker()
+    {
+        var sim = NewSim();
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(target);
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = -1,
+            Faction = Faction.Blue,
+            TargetId = target.Id,
+            OriginalTargetId = target.Id,
+            Pos = target.Pos + new Vec3(3, 4, 0),
+            Vel = Vec3.Zero,
+        };
+
+        sim.Weapons.Shots.RecordShot(m, ShotOutcome.Expired, null);
+
+        var shot = Assert.Single(sim.ShotRecords);
+        Assert.Equal(5.0, shot.ClosestApproach!.Value, 9);
+        Assert.Null(shot.Endgame!.MinDistance);
+        Assert.Null(shot.Endgame.PkAtFuze);
+        Assert.Null(shot.Endgame.MissDistanceAtFuze);
+    }
+
+    [Fact]
+    public void Decoyed_Target_Uses_The_Original_Live_Target_Fallback()
+    {
+        var sim = NewSim();
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(target);
+        var m = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = -1,
+            Faction = Faction.Blue,
+            TargetId = null,
+            OriginalTargetId = target.Id,
+            Decoyed = true,
+            Pos = target.Pos + new Vec3(3, 4, 0),
+            Vel = Vec3.Zero,
+        };
+
+        sim.Weapons.Shots.RecordShot(m, ShotOutcome.Expired, null);
+
+        var shot = Assert.Single(sim.ShotRecords);
+        Assert.Equal(target.Id, shot.TargetId);
+        Assert.True(shot.Decoyed);
+        Assert.Equal(5.0, shot.ClosestApproach!.Value, 9);
+        Assert.Null(shot.Endgame!.MinDistance);
+        Assert.Null(shot.Endgame.PkAtFuze);
+        Assert.Null(shot.Endgame.MissDistanceAtFuze);
+    }
+
+    [Fact]
+    public void Missing_Or_Dead_Target_Has_No_Resolution_Fallback()
+    {
+        var sim = NewSim();
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(target);
+        target.Alive = false;
+        var dead = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = -1,
+            Faction = Faction.Blue,
+            TargetId = target.Id,
+            OriginalTargetId = target.Id,
+            Pos = target.Pos + new Vec3(3, 4, 0),
+            Vel = Vec3.Zero,
+        };
+        var missing = new Missile(sim.NextId())
+        {
+            Type = MissileTypes.Ir,
+            LauncherId = -1,
+            Faction = Faction.Blue,
+            TargetId = 999_999,
+            OriginalTargetId = 999_999,
+            Pos = new Vec3(20_000, 20_000, 8_000),
+            Vel = Vec3.Zero,
+        };
+
+        sim.Weapons.Shots.RecordShot(dead, ShotOutcome.Expired, null);
+        sim.Weapons.Shots.RecordShot(missing, ShotOutcome.Expired, null);
+
+        Assert.Equal(2, sim.ShotRecords.Count);
+        Assert.All(sim.ShotRecords, shot =>
+        {
+            Assert.Null(shot.ClosestApproach);
+            Assert.Null(shot.Endgame!.MinDistance);
+            Assert.Null(shot.Endgame.PkAtFuze);
+            Assert.Null(shot.Endgame.MissDistanceAtFuze);
+        });
+    }
+
+    [Fact]
+    public void Non_Aircraft_Tracker_Updates_On_Every_Live_Target_Tick()
+    {
+        var sim = NewSim();
+        var ship = new Ship(sim.NextId())
+        {
+            Name = "Tracker Ship", Faction = Faction.Red,
+            Pos = new Vec3(20_000, 20_000, 0), MaxSpeed = 0, Speed = 0,
+        };
+        sim.Ships.Add(ship);
+        var type = new MissileType
+        {
+            Name = "ShipTracker", FoxNumber = 3, IsRadarGuided = true, IsAntiShip = true,
+            Speed = 700, MaxRange = 100, LaunchRange = 8_000, LockRange = 4_000,
+            MaxAspect = 1.2, MaxTurnG = 45, Pk = 0, Proximity = 1, LethalRadius = 4,
+            SeekerRange = 0, SeekerError = 0,
+        };
+        var m = new Missile(sim.NextId())
+        {
+            Type = type, LauncherId = -1, Faction = Faction.Blue,
+            TargetId = ship.Id, OriginalTargetId = ship.Id,
+            Pos = ship.Pos + new Vec3(0, -200, 100), Vel = new Vec3(0, 700, 0),
+            State = MissileState.Seek,
+        };
+        sim.Missiles.Add(m);
+
+        sim.Weapons.StepMissiles(0.1); // 164 m away; range budget remains
+        sim.Weapons.StepMissiles(0.1); // 116.6 m away; the second tick expires
+
+        var shot = Assert.Single(sim.ShotRecords);
+        Assert.Equal(ShotOutcome.Expired, shot.Outcome);
+        Assert.Equal(Math.Sqrt(60.0 * 60.0 + 100.0 * 100.0), shot.ClosestApproach!.Value, 6);
+        Assert.Equal(shot.ClosestApproach, shot.Endgame!.MinDistance);
+        Assert.Null(shot.Endgame.MissDistanceAtFuze);
+    }
+
+    [Fact]
+    public void Real_OutOfEnergy_Keeps_Whole_Flight_Approach_Without_Fuze_Telemetry()
+    {
+        var sim = NewSim();
+        var target = NewAircraft(sim, Faction.Red, new Vec3(20_000, 20_000, 8_000));
+        sim.Aircraft.Add(target);
+        var type = new MissileType
+        {
+            Name = "EnergyTelemetry", FoxNumber = 1, IsRadarGuided = false,
+            Speed = 700, MaxRange = 28_000, LaunchRange = 8_000, LockRange = 4_000,
+            MaxAspect = 1.2, MaxTurnG = 45, Pk = 0.8, Proximity = 3, LethalRadius = 4,
+            SeekerRange = 0, SeekerError = 0,
+            LaunchMass = 100, PropellantMass = 50,
+            BoostThrust = 0, BoostTime = 1, SustainThrust = 0, SustainTime = 1,
+            ReferenceArea = 0.02, Cd0 = 0.2, ClMax = 3,
+        };
+        var m = new Missile(sim.NextId())
+        {
+            Type = type,
+            LauncherId = -1,
+            Faction = Faction.Blue,
+            TargetId = target.Id,
+            OriginalTargetId = target.Id,
+            Pos = target.Pos + new Vec3(0, -100, 0),
+            Vel = new Vec3(0, 100, 0), // below the 120 m/s energy floor after burnout
+            State = MissileState.Seek,
+            Age = type.TotalBurnTime,
+            MinDistToTarget = 7, // an earlier pass; the resolution tick is much farther away
+        };
+        sim.Missiles.Add(m);
+
+        sim.Weapons.StepMissiles(0.1);
+
+        var shot = Assert.Single(sim.ShotRecords);
+        Assert.Equal(ShotOutcome.OutOfEnergy, shot.Outcome);
+        Assert.Equal(7.0, shot.ClosestApproach!.Value, 9);
+        Assert.Equal(7.0, shot.Endgame!.MinDistance!.Value, 9);
+        Assert.Null(shot.Endgame.PkAtFuze);
+        Assert.Null(shot.Endgame.MissDistanceAtFuze);
+    }
+
+    [Fact]
+    public void First_Tick_Endpoint_At_The_Cutoff_Still_Fires_The_Fuze()
+    {
+        var (sim, target, m) = SurfacePair(proximity: 3, pk: 0);
+        m.Vel = Vec3.Zero;
+        m.Pos = target.Pos + new Vec3(0, 0, 3); // exactly two metres above the top face
+
+        sim.Weapons.StepMissiles(0.1);
+
+        var shot = Assert.Single(sim.ShotRecords);
+        Assert.Equal(ShotOutcome.Miss, shot.Outcome);
+        Assert.Equal(2.0, shot.ClosestApproach!.Value, 9);
+        Assert.Equal(2.0, shot.Endgame!.MissDistanceAtFuze!.Value, 9);
+    }
+
+    [Fact]
+    public void Earlier_Tracker_Does_Not_Hide_A_Rotating_Fuze_Crossing()
+    {
+        var (sim, target, m) = SurfacePair(proximity: 0.1, pk: 0,
+            wingspan: 1, height: 1);
+        target.PrevPos = target.Pos;
+        target.PrevHeading = 0;
+        target.PrevPitch = 0;
+        target.PrevRoll = 0;
+        target.PrevStateValid = true;
+        target.Heading = Math.PI / 2;
+
+        // At the endpoints the thin envelope is 2.7 m away. At an intermediate
+        // attitude the stationary missile point is inside it, although the initial
+        // synchronized samples remain just outside the 0.1 m fuze.
+        m.Pos = target.Pos + new Vec3(3.2, 3.2, 0);
+        m.Vel = Vec3.Zero;
+        m.MinDistToTarget = 10; // an earlier, less close pass; telemetry cutoff is 10 m
+
+        sim.Weapons.StepMissiles(0.1);
+
+        var shot = Assert.Single(sim.ShotRecords);
+        Assert.Equal(ShotOutcome.Miss, shot.Outcome);
+        Assert.Equal(0.0, shot.Endgame!.MissDistanceAtFuze!.Value, 9);
+        Assert.Equal(0.0, shot.ClosestApproach!.Value, 9);
+    }
+
+    [Fact]
+    public void Cutoff_Rejection_Preserves_An_Earlier_Tracker_Value_Without_Creating_Fuze_Telemetry()
+    {
+        var (sim, _, m) = SurfacePair(proximity: 0.5, pk: 0.8, maxRange: 1);
+        m.MinDistToTarget = 1; // earlier pass; this tick's two-metre surface is outside the cutoff
+        sim.Weapons.StepMissiles(0.1);
+
+        var shot = Assert.Single(sim.ShotRecords);
+        Assert.Equal(ShotOutcome.Expired, shot.Outcome);
+        Assert.Equal(1.0, shot.ClosestApproach!.Value, 9);
+        Assert.Equal(1.0, shot.Endgame!.MinDistance!.Value, 9);
+        Assert.Null(shot.Endgame.PkAtFuze);
+        Assert.Null(shot.Endgame.MissDistanceAtFuze);
+    }
+
+    [Fact]
+    public void Shot_Closest_Approach_Retains_A_Closer_Earlier_Pass()
+    {
+        var (sim, _, m) = SurfacePair(proximity: 3, pk: 0);
+        m.MinDistToTarget = 1; // an earlier pass was closer than this tick's 2 m fuze
+        sim.Weapons.StepMissiles(0.1);
+
+        var shot = Assert.Single(sim.ShotRecords);
+        Assert.Equal(ShotOutcome.Miss, shot.Outcome);
+        Assert.Equal(1.0, shot.ClosestApproach!.Value, 9);
+        Assert.Equal(1.0, shot.Endgame!.MinDistance!.Value, 9);
+        Assert.Equal(2.0, shot.Endgame.MissDistanceAtFuze!.Value, 9);
+        Assert.Equal(0.0, shot.Endgame.PkAtFuze!.Value, 9);
+    }
+
     // --- Terminal Pk (T2.2: miss-distance lethality) ------------------------------
     // The terminal Pk is a function of the miss distance and the warhead's lethal radius
     // (Pk = L^2/(L^2 + d^2) x base Pk x weather, plus an IR rear-hemisphere factor), not a

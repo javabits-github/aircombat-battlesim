@@ -2,6 +2,7 @@
   "name": "J-20 Mighty Dragon",
   "mass": 26000,
   "wingArea": 62.0,
+  "length": 20.3, "wingspan": 12.9, "height": 4.5,
   "cd0": 0.020,
   "kInduced": 0.11,
   "maxThrust": 270000,

@@ -2,6 +2,7 @@
   "name": "Yak-9",
   "mass": 3100,
   "wingArea": 17.35,
+  "length": 8.5, "wingspan": 9.7, "height": 3.5,
   "cd0": 0.0098,
   "kInduced": 0.07,
   "maxThrust": 3647,

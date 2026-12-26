@@ -2,6 +2,7 @@
   "name": "MiG-29 Fulcrum",
   "mass": 12000,
   "wingArea": 33.0,
+  "length": 17.37, "wingspan": 11.36, "height": 4.73,
   "cd0": 0.023,
   "kInduced": 0.11,
   "maxThrust": 175000,

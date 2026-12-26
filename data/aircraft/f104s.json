@@ -2,6 +2,7 @@
   "name": "F-104S Starfighter",
   "mass": 7500,
   "wingArea": 23.0,
+  "length": 16.97, "wingspan": 6.97, "height": 4.0,
   "cd0": 0.020,
   "kInduced": 0.08,
   "maxThrust": 80000,

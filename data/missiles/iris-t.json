@@ -26,5 +26,6 @@
   "referenceArea": 0.021,
   "cd0": 0.15,
   "clMax": 4.0,
-  "loftAngle": 0.0
+  "loftAngle": 0.0,
+  "thrustVectoring": true
 }

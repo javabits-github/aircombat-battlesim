@@ -301,6 +301,41 @@ public class MissileAeroTests
     }
 
     [Fact]
+    public void Sustained_Boost_Tvc_Excludes_ZeroLift_Drag_From_Course_Adjustment()
+    {
+        var tvc = TvcEnergyType();
+        var fins = TvcEnergyType(false);
+        var weather = Weather.Clear();
+        var nTvc = MissileAero.SustainedLoadFactor(tvc, 850, 0, 1, weather);
+        var nFins = MissileAero.SustainedLoadFactor(fins, 850, 0, 1, weather);
+
+        Assert.True(nTvc > nFins, $"TVC boost must not pay zero-lift drag in the turn budget ({nTvc} vs {nFins} g)");
+        Assert.True(nTvc < tvc.MaxTurnG, "This fixture keeps the turn budget binding below the design cap");
+
+        // Independent form of the no-D0 balance: n = sqrt(T*q*S/(K*m^2*g^2)).
+        var qS = 0.5 * FlightModel.AirDensity(0, weather.SeaLevelDensity) * 850 * 850 * tvc.ReferenceArea;
+        var mass = MissileAero.MassAt(tvc, 1);
+        var expected = Math.Sqrt(MissileAero.ThrustAt(tvc, 1) * qS /
+            (0.2 * mass * mass * FlightModel.G * FlightModel.G));
+        Assert.Equal(Math.Min(tvc.MaxTurnG, Math.Max(1.0, expected)), nTvc, 9);
+    }
+
+    [Theory]
+    [InlineData(2.0)]  // boost -> sustain boundary
+    [InlineData(3.0)]  // sustain
+    [InlineData(100.0)] // coast
+    public void Sustained_Tvc_Keeps_The_Drag_Balance_After_Boost(double age)
+    {
+        var tvc = EnergyType(thrustVectoring: true);
+        var fins = EnergyType();
+        var weather = Weather.Clear();
+        Assert.Equal(
+            MissileAero.SustainedLoadFactor(fins, 850, 0, age, weather),
+            MissileAero.SustainedLoadFactor(tvc, 850, 0, age, weather),
+            12);
+    }
+
+    [Fact]
     public void Sustained_Falls_With_Altitude()
     {
         // A rocket's thrust does not fall with altitude, but the induced-drag cost of a given
@@ -365,6 +400,21 @@ public class MissileAeroTests
         MissileAero.StepSpeed(m, 0.1, Weather.Clear());
         Assert.Equal(v0, m.Speed, 9);
         Assert.Equal(vel0, m.Vel);
+    }
+
+    [Fact]
+    public void StepSpeed_Tvc_Does_Not_Change_Speed_Integration()
+    {
+        // The boost-phase exclusion belongs to the steering budget only. The physical
+        // thrust-minus-drag integration, including induced drag from the turn, stays intact.
+        var mTvc = NewMissile(TvcEnergyType(), new Vec3(0, 0, 1_000), new Vec3(0, 800, 0));
+        var mFins = NewMissile(TvcEnergyType(false), new Vec3(0, 0, 1_000), new Vec3(0, 800, 0));
+        mTvc.Age = mFins.Age = 1.0;
+        mTvc.LoadFactor = mFins.LoadFactor = 20.0;
+
+        MissileAero.StepSpeed(mTvc, 0.1, Weather.Clear());
+        MissileAero.StepSpeed(mFins, 0.1, Weather.Clear());
+        Assert.Equal(mFins.Vel, mTvc.Vel);
     }
 
     // --- End condition ------------------------------------------------------------

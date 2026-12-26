@@ -116,34 +116,42 @@ internal sealed class ShotRecorder
     /// unified lookup (aircraft or ground unit); a decoy nulls the live target, so the
     /// original launch target is reported when it is gone. The closest approach is the
     /// closest distance the missile achieved to the target over its whole flight: the
-    /// minimum of the swept fuze gate distance passed by the fuze site (<paramref
-    /// name="closestApproach"/>, the segment-vs-segment distance the Pk roll was tested
-    /// against — more accurate than a per-tick point sample) and the point-sampled
-    /// whole-flight minimum (<see cref="Missile.MinDistToTarget"/>, tracked every tick the
-    /// target was alive). A flyout failure passes no gate distance, so it falls back to
-    /// the whole-flight minimum — never to the distance at resolution, which for a terrain
-    /// impact / expiry far from the target is not "closest". <paramref name="pkAtFuze"/>
-    /// is F0's instrumentation hook: the terminal Pk the fuze roll was tested against,
-    /// passed by the fuze site for the fuze outcomes (Hit / Kill / Miss) - the exact
-    /// value the roll consumed, so the record cannot drift from the physics. Null for the
-    /// outcomes that never fuze. <paramref name="damage"/> is the structural damage
-    /// (Integrity delta) the hit removed, measured by the caller around the lethality
-    /// call - null when the shot damaged nothing (or for a bomb blast that hurt nobody).
+    /// minimum of the terminal distance passed by the weapon resolution (<paramref
+    /// name="terminalDistance"/>, the swept fuze distance for a guided-missile fuze
+    /// outcome, or a bomb's delivery error) and the per-tick whole-flight minimum
+    /// (<see cref="Missile.MinDistToTarget"/>, tracked every tick the target was alive).
+    /// A flyout failure passes no terminal distance, so it keeps the whole-flight minimum;
+    /// it never substitutes the distance at resolution for an expiry far from the target.
+    /// <paramref name="pkAtFuze"/> is F0's instrumentation hook: the terminal Pk the fuze
+    /// roll was tested against, passed by the fuze site for the fuze outcomes (Hit / Kill /
+    /// Miss) - the exact value the roll consumed, so the record cannot drift from the
+    /// physics. Null for the outcomes that never fuze. <paramref name="damage"/> is the
+    /// structural damage (Integrity delta) the hit removed, measured by the caller around
+    /// the lethality call - null when the shot damaged nothing (or for a bomb blast that
+    /// hurt nobody).
     /// </summary>
-    internal void RecordShot(Missile m, ShotOutcome outcome, double? closestApproach, double? pkAtFuze = null, double? damage = null)
+    internal void RecordShot(Missile m, ShotOutcome outcome, double? terminalDistance, double? pkAtFuze = null, double? damage = null)
     {
         var targetId = m.TargetId ?? m.OriginalTargetId;
         var target = targetId is { } id ? MissileTargets.ById(_sim, id) : null;
-        // The true closest approach over the flight: prefer the tighter of the swept gate
-        // distance (fuze outcomes) and the whole-flight point-sampled minimum. The gate
-        // can be closer than the per-tick sample (a fast missile crosses the fuse between
-        // ticks) and the flight minimum can be closer than the gate tick (the missile may
-        // have been closest on an earlier pass). When neither is known, fall back to the
-        // resolution-time distance to a live target - the last honest measurement.
-        double? closest = closestApproach;
-        if (m.MinDistToTarget is { } min)
-            closest = closest is { } c ? Math.Min(c, min) : min;
-        closest ??= target is { Alive: true } t2 ? (t2.Pos - m.Pos).Length : null;
+        // Shot.ClosestApproach is the whole-flight minimum, not the fuze distance itself.
+        // Keep the terminal value separate in Endgame.MissDistanceAtFuze for the Pk
+        // report. The tighter of the terminal and tracked values is the closest approach;
+        // an earlier pass can be closer than the terminal tick. When neither value is
+        // known, the resolution-time distance to a live target is the last honest
+        // measurement (including a decoy's original target); bombs have no tracker.
+        double? closest = m.MinDistToTarget;
+        if (terminalDistance is { } terminal)
+            closest = closest is { } tracked ? Math.Min(terminal, tracked) : terminal;
+        // Preserve the legacy resolution-time fallback whenever neither the terminal
+        // measurement nor the whole-flight tracker is available. A decoy has already
+        // nulled TargetId, so OriginalTargetId resolves the live launch target here;
+        // a missing or dead target correctly leaves the value null. Dimensional
+        // aircraft use the same oriented-envelope measurement as the tracker.
+        if (closest is null && target is { Alive: true } t2)
+            closest = t2 is Aircraft aircraft && aircraft.Model.HasDimensions
+                ? WeaponsGeometry.PointToAircraft(m.Pos, aircraft)
+                : (t2.Pos - m.Pos).Length;
 
         _sim.ShotRecords.Add(new Shot(
             Time: _sim.Time,
@@ -157,7 +165,7 @@ internal sealed class ShotRecorder
             GatePredictedHit: m.GatePredictedHit,
             ClosestApproach: closest,
             LaunchTargetId: m.LaunchTargetId,
-            Endgame: CaptureEndgame(m, target, outcome, pkAtFuze),
+            Endgame: CaptureEndgame(m, target, outcome, pkAtFuze, terminalDistance),
             LaunchRange: m.LaunchRange > 0 ? m.LaunchRange : null,
             Damage: damage));
     }
@@ -173,7 +181,7 @@ internal sealed class ShotRecorder
     /// target's final position is still the geometry the missile died relative to); a null
     /// field is "not measurable" (no target, or the fuze never fired for the Pk).
     /// </summary>
-    private Endgame? CaptureEndgame(Missile m, IEntity? target, ShotOutcome outcome, double? pkAtFuze)
+    private Endgame? CaptureEndgame(Missile m, IEntity? target, ShotOutcome outcome, double? pkAtFuze, double? terminalDistance)
     {
         if (m.Type.IsBomb) return null; // no seeker, no endgame model (C5)
 
@@ -206,7 +214,8 @@ internal sealed class ShotRecorder
             ClosingSpeed: closingSpeed,
             LosRate: losRate,
             PkAtFuze: outcome is ShotOutcome.Hit or ShotOutcome.Kill or ShotOutcome.Miss ? pkAtFuze : null,
-            WentPitbull: m.PitbullActive);
+            WentPitbull: m.PitbullActive,
+            MissDistanceAtFuze: outcome is ShotOutcome.Hit or ShotOutcome.Kill or ShotOutcome.Miss ? terminalDistance : null);
     }
 
     /// <summary>Record a gun round's terminal resolution (see <see cref="RecordShot(Missile, ShotOutcome, double?, double?, double?)"/>).</summary>

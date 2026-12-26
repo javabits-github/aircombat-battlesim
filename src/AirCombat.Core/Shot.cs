@@ -69,8 +69,12 @@ public sealed record Shot(
     // ARMs (no gate), and gun rounds.
     bool GatePredictedHit,
     // Closest distance the missile got to the target over its whole flight (m): the
-    // minimum of the swept fuze gate distance and the point-sampled whole-flight minimum,
-    // or null when no target distance was ever measured. See ShotRecorder.RecordShot.
+    // minimum of the terminal fuze/delivery distance and the per-tick whole-flight
+    // tracker. This is not necessarily the fuze distance itself; the exact fuze value is
+    // Endgame.MissDistanceAtFuze. Dimensional aircraft use oriented-surface geometry
+    // (certified synchronized geometry while rotating); zero-dimension synthetic models retain
+    // point-to-point geometry. Null when no target distance was ever measured.
+    // See ShotRecorder.RecordShot.
     double? ClosestApproach,
     // The target the missile was *designated* against at launch (C5) - the designation an
     // anti-radiation seeker may have re-selected mid-flight (TargetId above is the target
@@ -109,11 +113,13 @@ public sealed record Shot(
 /// record is the measurement that proves or disproves it, per shot:
 ///
 /// <list type="bullet">
-/// <item><see cref="MinDistance"/> - the closest point-to-point approach to the target over
-/// the whole flight (the tick-sampled minimum). The fuze outcomes'
-/// <see cref="Shot.ClosestApproach"/> is the swept value the Pk roll was tested against;
-/// this is how close the missile ever got for the outcomes that never fuze (expired,
-/// energy-out, left-area, terrain).</item>
+/// <item><see cref="MinDistance"/> - the per-tick closest approach to the target over the
+/// whole flight. Dimensional aircraft use oriented-surface geometry (certified synchronized
+/// geometry while rotating); zero-dimension synthetic models retain point-to-point
+/// geometry. <see cref="Shot.ClosestApproach"/> is the whole-flight minimum including the
+/// terminal fuze/delivery value, while <see cref="MissDistanceAtFuze"/> is the synchronized
+/// distance the Pk roll was tested against. For outcomes that never fuze, MinDistance is
+/// how close the missile ever got (expired, energy-out, left-area, terrain).</item>
 /// <item><see cref="TargetPeakG"/> - the target's peak load factor since launch: the
 /// defensive effort the terminal Pk scales by (T2.2(c)).</item>
 /// <item><see cref="Aspect"/> / <see cref="ClosingSpeed"/> / <see cref="LosRate"/> - the
@@ -141,8 +147,9 @@ public sealed record Shot(
 /// weapon (no seeker, no endgame model) and a gun round's hit model is its own.</para>
 /// </summary>
 public sealed record Endgame(
-    // The closest point-to-point approach to the target over the flight (m); null when the
-    // target was never alive to approach.
+    // The closest approach to the target over the flight (m): oriented-surface geometry for
+    // dimensional aircraft, legacy point-to-point geometry for synthetic models; null when
+    // the target was never alive to approach.
     double? MinDistance,
     // The target's peak load factor since launch (g) - the terminal Pk's defensive term.
     double TargetPeakG,
@@ -156,4 +163,8 @@ public sealed record Endgame(
     // The terminal Pk the fuze roll was tested against; fuze outcomes only.
     double? PkAtFuze,
     // Whether the missile's guidance had gone inertial (pitbull) at resolution.
-    bool WentPitbull);
+    bool WentPitbull,
+    // The synchronized swept miss distance the terminal Pk roll consumed (m); fuze outcomes
+    // only. Kept separate from MinDistance/Shot.ClosestApproach, which are whole-flight
+    // minima and can be smaller because of an earlier pass.
+    double? MissDistanceAtFuze = null);

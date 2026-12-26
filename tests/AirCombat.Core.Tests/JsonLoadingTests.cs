@@ -272,6 +272,54 @@ public class JsonLoadingTests
         Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson("null"));
     }
 
+    // --- AircraftModelLoader: the oriented terminal envelope ---------------------
+
+    [Fact]
+    public void LoadJson_Parses_The_Aircraft_Envelope_Dimensions()
+    {
+        var json = GunBaseJson.Replace("}", ", \"length\": 15, \"wingspan\": 11, \"height\": 4 }");
+        var m = AircraftModelLoader.LoadJson(json);
+
+        Assert.Equal(15, m.Length, 9);
+        Assert.Equal(11, m.Wingspan, 9);
+        Assert.Equal(4, m.Height, 9);
+        Assert.True(m.HasDimensions);
+    }
+
+    [Fact]
+    public void LoadJson_Omitted_Envelope_Dimensions_Keep_The_Legacy_Point_Target()
+    {
+        var m = AircraftModelLoader.LoadJson(GunBaseJson);
+
+        Assert.Equal(0, m.Length, 9);
+        Assert.Equal(0, m.Wingspan, 9);
+        Assert.Equal(0, m.Height, 9);
+        Assert.False(m.HasDimensions);
+    }
+
+    [Theory]
+    [InlineData("\"length\": 15")]
+    [InlineData("\"wingspan\": 11")]
+    [InlineData("\"height\": 4")]
+    [InlineData("\"length\": 15, \"wingspan\": 11")]
+    [InlineData("\"length\": 15, \"height\": 4")]
+    [InlineData("\"wingspan\": 11, \"height\": 4")]
+    public void LoadJson_Rejects_A_Partial_Aircraft_Envelope(string dimensions)
+    {
+        var json = GunBaseJson.Replace("}", ", " + dimensions + " }");
+        Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson(json));
+    }
+
+    [Theory]
+    [InlineData("\"length\": -15, \"wingspan\": 11, \"height\": 4")]
+    [InlineData("\"length\": 15, \"wingspan\": -11, \"height\": 4")]
+    [InlineData("\"length\": 15, \"wingspan\": 11, \"height\": -4")]
+    public void LoadJson_Rejects_A_Negative_Aircraft_Envelope_Dimension(string dimensions)
+    {
+        var json = GunBaseJson.Replace("}", ", " + dimensions + " }");
+        Assert.Throws<InvalidDataException>(() => AircraftModelLoader.LoadJson(json));
+    }
+
     // --- AircraftModelLoader: the shipped data files ----------------------------
 
     /// <summary>
@@ -463,6 +511,25 @@ public class JsonLoadingTests
         Assert.Equal(4_000, m.SeekerRange, 6);
         Assert.Equal(15, m.SeekerError, 6);
         Assert.Equal(1.4, m.GimbalLimit, 9);
+    }
+
+    [Fact]
+    public void MissileTypeLoader_ThrustVectoring_Is_Optional()
+    {
+        Assert.False(MissileTypeLoader.LoadJson(MissileBaseJson).ThrustVectoring);
+        Assert.True(MissileTypeLoader.LoadJson(
+            WithMissileField("\"thrustVectoring\": true")).ThrustVectoring);
+    }
+
+    [Fact]
+    public void Only_The_Four_Tvc_Missiles_Declare_ThrustVectoring()
+    {
+        var flagged = TestData.MissileCatalog().Missiles
+            .Where(m => m.ThrustVectoring)
+            .Select(m => m.Name)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(new[] { "AIM-9X", "IRIS-T", "PL-10", "R-73" }, flagged);
     }
 
     [Fact]

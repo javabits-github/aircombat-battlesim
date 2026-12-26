@@ -2,6 +2,7 @@
   "name": "F-35A Lightning II",
   "mass": 19000,
   "wingArea": 36.7,
+  "length": 15.67, "wingspan": 10.65, "height": 4.4,
   "cd0": 0.019,
   "kInduced": 0.15,
   "maxThrust": 191000,

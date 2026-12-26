@@ -2,6 +2,7 @@
   "name": "Su-34 Fullback",
   "mass": 22000,
   "wingArea": 62.0,
+  "length": 23.3, "wingspan": 14.7, "height": 6.4,
   "cd0": 0.024,
   "kInduced": 0.11,
   "maxThrust": 250000,

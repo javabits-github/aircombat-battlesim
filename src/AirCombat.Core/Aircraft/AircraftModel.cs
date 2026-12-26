@@ -48,6 +48,23 @@ public sealed class AircraftModel
     /// <summary>Wing reference area in m^2.</summary>
     public required double WingArea { get; init; }
 
+    /// <summary>
+    /// Overall nose-to-tail length in m. Together with <see cref="Wingspan"/> and
+    /// <see cref="Height"/>, this declares the oriented airframe envelope used by the
+    /// terminal weapon geometry. All three are zero for a synthetic/legacy model, which
+    /// deliberately retains the old center-point target behavior.
+    /// </summary>
+    public double Length { get; init; }
+
+    /// <summary>Tip-to-tip wingspan in m; declared together with <see cref="Length"/> and <see cref="Height"/>.</summary>
+    public double Wingspan { get; init; }
+
+    /// <summary>Overall vertical height in m; declared together with <see cref="Length"/> and <see cref="Wingspan"/>.</summary>
+    public double Height { get; init; }
+
+    /// <summary>Whether this model declares a physical airframe envelope (all three dimensions are positive).</summary>
+    public bool HasDimensions => Length > 0 && Wingspan > 0 && Height > 0;
+
     /// <summary>Parasitic drag coefficient (Cd0).</summary>
     public required double Cd0 { get; init; }
 

@@ -188,6 +188,13 @@ internal static class MissileAero
     /// that would bleed the missile out. The mass is the current mass (T4.1a), the thrust
     /// the phase thrust (<see cref="ThrustAt"/>), the zero-lift drag the same
     /// <see cref="Drag"/> shape the integration uses (at load 0).</para>
+    ///
+    /// <para><b>TVC boost-phase course adjustments.</b> A type with
+    /// <see cref="MissileType.ThrustVectoring"/> does not subtract zero-lift drag from the
+    /// boost-phase turn budget: vectoring steers the motor's thrust, so the course correction
+    /// does not pay the aerodynamic zero-lift drag penalty. Sustain and coast retain the
+    /// thrust-drag balance, and <see cref="StepSpeed"/> retains its physical drag integration;
+    /// this exclusion is deliberately limited to the steering budget.</para>
     /// </summary>
     public static double SustainedLoadFactor(MissileType t, double speed, double altitude, double age, Weather weather)
     {
@@ -195,7 +202,9 @@ internal static class MissileAero
         var v = Math.Max(1.0, speed);
         var rho = FlightModel.AirDensity(altitude, weather.SeaLevelDensity);
         var qS = 0.5 * rho * v * v * t.ReferenceArea;
-        var drag0 = Drag(t, v, altitude, age, weather, 0.0); // the zero-lift drag (the D0 of the balance)
+        var drag0 = t.ThrustVectoring && age < t.BoostTime
+            ? 0.0
+            : Drag(t, v, altitude, age, weather, 0.0); // zero-lift drag (D0), except TVC boost
         var thrust = ThrustAt(t, age);
         var mass = MassAt(t, age);
         var n = Math.Sqrt(Math.Max(0.0, thrust - drag0) * qS / (KInduced * mass * mass * FlightModel.G * FlightModel.G));

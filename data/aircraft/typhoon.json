@@ -2,6 +2,7 @@
   "name": "Eurofighter Typhoon",
   "mass": 16000,
   "wingArea": 42.0,
+  "length": 15.96, "wingspan": 10.95, "height": 5.3,
   "cd0": 0.020,
   "kInduced": 0.11,
   "maxThrust": 220000,

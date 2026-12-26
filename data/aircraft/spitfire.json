@@ -2,6 +2,7 @@
   "name": "Spitfire Mk IX",
   "mass": 4780,
   "wingArea": 22.5,
+  "length": 9.47, "wingspan": 11.23, "height": 3.8,
   "cd0": 0.0112,
   "kInduced": 0.06,
   "maxThrust": 5440,

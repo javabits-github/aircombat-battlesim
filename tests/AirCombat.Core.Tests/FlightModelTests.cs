@@ -431,6 +431,87 @@ public class FlightModelTests
         Assert.InRange(dx, 80, 120);
     }
 
+    // --- Swept terminal geometry ---------------------------------------------------
+
+    [Fact]
+    public void Step_Captures_The_Pre_Step_Position_And_Attitude()
+    {
+        var a = NewAircraft(heading: 0, bank: 0);
+        a.RollAttitude = 0.2;
+        a.ClimbRate = 20;
+        var oldPos = a.Pos;
+        var oldHeading = a.Heading;
+        var oldPitch = a.Pitch;
+        var oldRoll = a.Roll;
+
+        FlightModel.Step(a, turnCommand: 0.4, climbCommand: 40, rollCommand: 1.0,
+            Tick, Weather.Clear(), 0);
+
+        Assert.Equal(oldPos, a.PrevPos);
+        Assert.Equal(oldHeading, a.PrevHeading, 9);
+        Assert.Equal(oldPitch, a.PrevPitch, 9);
+        Assert.Equal(oldRoll, a.PrevRoll, 9);
+        Assert.True(a.PrevStateValid);
+    }
+
+    [Fact]
+    public void Step_Landed_Clears_The_Stale_Swept_State()
+    {
+        var a = NewAircraft();
+        a.Landed = true;
+        a.PrevStateValid = true;
+        a.PrevPos = new Vec3(1, 2, 3);
+        a.PrevHeading = 1.0;
+        a.PrevPitch = 0.5;
+        a.PrevRoll = 0.25;
+
+        FlightModel.Step(a, turnCommand: 0, climbCommand: 0, rollCommand: 0,
+            Tick, Weather.Clear(), 0);
+
+        Assert.False(a.PrevStateValid);
+        Assert.Equal(a.Pos, a.PrevPos);
+        Assert.Equal(a.Heading, a.PrevHeading, 9);
+        Assert.Equal(a.Pitch, a.PrevPitch, 9);
+        Assert.Equal(a.Roll, a.PrevRoll, 9);
+    }
+
+    [Fact]
+    public void Touchdown_In_The_Step_Clears_The_Stale_Swept_State()
+    {
+        var a = NewAircraft(alt: 1, climb: -50);
+        a.Landing = true;
+        a.PrevStateValid = true;
+        a.PrevPos = new Vec3(1, 2, 3);
+
+        FlightModel.Step(a, turnCommand: 0, climbCommand: -50, rollCommand: 0,
+            Tick, Weather.Clear(), 0);
+
+        Assert.True(a.Landed);
+        Assert.False(a.PrevStateValid);
+        Assert.Equal(a.Pos, a.PrevPos);
+        Assert.Equal(a.Heading, a.PrevHeading, 9);
+        Assert.Equal(a.Pitch, a.PrevPitch, 9);
+        Assert.Equal(a.Roll, a.PrevRoll, 9);
+    }
+
+    [Fact]
+    public void Crash_In_The_Step_Clears_The_Stale_Swept_State()
+    {
+        var a = NewAircraft(alt: 1, climb: -50);
+        a.PrevStateValid = true;
+        a.PrevPos = new Vec3(1, 2, 3);
+
+        FlightModel.Step(a, turnCommand: 0, climbCommand: -50, rollCommand: 0,
+            Tick, Weather.Clear(), 0);
+
+        Assert.False(a.Alive);
+        Assert.False(a.PrevStateValid);
+        Assert.Equal(a.Pos, a.PrevPos);
+        Assert.Equal(a.Heading, a.PrevHeading, 9);
+        Assert.Equal(a.Pitch, a.PrevPitch, 9);
+        Assert.Equal(a.Roll, a.PrevRoll, 9);
+    }
+
     // --- Roll channel --------------------------------------------------------------
 
     [Fact]

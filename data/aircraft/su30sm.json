@@ -2,6 +2,7 @@
   "name": "Su-30SM Flanker-H",
   "mass": 17000,
   "wingArea": 62.0,
+  "length": 21.9, "wingspan": 14.7, "height": 6.4,
   "cd0": 0.022,
   "kInduced": 0.11,
   "maxThrust": 250000,

@@ -2,6 +2,7 @@
   "name": "F4U-4 Corsair",
   "mass": 6500,
   "wingArea": 31.8,
+  "length": 10.16, "wingspan": 12.5, "height": 4.5,
   "cd0": 0.0081,
   "kInduced": 0.08,
   "maxThrust": 6686,

@@ -41,15 +41,23 @@ public class EndgameReportTests
         Assert.All(missiles, s => Assert.NotNull(s.Endgame));
         Assert.All(guns, s => Assert.Null(s.Endgame));
 
-        // The fuze outcomes carry the Pk the roll was tested against; the outcomes that
-        // never fuze carry none.
+        // The fuze outcomes carry the Pk and the exact fuze distance the roll consumed;
+        // the outcomes that never fuze carry neither.
         Assert.All(
             missiles.Where(s => s.Outcome is ShotOutcome.Hit or ShotOutcome.Kill or ShotOutcome.Miss),
-            s => Assert.NotNull(s.Endgame!.PkAtFuze));
+            s =>
+            {
+                Assert.NotNull(s.Endgame!.PkAtFuze);
+                Assert.NotNull(s.Endgame.MissDistanceAtFuze);
+            });
         Assert.All(
             missiles.Where(s => s.Outcome is ShotOutcome.Expired or ShotOutcome.OutOfEnergy
                                         or ShotOutcome.LeftArea or ShotOutcome.TerrainImpact),
-            s => Assert.Null(s.Endgame!.PkAtFuze));
+            s =>
+            {
+                Assert.Null(s.Endgame!.PkAtFuze);
+                Assert.Null(s.Endgame.MissDistanceAtFuze);
+            });
 
         // A fuze outcome closed to a live target: it has a closest approach to report.
         Assert.All(
@@ -188,6 +196,31 @@ public class EndgameReportTests
         Assert.Contains("AIM-9X: 1 shot — 0 kill, 0 wound, 1 Pk-failed", rendered);
         Assert.Contains("Total: 9 shots — 1 kill, 1 wound, 3 Pk-failed, 2 expired, 1 decoyed", rendered);
         Assert.True(rendered.IndexOf("AIM-120D", StringComparison.Ordinal) < rendered.IndexOf("AIM-9X", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Fuze_Miss_And_Expiry_Use_Different_Distance_Contracts()
+    {
+        // A Pk-failed fuze outcome reports the exact terminal distance, while an
+        // OutOfEnergy outcome reports the whole-flight approach. In particular, the
+        // whole-flight minimum (2 m) must not replace the fuze distance (12 m).
+        var shots = new List<Shot>
+        {
+            new(10, "AIM-9X", 1, Faction.Blue, 50, Faction.Red, ShotOutcome.Miss, false, true, 5, null,
+                new Endgame(MinDistance: 2, TargetPeakG: 1.0, Aspect: null, ClosingSpeed: null,
+                    LosRate: null, PkAtFuze: 0.25, WentPitbull: false, MissDistanceAtFuze: 12)),
+            new(20, "AIM-9X", 1, Faction.Blue, 50, Faction.Red, ShotOutcome.OutOfEnergy, false, true, null, null,
+                new Endgame(MinDistance: 2, TargetPeakG: 1.0, Aspect: null, ClosingSpeed: null,
+                    LosRate: null, PkAtFuze: null, WentPitbull: false)),
+        };
+
+        var report = EndgameReport.From(shots);
+        var weapon = report.Weapons.Single(w => w.Weapon == "AIM-9X");
+
+        Assert.Equal(1, weapon.PkFailures);
+        Assert.Equal(1, weapon.Expired);
+        Assert.Equal(12.0, weapon.MedianMissAtFuze!.Value, 9);
+        Assert.Equal(2.0, weapon.MedianClosestApproach!.Value, 9);
     }
 
     [Fact]

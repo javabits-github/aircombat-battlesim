@@ -2,6 +2,7 @@
   "name": "P-51D Mustang",
   "mass": 3900,
   "wingArea": 21.65,
+  "length": 9.83, "wingspan": 11.28, "height": 4.0,
   "cd0": 0.0092,
   "kInduced": 0.05,
   "maxThrust": 4801,

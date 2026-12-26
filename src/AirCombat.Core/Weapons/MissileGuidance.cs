@@ -426,16 +426,88 @@ internal sealed class MissileGuidance
             var prev = m.Pos;
             m.Pos = m.Pos + m.Vel * dt;
 
-            // F0: the endgame instrumentation's closest-approach tracker - the closest
-            // point-to-point approach to the target over the whole flight. A pure
-            // accumulator (it never feeds back into the flight or guidance, and never
-            // touches the RNG), placed before the terrain / area / expiry exits below so
-            // a missile that dies this tick still records this tick's approach.
+            // F0: the endgame instrumentation's closest-approach tracker. A dimensional
+            // aircraft uses a certified cutoff query: on the first tick the current oriented
+            // endpoint is the cutoff, and a +infinity result therefore proves that endpoint
+            // is the tick minimum. On later ticks the cutoff is the larger of the proximity
+            // fuze and the existing whole-flight minimum; +infinity then proves that neither
+            // the fuze nor the tracker can improve. A finite result is an actual synchronized
+            // measurement, never a sentinel substituted for one. The accumulator never feeds
+            // back into flight or RNG and runs before the terrain / area / expiry exits.
+            double? sweptAircraftDistance = null;
+            double? trackerAircraftDistance = null;
+            if (targetAlive && target is Aircraft aircraft)
+            {
+                if (aircraft.Model.HasDimensions)
+                {
+                    var endpointDistance = WeaponsGeometry.PointToAircraft(m.Pos, aircraft);
+                    var previousBest = m.MinDistToTarget;
+                    // Telemetry may reject only below the larger of the fuze and the previous
+                    // best. The fuze threshold remains separate: a telemetry-tolerance stop
+                    // above the fuze radius must never suppress a strict fuze crossing.
+                    var telemetryCutoff = previousBest is { } best
+                        ? Math.Max(m.Type.Proximity, best)
+                        : Math.Max(m.Type.Proximity, endpointDistance);
+                    var measured = WeaponsGeometry.SweptDistanceToAircraft(
+                        prev, m.Pos, aircraft, telemetryCutoff, m.Type.Proximity, out var certified);
+                    if (!certified)
+                    {
+                        // Finish returns an actual sampled distance for an inconclusive search.
+                        // Keep it for telemetry and use the same strict comparison as every
+                        // other geometry path. On the first tick, retain the endpoint witness:
+                        // if it is already inside the fuze, an exhausted search must not hide
+                        // that known crossing. An outside sample still cannot invent a hit.
+                        var sampled = previousBest is null
+                            ? Math.Min(measured, endpointDistance)
+                            : measured;
+                        sweptAircraftDistance = sampled;
+                        trackerAircraftDistance = sampled;
+                    }
+                    else if (measured is { } swept && !double.IsPositiveInfinity(swept))
+                    {
+                        sweptAircraftDistance = swept;
+                        trackerAircraftDistance = swept;
+                    }
+                    else if (previousBest is null)
+                    {
+                        // Certified outside the endpoint cutoff: the endpoint is an actual
+                        // sample and therefore the first-tick minimum (including a zero fuze).
+                        sweptAircraftDistance = endpointDistance;
+                        trackerAircraftDistance = endpointDistance;
+                    }
+                    else
+                    {
+                        // Certified outside both the fuze and the previous whole-flight best.
+                        // Keep the sentinel for the fuze below, but do not update telemetry.
+                        sweptAircraftDistance = double.PositiveInfinity;
+                    }
+                }
+                else
+                {
+                    // The exact synchronized center path is cheap; no cutoff is needed.
+                    sweptAircraftDistance = WeaponsGeometry.SweptDistanceToAircraft(prev, m.Pos, aircraft);
+                    trackerAircraftDistance = sweptAircraftDistance;
+                }
+            }
             if (targetAlive)
             {
-                var distToTarget = (target!.Pos - m.Pos).Length;
-                if (m.MinDistToTarget is null || distToTarget < m.MinDistToTarget)
-                    m.MinDistToTarget = distToTarget;
+                if (target is Aircraft)
+                {
+                    if (trackerAircraftDistance is { } distToTarget
+                        && !double.IsPositiveInfinity(distToTarget)
+                        && (m.MinDistToTarget is null || distToTarget < m.MinDistToTarget))
+                    {
+                        m.MinDistToTarget = distToTarget;
+                    }
+                }
+                else
+                {
+                    // Ground units and ships retain the legacy endpoint tracker, updated on
+                    // every live-target tick (not just the first one).
+                    var distToTarget = (target!.Pos - m.Pos).Length;
+                    if (m.MinDistToTarget is null || distToTarget < m.MinDistToTarget)
+                        m.MinDistToTarget = distToTarget;
+                }
             }
             // The range budget is consumed at the *actual* speed (T2.1): with the energy
             // model the missile's speed varies (it accelerates under thrust, decays under
@@ -501,28 +573,20 @@ internal sealed class MissileGuidance
             if (!targetAlive) continue; // coast until fuel runs out
 
             // Swept proximity fuse. For an aircraft target, test the missile's path segment
-            // this tick against the target's *swept path* (its start->end segment), so a fast
-            // missile (a SAM moves ~140 m per 0.1 s tick against a 30 m fuse) cannot tunnel
-            // through it between ticks, and a crossing still scores (L16). The four
-            // endpoint-to-segment distances approximate the segment-segment distance well.
+            // this tick against the target's true swept airframe (its start->end center path
+            // and, when available, its start->end attitude), so a fast missile cannot tunnel
+            // through the fuselage or wing between ticks. A declared envelope uses exact
+            // oriented-box geometry at fixed orientation and certified synchronized geometry
+            // while it rotates; a zero-dimension synthetic model retains center-point
+            // semantics with synchronized segment geometry. The same distance drives the
+            // fuze, Pk, damage, and telemetry, so those records cannot disagree about whether
+            // the target entered the warhead's gate.
             // For a ground unit (a SAM site) or a ship (I2) - static or slowly mobile - a
             // path-vs-point check against its position suffices (T3.2(c): an ARM can hit a
             // ground emitter; I2: an AShM can hit a ship).
-            double fuseDist;
-            if (target is Aircraft a)
-            {
-                fuseDist = Math.Min(
-                    Math.Min(
-                        WeaponsGeometry.PointToSegment(a.PrevPos, prev, m.Pos),
-                        WeaponsGeometry.PointToSegment(a.Pos, prev, m.Pos)),
-                    Math.Min(
-                        WeaponsGeometry.PointToSegment(prev, a.PrevPos, a.Pos),
-                        WeaponsGeometry.PointToSegment(m.Pos, a.PrevPos, a.Pos)));
-            }
-            else
-            {
-                fuseDist = WeaponsGeometry.PointToSegment(target!.Pos, prev, m.Pos);
-            }
+            var distance = target is Aircraft a
+                ? sweptAircraftDistance ?? WeaponsGeometry.SweptDistanceToAircraft(prev, m.Pos, a)
+                : WeaponsGeometry.PointToSegment(target!.Pos, prev, m.Pos);
 
             // F3: the proximity fuze is armed by the setback delay - a missile that reaches
             // the fuze radius before its fuze has armed flies past it undetonated. Under the
@@ -531,11 +595,14 @@ internal sealed class MissileGuidance
             // a gate allows a launch close enough that the fuze cannot arm before the missile
             // reaches the target (the FuzeArmTime is 0 = armed at launch for the shipped types
             // whose gates already carry the arming).
-            if (fuseDist < m.Type.Proximity && m.Age >= m.Type.FuzeArmTime)
+            // A certified rejection (+infinity) never takes this branch. An inconclusive
+            // rotating search still uses its actual sampled distance and the strict fuze
+            // comparison; it is never converted into an artificial hit.
+            if (distance < m.Type.Proximity && m.Age >= m.Type.FuzeArmTime)
             {
                 m.State = MissileState.Dead;
                 var displayName = target is Aircraft ac ? ac.Callsign : target!.Name;
-                var pk = target is Aircraft a2 ? _weapons.Lethality.TerminalPk(m, a2, fuseDist) : _weapons.Lethality.TerminalPkStatic(m, fuseDist);
+                var pk = target is Aircraft a2 ? _weapons.Lethality.TerminalPk(m, a2, distance) : _weapons.Lethality.TerminalPkStatic(m, distance);
                 if (_sim.Rng.NextDouble() < pk)
                 {
                     // W3(b): the consequence of a successful roll is the detonation
@@ -555,17 +622,17 @@ internal sealed class MissileGuidance
                     var integrityBefore = target!.Integrity;
                     if (target is Aircraft a3)
                     {
-                        var hit = _weapons.Lethality.ApplyMissileHitOnAircraft(a3, fuseDist, m.Type, _weapons.LauncherName(m));
+                        var hit = _weapons.Lethality.ApplyMissileHitOnAircraft(a3, distance, m.Type, _weapons.LauncherName(m));
                         outcome = hit == DamageOutcome.Shootdown ? ShotOutcome.Kill : ShotOutcome.Hit;
                     }
                     else if (target is GroundUnit g3)
                     {
-                        if (_weapons.Lethality.ApplyMissileHitOnGround(g3, fuseDist, m.Type, _weapons.LauncherName(m)))
+                        if (_weapons.Lethality.ApplyMissileHitOnGround(g3, distance, m.Type, _weapons.LauncherName(m)))
                             outcome = ShotOutcome.Kill;
                     }
                     else if (target is Ship s3)
                     {
-                        if (_weapons.Lethality.ApplyMissileHitOnShip(s3, fuseDist, m.Type, _weapons.LauncherName(m)))
+                        if (_weapons.Lethality.ApplyMissileHitOnShip(s3, distance, m.Type, _weapons.LauncherName(m)))
                             outcome = ShotOutcome.Kill;
                     }
                     var damage = Math.Max(0.0, integrityBefore - target.Integrity);
@@ -579,12 +646,12 @@ internal sealed class MissileGuidance
                             $"{m.Type.Name} hit {fratTarget.Callsign} — friendly fire (same coalition)");
                     // F0: the record carries the exact Pk the roll was tested against;
                     // the damage column carries the structural delta the hit removed.
-                    _weapons.Shots.RecordShot(m, outcome, fuseDist, pk, damage > 0 ? damage : null);
+                    _weapons.Shots.RecordShot(m, outcome, distance, pk, damage > 0 ? damage : null);
                 }
                 else
                 {
                     _sim.RaiseEvent(SimEventType.Miss, $"{m.Type.Name} missed {displayName}");
-                    _weapons.Shots.RecordShot(m, ShotOutcome.Miss, fuseDist, pk);
+                    _weapons.Shots.RecordShot(m, ShotOutcome.Miss, distance, pk);
                 }
             }
         }
@@ -664,6 +731,8 @@ internal sealed class MissileGuidance
         // balances, so the missile holds speed while it commits; coast - the 1g floor binds
         // and the kinetic reserve is spent by the PN terminal dash instead. Pure PN on closing
         // aspects keeps the instantaneous cap untouched - the budget only bounds the bias.
+        // A TVC type's boost-phase budget also excludes zero-lift drag: vectoring steers the
+        // motor rather than paying the aerodynamic zero-lift penalty for the correction.
         var turnBudgetG = MissileKinematics.SustainedLoadFactor(m.Type, m.Speed, m.Pos.Z, m.Age, _sim.WeatherAt(m.Pos));
         var aCmd = GuidanceLaw.PnAcceleration(m.Vel, toTarget, dist, estVel, estAcc, turnBudgetG, lockEfficiency);
 

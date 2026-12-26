@@ -148,6 +148,13 @@ public sealed class MissileTypeFile
     public double LoftAngle { get; set; }
 
     /// <summary>
+    /// Whether this missile steers its thrust vector as well as its aerodynamic surfaces.
+    /// Optional - defaults to false. During boost, TVC course adjustments exclude
+    /// zero-lift drag from the sustained-turn budget; speed integration is unchanged.
+    /// </summary>
+    public bool ThrustVectoring { get; set; }
+
+    /// <summary>
     /// Convert this JSON file into a runtime <see cref="MissileType"/>. The guidance limit
     /// (maxTurnG, or the legacy turnRate read as g) must be set - a missile that cannot
     /// turn cannot intercept, so a missing limit is rejected. T3.4(e): the remaining
@@ -257,6 +264,7 @@ public sealed class MissileTypeFile
             Cd0 = Cd0,
             ClMax = ClMax,
             LoftAngle = LoftAngle,
+            ThrustVectoring = ThrustVectoring,
         };
     }
 }

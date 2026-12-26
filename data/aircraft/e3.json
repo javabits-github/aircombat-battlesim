@@ -3,6 +3,7 @@
   "role": "aew",
   "mass": 147400,
   "wingArea": 283.0,
+  "length": 46.6, "wingspan": 44.4, "height": 12.5,
   "cd0": 0.020,
   "kInduced": 0.10,
   "maxThrust": 364600,

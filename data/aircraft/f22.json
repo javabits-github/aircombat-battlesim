@@ -2,6 +2,7 @@
   "name": "F-22 Raptor",
   "mass": 26000,
   "wingArea": 78.0,
+  "length": 18.9, "wingspan": 13.6, "height": 5.1,
   "cd0": 0.018,
   "kInduced": 0.11,
   "maxThrust": 312000,

@@ -12,7 +12,7 @@ namespace AirCombat.Core.Tests;
 /// </summary>
 internal static class MissileTestTypes
 {
-    internal static MissileType EnergyType(double proximity = 18, double gimbalLimit = 0) => new()
+    internal static MissileType EnergyType(double proximity = 18, double gimbalLimit = 0, bool thrustVectoring = false) => new()
     {
         Name = "TestIR",
         FoxNumber = 1,
@@ -39,6 +39,37 @@ internal static class MissileTestTypes
         Cd0 = 0.15,
         ClMax = 3.0,
         LoftAngle = 0.0,
+        ThrustVectoring = thrustVectoring,
+    };
+
+    /// <summary>An AIM-9X-like boost-only motor for the TVC turn-budget tests.</summary>
+    internal static MissileType TvcEnergyType(bool thrustVectoring = true) => new()
+    {
+        Name = "TestTVC",
+        FoxNumber = 1,
+        IsRadarGuided = false,
+        Speed = 850,
+        MaxRange = 35_000,
+        LaunchRange = 18_000,
+        LockRange = 8_000,
+        MaxAspect = 1.6,
+        MaxTurnG = 50,
+        Pk = 0.95,
+        Proximity = 18,
+        SeekerRange = 6_000,
+        SeekerError = 6,
+        GimbalLimit = 1.6,
+        LaunchMass = 85,
+        PropellantMass = 48,
+        BoostThrust = 24_000,
+        BoostTime = 5.0,
+        SustainThrust = 0.0,
+        SustainTime = 0.0,
+        ReferenceArea = 0.021,
+        Cd0 = 0.15,
+        ClMax = 4.0,
+        LoftAngle = 0.0,
+        ThrustVectoring = thrustVectoring,
     };
 
     /// <summary>The same missile without the energy fields (the legacy constant-speed model).</summary>

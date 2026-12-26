@@ -2,6 +2,7 @@
   "name": "F-15EX Eagle II",
   "mass": 20000,
   "wingArea": 57.0,
+  "length": 19.4, "wingspan": 13.0, "height": 6.0,
   "cd0": 0.022,
   "kInduced": 0.09,
   "maxThrust": 294000,

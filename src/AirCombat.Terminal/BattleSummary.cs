@@ -102,14 +102,15 @@ internal static class BattleSummary
     }
 
     /// <summary>
-    /// The closest distance the missile got to the target over its whole flight - the
-    /// minimum of the swept fuze gate distance (when a fuze fired; the segment-vs-segment
-    /// test can be closer than the per-tick point sample) and the point-sampled whole-
-    /// flight minimum (<see cref="Endgame.MinDistance"/>). For a flyout failure the
-    /// whole-flight minimum is the answer (the record's <see cref="Shot.ClosestApproach"/>
-    /// is the distance at resolution, which for a terrain impact / expiry far from the
-    /// target is not "closest"). A bomb carries no endgame model, so it falls through to
-    /// the record's value. Never fabricates a value when none was measured.
+    /// The closest distance the missile got to the target over its whole flight. Real shot
+    /// records already combine the terminal fuze/delivery distance with the per-tick
+    /// whole-flight tracker (<see cref="Endgame.MinDistance"/>); taking the tighter value
+    /// also keeps hand-built/legacy records consistent. Dimensional aircraft use
+    /// oriented-surface geometry; synthetic zero-dimension models retain point-to-point
+    /// geometry. For a flyout failure the whole-flight minimum is the answer - a terrain
+    /// impact or expiry far from the target is not a closest approach. A bomb carries no
+    /// endgame model, so it uses the record's delivery measurement. Never fabricates a value
+    /// when none was measured.
     /// </summary>
     private static double? Closest(Shot s)
     {

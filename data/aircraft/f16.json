@@ -2,6 +2,7 @@
   "name": "F-16 Fighting Falcon",
   "mass": 10000,
   "wingArea": 28.0,
+  "length": 15.06, "wingspan": 9.96, "height": 4.9,
   "cd0": 0.020,
   "kInduced": 0.11,
   "maxThrust": 147000,

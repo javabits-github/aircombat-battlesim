@@ -89,7 +89,7 @@ public sealed record WeaponEndgame
 
     // --- the expired-class geometry --------------------------------------------
 
-    /// <summary>Median closest approach (m, the tick-sampled minimum) over the expired-class shots: how close they ever got.</summary>
+    /// <summary>Median closest approach (m, the per-tick swept/point minimum) over the expired-class shots: how close they ever got.</summary>
     public double? MedianClosestApproach { get; init; }
 }
 
@@ -173,9 +173,10 @@ public static class EndgameReport
             {
                 // The geometry behind the rolls: where the missile closed to, what Pk it
                 // was rolled against, what G the defender was pulling, and from what aspect.
-                // The miss distance is the swept fuze gate distance (the Pk roll's geometry) -
-                // prefer the recorded closest approach, falling back to the endgame minimum.
-                var missDist = s.ClosestApproach ?? e.MinDistance;
+                // The miss distance is the synchronized swept fuze gate distance (the Pk
+                // roll's geometry), stored separately from the whole-flight minimum. The fallback
+                // keeps hand-built/legacy records readable; real fuze records set it.
+                var missDist = e.MissDistanceAtFuze ?? s.ClosestApproach ?? e.MinDistance;
                 if (missDist is { } ca) Add(fuzeMiss, s.WeaponName, ca);
                 if (e.PkAtFuze is { } pk) Add(fuzePk, s.WeaponName, pk);
                 Add(fuzeG, s.WeaponName, e.TargetPeakG);
@@ -189,8 +190,9 @@ public static class EndgameReport
             else if (s.Outcome is ShotOutcome.Expired or ShotOutcome.OutOfEnergy)
             {
                 // How close the missile ever got before it died - the kinematics evidence.
-                // Prefer the whole-flight tracked minimum (the true closest point); fall back
-                // to the recorded closest approach for records that predate the tracker.
+                // Prefer the per-tick whole-flight minimum (swept surface geometry for a
+                // dimensional aircraft, point geometry for a synthetic one); fall back to
+                // the recorded closest approach for records that predate the tracker.
                 var md = e.MinDistance ?? s.ClosestApproach;
                 if (md is { } closest) Add(expiredClosest, s.WeaponName, closest);
             }

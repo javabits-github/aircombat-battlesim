@@ -3,6 +3,7 @@
   "role": "tanker",
   "mass": 146300,
   "wingArea": 226.0,
+  "length": 41.5, "wingspan": 39.9, "height": 12.8,
   "cd0": 0.020,
   "kInduced": 0.10,
   "maxThrust": 384800,

@@ -2,6 +2,7 @@
   "name": "F/A-18F Super Hornet",
   "mass": 19000,
   "wingArea": 52.0,
+  "length": 18.3, "wingspan": 13.62, "height": 4.9,
   "cd0": 0.022,
   "kInduced": 0.11,
   "maxThrust": 280000,

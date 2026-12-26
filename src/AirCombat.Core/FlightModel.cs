@@ -236,14 +236,27 @@ public static class FlightModel
     public static void Step(Aircraft a, double turnCommand, double climbCommand, double rollCommand, double dt,
         Weather weather, double groundHeight)
     {
-        if (!a.Alive) return;
-        // A landed jet is on the ground and retired: no physics (it is still Alive, so it
-        // counts as a survivor, but it no longer flies).
-        if (a.Landed) return;
+        if (!a.Alive || a.Landed)
+        {
+            // A landed jet is retired but still Alive. Do not leave a stale swept path
+            // from its last flight step: geometry falls back to the current pose when
+            // the complete previous state is invalid.
+            a.PrevPos = a.Pos;
+            a.PrevHeading = a.Heading;
+            a.PrevPitch = a.Pitch;
+            a.PrevRoll = a.Roll;
+            a.PrevStateValid = false;
+            return;
+        }
 
-        // Remember the pre-step position so swept-path tests (e.g. the missile
-        // proximity fuse) can use the aircraft's path this tick, not just its endpoint.
+        // Remember the pre-step position and attitude so swept-path tests (e.g. the
+        // missile proximity fuse) can use the aircraft's path and rotation this tick,
+        // not just its endpoint.
         a.PrevPos = a.Pos;
+        a.PrevHeading = a.Heading;
+        a.PrevPitch = a.Pitch;
+        a.PrevRoll = a.Roll;
+        a.PrevStateValid = true;
 
         var m = a.Model;
         var v = Math.Max(1.0, a.Airspeed);
@@ -454,6 +467,18 @@ public static class FlightModel
             {
                 Destroy(a, "crashed");
             }
+        }
+
+        // A touchdown or crash retires the airframe during this step. Do not leave the
+        // pre-step swept state available to the weapon geometry for a landed (still alive)
+        // aircraft; the next geometry read falls back to its current pose.
+        if (a.Landed || !a.Alive)
+        {
+            a.PrevPos = a.Pos;
+            a.PrevHeading = a.Heading;
+            a.PrevPitch = a.Pitch;
+            a.PrevRoll = a.Roll;
+            a.PrevStateValid = false;
         }
     }
 

@@ -68,6 +68,15 @@ public sealed class Aircraft : IEntity
     public Vec3 Pos { get; set; }
     /// <summary>Position at the start of the last physics step (for swept-path tests).</summary>
     public Vec3 PrevPos { get; set; }
+    /// <summary>Heading at the start of the last physics step, for the swept airframe envelope.</summary>
+    public double PrevHeading { get; set; }
+    /// <summary>Pitch at the start of the last physics step, for the swept airframe envelope.</summary>
+    public double PrevPitch { get; set; }
+    /// <summary>Total roll at the start of the last physics step, for the swept airframe envelope.</summary>
+    public double PrevRoll { get; set; }
+    /// <summary>Whether the flight model captured the complete previous state. Synthetic/directly
+    /// stepped and landed aircraft use the current position and attitude at both ends.</summary>
+    public bool PrevStateValid { get; set; }
     /// <summary>Heading (rad, 0 = north, increasing clockwise).</summary>
     public double Heading { get; set; }
     /// <summary>Horizontal speed (m/s).</summary>

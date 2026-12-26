@@ -2,6 +2,7 @@
   "name": "F-4C Phantom II",
   "mass": 12000,
   "wingArea": 27.0,
+  "length": 17.9, "wingspan": 11.7, "height": 4.8,
   "cd0": 0.025,
   "kInduced": 0.10,
   "maxThrust": 150000,

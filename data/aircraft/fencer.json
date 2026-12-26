@@ -2,6 +2,7 @@
   "name": "Fencer",
   "mass": 9500,
   "wingArea": 42,
+  "length": 15.0, "wingspan": 11.0, "height": 4.0,
   "cd0": 0.020,
   "kInduced": 0.10,
   "maxThrust": 115000,
