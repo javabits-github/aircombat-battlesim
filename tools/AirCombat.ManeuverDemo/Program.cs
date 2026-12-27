@@ -1,0 +1,110 @@
+using System.Globalization;
+using AirCombat.Core;
+using AirCombat.Core.AI;
+using AirCombat.Core.Air;
+using AirCombat.Core.Vectors;
+using AirCombat.ManeuverDemo;
+
+var (opts, error) = Cli.Parse(args);
+if (error is not null)
+{
+    Console.Error.WriteLine(error);
+    return error == Cli.Help ? 0 : 1; // --help is not an error
+}
+if (opts is null)
+    return 1;
+
+// --- The airframe fixture --------------------------------------------------------------
+// A real roster airframe (the default F-16), loaded from data/aircraft like every other
+// front-end: the demo flies the model the sim flies, not a test fixture.
+string dataDir;
+try
+{
+    dataDir = LocateDataSubDir("aircraft");
+}
+catch (DirectoryNotFoundException ex)
+{
+    Console.Error.WriteLine(ex.Message);
+    return 1;
+}
+
+var modelPath = Path.Combine(dataDir, opts.Airframe + ".json");
+if (!File.Exists(modelPath))
+{
+    Console.Error.WriteLine($"airframe '{opts.Airframe}' not found: {modelPath}");
+    Console.Error.WriteLine($"available: {string.Join(", ", Directory.EnumerateFiles(dataDir, "*.json").Select(Path.GetFileNameWithoutExtension).Order())}");
+    return 1;
+}
+
+var model = AircraftModelLoader.Load(modelPath);
+var aircraft = new Aircraft(1)
+{
+    Callsign = "Demo",
+    Faction = Faction.Blue,
+    Model = model,
+    Loadout = new Loadout(),
+    Pos = new Vec3(0, 0, DemoDefaults.EntryAltitude),
+    Heading = 0,
+    Fuel = model.FuelCapacity,
+    Integrity = 1.0,
+    EngineOn = true,
+};
+var weather = Weather.Clear();
+
+// --- Fly the gallery --------------------------------------------------------------------
+// One continuous flight: position + heading carry across segments (the ACMI ground track
+// has no teleports); each segment resets the entry speed/attitude and places its own
+// reference bandit. No RNG anywhere - the whole gallery is a pure function of the
+// airframe model + the catalog, so the report and the ACMI are byte-reproducible.
+var kinds = ManeuverCatalog.Order;
+var results = new List<ManeuverResult>(kinds.Count);
+var placements = new List<(Vec3 RefPos, Vec3 RefVel)>(kinds.Count);
+var time = 0.0;
+
+using AcmiWriter? acmi = opts.NoAcmi ? null : new AcmiWriter(
+    opts.AcmiPath, DemoDefaults.OriginLat, DemoDefaults.OriginLon,
+    $"AirCombat maneuver gallery - {model.Name}");
+
+for (var i = 0; i < kinds.Count; i++)
+{
+    var kind = kinds[i];
+    var spec = ManeuverCatalog.Entry(kind);
+    var (refPos, refVel) = ManeuverFlight.ResetForEntry(aircraft, kind, spec, model);
+    var result = ManeuverFlight.Run(aircraft, kind, spec, model, weather, refPos, refVel);
+    results.Add(result);
+    placements.Add((refPos, refVel));
+    time += result.Duration;
+    acmi?.WriteSegment(result, time - result.Duration, refPos, refVel,
+        i + 1, kinds.Count, model.Name);
+}
+
+// --- The console gallery ----------------------------------------------------------------
+GalleryReport.PrintHeader(model, opts, results.Count);
+for (var i = 0; i < results.Count; i++)
+    GalleryReport.PrintManeuver(results[i], i + 1, results.Count);
+GalleryReport.PrintSummary(results, time, opts);
+
+return 0;
+
+// --- Helpers ----------------------------------------------------------------------------
+
+// Walk up from the app base and the working directory for data/<subDir> (the terminal's
+// resolution rule, so the tool works from a dev build and a published one).
+static string LocateDataSubDir(string subDir)
+{
+    var roots = new[]
+    {
+        new DirectoryInfo(AppContext.BaseDirectory),
+        new DirectoryInfo(Directory.GetCurrentDirectory()),
+    };
+    foreach (var root in roots)
+    {
+        for (var dir = root; dir != null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "data", subDir);
+            if (Directory.Exists(candidate)) return candidate;
+        }
+    }
+    throw new DirectoryNotFoundException(
+        $"data/{subDir} not found above {AppContext.BaseDirectory} or {Directory.GetCurrentDirectory()}");
+}

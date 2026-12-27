@@ -15,5 +15,6 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/AirCombat.MapGen/AirCombat.MapGen.csproj" />
+    <Project Path="tools/AirCombat.ManeuverDemo/AirCombat.ManeuverDemo.csproj" />
   </Folder>
 </Solution>
