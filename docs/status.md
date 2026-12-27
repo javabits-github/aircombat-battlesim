@@ -48,7 +48,9 @@
 > mid-epoch from measurement), and the TVC + oriented-envelope batch (boost-phase TVC drag
 > exclusion on the four IR types, oriented airframe envelopes for missile fuze/Pk/closest-
 > approach geometry, and the airframe dimension data corrections; golden measured at
-> `b615bb52…` — the re-pin pending Windows verification).
+> `b615bb52…` — the re-pin pending Windows verification), and the RTB approach-profile
+> observation **parked** (2026-12-26 — measurement only, no code change; see Parked
+> under Open decisions).
 
 ## What this is
 
@@ -1719,6 +1721,25 @@ Eight decision points in the plan — resolve before the unit that needs them:
 8. **Multiplayer timing** — after K3 (a campaign is the thing worth sharing).
    **K3 ✅ (`3643106`) delivered the shareable campaign file** (the
    `CampaignLoader` JSON round-trip + the deterministic runner); K5 itself stays open.
+
+### Parked
+
+- **RTB approach-profile uniformity** — observed 2026-12-26 (five aircraft at 2625 ft
+  during a ModernBattle run), **parked by the owner the same day**. Measured on the
+  default-seed 80k-tick ModernBattle: the RTB approach altitude is base terrain + 800 m
+  (`Pilot.cs`), and both modern bases sit on 0 m terrain, so every returning jet converges
+  on exactly 800.0 m = 2625 ft and cruises there the whole way home — up to **eight**
+  aircraft on the band at once (t ≈ 2570 s, both factions, 92–310 km from base), 269 of
+  800 samples non-empty, seven landed by battle's end. Multiple RTB triggers (bingo fuel,
+  damage abort, engine loss, weapons expended) converge on the same profile, so the
+  cluster is sustained, not a one-off. The profile is a deliberate safety-hold
+  simplification (its comment records that a naive dive to the sea-level base was the
+  dominant crash cause in large battles) and predates the TVC batch — no code moved
+  here. It is coarse in three known ways (no graduated descent from the 12–13 km
+  deployment, no altitude separation between returning jets, a high holding altitude for
+  a real traffic pattern), but any change is behavior-changing (flight paths → landings
+  → outcomes → golden re-pin + both cadences' pins), so it stays parked unless the
+  uniformity bothers anyone in play.
 
 ## Where the work is
 
