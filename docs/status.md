@@ -77,7 +77,12 @@
 > it off-axis, placed per the cut geometry) and the part-power scissors' energy-gate
 > collapse (from 420 m/s the saturated turn bleeds below the 0.6·MaxSpeed turn-unlock line
 > in ~1.4 s — the 560 m/s energy-rich entry keeps the trade alive to the pair-separating
-> exit)).
+> exit)), and the zoom-climb fix (2026-12-27 — the flight model's climb channel now funds
+> climbs beyond the sustained surplus by converting kinetic energy — the KE→PE zoom bound
+> the wingover/immelmann/yo-yo family needs; the gallery's wingover went from a flat banked
+> turn (+13 m) to a climb→apex→descend arc (+284 m); behavior-changing — the golden re-pin
+> `b6824b9b…` → `2c210f35…` + the matrix/defender/twitch re-derivations pending Windows
+> verification, pins untouched).
 
 ## What this is
 
@@ -597,7 +602,13 @@ decision).
   Per-airframe subsystem vulnerability is a documented follow-up (a data unit, not the
   model).
 - **Flight** is an energy model in `FlightModel.cs` (sustained/instantaneous turn,
-  excess-power climb, roll channel, stall, fuel, terrain). Mass is a state (G3): derived
+  excess-power + zoom climb, roll channel, stall, fuel, terrain). The climb resolves
+  against two bounds (the 2026-12-27 zoom-climb fix): the sustained surplus `(T−D)·v/(m·g)`
+  *and* a zoom bound — kinetic energy converted to altitude, `C ≤ v·[(T−D)/m +
+  (v−stall)/dt]/g`, limited so the bleed never drops below the stall floor. In a G-limited
+  turn the sustained surplus is ~0 and only the zoom bound carries the climb (the
+  wingover/immelmann/yo-yo family's KE→PE funding; the integration charges the climb its
+  gravity cost, so the funding is exact, not a gift). Mass is a state (G3): derived
   from the baseline minus burnt fuel minus spent stores, TSFC-driven burn, stores add drag
   area — a jet turns better as it burns down; airframe RCS is aspect-aware across the fleet
   — 25/34 carry front/side/rear anchors (the 7 sourced stealth/semi-stealth sets + the 18
@@ -1562,6 +1573,22 @@ left alone). The fast suite is unchanged (Core 1268/1271 — the same three know
 the new interior-face regression test lifts the total to 1271). **The golden re-pin + the
 matrix/defender/twitch re-derivations stay blocked on the Windows cross-platform check (the
 golden-windows leg); the pins stand untouched.**
+
+The zoom-climb fix (2026-12-27) is a validation event — the climb channel moved, so every
+battle's trajectory shifts. The pins stand untouched; every re-derivation stays blocked on
+the Windows cross-platform check (the golden-windows leg), as the envelope-correction batch
+above. **Golden:** the pin `b6824b9b…` is unchanged; the measured hash is now `2c210f35…`.
+**20-seed matrix:** the legs the zooming defender escapes fall out of band — F22vSu35 (Red
+kill 2.55 [band max 1.752]; R-77 Pk 0.1215 [0.036–0.054]; AIM-9X Pk 0.028, under the 0.1
+anchor floor), Fa18FvSurfaceGroup (Red kill 0.95 [2.448–3.672]; median TTFK 785 s
+[321–482]; SAM Pk 0.0148 [0.038–0.057]), F16vMig29 (AIM-120D Pk 0.151 [band max 0.128];
+Red kill 0.85 vs 0.84) — while SpitfirevBf109 holds in band. **Twitch:** saturation
+6.07% → 7.54% (the ceiling re-derivation is blocked); **G-LOC holds at 0.0** (the protected
+blackout pin — the zoom fix reintroduces no blackouts). **Defender:** gate-vs-live agreement
+8/12 → 7/12 (the baseline re-derivation is blocked). The fast suite's Core leg reads
+1277/1279 — its two failures are exactly the protected twitch + defender reds; the zoom fix's
+two behavior-test shifts (`BfmRegressionTests`' energy-advantage re-engage + the
+`FlightModelTests` climb-contract pair) are re-derived/rewritten to the new contract and pass.
 
 ## Tuning knobs (`Tuning.cs`)
 

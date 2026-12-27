@@ -3,6 +3,45 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Zoom-climb funding — the wingover climbs by trading speed for altitude**
+       (2026-12-27, code `26467bd`; the flight model's climb channel + the Arc reposition
+       law — the user's Tacview wingover diagram showed the flown "arc" was a flat banked
+       turn). **The finding:** the sustained-only climb model capped every climb at the
+       excess-power surplus `(T−D)·v/(m·g)` — which a G-limited turn has already spent (the
+       saturated turn's induced drag eats the whole surplus) — so the energy-climb family
+       collapsed: the gallery's wingover, a saturated 126°/s turn, climbed just +13 m and
+       turned +63° in its 8 s — a flat arc, not the climb-over-the-top hairpin the user's
+       diagram showed. **The fix:** the climb command now resolves against two bounds — the
+       sustained surplus *and* a zoom-climb bound, kinetic energy converted to altitude,
+       `C ≤ v·[(T−D)/m + (v−stall)/dt]/g`, the per-tick energy the velocity update can pay
+       without dropping below the stall floor. The integration already charges the climb its
+       gravity cost (`dvDt −= g·sin γ`), so the funding is exact, not a gift; as the reserve
+       runs out (v → stall) the bound collapses to the sustained term and the stall guard
+       ends the zoom. `RepositionVertical.Arc` (the wingover) pulls the **full** climb while
+       the energy margin holds — the intensity scaling was a sustained-surplus-era compromise;
+       the arc's climb is KE-funded, so the full backstick is the honest command.
+       **Measured (the gallery, before → after):** the wingover Δalt **+13 → +284 m**, Δhdg
+       +63 → **+124°** (the cap exit), a true climb→apex→descend arc (γ +3.7° → **+25.1°**
+       climb → apex t+4.0 s → **−8.4°** descent; bank 81°, peak 85°, peak G 12.1, v 350 → 246
+       m/s); the immelmann **+15 → +204 m**, the high yo-yo defense **+1,064 m**, the
+       pitchback **+366 m**. The funding is physical, not a gift: at 550 m/s (drag > thrust,
+       no surplus) a commanded climb is realized as a zoom (~198 m/s) while the speed bleeds
+       (550 → 474 m/s) and the total specific energy never rises. **Behavior-changing — the
+       pins are untouched; every re-derivation pending the user's Windows `golden-windows`
+       confirmation:** the golden moves `b6824b9b…` → `2c210f35…`; the 20-seed matrix's
+       F22vSu35 / Fa18FvSurfaceGroup / F16vMig29 legs shift out of band (the zooming defender
+       escapes the missile — F22vSu35 Red kill 2.55 [band max 1.752], Fa18FvSurfaceGroup SAM
+       Pk 0.0148 [band 0.038–0.057] + Red kill 0.95 [band 2.448–3.672] + median TTFK 785 s
+       [band 321–482], F16vMig29 AIM-120D Pk 0.151 [band max 0.128] + Red kill 0.85 [band max
+       0.84]), the SpitfirevBf109 leg holds in band; the twitch meter's saturation ceiling
+       6.07% → 7.54% (G-LOC holds at 0.0 — the protected blackout pin); the gate-vs-live
+       defender agreement 8/12 → 7/12. Two behavior tests re-derived/rewritten to the new
+       contract (not validation pins): `BfmRegressionTests`' energy-advantage re-engage (the
+       dive/speed thresholds re-derived to measurement — Blue bottoms 5,011 m / peaks 335 m/s
+       — the re-engage signal untouched) and `FlightModelTests` (`Cannot_Sustain_A_Climb_
+       Without_Excess_Power` → the zoom contract; `Climb_Is_Limited_By_Excess_Power` → the
+       sustained-climb contract).
+
 - [x] **Maneuver gallery ACMI — every event rides inside a frame**
        (2026-12-27, code `57b8e5b`; the second of two fixes to the gallery export, after
        `caec9f2`). The user's Tacview 1.9.6 log named the killer: *Cannot inject event
