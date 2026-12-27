@@ -3,6 +3,60 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **U12 state-scaled laws — the open-loop templates' climb/dive, throttle and afterburner
+       scale from the live energy state** (2026-12-27, code `a34a53d`; the plan's
+       "state-scaled laws (execution variety)" unit, `docs/maneuver-plan.md` U12, scoped
+       2026-12-26 from the user's observation 2 — *climb-and-bank maneuvers should vary in
+       intensity, altitude, speed instead of replaying the same shape*). The closed-loop laws
+       (`Aim`/`Notch`) already scale and are untouched; the open-loop templates now do too, so
+       two jets at different energies flying the same kind fly **different command signatures**
+       — the fight varies the maneuver, not a seed's (principle 2: all pure functions of the
+       state, no RNG; per-pilot execution personality stays deferred to U9/AGSM). **YoYo:** the
+       up-leg's climb scales with the energy above corner (`EnergyIntensity` — 1.0 at the merge
+       line, the 0.25 floor as it sheds toward corner; the F3 `CanClimbShed` selection guard is
+       untouched), the throttle sheds only what the margin affords (`PartPowerThrottle` above
+       corner, full in trouble); the down-leg's dive deepens with the speed deficit
+       (`DeficitIntensity`, from the 1.5×stall gain line down to stall); AB only below corner.
+       **Reposition** is rewritten around a new `RepositionVertical` enum (`Up`/`Down`/`Arc`/
+       `Flat`) and fixes the two 2026-12-26 TacView shape defects: the wingover is now the
+       climb→apex→descend arc (climb while the margin pays, dive on the deficit once spent —
+       the net-altitude-neutral reposition) instead of a flat rolling turn byte-identical to
+       the high-G barrel roll, and the climb-carrying kinds fly **wings level** (roll 0)
+       instead of tumbling `RollAttitude` past 90° where the flight model's
+       `cos(RollAttitude)` factor inverted the climb command mid-maneuver; the high-G barrel
+       roll keeps its continuous roll (the roll *is* the maneuver, climb zero). **Scissors/
+       Break** couple the afterburner (and the scissors' throttle) to `PsMargin < 0` — below
+       corner full power + AB (a saturated scissors would stall itself), energy-rich the
+       margin pays for the bleed. `Roll` is deliberately **not** scaled (the plan's
+       lowest-priority item — the flight model already speed-scales the roll channel's
+       authority). New `Tuning.Bfm` registry section (decision D7 — knobs land in the
+       registry): `PartPowerThrottle` 0.5 / `MergeSpeedFraction` 0.8 / `GainSpeedFraction` 1.5
+       (same-valued **moves** of the laws' inline and trigger conventions into one source, the
+       B3 rule) + `EnergyIntensityFloor` 0.25 (new model value); `TuningRegistryTests` pins
+       all four. Tests: scaling pinned per state (same kind at two energy states → different
+       commands; the wingover's climb sign-flips across the corner; the roll decoupling);
+       the moved AB pins carry U12 comments; the Aim/Notch/exit/duration pins are untouched.
+       `BfmRegressionTests`' scissors test is **re-derived** (setup, not pins): Blue starts at
+       250 m/s, not 300 — U12's AB coupling lets an energy-rich defender break efficiently
+       and out-run the attack into a wide orbit, so the chase never closes to the scissors
+       geometry; at 250 Blue is still energy-rich (`PsMargin > 0` — the scissors branch, not
+       the extension) and the faster pressure closes the chase, so the pinned premise (the
+       scissors emerge from geometry, ending on its exit condition) holds again.
+       **Behavior-changing** — it moves every engagement's defensive/repositioning command
+       stream: the fast suite is 1277/1279 (the two documented stale reds; the third —
+       `ShotRecordTests.Damage_Is_Recorded…` — flips **green** under the trajectory shift,
+       no pin edited), and the 20-seed matrix holds the five stale reds (the `ModernBattle`
+       golden measures `62f9f0d8…` off the `b6824b9b…` pin; F16vMig29, F22vSu35, Fa18F and
+       SpitfirevBf109 stay stale-red — the WWII kill rates come back **in band** but the
+       first-kill anchor stays red at 58.3 s [60–300]) and flips `NavalBattleCanary`
+       **green** (the seed-pinned stochastic canary's documented RNG-stream sensitivity; the
+       assertion holds at seed 1000, no re-pin). The twitch saturation moved 6.75% → 9.87%
+       (ceiling 6.07%; already stale-red pre-U12 — measured by stash-comparison; the laws'
+       turn commands are byte-identical, so it is a pure trajectory effect, no law
+       over-saturation; no re-pin). The golden re-pin + both cadences' re-derivations stay
+       **pending the Windows golden-windows leg**; no pin was edited (never bless a failure
+       by hand).
+
 - [x] **U5 attack selection — a live guns-cone solution is held, not thrown away by a
        committed maneuver** (2026-12-27, code `8426b3a`; the plan's D4 "no maneuver is a
        chosen option" unit, `docs/maneuver-plan.md` U5, scoped 2026-12-26). `SelectAttackManeuver`

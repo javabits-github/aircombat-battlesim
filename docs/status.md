@@ -56,7 +56,18 @@
 > off `b615bb52…` and the `SpitfirevBf109` matrix leg flips stale-red (20-seed: Blue kill
 > rate 4.15 [band 2.648–3.972], median first-kill 58.3 s [band 60–300] — holding the live
 > solution makes the WWII merge more decisive); both re-derivations pending Windows
-> verification, pins untouched).
+> verification, pins untouched), and U12 (the state-scaled-laws unit — code `a34a53d` — the
+> open-loop templates' climb/dive, throttle and afterburner scale from the live energy state:
+> the YoYo legs, the Reposition family behind the new `RepositionVertical` enum (the two
+> TacView shape defects fixed — the wingover is a true climb→apex→descend arc and the
+> climb-carrying kinds fly wings level), the Scissors/Break afterburner couple to
+> `PsMargin < 0`; new `Tuning.Bfm` registry section, decision D7). Behavior-changing — the
+> golden measures `62f9f0d8…` off the `b6824b9b…` pin, the 20-seed matrix holds the five
+> stale reds and flips `NavalBattleCanary` green (the seed-pinned stochastic canary's
+> documented RNG-stream sensitivity; the assertion holds, no re-pin); the `BfmRegressionTests`
+> scissors setup is re-derived (Blue 300 → 250 m/s — U12's AB coupling lets an energy-rich
+> defender out-run the attack, so the pinned premise needs the slower defender); all
+> re-derivations pending Windows verification, pins untouched.
 
 ## What this is
 
@@ -1689,6 +1700,15 @@ each marked as such; `TuningRegistryTests` pins the values:
   the validation matrix and re-pins the golden; `TuningRegistryTests` pin the values,
   `PilotEvasionTests` pin the selection gates, the twitch meter's ceilings guard the
   behavior.
+- `Bfm.*` — the BFM law scaling constants (U12; the registry section `docs/maneuver-plan.md`
+  U12's decision D7 asked for): `PartPowerThrottle` 0.5 / `MergeSpeedFraction` 0.8 /
+  `GainSpeedFraction` 1.5 — the **same-valued moves** of the laws' inline throttle and the
+  high-yo-yo trigger / energy-family exit conventions into one source (the B3 rule: a move,
+  never a change) — plus `EnergyIntensityFloor` 0.25 (**new model value**), the floor of the
+  energy-above-corner intensity that scales the yo-yo up-leg's climb and the reposition
+  family's climb/dive, so two jets at different energies fly different command signatures.
+  Editing a value re-runs the validation matrix and re-pins the golden; `TuningRegistryTests`
+  pins all four explicitly (no reflection), `BfmControllerTests` pin the scaling per state.
 
 Constants that live with one mechanism stay there, documented in place: the flight
 model's, `GuidanceLaw`'s (N = 4, floor 0.05), the B2-era pilot collaborators'.
