@@ -3,6 +3,34 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **U5 attack selection — a live guns-cone solution is held, not thrown away by a
+       committed maneuver** (2026-12-27, code `8426b3a`; the plan's D4 "no maneuver is a
+       chosen option" unit, `docs/maneuver-plan.md` U5, scoped 2026-12-26). `SelectAttackManeuver`
+       now splits **position first**: a target inside the forward guns cone (`|Aspect| < π/3`,
+       `AttackConeRad`) is a *live* pursuit solution, so the pilot **holds** it — `DoAttack`
+       falls through to `NavigateTo(InterceptPoint)` + guns — instead of the old always-commit
+       that discarded the solution. Off-cone, past a 1.0 s hysteresis window (`_offSolutionTicks`
+       — the selection-layer mirror of the F2 flap guard), the commit is energy/aspect-aware via
+       the new pure `SoloAttackCommit`: a rear-hemisphere threat (`DefenseTrigger`) routes to the
+       defensive law (`DefensiveManeuver`), an energy-poor jet (`PsMargin < 0`) extends to regain
+       speed (`UnloadedExtension`), an energy-rich jet flies the existing family (high-side pass
+       above; high-G/regular barrel roll by energy). The wingman branches (sandwich/pincer/
+       offensive-split) are unchanged; honest sensing — the `BfmState` is built from the
+       contact's *estimates*, never truth. The guns envelope (0.55 rad ≈ 31.5°) is narrower
+       than the hold cone, so a guns-only jet always holds at guns range; the off-cone commit
+       is reached in-fight through a missile envelope and pinned at the selection layer (five
+       new U5 units + the repurposed guns-range test). **Behavior-changing** — it moves every
+       engagement's attack-selection command stream, so it rides the matrix + golden
+       re-derivation: the fast suite is green (1273/1276; the 3 documented stale reds), and
+       the 20-seed matrix flips **`SpitfirevBf109` stale-red** (Blue kill rate 4.15 [band
+       2.648–3.972], median time-to-first-kill 58.3 s [band 60–300] — a <5% move: holding the
+       live solution makes the WWII merge more decisive, first kill sooner, more kills). The
+       golden re-pin + both cadences' band re-derivations stay **pending the Windows
+       golden-windows leg**; no pin was edited (never bless a failure by hand). The 60° hold
+       cone (vs the 31.5° guns envelope) is a recorded design choice: within 60° a pursuit arc
+       drives the aspect into the guns envelope (or a missile solution holds), so holding beats
+       an aggressive repositioning maneuver.
+
 - [x] **Missile TVC + oriented airframe envelope — terminal weapon geometry measures the
        true swept airframe, not a point** (2026-12-26, code `8590cf4`). Three interlocking
        parts, one batch (`docs/missile-tvc-plan.md` records the TVC landing; the plan's

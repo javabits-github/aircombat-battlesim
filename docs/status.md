@@ -9,7 +9,7 @@
 >
 > **Update rule (the plan's definition of done):** a unit that moves the model, an anchor,
 > a knob, or a decision updates this page in the same commit.
-> Last updated: 2026-12-26 — created by J3; updated by E4 (versioning), E1 (release
+> Last updated: 2026-12-27 — created by J3; updated by E4 (versioning), E1 (release
 > binaries + tool), J5 (CI cadences), J4 (CI legs; decision 3 adopted), F5 (the
 > Phase 5 epoch boundary; decision 2 resolved), I1 (subsystem damage — the Track I
 > epoch), I2 (armed, damageable ships; decision 6 resolved), I3 (IFF / ROE /
@@ -50,7 +50,13 @@
 > approach geometry, and the airframe dimension data corrections; golden measured at
 > `b615bb52…` — the re-pin pending Windows verification), and the RTB approach-profile
 > observation **parked** (2026-12-26 — measurement only, no code change; see Parked
-> under Open decisions).
+> under Open decisions), and U5 (the attack-selection unit — code `8426b3a` — a live
+> guns-cone solution is held instead of thrown away by a committed maneuver; off-cone, an
+> energy/aspect-aware commit behind a 1.0 s hysteresis; behavior-changing — the golden moves
+> off `b615bb52…` and the `SpitfirevBf109` matrix leg flips stale-red (20-seed: Blue kill
+> rate 4.15 [band 2.648–3.972], median first-kill 58.3 s [band 60–300] — holding the live
+> solution makes the WWII merge more decisive); both re-derivations pending Windows
+> verification, pins untouched).
 
 ## What this is
 
