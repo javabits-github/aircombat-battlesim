@@ -245,6 +245,61 @@ internal static class ManeuverFlight
             start, end.State);
     }
 
+    /// <summary>
+    /// The gallery's inter-maneuver spacing: fly <paramref name="seconds"/> of straight-and-
+    /// level flight from the aircraft's current (post-exit) state, so the Tacview ground track
+    /// shows a clean gap between segments instead of back-to-back maneuvers. This is the
+    /// pilot's neutral resolved physically, not a snapshot: wings level (no turn/roll command,
+    /// the bank eases to zero and the jet rolls out), climb zeroed (the climb rate converges
+    /// to zero - level off, holding the altitude it reaches), and the throttle that balances
+    /// thrust = drag at the live speed, so the speed is <i>held</i> rather than bleeding toward
+    /// the setting's glide equilibrium (a fixed part-throttle would let a 540 m/s exit coast
+    /// down for the whole gap).
+    ///
+    /// <para>The speed-hold throttle solves exactly, no search: <see cref="FlightModel.ClimbAuthority"/>
+    /// is linear in throttle (thrust = FullPowerThrust * throttle, drag independent of it), so the
+    /// level-flight setting - the zero crossing of (T - D)/(m*g) - is <c>ca0 / (ca0 - ca1)</c> from
+    /// two evaluations (at throttle 0 and 1), which reduces to drag / FullPowerThrust. Re-solved
+    /// every tick so a small drift self-corrects. Returns the per-tick samples (the same
+    /// <see cref="FlightSample"/> shape a maneuver produces); <c>State</c> is left default - the
+    /// gap flies no law against no reference, so the ACMI writer renders the jet alone.</para>
+    /// </summary>
+    public static IReadOnlyList<FlightSample> Cruise(
+        Aircraft a, Weather weather, double seconds)
+    {
+        var ticks = Math.Max(1, (int)Math.Round(seconds / Dt));
+        var samples = new List<FlightSample>(ticks + 1);
+        var t = 0.0;
+        for (var i = 0; i < ticks; i++)
+        {
+            t += Dt;
+            // Straight and level: the throttle that holds the current speed (thrust = drag),
+            // climb zeroed (level off), wings level (no turn/roll). ClimbAuthority is linear in
+            // throttle, so the level-flight setting is the two-point zero crossing:
+            // throttle = ca0 / (ca0 - ca1) = drag / FullPowerThrust. The denominator is
+            // -FullPowerThrust/(m*g) < 0 with the engine on (a dead engine -> 0, coast).
+            var ca0 = FlightModel.ClimbAuthority(a, 0.0, weather);
+            var ca1 = FlightModel.ClimbAuthority(a, 1.0, weather);
+            var denom = ca0 - ca1;
+            var throttle = Math.Abs(denom) < 1e-9 ? 0.0 : Math.Clamp(ca0 / denom, 0.0, 1.0);
+            var cmds = new ControlCommands
+            {
+                Turn = 0.0,
+                Climb = 0.0,
+                Roll = 0.0,
+                Throttle = throttle,
+                Afterburner = false,
+            };
+            a.Throttle = cmds.Throttle;
+            a.Afterburner = cmds.Afterburner;
+            FlightModel.Step(a, cmds.Turn, cmds.Climb, cmds.Roll, Dt, weather, groundHeight: 0);
+            samples.Add(new FlightSample(
+                t, default, cmds, a.Pos, a.Heading, a.Altitude, a.Airspeed,
+                a.Bank, a.RollAttitude, a.LoadFactor, a.AngleOfAttack, a.ClimbRate, a.Fuel));
+        }
+        return samples;
+    }
+
     private static double Deg(double rad) => rad * 180.0 / Math.PI;
 
     // --- Exit classification -----------------------------------------------------------

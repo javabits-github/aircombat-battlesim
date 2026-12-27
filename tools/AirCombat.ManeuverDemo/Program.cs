@@ -54,8 +54,10 @@ var weather = Weather.Clear();
 // --- Fly the gallery --------------------------------------------------------------------
 // One continuous flight: position + heading carry across segments (the ACMI ground track
 // has no teleports); each segment resets the entry speed/attitude and places its own
-// reference bandit. No RNG anywhere - the whole gallery is a pure function of the
-// airframe model + the catalog, so the report and the ACMI are byte-reproducible.
+// reference bandit. Between segments the jet flies a straight-and-level gap (the pilot's
+// neutral, speed held) so the ground track shows clean separation. No RNG anywhere - the
+// whole gallery is a pure function of the airframe model + the catalog, so the report and
+// the ACMI are byte-reproducible.
 var kinds = ManeuverCatalog.Order;
 var results = new List<ManeuverResult>(kinds.Count);
 var placements = new List<(Vec3 RefPos, Vec3 RefVel)>(kinds.Count);
@@ -76,6 +78,18 @@ for (var i = 0; i < kinds.Count; i++)
     time += result.Duration;
     acmi?.WriteSegment(result, time - result.Duration, refPos, refVel,
         i + 1, kinds.Count, model.Name);
+
+    // The inter-maneuver spacing: straight-and-level between segments (no gap after the
+    // last - there is no next to separate it from). The gap flies the pilot's neutral at the
+    // live speed; position/heading carry into the next segment's ResetForEntry, so the track
+    // stays continuous. The exit event above is the segment's completion marker; the gap
+    // frames follow it, then the next segment's entry event opens the new one.
+    if (i < kinds.Count - 1)
+    {
+        var gap = ManeuverFlight.Cruise(aircraft, weather, DemoDefaults.GapSeconds);
+        acmi?.WriteCruise(gap, time, model.Name);
+        time += gap.Count * ManeuverFlight.Dt;
+    }
 }
 
 // --- The console gallery ----------------------------------------------------------------

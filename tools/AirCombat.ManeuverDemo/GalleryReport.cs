@@ -34,6 +34,9 @@ internal static class GalleryReport
         Console.WriteLine("              closing guns target each family's laws read their geometry against.");
         Console.WriteLine(" Reset       Per segment: wings level, designed entry speed, full tank, pristine;");
         Console.WriteLine("              position + heading carry — one continuous flight.");
+        Console.WriteLine($" Spacing     {DemoDefaults.GapSeconds:F0} s straight-and-level between maneuvers (the pilot's neutral,");
+        Console.WriteLine("              speed held by thrust = drag) — clean ground-track separation in Tacview;");
+        Console.WriteLine("              no gap after the last maneuver.");
         Console.WriteLine($" Stage       Clear weather · ground 0 m · {DemoDefaults.EntryAltitude:F0} m entry · geo anchor {DemoDefaults.OriginLat}°N {DemoDefaults.OriginLon}°E");
         Console.WriteLine(new string('─', Width));
         Console.WriteLine();
@@ -96,7 +99,9 @@ internal static class GalleryReport
         Console.WriteLine($"  {'─',-24} {'─',-14} {'─',-9} {'─',7}  {'─',-5} {'─',6} {'─',8} {'─',8} {'─',8} {'─',5}");
         var last = results[^1];
         var first = results[0];
-        Console.WriteLine($"  {results.Count} maneuvers · {F(totalTime, "F1")} s flown · altitude {first.EntryAltitude:F0} → {last.ExitAltitude:F0} m (one continuous flight - it wanders between segments; every segment re-enters at its designed speed)");
+        var maneuverTime = results.Sum(r => r.Duration);
+        var gapTime = totalTime - maneuverTime;
+        Console.WriteLine($"  {results.Count} maneuvers · {F(totalTime, "F1")} s total ({F(maneuverTime, "F1")} s maneuvering + {F(gapTime, "F1")} s spacing at {DemoDefaults.GapSeconds:F0} s between each) · altitude {first.EntryAltitude:F0} → {last.ExitAltitude:F0} m (one continuous flight - it wanders between segments; every segment re-enters at its designed speed)");
         if (opts.NoAcmi)
             Console.WriteLine("  ACMI: skipped (--no-acmi)");
         else

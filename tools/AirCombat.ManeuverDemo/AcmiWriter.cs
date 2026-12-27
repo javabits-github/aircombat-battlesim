@@ -131,6 +131,31 @@ internal sealed class AcmiWriter : IDisposable
         }
     }
 
+    /// <summary>
+    /// Write the gallery's inter-maneuver gap: the straight-and-level frames between two
+    /// segments. The jet alone rides them (no reference bandit - the gap flies no law against
+    /// no reference, and the segment's bandit was already removed at its last frame), so the
+    /// ground track shows a clean separation between maneuvers. <paramref name="timeOffset"/>
+    /// is the gallery-continuous time the gap starts at; each sample's own <c>Time</c> is
+    /// gap-relative. The frames continue the jet's track (id 1) and its unwrapped attitude
+    /// series, so the roll/pitch stay continuous across the boundary.
+    /// </summary>
+    public void WriteCruise(
+        IReadOnlyList<FlightSample> samples, double timeOffset, string airframeName)
+    {
+        if (_closed) return;
+
+        foreach (var smp in samples)
+        {
+            var t = timeOffset + smp.Time;
+            _writer.WriteLine($"#{t.ToString("F3", Inv)}");
+
+            var roll = Deg(MathUtil.WrapAngle(smp.Bank + smp.RollAttitude));
+            var pitch = Deg(Math.Atan2(smp.ClimbRate, Math.Max(1.0, smp.Speed)));
+            WriteJet(1, t, smp, roll, pitch, Deg(smp.Heading), airframeName);
+        }
+    }
+
     /// <summary>Close the export (flush and dispose the writer).</summary>
     public void Dispose()
     {
