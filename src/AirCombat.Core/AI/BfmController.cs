@@ -4,6 +4,29 @@ using AirCombat.Core.Vectors;
 namespace AirCombat.Core.AI;
 
 /// <summary>
+/// The vertical intent of a repositioning 180° turn (U12): the shape the turn flies
+/// vertically. <see cref="Up"/> climbs up and over (the immelmann — a net altitude gain),
+/// <see cref="Down"/> dives down and under (the split S — a net altitude loss),
+/// <see cref="Arc"/> flies the climb-apex-descend wingover (energy-gated: it climbs while
+/// the margin can pay for it and dives once the energy is spent — the net-altitude-neutral
+/// reposition), and <see cref="Flat"/> is the flat rolling turn (the high-G barrel roll —
+/// the roll <i>is</i> the maneuver, climb zero). The turn direction
+/// (<see cref="BfmController.Reposition"/>'s <c>toward</c>) is separate: toward or away
+/// from the reference.
+/// </summary>
+public enum RepositionVertical
+{
+    /// <summary>Climb up and over (the immelmann): the scaled climb throughout.</summary>
+    Up,
+    /// <summary>Dive down and under (the split S): the scaled dive throughout.</summary>
+    Down,
+    /// <summary>The wingover's arc: climb while the energy margin holds, dive once spent.</summary>
+    Arc,
+    /// <summary>Flat (the high-G barrel roll): climb zero, the continuous roll is the maneuver.</summary>
+    Flat,
+}
+
+/// <summary>
 /// The closed-loop BFM (basic fighter maneuver) controller (T2.5b). Instead of the
 /// open-loop fixed-duration profiles in <see cref="Maneuvers"/> - where "high yo-yo"
 /// flies its scripted shape regardless of the fight - this computes the control commands
@@ -30,6 +53,20 @@ namespace AirCombat.Core.AI;
 /// that both regains energy and - through the flight model's excess-energy check -
 /// unlocks the instantaneous (harder) turn, while an energy-rich jet turns at the
 /// sustained rate and bleeds. That is the closed loop the open-loop profiles lacked.</para>
+///
+/// <para><b>U12 — state-scaled templates.</b> The closed loop (T2.5b) already scaled the
+/// <i>aim</i> laws (the turn follows the fight). U12 scales the open-loop <i>templates</i>
+/// too — the yo-yos' climb/dive, the scissors/break throttle-afterburner, the reposition
+/// climb — from the live energy state, so two jets at different energies flying the same
+/// kind fly different command signatures (the fight varies the maneuver, not a seed's;
+/// principle 2 holds: all pure functions of the state, no RNG). U12 also fixes two reposition
+/// shape defects (the 2026-12-26 TacView observation): the wingover was a flat rolling turn
+/// byte-identical to the high-G barrel roll, and the continuous roll tumbled
+/// <c>RollAttitude</c> past 90° where the flight model's <c>cos(RollAttitude)</c> factor
+/// inverted the climb command mid-maneuver. The scaling knobs live in
+/// <see cref="Tuning.Bfm"/>. <see cref="Roll"/> is deliberately <i>not</i> scaled (the
+/// plan's lowest-priority item): the flight model already speed-scales the roll channel's
+/// authority, so the law's fixed rate couples to the state through the airframe.</para>
 ///
 /// <para><b>The closed loop (T2.5c).</b> The pilot runs a maneuver while the condition
 /// that triggered it holds and ends it when its <see cref="ShouldExit"/> condition no
@@ -125,11 +162,13 @@ public static class BfmController
         ManeuverKind.HighYoYoDefense => YoYo(a, s, up: true),
         ManeuverKind.UnloadedExtension => YoYo(a, s, up: false),
 
-        // --- Repositioning (180° turns / rolls). ---
-        ManeuverKind.Immelmann => Reposition(a, s, toward: true, +MaxClimb),
-        ManeuverKind.SplitS => Reposition(a, s, toward: false, -MaxClimb),
-        ManeuverKind.Wingover => Reposition(a, s, toward: true),
-        ManeuverKind.HighGBarrelRoll => Reposition(a, s, toward: true),
+        // --- Repositioning (180° turns / rolls). U12: the climb scales with the energy
+        // state and the roll is decoupled from the climb-carrying kinds' authority (the
+        // high-G barrel roll keeps its continuous roll - climb zero, the roll is the move). ---
+        ManeuverKind.Immelmann => Reposition(a, s, toward: true, RepositionVertical.Up),
+        ManeuverKind.SplitS => Reposition(a, s, toward: false, RepositionVertical.Down),
+        ManeuverKind.Wingover => Reposition(a, s, toward: true, RepositionVertical.Arc),
+        ManeuverKind.HighGBarrelRoll => Reposition(a, s, toward: true, RepositionVertical.Flat),
 
         ManeuverKind.None or _ => ControlCommands.None,
     };
@@ -180,7 +219,14 @@ public static class BfmController
     /// <summary>
     /// A hard break away from the threat: full-rate turn opposite the reference's bearing
     /// (or the element's assigned <paramref name="side"/>), with <paramref name="climb"/>
-    /// to shed or gain altitude, full power - a break spends energy to buy separation.
+    /// to shed or gain altitude, full throttle - a break spends energy to buy separation.
+    ///
+    /// <para>U12 couples the afterburner to the energy state: a break spends energy, but an
+    /// energy-rich jet's margin pays for the bleed, so its break flies on military power; a
+    /// jet at/below its corner lights the AB (the break is the emergency channel - it never
+    /// idles, but it only burns the AB when the margin cannot pay). The energy-rich break
+    /// still turns hard: the flight model's excess-energy check unlocks the instantaneous
+    /// turn on speed alone (v &gt; 0.6*MaxSpeed), AB or not.</para>
     /// </summary>
     public static ControlCommands BreakAway(Aircraft a, BfmState s, int side = 0, double climb = 0)
     {
@@ -190,7 +236,7 @@ public static class BfmController
             Turn = dir * MaxTurn,
             Climb = MathUtil.Clamp(climb, -MaxClimb, MaxClimb),
             Throttle = 1.0,
-            Afterburner = true,
+            Afterburner = s.PsMargin < 0, // U12: AB only when the margin cannot pay the bleed
         };
     }
 
@@ -231,32 +277,60 @@ public static class BfmController
     /// trade pays off). Part power, no afterburner - the bleed is the point.
     /// <paramref name="direction"/> overrides the away direction; 0 turns away from the
     /// reference. <paramref name="climb"/> shapes it (0 = flat, negative = dipping).
+    ///
+    /// <para>U12 couples the throttle to the energy state: a jet at/below its corner in a
+    /// saturated scissors stalls itself, so it runs full power + the AB there (the survival
+    /// response - the scissors' exit ends it); an energy-rich jet part powers (the bleed is
+    /// the point, and the margin pays for it). The defensive selection already routes an
+    /// energy-poor jet to the flat scissors or the extension, so the coupling binds mostly
+    /// in the transient (a rich jet that bleeds past its corner mid-scissors).</para>
     /// </summary>
     public static ControlCommands ScissorsTurn(Aircraft a, BfmState s, int direction = 0, double climb = 0)
     {
         var dir = direction != 0 ? (double)direction : (s.Aspect >= 0 ? -1.0 : 1.0);
+        var poor = s.PsMargin < 0; // U12: at/below corner - the saturated scissors would stall itself
         return new()
         {
             Turn = dir * MaxTurn,
             Climb = MathUtil.Clamp(climb, -MaxClimb, MaxClimb),
-            Throttle = 0.5,
-            Afterburner = false,
+            Throttle = poor ? 1.0 : Tuning.Bfm.PartPowerThrottle,
+            Afterburner = poor,
         };
     }
 
     /// <summary>
     /// A yo-yo: a wings-level climb (<paramref name="up"/>) or dive that converts between
-    /// speed and altitude - the pure energy trade. Up sheds speed at part power; down
-    /// gains it with the afterburner.
+    /// speed and altitude - the pure energy trade.
+    ///
+    /// <para>U12 scales both legs from the live energy state, so the maneuver's intensity
+    /// follows the fight instead of replaying a fixed shape:</para>
+    /// <list type="bullet">
+    /// <item><b>Up</b> (the shed): the climb scales with the energy above corner (a fast
+    /// jet pulls a hard climb; one shedding toward its corner climbs softer - the shed is
+    /// what the energy can actually support, not a fixed 150 m/s the flight model has to
+    /// claw back). The throttle sheds only what the margin can afford: part power at/above
+    /// corner, full when the jet is already in trouble (PsMargin &lt; 0 - the family's exit
+    /// backstop ends it soon after). No afterburner: the climb <i>is</i> the shed.</item>
+    /// <item><b>Down</b> (the gain): the dive deepens with the speed deficit (a jet near
+    /// stall dives hardest; one back at the gain line eases to the floor - the dive
+    /// flattens as the speed is regained). Full throttle; the afterburner only below corner
+    /// (the recovery leg earns its burn - an extending jet that has regained its energy
+    /// flies the dive out on military power).</item>
+    /// </list>
+    /// The F3 <c>CanClimbShed</c> entry guard still gates the up-leg's <i>selection</i> (an
+    /// airframe that cannot hold a meaningful climb at up-leg power never picks a yo-yo up);
+    /// this law shapes the intensity once it is flying.
     /// </summary>
     public static ControlCommands YoYo(Aircraft a, BfmState s, bool up)
     {
         return new()
         {
             Turn = 0,
-            Climb = (up ? 1.0 : -1.0) * MaxClimb,
-            Throttle = up ? 0.5 : 1.0,
-            Afterburner = !up,
+            Climb = (up ? 1.0 : -1.0) * MaxClimb * (up ? EnergyIntensity(a, s) : DeficitIntensity(a)),
+            Throttle = up
+                ? (s.PsMargin >= 0 ? Tuning.Bfm.PartPowerThrottle : 1.0) // shed only what the margin affords
+                : 1.0,
+            Afterburner = !up && s.PsMargin < 0, // the gain leg burns the AB only below corner
         };
     }
 
@@ -317,22 +391,97 @@ public static class BfmController
     }
 
     /// <summary>
-    /// A 180° reposition (imelmann / split S / wingover): a hard turn toward
-    /// (<paramref name="toward"/>) or away from the reference while climbing (up and
-    /// over) or diving (down and under), with a roll to end upright. Full power. The
-    /// trigger logic (T2.5c) ends it when the heading has reversed.
+    /// A 180° reposition (imelmann / split S / wingover / high-G barrel roll): a hard turn
+    /// toward (<paramref name="toward"/>) or away from the reference, flown with the
+    /// vertical shape of <paramref name="vertical"/>. The turn stays saturated (the 180° is
+    /// the point - the G cap and the flight model resolve it against tolerance); full
+    /// throttle. The trigger logic (T2.5c) ends it when the heading has reversed.
+    ///
+    /// <para>U12 scales the climb from the live energy state and fixes two shape defects
+    /// (the 2026-12-26 TacView observation):</para>
+    /// <list type="bullet">
+    /// <item><b>The climb scales with excess power</b> (a slow jet's immelmann is a soft
+    /// arc, a fast jet's a tight loop - the vertical extent varies with entry energy):
+    /// <see cref="RepositionVertical.Up"/> and <see cref="RepositionVertical.Down"/> fly the
+    /// scaled climb/dive throughout; <see cref="RepositionVertical.Arc"/> (the wingover)
+    /// climbs while the margin can pay for it and dives once the energy is spent - the
+    /// climb-apex-descend arc, the apex being where the margin runs out.</item>
+    /// <item><b>The roll is decoupled from the climb-carrying kinds.</b> The old law rolled
+    /// continuously (MaxRoll ~ 115°/s), tumbling <c>RollAttitude</c> past 90°, where the
+    /// flight model's <c>cos(RollAttitude)</c> climb factor collapses to zero and then
+    /// <i>inverts</i> - so even the immelmann's +MaxClimb fought the roll tumble mid-maneuver
+    /// (a "+climb" command became a dive command while inverted). The roll channel here only
+    /// gates climb authority (it does not steer - the bank/turn channel does), so the
+    /// climb-carrying kinds fly wings level (roll 0, full authority, the stability
+    /// augmentation holding them upright) and the "roll to upright" of their names is
+    /// automatic. The <see cref="RepositionVertical.Flat"/> high-G barrel roll keeps its
+    /// continuous roll - the roll <i>is</i> that maneuver (aspect displacement while driving
+    /// in) - and its climb is zero, so there is no authority to fight.</item>
+    /// </list>
+    /// The afterburner couples to the energy state (lit only when the margin cannot pay for
+    /// the maneuver's bleed), like the rest of the family.
     /// </summary>
-    public static ControlCommands Reposition(Aircraft a, BfmState s, bool toward, double climb = 0)
+    public static ControlCommands Reposition(Aircraft a, BfmState s, bool toward, RepositionVertical vertical)
     {
         var dir = (s.Aspect >= 0 ? 1.0 : -1.0) * (toward ? 1.0 : -1.0);
         return new()
         {
             Turn = dir * MaxTurn,
-            Climb = MathUtil.Clamp(climb, -MaxClimb, MaxClimb),
-            Roll = dir * MaxRoll,
+            Climb = RepositionClimb(a, s, vertical),
+            Roll = vertical == RepositionVertical.Flat ? dir * MaxRoll : 0.0,
             Throttle = 1.0,
-            Afterburner = true,
+            Afterburner = s.PsMargin < 0, // U12: AB only when the margin needs it
         };
+    }
+
+    /// <summary>
+    /// The reposition family's climb command (U12): the scaled climb/dive by vertical
+    /// intent. <see cref="RepositionVertical.Up"/> (immelmann) and
+    /// <see cref="RepositionVertical.Down"/> (split S) scale the full climb/dive by the
+    /// energy margin; <see cref="RepositionVertical.Arc"/> (wingover) climbs while the
+    /// margin holds and dives (on the speed deficit, the energy recovery) once it is spent;
+    /// <see cref="RepositionVertical.Flat"/> (high-G barrel roll) is zero (the rolling turn
+    /// holds altitude). Pure function of the state.
+    /// </summary>
+    private static double RepositionClimb(Aircraft a, BfmState s, RepositionVertical vertical) => vertical switch
+    {
+        RepositionVertical.Up => MaxClimb * EnergyIntensity(a, s),
+        RepositionVertical.Down => -MaxClimb * EnergyIntensity(a, s),
+        RepositionVertical.Arc => s.PsMargin >= 0
+            ? MaxClimb * EnergyIntensity(a, s)
+            : -MaxClimb * DeficitIntensity(a),
+        _ => 0.0, // Flat: the rolling turn, climb zero
+    };
+
+    /// <summary>
+    /// The climb-intensity scale (U12): the fraction of the max climb the energy above
+    /// corner can support. 1.0 at/above the merge line (the energy margin at 0.8*MaxSpeed
+    /// is the reference - a jet at the merge line pulls the full climb), decaying toward the
+    /// floor as it sheds toward its corner. Pure function of the state (the corner speed is
+    /// the airframe's at the snapshot's altitude). A degenerate airframe whose corner sits
+    /// above its own merge line (refMargin &lt;= 0) is energetic in every state (intensity
+    /// 1).
+    /// </summary>
+    private static double EnergyIntensity(Aircraft a, BfmState s)
+    {
+        var merge = Tuning.Bfm.MergeSpeedFraction * a.Model.MaxSpeed;
+        var refMargin = 0.5 * (merge * merge - s.CornerSpeed * s.CornerSpeed);
+        if (refMargin <= 0) return 1.0;
+        return MathUtil.Clamp(s.PsMargin / refMargin, Tuning.Bfm.EnergyIntensityFloor, 1.0);
+    }
+
+    /// <summary>
+    /// The dive-intensity scale (U12): the fraction of the max dive the speed deficit
+    /// justifies. 1.0 at stall (the deficit band runs from 1.5*StallSpeed - the gain exit
+    /// line - down to stall), decaying toward the floor as the jet regains speed toward the
+    /// gain line (the dive flattens as the speed is regained). Pure function.
+    /// </summary>
+    private static double DeficitIntensity(Aircraft a)
+    {
+        var stall = a.Model.StallSpeed;
+        var deficit = Math.Max(0.0, Tuning.Bfm.GainSpeedFraction * stall - a.Airspeed);
+        var refDeficit = (Tuning.Bfm.GainSpeedFraction - 1.0) * stall;
+        return MathUtil.Clamp(deficit / refDeficit, Tuning.Bfm.EnergyIntensityFloor, 1.0);
     }
 
     // --- Triggers and exits (T2.5c) --------------------------------------------------
@@ -347,7 +496,7 @@ public static class BfmController
     /// tick and no maneuver fires when its condition is false.
     /// </summary>
     public static bool HighYoYoTrigger(Aircraft a, BfmState s) =>
-        a.Airspeed > a.Model.MaxSpeed * 0.8 &&
+        a.Airspeed > Tuning.Bfm.MergeSpeedFraction * a.Model.MaxSpeed &&
         s.PsMargin >= 0 &&
         !(s.ClosingRate < 250 && s.Range < 3_000);
 
@@ -443,7 +592,7 @@ public static class BfmController
         ManeuverKind.HighYoYoDefense or ManeuverKind.Pitchback =>
             a.Airspeed < a.Model.MaxSpeed * 0.7 || s.PsMargin < 0,
         ManeuverKind.LowYoYo or ManeuverKind.UnloadedExtension =>
-            a.Airspeed > a.Model.StallSpeed * 1.5 || s.PsMargin > 0,
+            a.Airspeed > a.Model.StallSpeed * Tuning.Bfm.GainSpeedFraction || s.PsMargin > 0,
 
         // --- Defensive turns: the reference has swung around (or the range opened). ---
         ManeuverKind.Break or ManeuverKind.GunsDefense =>

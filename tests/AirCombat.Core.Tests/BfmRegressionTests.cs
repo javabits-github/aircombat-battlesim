@@ -184,7 +184,7 @@ public class BfmRegressionTests
     public void Scissors_Emerge_From_Geometry_Not_A_Script()
     {
         var sim = NewBattle();
-        // Blue is mid-speed (300 m/s) and Red (fast, 450 m/s) attacks it from the side with
+        // Blue is slower (250 m/s) and Red (fast, 450 m/s) attacks it from the side with
         // IR missiles. Red opens 2.6 km out - inside the IR's aspect-scaled seeker lock
         // (T4.3(b): the crossing aspect reads ~0.7-0.85x the 4 km lock as Red swings around)
         // - so its missile's seeker stays live through the
@@ -194,8 +194,16 @@ public class BfmRegressionTests
         // at break range, the defensive selection runs a scissors - the classic guns defense
         // that trades energy for angle. The closed loop ends the scissors when the reference
         // has swung around (its exit condition) - not after a fixed-duration script.
+        //
+        // U12 re-derivation (2026-12-27): Blue starts at 250 m/s, not 300. U12 coupled the
+        // break's afterburner to the energy margin, so an energy-rich defender now breaks on
+        // military power and keeps its speed: at 300 m/s Blue out-ran the attack into a wide
+        // orbit and the chase never closed to the scissors geometry. At 250 m/s Blue is still
+        // energy-rich (PsMargin > 0 - the scissors branch, not the extension) and the faster
+        // pressure closes the chase, so the pinned premise (scissors emerge from geometry)
+        // holds again.
         var blue = AddFighter(sim, Faction.Blue,
-            new Vec3(20_000, 20_000, 8_000), new Vec3(0, 300, 0), Guns());
+            new Vec3(20_000, 20_000, 8_000), new Vec3(0, 250, 0), Guns());
         var red = AddFighter(sim, Faction.Red,
             new Vec3(22_600, 20_000, 8_000), new Vec3(-450, 0, 0),
             new Loadout().WithMissile(MissileTypes.Ir, 4));

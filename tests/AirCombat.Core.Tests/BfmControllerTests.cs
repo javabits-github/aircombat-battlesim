@@ -177,15 +177,142 @@ public class BfmControllerTests
         var a = NewAircraft(new Vec3(0, 0, 8_000));
         var s = BfmState.Of(a, new Vec3(5_000, 5_000, 8_000), a.Velocity);
 
+        // Wings level: neither leg commands a turn (the pure energy trade).
         var high = BfmController.Commands(a, s, ManeuverKind.HighYoYo);
-        Assert.Equal(BfmController.MaxClimb, high.Climb, 6);
-        Assert.Equal(0.5, high.Throttle, 6);
+        Assert.Equal(0.0, high.Turn, 6);
+
+        // U12: the up-leg's climb scales with the energy above corner - at 300 m/s the jet
+        // is above corner but below the merge line, so it climbs at a fraction of the max
+        // (not the fixed 150 the old law commanded). Part power (the margin affords the
+        // shed), no afterburner (the climb is the shed).
+        Assert.True(high.Climb > 0.0 && high.Climb < BfmController.MaxClimb,
+            $"a sub-merge jet must climb at a fraction of the max, got {high.Climb}");
+        Assert.Equal(Tuning.Bfm.PartPowerThrottle, high.Throttle, 6);
         Assert.False(high.Afterburner);
 
         var low = BfmController.Commands(a, s, ManeuverKind.LowYoYo);
-        Assert.Equal(-BfmController.MaxClimb, low.Climb, 6);
+        Assert.Equal(0.0, low.Turn, 6);
+
+        // U12: the down-leg's dive scales with the speed deficit - at 300 m/s (above the
+        // 1.5*stall gain line) the deficit is zero, so the dive eases to the floor. Full
+        // throttle; the afterburner stays dark (the jet is energy-rich - it does not earn
+        // the burn; the AB only lights below corner).
+        Assert.True(low.Climb < 0.0);
         Assert.Equal(1.0, low.Throttle, 6);
-        Assert.True(low.Afterburner);
+        Assert.False(low.Afterburner);
+    }
+
+    [Fact]
+    public void The_Yo_Yos_Scale_With_The_Energy_State()
+    {
+        // U12: the same kind at two energy states flies two command signatures - the
+        // fight varies the maneuver, not a seed's (principle 2: the laws are pure
+        // functions of the state, so these are deterministic pins). The reference is a
+        // level jet 5 km ahead (the laws are wings-level; the geometry only makes the
+        // state well-defined). ConvModel: MaxSpeed 590 (merge line 472), stall 130
+        // (gain line 195).
+        var rich = NewAircraft(new Vec3(0, 0, 8_000), speed: 500); // above the merge line
+        var poor = NewAircraft(new Vec3(0, 0, 8_000), speed: 150); // below the ~186 m/s corner
+        var richS = BfmState.Of(rich, new Vec3(5_000, 5_000, 8_000), rich.Velocity);
+        var poorS = BfmState.Of(poor, new Vec3(5_000, 5_000, 8_000), poor.Velocity);
+        var stall = poor.Model.StallSpeed;
+        var gainLine = Tuning.Bfm.GainSpeedFraction * stall;
+        var refDeficit = (Tuning.Bfm.GainSpeedFraction - 1.0) * stall;
+
+        // Up-leg, above the merge line: the energy margin at the merge line is the
+        // intensity reference, so the climb is the full max (the ratio saturates at 1).
+        // Part power - the margin affords the shed - and no afterburner (the climb is
+        // the shed).
+        var richUp = BfmController.YoYo(rich, richS, up: true);
+        Assert.Equal(BfmController.MaxClimb, richUp.Climb, 6);
+        Assert.Equal(Tuning.Bfm.PartPowerThrottle, richUp.Throttle, 6);
+        Assert.False(richUp.Afterburner);
+
+        // Up-leg, below corner: the climb is the floor's share (the energy cannot
+        // support more), and the throttle goes to full - the jet is already in trouble
+        // (the family's exit backstop ends it soon after). Still no AB: the climb is
+        // the shed, never the burn.
+        var poorUp = BfmController.YoYo(poor, poorS, up: true);
+        Assert.Equal(Tuning.Bfm.EnergyIntensityFloor * BfmController.MaxClimb, poorUp.Climb, 6);
+        Assert.Equal(1.0, poorUp.Throttle, 6);
+        Assert.False(poorUp.Afterburner);
+
+        // Down-leg, above the gain line: the deficit is zero, so the dive eases to the
+        // floor's share; full throttle, AB dark (an extending jet that has regained its
+        // energy flies the dive out on military power).
+        var richDown = BfmController.YoYo(rich, richS, up: false);
+        Assert.Equal(-Tuning.Bfm.EnergyIntensityFloor * BfmController.MaxClimb, richDown.Climb, 6);
+        Assert.Equal(1.0, richDown.Throttle, 6);
+        Assert.False(richDown.Afterburner);
+
+        // Down-leg, below corner (and below the gain line): the deficit is the speed
+        // below the gain line, the dive deepens with it, and the AB lights - the
+        // recovery leg earns its burn below corner.
+        var poorDown = BfmController.YoYo(poor, poorS, up: false);
+        var deficit = Math.Max(0.0, gainLine - poor.Airspeed);
+        var expectedIntensity = Math.Clamp(deficit / refDeficit, Tuning.Bfm.EnergyIntensityFloor, 1.0);
+        Assert.Equal(-BfmController.MaxClimb * expectedIntensity, poorDown.Climb, 6);
+        Assert.Equal(1.0, poorDown.Throttle, 6);
+        Assert.True(poorDown.Afterburner);
+
+        // The scaling is real, not a re-pin of the old fixed shape: the two states'
+        // commands differ on both legs.
+        Assert.True(richUp.Climb > poorUp.Climb);
+        Assert.True(poorDown.Climb < richDown.Climb);
+    }
+
+    [Fact]
+    public void Repositions_Scale_The_Climb_And_Decouple_The_Roll()
+    {
+        // U12 shape fixes + scaling. The climb-carrying repositions fly wings level
+        // (roll 0 - the old continuous roll tumbled RollAttitude past 90°, where the
+        // flight model's cos(RollAttitude) factor collapsed and then inverted the climb
+        // command mid-maneuver), the climb scales with the energy margin, and the
+        // wingover is an arc (climb while the margin holds, dive once spent) - no longer
+        // a flat rolling turn byte-identical to the high-G barrel roll.
+        var rich = NewAircraft(new Vec3(0, 0, 8_000), speed: 500); // above the merge line
+        var poor = NewAircraft(new Vec3(0, 0, 8_000), speed: 150); // below corner
+        var refPos = new Vec3(5_000, 0, 8_000);                    // threat on the right beam
+        var richS = BfmState.Of(rich, refPos, rich.Velocity);
+        var poorS = BfmState.Of(poor, refPos, poor.Velocity);
+
+        // The immelmann (climb-carrying): wings level, the climb scales with the margin -
+        // the full max above the merge line, the floor's share below corner. Full
+        // throttle; the afterburner couples to the margin (the rich jet's pays for the
+        // maneuver, the poor one's does not).
+        var richImm = BfmController.Commands(rich, richS, ManeuverKind.Immelmann);
+        Assert.Equal(BfmController.MaxClimb, richImm.Climb, 6);
+        Assert.Equal(0.0, richImm.Roll, 6); // decoupled: no tumble, full climb authority
+        Assert.Equal(1.0, richImm.Throttle, 6);
+        Assert.False(richImm.Afterburner);
+
+        var poorImm = BfmController.Commands(poor, poorS, ManeuverKind.Immelmann);
+        Assert.Equal(Tuning.Bfm.EnergyIntensityFloor * BfmController.MaxClimb, poorImm.Climb, 6);
+        Assert.Equal(0.0, poorImm.Roll, 6);
+        Assert.True(poorImm.Afterburner);
+
+        // The split S: the same scaling, mirrored (a dive), wings level.
+        var richSplit = BfmController.Commands(rich, richS, ManeuverKind.SplitS);
+        Assert.Equal(-BfmController.MaxClimb, richSplit.Climb, 6);
+        Assert.Equal(0.0, richSplit.Roll, 6);
+
+        // The wingover's arc: climb while the margin holds (the rich jet climbs over),
+        // dive once spent (the poor jet - below corner - dives on the speed deficit).
+        // Same kind, two energy states, opposite signs: the scaling is the shape.
+        var richWing = BfmController.Commands(rich, richS, ManeuverKind.Wingover);
+        var poorWing = BfmController.Commands(poor, poorS, ManeuverKind.Wingover);
+        Assert.Equal(BfmController.MaxClimb, richWing.Climb, 6);
+        Assert.True(poorWing.Climb < 0, $"the spent-margin wingover must dive, got {poorWing.Climb}");
+        Assert.Equal(0.0, richWing.Roll, 6);
+        Assert.Equal(0.0, poorWing.Roll, 6);
+
+        // The high-G barrel roll keeps its continuous roll - the roll IS the maneuver -
+        // and its climb is zero (no authority to fight). Distinct from the wingover in
+        // both channels (the 2026-12-26 defect: the two were byte-identical).
+        var roll = BfmController.Commands(rich, richS, ManeuverKind.HighGBarrelRoll);
+        Assert.Equal(0.0, roll.Climb, 6);
+        Assert.NotEqual(0.0, roll.Roll, 6);
+        Assert.NotEqual(richWing.Climb, roll.Climb);
     }
 
     [Fact]
@@ -193,11 +320,22 @@ public class BfmControllerTests
     {
         var a = NewAircraft(new Vec3(0, 0, 8_000)); // 8 km: the break dives out
 
-        // The threat on the right beam: break to the left, full power.
+        // The threat on the right beam: break to the left.
         var s = BfmState.Of(a, new Vec3(5_000, 0, 8_000), new Vec3(0, -300, 0));
         var cmds = BfmController.Commands(a, s, ManeuverKind.Break);
         Assert.Equal(-BfmController.MaxTurn, cmds.Turn, 6);
-        Assert.True(cmds.Afterburner);
+
+        // U12: the afterburner couples to the energy state. At 300 m/s - above the
+        // airframe's corner at 8 km - the margin pays for the bleed, so the break flies
+        // on military power (the turn still saturates: the flight model's excess-energy
+        // check unlocks the instantaneous turn on speed alone, AB or not).
+        Assert.False(cmds.Afterburner);
+
+        // A jet below its corner is the exception: the break is the emergency channel -
+        // it never idles, and here it lights the AB (the margin cannot pay).
+        var poor = NewAircraft(new Vec3(0, 0, 8_000), speed: 150);
+        var poorS = BfmState.Of(poor, new Vec3(5_000, 0, 8_000), new Vec3(0, -300, 0));
+        Assert.True(BfmController.BreakAway(poor, poorS).Afterburner);
 
         // An element-assigned side overrides the geometry: +1 breaks right even with the
         // threat on the right.
@@ -249,8 +387,18 @@ public class BfmControllerTests
 
         var cmds = BfmController.Commands(a, s, ManeuverKind.Scissors);
         Assert.Equal(-BfmController.MaxTurn, cmds.Turn, 6); // away (left)
-        Assert.Equal(0.5, cmds.Throttle, 6);                // part power: the bleed is the point
+        Assert.Equal(Tuning.Bfm.PartPowerThrottle, cmds.Throttle, 6); // part power: the bleed is the point
         Assert.False(cmds.Afterburner);
+
+        // U12: a jet at/below its corner in a saturated scissors stalls itself, so it
+        // runs full power + the AB there (the survival response - the scissors' exit
+        // ends it; the defensive selection already routes an energy-poor jet to the flat
+        // scissors or the extension, so this binds mostly in the transient).
+        var poor = NewAircraft(new Vec3(0, 0, 8_000), speed: 150);
+        var poorS = BfmState.Of(poor, new Vec3(5_000, 0, 8_000), new Vec3(0, -300, 0));
+        var poorCmds = BfmController.Commands(poor, poorS, ManeuverKind.Scissors);
+        Assert.Equal(1.0, poorCmds.Throttle, 6);
+        Assert.True(poorCmds.Afterburner);
 
         // Flat scissors: the same turn, wings level.
         Assert.Equal(0.0, BfmController.Commands(a, s, ManeuverKind.FlatScissors).Climb, 6);

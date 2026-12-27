@@ -438,6 +438,66 @@ public static class Tuning
     }
 
     /// <summary>
+    /// The BFM law scaling constants (U12 — state-scaled laws): the knobs the
+    /// closed-loop guidance laws (<see cref="AI.BfmController"/>) read to scale each
+    /// template's intensity (climb/dive rate, throttle, afterburner) from the live energy
+    /// state, so two jets at different energies flying the same kind fly different command
+    /// signatures — the fight varies the maneuver, not a seed's (principle 2: all pure
+    /// functions of the state, no RNG).
+    ///
+    /// <para>The merge/gain speed fractions are <i>moves</i> of the existing trigger/exit
+    /// conventions into the registry (the high yo-yo's 0.8*MaxSpeed trigger,
+    /// <see cref="AI.BfmController.HighYoYoTrigger"/>, and the energy family's 1.5*StallSpeed
+    /// gain exit, <see cref="AI.BfmController.ShouldExit"/>) — same-valued, so the laws'
+    /// intensity references and the triggers share one source (the B3 rule: a move, never a
+    /// change). The partial-power throttle is likewise a move of the inline 0.5 (the yo-yo
+    /// up-leg / scissors part power). The intensity floor is a <i>new</i> model value (a
+    /// deliberate U12 change). Editing any of them re-runs the validation matrix and re-pins
+    /// the golden.</para>
+    /// </summary>
+    public static class Bfm
+    {
+        /// <summary>
+        /// The partial-power throttle setting (<b>0.5</b>): the bleed laws' part power —
+        /// the high yo-yo's up-leg and the scissors family part-power here (the bleed is
+        /// the point, and the margin pays for it). Moved same-valued from the inline 0.5
+        /// (B3 convention); a move, never a change.
+        /// </summary>
+        public const double PartPowerThrottle = 0.5;
+
+        /// <summary>
+        /// The climb/dive-intensity floor (<b>0.25</b>): the energy-scaled laws keep
+        /// commanding at least this fraction of the max climb/dive while their family runs,
+        /// even as the energy decays toward the corner — the law's intent stays alive and
+        /// the flight model resolves what the airframe can actually hold (near corner the
+        /// sustained climb is ~0 anyway, so the floor binds only in the transient before
+        /// the family's exit backstop ends it). A <i>new</i> model value (a deliberate U12
+        /// change).
+        /// </summary>
+        public const double EnergyIntensityFloor = 0.25;
+
+        /// <summary>
+        /// The merge-line speed fraction (<b>0.8</b>): the climb-intensity reference — the
+        /// energy margin at 0.8*MaxSpeed is intensity 1.0 (a jet at the merge line pulls
+        /// the full climb), decaying toward the floor as it sheds toward its corner.
+        /// Mirrors the high yo-yo's trigger line (a.Airspeed &gt; 0.8*MaxSpeed), so the
+        /// laws' reference and the trigger share one source. Moved same-valued from the
+        /// inline 0.8.
+        /// </summary>
+        public const double MergeSpeedFraction = 0.8;
+
+        /// <summary>
+        /// The gain-line speed fraction (<b>1.5</b>): the dive-intensity reference — the
+        /// speed deficit is measured from 1.5*StallSpeed (the energy family's gain exit
+        /// line), so a jet at stall dives at full depth and one back at the gain line eases
+        /// to the floor (the dive flattens as the speed is regained). Mirrors the
+        /// ShouldExit gain exit (a.Airspeed &gt; 1.5*StallSpeed). Moved same-valued from
+        /// the inline 1.5.
+        /// </summary>
+        public const double GainSpeedFraction = 1.5;
+    }
+
+    /// <summary>
     /// The defender-break imperfection constants (N5): the seeded, skill-scaled scatter
     /// that makes a defender's break against an inbound missile imperfect. The BVR trace
     /// (2026-12-18) measured the flaw it fixes: the warned defender entered Evade inside

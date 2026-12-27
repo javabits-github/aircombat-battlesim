@@ -255,4 +255,19 @@ public class TuningRegistryTests
         // through the whole 75 s turn (measured).
         Assert.Equal(Math.PI / 75.0, Tuning.Refueling.TrackTurnRate);
     }
+
+    [Fact]
+    public void The_Bfm_Values_Are_The_U12_Scaling_Constants()
+    {
+        // U12 (state-scaled laws): the merge/gain speed fractions and the partial-power
+        // throttle are *moves* of the laws' existing trigger/exit/inline conventions
+        // (the high yo-yo's 0.8*MaxSpeed line, the energy family's 1.5*StallSpeed gain
+        // exit, the yo-yo/scissors' inline 0.5) into the registry - same-valued, so the
+        // laws' intensity references and the triggers share one source. The intensity
+        // floor is a *new* model value (a deliberate U12 change, labeled like F2/F3's).
+        Assert.Equal(0.5, Tuning.Bfm.PartPowerThrottle);      // the bleed laws' part power (moved, same-valued)
+        Assert.Equal(0.25, Tuning.Bfm.EnergyIntensityFloor);  // the climb/dive intensity floor (new model value)
+        Assert.Equal(0.8, Tuning.Bfm.MergeSpeedFraction);     // the climb-intensity reference (moved from the HighYoYo trigger)
+        Assert.Equal(1.5, Tuning.Bfm.GainSpeedFraction);      // the dive-intensity reference (moved from the ShouldExit gain exit)
+    }
 }
