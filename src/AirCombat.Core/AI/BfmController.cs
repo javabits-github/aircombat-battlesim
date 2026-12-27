@@ -7,9 +7,9 @@ namespace AirCombat.Core.AI;
 /// The vertical intent of a repositioning 180° turn (U12): the shape the turn flies
 /// vertically. <see cref="Up"/> climbs up and over (the immelmann — a net altitude gain),
 /// <see cref="Down"/> dives down and under (the split S — a net altitude loss),
-/// <see cref="Arc"/> flies the climb-apex-descend wingover (energy-gated: it climbs while
-/// the margin can pay for it and dives once the energy is spent — the net-altitude-neutral
-/// reposition), and <see cref="Flat"/> is the flat rolling turn (the high-G barrel roll —
+/// <see cref="Arc"/> flies the climb-apex-descend wingover (energy-gated: it pulls the full
+/// climb — zoom-funded — while the margin holds and dives once the energy is spent — the
+/// net-altitude-neutral reposition), and <see cref="Flat"/> is the flat rolling turn (the high-G barrel roll —
 /// the roll <i>is</i> the maneuver, climb zero). The turn direction
 /// (<see cref="BfmController.Reposition"/>'s <c>toward</c>) is separate: toward or away
 /// from the reference.
@@ -20,7 +20,7 @@ public enum RepositionVertical
     Up,
     /// <summary>Dive down and under (the split S): the scaled dive throughout.</summary>
     Down,
-    /// <summary>The wingover's arc: climb while the energy margin holds, dive once spent.</summary>
+    /// <summary>The wingover's arc: full (zoom-funded) climb while the energy margin holds, dive once spent.</summary>
     Arc,
     /// <summary>Flat (the high-G barrel roll): climb zero, the continuous roll is the maneuver.</summary>
     Flat,
@@ -398,14 +398,19 @@ public static class BfmController
     /// throttle. The trigger logic (T2.5c) ends it when the heading has reversed.
     ///
     /// <para>U12 scales the climb from the live energy state and fixes two shape defects
-    /// (the 2026-12-26 TacView observation):</para>
+    /// (the 2026-12-26 TacView observation; the Arc item amended 2026-12-27 - the user's
+    /// wingover diagram showed the flown "arc" was a flat banked turn: the saturated turn
+    /// drives the bank to the G limit, where the induced drag eats the whole thrust
+    /// surplus and the sustained-only climb channel collapsed to ~0):</para>
     /// <list type="bullet">
     /// <item><b>The climb scales with excess power</b> (a slow jet's immelmann is a soft
     /// arc, a fast jet's a tight loop - the vertical extent varies with entry energy):
     /// <see cref="RepositionVertical.Up"/> and <see cref="RepositionVertical.Down"/> fly the
     /// scaled climb/dive throughout; <see cref="RepositionVertical.Arc"/> (the wingover)
-    /// climbs while the margin can pay for it and dives once the energy is spent - the
-    /// climb-apex-descend arc, the apex being where the margin runs out.</item>
+    /// pulls the full climb while the margin holds and dives once the energy is spent - the
+    /// climb-apex-descend arc, the apex being where the margin runs out. The full backstick
+    /// is funded by the flight model's zoom-climb bound (KE -> PE), not by the sustained
+    /// surplus, which the G-limited turn has already spent.</item>
     /// <item><b>The roll is decoupled from the climb-carrying kinds.</b> The old law rolled
     /// continuously (MaxRoll ~ 115°/s), tumbling <c>RollAttitude</c> past 90°, where the
     /// flight model's <c>cos(RollAttitude)</c> climb factor collapses to zero and then
@@ -435,20 +440,23 @@ public static class BfmController
     }
 
     /// <summary>
-    /// The reposition family's climb command (U12): the scaled climb/dive by vertical
-    /// intent. <see cref="RepositionVertical.Up"/> (immelmann) and
-    /// <see cref="RepositionVertical.Down"/> (split S) scale the full climb/dive by the
-    /// energy margin; <see cref="RepositionVertical.Arc"/> (wingover) climbs while the
-    /// margin holds and dives (on the speed deficit, the energy recovery) once it is spent;
-    /// <see cref="RepositionVertical.Flat"/> (high-G barrel roll) is zero (the rolling turn
-    /// holds altitude). Pure function of the state.
+    /// The reposition family's climb command (U12; the Arc amended 2026-12-27): the
+    /// scaled climb/dive by vertical intent. <see cref="RepositionVertical.Up"/>
+    /// (immelmann) and <see cref="RepositionVertical.Down"/> (split S) scale the full
+    /// climb/dive by the energy margin; <see cref="RepositionVertical.Arc"/> (wingover)
+    /// pulls the <b>full</b> climb while the margin holds and dives (on the speed
+    /// deficit, the energy recovery) once it is spent - the intensity scaling was a
+    /// sustained-surplus-era compromise, and the arc's climb is kinetic-energy funded
+    /// (the flight model's zoom-climb bound), so the full backstick is the honest
+    /// command; <see cref="RepositionVertical.Flat"/> (high-G barrel roll) is zero
+    /// (the rolling turn holds altitude). Pure function of the state.
     /// </summary>
     private static double RepositionClimb(Aircraft a, BfmState s, RepositionVertical vertical) => vertical switch
     {
         RepositionVertical.Up => MaxClimb * EnergyIntensity(a, s),
         RepositionVertical.Down => -MaxClimb * EnergyIntensity(a, s),
         RepositionVertical.Arc => s.PsMargin >= 0
-            ? MaxClimb * EnergyIntensity(a, s)
+            ? MaxClimb // full backstick: the flight model's zoom-climb funding pays the excess
             : -MaxClimb * DeficitIntensity(a),
         _ => 0.0, // Flat: the rolling turn, climb zero
     };

@@ -30,6 +30,13 @@ namespace AirCombat.Core;
 /// that load the wing cannot hold it and the turn stalls out. Where neither new limit
 /// binds (low AoA: dense air, speed above corner) the bank law is exactly the
 /// pre-T4.2c one.</para>
+///
+/// <para><b>Climb: sustained surplus + zoom funding.</b> The climb command resolves
+/// against two bounds: the sustained surplus (all (T - D) power not needed to hold
+/// speed) and a zoom-climb bound - kinetic energy converted to altitude, the pull-up
+/// a wingover or yo-yo flies - limited per tick so the bleed never drops the airspeed
+/// below the stall floor. In a G-limited turn the sustained surplus is ~0 and only the
+/// zoom bound carries the climb (the 2026-12-27 wingover finding).</para>
 /// </summary>
 public static class FlightModel
 {
@@ -393,17 +400,28 @@ public static class FlightModel
         // is a stall safety net (40 m/s, or MaxSpeed when that is lower).
         newV = Math.Max(newV, Math.Min(40, m.MaxSpeed));
 
-        // --- Climb: limited by excess power and the service ceiling ---
-        // All (thrust - drag) power not needed to hold speed goes to climbing:
-        // maxClimb = (T - D)*v / (m*g). A hard turn (high induced drag) or thin upper
-        // air shrinks this, so turns and climbs compete for the same energy.
+        // --- Climb: sustained surplus + zoom-climb funding (KE -> PE) ---
+        // The sustained bound: all (thrust - drag) power not needed to hold speed goes
+        // to climbing, maxClimb = (T - D)*v / (m*g). A hard turn (high induced drag) or
+        // thin upper air shrinks this, so turns and climbs compete for the same energy -
+        // in a G-limited turn the surplus collapses and the sustained climb is ~0.
+        //
+        // The zoom bound (the 2026-12-27 wingover finding): a real airframe also climbs
+        // by converting kinetic energy - the pull-up of a wingover, immelmann or yo-yo
+        // funds climbs beyond the sustained surplus from the speed it bleeds. The bound
+        // is the per-tick energy the velocity update can pay without dropping below the
+        // stall floor: C <= v*[(T - D)/m + (v - stall)/dt] / g. The integration below
+        // already charges the climb its gravity cost (dvDt -= g*sin(gamma)), so the
+        // funding is exact, not a gift; as the reserve runs out (v -> stall) the bound
+        // collapses to the sustained term and the stall guard ends the zoom.
         var maxClimb = Math.Max(0.0, (thrust - drag) * v / (a.Mass * G));
+        var zoomClimb = v * ((thrust - drag) / a.Mass + (v - stall) / dt) / G;
         // The commanded climb is in the aircraft frame; the roll factor converts it to the
         // world frame (inverted -> a "climb" command descends). The positive bound is the
-        // excess-power limit; when inverted the aircraft cannot climb at all, so the
+        // sustained/zoom limit; when inverted the aircraft cannot climb at all, so the
         // positive bound collapses to 0 (it can still dive at the full -200).
         var effectiveClimbCommand = climbCommand * rollFactor;
-        var maxPosClimb = rollFactor < 0 ? 0.0 : Math.Min(200, maxClimb);
+        var maxPosClimb = rollFactor < 0 ? 0.0 : Math.Min(200, Math.Max(maxClimb, zoomClimb));
         var targetClimb = MathUtil.Clamp(effectiveClimbCommand, -200, maxPosClimb);
         if (a.Altitude >= m.MaxAltitude) targetClimb = Math.Min(targetClimb, 0);
         a.ClimbRate += (targetClimb - a.ClimbRate) * Math.Min(1.0, dt * 1.5);

@@ -358,25 +358,52 @@ public class FlightModelTests
     // --- Climb / excess power / ceiling ------------------------------------------
 
     [Fact]
-    public void Climb_Is_Limited_By_Excess_Power()
+    public void Sustained_Climb_Is_Limited_By_Excess_Power()
     {
-        // At a speed with positive excess power, commanding max climb is capped below
-        // the commanded rate by the excess-power limit - you cannot climb faster than
-        // your surplus power allows.
+        // The sustained side of the energy-climb contract (re-derived 2026-12-27 with the
+        // zoom-climb fix): a climb the airframe can *hold* - no speed bleed - is limited by
+        // its excess power. ClimbAuthority is the (T - D)/(m*g) balance, the sine of the
+        // steepest sustained climb; the Fencer's at 300 m/s is ~0.21, a ~61 m/s climb.
+        // Commanding a climb at that rate spends the surplus exactly on the climb's gravity
+        // cost, so the speed holds - the zoom's signature (bleeding speed) is absent.
+        // Command past the limit and the climb is funded as a zoom instead (the companion
+        // test below). This is the sustained limit the old "excess-power-limited climb"
+        // meant, now that climbs beyond it are zooms rather than collapses.
         var a = NewAircraft(speed: 300);
-        Step(a, 30, climb: 200);
-        Assert.True(a.ClimbRate < 200, $"Climb should be capped by excess power, got {a.ClimbRate:F1} m/s");
-        Assert.True(a.ClimbRate > 0, $"Expected a positive climb with excess power, got {a.ClimbRate:F1} m/s");
+        var sustainedRate = a.Airspeed * FlightModel.ClimbAuthority(a, 1.0, Weather.Clear());
+        var v0 = a.Airspeed;
+        Step(a, 100, climb: sustainedRate);
+
+        Assert.True(a.ClimbRate > 0,
+            $"Expected a positive sustained climb within the excess power, got {a.ClimbRate:F1} m/s (limit {sustainedRate:F1})");
+        Assert.True(a.Airspeed > v0 - 5,
+            $"A climb held at the sustained limit should not bleed speed (the zoom's signature): {v0:F1} -> {a.Airspeed:F1} m/s");
     }
 
     [Fact]
-    public void Cannot_Sustain_A_Climb_Without_Excess_Power()
+    public void Climb_Without_Excess_Power_Is_A_Zoom_That_Bleeds_Speed()
     {
-        // At a high speed where drag exceeds thrust there is no surplus power to climb
-        // with, so a commanded climb collapses to (near) zero.
+        // The zoom side of the energy-climb contract (the 2026-12-27 wingover fix). At a
+        // speed where drag exceeds thrust (550 m/s - ClimbAuthority is negative here) there
+        // is no surplus power to climb with, but a real airframe still climbs by converting
+        // kinetic energy: the pull-up of a wingover, immelmann or yo-yo funds climbs beyond
+        // the sustained surplus from the speed it bleeds. A commanded climb is therefore
+        // realized as a *zoom* - the old sustained-only model collapsed it to ~0, which made
+        // the gallery's wingover a flat glide. The climb rate is large, the speed bleeds to
+        // pay for it (KE -> PE), and the total specific energy never rises: the integration
+        // charges the climb its gravity cost (dvDt -= g*sin(gamma)), so the funding is exact,
+        // not a gift. The zoom is finite - it ends as the reserve runs out (v -> stall).
         var a = NewAircraft(speed: 550);
+        var e0 = a.Airspeed * a.Airspeed / 2 + FlightModel.G * a.Altitude;
         Step(a, 30, climb: 200);
-        Assert.True(a.ClimbRate <= 5, $"Expected no sustained climb without excess power, got {a.ClimbRate:F1} m/s");
+        var e1 = a.Airspeed * a.Airspeed / 2 + FlightModel.G * a.Altitude;
+
+        Assert.True(a.ClimbRate > 100,
+            $"A climb with no surplus should be realized as a zoom, not collapse to ~0: got {a.ClimbRate:F1} m/s (the 200 m/s command cap less the climb lag; the sustained-only model gave ~0)");
+        Assert.True(a.Airspeed < 540,
+            $"The zoom is funded by bleeding speed (KE -> PE): 550 -> {a.Airspeed:F1} m/s total airspeed");
+        Assert.True(e1 <= e0,
+            $"A zoom converts energy, it does not create it: specific energy {e0:F0} -> {e1:F0} J/kg must not rise (drag exceeds thrust here)");
     }
 
     [Fact]
