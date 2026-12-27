@@ -51,7 +51,7 @@ internal sealed class AcmiWriter : IDisposable
         _writer.WriteLine($"0,Title={Escape(title)}");
         _writer.WriteLine("0,DataSource=AirCombat");
         _writer.WriteLine("0,Theater=Maneuver Demo");
-        _writer.WriteLine("0,Event=Message|Pure BFM harness: BfmController.Commands -> FlightModel.Step, no AI/sensors/weapons. One continuous jet track; each segment resets entry speed/attitude and places its own reference bandit.");
+        _writer.WriteLine($"0,Event=Message|{Escape("Pure BFM harness: BfmController.Commands -> FlightModel.Step, no AI/sensors/weapons. One continuous jet track; each segment resets entry speed/attitude and places its own reference bandit.")}");
     }
 
     /// <summary>
@@ -68,7 +68,9 @@ internal sealed class AcmiWriter : IDisposable
         if (_closed) return;
 
         var kindName = ManeuverCatalog.Name(r.Kind);
-        _writer.WriteLine($"0,Event=Message|{index}/{total} {Escape(kindName)} ({Escape(PurposeLabel(r.Kind))}): entry {r.EntrySpeed:F0} m/s, ref {Escape(ManeuverCatalog.DescribeReference(r.Entry))}{(r.Entry.Side != 0 ? $", side {r.Entry.Side:+0;-0;0}" : "")}");
+        var side = r.Entry.Side != 0 ? $", side {r.Entry.Side:+0;-0;0}" : "";
+        var entryMsg = $"{index}/{total} {kindName} ({PurposeLabel(r.Kind)}): entry {r.EntrySpeed.ToString("F0", Inv)} m/s, ref {ManeuverCatalog.DescribeReference(r.Entry)}{side}";
+        _writer.WriteLine($"0,Event=Message|{Escape(entryMsg)}");
 
         var banditId = _nextBanditId++;
         var banditHex = ToHex(banditId);
@@ -90,7 +92,8 @@ internal sealed class AcmiWriter : IDisposable
             WriteBandit(banditId, refPos, banditYaw);
         }
 
-        _writer.WriteLine($"0,Event=Message|{Escape(kindName)} exit: {Escape(r.ExitReason)} at t={((timeOffset + r.Duration).ToString("F1", Inv))} s, duration {r.Duration:F1} s");
+        var exitMsg = $"{kindName} exit: {r.ExitReason} at t={(timeOffset + r.Duration).ToString("F1", Inv)} s, duration {r.Duration.ToString("F1", Inv)} s";
+        _writer.WriteLine($"0,Event=Message|{Escape(exitMsg)}");
         _writer.WriteLine($"-{banditHex}");
     }
 
@@ -200,7 +203,10 @@ internal sealed class AcmiWriter : IDisposable
     private static string ToHex(int id) => id.ToString("X", Inv);
 
     /// <summary>Escape <c>,</c> and <c>|</c> (the ACMI delimiters) in a text value -
-    /// the exporter's rule: a backslash before each delimiter.</summary>
+    /// the exporter's rule: a backslash before each delimiter. Applied to the whole
+    /// composed value, never per fragment: an unescaped comma splits the line into
+    /// property fragments without <c>=</c>, which the spec forbids (and Tacview's
+    /// parser does not accept).</summary>
     private static string Escape(string? s)
     {
         if (s is null) return "";
