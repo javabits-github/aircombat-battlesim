@@ -381,6 +381,13 @@ public sealed class Pilot
     private ManeuverKind _flapKind = ManeuverKind.None;
     private double _flapCooldown;
 
+    // U5 (2026-12-26): the off-solution accumulator - consecutive ticks the target has
+    // been outside the forward attack cone at the attack-selection layer. The commit
+    // hysteresis: a commit requires the geometry to have been off-solution for a minimum
+    // window (the selection-layer mirror of the F2 flap guard - no flicker at the cone
+    // edge). Reset to 0 whenever the target is on-solution (the hold branch).
+    private int _offSolutionTicks;
+
     // Radio / communications state (Q5: split into <see cref="PilotRadio"/>). The pilot
     // reports only what its own sensors + data link show (honest sensing); the calls are a
     // pure function of the (deterministic) state (no RNG), so they never shift the sim's
@@ -2055,21 +2062,39 @@ public sealed class Pilot
         return false;
     }
 
+    // U5 (2026-12-26): the forward guns cone (rad) - the target inside this cone (small
+    // |Aspect|, roughly ahead of the nose) is a *live solution*: sustaining the pursuit
+    // (NavigateTo(InterceptPoint) + guns) keeps it, and committing an attack maneuver
+    // throws it away. The hold branch is chosen, not absent. π/3 (60°) is generous
+    // enough to cover the pursuit arc without committing a repositioning maneuver.
+    private const double AttackConeRad = Math.PI / 3;
+
+    // U5: the commit hysteresis window (ticks) - the geometry must have been off the
+    // solution cone for this many consecutive ticks (1.0 s at the 0.1 s cadence) before
+    // the commit branch fires. The selection-layer mirror of the F2 flap guard: no
+    // flicker between hold and commit when the target hovers at the cone edge.
+    private const int OffSolutionWindowTicks = 10;
+
     /// <summary>
-    /// Pick an offensive maneuver for a guns-range attack. If a live wingman is attacking
-    /// the same target, the two converge on it: a sandwich (one high, one low) when the
-    /// target is above or below, a pincer (converging from opposite flanks) when it is
-    /// level - either way the defender cannot cover both. Otherwise, if a free wingman is
-    /// nearby, the element runs an offensive split (each attacks from a different
-    /// direction). Otherwise a solo attack: a high-side guns pass if the target is above,
-    /// else a rolling attack (a high-G barrel roll when we have the energy, a plain barrel
-    /// roll when we don't).
+    /// Pick the maneuver for a guns-range attack. If a live wingman is attacking the same
+    /// target, the two converge on it: a sandwich (one high, one low) when the target is
+    /// above or below, a pincer (converging from opposite flanks) when it is level - either
+    /// way the defender cannot cover both. Otherwise, if a free wingman is nearby, the
+    /// element runs an offensive split (each attacks from a different direction). Otherwise
+    /// a solo attack (U5): <b>position first</b> - the target inside the forward guns cone
+    /// (<see cref="AttackConeRad"/>) is a live solution, so the pilot <b>holds</b> the
+    /// pursuit (the chosen no-maneuver branch; <see cref="DoAttack"/> falls through to
+    /// NavigateTo + guns) instead of committing a maneuver that throws it away. Off the
+    /// cone - and past the <see cref="OffSolutionWindowTicks"/> hysteresis window - the
+    /// commit is energy/aspect-aware (<see cref="SoloAttackCommit"/>): a rear-hemisphere
+    /// threat routes to the defensive law, an energy-poor jet extends to regain its speed,
+    /// and an energy-rich jet flies the existing family (high-side pass above, the
+    /// high-G/regular barrel roll by energy).
     /// </summary>
-    private void SelectAttackManeuver(BattleSimulation sim, Contact contact)
+    internal void SelectAttackManeuver(BattleSimulation sim, Contact contact)
     {
         var a = Aircraft;
         var targetAlt = contact.EstimatedPosition.Z;
-        var targetAbove = targetAlt > a.Altitude;
         var targetLevel = Math.Abs(targetAlt - a.Altitude) < 500;
 
         // A live wingman attacking the same target converges with us on it.
@@ -2097,11 +2122,68 @@ public sealed class Pilot
             return;
         }
 
-        var maneuver = targetAbove
+        // Solo (U5): position first, then energy. Build the BFM state from the contact's
+        // estimates (honest sensing - the pilot's own picture, never truth) and split on
+        // geometry + energy instead of always committing.
+        var state = BfmState.Of(a, contact.EstimatedPosition, contact.EstimatedVelocity);
+
+        // Hold branch: the target is inside the forward guns cone - a live solution.
+        // Sustaining the pursuit (DoAttack falls through to NavigateTo(InterceptPoint) +
+        // guns) keeps it; committing an attack maneuver throws it away. Chosen, not absent.
+        if (Math.Abs(state.Aspect) < AttackConeRad)
+        {
+            _offSolutionTicks = 0;
+            return;
+        }
+
+        // Commit hysteresis: the geometry must have been off-solution for the minimum
+        // window before committing (the flicker guard - a target hovering at the cone
+        // edge does not make the pilot oscillate between flying the maneuver and holding).
+        _offSolutionTicks++;
+        if (_offSolutionTicks < OffSolutionWindowTicks)
+            return;
+
+        // Commit branch: the energy/aspect-aware selection.
+        var maneuver = SoloAttackCommit(a, state);
+        StartManeuver(maneuver, contact.EstimatedPosition, 0, contact.EstimatedVelocity,
+            defense: BfmController.DefenseTrigger(a, state));
+    }
+
+    /// <summary>
+    /// The solo attack commit selection (U5): what maneuver to fly when the target is
+    /// <b>off</b> the forward guns cone (the caller has already established the hold
+    /// branch does not apply and the hysteresis window has elapsed). Pure function of
+    /// the <see cref="BfmState"/> (honest sensing, deterministic) - testable in isolation.
+    ///
+    /// <para>The selection reads the energy and the aspect, not just the altitude:
+    /// <list type="bullet">
+    /// <item>A <b>rear-hemisphere threat</b> (the <see cref="BfmController.DefenseTrigger"/>
+    /// geometry - angle-off past ~100°, close enough to be a guns/missile threat) routes to
+    /// the energy-aware <see cref="BfmController.DefensiveManeuver"/> (the T2.5d law): the
+    /// pilot gains position <i>defensively</i> with speed and altitude, not offensively.</item>
+    /// <item><b>Energy-poor</b> (at/below the corner, <see cref="BfmState.PsMargin"/> &lt; 0):
+    /// the jet cannot buy position with a sustained turn - it trades altitude for speed
+    /// (<see cref="ManeuverKind.UnloadedExtension"/>) and re-positions with the speed it gains.</item>
+    /// <item><b>Energy-rich</b> (above the corner): the existing family - a high-side guns
+    /// pass when the target is above, the high-G/regular barrel roll by energy.</item>
+    /// </list>
+    /// </para>
+    /// </summary>
+    internal static ManeuverKind SoloAttackCommit(Aircraft a, BfmState s)
+    {
+        // A rear-hemisphere threat at guns range: the defensive law, not an offensive pick.
+        if (BfmController.DefenseTrigger(a, s))
+            return BfmController.DefensiveManeuver(a, s);
+
+        // Energy-poor: cannot sustain the turn - extend to gain the speed to re-position.
+        if (s.PsMargin < 0)
+            return ManeuverKind.UnloadedExtension;
+
+        // Energy-rich: the existing family (the altitude band + the speed threshold).
+        return s.Elevation > 0
             ? ManeuverKind.HighSideGunsPass
             : (a.Airspeed > a.Model.MaxSpeed * 0.7 ? ManeuverKind.HighGBarrelRoll
                                                    : ManeuverKind.BarrelRollAttack);
-        StartManeuver(maneuver, contact.EstimatedPosition, 0, contact.EstimatedVelocity);
     }
 
     /// <summary>

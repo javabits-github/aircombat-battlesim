@@ -118,12 +118,21 @@ public class PilotTests
     // --- Combat-maneuver execution ---------------------------------------------------
 
     [Fact]
-    public void At_Guns_Range_The_Pilot_Runs_A_Guns_Attack_Maneuver()
+    public void At_Guns_Range_With_A_Live_Solution_The_Pilot_Holds_The_Pursuit()
     {
+        // U5 (2026-12-26): the target dead ahead at guns range is a *live* pursuit solution -
+        // the forward guns cone. The pilot now holds it (the chosen no-maneuver branch:
+        // NavigateTo(InterceptPoint) + guns) instead of always committing a maneuver that
+        // throws the solution away. The commit branch (barrel roll / high-side pass / ...)
+        // is for an *off*-cone target; with a guns-only loadout the attack envelope itself
+        // caps at the 0.55 rad (31.5 deg) guns aspect, so every target that can enter Attack
+        // through the guns is inside the hold cone - the off-cone commit is pinned at the
+        // selection layer (Attack_Selection_Matches_The_Tactical_Situation and the
+        // SoloAttackCommit cases below) and reached in the fight through a missile envelope.
         var sim = NewSim();
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(gunAmmo: 300));
         sim.Aircraft.Add(a);
-        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_000)); // 1 km ahead
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_000)); // 1 km dead ahead
         sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
@@ -133,12 +142,16 @@ public class PilotTests
         a.Contacts.Add(ContactOn(b, a.Pos));
         sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
 
-        pilot.Update(sim, 0.1);
+        // Run well past the 1.0 s off-solution window: on-cone the accumulator resets every
+        // tick, so the hold is a *chosen* outcome, not merely the window not having elapsed.
+        for (var i = 0; i < 12; i++)
+            pilot.Update(sim, 0.1);
 
         Assert.Equal(PilotState.Attack, pilot.State);
-        // Same altitude as the target -> a barrel-roll attack: a roll while driving in.
-        Assert.True(Math.Abs(pilot.RollCommand) > 1.0,
-            $"Expected a barrel-roll attack, got RollCommand {pilot.RollCommand:F2}");
+        // The live solution is held: no maneuver, no barrel roll - wings wings-level pursuit.
+        Assert.Equal(ManeuverKind.None, pilot.ActiveManeuver);
+        Assert.True(Math.Abs(pilot.RollCommand) < 0.5,
+            $"A held pursuit does not roll, got RollCommand {pilot.RollCommand:F2}");
         // Energy-managed afterburner (T2.5): the jet is at 300 m/s at 8 km - well above
         // its ~180 m/s corner speed - so it punches through at full military power without
         // cranking (the afterburner is saved for the break; the closed-loop controller
@@ -187,27 +200,29 @@ public class PilotTests
     }
 
     /// <summary>
-    /// Set up a pilot attacking a target 1 km ahead (guns range) at the given altitude
-    /// and speed, with the given loadout, and return the pilot after one update tick.
+    /// Set up a pilot attacking a target 1 km <b>abeam</b> (beam - outside the forward
+    /// guns cone, U5) at the given altitude and speed, with the given loadout. Returns
+    /// the pilot, the sim, and the sensor contact on the target, so a test can drive the
+    /// attack selection directly (the U5 off-solution commit waits for its hysteresis
+    /// window, so the selection is stepped tick by tick rather than through one Update).
     /// </summary>
-    private Pilot AttackSetup(double speed, double alt, double targetAlt, Loadout? loadout = null)
+    private (Pilot Pilot, BattleSimulation Sim, Contact Contact) AttackSetup(
+        double speed, double alt, double targetAlt, Loadout? loadout = null)
     {
         var sim = NewSim();
         var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, alt), loadout);
         a.Speed = speed;
         sim.Aircraft.Add(a);
-        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, targetAlt));
+        // The target is 1 km abeam (east of the north-heading aircraft): Aspect = +90°,
+        // outside the forward guns cone (|Aspect| < 60°), so the attack selection commits
+        // (after the hysteresis window) rather than holding the pursuit solution.
+        var b = NewAircraft(sim, Faction.Red, new Vec3(21_000, 20_000, targetAlt));
         sim.Aircraft.Add(b);
         var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
         sq.Members.Add(a);
         var pilot = new Pilot { Aircraft = a, Squadron = sq };
         sim.AddPilot(pilot);
-
-        a.Contacts.Add(ContactOn(b, a.Pos));
-        sq.SetOrder(sim, new SquadronOrder { Kind = OrderKind.Engage });
-
-        pilot.Update(sim, 0.1);
-        return pilot;
+        return (pilot, sim, ContactOn(b, a.Pos));
     }
 
     [Theory]
@@ -217,9 +232,112 @@ public class PilotTests
     public void Attack_Selection_Matches_The_Tactical_Situation(
         ManeuverKind expected, double speed, double alt, double targetAlt)
     {
-        var pilot = AttackSetup(speed, alt, targetAlt, new Loadout(gunAmmo: 300));
-        Assert.Equal(PilotState.Attack, pilot.State);
+        var (pilot, sim, contact) = AttackSetup(speed, alt, targetAlt, new Loadout(gunAmmo: 300));
+        // The target is off the forward cone: the commit waits for the off-solution
+        // hysteresis window (10 ticks), then the energy/aspect selection fires.
+        for (var i = 0; i < 10; i++)
+            pilot.SelectAttackManeuver(sim, contact);
         Assert.Equal(expected, pilot.ActiveManeuver);
+    }
+
+    // --- U5 (2026-12-26): position/energy-aware attack selection -------------------------
+
+    [Fact]
+    public void On_The_Tail_The_Pilot_Holds_The_Gun_Solution()
+    {
+        // The user's observation: a pilot that already has the better position (the target
+        // in the forward guns cone, tail chase) must not commit a maneuver that throws the
+        // solution away. Sustaining the pursuit (the no-maneuver path) keeps it - chosen,
+        // not absent. Even well past the hysteresis window, an on-cone target holds.
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(20_000, 20_000, 8_000), new Loadout(gunAmmo: 300));
+        a.Speed = 300;
+        sim.Aircraft.Add(a);
+        var b = NewAircraft(sim, Faction.Red, new Vec3(20_000, 21_000, 8_000)); // 1 km dead ahead
+        sim.Aircraft.Add(b);
+        var sq = new Squadron { Name = "Test", Faction = Faction.Blue };
+        sq.Members.Add(a);
+        var pilot = new Pilot { Aircraft = a, Squadron = sq };
+        sim.AddPilot(pilot);
+        var contact = ContactOn(b, a.Pos);
+
+        for (var i = 0; i < 15; i++) // 1.5 s - far past the 1.0 s window
+            pilot.SelectAttackManeuver(sim, contact);
+        Assert.Equal(ManeuverKind.None, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void Off_Solution_Commit_Waits_For_The_Hysteresis_Window()
+    {
+        // The selection-layer mirror of the F2 flap guard: the geometry must have been off
+        // the solution cone for the minimum window before the commit fires - no flicker
+        // when the target hovers at the cone edge.
+        var (pilot, sim, contact) = AttackSetup(300, 8_000, 8_000, new Loadout(gunAmmo: 300));
+
+        for (var i = 0; i < 9; i++) // below the 10-tick window
+            pilot.SelectAttackManeuver(sim, contact);
+        Assert.Equal(ManeuverKind.None, pilot.ActiveManeuver);
+
+        pilot.SelectAttackManeuver(sim, contact); // the 10th tick: window elapsed
+        Assert.Equal(ManeuverKind.BarrelRollAttack, pilot.ActiveManeuver);
+    }
+
+    [Fact]
+    public void Rear_Hemisphere_Threat_Commits_Defensively_Not_Offensively()
+    {
+        // A threat in the rear hemisphere (angle-off past ~100°, close) at guns range is
+        // not an offensive pick - the pilot gains position defensively with the energy-aware
+        // DefensiveManeuver (the T2.5d law).
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000));
+        a.Speed = 300; // energy-rich (above the ~188 m/s corner at 8 km)
+        sim.Aircraft.Add(a);
+        var state = BfmState.Of(a, new Vec3(0, -2_000, 8_000), a.Velocity); // 2 km behind
+        Assert.True(BfmController.DefenseTrigger(a, state)); // the trigger holds
+        Assert.Equal(ManeuverKind.Scissors, Pilot.SoloAttackCommit(a, state)); // rich + >1.5 km
+    }
+
+    [Fact]
+    public void Energy_Poor_Commit_Extends_To_Regain_The_Speed()
+    {
+        // At/below the corner the jet cannot buy position with a sustained turn - it trades
+        // altitude for speed (UnloadedExtension) and re-positions with the speed it gains.
+        var sim = NewSim();
+        var a = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000));
+        a.Speed = a.CornerSpeed * 0.8; // below the corner -> PsMargin < 0
+        sim.Aircraft.Add(a);
+        var state = BfmState.Of(a, new Vec3(0, 2_000, 8_000), a.Velocity); // target ahead
+        Assert.True(state.PsMargin < 0);
+        Assert.False(BfmController.DefenseTrigger(a, state));
+        Assert.Equal(ManeuverKind.UnloadedExtension, Pilot.SoloAttackCommit(a, state));
+    }
+
+    [Fact]
+    public void Energy_Rich_Commit_Reads_The_Altitude_And_Speed()
+    {
+        // Above the corner the existing family flies, shaped by the target's altitude and
+        // the jet's speed: high-side pass above, high-G barrel roll fast-below, barrel roll
+        // slow-below/level. (The forward-cone check is the caller's; SoloAttackCommit is the
+        // commit selection itself - pure function of the BfmState.)
+        var sim = NewSim();
+
+        var above = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000));
+        above.Speed = above.CornerSpeed * 1.5; // energy-rich
+        var sAbove = BfmState.Of(above, new Vec3(0, 2_000, 8_500), above.Velocity); // target above
+        Assert.True(sAbove.Elevation > 0);
+        Assert.Equal(ManeuverKind.HighSideGunsPass, Pilot.SoloAttackCommit(above, sAbove));
+
+        var fastBelow = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000));
+        fastBelow.Speed = 500; // above 0.7*MaxSpeed (413)
+        var sFast = BfmState.Of(fastBelow, new Vec3(0, 2_000, 7_500), fastBelow.Velocity); // below
+        Assert.True(sFast.Elevation < 0);
+        Assert.Equal(ManeuverKind.HighGBarrelRoll, Pilot.SoloAttackCommit(fastBelow, sFast));
+
+        var slowLevel = NewAircraft(sim, Faction.Blue, new Vec3(0, 0, 8_000));
+        slowLevel.Speed = 300; // below 0.7*MaxSpeed, above the corner
+        var sSlow = BfmState.Of(slowLevel, new Vec3(0, 2_000, 8_000), slowLevel.Velocity); // level
+        Assert.Equal(0.0, sSlow.Elevation, 3);
+        Assert.Equal(ManeuverKind.BarrelRollAttack, Pilot.SoloAttackCommit(slowLevel, sSlow));
     }
 
     [Fact]
