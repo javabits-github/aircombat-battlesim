@@ -3,6 +3,22 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Maneuver gallery ACMI — every event rides inside a frame**
+       (2026-12-27, code `57b8e5b`; the second of two fixes to the gallery export, after
+       `caec9f2`). The user's Tacview 1.9.6 log named the killer: *Cannot inject event
+       before the first time frame* — the gallery's preamble (written in the constructor)
+       and the first segment's opening event both preceded the file's first `#<t>` marker,
+       and Tacview aborts the load on the first one (*Failed to load…*). The sim's
+       `TacViewExporter` never has this shape (`Update()` writes the frame marker first;
+       every event/removal rides inside) — and DCS files follow the same pattern — so the
+       gallery writer now does too: the preamble + each segment's opening flush right after
+       the segment's first frame marker; the closing event + the bandit's `-id` ride the
+       segment's last frame (the exporter's object-lifecycle pattern: final record, end
+       event, `-id`). Verified: the spec-grammar validator — extended with the
+       event-before-first-frame check — reports 0; 51 events / 1033 jet frames / 25
+       removals / 3182 lines; byte-stable across runs; the battle exporter checked
+       against the same rule and already clean.
+
 - [x] **Maneuver gallery ACMI — escape the whole event text, not per fragment**
        (2026-12-27, code `caec9f2`; a follow-up fix to the gallery tool `e911f23`).
        The export's `Event=Message` lines escaped only the interpolated fragments of
