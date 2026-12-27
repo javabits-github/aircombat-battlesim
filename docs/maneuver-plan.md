@@ -14,6 +14,36 @@ sequencing, and the validation discipline each unit rides. **It is a proposal
 U6 in scope (U7 parked), D5 the realism units U8 + U9 + U10 folded in (U11
 parked). D2/D3 remain open.**
 
+**The user observations (2026-12-26) — the plan starts here, with two
+refinements:**
+
+1. *"Pilots also seem to just choose maneuvers when they already have a better
+   position behind a target. Pilots should be able to use speed and altitude
+   for a better position."* — the attack-selection half of U5, confirmed in
+   code: `DoAttack` always commits at guns range (`_maneuver == None &&
+   dist < 1_500` → `SelectAttackManeuver`), and that selector reads only the
+   altitude comparison, one airspeed threshold (`> 0.7 MaxSpeed`), and the
+   wingman state — it never builds a `BfmState`, so it cannot see angle-off
+   (already on the tail = the best guns position), the energy margin
+   (`PsMargin`), or closure. A pilot on the target's tail is ordered into a
+   barrel-roll / high-side pass that breaks the solution, and a low-energy jet
+   commits to the same sustained-turn attacks as an energy-rich one. U5's
+   first slice is scoped to this selector (below); the *use of speed and
+   altitude for position* is the commit branch's energy read.
+2. *"Maneuvers that climb and bank also should vary in intensity, altitude,
+   speed instead of being a replay of the same maneuver."* — a new unit,
+   **U12** (below): the law set is two-mode. `Aim`/`Notch` are genuinely
+   closed-loop (commands follow the state); the climbing/banking families —
+   `YoYo` (±`MaxClimb` fixed, throttle fixed, zero turn), `Reposition`
+   (saturated `±MaxTurn` + fixed `±MaxClimb` + always AB), `BreakAway`,
+   `ScissorsTurn`, `Roll` — are open-loop **templates**: T2.5b replaced the
+   open-loop *duration* (the exit conditions) but not the *commands*, so every
+   HighYoYo climbs at the same rate at the same throttle whether the jet is
+   Mach 0.9 at 10 km or 300 m/s at 2 km. The fix scales each law's intensity
+   from the live energy state — the variation is state-driven (deterministic,
+   honest, no RNG: principle 2 holds); per-pilot execution personality
+   (skill-scaled intensity) stays deferred to U9/AGSM.
+
 ## The current repertoire (the baseline)
 
 The pilot flies 25 named CFMs (`Maneuvers.cs`; 26 enum values incl. `None`),
@@ -47,7 +77,15 @@ There is **no maneuver named `Reversal`** in the `ManeuverKind` enum. The
 
 - **Split-S** — a 180° reversal *while diving* (high altitude).
 - **Immelmann** — a 180° reversal *while climbing* (low altitude).
-- **Wingover** — a 180° reversal *holding altitude* (mid altitude).
+- **Wingover** — a 180° reversal flown as a climbing arc: the jet pulls up,
+  climbs steeply, crosses the apex, and descends through the reversal, ending
+  at roughly the entry altitude flying the other way (mid altitude).
+  **Implementation defect (2026-12-26, TacView observation):** the current
+  `Reposition(toward: true, climb: 0)` commands *zero climb* — a flat rolling
+  turn, not a climbing arc. It is byte-identical to `HighGBarrelRoll` (same
+  law, same parameters). The user saw this in TacView: *"it actually didn't
+  look like a wingover where plane climbs up and comes back down then turns in
+  the other direction."* Fixed by U12 (the `Reposition` law rewrite).
 
 The word "reversal" does appear in the codebase, but only in two unrelated
 senses: the twitch meter's **bank/command reversal rate** (CRR — sign changes
@@ -250,6 +288,38 @@ once in range the pilot **always commits** to a maneuver. Two changes:
   before the hold branch can win; once holding, a minimum before re-committing
   — the selection-layer mirror of the F2 flap guard.
 
+**Scope (2026-12-26, the user's observation 1): the first slice is the attack
+selection** — `DoAttack`'s guns-range commit and `SelectAttackManeuver`, the
+one place that *always* commits (the plan's "no maneuver is a rest state,
+never a chosen option" gap). `SelectReformManeuver` already carries the
+deliberate no-maneuver branch (*"the slot is not behind; just fly to it"*)
+and `DoEvade` already has an energy/altitude tree, so they are verified and
+left unless the observation re-surfaces there. The slice, in code terms:
+
+- `SelectAttackManeuver` builds the `BfmState` (from the contact's estimates)
+  and splits on **position first**: the target inside the forward guns cone
+  (small `Aspect`, target in the forward hemisphere, not a rear-hemisphere
+  threat) is a *live solution* — sustaining the pursuit
+  (`NavigateTo(InterceptPoint)` + guns, the existing no-maneuver path) keeps
+  it; committing an attack maneuver throws it away. That is the **hold**
+  branch, chosen, not absent.
+- No solution → the **commit** branch reads the energy: at/below the corner
+  (`PsMargin < 0`) the jet cannot buy position with a sustained turn — it
+  trades altitude for speed instead (`HighYoYo` where there is room below,
+  `UnloadedExtension` where there is not) and re-positions with the speed it
+  gains; with the margin it flies the existing family (high-side pass when
+  the target is above, the high-G/regular barrel roll by energy). A
+  rear-hemisphere threat at guns range routes to the existing energy-aware
+  `DefensiveManeuver` (the T2.5d law) rather than an offensive pick — the
+  pilot gains position *defensively* with speed and altitude.
+- The wingman branches (sandwich/pincer/offensive split) stay element
+  coordination — unchanged by this slice (a deeper "who keeps the solution"
+  arbiter is U6/U7 territory).
+- Hysteresis: an off-solution accumulator — a commit requires the geometry to
+  have been off the solution cone for a minimum window (the flicker guard),
+  and the existing minimum-duration + F2 stub cooldown keep the committed
+  side from re-starting flapping.
+
 Cost: S–M — it rewrites the *selection* functions, not the laws or the
 lifecycle. It **will** move the trajectories (a different pick per situation),
 so it rides the matrix + golden re-derivation. No new `ManeuverKind` (the
@@ -387,6 +457,67 @@ matrix re-derivation, the golden, the mutation checks' resolutions).
 **Parked** — it's the biggest realism-per-battle change and the widest
 re-derivation; U8's Tally call gives the *flavor* of WVR acquisition cheaply,
 and the scan model is a separate conversation.
+
+### U12 — State-scaled laws (execution variety) — M, in scope (2026-12-26)
+
+The user's observation 2: *climb-and-bank maneuvers should vary in intensity,
+altitude, speed instead of replaying the same shape.* The law set is two-mode:
+
+- **Closed-loop already:** `Aim` (turn ∝ aim error, climb follows elevation,
+  AB only below corner) and `Notch` (aspect-proportional). These need no work.
+- **Open-loop templates:** `YoYo` (climb = ±`MaxClimb` always, throttle fixed
+  0.5/1.0, zero turn), `Reposition` (saturated `±MaxTurn`, fixed `±MaxClimb`
+  for the Immelmann/Split-S, always AB), `BreakAway` (saturated turn, fixed
+  climb bias, always AB), `ScissorsTurn` (saturated turn, throttle fixed 0.5
+  even below corner), `Roll` (fixed rate). T2.5b closed the loop on the
+ *duration* (the exit conditions) but not on the *commands* — so two jets at
+ different speeds/altitudes/energies flying the same kind broadcast an
+ identical command signature and, at similar combat states, an identical
+ path.
+
+The unit scales each template's **intensity** (climb rate, throttle, AB),
+**altitude profile** (the climb the energy can actually support), and **speed
+outcome** from the live `BfmState` — all pure functions of the state
+(principle 2 holds: no RNG, no sim access; the variation is the fight's, not
+a seed's):
+
+- `YoYo` up: the climb scales with the energy above corner (a fast jet pulls
+  a hard climb; a jet near the corner climbs softer — the F3 `CanClimbShed`
+  entry guard stays, the law shapes the intensity); the throttle sheds only
+  what the margin can afford (part power when `PsMargin ≥ 0`, full when the
+  jet is already in trouble). Down: the dive deepens with the speed deficit;
+  AB only below corner.
+- `Reposition`: the loop's climb rate scales with excess power (a slow jet's
+  Immelmann is a soft arc, a fast jet's a tight loop — the vertical extent,
+  i.e. the altitude the maneuver reaches, varies with entry energy); AB only
+  when the margin needs it; the turn stays saturated (the 180° is the point —
+  the G-cap and the flight model resolve it against tolerance). **Shape
+  defects this unit must fix (2026-12-26, TacView observation):**
+  (a) `Wingover` commands `climb = 0` — a flat rolling turn, not the
+  climb→apex→descend arc a wingover is; it is byte-identical to
+  `HighGBarrelRoll` (same law, same parameters). (b) The continuous roll
+  (`Roll = dir * MaxRoll`, 2.0 rad/s ≈ 115°/s) tumbles `RollAttitude` past
+  90°, where `rollFactor = cos(RollAttitude)` collapses climb authority to
+  zero and then *inverts* it — so even Immelmann's `+MaxClimb` fights the
+  roll tumble mid-maneuver. The law rewrite must either time the roll (only
+  through the apex/bottom) or decouple climb from roll attitude.
+- `ScissorsTurn`/`BreakAway`: the throttle couples to the energy state (a jet
+  below corner in a scissors stalls itself — full power there, part power
+  when the margin can pay for the bleed).
+- `Roll`: rate may scale mildly with dynamic pressure; lowest priority.
+
+Per-pilot execution personality (skill-scaled intensity, the AGSM strain) is
+**U9's**, not this unit's — U12 makes the *fight* vary the maneuver; U9 makes
+the *pilot* vary it.
+
+Cost: M — `BfmController.cs` laws (the templates above) + the `Tuning.cs`
+scaling constants if they land as knobs + `BfmControllerTests`/
+`BfmRegressionTests` extensions (the scaling pinned per state: same kind at
+two energy states must produce different commands; the closed-loop laws'
+existing pins must not move). It **will** move the trajectories (the command
+signature changes), so it rides the matrix + golden re-derivation — same
+discipline as U5. Sequenced right after U5 (2026-12-26: the user paired the
+two observations — pick better *and* fly better).
 
 ## Out of scope / future tracks
 
