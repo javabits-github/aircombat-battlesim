@@ -3,6 +3,52 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Maneuver gallery — a pure BFM harness flying all 25 cataloged maneuvers
+       end-to-end** (2026-12-27, code `e911f23`; a new tool, `tools/AirCombat.ManeuverDemo`,
+       wired under `/tools/` in the solution). One roster airframe (default F-16,
+       `--airframe` picks any) flown through every `ManeuverKind` in enum order — the
+       catalog enumerates the enum, so an uncataloged kind fails the run loudly. Each law's
+       `BfmController.Commands` drives `FlightModel.Step` directly at 0.1 s ticks with the
+       real `Durations` min/cap and `ShouldExit` on the pre-step state (the `Pilot.
+       StepManeuver` ordering mirrored exactly): no AI state machine, no sensors, no
+       weapons, no RNG — and the pilot's G-cap shaper is deliberately bypassed (the laws
+       command raw, the flight model resolves them against the airframe's limits; the
+       report header says so). Output: a console gallery (entry state, the law's first
+       commands, flown duration + classified exit — which `ShouldExit` disjunct fired —
+       the deltas, and a profile whose climb reads *commanded vs flown*, the energy
+       family's lesson) + a TacView `.acmi` export (a self-contained writer mirroring
+       `TacViewExporter`'s conventions: v2.2 header, one `#<t>` frame per tick, degrees
+       `T=`, unwrapped roll, hex ids, the 37.5/26.7 Aegean anchor; one continuous jet
+       track, per-segment reference-proxy bandits — constant-velocity frozen snapshots,
+       no law flies them — added/removed with `Event=Message` narration; byte-identical
+       across runs). The entry design *was* the work: two measured model-geometry
+       findings, both harness-side (no Core change — the catalog documents each).
+       (1) **The aspect sign-branch chatter** — the laws pick their turn direction from
+       `sign(Aspect)`, so a reference exactly dead ahead/astern sits on the sign branch
+       (0) or the wrap cut (±180°): the direction chatters every tick and the bank
+       oscillates instead of turning (measured: net Δhdg ≈ 0, ±28.6°/tick bank wag).
+       Every entry keeps the reference off its axis, placed per the cut geometry: the
+       away-turning laws fly the quarter whose cut sits beyond the cap's turn reach
+       (Break/Guns Defense 130° off the nose; the scissors family 105° — which also
+       keeps `AngleOff` above the `DefenseTrigger`'s 99° line), and the reposition pairs
+       toward↔astern (the aspect sweeps toward 0, 177° of margin) / away↔ahead (toward
+       180). (2) **The part-power scissors needs an energy-rich entry** (560 m/s) — the
+       saturated turn bleeds ~9–17 m/s per second and the flight model's instantaneous-
+       turn unlock (`v > 0.6·MaxSpeed` = 408) is what holds the 85.6° bank limit against
+       the ~8° sustained limit: from 420 m/s the bleed crosses that line in ~1.4 s and the
+       turn collapses to a glide (probe-traced); from 560 the trade stays alive for the
+       whole cap and the pair-separating exit (the range opening past 3 km — the
+       resolution `ShouldExit`'s own doc names) ends it with the turn still flying. Also:
+       the notch flies against an *inbound* reference (an astern one is already past the
+       beam — the law holds wings straight from tick one and the gallery shows nothing),
+       and the supersonic energy entries (high yo-yo, pitchback) surface the
+       commanded-vs-flown climb lesson in the profile line (at M1.7+ part power the climb
+       resolves to ~0 — no excess power to spend). Purely additive: Core's public API
+       only, every tool type internal; golden + validation matrix untouched by
+       construction. Verified: 0-warning build, fast suite green, all 25 segments fly
+       end-to-end (103.3 s) in their designed shapes, the ACMI parses (1033 jet frames,
+       bandit lifecycle, roll unwrapped over −498…+416°) and is byte-stable across runs.
+
 - [x] **U12 state-scaled laws — the open-loop templates' climb/dive, throttle and afterburner
        scale from the live energy state** (2026-12-27, code `a34a53d`; the plan's
        "state-scaled laws (execution variety)" unit, `docs/maneuver-plan.md` U12, scoped

@@ -67,7 +67,17 @@
 > documented RNG-stream sensitivity; the assertion holds, no re-pin); the `BfmRegressionTests`
 > scissors setup is re-derived (Blue 300 → 250 m/s — U12's AB coupling lets an energy-rich
 > defender out-run the attack, so the pinned premise needs the slower defender); all
-> re-derivations pending Windows verification, pins untouched.
+> re-derivations pending Windows verification, pins untouched), and the maneuver gallery
+> (a new tool — code `e911f23` — `tools/AirCombat.ManeuverDemo`: a pure BFM harness flying
+> one airframe through all 25 cataloged `ManeuverKind` maneuvers end-to-end —
+> `BfmController.Commands` → `FlightModel.Step`, no AI/sensors/weapons — console gallery +
+> TacView `.acmi` export; purely additive, golden safe by construction; its entry design
+> measured two model-geometry findings, both harness-side: the aspect sign-branch chatter
+> (a reference exactly dead ahead/astern sits on the laws' direction branch — entries keep
+> it off-axis, placed per the cut geometry) and the part-power scissors' energy-gate
+> collapse (from 420 m/s the saturated turn bleeds below the 0.6·MaxSpeed turn-unlock line
+> in ~1.4 s — the 560 m/s energy-rich entry keeps the trade alive to the pair-separating
+> exit)).
 
 ## What this is
 
