@@ -3,6 +3,22 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Maneuver gallery ACMI — escape the whole event text, not per fragment**
+       (2026-12-27, code `caec9f2`; a follow-up fix to the gallery tool `e911f23`).
+       The export's `Event=Message` lines escaped only the interpolated fragments of
+       each value (the kind name, the reference description), leaving the templates'
+       own commas raw (`entry 420 m/s, ref …`): per the ACMI spec a comma in a text
+       value must be escaped with `\` so it is not read as the value's end — an
+       unescaped comma split every event line into property fragments without `=`
+       (57 malformed fragments per export; the reported symptom was Tacview's
+       "file format is not supported" on open). Fix: compose the event text, then
+       escape the whole value — the `TacViewExporter` convention all along — and the
+       two event numerics now ride `InvariantCulture` explicitly (`{r.Duration:F1}`
+       would write `3,0` on a comma-decimal locale). Verified: a spec-grammar
+       validator reports 57 violations before, 0 after; the non-event lines are
+       byte-identical to the pre-fix export; the export stays byte-stable across
+       runs; structure unchanged (51 events, 1033 jet frames, 25 bandit removals).
+
 - [x] **Maneuver gallery — a pure BFM harness flying all 25 cataloged maneuvers
        end-to-end** (2026-12-27, code `e911f23`; a new tool, `tools/AirCombat.ManeuverDemo`,
        wired under `/tools/` in the solution). One roster airframe (default F-16,
