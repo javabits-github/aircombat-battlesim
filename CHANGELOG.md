@@ -3,6 +3,27 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Maneuver gallery — a 10 s straight-and-level gap between maneuvers**
+       (2026-12-27, code `fede452`; the demo tool's inter-segment flight). The gallery flew
+       the 25 maneuvers back-to-back — `ResetForEntry` snapped speed/attitude at each
+       boundary, so the Tacview ground track showed no separation. Each segment now ends with
+       its exit event (the completion marker, unchanged — the user's Tacview review confirmed
+       it reads as such), then the jet flies 10 s of straight-and-level before the next
+       segment's entry event. **The gap is the pilot's neutral resolved physically, not a
+       snapshot:** wings level (no turn/roll, the bank eases to zero), climb zeroed (level
+       off), and the throttle that balances thrust = drag at the live speed — so the speed is
+       *held* rather than bleeding toward the setting's glide equilibrium (a fixed part-throttle
+       would let a 540 m/s exit coast down for the whole gap). `ClimbAuthority` is linear in
+       throttle, so the level-flight setting solves exactly from two evaluations
+       (`ca0 / (ca0 − ca1)` = drag / `FullPowerThrust`) — no search; re-solved every tick so
+       drift self-corrects. The gap frames ride the jet's track alone (no reference bandit —
+       the gap flies no law); position/heading carry into the next segment's reset, so the
+       track stays continuous and deterministic (the ACMI regenerates byte-identical). No gap
+       after the last maneuver. **Measured:** the gap holds speed to ~1 m/s over 10 s and
+       levels off to a flat track; the maneuvers' deltas and durations are unchanged (the first
+       8 maneuvers' Δalt identical, maneuvering time 101.3 → 101.5 s); the validator reports
+       0 violations; events (51) and bandit removals (25) unchanged.
+
 - [x] **Zoom-climb funding — the wingover climbs by trading speed for altitude**
        (2026-12-27, code `26467bd`; the flight model's climb channel + the Arc reposition
        law — the user's Tacview wingover diagram showed the flown "arc" was a flat banked
