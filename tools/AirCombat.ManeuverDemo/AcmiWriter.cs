@@ -32,6 +32,14 @@ internal sealed class AcmiWriter : IDisposable
                                      double RawRoll, double RawPitch, double RawYaw)> _lastAngles = new();
     private int _nextBanditId = 100;
     private bool _closed;
+    private bool _preamblePending = true;
+
+    /// <summary>The gallery's opening narration - written inside the first frame (Tacview
+    /// refuses an event line before the first time frame: "Cannot inject event before the
+    /// first time frame"), so the constructor must not emit it.</summary>
+    private const string Preamble =
+        "Pure BFM harness: BfmController.Commands -> FlightModel.Step, no AI/sensors/weapons. " +
+        "One continuous jet track; each segment resets entry speed/attitude and places its own reference bandit.";
 
     /// <summary>
     /// Open <paramref name="path"/> and write the header. <paramref name="originLat"/> /
@@ -51,7 +59,7 @@ internal sealed class AcmiWriter : IDisposable
         _writer.WriteLine($"0,Title={Escape(title)}");
         _writer.WriteLine("0,DataSource=AirCombat");
         _writer.WriteLine("0,Theater=Maneuver Demo");
-        _writer.WriteLine($"0,Event=Message|{Escape("Pure BFM harness: BfmController.Commands -> FlightModel.Step, no AI/sensors/weapons. One continuous jet track; each segment resets entry speed/attitude and places its own reference bandit.")}");
+        // No events here: they must ride inside a frame (see Preamble).
     }
 
     /// <summary>
@@ -60,6 +68,12 @@ internal sealed class AcmiWriter : IDisposable
     /// <paramref name="timeOffset"/> is the gallery-continuous time the segment starts at;
     /// <paramref name="refEntryPos"/> / <paramref name="refVel"/> place the bandit (a
     /// fixed-velocity proxy: it translates at its entry velocity for the whole segment).
+    ///
+    /// <para>Every event and the removal line ride <i>inside</i> frames - the opening
+    /// (and the gallery preamble, once) right after the first frame's marker, the closing
+    /// one and the removal after the last frame's records - because Tacview refuses an
+    /// event line that precedes the first time frame and this mirrors how the sim's
+    /// exporter (and DCS) keep every line in a frame.</para>
     /// </summary>
     public void WriteSegment(
         ManeuverResult r, double timeOffset, Vec3 refEntryPos, Vec3 refVel,
@@ -70,16 +84,32 @@ internal sealed class AcmiWriter : IDisposable
         var kindName = ManeuverCatalog.Name(r.Kind);
         var side = r.Entry.Side != 0 ? $", side {r.Entry.Side:+0;-0;0}" : "";
         var entryMsg = $"{index}/{total} {kindName} ({PurposeLabel(r.Kind)}): entry {r.EntrySpeed.ToString("F0", Inv)} m/s, ref {ManeuverCatalog.DescribeReference(r.Entry)}{side}";
-        _writer.WriteLine($"0,Event=Message|{Escape(entryMsg)}");
+        var entryEvent = $"0,Event=Message|{Escape(entryMsg)}";
+        var exitMsg = $"{kindName} exit: {r.ExitReason} at t={(timeOffset + r.Duration).ToString("F1", Inv)} s, duration {r.Duration.ToString("F1", Inv)} s";
+        var exitEvent = $"0,Event=Message|{Escape(exitMsg)}";
 
         var banditId = _nextBanditId++;
         var banditHex = ToHex(banditId);
         var banditYaw = refVel.Length > 1e-6 ? Vec3.HeadingOf(refVel) : 0.0;
 
-        foreach (var smp in r.Samples)
+        for (var i = 0; i < r.Samples.Count; i++)
         {
+            var smp = r.Samples[i];
             var t = timeOffset + smp.Time;
             _writer.WriteLine($"#{t.ToString("F3", Inv)}");
+
+            // The narration flushes inside the segment's first frame - the preamble once
+            // (gallery-open), then this segment's opening - never before the file's first
+            // time frame, and never per tick.
+            if (i == 0)
+            {
+                if (_preamblePending)
+                {
+                    _writer.WriteLine($"0,Event=Message|{Escape(Preamble)}");
+                    _preamblePending = false;
+                }
+                _writer.WriteLine(entryEvent);
+            }
 
             // The jet (id 1): the sample carries the post-step readings; the commands
             // carry the throttle/afterburner the law committed for the tick.
@@ -90,11 +120,15 @@ internal sealed class AcmiWriter : IDisposable
             // The segment's reference bandit: a fixed-velocity proxy at its entry pose.
             var refPos = refEntryPos + refVel * smp.Time;
             WriteBandit(banditId, refPos, banditYaw);
-        }
 
-        var exitMsg = $"{kindName} exit: {r.ExitReason} at t={(timeOffset + r.Duration).ToString("F1", Inv)} s, duration {r.Duration.ToString("F1", Inv)} s";
-        _writer.WriteLine($"0,Event=Message|{Escape(exitMsg)}");
-        _writer.WriteLine($"-{banditHex}");
+            // The closing event and the removal ride the segment's last frame (the
+            // exporter's pattern: an object's final record, its end event, its `-id`).
+            if (i == r.Samples.Count - 1)
+            {
+                _writer.WriteLine(exitEvent);
+                _writer.WriteLine($"-{banditHex}");
+            }
+        }
     }
 
     /// <summary>Close the export (flush and dispose the writer).</summary>
