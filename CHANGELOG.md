@@ -3,6 +3,39 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Maneuver gallery — the element tactics fly as two ships: a wingman joins**
+       (2026-12-27, code `a56b7d1`; the demo tool's element segments). The six
+       element-scoped tactics (combat spread, sandwich, offensive split, pincer,
+       defensive split, Thach weave) were flown by the lone jet in the leader role —
+       the mate's half of the tactic was not simulated. The gallery now flies them as
+       the two-ship formations they are: `ManeuverCatalog.Wingman(kind)` gives each
+       the wingman's formation placement + role (the break pair/weave/sandwich join
+       in trail — the ships fan out, break opposite ways, or split high/low from a
+       common line; the split/pincer pair join in echelon — their laws are
+       side-independent, so the offset carries the tactic), and
+       `ManeuverFlight.RunElement` flies both jets in lockstep against the same
+       reference bandit, each on its own element side (the leader's designed side,
+       the wing the complement — the element's `RoleSide` pairing), each with its
+       own exit check; the segment ends when both have exited, and a jet that exits
+       early flies a neutral tail (`ControlCommands.None`) until it does, so its
+       track stays continuous. The leader's trajectory is what a solo flight would
+       have flown (the wingman changes no law's inputs — no inter-object physics),
+       so the leader's numbers are the solo numbers plus the element's two-ship
+       picture. In the ACMI the wingman is its own object (id 2, "Wing"): it joins
+       at each element segment's entry (the entry event narrates the placement +
+       role), rides every frame, gets its own exit event, and is removed (`-2`) at
+       the segment's end like the reference bandit; the leader (id 1) stays the
+       gallery's continuous track. **Measured:** combat spread mirrors (Δhdg
+       +87°/−87°, equal Δalt/ΔV); the defensive split mirrors with the dive
+       (−343 m both); the Thach weave splits into the breaker (420→316 m/s, +543 m
+       climb, −97°) and the straighter (407 m/s, altitude held, +37°); the sandwich
+       separates high (+204 m, envelope exit at 2.6 s) from low (−543 m, the 6 s
+       cap); pincer flies both jets through the envelope (2.1 s / 3.3 s). The
+       cap-hits are unchanged by the wingman (the exits are the laws' against the
+       fixed-velocity reference, as before). Deterministic: the ACMI regenerates
+       byte-identical (two runs diffed), the validator reports 0 violations; the
+       full solution builds warning-free.
+
 - [x] **Maneuver gallery — a 10 s straight-and-level gap between maneuvers**
        (2026-12-27, code `fede452`; the demo tool's inter-segment flight). The gallery flew
        the 25 maneuvers back-to-back — `ResetForEntry` snapped speed/attitude at each
