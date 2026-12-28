@@ -19,8 +19,12 @@ namespace AirCombat.ManeuverDemo;
 /// the whole gallery; only the entry speed/attitude reset at each segment boundary - the
 /// ground track has no teleports). Each segment's reference bandit is its own object
 /// (placed at the segment's designed geometry, removed when the segment ends), so Tacview
-/// shows the geometry every law flew against. Segment boundaries are <c>Message</c> events
-/// (the kind, the entry, the exit reason), so the event log narrates the gallery.</para>
+/// shows the geometry every law flew against. The element tactics' wingman is its own
+/// object too (id 2): it joins at each element segment's entry, flies its side's law
+/// against the same bandit, and is removed when the segment ends - the solo segments and
+/// the gaps are the leader's alone. Segment boundaries are <c>Message</c> events (the
+/// kind, the entry, the exit reasons - one per jet for the element tactics), so the event
+/// log narrates the gallery.</para>
 /// </summary>
 internal sealed class AcmiWriter : IDisposable
 {
@@ -39,7 +43,9 @@ internal sealed class AcmiWriter : IDisposable
     /// first time frame"), so the constructor must not emit it.</summary>
     private const string Preamble =
         "Pure BFM harness: BfmController.Commands -> FlightModel.Step, no AI/sensors/weapons. " +
-        "One continuous jet track; each segment resets entry speed/attitude and places its own reference bandit.";
+        "One continuous jet track; each segment resets entry speed/attitude and places its own reference bandit. " +
+        "Element tactics fly as two ships: the wingman (id 2) joins at the segment's entry, " +
+        "flies its side's law against the same bandit, and is removed at the segment's exit.";
 
     /// <summary>
     /// Open <paramref name="path"/> and write the header. <paramref name="originLat"/> /
@@ -63,17 +69,24 @@ internal sealed class AcmiWriter : IDisposable
     }
 
     /// <summary>
-    /// Write one maneuver's segment: the opening event, the per-tick frames (the jet plus
-    /// the segment's reference bandit), the closing event, and the bandit's removal line.
-    /// <paramref name="timeOffset"/> is the gallery-continuous time the segment starts at;
-    /// <paramref name="refEntryPos"/> / <paramref name="refVel"/> place the bandit (a
-    /// fixed-velocity proxy: it translates at its entry velocity for the whole segment).
+    /// Write one maneuver's segment: the opening event, the per-tick frames (the jet, the
+    /// segment's reference bandit, and - for an element tactic - the wingman), the closing
+    /// events, and the removal lines. <paramref name="timeOffset"/> is the gallery-continuous
+    /// time the segment starts at; <paramref name="refEntryPos"/> / <paramref name="refVel"/>
+    /// place the bandit (a fixed-velocity proxy: it translates at its entry velocity for the
+    /// whole segment).
     ///
-    /// <para>Every event and the removal line ride <i>inside</i> frames - the opening
+    /// <para>For an element tactic (<see cref="ManeuverResult.Wingman"/>), both jets ride
+    /// every frame of the segment (a jet that exited early rides its neutral tail, so its
+    /// track stays continuous), each jet's exit event fires on its own last maneuver frame,
+    /// and the wingman (id 2) plus the bandit are removed on the segment's last frame. The
+    /// leader (id 1) is never removed - it is the gallery's continuous track.</para>
+    ///
+    /// <para>Every event and the removal lines ride <i>inside</i> frames - the opening
     /// (and the gallery preamble, once) right after the first frame's marker, the closing
-    /// one and the removal after the last frame's records - because Tacview refuses an
-    /// event line that precedes the first time frame and this mirrors how the sim's
-    /// exporter (and DCS) keep every line in a frame.</para>
+    /// ones after the last frame's records - because Tacview refuses an event line that
+    /// precedes the first time frame and this mirrors how the sim's exporter (and DCS) keep
+    /// every line in a frame.</para>
     /// </summary>
     public void WriteSegment(
         ManeuverResult r, double timeOffset, Vec3 refEntryPos, Vec3 refVel,
@@ -82,19 +95,38 @@ internal sealed class AcmiWriter : IDisposable
         if (_closed) return;
 
         var kindName = ManeuverCatalog.Name(r.Kind);
+        var wing = r.Wingman;
         var side = r.Entry.Side != 0 ? $", side {r.Entry.Side:+0;-0;0}" : "";
-        var entryMsg = $"{index}/{total} {kindName} ({PurposeLabel(r.Kind)}): entry {r.EntrySpeed.ToString("F0", Inv)} m/s, ref {ManeuverCatalog.DescribeReference(r.Entry)}{side}";
+        var wingJoin = wing is null ? "" : WingmanJoinText(r.Kind, wing);
+        var entryMsg = $"{index}/{total} {kindName} ({PurposeLabel(r.Kind)}): entry {r.EntrySpeed.ToString("F0", Inv)} m/s, ref {ManeuverCatalog.DescribeReference(r.Entry)}{side}{wingJoin}";
         var entryEvent = $"0,Event=Message|{Escape(entryMsg)}";
+
         var exitMsg = $"{kindName} exit: {r.ExitReason} at t={(timeOffset + r.Duration).ToString("F1", Inv)} s, duration {r.Duration.ToString("F1", Inv)} s";
         var exitEvent = $"0,Event=Message|{Escape(exitMsg)}";
+
+        // The wingman's own exit event (element tactics only): its own reason, its own time.
+        var wingExitEvent = wing is null
+            ? null
+            : $"0,Event=Message|{Escape($"{kindName} wingman exit: {wing.ExitReason} at t={(timeOffset + wing.Duration).ToString("F1", Inv)} s, duration {wing.Duration.ToString("F1", Inv)} s")}";
 
         var banditId = _nextBanditId++;
         var banditHex = ToHex(banditId);
         var banditYaw = refVel.Length > 1e-6 ? Vec3.HeadingOf(refVel) : 0.0;
 
-        for (var i = 0; i < r.Samples.Count; i++)
+        // The frame streams: each jet's samples + its neutral tail (both sum to the
+        // segment's tick count - the tail fills the ticks after a jet's own exit, so the
+        // tracks stay continuous until the segment ends).
+        var leadFrames = FrameStream(r);
+        var wingFrames = wing is null ? null : FrameStream(wing);
+        var frameCount = Math.Max(leadFrames.Count, wingFrames?.Count ?? 0);
+
+        for (var i = 0; i < frameCount; i++)
         {
-            var smp = r.Samples[i];
+            var leadSmp = i < leadFrames.Count ? leadFrames[i] : (FlightSample?)null;
+            var wingSmp = wingFrames is not null && i < wingFrames.Count ? wingFrames[i] : (FlightSample?)null;
+            if (leadSmp is null && wingSmp is null) break; // both streams exhausted (defensive)
+
+            var smp = leadSmp ?? wingSmp!.Value;
             var t = timeOffset + smp.Time;
             _writer.WriteLine($"#{t.ToString("F3", Inv)}");
 
@@ -111,24 +143,64 @@ internal sealed class AcmiWriter : IDisposable
                 _writer.WriteLine(entryEvent);
             }
 
-            // The jet (id 1): the sample carries the post-step readings; the commands
+            // The leader (id 1): the sample carries the post-step readings; the commands
             // carry the throttle/afterburner the law committed for the tick.
-            var roll = Deg(MathUtil.WrapAngle(smp.Bank + smp.RollAttitude));
-            var pitch = Deg(Math.Atan2(smp.ClimbRate, Math.Max(1.0, smp.Speed)));
-            WriteJet(1, t, smp, roll, pitch, Deg(smp.Heading), airframeName);
+            if (leadSmp is { } ls)
+            {
+                var roll = Deg(MathUtil.WrapAngle(ls.Bank + ls.RollAttitude));
+                var pitch = Deg(Math.Atan2(ls.ClimbRate, Math.Max(1.0, ls.Speed)));
+                WriteJet(1, "Demo", t, ls, roll, pitch, Deg(ls.Heading), airframeName);
+            }
 
-            // The segment's reference bandit: a fixed-velocity proxy at its entry pose.
+            // The wingman (id 2): its own track, its own side's law, same airframe.
+            if (wingSmp is { } ws)
+            {
+                var roll = Deg(MathUtil.WrapAngle(ws.Bank + ws.RollAttitude));
+                var pitch = Deg(Math.Atan2(ws.ClimbRate, Math.Max(1.0, ws.Speed)));
+                WriteJet(2, "Wing", t, ws, roll, pitch, Deg(ws.Heading), airframeName);
+            }
+
+            // The segment's reference bandit: a fixed-velocity proxy at its entry pose,
+            // for the whole segment (both element jets fly against it until they exit).
             var refPos = refEntryPos + refVel * smp.Time;
             WriteBandit(banditId, refPos, banditYaw);
 
-            // The closing event and the removal ride the segment's last frame (the
-            // exporter's pattern: an object's final record, its end event, its `-id`).
+            // The events and removals ride their jet's last maneuver frame (each jet's
+            // exit fires when it happens) and the segment's last frame (the removals:
+            // the wingman and the bandit; the leader is the gallery's continuous track).
             if (i == r.Samples.Count - 1)
-            {
                 _writer.WriteLine(exitEvent);
+            if (wing is not null && i == wing.Samples.Count - 1 && wingExitEvent is not null)
+                _writer.WriteLine(wingExitEvent);
+            if (i == frameCount - 1)
+            {
+                if (wing is not null)
+                    _writer.WriteLine("-2");
                 _writer.WriteLine($"-{banditHex}");
             }
         }
+    }
+
+    /// <summary>The wingman's join text for the segment's entry event (the formation
+    /// offset and the role its side gives it): "wingman joins 200 m astern, 200 m right
+    /// (side -1, role \"second attacker\")".</summary>
+    private static string WingmanJoinText(ManeuverKind kind, ManeuverResult wing)
+    {
+        if (ManeuverCatalog.Wingman(kind) is not { } place) return "";
+        var lateral = place.Lateral != 0
+            ? $", {Math.Abs(place.Lateral):F0} m {(place.Lateral > 0 ? "right" : "left")}"
+            : "";
+        return $", wingman joins {place.Back:F0} m astern{lateral} (side {-wing.Entry.Side:+0;-0;0}, role \"{place.Role}\")";
+    }
+
+    /// <summary>A jet's frame stream: its maneuver samples followed by its neutral tail
+    /// (the tail is empty when the jet flew to the segment's end).</summary>
+    private static List<FlightSample> FrameStream(ManeuverResult r)
+    {
+        var frames = new List<FlightSample>(r.Samples.Count + (r.Tail?.Count ?? 0));
+        frames.AddRange(r.Samples);
+        if (r.Tail is not null) frames.AddRange(r.Tail);
+        return frames;
     }
 
     /// <summary>
@@ -152,7 +224,7 @@ internal sealed class AcmiWriter : IDisposable
 
             var roll = Deg(MathUtil.WrapAngle(smp.Bank + smp.RollAttitude));
             var pitch = Deg(Math.Atan2(smp.ClimbRate, Math.Max(1.0, smp.Speed)));
-            WriteJet(1, t, smp, roll, pitch, Deg(smp.Heading), airframeName);
+            WriteJet(1, "Demo", t, smp, roll, pitch, Deg(smp.Heading), airframeName);
         }
     }
 
@@ -167,7 +239,7 @@ internal sealed class AcmiWriter : IDisposable
 
     // --- record writers ----------------------------------------------------------------
 
-    private void WriteJet(int id, double t, FlightSample smp, double roll, double pitch, double yaw, string airframeName)
+    private void WriteJet(int id, string callsign, double t, FlightSample smp, double roll, double pitch, double yaw, string airframeName)
     {
         var (lat, lon, alt) = _geo.ToGeo(smp.Pos);
         (roll, pitch, yaw) = UnwrapAngles(id, roll, pitch, yaw);
@@ -177,7 +249,7 @@ internal sealed class AcmiWriter : IDisposable
         AppendT(sb, lat, lon, alt, roll, pitch, yaw);
         sb.Append(",Type=Air+FixedWing");
         sb.Append(",Name=").Append(Escape(airframeName));
-        sb.Append(",CallSign=Demo");
+        sb.Append($",CallSign={callsign}");
         sb.Append(",Color=Blue");
         sb.Append(",Coalition=Allies");
         sb.Append(",Throttle=").Append(smp.Commands.Throttle.ToString("F2", Inv));

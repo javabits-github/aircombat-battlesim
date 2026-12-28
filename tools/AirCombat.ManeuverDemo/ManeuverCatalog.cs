@@ -60,11 +60,25 @@ internal readonly record struct EntrySpec(
     bool Defense);
 
 /// <summary>
+/// The wingman's formation placement and role for an element tactic: where the wing joins
+/// relative to the leader at the segment's entry, and the role the wing's complementary
+/// side gives it in the tactic's story (the report's label). <see cref="ManeuverCatalog.Wingman"/>
+/// returns null for the solo tactics.
+/// </summary>
+/// <param name="Back">Meters astern of the leader (along the leader's carried heading).</param>
+/// <param name="Lateral">Meters to the right of the leader's track (+ = right, - = left;
+/// zero = the wing joins directly astern, in trail).</param>
+/// <param name="Role">The wing's role label for the report ("left break", "straighter",
+/// "low", "second attacker") - the half of the element tactic the wing flies.</param>
+internal readonly record struct WingmanSpec(double Back, double Lateral, string Role);
+
+/// <summary>
 /// The maneuver catalog: every <see cref="ManeuverKind"/> except <see cref="ManeuverKind.None"/>,
 /// in enum order (the catalog's own purpose grouping: offensive, defensive, energy,
-/// repositioning), each with its designed entry. The element-scoped tactics are flown by
-/// the lone jet in the leader role (<c>side</c> +1): the mate's half of the tactic is not
-/// simulated - the law the kind maps onto is flown as-is, and the report says so.
+/// repositioning), each with its designed entry. The element-scoped tactics are flown as
+/// two ships: the leader in its designed role (<see cref="EntrySpec.Side"/>) and a wingman
+/// in the complementary side (<see cref="Wingman"/>), each jet flying the law its side
+/// selects against the same reference bandit.
 /// </summary>
 internal static class ManeuverCatalog
 {
@@ -201,6 +215,42 @@ internal static class ManeuverCatalog
             new(kind == ManeuverKind.Wingover ? 350 : 400, ReferencePlacement.Astern, 1_500, -3, 0, 0, false),
 
         _ => throw new ArgumentException($"No entry designed for {kind} - add it to ManeuverCatalog.", nameof(kind)),
+    };
+
+    /// <summary>
+    /// The element tactics' wingman placement (null for the solo tactics): the wing joins
+    /// at the segment's entry at this formation offset from the leader's carried
+    /// position/heading, flying the leader's <i>complementary</i> side (the element's
+    /// <c>RoleSide</c> pairing - the leader's side and the wing's -side) against the same
+    /// reference bandit. Each side selects its own half of the law: the break pair turns
+    /// apart on its sides, the Thach weave splits the breaker's leg from the straighter's,
+    /// the sandwich separates the high ship from the low one. The split/pincer pair flies
+    /// side-independent aim laws, so their placement carries the tactic: the echelon offset
+    /// gives the two attackers their different approach bearings converging on the target.
+    /// </summary>
+    public static WingmanSpec? Wingman(ManeuverKind kind) => kind switch
+    {
+        // The break pair: the wing joins in trail and breaks the opposite way (its side
+        // is the turn direction, so the two ships fan out from a common line).
+        ManeuverKind.CombatSpread or ManeuverKind.DefensiveSplit =>
+            new(200, 0, "left break"),
+
+        // The weave: the wing is the straighter's leg - it flies on while the breaker
+        // (the leader's side) turns away, then closes on the threat.
+        ManeuverKind.ThachWeave =>
+            new(200, 0, "straighter"),
+
+        // The sandwich: the wing is the low ship - the leader's side climbs the +100
+        // bias, the wing's -100 dives (followElevation off: the separation holds).
+        ManeuverKind.Sandwich =>
+            new(200, 0, "low"),
+
+        // The split/pincer: the aim laws are side-independent, so the echelon offset is
+        // the tactic - the wing approaches the reference from a different bearing.
+        ManeuverKind.OffensiveSplit or ManeuverKind.Pincer =>
+            new(200, 200, "second attacker"),
+
+        _ => null,
     };
 
     /// <summary>The reference's range descriptor for the report ("800 m ahead, 10° right"

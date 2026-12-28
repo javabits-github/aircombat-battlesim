@@ -41,6 +41,14 @@ internal readonly record struct FlightSample(
 /// The result of flying one maneuver: the per-tick samples, the entry/exit readings, the
 /// deltas the gallery report renders, and why the maneuver ended (the classified exit -
 /// the geometry/energy condition that fired, or the safety cap).
+///
+/// <para>An element tactic's result is the <i>leader's</i> record with its wingman nested
+/// (<see cref="Wingman"/>): the wingman is itself a <see cref="ManeuverResult"/> (its own
+/// samples, deltas, and classified exit on its complementary side). Each jet's
+/// <see cref="Samples"/> covers its own maneuver only; a jet that exits before the segment
+/// ends flies a neutral tail (<see cref="Tail"/>, the harness's post-maneuver flight - the
+/// pilot's next tactic is out of the harness's scope) so its track stays continuous in the
+/// ACMI. A solo maneuver's wingman is null and its tail empty.</para>
 /// </summary>
 internal sealed record ManeuverResult(
     ManeuverKind Kind,
@@ -71,7 +79,18 @@ internal sealed record ManeuverResult(
     double FlownClimb,
     double MeanThrottle,
     BfmState StartState,
-    BfmState EndState);
+    BfmState EndState,
+    // The element's wingman (null for a solo maneuver): its own result, its own exit.
+    ManeuverResult? Wingman = null,
+    // The neutral tail flown after this jet's own exit, until the segment ends (empty
+    // when the jet flew to the segment's end - its exit *was* the segment's end).
+    IReadOnlyList<FlightSample>? Tail = null)
+{
+    /// <summary>The gallery-continuous time this segment occupies: the longer of the two
+    /// jets' flown times (a solo maneuver's segment is its own duration). The gallery
+    /// advances its clock by this between segments.</summary>
+    public double SegmentSeconds => Math.Max(Duration, Wingman?.Duration ?? Duration);
+}
 
 /// <summary>
 /// The pure BFM harness: one standalone <see cref="Aircraft"/>, the law's
@@ -90,6 +109,13 @@ internal sealed record ManeuverResult(
 /// reference's constant velocity. That is the harness's contract - the laws read geometry
 /// and energy, and a co-moving reference is the cleanest stage for each family's designed
 /// picture (the frozen tail chase, the closing guns target).</para>
+///
+/// <para>An element tactic (<see cref="RunElement"/>) flies the same reference against two
+/// jets: the leader and a wingman joining in formation, each on its own element side -
+/// the law's side-selected half (the break pair's opposite turns, the weave's breaker and
+/// straighter, the sandwich's high and low ship) - with its own exit check. The two jets
+/// fly in lockstep until both have exited; a jet that exits early flies a neutral tail
+/// until the segment ends, so its track stays continuous.</para>
 /// </summary>
 internal static class ManeuverFlight
 {
@@ -134,6 +160,40 @@ internal static class ManeuverFlight
             + (spec.Ref == ReferencePlacement.Ahead ? 0.0 : Math.PI);
         var refPos = a.Pos + Vec3.FromHeading(refBearing) * spec.Range;
         return (refPos, refVel);
+    }
+
+    /// <summary>
+    /// Reset <paramref name="wing"/> for an element tactic's entry: the same field resets
+    /// <see cref="ResetForEntry"/> applies to the leader (wings level, the entry airspeed,
+    /// a full tank, pristine integrity, engine on), then placed at the wingman's formation
+    /// offset from the leader's carried position/heading - the element joins in formation,
+    /// not on the leader's tail: <paramref name="wingSpec"/>'s back/lateral offsets pick
+    /// the placement (trail or echelon, per the tactic). The wing's heading is the leader's
+    /// (formation flight), its speed the designed entry speed. Returns the wing's entry
+    /// position (the caller flies the segment from there).
+    /// </summary>
+    public static Vec3 ResetWingForEntry(
+        Aircraft wing, Aircraft leader, EntrySpec spec, AircraftModel model, WingmanSpec wingSpec)
+    {
+        wing.Bank = 0;
+        wing.RollAttitude = 0;
+        wing.ClimbRate = 0;
+        wing.Speed = spec.Speed;
+        wing.Fuel = model.FuelCapacity;
+        wing.Integrity = 1.0;
+        wing.EngineOn = true;
+        wing.Alive = true;
+        wing.Landed = false;
+        wing.Throttle = 0.8;
+        wing.Afterburner = false;
+        wing.Heading = leader.Heading;
+
+        // The formation offset in the leader's frame: astern along the carried heading,
+        // lateral across it (+ = the leader's right, the FromHeading(h + 90°) direction).
+        var back = Vec3.FromHeading(leader.Heading);
+        var right = Vec3.FromHeading(leader.Heading + Math.PI / 2);
+        wing.Pos = leader.Pos - back * wingSpec.Back + right * wingSpec.Lateral;
+        return wing.Pos;
     }
 
     /// <summary>
@@ -243,6 +303,222 @@ internal static class ManeuverFlight
             peakBank, peakG, pathLength, rollExtent, abSeconds,
             sumTurn / n, sumClimb / n, sumClimbFlown / n, sumThrottle / n,
             start, end.State);
+    }
+
+    /// <summary>
+    /// Fly an element tactic as two ships: the leader and the wingman, each flying the law
+    /// its own element side selects (<see cref="BfmController.Commands"/>) against the same
+    /// reference bandit, in lockstep. The leader flies its designed side
+    /// (<see cref="EntrySpec.Side"/>); the wing flies the complement (the element's
+    /// <c>RoleSide</c> pairing), so each jet gets its half of the tactic: the break pair's
+    /// opposite turns, the weave's breaker and straighter, the sandwich's high and low
+    /// ship. The caller resets both jets and places the reference first
+    /// (<see cref="ResetForEntry"/> + <see cref="ResetWingForEntry"/>).
+    ///
+    /// <para>The loop mirrors <see cref="Run"/>'s per-tick ordering per jet - the pre-step
+    /// state, the commands, the exit check against the pre-step state with the committed
+    /// minimum, then the step - with two element rules on top: the reference advances once
+    /// per tick for both jets (it is one bandit), and the segment ends when <i>both</i>
+    /// jets have exited. A jet that exits early flies a neutral tail
+    /// (<see cref="ControlCommands.None"/>: wings level, part throttle - the pilot's next
+    /// tactic is out of the harness's scope) until the segment ends, so its track stays
+    /// continuous in the ACMI; its own result (samples, deltas, exit) ends at its own
+    /// exit, exactly as a solo flight would record it.</para>
+    ///
+    /// <para>Returns the leader's <see cref="ManeuverResult"/> with the wingman nested
+    /// (<see cref="ManeuverResult.Wingman"/>): the leader's trajectory is what a solo
+    /// flight of the same kind would have flown (the wingman changes no law's inputs -
+    /// the harness has no inter-object physics), so the leader's numbers are the solo
+    /// numbers, plus the element's two-ship picture around them.</para>
+    /// </summary>
+    public static ManeuverResult RunElement(
+        Aircraft leader, Aircraft wingman, ManeuverKind kind, EntrySpec spec,
+        AircraftModel model, Weather weather, Vec3 refPos, Vec3 refVel)
+    {
+        var (minDuration, maxDuration) = BfmController.Durations(kind);
+        var entryHeading = leader.Heading;
+
+        // Both jets read the same reference; each starts its own BfmState from its own
+        // formation position (the wing's aspect differs by its offset - the tactic's).
+        var lead = new JetRun(leader, spec.Side, BfmState.Of(leader, refPos, refVel));
+        var wing = new JetRun(wingman, -spec.Side, BfmState.Of(wingman, refPos, refVel));
+
+        var t = 0.0;
+        while (true)
+        {
+            t += Dt;
+
+            foreach (var jet in new[] { lead, wing })
+            {
+                if (jet.Exited)
+                {
+                    // The neutral tail: this jet's maneuver ended; it flies the jet until
+                    // the segment ends, so its track stays continuous.
+                    StepNeutral(jet.Ship, weather);
+                    jet.RecordTail(t);
+                    continue;
+                }
+
+                // --- The pilot's StepManeuver ordering, mirrored exactly (Run) ---
+                var s = BfmState.Of(jet.Ship, refPos, refVel);
+                var cmds = BfmController.Commands(jet.Ship, s, kind, jet.Side);
+                jet.Ship.Throttle = cmds.Throttle;
+                jet.Ship.Afterburner = cmds.Afterburner;
+
+                // The exit is checked against the pre-step state (the state the commands
+                // were computed from), with the committed minimum - the same rule Run
+                // applies, per jet (each jet's own start state and side).
+                var shouldExit = t >= maxDuration - 1e-9 ||
+                    (t >= minDuration - 1e-9 &&
+                     BfmController.ShouldExit(jet.Ship, s, kind, jet.Side, jet.Start, spec.Defense));
+
+                // Step the flight model on the committed commands (the exiting tick still
+                // flies - the command channels were written before the check, as in the pilot).
+                FlightModel.Step(jet.Ship, cmds.Turn, cmds.Climb, cmds.Roll, Dt, weather, groundHeight: 0);
+                jet.Record(s, cmds, t);
+
+                if (shouldExit)
+                {
+                    jet.Exited = true;
+                    jet.ExitTime = t;
+                    jet.ExitedByCondition = t < maxDuration - 1e-9;
+                    jet.ExitReason = jet.ExitedByCondition
+                        ? ClassifyExit(jet.Ship, s, kind, jet.Side, jet.Start, spec.Defense)
+                        : CapReason(jet.Ship, s, kind, jet.Side, jet.Start, maxDuration);
+                }
+            }
+
+            // One reference, one advance: both jets read it at the same pre-step position.
+            refPos = refPos + refVel * Dt;
+
+            // The segment ends when both jets have exited (their own conditions/caps), or
+            // the guard bounds a broken exit, or a jet is lost (the harness safety stop).
+            if (lead.Exited && wing.Exited) break;
+            if (t >= RunawayGuard) break;
+            if (!leader.Alive || leader.Landed || !wingman.Alive || wingman.Landed)
+            {
+                lead.ExitReason = "aircraft lost (crash/landed) - harness safety stop";
+                wing.ExitReason = lead.ExitReason;
+                break;
+            }
+        }
+
+        var wingResult = wing.BuildResult(kind, spec, entryHeading, t);
+        return lead.BuildResult(kind, spec, entryHeading, t) with { Wingman = wingResult };
+    }
+
+    /// <summary>
+    /// One jet's state inside <see cref="RunElement"/>: the aircraft, its element side,
+    /// its start BfmState (the geometry its maneuver began against), its samples (the
+    /// maneuver, then the neutral tail), and its exit bookkeeping. The recording mirrors
+    /// <see cref="Run"/>'s block - the same aggregates over the maneuver samples only (the
+    /// tail is post-maneuver flight, not part of the maneuver's record).
+    /// </summary>
+    private sealed class JetRun
+    {
+        public JetRun(Aircraft ship, int side, BfmState start)
+        {
+            Ship = ship;
+            Side = side;
+            Start = start;
+            EntryAltitude = ship.Altitude;
+            _lastPos = ship.Pos;
+            _lastRawRoll = Deg(ship.RollAttitude);
+            _lastUnwrappedRoll = _lastRawRoll;
+        }
+
+        public Aircraft Ship { get; }
+        public int Side { get; }
+        public BfmState Start { get; }
+        public double EntryAltitude { get; }
+
+        public readonly List<FlightSample> Samples = new(512);
+        public readonly List<FlightSample> Tail = new();
+
+        public bool Exited;
+        public double ExitTime;
+        public string ExitReason = "runaway guard";
+        public bool ExitedByCondition;
+
+        private double _pathLength;
+        private Vec3 _lastPos;
+        private double _lastRawRoll;
+        private double _lastUnwrappedRoll;
+        private double _rollExtent;
+        private double _peakBank;
+        private double _peakG;
+        private double _abSeconds;
+        private double _sumTurn;
+        private double _sumClimb;
+        private double _sumClimbFlown;
+        private double _sumThrottle;
+        private int _n;
+
+        /// <summary>Record one post-step tick of the maneuver (the sample + the running
+        /// aggregates - Run's recording block, per jet).</summary>
+        public void Record(BfmState s, ControlCommands cmds, double t)
+        {
+            _pathLength += (Ship.Pos - _lastPos).Length;
+            _lastPos = Ship.Pos;
+            var rawRoll = Deg(Ship.RollAttitude);
+            var delta = rawRoll - _lastRawRoll;
+            if (delta > 180.0) delta -= 360.0;
+            else if (delta < -180.0) delta += 360.0;
+            _lastUnwrappedRoll += delta;
+            _lastRawRoll = rawRoll;
+            _rollExtent = Math.Max(_rollExtent, Math.Abs(_lastUnwrappedRoll));
+            _peakBank = Math.Max(_peakBank, Math.Abs(Deg(Ship.Bank)));
+            _peakG = Math.Max(_peakG, Ship.LoadFactor);
+            if (Ship.Afterburner) _abSeconds += Dt;
+            _sumTurn += Math.Abs(cmds.Turn);
+            _sumClimb += Math.Abs(cmds.Climb);
+            _sumClimbFlown += Ship.ClimbRate;
+            _sumThrottle += cmds.Throttle;
+            _n++;
+
+            Samples.Add(new FlightSample(
+                t, s, cmds, Ship.Pos, Ship.Heading, Ship.Altitude, Ship.Airspeed,
+                Ship.Bank, Ship.RollAttitude, Ship.LoadFactor, Ship.AngleOfAttack, Ship.ClimbRate, Ship.Fuel));
+        }
+
+        /// <summary>Record one post-step tick of the neutral tail (post-maneuver flight:
+        /// no law, no reference - the state is left default, as the gap's samples are).</summary>
+        public void RecordTail(double t)
+        {
+            Tail.Add(new FlightSample(
+                t, default, ControlCommands.None, Ship.Pos, Ship.Heading, Ship.Altitude, Ship.Airspeed,
+                Ship.Bank, Ship.RollAttitude, Ship.LoadFactor, Ship.AngleOfAttack, Ship.ClimbRate, Ship.Fuel));
+        }
+
+        /// <summary>Build this jet's result: its own samples, deltas, and classified exit
+        /// (the maneuver record - the tail is carried separately for the export's track
+        /// continuity). <paramref name="t"/> is the segment's end time (the fallback
+        /// duration when the guard/lost-jet stop bounded the jet mid-maneuver).</summary>
+        public ManeuverResult BuildResult(
+            ManeuverKind kind, EntrySpec spec, double entryHeading, double t)
+        {
+            var end = Samples[^1];
+            return new ManeuverResult(
+                kind, spec, Samples, Exited ? ExitTime : t, ExitReason, ExitedByCondition,
+                spec.Speed, EntryAltitude, entryHeading,
+                end.Speed, end.Altitude, end.Heading,
+                Deg(MathUtil.WrapAngle(end.Heading - entryHeading)),
+                end.Altitude - EntryAltitude,
+                end.Speed - spec.Speed,
+                _peakBank, _peakG, _pathLength, _rollExtent, _abSeconds,
+                _sumTurn / _n, _sumClimb / _n, _sumClimbFlown / _n, _sumThrottle / _n,
+                Start, end.State,
+                Tail: Tail);
+        }
+    }
+
+    /// <summary>Step an aircraft on the neutral commands (the post-exit tail: wings level,
+    /// part throttle, no afterburner - <see cref="ControlCommands.None"/>'s shape).</summary>
+    private static void StepNeutral(Aircraft ship, Weather weather)
+    {
+        ship.Throttle = ControlCommands.None.Throttle;
+        ship.Afterburner = false;
+        FlightModel.Step(ship, 0.0, 0.0, 0.0, Dt, weather, groundHeight: 0);
     }
 
     /// <summary>

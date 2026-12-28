@@ -49,6 +49,24 @@ var aircraft = new Aircraft(1)
     Integrity = 1.0,
     EngineOn = true,
 };
+
+// The element's wingman: the second ship of the two-ship element tactics. It joins at each
+// element segment's entry (ResetWingForEntry places it in formation off the leader's
+// carried pose) and flies the leader's complementary side against the same reference; the
+// solo segments and the gaps are the leader's alone (the wingman is removed from the ACMI
+// at each element segment's exit, like the segment's reference bandit).
+var wingman = new Aircraft(2)
+{
+    Callsign = "Wing",
+    Faction = Faction.Blue,
+    Model = model,
+    Loadout = new Loadout(),
+    Pos = new Vec3(0, 0, DemoDefaults.EntryAltitude),
+    Heading = 0,
+    Fuel = model.FuelCapacity,
+    Integrity = 1.0,
+    EngineOn = true,
+};
 var weather = Weather.Clear();
 
 // --- Fly the gallery --------------------------------------------------------------------
@@ -58,6 +76,10 @@ var weather = Weather.Clear();
 // neutral, speed held) so the ground track shows clean separation. No RNG anywhere - the
 // whole gallery is a pure function of the airframe model + the catalog, so the report and
 // the ACMI are byte-reproducible.
+//
+// The element tactics fly as two ships: the leader (id 1) and the wingman (id 2) join in
+// formation at the segment's entry, each flying its own side's law against the same
+// reference until both have exited; the solo segments are the leader's alone.
 var kinds = ManeuverCatalog.Order;
 var results = new List<ManeuverResult>(kinds.Count);
 var placements = new List<(Vec3 RefPos, Vec3 RefVel)>(kinds.Count);
@@ -72,11 +94,23 @@ for (var i = 0; i < kinds.Count; i++)
     var kind = kinds[i];
     var spec = ManeuverCatalog.Entry(kind);
     var (refPos, refVel) = ManeuverFlight.ResetForEntry(aircraft, kind, spec, model);
-    var result = ManeuverFlight.Run(aircraft, kind, spec, model, weather, refPos, refVel);
+    var wingSpec = ManeuverCatalog.Wingman(kind);
+
+    ManeuverResult result;
+    if (wingSpec is not null)
+    {
+        ManeuverFlight.ResetWingForEntry(wingman, aircraft, spec, model, wingSpec.Value);
+        result = ManeuverFlight.RunElement(aircraft, wingman, kind, spec, model, weather, refPos, refVel);
+    }
+    else
+    {
+        result = ManeuverFlight.Run(aircraft, kind, spec, model, weather, refPos, refVel);
+    }
+
     results.Add(result);
     placements.Add((refPos, refVel));
-    time += result.Duration;
-    acmi?.WriteSegment(result, time - result.Duration, refPos, refVel,
+    time += result.SegmentSeconds;
+    acmi?.WriteSegment(result, time - result.SegmentSeconds, refPos, refVel,
         i + 1, kinds.Count, model.Name);
 
     // The inter-maneuver spacing: straight-and-level between segments (no gap after the
