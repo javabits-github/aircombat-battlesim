@@ -632,6 +632,22 @@ public class FlightModelTests
     }
 
     [Fact]
+    public void RollAccum_Counts_A_Full_Roll_While_RollAttitude_Wraps()
+    {
+        var a = NewAircraft();
+        // ~4 s of continuous right roll at 300 m/s (maxRollRate ~4 rad/s): more than 2π.
+        Step(a, 40, roll: 2.0);
+        Assert.True(a.RollAccum > 2 * Math.PI,
+            $"Expected a full 360° roll to accumulate, got {a.RollAccum * 180 / Math.PI:F0}°");
+        Assert.Equal(MathUtil.WrapAngle(a.RollAccum), a.RollAttitude, 6);
+        // Releasing the roll self-rights RollAttitude without unwinding RollAccum.
+        var before = a.RollAccum;
+        Step(a, 20, roll: 0);
+        Assert.Equal(before, a.RollAccum);
+        Assert.True(Math.Abs(a.RollAttitude) < 0.1, $"Expected the wings to self-right, got {a.RollAttitude:F2}");
+    }
+
+    [Fact]
     public void Inverted_Flight_Flips_The_Climb_Authority()
     {
         var upright = NewAircraft(alt: 8_000);

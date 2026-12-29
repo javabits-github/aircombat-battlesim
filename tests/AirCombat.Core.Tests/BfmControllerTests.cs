@@ -556,6 +556,81 @@ public class BfmControllerTests
         Assert.Equal((1.0, 8.0), BfmController.Durations(ManeuverKind.Scissors));
     }
 
+    // --- Committed exits (the backstop bounds an unreachable exit, it does not act as one) ---
+
+    [Fact]
+    public void The_Commit_Backstop_Extends_The_Live_Pilot_Beyond_The_Gate_Phase_Times()
+    {
+        // Durations stays on the historical profile time (the launch-filter gate's notch /
+        // break phase timings); the live pilot/gallery uses CommitBackstop, sized above the
+        // natural exits so a geometric/energy condition - not the clock - ends the maneuver.
+        Assert.Equal(9.0, BfmController.CommitBackstop(ManeuverKind.Break));
+        Assert.Equal(24.0, BfmController.CommitBackstop(ManeuverKind.SplitS));
+        Assert.Equal(4.0, BfmController.CommitBackstop(ManeuverKind.LagDisplacementRoll));
+        // CombatSpread stays at its 5 s cap; its 75° heading exit fires inside it.
+        Assert.Equal(5.0, BfmController.CommitBackstop(ManeuverKind.CombatSpread));
+        foreach (ManeuverKind kind in Enum.GetValues<ManeuverKind>())
+            Assert.True(BfmController.CommitBackstop(kind) >= BfmController.Durations(kind).MaxDuration,
+                $"{kind}: the live backstop must never be shorter than the historical cap");
+    }
+
+    [Fact]
+    public void Roll_Maneuvers_Exit_On_A_Completed_Roll_Not_The_Clock()
+    {
+        var a = NewAircraft(new Vec3(0, 0, 8_000));
+        var start = State(2_500, 0.0);
+        var partial = start with { RollAccum = 4.5 };       // ~258°
+        var completed = start with { RollAccum = 2 * Math.PI - 0.3 }; // ~343°
+        foreach (var kind in new[] { ManeuverKind.LagDisplacementRoll, ManeuverKind.HighGBarrelRoll })
+        {
+            Assert.False(BfmController.ShouldExit(a, partial, kind, 0, start),
+                $"{kind}: a partial roll is not the exit");
+            Assert.True(BfmController.ShouldExit(a, completed, kind, 0, start),
+                $"{kind}: a full roll is a real exit");
+        }
+        // BfmState.Of carries the flight model's unwrapped roll accumulator.
+        a.RollAccum = 2 * Math.PI + 0.2;
+        Assert.Equal(a.RollAccum, BfmState.Of(a, new Vec3(0, 5_000, 8_000), Vec3.Zero).RollAccum, 6);
+    }
+
+    [Fact]
+    public void Defensive_Turns_Exit_On_The_Committed_Heading_Turn()
+    {
+        var start = State(2_000, 0.5, heading: 0);
+        // The reference has not swung (same aspect), but the jet has flown a right angle
+        // away from its committed entry heading - the turn has paid off.
+        var turned90 = NewAircraft(new Vec3(0, 0, 8_000), heading: Math.PI / 2);
+        foreach (var kind in new[] { ManeuverKind.Break, ManeuverKind.GunsDefense,
+            ManeuverKind.Notch, ManeuverKind.DefensiveSplit, ManeuverKind.OffensiveSplit,
+            ManeuverKind.ThachWeave })
+            Assert.True(BfmController.ShouldExit(turned90, start, kind, 0, start),
+                $"{kind}: a 90° heading turn completes the maneuver");
+
+        // CombatSpread's 75° threshold fits inside its 5 s cap; Break still asks for 90°.
+        var turned80 = NewAircraft(new Vec3(0, 0, 8_000), heading: 80 * Math.PI / 180);
+        Assert.True(BfmController.ShouldExit(turned80, start, ManeuverKind.CombatSpread, 0, start));
+        Assert.False(BfmController.ShouldExit(turned80, start, ManeuverKind.Break, 0, start));
+    }
+
+    [Fact]
+    public void Committed_Laws_Hold_Their_Entry_Direction_When_The_Reference_Crosses_The_Nose()
+    {
+        var a = NewAircraft(new Vec3(0, 0, 8_000)); // facing north
+        var entry = BfmState.Of(a, new Vec3(1_000, 5_000, 8_000), Vec3.Zero);  // right side
+        var crossed = BfmState.Of(a, new Vec3(-1_000, 5_000, 8_000), Vec3.Zero); // left side
+
+        // A break committed against a right-side threat keeps turning left after crossing.
+        Assert.Equal(-BfmController.MaxTurn,
+            BfmController.Commands(a, entry, ManeuverKind.Break, 0, entry).Turn, 6);
+        Assert.Equal(-BfmController.MaxTurn,
+            BfmController.Commands(a, crossed, ManeuverKind.Break, 0, entry).Turn, 6);
+        // The notch holds the entry-side beam, never flipping back toward the missile.
+        Assert.True(BfmController.Commands(a, crossed, ManeuverKind.Notch, 0, entry).Turn <= 0);
+        // Without an entry state, the live aspect still decides (unchanged direct-call contract).
+        Assert.Equal(BfmController.MaxTurn,
+            BfmController.Commands(a, crossed, ManeuverKind.Break).Turn, 6);
+    }
+
     // --- Contract ----------------------------------------------------------------------
 
     [Fact]

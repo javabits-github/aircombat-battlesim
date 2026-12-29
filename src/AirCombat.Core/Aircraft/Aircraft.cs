@@ -93,6 +93,13 @@ public sealed class Aircraft : IEntity
     /// bank that drives the yaw). See <see cref="FlightModel.Step"/>.
     /// </summary>
     public double RollAttitude { get; set; }
+    /// <summary>
+    /// Unwrapped cumulative roll (rad, signed) integrated alongside <see cref="RollAttitude"/>.
+    /// <see cref="RollAttitude"/> is wrapped to (-π, π], so a complete 360° roll returns to 0;
+    /// this accumulator lets roll-based maneuvers detect that a full turn has actually been
+    /// flown. Deterministic flight-model state; it does not feed any physics.
+    /// </summary>
+    public double RollAccum { get; set; }
     /// <summary>Throttle setting 0..1 (set by the pilot each tick).</summary>
     public double Throttle { get; set; } = 0.8;
     /// <summary>Whether the afterburner is lit (set by the pilot each tick).</summary>

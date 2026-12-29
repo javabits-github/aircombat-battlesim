@@ -42,20 +42,21 @@ public static class DefenderProfile
     // --- Phase timing (s) ----------------------------------------------------------------
 
     /// <summary>
-    /// The defensive break's safety cap (s): <see cref="Maneuvers.Duration"/> of
-    /// <see cref="ManeuverKind.Break"/> (3 s). The live BFM usually ends the break on its
-    /// exit condition long before the cap; the gate's beam phase runs exactly this long
-    /// before the defender turns cold away from the missile. Single source: the gate no
-    /// longer carries its own copy of the number.
+    /// The gate's defensive break phase (s): <see cref="Maneuvers.Duration"/> of
+    /// <see cref="ManeuverKind.Break"/> (3 s), the historical profile time. The gate's
+    /// defender holds this phase before turning cold away from the missile; the live BFM
+    /// ends its break on its exit condition with a longer commitment backstop
+    /// (<see cref="BfmController.CommitBackstop"/>), a deliberate gate-vs-live fidelity
+    /// split (the gate is a conservative launch filter, T4.3(a) boundary).
     /// </summary>
     public static double BreakDuration => Maneuvers.Duration(ManeuverKind.Break);
 
     /// <summary>
-    /// The defensive notch's safety cap (s): <see cref="Maneuvers.Duration"/> of
+    /// The gate's defensive notch phase (s): <see cref="Maneuvers.Duration"/> of
     /// <see cref="ManeuverKind.Notch"/> (6 s - the notch is a <i>hold</i>, not a discrete
-    /// action, so its cap runs longer than the break's). The gate's defender holds the
+    /// action, so its phase runs longer than the break's). The gate's defender holds the
     /// beam against a radar-guided missile for exactly this long (T4.3(d)) before the same
-    /// cold-away escape phase. Single source: the gate no longer carries its own copy.
+    /// cold-away escape phase; the live BFM's commitment backstop is separate.
     /// </summary>
     public static double NotchDuration => Maneuvers.Duration(ManeuverKind.Notch);
 

@@ -208,7 +208,8 @@ internal static class ManeuverFlight
         Weather weather, Vec3 refPos, Vec3 refVel, int sideOverride = 0)
     {
         var side = sideOverride != 0 ? sideOverride : spec.Side;
-        var (minDuration, maxDuration) = BfmController.Durations(kind);
+        var minDuration = BfmController.Durations(kind).MinDuration;
+        var maxDuration = BfmController.CommitBackstop(kind);
         var entryAltitude = a.Altitude;
         var entryHeading = a.Heading;
 
@@ -237,7 +238,7 @@ internal static class ManeuverFlight
             // --- The pilot's StepManeuver ordering, mirrored exactly ---
             t += Dt;
             var s = BfmState.Of(a, refPos, refVel);
-            var cmds = BfmController.Commands(a, s, kind, side);
+            var cmds = BfmController.Commands(a, s, kind, side, start);
             a.Throttle = cmds.Throttle;
             a.Afterburner = cmds.Afterburner;
 
@@ -335,7 +336,8 @@ internal static class ManeuverFlight
         Aircraft leader, Aircraft wingman, ManeuverKind kind, EntrySpec spec,
         AircraftModel model, Weather weather, Vec3 refPos, Vec3 refVel)
     {
-        var (minDuration, maxDuration) = BfmController.Durations(kind);
+        var minDuration = BfmController.Durations(kind).MinDuration;
+        var maxDuration = BfmController.CommitBackstop(kind);
         var entryHeading = leader.Heading;
 
         // Both jets read the same reference; each starts its own BfmState from its own
@@ -361,7 +363,7 @@ internal static class ManeuverFlight
 
                 // --- The pilot's StepManeuver ordering, mirrored exactly (Run) ---
                 var s = BfmState.Of(jet.Ship, refPos, refVel);
-                var cmds = BfmController.Commands(jet.Ship, s, kind, jet.Side);
+                var cmds = BfmController.Commands(jet.Ship, s, kind, jet.Side, jet.Start);
                 jet.Ship.Throttle = cmds.Throttle;
                 jet.Ship.Afterburner = cmds.Afterburner;
 

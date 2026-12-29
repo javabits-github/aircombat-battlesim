@@ -291,12 +291,16 @@ public static class FlightModel
         var maxRollRate = Math.Min(5.0, 1.0 + v / 100.0) * damageFactor; // rad/s, ~230°/s at 300 m/s pristine
         if (Math.Abs(rollCommand) < 0.05)
         {
+            // Stability augmentation rights the attitude; it does not unwind the cumulative
+            // roll flown, so a completed 360° roll stays completed for the exit check.
             a.RollAttitude = MathUtil.WrapAngle(a.RollAttitude * Math.Exp(-dt * 1.5));
         }
         else
         {
             var rollRate = MathUtil.Clamp(rollCommand, -maxRollRate, maxRollRate);
-            a.RollAttitude = MathUtil.WrapAngle(a.RollAttitude + rollRate * dt);
+            var delta = rollRate * dt;
+            a.RollAttitude = MathUtil.WrapAngle(a.RollAttitude + delta);
+            a.RollAccum += delta;
         }
         // When the wings are inverted the lift vector points down, so the commanded climb
         // authority flips sign through the roll: cos is 1 at wings level, 0 at 90° (lift

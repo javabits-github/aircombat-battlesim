@@ -123,55 +123,67 @@ public static class BfmController
     /// law, computing the <see cref="ControlCommands"/> from the live <paramref name="s"/>.
     /// This is the closed loop: the commands follow the fight (geometry + energy) instead
     /// of a clock, so a "high yo-yo" climbs only while the jet is actually too fast.
+    /// <paramref name="start"/>, when supplied by a committed pilot, pins the *direction*
+    /// of direction-from-aspect laws (break, notch, scissors, repositioning, roll) to the
+    /// entry side so a reference crossing the nose mid-maneuver cannot flip the command
+    /// and cancel the turn; omitted (unit tests / direct callers) it falls back to the
+    /// live aspect.
     /// </summary>
-    public static ControlCommands Commands(Aircraft a, BfmState s, ManeuverKind mode, int side = 0) => mode switch
+    public static ControlCommands Commands(Aircraft a, BfmState s, ManeuverKind mode, int side = 0,
+        BfmState? start = null)
     {
-        // --- Offensive: drive at the target on the guns/missile solution (lead it). ---
-        ManeuverKind.HighSideGunsPass => Aim(a, s, leadFactor: +1, climbBias: +80),
-        ManeuverKind.BarrelRollAttack => BarrelRollAttack(a, s),
-        // The high/low separation is the point: a pure +/-100 m/s bias, no elevation
-        // following (the target's altitude must not pull both attackers to the same side).
-        ManeuverKind.Sandwich => Aim(a, s, leadFactor: +1, climbBias: side >= 0 ? +100 : -100,
-            followElevation: false),
-        ManeuverKind.OffensiveSplit => Aim(a, s, leadFactor: +1, climbBias: +50),
-        ManeuverKind.Pincer => Aim(a, s, leadFactor: +1),
+        var entry = start ?? s;
+        return mode switch
+        {
+            // --- Offensive: drive at the target on the guns/missile solution (lead it). ---
+            ManeuverKind.HighSideGunsPass => Aim(a, s, leadFactor: +1, climbBias: +80),
+            ManeuverKind.BarrelRollAttack => BarrelRollAttack(a, s, entry),
+            // The high/low separation is the point: a pure +/-100 m/s bias, no elevation
+            // following (the target's altitude must not pull both attackers to the same side).
+            ManeuverKind.Sandwich => Aim(a, s, leadFactor: +1, climbBias: side >= 0 ? +100 : -100,
+                followElevation: false),
+            ManeuverKind.OffensiveSplit => Aim(a, s, leadFactor: +1, climbBias: +50),
+            ManeuverKind.Pincer => Aim(a, s, leadFactor: +1),
 
-        // --- Defensive: break away from the threat / bleed energy. ---
-        ManeuverKind.CombatSpread => BreakAway(a, s, side, +50),
-        ManeuverKind.DefensiveSplit => BreakAway(a, s, side, -100),
-        // The breaker (+1) breaks away from the attacker and climbs; the straight (-1)
-        // flies on to draw the attacker (the side selects the role, not a direction).
-        ManeuverKind.ThachWeave => side > 0 ? BreakAway(a, s, 0, +100) : Aim(a, s, leadFactor: +1),
-        ManeuverKind.Break => BreakAway(a, s, 0,
-            a.Altitude > DefenderProfile.BreakClimbAltitude
-                ? -DefenderProfile.BreakClimb : DefenderProfile.BreakClimb),
-        ManeuverKind.GunsDefense => BreakAway(a, s, 0, +100),
-        // T4.3(d): the notch - fly perpendicular to an inbound radar missile's line of
-        // sight and hold it (the radial velocity the PN law needs collapses toward zero).
-        ManeuverKind.Notch => Notch(a, s),
-        ManeuverKind.Pitchback => YoYo(a, s, up: true),
-        ManeuverKind.DefensiveSpiral => ScissorsTurn(a, s, 0, -60),
-        ManeuverKind.Scissors => ScissorsTurn(a, s, 0, -50),
-        ManeuverKind.FlatScissors => ScissorsTurn(a, s, 0),
-        ManeuverKind.RollingScissors => RollingScissors(a, s),
-        ManeuverKind.LagDisplacementRoll => Roll(a, s, 0),
+            // --- Defensive: break away from the threat / bleed energy. ---
+            ManeuverKind.CombatSpread => BreakAway(a, s, side, +50, entry),
+            ManeuverKind.DefensiveSplit => BreakAway(a, s, side, -100, entry),
+            // The breaker (+1) breaks away from the attacker and climbs; the straight (-1)
+            // flies on to draw the attacker (the side selects the role, not a direction).
+            ManeuverKind.ThachWeave => side > 0 ? BreakAway(a, s, 0, +100, entry) : Aim(a, s, leadFactor: +1),
+            ManeuverKind.Break => BreakAway(a, s, 0,
+                a.Altitude > DefenderProfile.BreakClimbAltitude
+                    ? -DefenderProfile.BreakClimb : DefenderProfile.BreakClimb, entry),
+            ManeuverKind.GunsDefense => BreakAway(a, s, 0, +100, entry),
+            // T4.3(d): the notch - fly perpendicular to an inbound radar missile's line of
+            // sight and hold it (the radial velocity the PN law needs collapses toward zero).
+            ManeuverKind.Notch => Notch(a, s, start),
+            ManeuverKind.Pitchback => YoYo(a, s, up: true),
+            ManeuverKind.DefensiveSpiral => ScissorsTurn(a, s, 0, -60, entry),
+            ManeuverKind.Scissors => ScissorsTurn(a, s, 0, -50, entry),
+            ManeuverKind.FlatScissors => ScissorsTurn(a, s, 0, 0, entry),
+            ManeuverKind.RollingScissors => RollingScissors(a, s, entry),
+            ManeuverKind.LagDisplacementRoll => Roll(a, s, 0, entry),
 
-        // --- Energy management. ---
-        ManeuverKind.LowYoYo => YoYo(a, s, up: false),
-        ManeuverKind.HighYoYo => YoYo(a, s, up: true),
-        ManeuverKind.HighYoYoDefense => YoYo(a, s, up: true),
-        ManeuverKind.UnloadedExtension => YoYo(a, s, up: false),
+            // --- Energy management. ---
+            ManeuverKind.LowYoYo => YoYo(a, s, up: false),
+            ManeuverKind.HighYoYo => YoYo(a, s, up: true),
+            ManeuverKind.HighYoYoDefense => YoYo(a, s, up: true),
+            ManeuverKind.UnloadedExtension => YoYo(a, s, up: false),
 
-        // --- Repositioning (180° turns / rolls). U12: the climb scales with the energy
-        // state and the roll is decoupled from the climb-carrying kinds' authority (the
-        // high-G barrel roll keeps its continuous roll - climb zero, the roll is the move). ---
-        ManeuverKind.Immelmann => Reposition(a, s, toward: true, RepositionVertical.Up),
-        ManeuverKind.SplitS => Reposition(a, s, toward: false, RepositionVertical.Down),
-        ManeuverKind.Wingover => Reposition(a, s, toward: true, RepositionVertical.Arc),
-        ManeuverKind.HighGBarrelRoll => Reposition(a, s, toward: true, RepositionVertical.Flat),
+            // --- Repositioning (180° turns / rolls). U12: the climb scales with the energy
+            // state and the roll is decoupled from the climb-carrying kinds' authority (the
+            // high-G barrel roll keeps its continuous roll - climb zero, the roll is the move). ---
+            ManeuverKind.Immelmann => Reposition(a, s, toward: true, RepositionVertical.Up, entry),
+            ManeuverKind.SplitS => Reposition(a, s, toward: false, RepositionVertical.Down, entry),
+            ManeuverKind.Wingover => Reposition(a, s, toward: true, RepositionVertical.Arc, entry),
+            ManeuverKind.HighGBarrelRoll => Reposition(a, s, toward: true, RepositionVertical.Flat, entry),
 
-        ManeuverKind.None or _ => ControlCommands.None,
-    };
+            ManeuverKind.None or _ => ControlCommands.None,
+        };
+    }
+
+    private static double AwayDir(BfmState entry) => entry.Aspect >= 0 ? -1.0 : 1.0;
 
     // --- The laws -------------------------------------------------------------------
 
@@ -228,9 +240,10 @@ public static class BfmController
     /// still turns hard: the flight model's excess-energy check unlocks the instantaneous
     /// turn on speed alone (v &gt; 0.6*MaxSpeed), AB or not.</para>
     /// </summary>
-    public static ControlCommands BreakAway(Aircraft a, BfmState s, int side = 0, double climb = 0)
+    public static ControlCommands BreakAway(Aircraft a, BfmState s, int side = 0, double climb = 0,
+        BfmState? entry = null)
     {
-        var dir = side != 0 ? (double)side : (s.Aspect >= 0 ? -1.0 : 1.0);
+        var dir = side != 0 ? (double)side : AwayDir(entry ?? s);
         return new()
         {
             Turn = dir * MaxTurn,
@@ -254,13 +267,17 @@ public static class BfmController
     /// (<see cref="ShouldExit"/>) is the defensive family's: the reference has swung
     /// >= 90° around the nose - the missile is behind, the notch has paid off.
     /// </summary>
-    public static ControlCommands Notch(Aircraft a, BfmState s)
+    public static ControlCommands Notch(Aircraft a, BfmState s, BfmState? entry = null)
     {
-        // The away turn direction (the Break convention: turn away from the threat).
-        var dir = s.Aspect >= 0 ? -1.0 : 1.0;
-        // How far the aspect still is from the away-side beam (π/2): positive = short of
-        // it (turn), zero or negative = at/past it (hold - no turn back toward the missile).
-        var toBeam = Math.PI / 2 - Math.Abs(s.Aspect);
+        // With no entry state (unit tests / direct callers) the beam is absolute; with an
+        // entry state the beam is measured from the committed entry aspect, so a reference
+        // crossing the nose mid-maneuver cannot flip the notch back toward the missile.
+        var from = entry ?? s;
+        var hasEntry = entry.HasValue;
+        var dir = hasEntry ? AwayDir(from) : (s.Aspect >= 0 ? -1.0 : 1.0);
+        var toBeam = hasEntry
+            ? Math.PI / 2 - Math.Abs(MathUtil.WrapAngle(s.Aspect - from.Aspect))
+            : Math.PI / 2 - Math.Abs(s.Aspect);
         var turn = toBeam > 0 ? dir * MathUtil.Clamp(TurnGain * toBeam, 0, MaxTurn) : 0.0;
         return new()
         {
@@ -285,9 +302,10 @@ public static class BfmController
     /// energy-poor jet to the flat scissors or the extension, so the coupling binds mostly
     /// in the transient (a rich jet that bleeds past its corner mid-scissors).</para>
     /// </summary>
-    public static ControlCommands ScissorsTurn(Aircraft a, BfmState s, int direction = 0, double climb = 0)
+    public static ControlCommands ScissorsTurn(Aircraft a, BfmState s, int direction = 0, double climb = 0,
+        BfmState? entry = null)
     {
-        var dir = direction != 0 ? (double)direction : (s.Aspect >= 0 ? -1.0 : 1.0);
+        var dir = direction != 0 ? (double)direction : AwayDir(entry ?? s);
         var poor = s.PsMargin < 0; // U12: at/below corner - the saturated scissors would stall itself
         return new()
         {
@@ -339,9 +357,9 @@ public static class BfmController
     /// it displaces the reference's lag geometry - an inbound missile overshoots -
     /// without a large heading change. Full power through it.
     /// </summary>
-    public static ControlCommands Roll(Aircraft a, BfmState s, int direction = 0)
+    public static ControlCommands Roll(Aircraft a, BfmState s, int direction = 0, BfmState? entry = null)
     {
-        var dir = direction != 0 ? (double)direction : (s.Aspect >= 0 ? -1.0 : 1.0);
+        var dir = direction != 0 ? (double)direction : AwayDir(entry ?? s);
         return new()
         {
             Turn = 0,
@@ -357,12 +375,11 @@ public static class BfmController
     /// the direction of the turn - the roll changes aspect while driving in. With a zero
     /// turn (the target dead ahead) the roll defaults to the aspect side.
     /// </summary>
-    public static ControlCommands BarrelRollAttack(Aircraft a, BfmState s)
+    public static ControlCommands BarrelRollAttack(Aircraft a, BfmState s, BfmState? entry = null)
     {
         var aim = Aim(a, s, leadFactor: +1);
-        // The roll follows the turn; with a zero turn (target dead ahead) it defaults to
-        // the aspect side, matching the profile's convention (a zero aspect rolls right).
-        var rollDir = aim.Turn != 0 ? Math.Sign(aim.Turn) : (s.Aspect >= 0 ? 1.0 : -1.0);
+        var from = entry ?? s;
+        var rollDir = aim.Turn != 0 ? Math.Sign(aim.Turn) : (from.Aspect >= 0 ? 1.0 : -1.0);
         return new()
         {
             Turn = aim.Turn,
@@ -377,9 +394,9 @@ public static class BfmController
     /// Rolling scissors: <see cref="ScissorsTurn"/> plus a 360° roll in the direction of
     /// the turn - the bleed with an aspect change.
     /// </summary>
-    public static ControlCommands RollingScissors(Aircraft a, BfmState s)
+    public static ControlCommands RollingScissors(Aircraft a, BfmState s, BfmState? entry = null)
     {
-        var turn = ScissorsTurn(a, s, 0, -50);
+        var turn = ScissorsTurn(a, s, 0, -50, entry);
         return new()
         {
             Turn = turn.Turn,
@@ -426,9 +443,10 @@ public static class BfmController
     /// The afterburner couples to the energy state (lit only when the margin cannot pay for
     /// the maneuver's bleed), like the rest of the family.
     /// </summary>
-    public static ControlCommands Reposition(Aircraft a, BfmState s, bool toward, RepositionVertical vertical)
+    public static ControlCommands Reposition(Aircraft a, BfmState s, bool toward, RepositionVertical vertical,
+        BfmState? entry = null)
     {
-        var dir = (s.Aspect >= 0 ? 1.0 : -1.0) * (toward ? 1.0 : -1.0);
+        var dir = ((entry ?? s).Aspect >= 0 ? 1.0 : -1.0) * (toward ? 1.0 : -1.0);
         return new()
         {
             Turn = dir * MaxTurn,
@@ -559,6 +577,35 @@ public static class BfmController
     }
 
     /// <summary>
+    /// The live commitment backstop (s): the upper bound a flying pilot/gallery segment
+    /// uses once its exit conditions have been given room to fire. <see cref="Durations"/>
+    /// stays on the historical profile time because <see cref="DefenderProfile.BreakDuration"/>
+    /// and <see cref="DefenderProfile.NotchDuration"/> are the launch-filter gate's phase
+    /// timings (a deliberately conservative coarse model, T4.3(a) boundary); raising the
+    /// gate's timing would re-derive every no-escape-range pin. The live flight model,
+    /// however, turns ~10°/s at combat speed, so several exits (a 135° repositioning turn,
+    /// a 90° break, the energy shed) need more than the 3-8 s profile time; with a cap that
+    /// short the pilot was cut off mid-maneuver and re-committed, never reaching its exit.
+    /// These backstops are measured just above the exits' natural completion times so the
+    /// exit condition - not the clock - terminates the maneuver, and the clock remains only
+    /// a guard against a genuinely unreachable exit.
+    /// </summary>
+    public static double CommitBackstop(ManeuverKind kind) => kind switch
+    {
+        ManeuverKind.DefensiveSplit => 12.0,
+        ManeuverKind.ThachWeave => 10.0,
+        ManeuverKind.Break => 9.0,
+        ManeuverKind.Pitchback => 15.0,
+        ManeuverKind.GunsDefense => 6.0,
+        ManeuverKind.LagDisplacementRoll => 4.0,
+        ManeuverKind.Immelmann => 11.0,
+        ManeuverKind.SplitS => 24.0,
+        ManeuverKind.Wingover => 10.0,
+        ManeuverKind.HighGBarrelRoll => 4.0,
+        _ => Durations(kind).MaxDuration,
+    };
+
+    /// <summary>
     /// Whether a running maneuver should end (T2.5c): the closed-loop replacement for the
     /// fixed-duration clock. A maneuver runs while the geometry/energy condition that
     /// triggered it holds, and ends when it no longer does:
@@ -567,19 +614,23 @@ public static class BfmController
     /// jet is no longer too fast (a shed) or no longer too slow (a gain), matching the
     /// trigger that started it (the complement, so a finished maneuver is not re-started
     /// on the next tick).</item>
-    /// <item><b>Defensive turns</b> (break, guns defense, scissors, splits): the reference
-    /// has swung around - the aspect has rotated >= 90° from the start, so the reference is
-    /// on the beam/behind and the turn has paid off (a break also ends once the range has
-    /// opened up). A scissors started by the <see cref="DefenseTrigger"/> additionally ends
-    /// when that trigger no longer holds: in a mutual scissors both aircraft turn, so the
-    /// reference barely swings around own nose (the 90° rotation is unreachable within the
-    /// safety cap) while the pair separates - the range opening, or the reference swinging
-    /// out of the rear hemisphere, is the honest resolution.</item>
+    /// <item><b>Defensive turns</b> (break, guns defense, scissors, splits, notch, weave):
+    /// the reference has swung around - the aspect has rotated >= 90° from the start, so the
+    /// reference is on the beam/behind and the turn has paid off - or the jet has turned
+    /// >= 75°/90° away from its committed entry heading (a co-moving reference can hold the
+    /// line-of-sight swing below 90° while the jet turns as hard as the airframe allows);
+    /// a break also ends once the range has opened up. A scissors started by the
+    /// <see cref="DefenseTrigger"/> additionally ends when that trigger no longer holds: in
+    /// a mutual scissors both aircraft turn, so the reference barely swings around own nose
+    /// while the pair separates - the range opening, or the reference swinging out of the
+    /// rear hemisphere, is the honest resolution.</item>
     /// <item><b>Offensive aim</b> (guns passes, sandwich, pincer, barrel roll): the pass
     /// is flown through (inside the guns envelope) or the target has left the guns/missile
     /// solution (the aim error exceeds ~28°), where plain pursuit re-converges on it.</item>
-    /// <item><b>Repositioning</b> (imelmann, split S, wingover): the heading has turned >=
+    /// <item><b>Repositioning</b> (immelmann, split S, wingover): the heading has turned >=
     /// 135° from the start - the 180° turn is essentially made.</item>
+    /// <item><b>Roll-based</b> (lag displacement roll, high-G barrel roll): a full ~360° of
+    /// unwrapped roll (<see cref="Aircraft.RollAccum"/>) has been flown.</item>
     /// </list>
     /// <paramref name="start"/> is the <see cref="BfmState"/> at the maneuver's first
     /// tick (the geometry it was started against). <paramref name="defense"/> marks a
@@ -602,15 +653,19 @@ public static class BfmController
         ManeuverKind.LowYoYo or ManeuverKind.UnloadedExtension =>
             a.Airspeed > a.Model.StallSpeed * Tuning.Bfm.GainSpeedFraction || s.PsMargin > 0,
 
-        // --- Defensive turns: the reference has swung around (or the range opened). ---
+        // --- Defensive turns: the reference has swung around, the jet has turned away
+        // from its committed entry heading, or (for a break) the range has opened. A
+        // co-moving reference can hold the line-of-sight swing below 90° for many seconds
+        // even while the pilot is turning as hard as the airframe allows, so the
+        // heading-turn disjunct is the honest completion of a committed turn. The angle
+        // is sized to what the airframe can actually turn inside the safety cap: a combat
+        // spread (5 s) buys ~75°, the longer element turns a right angle. Where even that
+        // lies past the cap (a 3 s break at altitude), the cap remains the backstop. ---
         ManeuverKind.Break or ManeuverKind.GunsDefense =>
-            AwayFromStart(s, start) || s.Range - start.Range > 1_500,
-        // The notch (T4.3(d)) ends on the swing-around alone: its job is to *hold* the
-        // beam while the missile lives (the safety cap bounds a single hold; the pilot
-        // re-selects it while the threat persists), so a range that opens transiently
-        // while the missile is still inbound must not end it - the missile behind
-        // (the swing-around) is the honest resolution.
-        ManeuverKind.Notch => AwayFromStart(s, start),
+            AwayFromStart(s, start) || HeadingFromStart(a, start) >= Math.PI / 2 ||
+            s.Range - start.Range > 1_500,
+        ManeuverKind.Notch =>
+            AwayFromStart(s, start) || HeadingFromStart(a, start) >= Math.PI / 2,
         // The solo scissors family also ends when the defensive trigger no longer holds
         // (the reference has swung out of the rear hemisphere, or the range has opened):
         // in a mutual scissors both aircraft turn, so the reference stays behind and the
@@ -622,8 +677,10 @@ public static class BfmController
         ManeuverKind.Scissors or ManeuverKind.FlatScissors or ManeuverKind.RollingScissors
             or ManeuverKind.DefensiveSpiral =>
             AwayFromStart(s, start) || (defense && !DefenseTrigger(a, s)),
-        ManeuverKind.DefensiveSplit or ManeuverKind.CombatSpread or ManeuverKind.OffensiveSplit =>
-            AwayFromStart(s, start),
+        ManeuverKind.CombatSpread =>
+            AwayFromStart(s, start) || HeadingFromStart(a, start) >= 5 * Math.PI / 12,
+        ManeuverKind.DefensiveSplit or ManeuverKind.OffensiveSplit =>
+            AwayFromStart(s, start) || HeadingFromStart(a, start) >= Math.PI / 2,
 
         // --- Offensive aim: the pass is flown through, or the target has left the ---
         // guns/missile solution (plain pursuit re-converges on it).
@@ -633,17 +690,29 @@ public static class BfmController
             Math.Abs(MathUtil.WrapAngle(s.Aspect + LeadAngle(s))) > OffSolutionTolerance,
 
         // --- Repositioning: the 180° turn is essentially made. ---
-        ManeuverKind.Immelmann or ManeuverKind.SplitS or ManeuverKind.Wingover
-            or ManeuverKind.HighGBarrelRoll =>
-            Math.Abs(MathUtil.WrapAngle(a.Heading - start.Heading)) >= 3 * Math.PI / 4,
+        ManeuverKind.Immelmann or ManeuverKind.SplitS or ManeuverKind.Wingover =>
+            HeadingFromStart(a, start) >= 3 * Math.PI / 4,
+        // A full roll is the high-G barrel roll's maneuver (the flight model self-rights
+        // the last ~20°), so a completed roll is an exit alongside the 135° heading turn.
+        ManeuverKind.HighGBarrelRoll =>
+            HeadingFromStart(a, start) >= 3 * Math.PI / 4 || RollFromStart(s, start) >= RollCompletion,
 
         // --- Thach weave: the break is made / the attacker has passed. ---
-        ManeuverKind.ThachWeave => AwayFromStart(s, start),
+        ManeuverKind.ThachWeave =>
+            AwayFromStart(s, start) || HeadingFromStart(a, start) >= Math.PI / 2,
 
-        // Lag-displacement roll: no geometry exit - the duration cap ends it (a full 360°
-        // roll is what the profile's time provides).
+        // --- Roll-based: a full 360° roll is the maneuver (the cap is only a backstop). ---
+        ManeuverKind.LagDisplacementRoll => RollFromStart(s, start) >= RollCompletion,
+
         _ => false,
     };
+
+    /// <summary>How much unwrapped roll has been flown since the maneuver's entry (rad).</summary>
+    private static double RollFromStart(BfmState s, BfmState start) =>
+        Math.Abs(s.RollAccum - start.RollAccum);
+
+    /// <summary>A completed 360° roll: the flight model self-rights the final ~20°.</summary>
+    private const double RollCompletion = 2 * Math.PI - 0.35;
 
     /// <summary>
     /// Whether the reference has swung >= 90° around own nose since <paramref name="start"/>
@@ -651,4 +720,8 @@ public static class BfmController
     /// </summary>
     private static bool AwayFromStart(BfmState s, BfmState start) =>
         Math.Abs(MathUtil.WrapAngle(s.Aspect - start.Aspect)) >= Math.PI / 2;
+
+    /// <summary>How far own heading has turned from the maneuver's committed entry (rad).</summary>
+    private static double HeadingFromStart(Aircraft a, BfmState start) =>
+        Math.Abs(MathUtil.WrapAngle(a.Heading - start.Heading));
 }

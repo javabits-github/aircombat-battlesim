@@ -1992,7 +1992,7 @@ public sealed class Pilot
         var state = BfmState.Of(a, refPos, refVel);
         if (firstTick)
             _maneuverStart = state; // the geometry the maneuver was started against
-        var cmds = BfmController.Commands(a, state, _maneuver, _maneuverSide);
+        var cmds = BfmController.Commands(a, state, _maneuver, _maneuverSide, _maneuverStart);
         // The G cap (the residual G-LOC fix, 2026-12-16): the maneuver's turn command is
         // bounded by the pilot's current G tolerance, so a maneuver eases off as the
         // exposure clock fills instead of riding the saturated turn (the 13 g instantaneous
@@ -2004,7 +2004,8 @@ public sealed class Pilot
         RollCommand = cmds.Roll;
         a.Throttle = cmds.Throttle;
         a.Afterburner = cmds.Afterburner;
-        var (minDuration, maxDuration) = BfmController.Durations(_maneuver);
+        var minDuration = BfmController.Durations(_maneuver).MinDuration;
+        var maxDuration = BfmController.CommitBackstop(_maneuver);
         var exited = _maneuverTime >= maxDuration ||
             (_maneuverTime >= minDuration &&
              BfmController.ShouldExit(a, state, _maneuver, _maneuverSide, _maneuverStart,

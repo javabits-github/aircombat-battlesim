@@ -79,6 +79,10 @@ public readonly struct BfmState
     /// that measure how far the aircraft itself has turned (repositioning).</summary>
     public double Heading { get; init; }
 
+    /// <summary>Unwrapped cumulative roll at the snapshot (rad, signed). For exit rules
+    /// that measure a completed 360° roll (the roll-based maneuvers).</summary>
+    public double RollAccum { get; init; }
+
     /// <summary>
     /// Compute the BFM state of <paramref name="self"/> relative to a target reference.
     /// <paramref name="targetPos"/> / <paramref name="targetVel"/> are the caller's
@@ -145,6 +149,7 @@ public readonly struct BfmState
             CornerSpeed = corner,
             PsMargin = psMargin,
             Heading = self.Heading,
+            RollAccum = self.RollAccum,
         };
     }
 }

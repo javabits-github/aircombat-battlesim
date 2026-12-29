@@ -48,7 +48,8 @@ internal static class GalleryReport
     /// <summary>One maneuver's block: entry / commands / flown / deltas / profile.</summary>
     public static void PrintManeuver(ManeuverResult r, int index, int total)
     {
-        var (min, max) = BfmController.Durations(r.Kind);
+        var min = BfmController.Durations(r.Kind).MinDuration;
+        var max = BfmController.CommitBackstop(r.Kind);
         var scope = Maneuvers.Scope(r.Kind);
         var scopeLabel = scope == ManeuverScope.Element
             ? "element tactic (two ships: leader + wing)"

@@ -137,17 +137,20 @@ public readonly struct ControlCommands
 /// <see cref="Duration"/>. The closed-loop BFM (<see cref="BfmController"/>) computes each
 /// maneuver's actual commands from the live engagement geometry/energy and ends it on its
 /// exit condition, so the old fixed-duration profiles are retired: the duration survives
-/// only as a *safety cap* for a maneuver whose exit never fires. There is no per-maneuver
-/// class; a new maneuver is a new <see cref="ManeuverKind"/> plus a guidance law in the
-/// controller.
+/// as the historical profile time — the launch-filter gate's phase timing via
+/// <see cref="DefenderProfile.BreakDuration"/> / <see cref="DefenderProfile.NotchDuration"/>
+/// — while the live pilot's upper bound is <see cref="BfmController.CommitBackstop"/>.
+/// There is no per-maneuver class; a new maneuver is a new <see cref="ManeuverKind"/> plus
+/// a guidance law in the controller.
 /// </summary>
 public static class Maneuvers
 {
     /// <summary>
-    /// The safety cap (s) on how long a maneuver runs. The closed-loop BFM ends a maneuver
-    /// on its exit condition (the geometry/energy that triggered it), so this is only a
-    /// backstop for a maneuver whose exit never fires (e.g. the lag-displacement roll,
-    /// which ends on this cap).
+    /// The historical profile time (s) for a maneuver: kept pinned because
+    /// <see cref="DefenderProfile"/> uses the break/notch values as the launch-filter
+    /// gate's phase timings. The live pilot/gallery uses
+    /// <see cref="BfmController.CommitBackstop"/> as its upper bound so the closed-loop
+    /// exit condition — not a short clock — terminates the maneuver.
     /// </summary>
     public static double Duration(ManeuverKind kind) => kind switch
     {
