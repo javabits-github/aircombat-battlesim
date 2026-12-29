@@ -9,7 +9,7 @@
 >
 > **Update rule (the plan's definition of done):** a unit that moves the model, an anchor,
 > a knob, or a decision updates this page in the same commit.
-> Last updated: 2026-12-27 — created by J3; updated by E4 (versioning), E1 (release
+> Last updated: 2026-12-28 — created by J3; updated by E4 (versioning), E1 (release
 > binaries + tool), J5 (CI cadences), J4 (CI legs; decision 3 adopted), F5 (the
 > Phase 5 epoch boundary; decision 2 resolved), I1 (subsystem damage — the Track I
 > epoch), I2 (armed, damageable ships; decision 6 resolved), I3 (IFF / ROE /
@@ -82,7 +82,14 @@
 > the wingover/immelmann/yo-yo family needs; the gallery's wingover went from a flat banked
 > turn (+13 m) to a climb→apex→descend arc (+284 m); behavior-changing — the golden re-pin
 > `b6824b9b…` → `2c210f35…` + the matrix/defender/twitch re-derivations pending Windows
-> verification, pins untouched).
+> verification, pins untouched), and the maneuver commitment fix (2026-12-28 — the safety
+> cap is restored as a backstop, not the terminator: `BfmController.CommitBackstop` gives
+> the live pilot/gallery measured room above the historical profile times while
+> `Durations`/`DefenderProfile` stay pinned to the launch-filter gate's phase timings;
+> direction-from-aspect laws hold their committed entry side across a nose crossing;
+> `Aircraft.RollAccum` lets the roll-based kinds exit on a completed 360° roll;
+> behavior-changing — the golden/matrix/twitch/defender re-derivations stay blocked on
+> Windows `golden-windows`, pins untouched).
 
 ## What this is
 
@@ -1589,6 +1596,21 @@ blackout pin — the zoom fix reintroduces no blackouts). **Defender:** gate-vs-
 1277/1279 — its two failures are exactly the protected twitch + defender reds; the zoom fix's
 two behavior-test shifts (`BfmRegressionTests`' energy-advantage re-engage + the
 `FlightModelTests` climb-contract pair) are re-derived/rewritten to the new contract and pass.
+
+The maneuver-commitment fix (2026-12-28) is a further validation event — the live BFM laws
+and exit conditions moved, so every battle's trajectory shifts again. **No pins were edited**
+and every re-derivation stays blocked on the Windows cross-platform check (`golden-windows`).
+The historical `Maneuvers.Duration` / `BfmController.Durations` values are unchanged, so the
+defender gate's phase timings and every no-escape-range pin hold; only the live pilot's
+commitment backstop (`BfmController.CommitBackstop`), the committed entry direction of the
+aspect-branch laws, and the new geometric exits (`ShouldExit` heading-turn / roll-completion
+disjuncts, fed by `Aircraft.RollAccum`) changed. **Measured:** the gallery's 25 leaders all
+exit by condition (was 12/25 cap-hits; 2 wingmen flying non-converging element geometry still
+hit their backstop), the live ModernBattle (6000 ticks) extends Split S commitments from
+4.6 s mean / 5 s cap to 18.9 s mean / 23.9 s max and gives LagDisplacementRoll /
+HighGBarrelRoll a real 360° roll exit, and the fast suite reads 1282/1284 Core — its two
+failures remain exactly the protected twitch + defender reds (plus 5 new passing tests for
+the exit contracts).
 
 ## Tuning knobs (`Tuning.cs`)
 

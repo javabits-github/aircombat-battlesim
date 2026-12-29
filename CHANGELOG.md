@@ -3,6 +3,36 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **Maneuver safety caps — keep caps as a backstop, make the exits achievable**
+       (2026-12-28; Core BFM + maneuver gallery). Removing `maxDuration` outright was
+       measured and rejected: in the live sim (ModernBattle, 6000 ticks) commits ran up to
+       137.8 s (Split S), CombatSpread/Break/OffensiveSplit ran away, and
+       `LagDisplacementRoll` had no `ShouldExit` disjunct at all; in the gallery 6 of the
+       12 cap-hit kinds never satisfied their exit and hit the 120 s runaway guard (Thach
+       Weave climbed +11,953 m). The cause is not the cap but unreachable exit geometry
+       against a live 10°/s turn rate and a reference crossing the nose mid-maneuver.
+       **Fix:** `BfmController.CommitBackstop(kind)` gives the live pilot and the gallery
+       measured upper bounds just above each exit's natural completion time (e.g. Split S
+       24 s, Break 9 s, Defensive Split 12 s, roll kinds 4 s), while
+       `Maneuvers.Duration` / `BfmController.Durations` stay on the historical profile
+       times so `DefenderProfile.BreakDuration` / `NotchDuration` — the launch-filter
+       gate's phase timings — and every no-escape-range pin are untouched. Direction-from-
+       aspect laws (`BreakAway`, `Notch`, `ScissorsTurn`, `Roll`, `BarrelRollAttack`,
+       `Reposition`) now take the committed entry `BfmState` (passed by `Pilot.StepManeuver`
+       and `ManeuverFlight`), holding their entry side across a nose crossing; omitted, the
+       direct-call/live-aspect contract is unchanged. `ShouldExit` gains committed
+       heading-turn disjuncts (defensive family, 75°/90° thresholds sized to the cap) and
+       roll-completion exits (`LagDisplacementRoll`, `HighGBarrelRoll`), fed by a new
+       unwrapped `Aircraft.RollAccum` / `BfmState.RollAccum` integrated by
+       `FlightModel.Step` (self-righting does not unwind it). **Measured:** all 25 gallery
+       leaders now exit by condition (baseline 12/25 cap-hits; 2 wingmen on non-converging
+       element geometry still hit their backstop), live Split S commitments go from 4.6 s
+       mean / 5 s cap to 18.9 s mean / 23.9 s max with no runaway, the fast suite reads
+       1282/1284 Core (the same 2 protected reds, +5 new exit-contract tests), two ACMI
+       runs are byte-identical and the validator reports 0 violations. Behavior-changing —
+       the golden/matrix/twitch/defender re-derivations stay blocked on Windows
+       `golden-windows`, pins untouched.
+
 - [x] **Maneuver gallery — the element tactics fly as two ships: a wingman joins**
        (2026-12-27, code `a56b7d1`; the demo tool's element segments). The six
        element-scoped tactics (combat spread, sandwich, offensive split, pincer,
