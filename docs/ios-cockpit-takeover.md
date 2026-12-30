@@ -82,7 +82,24 @@ Rejected alternatives:
 track (its W0 references the same spec). This plan consumes it — the seam +
 `.acrep` v2 input recording arrive ready-made.
 
-### M2 — App skeleton + playable HUD (~2–4 days)
+### M2 — App skeleton + playable HUD (~2–4 days) — ✅ LANDED 2026-12-30
+
+> **Landed (2026-12-30).** `src/AirCombat.iOS` — the landscape UIKit skeleton:
+> menu (seed + full-roster picker), the Modern roster battle over
+> venice-lagoon, the canonical tick loop + HUD v1 (the Windows renderer's
+> 1600×900 layout mirrored in CoreGraphics — adopt, don't re-derive), and
+> take/release over the M1 seam, touch-only per scope (flight input is M3;
+> the taken jet flies neutral until then). The plan's "34 airframes" is now
+> dynamic — the roster loads from the bundle's `data/aircraft` (37 types
+> ship). `TiltSource` — the tilt→stick source M3's CoreMotion glue feeds —
+> landed in `Frontend.Shared` first (the two-consumer rule; 12 tests, Linux
+> CI). The project stays outside `AirCombat.slnx` (Linux CI can't build
+> `net10.0-ios`): its own `src/AirCombat.iOS/AirCombat.iOS.slnx`.
+> Compile-verified on Linux against the iOS reference pack under
+> warnings-as-errors; the Mac build + simulator run
+> (`dotnet build src/AirCombat.iOS/AirCombat.iOS.csproj -t:Run` — unsigned
+> simulator, no signing needed; a device needs CodesignKey +
+> ProvisioningProfile) is the remaining verification.
 
 - Modern scenario (400×400 km roster battle), seed picker, aircraft picker over
   the 34 airframes, "Take controls" on one jet.

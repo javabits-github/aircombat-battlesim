@@ -9,7 +9,7 @@
 >
 > **Update rule (the plan's definition of done):** a unit that moves the model, an anchor,
 > a knob, or a decision updates this page in the same commit.
-> Last updated: 2026-12-28 — created by J3; updated by E4 (versioning), E1 (release
+> Last updated: 2026-12-30 — created by J3; updated by E4 (versioning), E1 (release
 > binaries + tool), J5 (CI cadences), J4 (CI legs; decision 3 adopted), F5 (the
 > Phase 5 epoch boundary; decision 2 resolved), I1 (subsystem damage — the Track I
 > epoch), I2 (armed, damageable ships; decision 6 resolved), I3 (IFF / ROE /
@@ -89,7 +89,13 @@
 > direction-from-aspect laws hold their committed entry side across a nose crossing;
 > `Aircraft.RollAccum` lets the roll-based kinds exit on a completed 360° roll;
 > behavior-changing — the golden/matrix/twitch/defender re-derivations stay blocked on
-> Windows `golden-windows`, pins untouched).
+> Windows `golden-windows`, pins untouched), and iOS M2 (the iOS cockpit skeleton —
+> `src/AirCombat.iOS`: landscape UIKit app, menu + the Modern roster battle + the canonical
+> tick loop + HUD v1 mirrored from the Windows renderer + take/release over the M1 seam,
+> touch-only per scope; `TiltSource` — the tilt→stick source — landed in `Frontend.Shared`
+> first; front-end only, no Core code touched, golden safe by construction; the project
+> lives outside `AirCombat.slnx` — its own `src/AirCombat.iOS/AirCombat.iOS.slnx`,
+> Mac-built).
 
 ## What this is
 

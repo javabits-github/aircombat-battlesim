@@ -3,6 +3,31 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **iOS cockpit M2 — the app skeleton + playable HUD** (2026-12-30; `src/AirCombat.iOS`
+       + the shared `TiltSource`). The phone becomes a cockpit: a landscape UIKit app
+       (`net10.0-ios`) running the same deterministic sim through the same shared contracts
+       as the Windows cockpit — menu (seed + full-roster airframe picker), the Modern roster
+       battle over venice-lagoon, the canonical `TickLoop` + HUD v1 (the Windows renderer's
+       1600×900 layout mirrored in CoreGraphics — same palette, same constants, same
+       `GlyphFont`/`HudFrame`; the letterbox scales the design space into the device's
+       landscape rectangle), take/release controls over the M1 seam, pause, battle-over
+       overlay. Touch-only per the plan's M2 scope (menu ops + seam + pause are direct
+       actions; flight input — tilt steering, on-screen stick, weapon buttons — lands in
+       M3); the taken jet flies neutral full-throttle until then. The two-consumer rule
+       places the pieces: `TiltSource` (aircraft-frame attitude → raw stick slots —
+       `Calibrate` neutral pose, settable clamped full-scale angle, wrapped/clamped deltas,
+       non-finite reads neutral) lands in the Linux-tested `Frontend.Shared` first (12
+       tests); the iOS assembly stays thin (UIKit/CoreGraphics/CoreAnimation bridges only —
+       no CoreMotion yet). Data ships as BundleResources (37 airframes + 30 missiles + 9
+       maps) discovered via `NSBundle`. The project stays out of `AirCombat.slnx` (Linux CI
+       can't build `net10.0-ios`): its own `src/AirCombat.iOS/AirCombat.iOS.slnx`, built on
+       a Mac. Compile-verified on Linux against the iOS reference pack under the repo's
+       warnings-as-errors discipline (the only Linux-unverifiable pieces are the SDK
+       packaging steps: Info.plist defaults, bundle linking, codesign). Front-end only — no
+       Core code touched, golden safe by construction; the fast suite's baseline holds
+       (Core 1282/1284 — the same 2 protected reds; Frontend.Shared 262/262 incl. the 12
+       new TiltSource tests).
+
 - [x] **Maneuver safety caps — keep caps as a backstop, make the exits achievable**
        (2026-12-28; Core BFM + maneuver gallery). Removing `maxDuration` outright was
        measured and rejected: in the live sim (ModernBattle, 6000 ticks) commits ran up to

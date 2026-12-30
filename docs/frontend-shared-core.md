@@ -169,6 +169,22 @@ Core work, built first on the Windows track (its W0); the iOS plan consumes it.)
 > applied; `ApplyEdgeFade` is deleted (a demonstrated loop defect — the iOS bridge must not
 > inherit it; the wind test's edge-fade assertion becomes a no-seam-dropout pin, 0.54 → 0.91 vs a
 > 0.7 threshold). The whine's demotion (gain 0.03→0.22, base 1.6 kHz) is Windows-side tuning.
+> **Landed (2026-12-30 — iOS M2): the tilt source.** `TiltSource` — the
+> aircraft-frame attitude (roll + = right wing down, pitch + = nose up — the
+> sim's conventions) → raw `InputSample` slots (`LeftStickX` = turn,
+> `LeftStickY` = climb): `Calibrate(roll, pitch)` captures the neutral pose
+> (uncalibrated = level flight), the full-scale angle is settable (default 30°,
+> clamped to 1–90° on set, a NaN write ignored), each delta wraps to
+> [-180, 180) — the +180° tie folds to -180° so the range stays half-open —
+> and clamps to ±1; `Fill` writes **only** the two tilt slots (the front-end's
+> other slots survive), and a non-finite attitude reads as neutral per axis (a
+> sensor glitch must not poison the sample). No dead zone / gain / smoothing /
+> sign flip — those stay the `InputMapper`/`AxisFilter` job, so tilt is a
+> *second source* on the gamepad's validated slots and the two cannot drift
+> (the two-consumer rule's "gamepad first, CoreMotion tilt second"); 12 tests.
+> iOS M3's CoreMotion glue feeds it; the M2 skeleton it lands for ships in
+> `src/AirCombat.iOS` — outside `AirCombat.slnx` (`net10.0-ios`, Mac-built;
+> `ios-cockpit-takeover.md` M2).
 
 - **Location:** `src/AirCombat.Frontend.Shared` — a plain `net10.0` library,
   in `AirCombat.slnx`, Linux-CI-covered, built under `TreatWarningsAsErrors`
