@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- The iOS cockpit (M2 - docs/ios-cockpit-takeover.md): the phone as the cockpit - a
+         landscape UIKit app running the same deterministic sim through the same shared
+         contracts as the Windows cockpit (frontend-shared-core.md's two-consumer rule).
+         NOT in AirCombat.slnx: net10.0-ios needs the iOS workload, which the Linux CI
+         cannot run - this project carries its own solution (AirCombat.iOS.slnx beside it)
+         and builds on a Mac (see AGENTS.md / docs/ios-cockpit-takeover.md). -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-ios</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AirCombat.iOS</RootNamespace>
+    <AssemblyName>AirCombat.iOS</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AirCombat.Core\AirCombat.Core.csproj" />
+    <ProjectReference Include="..\AirCombat.Frontend.Shared\AirCombat.Frontend.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The data ships inside the app bundle - the no-asset-pipeline convention's iOS form:
+         the repo's JSON tree becomes BundleResources under data/ in the bundle (the Windows
+         exe-walk's analogue is NSBundle discovery, CockpitScenario.LocateDataSubDir). The
+         forward-slash Link paths keep the in-bundle layout identical on every host;
+         %(Filename)%(Extension) preserves each file's name. -->
+    <BundleResource Include="..\..\data\aircraft\*.json" Link="data/aircraft/%(Filename)%(Extension)" />
+    <BundleResource Include="..\..\data\missiles\*.json" Link="data/missiles/%(Filename)%(Extension)" />
+    <BundleResource Include="..\..\data\maps\*.json" Link="data/maps/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
