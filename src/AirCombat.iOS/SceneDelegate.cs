@@ -29,7 +29,9 @@ public sealed class SceneDelegate : UISceneDelegate
     /// </summary>
     public override void WillConnect(UIScene scene, UISceneSession session, UISceneConnectionOptions connectionOptions)
     {
-        base.WillConnect(scene, session, connectionOptions);
+        // No base call: the generated UISceneDelegate binding's base is a stub that throws
+        // You_Should_Not_Call_base_In_This_Method (the ObjC-level default is a no-op -
+        // WillConnect is an optional protocol method, so there is nothing to inherit).
 
         if (scene is not UIWindowScene windowScene)
         {
