@@ -16,6 +16,16 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The UIKit scene manifest (TN3187): apps built against the iOS 27 SDK must adopt the
+         scene-based life cycle (the workload's ValidateSceneManifest check fails the build -
+         MT7199 - without a UIApplicationSceneManifest in the merged manifest, and the app
+         would crash at launch on iOS 27 regardless). This partial manifest merges into the
+         SDK-generated Info.plist (GenerateApplicationManifest's defaults - the CFBundle*
+         keys - stay); SceneDelegate.WillConnect then owns the window. -->
+    <PartialAppManifest Include="SceneManifest.plist" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AirCombat.Core\AirCombat.Core.csproj" />
     <ProjectReference Include="..\AirCombat.Frontend.Shared\AirCombat.Frontend.Shared.csproj" />
   </ItemGroup>

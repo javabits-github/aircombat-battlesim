@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The UIKit scene manifest (iOS M2 - TN3187): apps built against the iOS 27 SDK must
+     adopt the scene-based life cycle or they fail to build (MT7199, the workload's
+     ValidateSceneManifest check) and would crash at launch on iOS 27 (UIKit's
+     no-scene-adoption trap). This partial manifest merges into the SDK-generated
+     Info.plist (the csproj's PartialAppManifest item) - it carries only the scene
+     declaration; every CFBundle* default the generated manifest supplies stays.
+
+     Single window (UIApplicationSupportsMultipleScenes = false): the M2 design is one
+     window over one root view controller; M6's AirPlay split may revisit multi-scene.
+     No UISceneStoryboardFile - the UI is created in code (SceneDelegate.WillConnect).
+     UISceneDelegateClassName must match SceneDelegate's [Register] name. -->
+<plist version="1.0">
+<dict>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default Configuration</string>
+					<key>UISceneDelegateClassName</key>
+					<string>SceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+</dict>
+</plist>

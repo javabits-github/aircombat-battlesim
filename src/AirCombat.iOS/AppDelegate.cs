@@ -1,32 +1,31 @@
 using Foundation;
-using ObjCRuntime;
 using UIKit;
 
 namespace AirCombat.iOS;
 
 /// <summary>
-/// The app delegate (M2): one window over one root view controller, landscape-only (the
-/// orientation lock lives on the view controller - <see cref="RootViewController"/>).
+/// The app delegate (iOS M2): the process bootstrap only - no window, no view
+/// controller. With the UIKit scene life cycle adopted (TN3187 - required when
+/// building against the iOS 27 SDK: the workload's MT7199 check and the runtime's
+/// no-scene-adoption trap on iOS 27), the app delegate hands the process to UIKit
+/// and each scene owns its own window; <see cref="SceneDelegate"/> creates the
+/// cockpit's window on the scene's first callback. The manifest that wires the
+/// scene up (SceneManifest.plist) merges into the SDK-generated Info.plist.
 ///
-/// <para>The legacy single-window pattern (no scene manifest): the documented simple path
-/// for a one-screen app, and what the SDK's generated Info.plist defaults to. The
-/// <see cref="UIWindow(CGRect)"/> constructor is marked obsoleted on iOS 26 (the
-/// UIWindowScene overload is the modern route) - suppressed here with the reason in place;
-/// M5/M6 (AirPlay, multi-window) revisit it if scenes become necessary.</para>
+/// <para>The legacy single-window pattern (a window built here in
+/// FinishedLaunching, the pre-scene SDK's default) is exactly what the iOS 27 SDK
+/// rejects - the CA1422-suppressed UIWindow(CGRect) it needed is gone with it.
+/// App-level lifecycle (background/foreground, M4's audio session, M6's route
+/// changes) will land here when those milestones need it.</para>
 /// </summary>
 [Register("AppDelegate")]
 public sealed class AppDelegate : UIApplicationDelegate
 {
-    private UIWindow? _window;
-
-    public override bool FinishedLaunching(UIApplication app, NSDictionary? options)
-    {
-#pragma warning disable CA1422 // The legacy single-window pattern: the simple documented path for a one-screen app with no scene manifest (the SDK's default). The UIWindowScene overload needs a scene delegate + manifest the M2 skeleton deliberately doesn't carry; M5/M6 revisit if AirPlay/multi-window needs scenes.
-        _window = new UIWindow(UIScreen.MainScreen.Bounds);
-#pragma warning restore CA1422
-
-        _window.RootViewController = new RootViewController();
-        _window.MakeKeyAndVisible();
-        return true;
-    }
+    /// <summary>
+    /// The process bootstrap returns to UIKit; nothing else happens here - the scene
+    /// (<see cref="SceneDelegate"/>) owns the UI from its first callback on. The
+    /// override is explicit because the delegate's bool-returning defaults are not
+    /// something to inherit by accident (a false here would end the launch).
+    /// </summary>
+    public override bool FinishedLaunching(UIApplication app, NSDictionary? options) => true;
 }
