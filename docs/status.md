@@ -106,7 +106,17 @@
 > trap (the generated base binding throws — optional protocol methods have
 > nothing to inherit). The app builds and runs in the simulator (iPhone 18 Pro,
 > iOS 27.3 runtime, unsigned); device verification folds into M3 (CoreMotion
-> tilt needs real hardware).
+> tilt needs real hardware). And iOS M3 (the flight controls — code landed
+> 2026-12-31): CoreMotion tilt steering via a gravity decomposition (the plan's
+> attitude roll/pitch mapping inverts in landscape — the attitude is fixed to
+> the device's portrait axes; gravity + a calibrated-neutral screen-up axis
+> decomposes bank/pitch for any grip orientation), the on-screen stick fallback
+> (the simulator's source), and the weapon touch row (AB/gun holds through the
+> mapper; Fox/cycle/CM presses straight onto `Pilot.QueueCommand`) — all through
+> the M1 seam, input-logged and replayable; the pump rides the Windows pattern
+> line for line; `MotionInput` + `IosBindings` stay iOS-local (nothing added to
+> `Frontend.Shared`); compile-verified on the Linux probe (0 warnings / 0
+> errors) — the simulator run + the device's tilt tuning remain.
 
 ## What this is
 

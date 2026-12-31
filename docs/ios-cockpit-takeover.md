@@ -119,7 +119,47 @@ track (its W0 references the same spec). This plan consumes it — the seam +
   the Windows frontend's W1 builds these first; its implementation is the
   reference this plan adopts.)
 
-### M3 — Core Motion controls + combat (~2–3 days, needs the physical device)
+### M3 — Core Motion controls + combat (~2–3 days, needs the physical device) — ✅ CODE LANDED 2026-12-31
+
+> **Landed (2026-12-31, code `ec2329b`).** `MotionInput` + `IosBindings`
+> (both iOS-local — the two-consumer rule honored: the shared `TiltSource` /
+> `AxisFilter` / `InputMapper` are consumed as-is, nothing added to
+> `Frontend.Shared`) + the `CockpitView` flight-controls layer. **The plan's
+> `CMDeviceMotion.Attitude` mapping did not survive landscape**: the attitude's
+> roll/pitch/yaw are fixed to the device's *portrait* axes, so held landscape
+> the pilot's bank gesture reads as CoreMotion yaw and the pitch gesture as
+> roll — tilt fwd would turn and tilt sideways would climb. The glue decomposes
+> the gravity vector instead (`CMDeviceMotion.Gravity` — always provided, no
+> reference frame needed): the screen-up axis comes from the calibrated neutral
+> (s = round(−g) to the nearest lateral axis; r = s × z), and
+> bank = asin(Δg·r), pitch = asin(−Δg.z) hold for *any* grip orientation
+> (landscape-left, landscape-right, portrait). The first snapshot takes an
+> implicit neutral (the launch pose — the stick flies out of the box); the CAL
+> tap re-captures and re-derives the axis. Poll, never push: the motion queue
+> swaps one immutable snapshot, the pump reads it per frame — the sim's
+> determinism is untouched (the applied values ride the per-tick input log).
+> The plan's "±120 m/s" became the mapper's `BfmController.MaxClimb` (150 —
+> one source of truth, no forked number); "dead zones + low-pass smoothing in
+> the testable shared lib" rides the binding's shaping fields through the
+> shared `AxisFilter` (the iOS profile's first guesses: 0.05 dead zone,
+> 0.10 s tau — device tuning pending). Touch: the on-screen stick (the
+> simulator's source; it overrides the tilt's slots while claimed), the weapon
+> row (the AB toggle + the gun hold through the mapper's sample; the Fox
+> 1/2/3 + cycle + CM presses straight onto `Pilot.QueueCommand` — the
+> keyboard path's parity, self-guarded on an AI-driven jet), and CAL; the
+> presses are paused-gated, the holds release on Ended/Cancelled (a system
+> gesture must not leave the jet banked or the gun hot). The pump rides
+> `CockpitGame.UpdateFlying` line for line (mapper.Update every frame, pause
+> included; take attaches `mapper.Manual`; one `FireGun` per tick the trigger
+> stays held, after the pause + battle-over gates) — every command lands in
+> the input log, so the session replays. Probe-pinned binding facts: the
+> binding's `TouchesCancelled` keeps Apple's double-L spelling; every UIKit
+> screen-orientation API is `ObsoletedOSPlatform` in SDK 27.3 — the gravity
+> approach sidesteps the whole family (no new CA1422 pragma). Compile-verified
+> on the Linux probe under warnings-as-errors (0 warnings / 0 errors).
+> **Remaining**: the simulator run + the physical device's tilt tuning
+> (CoreMotion has no simulator support — the stick fallback keeps the app
+> simulator-playable; the device verification M2 deferred folds in here).
 
 - `CMDeviceMotion.Attitude` (gyro+accel fused) at ~60 Hz → **phone-as-stick**:
   tilt fwd/back = climb/dive (±120 m/s like the AI's range), tilt left/right =

@@ -3,6 +3,35 @@
 A running log of completed work, newest first. Moved out of `TODO.md` (2026-11-27)
 so `TODO.md` stays a lean working file (open work + recent review findings).
 
+- [x] **iOS cockpit M3 — CoreMotion tilt steering + the weapon touch row** (2026-12-31;
+       `src/AirCombat.iOS` — code `ec2329b`). The phone becomes the stick and the combat
+       buttons land, all through the M1 seam the gamepad rides. The plan's
+       `CMDeviceMotion.Attitude` roll/pitch mapping did not survive landscape: the attitude
+       is fixed to the device's portrait axes, so held landscape the bank gesture reads as
+       CoreMotion yaw and the pitch gesture as roll — the controls come out scrambled.
+       `MotionInput` decomposes the gravity vector instead (`CMDeviceMotion.Gravity` —
+       always provided, no reference frame): the screen-up axis derives from the calibrated
+       neutral (s = round(−g) to the nearest lateral axis; r = s × z), and
+       bank = asin(Δg·r), pitch = asin(−Δg.z) hold for any grip orientation; the first
+       snapshot takes an implicit neutral (the launch pose), the CAL tap re-captures and
+       re-derives the axis. Poll model (the motion queue swaps an immutable snapshot, the
+       pump reads per frame) — the sim's determinism is untouched. `IosBindings` (iOS-local,
+       the two-consumer rule: nothing added to `Frontend.Shared`): the Turn/Climb axes ride
+       the shared `AxisFilter`'s shaping (0.05 dead zone + 0.10 s low-pass — first guesses,
+       device tuning pending; the plan's "±120 m/s" became the mapper's
+       `BfmController.MaxClimb`, one source of truth), plus the AB/gun holds; the Fox /
+       cycle / CM presses queue straight onto `Pilot.QueueCommand` at touch time (the
+       keyboard path's parity). The touch layer: the on-screen stick (the simulator's
+       source — CoreMotion has no simulator support; it overrides the tilt's slots while
+       claimed), the weapon row above the ticker, CAL in the corner, a STEER status line;
+       the pump rides `CockpitGame.UpdateFlying` line for line (one `FireGun` per tick the
+       trigger stays held; every command lands in the input log — the session replays).
+       Probe-pinned: `TouchesCancelled` is double-L, and every UIKit orientation API is
+       `ObsoletedOSPlatform` in SDK 27.3 — the gravity approach sidesteps the family (no
+       new pragma). Compile-verified on the Linux probe (0 warnings / 0 errors); front-end
+       only, golden safe by construction. Remaining: the simulator run + the physical
+       device's tilt tuning.
+
 - [x] **iOS cockpit M2 — the app skeleton + playable HUD** (2026-12-30; `src/AirCombat.iOS`
        + the shared `TiltSource`). The phone becomes a cockpit: a landscape UIKit app
        (`net10.0-ios`) running the same deterministic sim through the same shared contracts
