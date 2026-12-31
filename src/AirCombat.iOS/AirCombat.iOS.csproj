@@ -13,6 +13,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AirCombat.iOS</RootNamespace>
     <AssemblyName>AirCombat.iOS</AssemblyName>
+    <!-- The bundle identifier the SDK's manifest generation requires (the build fails without
+         it: "A bundle identifier is required"). Reverse-DNS, stable - the same string feeds
+         device provisioning when CodesignKey is set (the simulator needs no signing). -->
+    <ApplicationId>com.javabits.aircombat</ApplicationId>
   </PropertyGroup>
 
   <ItemGroup>
