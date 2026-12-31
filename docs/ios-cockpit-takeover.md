@@ -101,10 +101,15 @@ track (its W0 references the same spec). This plan consumes it — the seam +
 > (a `PartialAppManifest` merged into the generated Info.plist) + `SceneDelegate`
 > owns the window; the `AppDelegate` is the process bootstrap only.
 > Compile-verified on Linux against the iOS reference pack under
-> warnings-as-errors; the Mac build + simulator run
-> (`dotnet build src/AirCombat.iOS/AirCombat.iOS.csproj -t:Run` — unsigned
-> simulator, no signing needed; a device needs CodesignKey +
-> ProvisioningProfile) is the remaining verification.
+> warnings-as-errors, then **Mac-verified (2026-12-31)**: the app builds on
+> the SDK 27.3 pack and runs in the simulator (iPhone 18 Pro, iOS 27.3
+> runtime, unsigned — `dotnet build src/AirCombat.iOS/AirCombat.iOS.csproj
+> -t:Run`). The verification loop's fixes: the nullable `NSBundle.ResourcePath`
+> + the obsoleted `UIScreen.MainScreen` (SDK 27.3), `MtouchLink=None` (ILLink
+> vs Core's reflection-based JSON — trimming off), and the `WillConnect`
+> base-call trap (the generated base binding throws; optional protocol methods
+> have nothing to inherit). Device verification (CodesignKey + Provisioning-
+> Profile) folds into M3 — CoreMotion tilt needs real hardware anyway.
 
 - Modern scenario (400×400 km roster battle), seed picker, aircraft picker over
   the 34 airframes, "Take controls" on one jet.

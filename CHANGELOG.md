@@ -27,10 +27,19 @@ so `TODO.md` stays a lean working file (open work + recent review findings).
        `SceneManifest.plist` (a `PartialAppManifest` merged into the generated
        Info.plist) + `SceneDelegate` owns the window; the `AppDelegate` is the process
        bootstrap only. Compile-verified on Linux against the iOS reference pack under
-       the repo's warnings-as-errors discipline (the only Linux-unverifiable pieces
-       are the SDK packaging steps: the partial-manifest merge, bundle linking,
-       codesign). Front-end only — no Core code touched, golden safe by construction;
-       the fast suite's baseline holds
+       the repo's warnings-as-errors discipline, then Mac-verified (2026-12-31): the
+       SDK 27.3 pack's build surfaced the nullable `NSBundle.ResourcePath`, the
+       obsoleted `UIScreen.MainScreen` (the root view's initial frame is now
+       `CGRect.Empty` — UIKit sizes it on attach), and the ILLink incompatibility
+       with Core's reflection-based `System.Text.Json` (no `JsonSerializerContext`
+       — `MtouchLink=None`, trimming off; the 15 IL2026s were real); the first
+       simulator launch caught the scene delegate's `WillConnect` base call (the
+       generated binding's base is a `You_Should_Not_Call_base` stub — optional
+       protocol methods have nothing to inherit). The app builds and runs in the
+       simulator (iPhone 18 Pro, iOS 27.3 runtime, unsigned); device verification
+       (CodesignKey + provisioning) folds into M3, whose CoreMotion tilt needs
+       real hardware anyway. Front-end only — no Core code touched, golden safe
+       by construction; the fast suite's baseline holds
        (Core 1282/1284 — the same 2 protected reds; Frontend.Shared 262/262 incl. the 12
        new TiltSource tests).
 

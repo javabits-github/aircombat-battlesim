@@ -9,7 +9,7 @@
 >
 > **Update rule (the plan's definition of done):** a unit that moves the model, an anchor,
 > a knob, or a decision updates this page in the same commit.
-> Last updated: 2026-12-30 — created by J3; updated by E4 (versioning), E1 (release
+> Last updated: 2026-12-31 — created by J3; updated by E4 (versioning), E1 (release
 > binaries + tool), J5 (CI cadences), J4 (CI legs; decision 3 adopted), F5 (the
 > Phase 5 epoch boundary; decision 2 resolved), I1 (subsystem damage — the Track I
 > epoch), I2 (armed, damageable ships; decision 6 resolved), I3 (IFF / ROE /
@@ -99,6 +99,14 @@
 > build requirement: MT7199 rejects a manifest-less Info.plist, iOS 27 traps
 > scene-less apps at launch) — `SceneDelegate` owns the window via the
 > `SceneManifest.plist` partial manifest merged into the generated Info.plist.
+> Mac-verified (2026-12-31): the SDK 27.3 build surfaced the nullable bundle
+> path + the obsoleted `UIScreen.MainScreen` (fixed) and the ILLink/trimming
+> incompatibility with Core's reflection-based JSON (`MtouchLink=None` —
+> trimming off); the first simulator launch caught the `WillConnect` base-call
+> trap (the generated base binding throws — optional protocol methods have
+> nothing to inherit). The app builds and runs in the simulator (iPhone 18 Pro,
+> iOS 27.3 runtime, unsigned); device verification folds into M3 (CoreMotion
+> tilt needs real hardware).
 
 ## What this is
 
