@@ -1,16 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- The UIKit scene manifest (iOS M2 - TN3187): apps built against the iOS 27 SDK must
+<!-- The UIKit scene manifest (iOS M2+M3 - TN3187): apps built against the iOS 27 SDK must
      adopt the scene-based life cycle or they fail to build (MT7199, the workload's
      ValidateSceneManifest check) and would crash at launch on iOS 27 (UIKit's
      no-scene-adoption trap). This partial manifest merges into the SDK-generated
-     Info.plist (the csproj's PartialAppManifest item) - it carries only the scene
-     declaration; every CFBundle* default the generated manifest supplies stays.
+     Info.plist (the csproj's PartialAppManifest item); every CFBundle* default the
+     generated manifest supplies stays. It carries the scene declaration plus the
+     motion usage description M3's CoreMotion steering needs on a device.
 
      Single window (UIApplicationSupportsMultipleScenes = false): the M2 design is one
      window over one root view controller; M6's AirPlay split may revisit multi-scene.
      No UISceneStoryboardFile - the UI is created in code (SceneDelegate.WillConnect).
-     UISceneDelegateClassName must match SceneDelegate's [Register] name. -->
+     UISceneDelegateClassName must match SceneDelegate's [Register] name.
+
+     NSMotionUsageDescription: Apple's motion privacy key - an app that touches motion
+     data without it is TCC-terminated at the access ("crashes when it attempts to
+     access motion data"), which the simulator never surfaces (M2's simulator run
+     passed without it). Whether the raw CMMotionManager device-motion stream is
+     gated is genuinely ambiguous (Apple's list names the pedometer/activity managers;
+     raw sensor streams read no permission prompt) - the key is cheap insurance: an
+     unused usage string shows no prompt, a missing one can kill the process at the
+     first motion update on a real device. -->
 <plist version="1.0">
 <dict>
 	<key>UIApplicationSceneManifest</key>
@@ -30,5 +40,7 @@
 			</array>
 		</dict>
 	</dict>
+	<key>NSMotionUsageDescription</key>
+	<string>AirCombat uses the phone's motion sensors as the flight stick: tilting the phone steers the jet.</string>
 </dict>
 </plist>
