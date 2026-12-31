@@ -21,10 +21,16 @@ so `TODO.md` stays a lean working file (open work + recent review findings).
        no CoreMotion yet). Data ships as BundleResources (37 airframes + 30 missiles + 9
        maps) discovered via `NSBundle`. The project stays out of `AirCombat.slnx` (Linux CI
        can't build `net10.0-ios`): its own `src/AirCombat.iOS/AirCombat.iOS.slnx`, built on
-       a Mac. Compile-verified on Linux against the iOS reference pack under the repo's
-       warnings-as-errors discipline (the only Linux-unverifiable pieces are the SDK
-       packaging steps: Info.plist defaults, bundle linking, codesign). Front-end only — no
-       Core code touched, golden safe by construction; the fast suite's baseline holds
+       a Mac. The app adopts the UIKit scene life cycle up front (TN3187 — required
+       when building against the iOS 27 SDK: the workload's MT7199 build check rejects
+       a manifest-less Info.plist, and iOS 27 traps scene-less apps at launch):
+       `SceneManifest.plist` (a `PartialAppManifest` merged into the generated
+       Info.plist) + `SceneDelegate` owns the window; the `AppDelegate` is the process
+       bootstrap only. Compile-verified on Linux against the iOS reference pack under
+       the repo's warnings-as-errors discipline (the only Linux-unverifiable pieces
+       are the SDK packaging steps: the partial-manifest merge, bundle linking,
+       codesign). Front-end only — no Core code touched, golden safe by construction;
+       the fast suite's baseline holds
        (Core 1282/1284 — the same 2 protected reds; Frontend.Shared 262/262 incl. the 12
        new TiltSource tests).
 

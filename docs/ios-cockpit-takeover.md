@@ -94,7 +94,12 @@ track (its W0 references the same spec). This plan consumes it — the seam +
 > ship). `TiltSource` — the tilt→stick source M3's CoreMotion glue feeds —
 > landed in `Frontend.Shared` first (the two-consumer rule; 12 tests, Linux
 > CI). The project stays outside `AirCombat.slnx` (Linux CI can't build
-> `net10.0-ios`): its own `src/AirCombat.iOS/AirCombat.iOS.slnx`.
+> `net10.0-ios`): its own `src/AirCombat.iOS/AirCombat.iOS.slnx`. The app
+> adopts the UIKit scene life cycle up front (TN3187 — required when building
+> against the iOS 27 SDK: the workload's MT7199 check rejects a manifest-less
+> Info.plist, and iOS 27 traps scene-less apps at launch): `SceneManifest.plist`
+> (a `PartialAppManifest` merged into the generated Info.plist) + `SceneDelegate`
+> owns the window; the `AppDelegate` is the process bootstrap only.
 > Compile-verified on Linux against the iOS reference pack under
 > warnings-as-errors; the Mac build + simulator run
 > (`dotnet build src/AirCombat.iOS/AirCombat.iOS.csproj -t:Run` — unsigned

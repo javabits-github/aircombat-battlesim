@@ -95,7 +95,10 @@
 > touch-only per scope; `TiltSource` — the tilt→stick source — landed in `Frontend.Shared`
 > first; front-end only, no Core code touched, golden safe by construction; the project
 > lives outside `AirCombat.slnx` — its own `src/AirCombat.iOS/AirCombat.iOS.slnx`,
-> Mac-built).
+> Mac-built). It adopts the UIKit scene life cycle up front (TN3187 — an iOS 27 SDK
+> build requirement: MT7199 rejects a manifest-less Info.plist, iOS 27 traps
+> scene-less apps at launch) — `SceneDelegate` owns the window via the
+> `SceneManifest.plist` partial manifest merged into the generated Info.plist.
 
 ## What this is
 
