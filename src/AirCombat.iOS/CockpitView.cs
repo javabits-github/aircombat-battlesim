@@ -13,15 +13,14 @@ using UIKit;
 namespace AirCombat.iOS;
 
 /// <summary>
-/// The cockpit view (iOS M2 - <c>docs/ios-cockpit-takeover.md</c>): one UIView running the
+/// The cockpit view (iOS M2+M3 - <c>docs/ios-cockpit-takeover.md</c>): one UIView running the
 /// whole app - the menu (seed + airframe pickers, launch), the battle (the canonical tick
-/// loop + HUD v1), and the touch actions (menu ops, take/release controls, pause). The
-/// rendering mirrors the Windows HUD renderer (<c>AirCombat.Windows/HudRenderer.cs</c> -
-/// adopted, not re-derived): the same 1600x900 design space, the same <see cref="GlyphFont"/>,
-/// the same layout constants, the same <see cref="HudFrame"/> the shared library builds; the
-/// platform primitives are CoreGraphics instead of MonoGame sprites, and the keyboard becomes
-/// touch (the plan's M2 scope: direct actions only - flight input, the tilt source, and the
-/// weapon buttons land in M3).
+/// loop + HUD v1 + the flight controls), and the touch actions (menu ops, take/release
+/// controls, pause). The rendering mirrors the Windows HUD renderer
+/// (<c>AirCombat.Windows/HudRenderer.cs</c> - adopted, not re-derived): the same 1600x900
+/// design space, the same <see cref="GlyphFont"/>, the same layout constants, the same
+/// <see cref="HudFrame"/> the shared library builds; the platform primitives are CoreGraphics
+/// instead of MonoGame sprites, and the keyboard becomes touch.
 ///
 /// <para><b>The render pump:</b> a <see cref="CADisplayLink"/> drives one callback per display
 /// frame - it steps the sim through the shared <see cref="TickLoop"/> (rendering never drives
@@ -31,10 +30,17 @@ namespace AirCombat.iOS;
 /// same orientation the design speaks, so the transform is translate + uniform scale, no
 /// flip).</para>
 ///
-/// <para><b>The M1 seam:</b> the take/release button attaches a <see cref="ManualInput"/> to
-/// the jet's pilot (the same seam the gamepad rides - <c>CockpitGame.UpdateFlying</c> is the
-/// reference). M2 fields it neutral: the taken jet flies straight and level at full throttle
-/// until M3's tilt glue writes the channels.</para>
+/// <para><b>The M1 seam + the flight input (M3):</b> the take/release button attaches the
+/// shared <see cref="InputMapper"/>'s <see cref="ManualInput"/> to the jet's pilot (the same
+/// seam the gamepad rides - <c>CockpitGame.UpdateFlying</c> is the pump's reference). The
+/// mapper's sample is filled every frame from two sources on the same slots: the CoreMotion
+/// tilt (<see cref="MotionInput"/> - the phone as a stick, CAL to set the neutral pose) and
+/// the on-screen stick (the fallback the simulator flies on; it overrides the tilt while its
+/// touch claims the slots). The weapon row (Fox 1/2/3, gun hold, target cycle, countermeasures,
+/// afterburner toggle) rides the same seam: the holds through the mapper's sample, the presses
+/// straight onto <c>Pilot.QueueCommand</c> at touch time (the keyboard path's parity -
+/// <c>Pilot.QueueCommand</c> is a no-op on an AI-driven jet). Every command lands in the
+/// battle's input log, so the session replays.</para>
 ///
 /// <para>Honest sensing holds at the pixel level (the Windows renderer's contract, carried
 /// over): the scope draws only the frame's contacts (the player's own picture), the warnings
@@ -88,6 +94,27 @@ public sealed class CockpitView : UIView
     private const double ScopeCenterY = 700;
     private const double ScopeRadius = 160;
 
+    // The flight controls' geometry (M3). The stick's ring sits over the scope by design - the
+    // left thumb rests bottom-left, and the rings stay thin/dim so the picture shows through
+    // (the scope is a display, not a control; nothing it draws is hidden by the ring). The
+    // weapon row spans the free band above the ticker (under the gunsight's pip field, clear
+    // of the scope and the stores panel); CAL tucks into the bottom-left corner, clear of the
+    // ring but inside the stick's hit zone (the routing checks CAL first).
+    private const double StickCenterX = 230;
+    private const double StickCenterY = 752;
+    private const double StickRadius = 112; // the ring's radius = the vector's full scale
+    private const double StickZoneHalf = 150; // the hit zone: a generous square around the ring
+    private const double KnobRadius = 14;
+    private const double WeaponRowX = 405;
+    private const double WeaponRowY = 706;
+    private const double WeaponBtnW = 96;
+    private const double WeaponBtnGap = 12;
+    private const double WeaponRowH = 52;
+    private const double CalX = 32;
+    private const double CalY = 816;
+    private const double CalW = 100;
+    private const double CalH = 48;
+
     private const double Scale = 2.0; // the text scale for the primary picture
 
     // The contact symbols (the Windows renderer's 5x5 glyph sets, same patterns).
@@ -102,11 +129,30 @@ public sealed class CockpitView : UIView
     private readonly MenuState _menu = new();
     private CockpitScenario.Result? _battle;
     private Pilot? _pilot;
-    private ManualInput? _manual;
     private HudFrame? _frame;
     private State _state = State.Menu;
     private bool _paused;
     private bool _battleOver;
+
+    // --- The flight input stack (M3) -----------------------------------------------------------------
+    // The tilt source end-to-end (CoreMotion -> the shared TiltSource -> the stick slots), the
+    // shared mapper over the iOS touch profile, and the reused sample (no per-frame allocation -
+    // the sample's contract: fill it once per frame, the mapper reads, never writes).
+    private readonly MotionInput _motion = new();
+    private readonly InputMapper _mapper = new(IosBindings.Create());
+    private readonly InputSample _sample = new();
+
+    // The touch-state machine: the stick's claiming touch + its normalized vector (y-up: stick
+    // up = +1 = climb, the glue flips the screen's y-down), the gun's hold touch + held state,
+    // the afterburner toggle. A touch's identity is its reference (a UITouch lives through its
+    // began/moved/ended phases; a new touch is a new object) - the same pattern UIKit's own
+    // gesture recognizers ride.
+    private UITouch? _stickTouch;
+    private double _stickX;
+    private double _stickY;
+    private UITouch? _gunTouch;
+    private bool _gunHeld;
+    private bool _afterburnerOn;
 
     // The touch intents: the buttons set the seam request, the frame loop consumes it (the
     // mapper's edge discipline - one consumption per request, wherever the loop runs it).
@@ -146,6 +192,7 @@ public sealed class CockpitView : UIView
         {
             _link = CADisplayLink.Create(OnFrame);
             _link.AddToRunLoop(NSRunLoop.Main, NSRunLoopMode.Common);
+            _motion.Start(); // the tilt stream rides the window (a no-op on the simulator)
         }
     }
 
@@ -157,6 +204,7 @@ public sealed class CockpitView : UIView
             _link?.Invalidate();
             _link = null;
             _lastTimestamp = 0.0;
+            _motion.Stop();
         }
     }
 
@@ -204,22 +252,44 @@ public sealed class CockpitView : UIView
 
         var sim = battle.Sim;
         var jet = battle.PlayerJet;
+        var pilot = _pilot;
 
-        // The M1 seam's two directions (the touch button's request): attach Manual to take
-        // the stick, null to release it back to the AI - the same seam the gamepad rides
-        // (CockpitGame.UpdateFlying is the reference). M2 fields the seam neutral: the taken
-        // jet flies straight and level at full throttle until M3's tilt glue writes the
-        // channels.
+        // The frame's sample (M3): self-heal a background suspend, then fill it - the tilt
+        // source writes its two slots (when a live attitude exists), the on-screen stick
+        // overrides them while its touch claims the zone (the fallback source the simulator
+        // flies on), and the afterburner toggle + the gun hold ride their slots (the
+        // profile's hold actions). The sample is reused across frames - Clear, fill, read.
+        _motion.EnsureRunning();
+        var sample = _sample;
+        sample.Clear();
+        _motion.FillSample(sample);
+        if (_stickTouch is not null)
+        {
+            sample[ControlSlot.LeftStickX] = _stickX;
+            sample[ControlSlot.LeftStickY] = _stickY;
+        }
+
+        sample[ControlSlot.ButtonA] = _afterburnerOn ? 1.0 : 0.0;
+        sample[ControlSlot.ButtonB] = _gunHeld ? 1.0 : 0.0;
+
+        // The shared mapper shapes the frame (the axes smooth toward the sample, the holds
+        // read, the edges compute). It runs every frame, pause included - exactly as the
+        // Windows pump's (the axes glide while frozen; the edges simply die unused).
+        _mapper.Update(sample, dt);
+
+        // The M1 seam's two directions (the touch button's request): attach the mapper's
+        // Manual to take the stick, null to release it back to the AI - the same seam the
+        // gamepad rides (CockpitGame.UpdateFlying is the reference).
         if (_seamRequested)
         {
             _seamRequested = false;
-            if (_pilot is { } pilot)
+            if (pilot is not null)
             {
                 if (pilot.Manual is null)
                 {
                     if (jet.Alive && !jet.Landed)
                     {
-                        pilot.Manual = _manual; // take the stick - the AI path steps aside
+                        pilot.Manual = _mapper.Manual; // take the stick - the AI path steps aside
                     }
                 }
                 else
@@ -234,12 +304,31 @@ public sealed class CockpitView : UIView
             return; // the battle holds; the frame keeps rendering
         }
 
+        // The discrete commands: the mapper's press edges (empty on the iOS profile - the
+        // Fox / cycle / CM presses queue straight onto the pilot at touch time, the keyboard
+        // path's parity) and the gun - a held trigger: one FireGun per tick it stays held
+        // (the M1 discipline, the Windows pump's pattern; the gun's rate accumulator meters
+        // the rounds, so a burst is a burst of ticks, not of clicks).
+        var gunHeld = false;
+        if (pilot?.Manual is not null)
+        {
+            foreach (var command in _mapper.CommandEdges)
+            {
+                pilot.QueueCommand(command);
+            }
+
+            gunHeld = _mapper.GunHeld;
+        }
+
         // The canonical tick loop: fixed 0.1 s steps from the display-link accumulator.
-        // M2 has no weapon buttons (M3): the gun/missile channels stay silent; the sim
-        // ticks untouched otherwise.
         var steps = _ticks.Advance(dt);
         for (var i = 0; i < steps; i++)
         {
+            if (gunHeld && pilot is not null)
+            {
+                pilot.QueueCommand(ManualCommandKind.FireGun);
+            }
+
             sim.Tick(TickLoop.StepSeconds);
             if (sim.Result is not null)
             {
@@ -265,7 +354,8 @@ public sealed class CockpitView : UIView
         }
 
         _pilot = _battle.Sim.GetPilot(_battle.PlayerJet.Id);
-        _manual = new ManualInput(); // neutral: full throttle, no commands (M3's tilt glue writes the channels)
+        _mapper.Reset(); // fresh axes / throttle / edges for the new battle
+        ResetFlightTouch();
         _ticks.Reset();
         _seamRequested = false;
         _paused = false;
@@ -278,12 +368,25 @@ public sealed class CockpitView : UIView
     {
         _battle = null;
         _pilot = null;
-        _manual = null;
         _frame = null;
         _seamRequested = false;
         _paused = false;
         _battleOver = false;
+        ResetFlightTouch();
         _state = State.Menu;
+    }
+
+    /// <summary>Clears the flight touch-state machine (a new battle starts hands-off: the
+    /// stick unclaimed, the gun cold, the afterburner off). The tilt calibration deliberately
+    /// survives - the pilot's neutral pose is a device property, not a battle one.</summary>
+    private void ResetFlightTouch()
+    {
+        _stickTouch = null;
+        _stickX = 0.0;
+        _stickY = 0.0;
+        _gunTouch = null;
+        _gunHeld = false;
+        _afterburnerOn = false;
     }
 
     // --- The touch ----------------------------------------------------------------------------
@@ -295,6 +398,40 @@ public sealed class CockpitView : UIView
     /// seam).
     /// </summary>
     private readonly record struct TouchButton(CGRect Rect, string Label, double LabelScale, Action Action);
+
+    /// <summary>One flight-control button (M3): the weapon row's boxes. Unlike a
+    /// <see cref="TouchButton"/>, these are stateful (the gun holds, the afterburner toggles)
+    /// or queue straight onto the pilot's seam (the presses) - the routing below owns them, not
+    /// the immediate-action button pass.</summary>
+    private enum FlightButtonKind
+    {
+        Afterburner,
+        LaunchIr,
+        LaunchSarh,
+        LaunchArh,
+        Gun,
+        CycleTarget,
+        Countermeasures,
+    }
+
+    private readonly record struct FlightButton(CGRect Rect, string Label, FlightButtonKind Kind);
+
+    // The weapon row (bottom-center, above the ticker): the seven controls in reach order -
+    // the two holds at the row's ends (the triggers under the thumbs), the Fox presses between.
+    private static readonly FlightButton[] FlightButtons =
+    [
+        new(new CGRect(WeaponRowX + 0 * (WeaponBtnW + WeaponBtnGap), WeaponRowY, WeaponBtnW, WeaponRowH), "AB", FlightButtonKind.Afterburner),
+        new(new CGRect(WeaponRowX + 1 * (WeaponBtnW + WeaponBtnGap), WeaponRowY, WeaponBtnW, WeaponRowH), "FOX 1", FlightButtonKind.LaunchIr),
+        new(new CGRect(WeaponRowX + 2 * (WeaponBtnW + WeaponBtnGap), WeaponRowY, WeaponBtnW, WeaponRowH), "FOX 2", FlightButtonKind.LaunchSarh),
+        new(new CGRect(WeaponRowX + 3 * (WeaponBtnW + WeaponBtnGap), WeaponRowY, WeaponBtnW, WeaponRowH), "FOX 3", FlightButtonKind.LaunchArh),
+        new(new CGRect(WeaponRowX + 4 * (WeaponBtnW + WeaponBtnGap), WeaponRowY, WeaponBtnW, WeaponRowH), "GUN", FlightButtonKind.Gun),
+        new(new CGRect(WeaponRowX + 5 * (WeaponBtnW + WeaponBtnGap), WeaponRowY, WeaponBtnW, WeaponRowH), "CYCLE", FlightButtonKind.CycleTarget),
+        new(new CGRect(WeaponRowX + 6 * (WeaponBtnW + WeaponBtnGap), WeaponRowY, WeaponBtnW, WeaponRowH), "CM", FlightButtonKind.Countermeasures),
+    ];
+
+    // CAL (the tilt's neutral-pose tap): bottom-left, clear of the stick's ring but inside its
+    // hit zone - the routing checks CAL before the zone's claim.
+    private static readonly CGRect CalRect = new(CalX, CalY, CalW, CalH);
 
     private IReadOnlyList<TouchButton> ActiveButtons()
     {
@@ -348,10 +485,17 @@ public sealed class CockpitView : UIView
             var dx = (point.X - offsetX) / scale;
             var dy = (point.Y - offsetY) / scale;
 
+            // The flight controls first (they own the bottom-left + bottom-center bands; the
+            // HUD buttons stay clear of both): the weapon row, CAL, then the stick's zone.
+            if (HandleFlightTouchBegan(touch, dx, dy))
+            {
+                continue;
+            }
+
             foreach (var button in ActiveButtons())
             {
                 var r = button.Rect;
-                if (dx >= r.X && dx < r.X + r.Width && dy >= r.Y && dy < r.Y + r.Height)
+                if (Contains(r, dx, dy))
                 {
                     button.Action();
                     break; // one button per touch (the buttons never overlap)
@@ -359,6 +503,142 @@ public sealed class CockpitView : UIView
             }
         }
     }
+
+    public override void TouchesMoved(NSSet touches, UIEvent? evt)
+    {
+        base.TouchesMoved(touches, evt);
+        foreach (var touch in touches.Cast<UITouch>())
+        {
+            if (touch == _stickTouch)
+            {
+                UpdateStickVector(touch); // the knob tracks the thumb; the sample reads it per frame
+            }
+        }
+    }
+
+    public override void TouchesEnded(NSSet touches, UIEvent? evt)
+    {
+        base.TouchesEnded(touches, evt);
+        ReleaseFlightTouch(touches);
+    }
+
+    public override void TouchesCancelled(NSSet touches, UIEvent? evt)
+    {
+        base.TouchesCancelled(touches, evt);
+        ReleaseFlightTouch(touches);
+    }
+
+    /// <summary>
+    /// The flight controls' began routing: true when the touch landed on one of them (the
+    /// caller skips the HUD-button pass). The order is specific-first: the weapon row, then CAL
+    /// (it sits inside the stick's hit zone), then the zone's claim (a second touch on the zone
+    /// while the stick runs is ignored - one thumb flies the stick). The presses queue onto the
+    /// pilot's seam only while the battle runs (a paused burst would fire on resume - the
+    /// Windows pump's gate, ride for ride); the holds / toggle / CAL / stick answer regardless
+    /// (their state is inert while the sim holds).
+    /// </summary>
+    private bool HandleFlightTouchBegan(UITouch touch, double x, double y)
+    {
+        if (_state != State.Flying || _battleOver)
+        {
+            return false; // the menu / the battle-over overlay fly no controls
+        }
+
+        foreach (var button in FlightButtons)
+        {
+            if (!Contains(button.Rect, x, y))
+            {
+                continue;
+            }
+
+            switch (button.Kind)
+            {
+                case FlightButtonKind.Afterburner:
+                    _afterburnerOn = !_afterburnerOn; // a toggle: the slot carries the state, the mapper reads the hold
+                    break;
+                case FlightButtonKind.Gun:
+                    _gunTouch = touch; // the hold: armed while the touch lives (Ended/Canceled disarm)
+                    _gunHeld = true;
+                    break;
+                case FlightButtonKind.LaunchIr when !_paused:
+                    _pilot?.QueueCommand(ManualCommandKind.LaunchIr);
+                    break;
+                case FlightButtonKind.LaunchSarh when !_paused:
+                    _pilot?.QueueCommand(ManualCommandKind.LaunchSarh);
+                    break;
+                case FlightButtonKind.LaunchArh when !_paused:
+                    _pilot?.QueueCommand(ManualCommandKind.LaunchArh);
+                    break;
+                case FlightButtonKind.CycleTarget when !_paused:
+                    _pilot?.QueueCommand(ManualCommandKind.CycleTarget);
+                    break;
+                case FlightButtonKind.Countermeasures when !_paused:
+                    _pilot?.QueueCommand(ManualCommandKind.DeployCountermeasures);
+                    break;
+            }
+
+            return true;
+        }
+
+        // CAL: the tilt's neutral-pose tap (a no-op without a live snapshot - the simulator).
+        if (Contains(CalRect, x, y))
+        {
+            _motion.Calibrate();
+            return true;
+        }
+
+        // The stick's zone: the first free touch claims it; the vector centers on the touch
+        // (the standard virtual-stick behavior - the knob jumps to the thumb, no re-centering tap).
+        if (_stickTouch is null &&
+            Math.Abs(x - StickCenterX) <= StickZoneHalf &&
+            Math.Abs(y - StickCenterY) <= StickZoneHalf)
+        {
+            _stickTouch = touch;
+            UpdateStickVector(touch);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Releases the stick's claim / the gun's hold when their touch ends or is
+    /// canceled (a system gesture stealing the touch must not leave the jet banked / the gun
+    /// hot). The afterburner toggle is state, not a touch - it survives.</summary>
+    private void ReleaseFlightTouch(NSSet touches)
+    {
+        foreach (var touch in touches.Cast<UITouch>())
+        {
+            if (touch == _stickTouch)
+            {
+                _stickTouch = null;
+                _stickX = 0.0;
+                _stickY = 0.0;
+            }
+
+            if (touch == _gunTouch)
+            {
+                _gunTouch = null;
+                _gunHeld = false;
+            }
+        }
+    }
+
+    /// <summary>The stick's normalized vector from the touching point: the offset from the
+    /// ring's center over the ring's radius, clamped to ±1 per axis, y-flipped (the screen's
+    /// +y down is the stick's down = dive; the slot's convention is up = +1 = climb - the
+    /// ControlSlot contract's "the glue flips the raw axis").</summary>
+    private void UpdateStickVector(UITouch touch)
+    {
+        var (scale, offsetX, offsetY) = Layout();
+        var point = touch.LocationInView(this);
+        var dx = (point.X - offsetX) / scale - StickCenterX;
+        var dy = (point.Y - offsetY) / scale - StickCenterY;
+        _stickX = Math.Clamp(dx / StickRadius, -1.0, 1.0);
+        _stickY = Math.Clamp(-dy / StickRadius, -1.0, 1.0);
+    }
+
+    private static bool Contains(CGRect rect, double x, double y) =>
+        x >= rect.X && x < rect.X + rect.Width && y >= rect.Y && y < rect.Y + rect.Height;
 
     /// <summary>
     /// The letterbox: the design space's uniform scale + centering offsets within the view's
@@ -422,7 +702,7 @@ public sealed class CockpitView : UIView
     private void DrawMenu(CGContext context)
     {
         TextCenter(context, "AIRCOMBAT", ScreenCenterX, 170, 6.0, CgGreen);
-        TextCenter(context, "IOS COCKPIT - M2", ScreenCenterX, 260, 2.0, CgDim);
+        TextCenter(context, "IOS COCKPIT", ScreenCenterX, 260, 2.0, CgDim);
 
         if (_menu.Error is { } error)
         {
@@ -436,7 +716,7 @@ public sealed class CockpitView : UIView
         var counter = _menu.Airframes.Count == 0 ? "" : $"   {_menu.AirframeIndex + 1} / {_menu.Airframes.Count}";
         TextCenter(context, $"AIRFRAME  {airframe}{counter}", ScreenCenterX, 498, Scale, CgGreen);
 
-        TextCenter(context, "M2 SKELETON : TOUCH ACTIONS ONLY - M3 ADDS TILT STEERING + WEAPON TOUCH", ScreenCenterX, 760, 1.0, CgDim);
+        TextCenter(context, "TILT + STICK STEERING, WEAPON TOUCH - CAL SETS THE TILT'S NEUTRAL POSE", ScreenCenterX, 760, 1.0, CgDim);
 
         DrawButtons(context);
     }
@@ -457,6 +737,15 @@ public sealed class CockpitView : UIView
         DrawWarnings(context, frame);
         DrawTicker(context, frame);
         DrawButtons(context);
+
+        // The flight controls (M3): hidden once the battle is decided (the overlay's picture),
+        // drawn while paused too (the controls' state is inert there, and the pilot still sees
+        // what the jet is flying on).
+        if (!_battleOver)
+        {
+            DrawFlightControls(context);
+            DrawSteerStatus(context);
+        }
 
         if (_paused)
         {
@@ -795,6 +1084,69 @@ public sealed class CockpitView : UIView
             Box(context, r.X, r.Y, r.Width, r.Height, CgGreen);
             TextCenter(context, button.Label, r.X + r.Width / 2, r.Y + (r.Height - 7 * button.LabelScale) / 2, button.LabelScale, CgGreen);
         }
+    }
+
+    /// <summary>
+    /// The flight controls (M3): the stick's ring + knob over the scope (thin/dim rings - the
+    /// picture shows through; the thumb rests there), the weapon row above the ticker (AB +
+    /// GUN amber while their state is live - the two stateful controls read at a glance), and
+    /// CAL in the corner (green once a neutral pose is captured). Same primitives as the HUD
+    /// buttons: the controls read as part of the picture, not an overlay.
+    /// </summary>
+    private void DrawFlightControls(CGContext context)
+    {
+        // The stick: the ring, the center dot, the knob at the vector's end (green while the
+        // touch claims it, dim at rest - the knob sits at the ring's edge minus its own radius).
+        Circle(context, StickCenterX, StickCenterY, StickRadius, CgDim);
+        Rect(context, StickCenterX - 2, StickCenterY - 2, 4, 4, CgDim);
+        var knobX = StickCenterX + _stickX * (StickRadius - KnobRadius);
+        var knobY = StickCenterY - _stickY * (StickRadius - KnobRadius);
+        Circle(context, knobX, knobY, KnobRadius, _stickTouch is not null ? CgGreen : CgDim);
+
+        // The weapon row: the boxes + the labels (the two holds toggle amber with their state).
+        foreach (var button in FlightButtons)
+        {
+            var active = button.Kind switch
+            {
+                FlightButtonKind.Afterburner => _afterburnerOn,
+                FlightButtonKind.Gun => _gunHeld,
+                _ => false,
+            };
+            var color = active ? CgAmber : CgGreen;
+            var r = button.Rect;
+            Box(context, r.X, r.Y, r.Width, r.Height, color);
+            TextCenter(context, button.Label, r.X + r.Width / 2, r.Y + (r.Height - 7 * Scale) / 2, Scale, color);
+        }
+
+        // CAL: the tilt's neutral-pose tap.
+        var calColor = _motion.IsCalibrated ? CgGreen : CgDim;
+        Box(context, CalRect.X, CalRect.Y, CalRect.Width, CalRect.Height, calColor);
+        TextCenter(context, "CAL", CalRect.X + CalRect.Width / 2, CalRect.Y + (CalRect.Height - 7 * Scale) / 2, Scale, calColor);
+    }
+
+    /// <summary>
+    /// The steering line (the status block's fourth line): which source flies the jet right
+    /// now - the stick while its touch claims the slots, the tilt otherwise (CAL marked once a
+    /// neutral pose is captured), or the stick when there is no motion to tilt (the simulator).
+    /// </summary>
+    private void DrawSteerStatus(CGContext context)
+    {
+        string text;
+        CGColor color;
+        if (_stickTouch is not null)
+        {
+            (text, color) = ("STEER : STICK", CgGreen);
+        }
+        else if (_motion.HasLiveAttitude)
+        {
+            (text, color) = _motion.IsCalibrated ? ("STEER : TILT CAL", CgGreen) : ("STEER : TILT", CgDim);
+        }
+        else
+        {
+            (text, color) = ("STEER : STICK", CgDim);
+        }
+
+        TextRight(context, text, 1570, 108, 1.0, color);
     }
 
     // --- The primitives (the Windows renderer's set, CoreGraphics ink) ------------------------------
