@@ -17,6 +17,16 @@
          it: "A bundle identifier is required"). Reverse-DNS, stable - the same string feeds
          device provisioning when CodesignKey is set (the simulator needs no signing). -->
     <ApplicationId>com.javabits.aircombat</ApplicationId>
+    <!-- Trimming is OFF on purpose (the SDK's documented escape hatch - the workload
+         requires PublishTrimmed=true for app builds unless the link mode is None): the
+         data-driven design deserializes every JSON model (aircraft / missiles / maps /
+         scenarios / campaigns / replays) through reflection-based System.Text.Json - no
+         JsonSerializerContext in Core - so ILLink would strip the very members the
+         deserializer needs at runtime (the IL2026 trim-analysis warnings flag exactly
+         that, and warnings-are-errors turns them into build failures). The app is a sim,
+         not size-sensitive; if trimming is ever wanted, source-generated JSON contexts in
+         Core are the prerequisite. -->
+    <MtouchLink>None</MtouchLink>
   </PropertyGroup>
 
   <ItemGroup>

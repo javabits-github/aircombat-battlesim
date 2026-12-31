@@ -20,8 +20,10 @@ public sealed class RootViewController : UIViewController
         base.LoadView();
 
         // The cockpit view fills the screen and tracks resizes (the letterbox inside the
-        // view re-centers on every draw - no layout code needed here).
-        View = new CockpitView(UIScreen.MainScreen.Bounds)
+        // view re-centers on every draw - no layout code needed here). The initial frame is
+        // empty: UIScreen.MainScreen is obsoleted on the iOS 26 SDK, and UIKit sizes the
+        // root view to the window's bounds when the root view controller attaches anyway.
+        View = new CockpitView(CGRect.Empty)
         {
             AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight,
         };

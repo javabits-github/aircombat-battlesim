@@ -122,6 +122,11 @@ internal static class CockpitScenario
         var bundle = NSBundle.MainBundle;
         foreach (var root in new[] { bundle.ResourcePath, bundle.BundlePath })
         {
+            if (root is null)
+            {
+                continue;
+            }
+
             var candidate = Path.Combine(root, "data", subDir);
             if (Directory.Exists(candidate))
             {
